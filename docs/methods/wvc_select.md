@@ -67,7 +67,7 @@ The native witness checks the stated analytic or limiting prediction through the
 from n4m.feature_selection.wrapper import WVC
 ```
 
-Source signature: `WVC(top_k: int, *, n_components: int = 2, normalize: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L698)).
+Source signature: `WVC(top_k: int, *, n_components: int = 2, normalize: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L707)).
 
 **R (source-verified):** [`wvc_select(X, Y, n_components = 2L, top_k, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

@@ -73,7 +73,7 @@ Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeur
 from n4m.feature_selection.wrapper import GA
 ```
 
-Source signature: `GA(*, autoscaling: str = 'autoscaling', n_deletion_groups: int = 5, population_size: int = 30, initial_variables_mean: float = 5.0, max_variables: int = 30, mutation_probability: float = 0.01, crossover_probability: float = 0.5, backward_frequency: int = 100, n_runs: int = 100, max_components: int = 15, n_evaluations: int = 200, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L349)).
+Source signature: `GA(*, autoscaling: str = 'autoscaling', n_deletion_groups: int = 5, population_size: int = 30, initial_variables_mean: float = 5.0, max_variables: int = 30, mutation_probability: float = 0.01, crossover_probability: float = 0.5, backward_frequency: int = 100, n_runs: int = 100, max_components: int = 15, n_evaluations: int = 200, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L354)).
 
 **R (source-verified):** [`ga_select(X, Y, autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

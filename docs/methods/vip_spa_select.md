@@ -76,7 +76,7 @@ Current implementation: [cpp/src/core/vip_spa_selection.cpp](https://github.com/
 from n4m.feature_selection.wrapper import VIPSPA
 ```
 
-Source signature: `VIPSPA(*, n_components: int = 2, vip_threshold: float = 1.0, m_min: int = 1, m_max: int = 0, autoscaling: bool = False, elimination: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L879)).
+Source signature: `VIPSPA(*, n_components: int = 2, vip_threshold: float = 1.0, m_min: int = 1, m_max: int = 0, autoscaling: bool = False, elimination: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L888)).
 
 **R (source-verified):** [`vip_spa_select(X, Y, n_components = 2L, vip_threshold = 1.0, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

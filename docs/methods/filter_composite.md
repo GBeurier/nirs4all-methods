@@ -6,6 +6,17 @@ _Group_: **Sample / feature filters** · _C ABI_: `n4m_outlier_detection_composi
 
 Boolean composition of leverage and quality filters.
 
+<details>
+<summary>Full binding docstring</summary>
+
+```text
+Boolean composition of leverage and quality filters.
+
+``fit`` fits the leverage filters on ``X``. A filter that the caller fitted
+before the first ``fit`` of this object keeps its own fit.
+```
+</details>
+
 ## Parameters
 
 | Name | Type | Default |
@@ -23,7 +34,7 @@ Boolean composition of leverage and quality filters.
 from n4m.outlier_detection import CompositeFilter
 ```
 
-Source signature: [`CompositeFilter(mode: str | int = 'any', filters = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L388).
+Source signature: [`CompositeFilter(mode: str | int = 'any', filters = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L352).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/filter_composite.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1107)
 

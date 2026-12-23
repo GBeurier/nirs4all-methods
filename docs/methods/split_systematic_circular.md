@@ -23,7 +23,7 @@ Systematic circular split over sorted or ordered targets.
 from n4m.model_selection.splitters import SystematicCircular
 ```
 
-Source signature: [`SystematicCircular(test_size: float = 0.25, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L414).
+Source signature: [`SystematicCircular(test_size: float = 0.25, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L419).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/split_systematic_circular.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2103)
 

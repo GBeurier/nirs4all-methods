@@ -75,7 +75,7 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 from n4m.feature_selection.wrapper import CARS
 ```
 
-Source signature: `CARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_runs: int = 50, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L250)).
+Source signature: `CARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_runs: int = 50, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L255)).
 
 **R (source-verified):** [`cars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

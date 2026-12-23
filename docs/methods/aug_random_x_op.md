@@ -26,7 +26,7 @@ Random element-wise multiply/add/subtract operation.
 from n4m.augmentation.mixup import RandomXOperation
 ```
 
-Source signature: [`RandomXOperation(op_kind: str | int = 'multiply', operator_range_min: float = 0.97, operator_range_max: float = 1.03, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1208).
+Source signature: [`RandomXOperation(op_kind: str | int = 'multiply', operator_range_min: float = 0.97, operator_range_max: float = 1.03, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1181).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_random_x_op.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L777)
 

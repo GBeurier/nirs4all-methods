@@ -76,7 +76,7 @@ Three cases pass with max absolute and relative difference zero using binary64 r
 from n4m.feature_selection.wrapper import IRIV
 ```
 
-Source signature: `IRIV(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L820)).
+Source signature: `IRIV(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L829)).
 
 **R (source-verified):** [`iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

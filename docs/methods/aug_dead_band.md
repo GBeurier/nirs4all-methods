@@ -29,7 +29,7 @@ Simulate dead spectral detector bands.
 from n4m.augmentation.scattering import DeadBandAugmenter
 ```
 
-Source signature: [`DeadBandAugmenter(n_bands: int = 1, width_low: int = 5, width_high: int = 10, noise_std: float = 0.05, probability: float = 0.0, variation_scope: int = 0, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L886).
+Source signature: [`DeadBandAugmenter(n_bands: int = 1, width_low: int = 5, width_high: int = 10, noise_std: float = 0.05, probability: float = 0.0, variation_scope: int = 0, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L859).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_dead_band.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L795)
 

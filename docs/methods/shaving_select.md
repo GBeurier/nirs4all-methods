@@ -60,7 +60,7 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 from n4m.feature_selection.wrapper import Shaving
 ```
 
-Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L461)).
+Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L466)).
 
 **R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

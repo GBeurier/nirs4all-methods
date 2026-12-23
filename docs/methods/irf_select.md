@@ -71,7 +71,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import IRF
 ```
 
-Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L845)).
+Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L854)).
 
 **R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

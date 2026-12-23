@@ -58,7 +58,7 @@ One component, one response. Per-feature Monte Carlo tails on 19 shared seeded p
 from n4m.feature_selection.wrapper import Randomization
 ```
 
-Source signature: `Randomization(*, n_components: int = 2, n_permutations: int = 200, randomization_seed: int = 0, alpha: float = 0.05)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L794)).
+Source signature: `Randomization(*, n_components: int = 2, n_permutations: int = 200, randomization_seed: int = 0, alpha: float = 0.05)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L803)).
 
 **R (source-verified):** [`randomization_select(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

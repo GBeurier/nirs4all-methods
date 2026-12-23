@@ -23,7 +23,7 @@ Slice wavelength columns in the half-open interval ``[start, end)``.
 from n4m.transform.resampling import CropTransformer
 ```
 
-Source signature: [`CropTransformer(start: int, end: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L17).
+Source signature: [`CropTransformer(start: int, end: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L16).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_crop.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1611)
 

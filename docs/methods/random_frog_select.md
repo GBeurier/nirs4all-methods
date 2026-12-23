@@ -69,7 +69,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 from n4m.feature_selection.wrapper import RandomFrog
 ```
 
-Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L282)).
+Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L287)).
 
 **R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

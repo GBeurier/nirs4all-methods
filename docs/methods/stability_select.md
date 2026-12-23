@@ -55,7 +55,7 @@ Current implementation: [cpp/src/core/stability_selection.cpp](https://github.co
 from n4m.feature_selection.wrapper import Stability
 ```
 
-Source signature: `Stability(top_k: int, *, n_components: int = 2, pretreatment: str = 'center', n_runs: int = 1000, ratio: float = 0.75, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L155)).
+Source signature: `Stability(top_k: int, *, n_components: int = 2, pretreatment: str = 'center', n_runs: int = 1000, ratio: float = 0.75, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L160)).
 
 **R (source-verified):** [`stability_select(X, Y, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

@@ -33,7 +33,7 @@ of pairwise Euclidean distance.
 from n4m.model_selection.splitters import KennardStone
 ```
 
-Source signature: [`KennardStone(test_size: float = 0.25)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L82).
+Source signature: [`KennardStone(test_size: float = 0.25)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L84).
 
 **R (source-verified):** [`kennard_stone_split(X, test_size = 0.25, zero_based = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 

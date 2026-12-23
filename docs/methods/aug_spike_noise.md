@@ -27,7 +27,7 @@ Inject random spike artifacts into spectra.
 from n4m.augmentation.noise import SpikeNoise
 ```
 
-Source signature: [`SpikeNoise(n_spikes_min: int = 1, n_spikes_max: int = 3, amplitude_min: float = -0.1, amplitude_max: float = 0.1, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L409).
+Source signature: [`SpikeNoise(n_spikes_min: int = 1, n_spikes_max: int = 3, amplitude_min: float = -0.1, amplitude_max: float = 0.1, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L382).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_spike_noise.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L771)
 

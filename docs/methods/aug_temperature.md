@@ -32,7 +32,7 @@ Temperature-induced shift, intensity and broadening perturbations.
 from n4m.augmentation.instrument import TemperatureAugmenter
 ```
 
-Source signature: [`TemperatureAugmenter(temperature_delta: float = 0.0, use_temp_range: bool = False, temp_low: float = -5.0, temp_high: float = 5.0, enable_shift: bool = True, enable_intensity: bool = True, enable_broadening: bool = True, region_specific: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L911).
+Source signature: [`TemperatureAugmenter(temperature_delta: float = 0.0, use_temp_range: bool = False, temp_low: float = -5.0, temp_high: float = 5.0, enable_shift: bool = True, enable_intensity: bool = True, enable_broadening: bool = True, region_specific: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L884).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_temperature.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L735)
 

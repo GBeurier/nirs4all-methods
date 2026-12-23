@@ -22,7 +22,7 @@ SPXY (Sample set Partitioning based on X and Y) train/test split.
 from n4m.model_selection.splitters import SPXY
 ```
 
-Source signature: [`SPXY(test_size: float = 0.25)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L116).
+Source signature: [`SPXY(test_size: float = 0.25)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L118).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2085)
 

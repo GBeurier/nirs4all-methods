@@ -65,7 +65,7 @@ The aligned stage has equal support and max absolute 1.40e-12, max relative 1.06
 from n4m.feature_selection.wrapper import EMCUVE
 ```
 
-Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, sample_size: int = 0, n_runs: int = 100, threshold_mode: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L751)).
+Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, sample_size: int = 0, n_runs: int = 100, threshold_mode: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L760)).
 
 **R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

@@ -23,7 +23,7 @@ Single-level DWT coefficient transform.
 from n4m.transform.wavelet import Wavelet
 ```
 
-Source signature: [`Wavelet(family: str = 'haar', mode: str = 'periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L32).
+Source signature: [`Wavelet(family: str = 'haar', mode: str = 'periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L31).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_wavelet.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1851)
 

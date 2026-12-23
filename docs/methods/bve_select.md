@@ -53,7 +53,7 @@ Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import BVE
 ```
 
-Source signature: `BVE(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L498)).
+Source signature: `BVE(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L503)).
 
 **R (source-verified):** [`bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

@@ -25,7 +25,7 @@ Randomly drop individual wavelength channels.
 from n4m.augmentation.spectral import ChannelDropout
 ```
 
-Source signature: [`ChannelDropout(dropout_prob: float = 0.05, mode: str | int = 'zero', rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L617).
+Source signature: [`ChannelDropout(dropout_prob: float = 0.05, mode: str | int = 'zero', rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L590).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_channel_dropout.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L837)
 

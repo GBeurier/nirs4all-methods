@@ -24,7 +24,7 @@ Batch-wise mixup augmentation.
 from n4m.augmentation.mixup import MixupAugmenter
 ```
 
-Source signature: [`MixupAugmenter(alpha: float = 0.2, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L712).
+Source signature: [`MixupAugmenter(alpha: float = 0.2, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L685).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_mixup.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L747)
 

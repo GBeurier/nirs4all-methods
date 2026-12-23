@@ -25,7 +25,7 @@ Multi-level DWT summary features.
 from n4m.transform.wavelet import WaveletFeatures
 ```
 
-Source signature: [`WaveletFeatures(family: str = 'haar', mode: str = 'periodization', max_level: int = 3, entropy: str = 'energy')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L165).
+Source signature: [`WaveletFeatures(family: str = 'haar', mode: str = 'periodization', max_level: int = 3, entropy: str = 'energy')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L138).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_wavelet_features.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1863)
 

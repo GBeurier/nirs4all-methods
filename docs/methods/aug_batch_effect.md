@@ -28,7 +28,7 @@ Random offset, slope and gain batch effects.
 from n4m.augmentation.scattering import BatchEffectAugmenter
 ```
 
-Source signature: [`BatchEffectAugmenter(offset_std: float = 0.0, slope_std: float = 0.0, gain_std: float = 0.0, variation_scope: int = 0, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L836).
+Source signature: [`BatchEffectAugmenter(offset_std: float = 0.0, slope_std: float = 0.0, gain_std: float = 0.0, variation_scope: int = 0, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L809).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aug_batch_effect.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L789)
 

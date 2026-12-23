@@ -75,7 +75,7 @@ Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import SPA
 ```
 
-Source signature: `SPA(*, m_min: int = 1, m_max: int = 0, autoscaling: bool = False, elimination: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L124)).
+Source signature: `SPA(*, m_min: int = 1, m_max: int = 0, autoscaling: bool = False, elimination: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L129)).
 
 **R (source-verified):** [`spa_select(X, Y, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
