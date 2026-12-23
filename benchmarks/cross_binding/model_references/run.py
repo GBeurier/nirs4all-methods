@@ -40,6 +40,7 @@ FAMILIES = (
     "kneen_pascal",
     "vip_spa",
     "spectral_augmentation",
+    "metrics",
 )
 ARTIFACT = "model-references-v1.json"
 

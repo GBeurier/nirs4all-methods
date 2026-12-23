@@ -68,6 +68,14 @@ Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant p
 
 - Secondary: modelskill::rpd 0.1.1 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
+- Secondary: sklearn.metrics (regression) 1.9.1 (`equivalent-on-domain`). Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read mse, max_error, median_ae, mape and explained_variance.
+
+- Secondary: scipy.stats.pearsonr and spearmanr 1.17.1 (`equivalent-on-domain`). Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read pearson_r and spearman_r.
+
+- Secondary: rminer::mmetric 1.5.0 (`equivalent-on-domain`). Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read nmse (RSE / 100), consistency (1 - RRSE / 100) and nmae (NMAE / 100), and also mse, max_error, median_ae, mape, explained_variance and pearson_r.
+
+- Secondary: yardstick::rmse_relative_vec 1.5.0 (`equivalent-on-domain`). Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read nrmse_range, and also mse and mape.
+
 RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RMSE, including infinite RPD/RPIQ on perfect nonconstant fits.
 
 3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.

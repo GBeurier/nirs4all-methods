@@ -648,6 +648,33 @@
     "NumPy sort and monotone cumulative adjustment"
    ]
   },
+  "diagnostics.classification_metrics": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scikit-learn-classification-metrics",
+    "language": "Python",
+    "implementation": "sklearn.metrics (classification)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "version": "1.9.1",
+    "domain": "Unweighted class codes with labels equal to the union of both columns and zero_division=0. Binary scores and class probabilities with every class observed. The multiclass ROC AUC is one-vs-rest and weighted by support. The specificity of a class is recall_score of all the other classes together.",
+    "provenance": "Nine cases pass: four label designs (binary, four classes, sparse codes up to 2^53 - 1, classes absent from one column), tied and reversed scores, and probabilities in one, two and four columns. Maximum absolute 1.12e-16 and relative 3.53e-16."
+   },
+   "secondaries": [
+    {
+     "id": "r-yardstick-classification-metrics",
+     "language": "R",
+     "implementation": "yardstick (classification)",
+     "version": "1.5.0",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Every class occurs in both columns. ROC AUC, log loss, accuracy, kappa, MCC, and the macro, micro and weighted precision, recall, F1 and specificity. The balanced accuracy of yardstick also averages the specificity, and the package has no Jaccard index and no Hamming loss.",
+     "note": "Eight cases pass, maximum absolute 2.23e-16 and relative 2.62e-16."
+    }
+   ]
+  },
   "diagnostics.cluster_jaccard_matrix": {
    "stochastic": false,
    "primary": {
@@ -1255,6 +1282,66 @@
      "register_ids": [
       "rpd-modelskill-rmse"
      ]
+    },
+    {
+     "id": "python-scikit-learn-regression-errors",
+     "language": "Python",
+     "implementation": "sklearn.metrics (regression)",
+     "version": "1.9.1",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "native_compatibility": {
+      "conventions": "descriptive"
+     },
+     "domain": "Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read mse, max_error, median_ae, mape and explained_variance.",
+     "note": "Two cases pass, maximum absolute 4.45e-16 and relative 4.56e-16."
+    },
+    {
+     "id": "python-scipy-stats-correlations",
+     "language": "Python",
+     "implementation": "scipy.stats.pearsonr and spearmanr",
+     "version": "1.17.1",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "native_compatibility": {
+      "conventions": "descriptive"
+     },
+     "domain": "Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read pearson_r and spearman_r.",
+     "note": "Two cases pass, maximum absolute 2.23e-16 and relative 2.51e-16."
+    },
+    {
+     "id": "r-rminer-mmetric",
+     "language": "R",
+     "implementation": "rminer::mmetric",
+     "version": "1.5.0",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "native_compatibility": {
+      "conventions": "descriptive"
+     },
+     "domain": "Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read nmse (RSE / 100), consistency (1 - RRSE / 100) and nmae (NMAE / 100), and also mse, max_error, median_ae, mape, explained_variance and pearson_r.",
+     "note": "Two cases pass, maximum absolute 2.23e-16 and relative 2.75e-16. The unmodified SHA-256-verified CRAN 1.5.0 source file runs without the modelling dependencies of the package."
+    },
+    {
+     "id": "r-yardstick-rmse-relative",
+     "language": "R",
+     "implementation": "yardstick::rmse_relative_vec",
+     "version": "1.5.0",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "native_compatibility": {
+      "conventions": "descriptive"
+     },
+     "domain": "Finite, unweighted pairs with a nonconstant target. Positive and negative targets with ties. Read nrmse_range, and also mse and mape.",
+     "note": "Two cases pass, maximum absolute 2.23e-16 and relative 2.28e-16."
     }
    ],
    "retired_composed_references": [

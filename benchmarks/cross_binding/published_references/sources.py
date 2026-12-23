@@ -61,6 +61,12 @@ SOURCES = {
             "2710458edf2dc385e389c475a1f87cd5db4a424be2b35251e4c1175bd8f8eaec",
             "IOS spxy.m at commit 65736004cf246d384de4fa52bf6e128c800f5c85",
         ),
+        Source(
+            "rminer/metrics.R",
+            "https://raw.githubusercontent.com/cran/rminer/9ba96300dc2d1f81f89b5e5ae0f1526881900ac1/R/metrics.R",
+            "e07d03eb9b870e3aef4b844922e5206e06430a131d2c36ec187fb6ac7919ffb1",
+            "Cortez, R package rminer 1.5.0 on CRAN, file R/metrics.R without the modelling dependencies (GPL-2)",
+        ),
     )
 }
 

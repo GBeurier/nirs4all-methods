@@ -776,6 +776,8 @@ diagnostics.classification_metrics:
   validation: >-
     The binding tests compare the labels outputs with scikit-learn within 1e-12, and ROC AUC and log loss
     within a relative 1e-6. Native tests check all three modes against values derived by hand within 1e-14.
+    Nine campaign cases against scikit-learn 1.9.1 and eight against R yardstick 1.5.0 pass, with a maximum
+    absolute difference of 2.3e-16, directly and through the pipeline of the Python and R SDKs.
     The archived campaign predates the method. For a probability column of a class without observations,
     ROC AUC equals roc_auc_score of scikit-learn 1.9.1 with the argument labels. Earlier versions can refuse this case.
 
@@ -827,7 +829,7 @@ diagnostics.regression_metrics:
   validation: >-
     The modelskill 0.1.1 eight-output bundle qualifies the extended RMSE-denominator convention on three campaign cases. Seven component checks each used one five-observation fixture. The modelskill rpd component shares its implementation family with the primary.
 
-    The binding tests compare the descriptive outputs with scikit-learn, SciPy and NumPy within 1e-12. The archived campaign has no case for them.
+    The binding tests compare the descriptive outputs with scikit-learn, SciPy and NumPy within 1e-12. Two campaign cases compare them with scikit-learn 1.9.1 (errors), SciPy 1.17.1 (correlations), R rminer 1.5.0 (`nmse`, `consistency`, `nmae`) and R yardstick 1.5.0 (`nrmse_range`), with a maximum absolute difference of 4.5e-16, directly and through the pipeline of the Python and R SDKs. The archived campaign predates these outputs.
 
 diagnostics.regression_scores:
   purpose: Quantify held-out predictive error and explained target variance on a common observation set.

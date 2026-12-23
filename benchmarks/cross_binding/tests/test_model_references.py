@@ -53,7 +53,14 @@ def first_cells():
             scenario = (
                 case.scenario
                 if case.method
-                in {"models.sparse.sparse_pls_da", "models.transfer.di_pls"}
+                in {
+                    "diagnostics.classification_metrics",
+                    "diagnostics.regression_metrics",
+                    "models.sparse.sparse_pls_da",
+                    "models.sparse.sparse_simpls",
+                    "models.transfer.di_pls",
+                }
+                or case.scenario.endswith("-scale-y")
                 else None
             )
             seen.setdefault((case.method, case.reference_id, case.role, scenario), case)

@@ -29,6 +29,11 @@ parity:
       function: "sklearn.metrics.precision_recall_fscore_support, cohen_kappa_score, matthews_corrcoef, roc_auc_score, log_loss"
       doi_or_url: "https://scikit-learn.org/stable/api/sklearn.metrics.html"
       publication_ref: null
+    - library: "yardstick (R)"
+      version: "1.5.0"
+      function: "yardstick::accuracy_vec, mcc_vec, kap_vec, precision_vec, recall_vec, f_meas_vec, spec_vec, roc_auc_vec, mn_log_loss_vec"
+      doi_or_url: "https://yardstick.tidymodels.org/reference/index.html"
+      publication_ref: null
   tolerances: []
   profiles:
     - id: "sklearn_classification_v1"
@@ -63,6 +68,14 @@ parity:
       output: "ROC AUC only, with refusal of the same inputs under the probability contract."
       metric: "Relative tolerance 1e-6 and absolute tolerance 1e-12."
       test: "bindings/python/tests/test_classification_metrics.py:test_binary_raw_scores_rank_ties_without_probability_constraints"
+    - id: "published_diagnostic_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 and yardstick 1.5.0."
+      scenario: "Sixty rows in two, three or four unbalanced classes, sparse codes up to 2^53 - 1, classes absent from one column, tied and reversed scores, and probabilities in one, two and four columns."
+      output: "Every output with scikit-learn. ROC AUC, log loss and the label outputs of the same definition with yardstick."
+      metric: "Elementwise budget 1e-12 + 1e-10 x |reference|. Maximum absolute difference 2.23e-16."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
     - id: "class_count_witness_v1"
       operation: "score"
       kind: "analytic_witness"
