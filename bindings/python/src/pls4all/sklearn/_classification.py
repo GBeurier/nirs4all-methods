@@ -39,6 +39,7 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
     center_x, scale_x : bool, default=True
     tol : float, default=1e-6
     max_iter : int, default=500
+        No effect. The fit always converges, whatever the value.
     """
 
     _algorithm = Algorithm.PLS_DA

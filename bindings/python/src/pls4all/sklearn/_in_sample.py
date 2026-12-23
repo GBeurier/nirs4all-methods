@@ -37,6 +37,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.metrics import r2_score
 from sklearn.utils.validation import check_is_fitted
 
 from .. import _methods
@@ -214,7 +215,12 @@ class ContinuumRegression(_MethodResultRegressor):
 
 
 class RecursivePLSRegression(_InSampleOnlyRegressor):
-    """Moving-window recursive PLS."""
+    """Moving-window recursive PLS.
+
+    Row ``i`` is predicted by the model of the ``window_size`` rows before it.
+    The first ``window_size`` rows have no such model: their ``predictions_``
+    are NaN and ``score`` leaves them out.
+    """
 
     def __init__(self, n_components: int = 2, *, window_size: int = 50) -> None:
         self.n_components = n_components
@@ -223,15 +229,43 @@ class RecursivePLSRegression(_InSampleOnlyRegressor):
     def _run_fit(self, ctx, X, y):
         cfg = _basic_cfg(self.n_components)
         try:
-            return _methods.recursive_pls_run(
+            result = _methods.recursive_pls_run(
                 ctx, cfg, X, y, window_size=int(self.window_size)
             )
         finally:
             cfg.close()
+        self._predicted_ = result.vector_int("in_window").astype(bool)
+        return result
+
+    def fit(self, X, y):
+        super().fit(X, y)
+        self.predictions_[~self._predicted_] = np.nan
+        return self
+
+    def __setstate__(self, state):
+        # 1.10 stored 0 for the rows without a model, and did not mark them.
+        if "predictions_" in state and "_predicted_" not in state:
+            predictions = np.array(state["predictions_"])
+            predicted = np.arange(len(predictions)) >= int(state["window_size"])
+            predictions[~predicted] = np.nan
+            state = dict(state, predictions_=predictions, _predicted_=predicted)
+        super().__setstate__(state)
+
+    def score(self, X, y, sample_weight=None):
+        """R2 of the rows that have a prediction."""
+        kept = self._predicted_
+        predictions = self.predict(X)[kept]
+        if sample_weight is not None:
+            sample_weight = np.asarray(sample_weight)[kept]
+        return r2_score(np.asarray(y)[kept], predictions, sample_weight=sample_weight)
 
 
 class LWPLSRegression(_InSampleOnlyRegressor):
-    """Locally-weighted PLS (Næs & Centner 1998)."""
+    """Local PLS: an ordinary PLS on the ``n_neighbors`` nearest training rows.
+
+    These rows all have the same weight. For distance weights, use
+    ``n4m.roles.LWPLS(mode="weighted")``.
+    """
 
     def __init__(self, n_components: int = 2, *, n_neighbors: int = 30) -> None:
         self.n_components = n_components

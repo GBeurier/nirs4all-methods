@@ -170,9 +170,15 @@ def one_se_rule(fold_rmse_matrix, *, max_components: int,
         res.close()
 
 
-def aom_preprocess(X, y=None, *, n_operators: int = 3,
+def aom_preprocess(X, y=None, *, n_operators: int = 1,
                    gating_mode: int = 0) -> np.ndarray:
-    """Run the canonical AOM preprocessing bank and return transformed X."""
+    """Run the first ``n_operators`` of the bank (identity, center, Pareto
+    scaling, autoscaling, SNV) and return transformed X.
+
+    The native routine accepts strict-linear operators only, so it refuses
+    every ``n_operators`` above 1. Use ``pls4all.aom_preprocess_fit`` with a
+    bank of strict-linear operators for a real mixture.
+    """
     import ctypes
     from .._ffi import lib
 
