@@ -118,19 +118,20 @@ def test_kbins_discretizer_constant_and_regular_columns(bins, strategy):
 @pytest.mark.parametrize("strategy", ["uniform", "quantile", "kmeans"])
 @pytest.mark.parametrize("row", [0, 7])
 def test_kbins_discretizer_refuses_nan(row, strategy, make):
-    code = ["uniform", "quantile", "kmeans"].index(strategy)
+    # The role class takes the name of the strategy, the direct class its number.
+    value = strategy if make is roles.IntegerKBinsDiscretizer else ["uniform", "quantile", "kmeans"].index(strategy)
     clean = np.column_stack((np.linspace(0.0, 1.0, 12), np.linspace(5.0, 9.0, 12)))
     expected = kbins_reference(3, strategy).fit_transform(clean)
-    model = make(n_bins=3, strategy=code).fit(clean)
+    model = make(n_bins=3, strategy=value).fit(clean)
     np.testing.assert_array_equal(model.transform(clean), expected)
     missing = clean.copy()
     missing[row, 1] = np.nan
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         model.transform(missing)
-    for value in (np.nan, np.inf, -np.inf):
-        missing[row, 1] = value
+    for bad in (np.nan, np.inf, -np.inf):
+        missing[row, 1] = bad
         with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
-            make(n_bins=3, strategy=code).fit(missing)
+            make(n_bins=3, strategy=value).fit(missing)
 
 
 @pytest.mark.parametrize("strategy", ["uniform", "quantile", "kmeans"])
