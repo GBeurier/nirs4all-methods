@@ -176,7 +176,8 @@ Two ways to reach the engine, both bit-exact vs native:
   `src/wasm_entry.c` (e.g. `n4m_wasm_pls_fit_legacy`): typed arrays in, typed
   arrays out, no handle bookkeeping.
 - **Generic `MethodResult.run`** — call **any** of the ~188 `method_result`
-  producers by symbol, passing `n4m_matrix_view_t*` arguments built from JS.
+  producers by symbol. Pass the context and config handles, the row-major
+  matrices, then the scalar arguments in the order of the C signature.
 
 The generic path **works** and is regression-tested (`test/run_generic_method.mjs`
 fits `n4m_estimators_sparse_simpls_fit` and the generic `n4m_model_fit` and matches the raw
@@ -189,9 +190,12 @@ view-pointer path byte-correct — see the note at the top of `src/wasm_entry.c`
 ```js
 import { loadModule, Context, Config, MethodResult } from "@nirs4all/methods";
 await loadModule();
-const ctx = new Context(), cfg = new Config();
-const X = makeMatrixView(rows, cols, dataF64);   // row-major Float64Array
-const res = MethodResult.run("n4m_estimators_sparse_simpls_fit", ctx, cfg, [X /* , Y */]);
+const ctx = Context.create(), cfg = Config.create();
+cfg.setNComponents(3);
+const X = { data: dataF64, rows, cols };          // row-major Float64Array
+const Y = { data: yF64, rows, cols: 1 };
+const res = MethodResult.run("n4m_estimators_sparse_simpls_fit", ctx.handle, cfg.handle,
+                             [X, Y], [{ kind: "double", value: 0.3 }]);  // sparsity_lambda
 const coef = res.matrix("coefficients");          // typed array + shape
 res.destroy(); cfg.destroy(); ctx.destroy();
 ```

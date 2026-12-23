@@ -4,8 +4,10 @@
 // helper which takes raw double pointers and works around an Emscripten
 // 5.0.7 codegen issue for matrix-view-pointer args (see README "Status").
 
-import { checkStatus, getModule } from "./ffi.js";
-import { Matrix } from "./types.js";
+import { Config, configSettings } from "./config.js";
+import { Context } from "./context.js";
+import { checkStatus, getModule, makeMatrixView, readArrayView } from "./ffi.js";
+import { Algorithm, Matrix, ModelArray, N4mError, Solver, Status } from "./types.js";
 
 export interface PlsModel {
     /** Regression coefficients, row-major (n_features × n_targets). */
@@ -772,15 +774,103 @@ export function computeSplitIndices(kind: SplitKind, X: Matrix, Y: Matrix | null
     }
 }
 
+const SET_N_COMPONENTS = "n4m_config_set_n_components";
+
+/** Setters that an algorithm needs besides setAlgorithm, for the refusal message. */
+const REQUIRED_SETTERS: Partial<Record<Algorithm, string>> = {
+    [Algorithm.PLS_CANONICAL]:
+        "cfg.setDeflation(Deflation.CANONICAL) and cfg.setSolver(Solver.NIPALS) or cfg.setSolver(Solver.SVD)",
+    [Algorithm.PLS_SVD]: "cfg.setDeflation(Deflation.CANONICAL) and cfg.setSolver(Solver.SVD)",
+    [Algorithm.OPLS]: "cfg.setDeflation(Deflation.ORTHOGONAL) and cfg.setSolver(Solver.NIPALS)",
+    [Algorithm.OPLS_DA]: "cfg.setDeflation(Deflation.ORTHOGONAL) and cfg.setSolver(Solver.NIPALS)",
+    [Algorithm.PCR]: "cfg.setSolver(Solver.SVD)",
+};
+
+/** Native fit with the settings made on a Config; the solver is SIMPLS unless set. */
+function _fit_with_settings(context: unknown, settings: ReadonlyMap<string, number>,
+                            X: Matrix, Y: Matrix, n_components: number): PlsModel {
+    if (X.rows !== Y.rows) {
+        throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
+    }
+    const M = getModule();
+    const cleanup: Array<() => void> = [];
+    try {
+        let ctx: Context;
+        if (context instanceof Context && context.handle !== 0) {
+            ctx = context;
+        } else {
+            const own = Context.create();
+            cleanup.push(() => own.destroy());
+            ctx = own;
+        }
+        const cfg = Config.create();
+        cleanup.push(() => cfg.destroy());
+        cfg.setSolver(Solver.SIMPLS);
+        for (const [setter, value] of new Map(settings).set(SET_N_COMPONENTS, n_components)) {
+            checkStatus(M.ccall(setter, "number", ["number", "number"],
+                                [cfg.handle, value]) as number);
+        }
+        const x = makeMatrixView(X.data, X.rows, X.cols);
+        cleanup.push(() => x.free());
+        const y = makeMatrixView(Y.data, Y.rows, Y.cols);
+        cleanup.push(() => y.free());
+        const out = M._malloc(4);
+        cleanup.push(() => M._free(out));
+        M.setValue(out, 0, "i32");
+        const status = M.ccall("n4m_model_fit", "number",
+            ["number", "number", "number", "number", "number"],
+            [ctx.handle, cfg.handle, x.viewPtr, y.viewPtr, out]) as number;
+        const algorithm = settings.get("n4m_config_set_algorithm") as Algorithm | undefined;
+        const required = algorithm === undefined ? undefined : REQUIRED_SETTERS[algorithm];
+        if (status === Status.ERR_UNSUPPORTED && required !== undefined) {
+            throw new N4mError(status,
+                `Algorithm.${Algorithm[algorithm as Algorithm]} needs ${required} before Model.fit`);
+        }
+        checkStatus(status, ctx.handle);
+        const model = M.getValue(out, "i32");
+        cleanup.push(() => { M.ccall("n4m_model_destroy", null, ["number"], [model]); });
+        const read = (which: ModelArray): Float64Array => {
+            M.setValue(out, 0, "i32");
+            checkStatus(M.ccall("n4m_model_get_array", "number",
+                ["number", "number", "number", "number"],
+                [ctx.handle, model, which, out]) as number, ctx.handle);
+            const array = M.getValue(out, "i32");
+            try {
+                return readArrayView(array).data;
+            } finally {
+                M.ccall("n4m_array_free", null, ["number"], [array]);
+            }
+        };
+        return {
+            coefficients: read(ModelArray.COEFFICIENTS),
+            xMean: read(ModelArray.X_MEAN),
+            yMean: read(ModelArray.Y_MEAN),
+            n_features: X.cols,
+            n_targets: Y.cols,
+        };
+    } finally {
+        for (const release of cleanup.reverse()) release();
+    }
+}
+
 /* Legacy class wrapper preserved for backwards compat with the
- * scaffold; not yet exposed via index.ts. */
+ * scaffold. */
 export class Model {
     private _data: PlsModel;
     private constructor(data: PlsModel) { this._data = data; }
 
-    static fit(_ctx: unknown, _cfg: unknown, X: Matrix, Y: Matrix,
-                n_components: number = 3): Model {
-        return new Model(fitPls(X, Y, n_components));
+    /** Fit with the settings made on `cfg`. A setting that was never made is the one of
+     *  {@link fitPls}: SIMPLS, X and Y centred and scaled, and 3 components.
+     *  `n_components`, when given, wins over `cfg.setNComponents`. */
+    static fit(ctx: unknown, cfg: unknown, X: Matrix, Y: Matrix,
+                n_components?: number): Model {
+        const settings = configSettings(cfg);
+        const components = n_components === undefined
+            ? settings.get(SET_N_COMPONENTS) ?? 3 : n_components;
+        const simple = [...settings.keys()].every((setter) => setter === SET_N_COMPONENTS);
+        return new Model(simple
+            ? fitPls(X, Y, components)
+            : _fit_with_settings(ctx, settings, X, Y, components));
     }
     predict(_ctx: unknown, X_new: Matrix): Matrix {
         return predictPls(this._data, X_new);
