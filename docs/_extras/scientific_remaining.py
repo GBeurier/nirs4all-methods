@@ -1857,9 +1857,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "scikit-learn 1.9.1 MinMaxScaler.",
         "Putting wavelength variables on a common bounded numeric scale before distance- or "
         "regularization-sensitive procedures.",
-        "Extrema are sensitive to outliers. The stateless C ABI and Python callable recompute "
-        "them for every input and map constant columns to zero. The generic estimator and "
-        "Python `n4m.roles.SimpleScale` retain the calibration extrema. On a constant "
+        "Extrema are sensitive to outliers. The stateless C ABI recomputes "
+        "them for every input and maps constant columns to zero. The generic estimator and "
+        "the Python classes retain the calibration extrema. On a constant "
         "calibration column they subtract the calibration minimum from held-out values. "
         "Held-out values can fall outside [0, 1].",
         "`n4m.transform.scaling.SimpleScale` uses `n4m_transform_simple_scale_*`; column extrema "
@@ -2306,7 +2306,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "uses the lower code as the negative class. It returns 0 if the union has exactly two "
         "classes and the lower code has no observed support, and NaN if the union has any "
         "other size. ROC AUC is NaN with only one observed class. Probabilities lie in [0, 1] "
-        "and rows with multiple columns must sum to 1 within 1e-6. The caller chooses any "
+        "and rows with multiple columns must sum to 1 within 3.45e-4. The caller chooses any "
         "threshold, argmax or tie policy for converting scores to hard labels.",
         "The generic procedure `diagnostics.classification_metrics` takes predictions as `X` "
         "and observed codes as `y`. The output is 17 named scalars in `labels` mode, "
@@ -3078,7 +3078,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Flagging multivariate score-space extremes directly from a calibration matrix when no "
         "PLS model object is involved.",
         "The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats "
-        "the same input as both PCA fit and scored set. The finite-sample F limit assumes the "
+        "the same input as both PCA fit and scored set. The limit applies to a new row, so fewer "
+        "than $\\alpha$ of the scored rows exceed it: 0.009 instead of 0.05 for 30 normal rows and "
+        "three components. The finite-sample F limit assumes the "
         "classical approximately normal model. The measured relative error of the UCL is below "
         "$10^{-12}$ against mpmath references ($n$ up to $10^6$, $\\alpha$ from $10^{-300}$ to "
         "$1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ "

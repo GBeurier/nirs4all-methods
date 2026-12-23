@@ -39,7 +39,18 @@ Monitor a spectral process against a PLS model fitted to its reference operating
 
 Process or instrument monitoring with paired score-leverage and X-residual alarms from a PLS model of reference (phase-one) data.
 
-The default limits are empirical reference quantiles, whose resolution depends on the reference set size, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
+The default limits are empirical quantiles of the reference rows, which also fitted the PLS model. New rows have larger statistics than these rows, so they exceed the limits more often than `alpha` says. On simulated normal spectra with 40 channels, three components and `alpha=0.05`, this share of new in-control rows raises an alarm (200 repetitions, standard error below 0.01):
+
+| Reference rows | $T^2$ | $Q$ | $T^2$ or $Q$ |
+|---|---|---|---|
+| 30 | 0.13 | 0.22 | 0.30 |
+| 60 | 0.09 | 0.12 | 0.19 |
+| 120 | 0.07 | 0.07 | 0.13 |
+| 500 | 0.06 | 0.05 | 0.11 |
+
+`any_alarms` combines two tests at `alpha`. With exact limits it would flag about $2\alpha$ of the in-control rows, 0.10 here. For few reference rows use the parametric limits: on the same data `limit_type=jm` gives 0.05, 0.09 and 0.13 with 30 rows, and 0.05, 0.06 and 0.10 with 60 rows. They assume approximately normal scores and residuals.
+
+The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
 
 ### Limits and validation
 

@@ -393,17 +393,19 @@ models.local.lw_pls:
   when_to_use: |-
     Local nonlinear calibration where each query is well represented by nearby calibration samples.
 
+    Two calculations share this page. The generic role `LWPLS` uses distance weights by default (`mode="weighted"`). `LWPLSRegression` in Python, `lw_pls_fit` in R and `lw_pls` in Octave and MATLAB use the `knn` calculation: they standardize the columns of X, take the `n_neighbors` training rows nearest to the sample, and fit an ordinary PLS on these rows. Each of these rows has the same weight. The other rows have no effect. The two calculations give different predictions. To get distance weights, use `LWPLS` with `mode="weighted"`.
+
     Each query gets a separate weighted model, and the fitted state is the training set, so prediction cost grows with the number of training rows. Distance scaling, the bandwidth and poor neighbourhood coverage can dominate predictions. In `weighted` mode the distances use the rows as given, so the caller must scale the columns; `n_neighbors` only sets the bandwidth and has to lie between `n_components` + 1 and the number of training rows. If all weights are negligible the fit falls back to uniform weights. Several responses are fitted one at a time with the same weights.
 
     The mapping is `num_comp = n_components`, `localization = max(1, n_neighbors / 2)`, `neighbors = NULL` (every calibration row), `similarity = euclidean`, `scale = FALSE`, `robust = FALSE`, `sparsity = 0`. 6 cells (50 calibration rows, 12 columns, one response, `n_neighbors` 4, 10 and 24, 1 to 3 components, 15 held-out rows) agree to 8.9e-15 absolute and 4.8e-13 relative.
 
-    The `knn` mode has no reference counterpart and is not qualified against an independent implementation.
+    The `knn` mode follows no cited publication. Its predictions equal scikit-learn `PLSRegression(scale=True)` fitted on the same nearest rows (tests with 12, 20 and 48 neighbours and 3 components, limit 1e-10).
 
     The authors' code was not found.
   principle: |-
     For a query $\mathbf x_q$ and each of the $m$ training rows, the Euclidean distance $d_i=\lVert\mathbf x_i-\mathbf x_q\rVert$ is computed on the rows as given. The weights are $\omega_i=\exp\!\big(-d_i/(s_d\,\phi)\big)$, where $s_d$ is the sample standard deviation (divisor $m-1$) of the $m$ distances (taken as 1 if it is zero or not finite) and $\phi=\max(1,n_{\mathrm{nn}}/2)$ with $n_{\mathrm{nn}}$ = `n_neighbors`. If $\sum_i\omega_i\le10^{-10}$ the weights are replaced by $1/m$. A weighted PLS1 regression is then fitted per response on all rows: weighted means $\bar{\mathbf x}_\omega$ and $\bar y_\omega$ centre the data (and the query), and for $a=1,\dots,k$ $\mathbf w_a\propto\mathbf X_c^\top\mathrm{diag}(\omega)\mathbf y_c$, $\mathbf t_a=\mathbf X_c\mathbf w_a$, $\mathbf p_a=\mathbf X_c^\top\mathrm{diag}(\omega)\mathbf t_a/(\mathbf t_a^\top\mathrm{diag}(\omega)\mathbf t_a)$, $q_a=\mathbf y_c^\top\mathrm{diag}(\omega)\mathbf t_a/(\mathbf t_a^\top\mathrm{diag}(\omega)\mathbf t_a)$, followed by deflation of $\mathbf X_c$, $\mathbf y_c$ and the centred query. The prediction is $\bar y_\omega+\sum_a t_{q,a}\,q_a$ with $t_{q,a}=\mathbf x_{q,c}^\top\mathbf w_a$ at each deflation step. A model is fitted for every query, which is what makes the method local.
 
-    In `knn` mode the columns of X are standardized with the training means and sample standard deviations, the `n_neighbors` training rows nearest to the standardized query in squared Euclidean distance are selected, and an ordinary unweighted PLS regression with centred and scaled X and Y and `n_components` components is fitted to them and applied to the query. This mode follows no cited publication and has no independent reference.
+    In `knn` mode the columns of X are standardized with the training means and sample standard deviations, the `n_neighbors` training rows nearest to the standardized query in squared Euclidean distance are selected, and an ordinary unweighted PLS regression with centred and scaled X and Y and `n_components` components is fitted to them and applied to the query. This mode follows no cited publication.
   mathematics: >-
     For Euclidean distances $d_i$ from a query to calibration row $i$, let $s_d$ be the sample standard
     deviation of distances and $k$ the neighbourhood control. Weighted mode uses all training rows with
@@ -414,8 +416,8 @@ models.local.lw_pls:
     lambda_in_similarity: Positive localization divisor in exp(−distance / sample SD / lambda). Zero derives it from the neighbour count.
     n_components: Number of latent components extracted (k).
     n_neighbors: >-
-      Number of retained rows in nearest-neighbour mode, or the locality control for distance weighting
-      across all rows.
+      In `knn` mode, the number of training rows used for each sample, all with the same weight. In
+      `weighted` mode, it sets how fast the weight decreases with the distance and all rows are used.
     mode: Fit all rows with distance-dependent weights or fit only the nearest rows.
   validation: |-
     Reference implementations and parity.

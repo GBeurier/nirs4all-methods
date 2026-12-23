@@ -637,7 +637,18 @@ diagnostics.pls_monitoring:
   when_to_use: |-
     Process or instrument monitoring with paired score-leverage and X-residual alarms from a PLS model of reference (phase-one) data.
 
-    The default limits are empirical reference quantiles, whose resolution depends on the reference set size, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
+    The default limits are empirical quantiles of the reference rows, which also fitted the PLS model. New rows have larger statistics than these rows, so they exceed the limits more often than `alpha` says. On simulated normal spectra with 40 channels, three components and `alpha=0.05`, this share of new in-control rows raises an alarm (200 repetitions, standard error below 0.01):
+
+    | Reference rows | $T^2$ | $Q$ | $T^2$ or $Q$ |
+    |---|---|---|---|
+    | 30 | 0.13 | 0.22 | 0.30 |
+    | 60 | 0.09 | 0.12 | 0.19 |
+    | 120 | 0.07 | 0.07 | 0.13 |
+    | 500 | 0.06 | 0.05 | 0.11 |
+
+    `any_alarms` combines two tests at `alpha`. With exact limits it would flag about $2\alpha$ of the in-control rows, 0.10 here. For few reference rows use the parametric limits: on the same data `limit_type=jm` gives 0.05, 0.09 and 0.13 with 30 rows, and 0.05, 0.06 and 0.10 with 60 rows. They assume approximately normal scores and residuals.
+
+    The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
   principle: >-
     Estimate a PLS score-space and residual-space reference on calibration spectra from the process operating
     normally. Evaluate each new spectrum against the fitted model and flag it when its statistic exceeds
@@ -656,7 +667,7 @@ diagnostics.pls_monitoring:
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
-    alpha: Upper-tail probability for each fitted monitoring limit.
+    alpha: Upper-tail probability of each of the two limits. With empirical limits it is the share of the reference rows above the limit, not the false alarm rate for new rows.
     score_scale: Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$.
     limit_type: Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit.
   reference_notes: |-
@@ -721,7 +732,8 @@ diagnostics.classification_metrics:
     0 or 1. Class 1 is positive. For `probabilities`, supply one column of class 1
     probabilities, or $K$ columns for classes $0, \ldots, K-1$ in that order. With two
     columns, the last column is positive. Probability values must be in $[0,1]$ and rows
-    with multiple columns must sum to 1 within $10^{-6}$. The procedure uses the supplied
+    with multiple columns must sum to 1 within $3.45 \times 10^{-4}$. The multiclass ROC AUC of
+    scikit-learn has a stricter limit and refuses some rows that are accepted here. The procedure uses the supplied
     values directly. Apply any threshold, argmax or tie policy upstream to obtain hard labels.
   principle: >-
     Hard-label metrics count observed, predicted and correctly predicted rows by label.
@@ -761,6 +773,11 @@ diagnostics.classification_metrics:
     prediction_kind: >-
       Select labels for hard class codes, binary_scores for one raw ranking column, or
       probabilities for one binary probability column or multiple ordered class columns.
+  validation: >-
+    The binding tests compare the labels outputs with scikit-learn within 1e-12, and ROC AUC and log loss
+    within a relative 1e-6. Native tests check all three modes against values derived by hand within 1e-14.
+    The archived campaign predates the method. For a probability column of a class without observations,
+    ROC AUC equals roc_auc_score of scikit-learn 1.9.1 with the argument labels. Earlier versions can refuse this case.
 
 diagnostics.regression_metrics:
   purpose: >-
@@ -809,6 +826,8 @@ diagnostics.regression_metrics:
       or add descriptive errors, scaled errors and signed correlations to the extended outputs (descriptive).
   validation: >-
     The modelskill 0.1.1 eight-output bundle qualifies the extended RMSE-denominator convention on three campaign cases. Seven component checks each used one five-observation fixture. The modelskill rpd component shares its implementation family with the primary.
+
+    The binding tests compare the descriptive outputs with scikit-learn, SciPy and NumPy within 1e-12. The archived campaign has no case for them.
 
 diagnostics.regression_scores:
   purpose: Quantify held-out predictive error and explained target variance on a common observation set.

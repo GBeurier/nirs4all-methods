@@ -154,14 +154,16 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/kernel_pls.cpp"),
     ),
     "lw_pls": (
-        "Local nonlinear calibration where each query is well represented by nearby calibration samples.",
+        "Local nonlinear calibration where each query is well represented by nearby calibration samples.\n\n"
+        r'Two calculations share this page. The generic role `LWPLS` uses distance weights by default (`mode="weighted"`). `LWPLSRegression` in Python, `lw_pls_fit` in R and `lw_pls` in Octave and MATLAB use the `knn` calculation: '
+        r'they standardize the columns of X, take the `n_neighbors` training rows nearest to the sample, and fit an ordinary PLS on these rows. Each of these rows has the same weight. The other rows have no effect. The two calculations give different predictions. To get distance weights, use `LWPLS` with `mode="weighted"`.',
         r"Each query gets a separate weighted model, and the fitted state is the training set, so prediction cost grows with the number of training rows. "
         r"Distance scaling, the bandwidth and poor neighbourhood coverage can dominate predictions. In `weighted` mode the distances use the rows as given, so the caller must scale the columns; `n_neighbors` only sets the bandwidth and has to lie between `n_components` + 1 and the number of training rows. "
         r"If all weights are negligible the fit falls back to uniform weights. Several responses are fitted one at a time with the same weights." "\n\n"
         r"Reference implementations and parity. Primary reference: R `lwpls::lwpls_fit` 0.3.0 (Goueguel, CRAN; its documentation cites Kim et al. 2011), an independent published implementation, weighted mode, status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$. "
         r"The mapping is `num_comp = n_components`, `localization = max(1, n_neighbors / 2)`, `neighbors = NULL` (every calibration row), `similarity = euclidean`, `scale = FALSE`, `robust = FALSE`, `sparsity = 0`. "
         r"6 cells (50 calibration rows, 12 columns, one response, `n_neighbors` 4, 10 and 24, 1 to 3 components, 15 held-out rows) agree to 8.9e-15 absolute and 4.8e-13 relative. "
-        r"The `knn` mode has no reference counterpart and is not qualified against an independent implementation. The authors' code was not found. "
+        r"The `knn` mode follows no cited publication. Its predictions equal scikit-learn `PLSRegression(scale=True)` fitted on the same nearest rows (tests with 12, 20 and 48 neighbours and 3 components, limit 1e-10). The authors' code was not found. "
         r"Secondary reference: `sklearn_reference.WeightedLocalPLS`, the former primary, an in-repository adapter that applies query-local weighted centring and square-root row scaling and then scikit-learn `PLSRegression` for each response (composed from a published primitive, not an independent LW-PLS implementation), status equivalent: the anchored campaign compared it with the SDK results in 8 scopes, all within the budget, with a largest difference of 6.6e-16. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.local.lw_pls`. "
         r"[Package reference](https://cran.r-project.org/web/packages/lwpls/refman/lwpls.html)",
@@ -1070,7 +1072,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                 r"standardized query in squared Euclidean distance are selected, and an "
                 r"ordinary unweighted PLS regression with centred and scaled X and Y and "
                 r"`n_components` components is fitted to them and applied to the query. This "
-                r"mode follows no cited publication and has no independent reference."),
+                r"mode follows no cited publication."),
             'title': 'Locally weighted PLS (LW-PLS)'},
  'mb_pls': {'paper': ('Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of '
                       'multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics '
@@ -2100,7 +2102,7 @@ REGISTRY_NOTES = {
     ),
     "lw_pls": (
         "The Gaussian-weighted mode is compared with R `lwpls::lwpls_fit` 0.3.0 (Kim et al. 2011); "
-        "the nearest-neighbour mode (`mode = knn`) has no independent reference."
+        "the nearest-neighbour mode (`mode = knn`) is compared with scikit-learn `PLSRegression` on the same nearest rows."
     ),
     "n_pls": (
         "`npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/) (GPL), "

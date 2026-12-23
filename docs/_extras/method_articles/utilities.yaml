@@ -24,13 +24,15 @@ utilities.finite_column_quantiles:
 
 utilities.hotelling_t2:
   purpose: >-
-    Flag new spectra whose score-space distance exceeds the expected range of the calibration population.
+    Flag calibration spectra whose score-space distance exceeds the range expected for a new spectrum of the same population.
   when_to_use: |-
     Flagging multivariate score-space extremes directly from a calibration matrix when no PLS model object is involved.
 
     The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats the same input as both PCA fit and scored set.
 
     The finite-sample F limit assumes the classical approximately normal model.
+
+    The limit applies to a new row, but the scored rows are the rows of the fit, whose distances are smaller. Fewer than `alpha` of them are flagged: at `alpha=0.05` with three components, 0.009 of normal rows for $n=30$, 0.027 for $n=60$ and 0.042 for $n=200$.
 
     The measured relative error of the UCL is below $10^{-12}$ against mpmath references ($n$ up to $10^6$, $\alpha$ from $10^{-300}$ to $1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ with $k=127$ and $\alpha=10^{-100}$ give $7.2\times10^{-12}$.
   principle: >-

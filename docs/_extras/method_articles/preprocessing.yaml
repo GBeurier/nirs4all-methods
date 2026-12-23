@@ -1022,7 +1022,7 @@ preprocessing.scaling.simple_scale:
   reference_notes: |-
     A range strictly below $10\varepsilon$ for binary64 uses a unit denominator, as in scikit-learn MinMaxScaler.
 
-    The stateless C ABI and Python callable recompute them for every input and map constant columns to zero.
+    The stateless C ABI recomputes them for every input and maps constant columns to zero.
 
     [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.simple_scale.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
 

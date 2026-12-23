@@ -90,6 +90,22 @@ parity:
       output: "Eight named regression metrics; positive infinite RPD and RPIQ on perfect fit."
       metric: "Each finite metric has atol=1e-12; infinity sign exact."
       test: "bindings/python/tests/test_live_diagnostic_references.py:test_regression_metrics_live_sklearn_numpy"
+    - id: "sklearn_scipy_descriptive_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "scikit-learn regression errors, scipy.stats.pearsonr and spearmanr, and NumPy variance and range."
+      scenario: "conventions=descriptive on negative targets with ties and a zero, on positive targets with ties, and on a perfect prediction."
+      output: "mse, max_error, median_ae, mape, explained_variance, consistency, nmse, nmae, nrmse_range, pearson_r and spearman_r. The standard and extended outputs are unchanged."
+      metric: "Absolute and relative tolerance 1e-12."
+      test: "bindings/python/tests/test_regression_metrics_descriptive.py:test_descriptive_regression_metrics_match_independent_references"
+    - id: "descriptive_witness_v1"
+      operation: "score"
+      kind: "analytic_witness"
+      reference: "Values derived by hand from the errors, deviations and ranks."
+      scenario: "conventions=descriptive on tied, offset, scaled, falling, constant and perfect series, and on values near the binary64 range."
+      output: "The descriptive outputs, their infinite and undefined values, and refusal of non-finite input."
+      metric: "Bounds stated by each assertion, exact infinities and exact NaN positions."
+      test: "cpp/tests/test_statistics_procedures.cpp:test_regression_metrics_descriptive"
   fixtures: []
   divergence_id: null
   tolerances: []

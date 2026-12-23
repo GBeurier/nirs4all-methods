@@ -113,6 +113,18 @@ that block's joint calibration scores. The fitted transform returns joint
 scores for supplied rows. The N4ME state retains the fitted projection and
 omits the calibration diagnostics.
 
+## Augmenters that depend on the other rows
+
+The `capabilities` array of the JSON manifest contains `batch_dependent` when a
+row of the output of an augmenter depends on the values of the other rows of
+the call. This holds for `augmentation.mixup.mixup` and
+`augmentation.mixup.local_mixup`, which combine rows, and for
+`augmentation.splines.spline_y_perturbations`, whose amplitude comes from the
+maximum of the matrix. Give these methods all training rows of a fold in one
+call. If the rows are split into several calls, the results change even with
+the same seed. The flag is in the JSON manifest only, not in the capability
+bits of `n4m_method_info_v1`.
+
 ## Target-domain alignment
 
 Each method in the JSON manifest declares `target_domain_alignment`. An empty

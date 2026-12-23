@@ -5607,15 +5607,15 @@
     "catalog/methods/selection.vip_spa.yaml": "8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901",
     "catalog/methods/selection.wvc.yaml": "cc7d3f02ed6bae0756d9333e66fa07140bb66d6aa5939b024e134000a70c7b75",
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
-    "docs/_extras/method_articles/diagnostics.yaml": "0459ad5fadad9fa419f7a9fe4d14a79d773fc5cabc894ae9cd7908ce7728919c",
+    "docs/_extras/method_articles/diagnostics.yaml": "cc3abf600a7fdfe4242cc1708f6e0bc7190594ac221dd27fe4a9853b62fe2ea1",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
-    "docs/_extras/method_articles/models.yaml": "681ed950f9bd9a7cf38f793bcd9d96d9ebc307216d9eb8b2bd01c6c5800217db",
-    "docs/_extras/method_articles/preprocessing.yaml": "4187cabd24ff7502d7d9558269faf307bcf7a03ecacf37fef94507d44af03c67",
+    "docs/_extras/method_articles/models.yaml": "c9d2378bb6937a0cda12e891ad5b56e913d659d31fe539eba512e53d08c6a988",
+    "docs/_extras/method_articles/preprocessing.yaml": "3c0855eca44d84c70272096f8862be6f7112c1f36765a64f9b70d52d6e1a4e06",
     "docs/_extras/method_articles/selection.yaml": "5490580162fc90ac18a7519239b99d6f6bf03fffb4d1875ce77ee3f166885948",
     "docs/_extras/methods_bibliography.py": "84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec",
-    "docs/_extras/scientific_legacy.py": "fd132f628e856d8256abb27d4866e040a5586ffac0adf04ae39672ca874a25ff",
-    "docs/_extras/scientific_remaining.py": "ed04c8d15f05eb02d38c10ae0ffa5a67249ead3cc34d7eed202e3df8d93e0a75"
+    "docs/_extras/scientific_legacy.py": "1e8b3a56b77452ad4bc9fb8f1353accef17bb1294106d8703622e2e2d3e5c14a",
+    "docs/_extras/scientific_remaining.py": "a59736ae70baa5ed2cdeb506cc66e1c0662680d94a2ef3afb832b87d11763c65"
   }
 }
