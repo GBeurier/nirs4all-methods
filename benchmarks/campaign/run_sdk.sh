@@ -3,6 +3,14 @@
 # independent, frozen SDK process. The two Python environments must not mix.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# This lane needs the installed SDKs only, no archived CLI measurement.
+if [[ ${1:-} == host-controllers ]]; then
+    shift
+    source "${CAMPAIGN_SDK_ENV:?Point this at the frozen catalog environment script}"
+    export PYTHONPATH="$here/../..${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
+    export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
+    exec "$SDKPY" "$here/host_controllers.py" "$@"
+fi
 cli=$1
 out=$2
 shift 2

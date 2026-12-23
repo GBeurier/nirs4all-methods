@@ -287,8 +287,10 @@ def join(record, observations, revision, operands=None):
     )
     row["fixture_domain"] = record.get("fixture_domain", "other")
     row["runs"] = {"cli": [], "sdk": [native, external]}
-    for run in (native, external):
-        run["mode"] = "sdk"
+    # `mode` names the lane that the site reads. The reference of these lanes is
+    # called directly in the language of the SDK, not through the SDK.
+    for run, place in ((native, "sdk"), (external, "direct")):
+        run.update(mode="sdk", executed_in=place)
     for edge in row["comparisons"]:
         edge["mode"] = "sdk"
         if record.get("measurement_only"):

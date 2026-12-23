@@ -75,6 +75,37 @@ language of the reference. The held-out regressor probe predicts from the
 refit. Recorded draws for resampling must match the candidate, ordered fit
 population and fold. Input or identity mismatches refuse a comparison.
 
+In these lanes the SDK runs `n4m` and the reference runs directly, in the
+same language. The site reads `mode: sdk` for both. The field `executed_in`
+of each run is `sdk` or `direct` and says where it ran.
+
+### Both implementations in the pipeline
+
+`host_nodes.json` lists the references of `parity/reference_model.json` that a
+third-party controller of the SDK of their language can host. The
+`host-controllers` lane gives four runs for each on the same operands: `n4m`
+and the reference, each called directly and inside a public `nirs4all.run`
+with the default engine `dag-ml`. It needs the installed SDK only.
+
+```bash
+CAMPAIGN_SDK_ENV=env.sh benchmarks/campaign/run_sdk.sh host-controllers "$out/host.json"
+CAMPAIGN_SDK_ENV=env.sh benchmarks/campaign/run_sdk.sh host-controllers "$out/quick.json" \
+    --methods models.regularized.ridge filters.correlation
+```
+
+`n4m` holds the `n4m` parameters and `nodes` the library classes, where
+`$name` takes the value of the `n4m` parameter `name`. A pipeline returns
+predictions, so the same Methods ridge follows a transform in all four runs.
+Three folds and held-out rows answer two separate questions:
+
+* `direct = pipeline`: the same code must give the same bits. The operands
+  are multiples of 2^-12, which float32 holds exactly, and a first step
+  returns float64. A difference is a defect of the pipeline or controller.
+* `n4m = reference`: the equivalence budget of the model applies to the
+  predictions. For a transform, `spectra` also scores the transformed
+  spectra, with the conditioning budget when the model declares one. No
+  recorded draw enters a pipeline: references that need them are unscored.
+
 Check `pairs/*.errors` and `unscored.json` before interpreting coverage.
 An omitted field is outside the measured SDK comparison. JavaScript runs
 in the Chromium page that executes the WASM SDK. The CLI uses Node with

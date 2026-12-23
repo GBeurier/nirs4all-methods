@@ -202,6 +202,32 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_a_hosted_reference_gives_four_runs_and_detects_a_wrong_parameter():
+    import copy
+
+    import pytest
+
+    pytest.importorskip("nirs4all")
+    from host_controllers import cases, chains, measure
+
+    [(method, reference)] = cases("Python", ["models.regularized.ridge"])
+    outputs, errors, verdict = measure(method, reference)
+    assert not errors
+    assert {form: list(runs) for form, runs in outputs.items()} == {
+        "n4m": ["direct", "pipeline"],
+        "reference": ["direct", "pipeline"],
+    }
+    assert len(verdict) == 4 and all(v["within"] for v in verdict.values())
+
+    hosted = copy.deepcopy(chains(method, reference))
+    hosted["reference"][0]["params"]["alpha"] *= 1.001
+    verdict = measure(method, reference, hosted=hosted)[2]
+    assert {name for name, v in verdict.items() if not v["within"]} == {
+        "reference direct = pipeline",
+        "n4m = reference, pipeline",
+    }
+
+
 def test_transform_support_preserves_feature_ids_and_cardinality():
     from project_sdk import support_reference
 

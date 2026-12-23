@@ -390,6 +390,7 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
         row["runs"] = {"cli": [], "sdk": [arm, ref]}
         for item in [arm, ref, *row["comparisons"]]:
             item["mode"] = "sdk"
+        arm["executed_in"], ref["executed_in"] = "sdk", "direct"
         row = project_scope(row, validate_outputs=True, preserve_retired_controls=True)
         row.update(sdk=sdk, input_sha256=[digest])
     return row
