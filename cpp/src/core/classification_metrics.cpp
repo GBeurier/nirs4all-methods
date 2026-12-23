@@ -250,8 +250,9 @@ struct LabelCounts {
                : static_cast<double>(numerator) / static_cast<double>(denominator);
 }
 
-// Match DAG-ML's executable class-probability block, including float32 exports.
-constexpr double kProbabilitySumTolerance = 1e-6;
+// sqrt(FLT_EPSILON), as in DAG-ML, for binary32 probabilities and their means. The log loss of
+// scikit-learn warns above it. Its multiclass ROC AUC refuses rows that are accepted here.
+constexpr double kProbabilitySumTolerance = 3.4526698300124393e-4;
 
 [[nodiscard]] n4m_status_t validate_scored_views(::n4m::core::Context& ctx,
                                                  const n4m_matrix_view_t& observed,
@@ -726,7 +727,7 @@ n4m_status_t compute_probability_classification_metrics(
             sum += value;
         }
         if (!one_column && std::fabs(sum - 1.0) > kProbabilitySumTolerance) {
-            ctx.set_errorf("probabilities (X) must sum to 1 within 1e-6; got %.17g at row %llu",
+            ctx.set_errorf("probabilities (X) must sum to 1 within 3.45e-4; got %.17g at row %llu",
                            sum, ull(row));
             return N4M_ERR_INVALID_ARGUMENT;
         }

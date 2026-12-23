@@ -870,11 +870,14 @@ void test_classification_scores(n4m_context_t* ctx) {
     const double third = static_cast<double>(1.0F / 3.0F);
     CHECK(loss_near(run({2}, {third, third, third}, "probabilities"), -std::log(third)));
 
-    // Row sums are checked at 1e-6 and an accepted row is not normalized.
+    // GaussianNB of scikit-learn on binary32 spectra: off by 2e-6, also as a mean over folds.
+    CHECK(loss_near(run({1}, {0.3, 0.700002}, "probabilities"), -std::log(0.700002)));
+
+    // Row sums are checked at sqrt(FLT_EPSILON) and an accepted row is not normalized.
     CHECK(loss_near(run({1}, {0.5, 0.5 + 5e-8}, "probabilities"), -std::log(0.5 + 5e-8)));
     CHECK(loss_near(run({0}, {0.3333335, 0.3333335, 0.3333335}, "probabilities"),
                     -std::log(0.3333335)));
-    for (const double p : {0.5 + 2e-6, 0.5 - 2e-6, 0.0})
+    for (const double p : {0.5 + 4e-4, 0.5 - 4e-4, 0.0})
         CHECK(refused(run({1}, {0.5, p}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
     // Values in [0, 1] that do not sum to 1 are not multiclass probabilities.
     CHECK(refused(run({0}, {0.9, 0.8, 0.7}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
