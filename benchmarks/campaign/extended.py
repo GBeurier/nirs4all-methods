@@ -179,7 +179,8 @@ def python_stock(name, package, x, y, query, params):
         centered = y - y.mean(0)
         predictions = []
         for row in cross:
-            ids = np.argsort(-row)[: params["k"]]
+            distance = np.diag(gram) - 2 * row
+            ids = np.argsort(distance, kind="stable")[: params["k"]]
             sub = gram[np.ix_(ids, ids)]
             if package == "scikit-learn":
                 from sklearn.kernel_ridge import KernelRidge

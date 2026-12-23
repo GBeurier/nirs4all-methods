@@ -2065,8 +2065,8 @@
     "implementation": "numpy.argsort and numpy.linalg.solve on centered kernel submatrices",
     "basis": "composed-primitives",
     "draws": "deterministic",
-    "domain": "Centered linear training and cross kernels with positive ridge penalty and untied top-k similarity.",
-    "provenance": "Independent dual Gram solve in test_local_ridge.py.",
+    "domain": "Centered linear training and cross kernels with positive ridge penalty and the k nearest rows in kernel distance, without ties at rank k.",
+    "provenance": "Independent dual Gram solve in test_local_ridge.py. The same file checks scikit-learn NearestNeighbors and Ridge on globally centered data, which replace nirs4all-aom 0.10.4: that version ranks by inner product, which does not choose the nearest rows.",
     "lane": "extended"
    },
    "secondaries": [
@@ -2078,7 +2078,7 @@
      "version": "1.9.1",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Top-k linear kernel, positive penalty, training-only means.",
+     "domain": "The k nearest rows in linear kernel distance, positive penalty, training-only means.",
      "lane": "extended",
      "evidence": "campaign",
      "match": []

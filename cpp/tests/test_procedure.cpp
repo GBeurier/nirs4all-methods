@@ -1447,6 +1447,43 @@ void test_ragged_summary_extremes(n4m_context_t* ctx) {
           f[3] == 1e308);
 }
 
+// Rows 0, 1, 2, 9 with y = x have the mean 3, so one row r and a penalty of 1
+// predict 3 + (q - 3)(r - 3)^2 / ((r - 3)^2 + 1).
+void test_local_ridge_neighbours(n4m_context_t* ctx) {
+    current_ = "local ridge neighbours";
+    int32_t index = -1;
+    CHECK(n4m_method_find("models.local.local_ridge", &index) == N4M_OK);
+    const double x[4] = {0, 1, 2, 9}, same[4] = {5, 5, 5, 5};
+    // The second query lies halfway between the first two rows.
+    const double query[2] = {4, 0.5};
+    const n4m_matrix_view_t X = view(x, 4, 1), Same = view(same, 4, 1), Z = view(query, 2, 1);
+    auto predict = [&](const n4m_matrix_view_t& train, int64_t k) {
+        n4m_params_t* params = nullptr;
+        CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "k", k) == N4M_OK);
+        n4m_fit_inputs_v1_t in{};
+        in.struct_size = sizeof(in);
+        in.X = &train;
+        in.Y = &X;
+        in.X_target = &Z;
+        ResultPtr out;
+        const n4m_status_t st = n4m_procedure_run(ctx, index, params, &in, &out.p);
+        n4m_params_destroy(params);
+        CHECK(st == N4M_OK);
+        const double* values = nullptr;
+        int64_t rows = 0, cols = 0;
+        CHECK(n4m_method_result_get_double_matrix(out.p, "predictions", &values, &rows, &cols) ==
+              N4M_OK);
+        CHECK(rows == 2 && cols == 1);
+        return std::vector<double>(values, values + 2);
+    };
+    const auto near = predict(X, 1);
+    CHECK(std::abs(near[0] - 3.5) < 1e-14);   // row 2; the inner product would take row 9
+    CHECK(std::abs(near[1] - 0.75) < 1e-14);  // rows 0 and 1 are equally near: row 0
+    // Equal rows carry no information: the mean response.
+    CHECK(predict(Same, 2) == std::vector<double>({3, 3}));
+}
+
 // ---- diagnostics.spectral_population_events_qc --------------------------------
 
 // Deterministic normal draws (portable: no std::normal_distribution).
@@ -1705,6 +1742,7 @@ int main() {
     const Inputs inputs;
     guarded([&] { test_entry_points(ctx); });
     guarded([&] { test_ragged_summary_extremes(ctx); });
+    guarded([&] { test_local_ridge_neighbours(ctx); });
     guarded([&] { test_population_events(ctx); });
     int32_t estimator_index = -1;
     n4m_method_find("models.pls.pls_regression", &estimator_index);

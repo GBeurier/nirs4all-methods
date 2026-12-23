@@ -35,7 +35,7 @@ Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11]
 
 ### Mathematical principle
 
-Select the largest training cross-kernel entries for each query, solve ridge on the corresponding training submatrix and optionally blend with global ridge.
+Select the training rows nearest to each query in kernel distance, solve ridge on the corresponding training submatrix and optionally blend with global ridge. The largest inner products with the query do not identify the nearest rows.
 
 ### Appropriate uses
 
@@ -43,7 +43,7 @@ Compare locality on training-only partitions. The published local ablation can p
 
 ### Limits and validation
 
-Fix the training representation before querying. A similarity tie favors the earlier training row.
+Fix the training representation before querying. A distance tie favors the earlier training row.
 
 ### Implementation
 
@@ -56,13 +56,13 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblo
 ## Qualification
 
 The primary reference uses numpy.argsort and numpy.linalg.solve on centered kernel submatrices (composed stock primitives).
-Centered linear training and cross kernels with positive ridge penalty and untied top-k similarity.
+Centered linear training and cross kernels with positive ridge penalty and the k nearest rows in kernel distance, without ties at rank k.
 
-- Secondary: scikit-learn KernelRidge on a selected centered Gram matrix 1.9.1 (`equivalent-on-domain`). Top-k linear kernel, positive penalty, training-only means.
+- Secondary: scikit-learn KernelRidge on a selected centered Gram matrix 1.9.1 (`equivalent-on-domain`). The k nearest rows in linear kernel distance, positive penalty, training-only means.
 
 ## Catalog note
 
-Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation.
+Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation. The neighbors are the nearest rows. nirs4all-aom 0.10.4 took the largest inner products and is no longer a reference.
 
 
 _See also_: [methods index](index.md).

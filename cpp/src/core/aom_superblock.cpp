@@ -1027,17 +1027,23 @@ n4m_status_t local_ridge(Context& ctx, const n4m_matrix_view_t& X, const n4m_mat
     }
     Vec result(m * q);
     Index order = iota_index(n);
-    Vec similarities(n);
+    Vec distances(n);
     for (std::size_t i = 0; i < m; ++i) {
         Head local;
         if (beta > 0 && k < n) {
-            for (std::size_t r = 0; r < n; ++r)
-                similarities[r] = std::inner_product(x.data() + r * p, x.data() + (r + 1) * p,
-                                                       z.data() + i * p, 0.0);
+            // Squared kernel distance K(q,q) - 2 K(q,r) + K(r,r), from the differences
+            // so that close rows do not cancel.
+            for (std::size_t r = 0; r < n; ++r) {
+                distances[r] = 0.0;
+                for (std::size_t j = 0; j < p; ++j) {
+                    const double d = x[r * p + j] - z[i * p + j];
+                    distances[r] += d * d;
+                }
+            }
             std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(k),
                               order.end(), [&](std::size_t a, std::size_t b) {
-                if (similarities[a] == similarities[b]) return a < b;
-                return similarities[a] > similarities[b];
+                if (distances[a] == distances[b]) return a < b;
+                return distances[a] < distances[b];
             });
             const Index chosen(order.data(), order.data() + k);
             Vec block = take_rows(x, p, chosen);

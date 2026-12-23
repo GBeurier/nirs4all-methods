@@ -32,6 +32,15 @@ and `SparsePLSDAClassifier` was plain PLS-DA. Published results that change:
   standard deviation at 0.3.
 - A threshold outside [0, 1) is refused.
 
+Breaking, every language: local ridge (`models.local.local_ridge`) uses the `k`
+training rows nearest to the query, by kernel distance. It took the rows with
+the largest centered inner product with the query. These are rows far from the
+training mean, not near ones, so its predictions change whenever `k` is smaller
+than the number of training rows and `local_weight_beta` is above 0. Global
+ridge keeps its values. The reference is now scikit-learn `NearestNeighbors`
+and `Ridge` on globally centered data, instead of nirs4all-aom 0.10.4, which
+has the same defect.
+
 R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
 Their predictions change when the threshold drops a feature.

@@ -404,8 +404,9 @@ Use explicit fold identities for a seeded partition. The SVD is deterministic.
 `LocalRidge(k=50, alpha=1, local_weight_beta=1).run(X, y, X_target=z)`
 takes one candidate and an independent query block. It returns predictions
 and the effective neighbor count. Supply the same training-fitted feature
-map to both operands. Similarity is the centered linear cross-kernel.
-Calibration rows keep their original order for exact ties. A neighborhood
+map to both operands. The neighbors are the calibration rows nearest to the
+query in the distance of the linear kernel. Calibration rows keep their
+original order for exact ties. A neighborhood
 that spans the training set gives global ridge. For each inner training
 partition fit all branch transforms and evaluate the grid of neighborhood
 sizes, penalties and blend coefficients on that fold's validation rows.

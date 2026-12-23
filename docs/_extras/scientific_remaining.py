@@ -61,11 +61,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Local Ridge with kernel neighborhoods",
         "Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11]"
         "(https://arxiv.org/abs/2605.13587).",
-        "Select the largest training cross-kernel entries for each query, solve ridge on the "
-        "corresponding training submatrix and optionally blend with global ridge.",
+        "Select the training rows nearest to each query in kernel distance, solve ridge on the "
+        "corresponding training submatrix and optionally blend with global ridge. The largest "
+        "inner products with the query do not identify the nearest rows.",
         "Compare locality on training-only partitions. The published local ablation can perform "
         "worse than global ridge. Keep an independent evaluation set.",
-        "Fix the training representation before querying. A similarity tie favors the earlier training row.",
+        "Fix the training representation before querying. A distance tie favors the earlier training row.",
         "A fixed candidate returns predictions and the effective neighbor count. The caller owns "
         "fold identities, branch training and selection across candidates.",
         _REPO + "cpp/src/core/aom_superblock.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
