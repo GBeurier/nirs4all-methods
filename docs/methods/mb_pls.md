@@ -66,6 +66,7 @@ Use for aligned spectral ranges or measurements from several instruments. Choose
 ### Limits and validation
 
 Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.
+With `scale_y=True`, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14, directly and through the pipeline of the R SDK.
 
 ### Implementation
 
@@ -73,7 +74,7 @@ The MBPLS role accepts a block-width vector with the calibration matrix and expo
 predictor in the original feature coordinates. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
 
-MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE, or scale.Y=TRUE with `scale_y=True`. Use block_weighting=none for unequal widths.
 
 ### Sources and provenance
 
@@ -82,7 +83,7 @@ Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/ni
 ## Qualification
 
 Primary reference: MBAnalysis::MBPLS 2.1.1.
-Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE, or scale.Y=TRUE with scale_y=true. Use block_weighting=none for unequal widths.
 
 [Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
 
@@ -117,7 +118,7 @@ Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', so
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. With scaled responses, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14.. The native and published calls use the same calibration matrix.
 
 - **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
 

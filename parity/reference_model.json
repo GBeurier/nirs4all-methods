@@ -2165,7 +2165,7 @@
      "version": "1.9.1",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The k nearest rows in linear kernel distance, positive penalty, training-only means.",
+     "domain": "The k nearest rows in linear kernel distance, positive penalty, training-only means. NearestNeighbors chooses the rows.",
      "lane": "extended",
      "evidence": "campaign",
      "match": []
@@ -2206,8 +2206,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "version": "2.1.1",
-    "domain": "Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.",
-    "provenance": "Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget."
+    "domain": "Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE, or scale.Y=TRUE with scale_y=true. Use block_weighting=none for unequal widths.",
+    "provenance": "Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. With scaled responses, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14."
    },
    "secondaries": [
     {
@@ -2241,8 +2241,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "version": "2.1.1",
-    "domain": "One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.",
-    "provenance": "Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget."
+    "domain": "One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE. Several responses and scale.Y=TRUE need preset=mbanalysis_2_1_1, with scale_y=true for the second.",
+    "provenance": "Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. With the preset and scaled responses, four cells with two responses in different units pass, maximum absolute 4.27e-13 and relative 4.15e-14."
    },
    "secondaries": [
     {
@@ -2942,7 +2942,8 @@
     "implementation": "R spls::spls with SIMPLS",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R spls (Chun & Keleş)"
+    "domain": "Threshold eta from 0 to below 1 with the package defaults kappa=0.5, select=pls2 and fit=simpls. The default fit has scale.x=TRUE and scale.y=TRUE. The configuration of the C ABI sets the other scaling choices.",
+    "provenance": "R spls (Chun & Keleş). Six cells with one or two responses, thresholds 0, 0.4 and 0.7 and the four scaling choices pass, maximum absolute 6.73e-13 and relative 2.97e-12. With scale.y=TRUE, predict.spls 2.3.2 leaves the response in scaled units, and the comparison multiplies by the standard deviations of the fitted object (normy)."
    },
    "secondaries": []
   },

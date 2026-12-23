@@ -108,6 +108,39 @@ def mb_pls_cases():
                     )
 
 
+def mb_pls_scaled_response_cases():
+    """MB-PLS with scale_y against scale.Y=TRUE, on two responses in different units."""
+    for role, method, options in (
+        ("MBPLS", "models.multiblock.mb_pls", {"block_weighting": "none"}),
+        (
+            "MBPLSStandardizedSIMPLS",
+            "models.multiblock.mb_pls_standardized_simpls",
+            {"preset": "mbanalysis_2_1_1"},
+        ),
+    ):
+        standardized = role == "MBPLSStandardizedSIMPLS"
+        for sizes in (BLOCKS, [5, 8, 11]):
+            X, Y, Xt = block_data(42, 2, sizes=sizes)
+            Y = Y * [1.0, 100.0]
+            for ncomp in (2, 3):
+                params = {"n_components": ncomp, "scale_y": True, **options}
+                job = {"ncomp": ncomp, "blocks": sizes, "standardized": standardized,
+                       "scale_y": True}
+                yield Case(
+                    method, "r-mbanalysis", "primary", "MBAnalysis::MBPLS",
+                    f"{'-'.join(map(str, sizes))}-q2-k{ncomp}-scale-y",
+                    lambda X=X, Y=Y, Xt=Xt, j=job: r_multiblock(
+                        X, Y, Xt, kind="mbanalysis", **j
+                    ),
+                    lambda r=role, p=params, X=X, Y=Y, Xt=Xt, b=sizes: native_predict(
+                        r, p, X, Y, Xt, sizes=b
+                    ),
+                    {"predictions": "predictions"}, {**params, "blocks": sizes},
+                    f"scale={standardized}, scale.block={standardized}, scale.Y=TRUE; "
+                    "stock predict.MBPLS on held-out rows.",
+                )
+
+
 def rosa_cases():
     """ROSA against the authors' package, on responses centred by the caller.
 
@@ -287,6 +320,7 @@ def o2pls_cases():
 
 def cases():
     yield from mb_pls_cases()
+    yield from mb_pls_scaled_response_cases()
     yield from rosa_cases()
     yield from sopls_cases()
     yield from o2pls_cases()

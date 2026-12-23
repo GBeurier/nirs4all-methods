@@ -61,7 +61,7 @@ https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.C
 ## Qualification
 
 Primary reference: MBAnalysis::MBPLS 2.1.1.
-One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
+One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE. Several responses and scale.Y=TRUE need preset=mbanalysis_2_1_1, with scale_y=true for the second.
 
 [Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
 
@@ -101,7 +101,7 @@ result <- n4m_mb_pls_standardized_simpls()
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. With the preset and scaled responses, four cells with two responses in different units pass, maximum absolute 4.27e-13 and relative 4.15e-14.. The native and published calls use the same calibration matrix.
 
 - **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
 

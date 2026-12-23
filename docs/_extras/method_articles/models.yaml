@@ -389,6 +389,10 @@ models.local.local_ridge:
     k: Number of nearest calibration rows, clipped at the training count.
     alpha: Nonnegative ridge penalty shared by local and global fits.
     local_weight_beta: Local fraction between zero for global ridge and one for the local model.
+  validation: >-
+    Two campaign designs (seven neighbours, penalty 0.8, 18 held-out rows) pass against scikit-learn 1.9.1
+    NearestNeighbors with KernelRidge and against a NumPy solve of the Gram submatrix, with a maximum absolute
+    difference of 2.3e-16. The binding tests also cover the blend with the global model.
 
 models.local.lw_pls:
   purpose: Fit a calibration local to each query spectrum using similarity to the training spectra.
@@ -476,9 +480,10 @@ models.multiblock.mb_pls:
     predictor in the original feature coordinates. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
   reference_notes: |-
-    MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+    MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE, or scale.Y=TRUE with `scale_y=True`. Use block_weighting=none for unequal widths.
   validation: |-
     Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.
+    With `scale_y=True`, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14, directly and through the pipeline of the R SDK.
 
 models.multiblock.mb_pls_standardized_simpls:
   purpose: Fit a joint calibration to spectral blocks with differing column scales and widths.
@@ -503,9 +508,10 @@ models.multiblock.mb_pls_standardized_simpls:
     scale_y: Divide each centred response by its calibration sample standard deviation (denominator n-1, one for a constant response) before the fit, and give coefficients and predictions in the original units. It changes only fits with several responses.
     n_components: Number of latent components extracted (k).
   reference_notes: |-
-    MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
+    MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE. Several responses need the `mbanalysis_2_1_1` preset, and scale.Y=TRUE needs `scale_y=True`.
   validation: |-
     Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget.
+    With the `mbanalysis_2_1_1` preset and `scale_y=True`, four cells with two responses in different units pass, maximum absolute 4.27e-13 and relative 4.15e-14, directly and through the pipeline of the R SDK.
 
 models.multiblock.mir_pls:
   purpose: >-
@@ -1342,6 +1348,12 @@ models.sparse.sparse_simpls:
     sparsity_lambda: >-
       Fraction of the peak absolute direction magnitude used to define the componentwise threshold before
       the active-union refit.
+  validation: >-
+    Six cells against spls::spls 2.3.2 pass with one or two responses, thresholds 0, 0.4 and 0.7 and the
+    four choices of `scale.x` and `scale.y`. The maximum absolute difference is 6.73e-13. The three cells
+    with both scalings, the choice of this method, also pass through the pipeline of the R SDK. The other
+    choices need the configuration of the C ABI or `SparsePLSRegression` of `pls4all`. With `scale.y=TRUE`,
+    predict.spls leaves the response in scaled units, so the comparison multiplies by its standard deviation.
 
 models.specialized.ecr:
   purpose: Trade off spectral variance and response association when constructing calibration directions.

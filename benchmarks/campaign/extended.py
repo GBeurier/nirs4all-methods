@@ -177,10 +177,16 @@ def python_stock(name, package, x, y, query, params):
         train = x - x.mean(0)
         gram, cross = train @ train.T, (query - x.mean(0)) @ train.T
         centered = y - y.mean(0)
+        if package == "scikit-learn":
+            from sklearn.neighbors import NearestNeighbors
+
+            search = NearestNeighbors(n_neighbors=params["k"]).fit(x)
+            nearest = search.kneighbors(query, return_distance=False)
+        else:
+            distance = np.diag(gram) - 2 * cross
+            nearest = np.argsort(distance, kind="stable")[:, : params["k"]]
         predictions = []
-        for row in cross:
-            distance = np.diag(gram) - 2 * row
-            ids = np.argsort(distance, kind="stable")[: params["k"]]
+        for row, ids in zip(cross, nearest, strict=True):
             sub = gram[np.ix_(ids, ids)]
             if package == "scikit-learn":
                 from sklearn.kernel_ridge import KernelRidge

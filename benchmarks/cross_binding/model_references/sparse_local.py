@@ -2,7 +2,7 @@
 """Sparse, regularized and local PLS against their published implementations.
 
 Group-sparse PLS: R sgPLS::gPLS (Liquet et al. 2016). Sparse PLS-DA: R
-spls::splsda and spls::spls. Continuum regression: R JICO::continuum. LW-PLS: R
+spls::splsda. Sparse SIMPLS: R spls::spls. Continuum regression: R JICO::continuum. LW-PLS: R
 lwpls::lwpls_fit (Kim et al. 2011).
 """
 
@@ -152,6 +152,55 @@ def sparse_pls_da_cases():
             )
 
 
+def sparse_simpls_cases():
+    """Sparse SIMPLS against spls::spls over its threshold and its two scaling options.
+
+    ``n4m.roles`` always scales X and Y. The other three combinations are
+    settings of the C configuration, which ``pls4all`` passes.
+    """
+    for responses, ncomp, eta, scale_x, scale_y in (
+        (1, 1, 0.0, True, True),
+        (1, 2, 0.4, True, True),
+        (2, 3, 0.7, True, True),
+        (2, 2, 0.4, True, False),
+        (2, 2, 0.4, False, True),
+        (2, 3, 0.7, False, False),
+    ):
+        X, Y, Xt = sparse_data(120 + responses, responses, widths=[8, 8, 8])
+        X, Xt = X * np.linspace(0.5, 4, 24), Xt * np.linspace(0.5, 4, 24)
+        Y = Y * [1.0, 5.0][:responses]
+        params = {"n_components": ncomp, "sparsity_lambda": eta}
+        if scale_x and scale_y:
+
+            def native(params=params, X=X, Y=Y, Xt=Xt):
+                from n4m import roles
+
+                model = roles.SparseSIMPLS(**params).fit(X, Y)
+                return {"predictions": np.reshape(model.predict(Xt), (len(Xt), -1))}
+
+        else:
+            params |= {"scale_x": scale_x, "scale_y": scale_y}
+
+            def native(params=params, X=X, Y=Y, Xt=Xt):
+                from pls4all.sklearn import SparsePLSRegression
+
+                model = SparsePLSRegression(**params).fit(X, Y)
+                return {"predictions": np.reshape(model.predict(Xt), (len(Xt), -1))}
+
+        yield Case(
+            "models.sparse.sparse_simpls", "r-r-spls-spls-with-simpls", "primary",
+            "spls::spls",
+            f"40x24-q{responses}-k{ncomp}-eta{eta}-scale-x{int(scale_x)}-y{int(scale_y)}",
+            lambda X=X, Y=Y, Xt=Xt, k=ncomp, e=eta, sx=scale_x, sy=scale_y: run_r(
+                "sparse_local_refs.R", {"X": X, "Y": Y, "Xt": Xt},
+                {"kind": "spls", "K": k, "eta": e, "scale_x": sx, "scale_y": sy},
+            ),
+            native, {"predictions": "predictions"}, params,
+            "K=n_components, eta=sparsity_lambda, scale.x=scale_x, scale.y=scale_y; "
+            "select=pls2 and fit=simpls, the defaults of the package.",
+        )
+
+
 def robust_pls_cases():
     """Compare PRM's returned coefficient vector on unscaled calibration inputs."""
     from n4m._impl import native
@@ -227,6 +276,7 @@ def lw_pls_cases():
 def cases():
     yield from group_sparse_cases()
     yield from sparse_pls_da_cases()
+    yield from sparse_simpls_cases()
     yield from robust_pls_cases()
     yield from lw_pls_cases()
     yield from recursive_cases()
