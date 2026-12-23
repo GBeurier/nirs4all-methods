@@ -676,6 +676,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             throw_status(N4M_ERR_SHAPE_MISMATCH,
                           "sparse_pls_da (y_labels length)",
                           ctx, cfg, X, Y);
+        if (n4m_config_set_sparsity_lambda(
+                cfg, get_scalar_field(params, "sparsity_lambda", 0.05)) != N4M_OK)
+            throw_status(N4M_ERR_INVALID_ARGUMENT, "sparse_pls_da (sparsity_lambda)",
+                          ctx, cfg, X, Y);
         st = n4m_estimators_sparse_pls_da_fit(ctx, cfg, &Xv, labels, nl, &mr);
         mxFree(labels);
         if (st == N4M_OK) {

@@ -99,6 +99,17 @@ class Config:
     def tol(self, value: float) -> None:
         _check(lib.n4m_config_set_tol(self._h, ctypes.c_double(float(value))))
 
+    @property
+    def sparsity_lambda(self) -> float:
+        """Relative threshold of the sparse PLS and sparse PLS-DA fits."""
+        out = ctypes.c_double(0.0)
+        _check(lib.n4m_config_get_sparsity_lambda(self._h, ctypes.byref(out)))
+        return float(out.value)
+
+    @sparsity_lambda.setter
+    def sparsity_lambda(self, value: float) -> None:
+        _check(lib.n4m_config_set_sparsity_lambda(self._h, ctypes.c_double(float(value))))
+
     # ---- center / scale / store_scores ----
     def _set_int32(self, setter, value: int | bool) -> None:
         _check(setter(self._h, ctypes.c_int32(int(bool(value)))))

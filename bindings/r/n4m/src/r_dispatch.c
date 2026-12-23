@@ -743,6 +743,8 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         int nl = 0;
         int32_t* labels = coerce_int32_vec(yl, &nl, "y_labels", ctx, cfg);
         if (nl != n) cleanup_err(ctx, cfg, "y_labels must have length n");
+        if (n4m_config_set_sparsity_lambda(cfg, get_double(params, "sparsity_lambda", 0.05)) != N4M_OK)
+            cleanup_err(ctx, cfg, "sparsity_lambda must be a finite number >= 0");
         st = n4m_estimators_sparse_pls_da_fit(ctx, cfg, &Xv, labels, nl, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",

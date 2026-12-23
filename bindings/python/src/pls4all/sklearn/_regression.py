@@ -123,7 +123,7 @@ class PLSRegression(_PlsRegressorBase):
     tol : float, default=1e-6
         Convergence tolerance for iterative solvers.
     max_iter : int, default=500
-        Max NIPALS iterations.
+        No effect. The fit always converges, whatever the value.
     store_scores : bool, default=False
         Keep the latent score matrices (`x_scores_`) after fit.
 
@@ -256,9 +256,9 @@ class SparsePLSRegression(_PlsRegressorBase):
     """Sparse PLS regression with soft-thresholded weights (Chun & Keles
     2010-style L1 weight shrinkage during SIMPLS).
 
-    ``sparsity_lambda`` controls the soft-threshold magnitude applied to
-    each weight vector after the SIMPLS deflation; ``lambda=0`` recovers
-    standard SIMPLS. Backed by ``Algorithm.SPARSE_PLS``.
+    ``sparsity_lambda``, from 0 to below 1, is a fraction of the largest
+    weight of a component. A feature whose weights all stay below this
+    fraction is dropped; ``0`` gives standard SIMPLS. Backed by ``Algorithm.SPARSE_PLS``.
     """
 
     _algorithm = Algorithm.SPARSE_PLS
