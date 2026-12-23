@@ -8,6 +8,7 @@ that the mixin uses to dispatch ``_create``, ``_transform``, ``_destroy``,
 from __future__ import annotations
 
 import ctypes
+import inspect
 from typing import Any
 
 import numpy as np
@@ -18,18 +19,22 @@ from .._matrix import as_f64_2d, empty_like_f64, numpy_to_view
 from .compat import BaseEstimator, TransformerMixin
 
 
-class _HandleEstimator(BaseEstimator, TransformerMixin):
-    """Lifecycle scaffolding for an operator backed by a libn4m handle.
+class _NativeHandle(BaseEstimator):
+    """Owner of one libn4m handle that follows the constructor parameters.
 
     Subclasses set ``_C_PREFIX`` and override :meth:`_create_handle` to invoke
     the corresponding ``n4m_*_create`` function with the constructor params.
     """
 
     _C_PREFIX: str = ""
+    _handle: ctypes.c_void_p | None = None
+    _fitted: bool = False
+    _params_changed: bool = True
 
-    def __init__(self) -> None:
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted: bool = False
+    def __setattr__(self, name: str, value: Any) -> None:
+        super().__setattr__(name, value)
+        if not name.startswith("_") and not name.endswith("_"):
+            self.__dict__["_params_changed"] = True
 
     # -- subclass hooks -----------------------------------------------------
 
@@ -40,7 +45,25 @@ class _HandleEstimator(BaseEstimator, TransformerMixin):
 
     def _ensure_handle(self) -> ctypes.c_void_p:
         if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
+            return self._fit_handle()
+        return self._handle
+
+    def _fit_handle(self) -> ctypes.c_void_p:
+        """Return the handle for a new fit.
+
+        When a parameter changed since the handle was made, the object takes the
+        state and the handle of a new object with the present parameters. They
+        are the parameters of the class that makes the handle: a subclass may
+        have any constructor, for example ``__init__(self, **kwargs)``.
+        """
+        if self._params_changed or self._handle is None or not self._handle.value:
+            owner = next(c for c in type(self).__mro__ if "_create_handle" in vars(c))
+            names = inspect.signature(owner).parameters
+            fresh = object.__new__(type(self))
+            owner.__init__(fresh, **{name: getattr(self, name) for name in names})
+            handle = fresh._create_handle()
+            self._destroy()
+            self.__dict__.update(vars(fresh), _handle=handle, _params_changed=False)
         return self._handle
 
     def _destroy(self) -> None:
@@ -55,6 +78,14 @@ class _HandleEstimator(BaseEstimator, TransformerMixin):
             self._destroy()
         except Exception:
             pass
+
+
+class _HandleEstimator(_NativeHandle, TransformerMixin):
+    """Lifecycle scaffolding for a transformer backed by a libn4m handle."""
+
+    def __init__(self) -> None:
+        self._handle = None
+        self._fitted = False
 
     # -- sklearn-style helpers --------------------------------------------
 
@@ -98,6 +129,13 @@ class _HandleEstimator(BaseEstimator, TransformerMixin):
 class StatelessOperator(_HandleEstimator):
     """Wrapper for stateless operators (no ``fit`` needed)."""
 
+    def _ensure_handle(self) -> ctypes.c_void_p:
+        # Nothing is learned, so a changed parameter acts without a new fit.
+        was_fitted = self._fitted
+        handle = self._fit_handle()
+        self._fitted = was_fitted
+        return handle
+
     def fit(self, X, y=None):  # noqa: D401 - sklearn protocol
         """No-op: stateless operators don't need fitting."""
         X = as_f64_2d(X)
@@ -118,7 +156,7 @@ class StatefulOperator(_HandleEstimator):
 
     def fit(self, X, y=None):  # noqa: D401 - sklearn protocol
         X = as_f64_2d(X)
-        handle = self._ensure_handle()
+        handle = self._fit_handle()
         fit = getattr(lib, f"{self._C_PREFIX}_fit")
         x_view = numpy_to_view(X)
         status = fit(handle, x_view)
@@ -144,4 +182,4 @@ class StatefulOperator(_HandleEstimator):
         return self.fit(X, y).transform(X)
 
 
-__all__ = ["_HandleEstimator", "StatefulOperator", "StatelessOperator"]
+__all__ = ["_HandleEstimator", "_NativeHandle", "StatefulOperator", "StatelessOperator"]

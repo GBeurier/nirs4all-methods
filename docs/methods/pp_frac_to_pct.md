@@ -20,7 +20,7 @@ _No constructor parameters._
 from n4m.transform.signal_conversion import FractionToPercent
 ```
 
-Source signature: [`FractionToPercent()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L647).
+Source signature: [`FractionToPercent()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L670).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_frac_to_pct.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1761)
 

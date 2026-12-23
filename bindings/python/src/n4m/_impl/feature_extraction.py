@@ -61,7 +61,7 @@ class OSC(StatefulOperator):
         y_arr = _as_f64_1d(y, "y")
         check(
             lib.n4m_transform_osc_fit(
-                self._ensure_handle(),
+                self._fit_handle(),
                 numpy_to_view(X),
                 y_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
                 ctypes.c_int64(y_arr.size),
@@ -105,7 +105,7 @@ class EPO(StatefulOperator):
             D = as_f64_2d(differences)
             check(
                 lib.n4m_domain_adaptation_epo_fit_differences(
-                    self._ensure_handle(),
+                    self._fit_handle(),
                     numpy_to_view(X),
                     numpy_to_view(D),
                     ctypes.c_int32(self.n_components),
@@ -118,7 +118,7 @@ class EPO(StatefulOperator):
             g_arr = np.ascontiguousarray(np.asarray(groups, dtype=np.int64).ravel())
             check(
                 lib.n4m_domain_adaptation_epo_fit_groups(
-                    self._ensure_handle(),
+                    self._fit_handle(),
                     numpy_to_view(X),
                     g_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
                     ctypes.c_int64(g_arr.size),
@@ -137,7 +137,7 @@ class EPO(StatefulOperator):
         d_arr = _as_f64_1d(d, "d")
         check(
             lib.n4m_domain_adaptation_epo_fit(
-                self._ensure_handle(),
+                self._fit_handle(),
                 numpy_to_view(X),
                 d_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
                 ctypes.c_int64(d_arr.size),
@@ -219,6 +219,14 @@ class FCKStaticTransformer(StatelessOperator):
 
     _C_PREFIX = "n4m_transform_fck_static"
 
+    # Second names of ``alphas`` and ``sigmas``; reading them gives None.
+    filter_orders = property(
+        lambda self: None, lambda self, v: v is None or setattr(self, "alphas", v)
+    )
+    filter_scales = property(
+        lambda self: None, lambda self, v: v is None or setattr(self, "sigmas", v)
+    )
+
     def __init__(
         self,
         kernel_size: int,
@@ -256,6 +264,7 @@ class FCKStaticTransformer(StatelessOperator):
 
     def transform(self, X) -> np.ndarray:
         X = as_f64_2d(X)
+        self._ensure_handle()
         out_cols = ctypes.c_int32()
         check(
             lib.n4m_transform_fck_static_output_cols(
@@ -265,7 +274,6 @@ class FCKStaticTransformer(StatelessOperator):
             ),
             "n4m_transform_fck_static_output_cols",
         )
-        self._ensure_handle()
         return self._call_transform(X, (X.shape[0], int(out_cols.value)))
 
 

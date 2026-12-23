@@ -32,7 +32,7 @@ _No constructor parameters._
 from n4m.transform.scatter import MSC
 ```
 
-Source signature: [`MSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L236).
+Source signature: [`MSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L259).
 
 **R (source-verified):** [`msc_fit(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 

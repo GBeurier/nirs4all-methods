@@ -16,7 +16,7 @@ from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, numpy_to_view
 from .._types import FilterStats
-from .compat import BaseEstimator
+from .estimator_base import _NativeHandle
 
 # n4m_y_outlier_method_t (string -> enum int)
 _Y_METHODS = {"iqr": 0, "zscore": 1, "percentile": 2, "mad": 3}
@@ -37,7 +37,7 @@ def _mask_and_stats(n_samples: int) -> tuple[np.ndarray, FilterStats]:
     return np.empty(n_samples, dtype=np.uint8), FilterStats()
 
 
-class YOutlierFilter(BaseEstimator):
+class YOutlierFilter(_NativeHandle):
     """Univariate outlier filter on the target vector ``y``.
 
     ``method`` is one of ``"iqr"``, ``"zscore"``, ``"percentile"``, ``"mad"``.
@@ -49,6 +49,8 @@ class YOutlierFilter(BaseEstimator):
       define the keep band.
     """
 
+    _C_PREFIX = "n4m_outlier_detection_y_outlier"
+
     def __init__(self, method: str = "iqr", threshold: float = 1.5,
                  lower_percentile: float = 1.0, upper_percentile: float = 99.0):
         try:
@@ -59,8 +61,6 @@ class YOutlierFilter(BaseEstimator):
         self.threshold = float(threshold)
         self.lower_percentile = float(lower_percentile)
         self.upper_percentile = float(upper_percentile)
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted = False
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -76,14 +76,9 @@ class YOutlierFilter(BaseEstimator):
         )
         return h
 
-    def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
-
     def fit(self, y):
         y = np.ascontiguousarray(np.asarray(y, dtype=np.float64).reshape(-1))
-        self._ensure_handle()
+        self._fit_handle()
         check(
             lib.n4m_outlier_detection_y_outlier_fit(
                 self._handle,
@@ -122,18 +117,15 @@ class YOutlierFilter(BaseEstimator):
     def __sklearn_is_fitted__(self) -> bool:
         return self._fitted
 
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_outlier_detection_y_outlier_destroy(self._handle)
-            self._handle = None
 
-
-class XOutlierFilter(BaseEstimator):
+class XOutlierFilter(_NativeHandle):
     """Multivariate outlier filter on the design matrix ``X``.
 
     ``method`` selects one of six scoring strategies; see
     :c:type:`n4m_filter_x_outlier_method_t`.
     """
+
+    _C_PREFIX = "n4m_outlier_detection_x_outlier"
 
     def __init__(self, method: str = "mahalanobis",
                  use_threshold: bool = False,
@@ -155,8 +147,6 @@ class XOutlierFilter(BaseEstimator):
         self.seed = int(seed)
         self.n_estimators = int(n_estimators)
         self.max_samples = int(max_samples)
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted = False
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -176,15 +166,10 @@ class XOutlierFilter(BaseEstimator):
         )
         return h
 
-    def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
-
     def fit(self, X):
         X = as_f64_2d(X)
         self._X = X  # keep buffer alive across the fit + first apply
-        self._ensure_handle()
+        self._fit_handle()
         x_view = numpy_to_view(X)
         check(
             lib.n4m_outlier_detection_x_outlier_fit(self._handle, x_view),
@@ -217,14 +202,11 @@ class XOutlierFilter(BaseEstimator):
     def __sklearn_is_fitted__(self) -> bool:
         return self._fitted
 
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_outlier_detection_x_outlier_destroy(self._handle)
-            self._handle = None
 
-
-class HighLeverageFilter(BaseEstimator):
+class HighLeverageFilter(_NativeHandle):
     """Hat-matrix or PCA score-space leverage filter."""
+
+    _C_PREFIX = "n4m_outlier_detection_high_leverage"
 
     def __init__(
         self,
@@ -245,8 +227,6 @@ class HighLeverageFilter(BaseEstimator):
         )
         self.n_components = int(n_components)
         self.center = bool(center)
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted = False
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -266,15 +246,10 @@ class HighLeverageFilter(BaseEstimator):
         )
         return h
 
-    def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
-
     def fit(self, X):
         X = as_f64_2d(X)
         check(
-            lib.n4m_outlier_detection_high_leverage_fit(self._ensure_handle(), numpy_to_view(X)),
+            lib.n4m_outlier_detection_high_leverage_fit(self._fit_handle(), numpy_to_view(X)),
             "n4m_outlier_detection_high_leverage_fit",
         )
         self._fitted = True
@@ -306,14 +281,11 @@ class HighLeverageFilter(BaseEstimator):
     def __sklearn_is_fitted__(self) -> bool:
         return self._fitted
 
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_outlier_detection_high_leverage_destroy(self._handle)
-            self._handle = None
 
-
-class SpectralQualityFilter(BaseEstimator):
+class SpectralQualityFilter(_NativeHandle):
     """Stateless row-level spectrum quality filter."""
+
+    _C_PREFIX = "n4m_outlier_detection_spectral_quality"
 
     def __init__(
         self,
@@ -330,7 +302,6 @@ class SpectralQualityFilter(BaseEstimator):
         self.max_value = None if max_value is None else float(max_value)
         self.min_value = None if min_value is None else float(min_value)
         self.check_inf = bool(check_inf)
-        self._handle: ctypes.c_void_p | None = None
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -351,9 +322,7 @@ class SpectralQualityFilter(BaseEstimator):
         return h
 
     def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
+        return self._fit_handle()  # nothing is learned
 
     def fit(self, X=None, y=None):
         self._ensure_handle()
@@ -379,14 +348,17 @@ class SpectralQualityFilter(BaseEstimator):
     def __sklearn_is_fitted__(self) -> bool:
         return True
 
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_outlier_detection_spectral_quality_destroy(self._handle)
-            self._handle = None
 
+class CompositeFilter(_NativeHandle):
+    """Boolean composition of leverage and quality filters.
 
-class CompositeFilter(BaseEstimator):
-    """Boolean composition of leverage and quality filters."""
+    ``fit`` fits the leverage filters on ``X``. A filter that the caller fitted
+    before the first ``fit`` of this object keeps its own fit.
+    """
+
+    _C_PREFIX = "n4m_outlier_detection_composite"
+    _own_filters: tuple = ()
+    _parts: tuple = ()
 
     def __init__(self, mode: str | int = "any", filters=()):
         try:
@@ -395,7 +367,6 @@ class CompositeFilter(BaseEstimator):
             raise ValueError(f"Unknown CompositeFilter mode: {mode!r}") from exc
         self.mode = mode
         self.filters = list(filters)
-        self._handle: ctypes.c_void_p | None = None
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -405,27 +376,34 @@ class CompositeFilter(BaseEstimator):
             ),
             "n4m_outlier_detection_composite_create",
         )
+        for filt in self.filters:
+            self._add_to_c_handle(h, filt)
         return h
 
     def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-            for filt in self.filters:
-                self._add_to_c_handle(filt)
-        return self._handle
+        # The native composite only points to the handles of its filters, and a
+        # filter gets a new handle when it is fitted with other parameters.
+        parts = tuple(
+            filt._ensure_handle().value if isinstance(filt, _NativeHandle) else None
+            for filt in self.filters
+        )
+        if parts != self._parts:
+            self._parts = parts
+            self._params_changed = True
+        return self._fit_handle()
 
-    def _add_to_c_handle(self, filt):
+    def _add_to_c_handle(self, handle, filt):
         if isinstance(filt, HighLeverageFilter):
             check(
                 lib.n4m_outlier_detection_composite_add_leverage(
-                    self._ensure_handle(), filt._ensure_handle()
+                    handle, filt._ensure_handle()
                 ),
                 "n4m_outlier_detection_composite_add_leverage",
             )
         elif isinstance(filt, SpectralQualityFilter):
             check(
                 lib.n4m_outlier_detection_composite_add_quality(
-                    self._ensure_handle(), filt._ensure_handle()
+                    handle, filt._ensure_handle()
                 ),
                 "n4m_outlier_detection_composite_add_quality",
             )
@@ -438,16 +416,21 @@ class CompositeFilter(BaseEstimator):
     def add(self, filt):
         self.filters.append(filt)
         if self._handle is not None and self._handle.value:
-            self._add_to_c_handle(filt)
+            self._ensure_handle()
         return self
 
     def fit(self, X):
         X = as_f64_2d(X)
-        for filt in self.filters:
-            if isinstance(filt, HighLeverageFilter) and not filt._fitted:
-                filt.fit(X)
-            elif isinstance(filt, SpectralQualityFilter):
-                filt.fit(X)
+        self._own_filters = tuple(
+            filt for filt in self.filters
+            if isinstance(filt, SpectralQualityFilter)
+            or (
+                isinstance(filt, HighLeverageFilter)
+                and (not filt._fitted or filt in self._own_filters)
+            )
+        )
+        for filt in self._own_filters:
+            filt.fit(X)
         self._ensure_handle()
         return self
 
@@ -470,11 +453,6 @@ class CompositeFilter(BaseEstimator):
 
     def __sklearn_is_fitted__(self) -> bool:
         return True
-
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_outlier_detection_composite_destroy(self._handle)
-            self._handle = None
 
 
 __all__ = [

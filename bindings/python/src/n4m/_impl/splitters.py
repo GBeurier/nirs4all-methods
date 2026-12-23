@@ -19,7 +19,7 @@ from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, numpy_to_view
 from .._types import SplitResult
-from .compat import BaseEstimator
+from .estimator_base import _NativeHandle
 
 # Strategy enums (mirror n4m_split_kbins_strategy_t).
 _KBINS_STRATEGIES = {"uniform": 0, "quantile": 1, 0: 0, 1: 1}
@@ -57,26 +57,28 @@ def _as_i64_1d(values, name: str) -> np.ndarray:
     return arr
 
 
-class _SplitHandle(BaseEstimator):
+class _SplitHandle(_NativeHandle):
     """Small lifecycle helper for opaque splitter handles."""
 
-    _C_PREFIX = ""
-
     def __init__(self) -> None:
-        self._handle: ctypes.c_void_p | None = None
-
-    def _create_handle(self):
-        raise NotImplementedError
+        self._handle = None
 
     def _ensure_handle(self):
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
+        return self._fit_handle()  # nothing is learned
 
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            getattr(lib, f"{self._C_PREFIX}_destroy")(self._handle)
-            self._handle = None
+    def __setstate__(self, state):
+        # An object pickled by 1.10 has ``n_splits`` under its old name.
+        state = dict(state)
+        if "n_splits_value" in state:
+            state["n_splits"] = state.pop("n_splits_value")
+        self.__dict__.update(state)
+
+
+# Published name of the constructor argument ``n_splits``.
+_N_SPLITS_VALUE = property(
+    lambda self: self.n_splits,
+    lambda self, value: setattr(self, "n_splits", value),
+)
 
 
 class KennardStoneSplitter(_SplitHandle):
@@ -147,10 +149,11 @@ class SPXYFoldSplitter(_SplitHandle):
     """SPXY k-fold splitter over paired ``X`` and ``y`` matrices."""
 
     _C_PREFIX = "n4m_model_selection_spxy_fold"
+    n_splits_value = _N_SPLITS_VALUE
 
     def __init__(self, n_splits: int = 5, y_metric: str | int = "mahalanobis"):
         super().__init__()
-        self.n_splits_value = int(n_splits)
+        self.n_splits = int(n_splits)
         try:
             self.y_metric = _SPXY_Y_METRICS[y_metric]
         except KeyError as exc:
@@ -160,7 +163,7 @@ class SPXYFoldSplitter(_SplitHandle):
         h = ctypes.c_void_p()
         check(
             lib.n4m_model_selection_spxy_fold_create(
-                ctypes.byref(h), ctypes.c_int32(self.n_splits_value),
+                ctypes.byref(h), ctypes.c_int32(self.n_splits),
                 ctypes.c_int32(self.y_metric),
             ),
             "n4m_model_selection_spxy_fold_create",
@@ -203,6 +206,7 @@ class SPXYGroupFoldSplitter(_SplitHandle):
     """Group-aware SPXY k-fold splitter."""
 
     _C_PREFIX = "n4m_model_selection_spxy_g_fold"
+    n_splits_value = _N_SPLITS_VALUE
 
     def __init__(
         self,
@@ -211,7 +215,7 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         aggregation: str | int = "mean",
     ):
         super().__init__()
-        self.n_splits_value = int(n_splits)
+        self.n_splits = int(n_splits)
         try:
             self.y_metric = _SPXY_Y_METRICS[y_metric]
             self.aggregation = _SPXY_GROUP_AGGREGATIONS[aggregation]
@@ -223,7 +227,7 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         check(
             lib.n4m_model_selection_spxy_g_fold_create(
                 ctypes.byref(h),
-                ctypes.c_int32(self.n_splits_value),
+                ctypes.c_int32(self.n_splits),
                 ctypes.c_int32(self.y_metric),
                 ctypes.c_int32(self.aggregation),
             ),
@@ -345,6 +349,7 @@ class BinnedStratifiedGroupKFoldSplitter(_SplitHandle):
     """Stratified group k-fold splitter after binning continuous ``y``."""
 
     _C_PREFIX = "n4m_model_selection_binned_strat_group_kfold"
+    n_splits_value = _N_SPLITS_VALUE
 
     def __init__(
         self,
@@ -355,7 +360,7 @@ class BinnedStratifiedGroupKFoldSplitter(_SplitHandle):
         seed: int = 0,
     ):
         super().__init__()
-        self.n_splits_value = int(n_splits)
+        self.n_splits = int(n_splits)
         self.n_bins = int(n_bins)
         try:
             self.strategy = _KBINS_STRATEGIES[strategy]
@@ -369,7 +374,7 @@ class BinnedStratifiedGroupKFoldSplitter(_SplitHandle):
         check(
             lib.n4m_model_selection_binned_strat_group_kfold_create(
                 ctypes.byref(h),
-                ctypes.c_int32(self.n_splits_value),
+                ctypes.c_int32(self.n_splits),
                 ctypes.c_int32(self.n_bins),
                 ctypes.c_int32(self.strategy),
                 ctypes.c_int32(1 if self.shuffle else 0),

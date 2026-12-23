@@ -307,7 +307,7 @@ class MSC(StatefulOperator):
         values = np.ascontiguousarray(values)
         check(
             lib.n4m_transform_msc_set_reference(
-                self._ensure_handle(),
+                self._fit_handle(),
                 values.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
                 ctypes.c_int64(values.size),
             ),
@@ -370,7 +370,7 @@ class EMSC(StatefulOperator):
         values = np.ascontiguousarray(values)
         check(
             lib.n4m_transform_emsc_set_reference(
-                self._ensure_handle(),
+                self._fit_handle(),
                 values.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
                 ctypes.c_int64(values.size),
             ),

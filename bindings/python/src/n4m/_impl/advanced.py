@@ -49,7 +49,7 @@ class _PairedMatrixOperator(_HandleEstimator):
         source, target = _check_pair(X_source, X_target)
         check(
             getattr(lib, f"{self._C_PREFIX}_fit")(
-                self._ensure_handle(), numpy_to_view(source), numpy_to_view(target)
+                self._fit_handle(), numpy_to_view(source), numpy_to_view(target)
             ),
             f"{self._C_PREFIX}_fit",
         )
@@ -175,7 +175,7 @@ class SlopeBiasCorrection(_HandleEstimator):
             raise ValueError("y_source and y_target must have the same shape")
         check(
             lib.n4m_domain_adaptation_slope_bias_fit(
-                self._ensure_handle(), _f64_ptr(source), _f64_ptr(target),
+                self._fit_handle(), _f64_ptr(source), _f64_ptr(target),
                 ctypes.c_int64(source.size)
             ),
             "n4m_domain_adaptation_slope_bias_fit",
@@ -235,7 +235,7 @@ class WeightedSNV(_HandleEstimator):
     def fit(self, X, y=None):
         X = as_f64_2d(X)
         check(
-            lib.n4m_transform_weighted_snv_fit(self._ensure_handle(), numpy_to_view(X)),
+            lib.n4m_transform_weighted_snv_fit(self._fit_handle(), numpy_to_view(X)),
             "n4m_transform_weighted_snv_fit",
         )
         self.n_features_in_ = X.shape[1]
@@ -274,7 +274,7 @@ class PiecewiseSNV(_HandleEstimator):
     def fit(self, X, y=None):
         X = as_f64_2d(X)
         check(
-            lib.n4m_transform_piecewise_snv_fit(self._ensure_handle(), numpy_to_view(X)),
+            lib.n4m_transform_piecewise_snv_fit(self._fit_handle(), numpy_to_view(X)),
             "n4m_transform_piecewise_snv_fit",
         )
         self.n_features_in_ = X.shape[1]
@@ -312,7 +312,7 @@ class _MSCBase(PiecewiseSNV):
         X = as_f64_2d(X)
         check(
             getattr(lib, f"{self._C_PREFIX}_fit")(
-                self._ensure_handle(), numpy_to_view(X)
+                self._fit_handle(), numpy_to_view(X)
             ),
             f"{self._C_PREFIX}_fit",
         )
@@ -360,7 +360,7 @@ class _AlignmentBase(_HandleEstimator):
         X = as_f64_2d(X)
         check(
             getattr(lib, f"{self._C_PREFIX}_fit")(
-                self._ensure_handle(), numpy_to_view(X)
+                self._fit_handle(), numpy_to_view(X)
             ),
             f"{self._C_PREFIX}_fit",
         )
@@ -455,7 +455,7 @@ class VarianceFilter(_HandleEstimator):
     def fit(self, X, y=None):
         X = as_f64_2d(X)
         check(
-            lib.n4m_feature_selection_variance_fit(self._ensure_handle(), numpy_to_view(X)),
+            lib.n4m_feature_selection_variance_fit(self._fit_handle(), numpy_to_view(X)),
             "n4m_feature_selection_variance_fit",
         )
         self.n_features_in_ = X.shape[1]
@@ -487,7 +487,7 @@ class CorrelationFilter(VarianceFilter):
             raise ValueError("y length must match X rows")
         check(
             lib.n4m_feature_selection_correlation_fit(
-                self._ensure_handle(), numpy_to_view(X), _f64_ptr(y_arr),
+                self._fit_handle(), numpy_to_view(X), _f64_ptr(y_arr),
                 ctypes.c_int64(y_arr.size)
             ),
             "n4m_feature_selection_correlation_fit",
@@ -515,6 +515,7 @@ class IntervalGenerator(_HandleEstimator):
 
     def fit(self, X, y=None):
         X = as_f64_2d(X)
+        handle = self._fit_handle()
         width = max(1, self.interval_size)
         step = width if self.step is None else max(1, self.step)
         self.intervals_ = [
@@ -523,9 +524,7 @@ class IntervalGenerator(_HandleEstimator):
             if lo < X.shape[1]
         ]
         check(
-            lib.n4m_feature_selection_interval_generator_fit(
-                self._ensure_handle(), numpy_to_view(X)
-            ),
+            lib.n4m_feature_selection_interval_generator_fit(handle, numpy_to_view(X)),
             "n4m_feature_selection_interval_generator_fit",
         )
         self.n_features_in_ = X.shape[1]

@@ -12,7 +12,6 @@ from .._ffi import lib
 from .._matrix import as_f64_2d, empty_like_f64, numpy_to_view
 from .._rng import PCG64
 from .estimator_base import StatefulOperator, StatelessOperator
-from .compat import BaseEstimator, TransformerMixin
 
 # n4m_pp_wavelet_family_t / boundary / threshold / noise enums.
 _WAVELET_FAMILIES = {"haar": 0, "db4": 1, "sym4": 2, "coif1": 3, "db2": 4}
@@ -89,7 +88,7 @@ class Haar(StatelessOperator):
         return self._call_transform(X, (X.shape[0], int(out_cols.value)))
 
 
-class WaveletDenoise(BaseEstimator, TransformerMixin):
+class WaveletDenoise(StatelessOperator):
     """Multi-level DWT VisuShrink denoising.
 
     Stateless: matches PyWavelets' ``waverec(threshold(coeffs))`` pipeline.
@@ -100,6 +99,7 @@ class WaveletDenoise(BaseEstimator, TransformerMixin):
     def __init__(self, family: str = "db4", mode: str = "periodization",
                  level: int = 3, threshold_mode: str = "soft",
                  noise_estimator: str = "median"):
+        super().__init__()
         try:
             self._family = _WAVELET_FAMILIES[family]
             self._mode = _WAVELET_BOUNDARIES[mode]
@@ -112,8 +112,6 @@ class WaveletDenoise(BaseEstimator, TransformerMixin):
         self.level = int(level)
         self.threshold_mode = threshold_mode
         self.noise_estimator = noise_estimator
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted = False
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -132,34 +130,9 @@ class WaveletDenoise(BaseEstimator, TransformerMixin):
 
     def fit(self, X, y=None):
         # Stateless — fit is a no-op that materialises the handle.
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
+        self._ensure_handle()
         self._fitted = True
         return self
-
-    def transform(self, X) -> np.ndarray:
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        X = as_f64_2d(X)
-        out = empty_like_f64(X.shape)
-        check(
-            lib.n4m_transform_wavelet_denoise_transform(
-                self._handle, numpy_to_view(X), numpy_to_view(out)
-            ),
-            "n4m_transform_wavelet_denoise_transform",
-        )
-        return out
-
-    def fit_transform(self, X, y=None) -> np.ndarray:
-        return self.fit(X).transform(X)
-
-    def __sklearn_is_fitted__(self) -> bool:
-        return self._fitted
-
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_transform_wavelet_denoise_destroy(self._handle)
-            self._handle = None
 
 
 class WaveletFeatures(StatelessOperator):

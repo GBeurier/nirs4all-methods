@@ -10,8 +10,7 @@ import numpy as np
 from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, empty_like_i32, numpy_to_view
-from .estimator_base import StatefulOperator, StatelessOperator
-from .compat import BaseEstimator, TransformerMixin
+from .estimator_base import StatefulOperator, StatelessOperator, _HandleEstimator
 
 
 class CropTransformer(StatelessOperator):
@@ -71,10 +70,13 @@ class ResampleTransformer(StatelessOperator):
         return self._call_transform(X, (X.shape[0], out_cols))
 
 
-class Resampler(BaseEstimator, TransformerMixin):
+class Resampler(_HandleEstimator):
     """Interpolate spectra from a fitted source wavelength grid to a target grid."""
 
     _C_PREFIX = "n4m_transform_resampler"
+
+    # An object pickled by 1.10 has no such attribute.
+    tgt_min = tgt_step = tgt_n = None
 
     def __init__(
         self,
@@ -91,6 +93,7 @@ class Resampler(BaseEstimator, TransformerMixin):
         tgt_step: float | None = None,
         tgt_n: int | None = None,
     ):
+        super().__init__()
         if target_wavelengths is None:
             if tgt_min is None or tgt_step is None or tgt_n is None:
                 raise ValueError(
@@ -105,8 +108,18 @@ class Resampler(BaseEstimator, TransformerMixin):
         self.fill_value = float(fill_value)
         self.bounds_error = bool(bounds_error)
         self.extrapolate = bool(extrapolate)
-        self._handle: ctypes.c_void_p | None = None
-        self._fitted = False
+        self.tgt_min = tgt_min
+        self.tgt_step = tgt_step
+        self.tgt_n = tgt_n
+
+    def set_params(self, **params):
+        super().set_params(**params)
+        if any(params.get(name) is not None for name in ("tgt_min", "tgt_step", "tgt_n")):
+            if params.get("target_wavelengths") is None:
+                self.target_wavelengths = type(self)(
+                    tgt_min=self.tgt_min, tgt_step=self.tgt_step, tgt_n=self.tgt_n,
+                ).target_wavelengths
+        return self
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -127,11 +140,6 @@ class Resampler(BaseEstimator, TransformerMixin):
         )
         return h
 
-    def _ensure_handle(self) -> ctypes.c_void_p:
-        if self._handle is None or not self._handle.value:
-            self._handle = self._create_handle()
-        return self._handle
-
     def fit(self, X=None, y=None, *, source_wavelengths=None):
         if source_wavelengths is None:
             source_wavelengths = X
@@ -140,7 +148,7 @@ class Resampler(BaseEstimator, TransformerMixin):
             raise ValueError("source_wavelengths must be a 1-D array")
         check(
             lib.n4m_transform_resampler_fit(
-                self._ensure_handle(),
+                self._fit_handle(),
                 source.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
                 ctypes.c_int64(source.size),
             ),
@@ -169,14 +177,6 @@ class Resampler(BaseEstimator, TransformerMixin):
     def fit_transform(self, X, y=None, *, source_wavelengths=None) -> np.ndarray:
         self.fit(source_wavelengths if source_wavelengths is not None else X)
         return self.transform(X)
-
-    def __sklearn_is_fitted__(self) -> bool:
-        return self._fitted
-
-    def __del__(self):
-        if self._handle is not None and self._handle.value:
-            lib.n4m_transform_resampler_destroy(self._handle)
-            self._handle = None
 
 
 class IntegerKBinsDiscretizer(StatefulOperator):
@@ -220,6 +220,8 @@ class RangeDiscretizer(StatelessOperator):
 
     _C_PREFIX = "n4m_transform_range_discretizer"
 
+    edges_csv = None  # an object pickled by 1.10 has no such attribute
+
     def __init__(self, edges: Sequence[float] | None = None, edges_csv: str | None = None):
         super().__init__()
         if edges is None:
@@ -227,6 +229,14 @@ class RangeDiscretizer(StatelessOperator):
                 raise ValueError("edges or edges_csv must be provided")
             edges = [float(part) for part in edges_csv.split(",") if part.strip()]
         self.edges = np.ascontiguousarray(edges, dtype=np.float64)
+        self.edges_csv = None  # ``edges`` holds the values
+
+    def set_params(self, **params):
+        super().set_params(**params)
+        if params.get("edges_csv") is not None and params.get("edges") is None:
+            self.edges = type(self)(edges_csv=params["edges_csv"]).edges
+            self.edges_csv = None
+        return self
 
     def _create_handle(self):
         h = ctypes.c_void_p()

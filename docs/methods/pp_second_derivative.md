@@ -23,7 +23,7 @@ Two passes of ``np.gradient`` (shape-preserving).
 from n4m.transform.smoothing import SecondDerivative
 ```
 
-Source signature: [`SecondDerivative(delta: float = 1.0, edge_order: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L557).
+Source signature: [`SecondDerivative(delta: float = 1.0, edge_order: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L580).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_second_derivative.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1569)
 
