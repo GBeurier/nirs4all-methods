@@ -53,6 +53,8 @@ N4M_API n4m_status_t n4m_transform_resample_transformer_transform(
     n4m_matrix_view_t X, n4m_matrix_view_t out);
 
 /* ---------- IntegerKBinsDiscretizer (stateful, int32 output) ---------- */
+/* fit returns N4M_ERR_INVALID_ARGUMENT for NaN and infinite values, transform
+ * for NaN. transform gives -inf the lowest bin and +inf the highest. */
 typedef struct n4m_pp_kbins_disc_handle_t n4m_pp_kbins_disc_handle_t;
 N4M_API n4m_status_t n4m_transform_kbins_discretizer_create(n4m_pp_kbins_disc_handle_t** out,
                                                int32_t n_bins,

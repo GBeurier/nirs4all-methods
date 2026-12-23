@@ -7,6 +7,7 @@ import scipy
 import sklearn
 from _reference_measurements import absolute_error, exact_mismatch, kbins_reference, record_reference
 from n4m import N4MError, roles
+from n4m.transform.resampling import IntegerKBinsDiscretizer
 from scipy.interpolate import interp1d
 
 
@@ -110,6 +111,33 @@ def test_kbins_discretizer_constant_and_regular_columns(bins, strategy):
     assert [np.unique(column).size for column in expected.T] == [1, bins]
     actual = roles.IntegerKBinsDiscretizer(n_bins=bins, strategy=strategy).fit(x).transform(x)
     np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("make", [roles.IntegerKBinsDiscretizer, IntegerKBinsDiscretizer],
+                         ids=["role", "direct"])
+@pytest.mark.parametrize("strategy", ["uniform", "quantile", "kmeans"])
+@pytest.mark.parametrize("row", [0, 7])
+def test_kbins_discretizer_refuses_nan(row, strategy, make):
+    code = ["uniform", "quantile", "kmeans"].index(strategy)
+    clean = np.column_stack((np.linspace(0.0, 1.0, 12), np.linspace(5.0, 9.0, 12)))
+    expected = kbins_reference(3, strategy).fit_transform(clean)
+    model = make(n_bins=3, strategy=code).fit(clean)
+    np.testing.assert_array_equal(model.transform(clean), expected)
+    missing = clean.copy()
+    missing[row, 1] = np.nan
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        model.transform(missing)
+    for value in (np.nan, np.inf, -np.inf):
+        missing[row, 1] = value
+        with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+            make(n_bins=3, strategy=code).fit(missing)
+
+
+@pytest.mark.parametrize("strategy", ["uniform", "quantile", "kmeans"])
+def test_kbins_discretizer_places_infinite_new_rows_in_the_extreme_bins(strategy):
+    model = roles.IntegerKBinsDiscretizer(n_bins=3, strategy=strategy)
+    model.fit(np.linspace(0.0, 1.0, 12)[:, None])
+    assert model.transform(np.array([[-np.inf], [np.inf]])).ravel().tolist() == [0, 2]
 
 
 @pytest.mark.parametrize("bins", [0, 1])

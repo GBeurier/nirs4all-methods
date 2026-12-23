@@ -1176,7 +1176,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "amplitude resolution is unnecessary.",
         "Quantization discards within-bin information; quantile edges can collapse with ties "
         "and all edges are training-data dependent. It is rarely appropriate before models "
-        "that exploit smooth spectral geometry.",
+        "that exploit smooth spectral geometry. Fit refuses NaN and infinite values; "
+        "transform refuses NaN.",
         "`n4m.transform.resampling.IntegerKBinsDiscretizer` calls "
         "`n4m_transform_kbins_discretizer_*`; fitting and integer encoding are in "
         "`resampling/kbins_discretizer.c`.",

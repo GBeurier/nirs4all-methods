@@ -51,13 +51,14 @@ const double* n4m_pp_kbins_disc_edges(const n4m_pp_kbins_disc_state_t* state,
 int n4m_pp_kbins_disc_state_is_fitted(const n4m_pp_kbins_disc_state_t* state);
 
 /* Fit edges from the training matrix (rows x cols). The state stores
- * `bin_edges_[j]` per column. */
+ * `bin_edges_[j]` per column. NaN and infinite values give
+ * N4M_ERR_INVALID_ARGUMENT and keep the prior fit. */
 n4m_status_t n4m_pp_kbins_disc_state_fit(n4m_pp_kbins_disc_state_t* state,
                                           const double* X,
                                           int64_t rows, int64_t cols);
 
 /* Apply per-column digitization. Output is row-major int32, same shape as
- * input (rows x cols). */
+ * input (rows x cols). NaN gives N4M_ERR_INVALID_ARGUMENT. */
 n4m_status_t n4m_pp_kbins_disc_state_apply(
     const n4m_pp_kbins_disc_state_t* state,
     const double* X,

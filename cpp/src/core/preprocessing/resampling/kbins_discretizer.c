@@ -22,6 +22,9 @@
  * Transform per column j:
  *   out[:, j] = searchsorted(inner_edges_j, X[:, j], side='right')
  * with `inner_edges_j = edges_j[1:-1]` (length n_bins_j - 1).
+ *
+ * Fit refuses NaN and infinite values, transform refuses NaN. In transform an
+ * infinite value lies beyond every edge and gets the lowest or the highest bin.
  */
 
 #include "kbins_discretizer.h"
@@ -175,6 +178,15 @@ n4m_status_t n4m_pp_kbins_disc_state_fit(n4m_pp_kbins_disc_state_t* state,
     if (rows < 1 || cols < 1) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
+    /* Edges computed from NaN or an infinite value can be NaN, which moves
+     * other rows to another bin. Refused before the prior fit is torn down. */
+    for (int64_t i = 0; i < rows; ++i) {
+        for (int64_t j = 0; j < cols; ++j) {
+            if (!isfinite(X[(size_t)i * (size_t)cols + (size_t)j])) {
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
+    }
     /* Tear down any prior fit (refit semantics). */
     free_edges(state);
     state->cols    = cols;
@@ -295,6 +307,9 @@ n4m_status_t n4m_pp_kbins_disc_state_apply(
         for (int64_t i = 0; i < rows; ++i) {
             const double v =
                 X[(size_t)i * (size_t)cols + (size_t)j];
+            if (isnan(v)) {
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             out[(size_t)i * (size_t)cols + (size_t)j] =
                 searchsorted_right(inner, n_in, v);
         }

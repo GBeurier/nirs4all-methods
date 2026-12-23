@@ -817,7 +817,8 @@ preprocessing.resampling.kbins_discretizer:
   mathematics: >-
     Fit equally spaced or empirical-quantile edges per calibration column and remove intervals at or below
     $10^{-8}$ in width. For input $x$ and sorted surviving interior edges $e_j$, assign bin $\#\{j:e_j\le
-    x\}$. Equality goes to the upper bin. Values outside the fitted range enter the nearest extreme bin.
+    x\}$. Equality goes to the upper bin. Values outside the fitted range enter the nearest extreme bin,
+    infinite ones included. A fit refuses NaN and infinite values; transform refuses NaN.
   quantitative: true
   parameters:
     return_centers: Expose fitted bin_centers and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c].

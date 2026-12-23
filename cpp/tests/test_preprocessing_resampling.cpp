@@ -15,13 +15,14 @@
 //     reference output;
 //   * a NOT_FITTED test (stateful ops only).
 //
-// Total contributions: 5 smoke + 5 parity + 2 not-fitted = 12 tests.
+// Total contributions: 5 smoke + 5 parity + 2 not-fitted + 1 refusal = 13 tests.
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -265,6 +266,60 @@ void test_kbins_disc_not_fitted() {
     n4m_transform_kbins_discretizer_destroy(h);
 }
 
+// NaN is refused by fit and transform for every strategy. A refused fit keeps
+// the prior one, and rows without NaN keep their bins.
+void test_kbins_disc_refuses_nan() {
+    const double not_a_number = std::numeric_limits<double>::quiet_NaN();
+    const double infinite = std::numeric_limits<double>::infinity();
+    // Columns 7..12 and 1..6: the middle of the range, the median and the middle
+    // of the two k-means centres are the same edge, 9.5 and 3.5.
+    const double clean[12] = {7.0, 1.0, 8.0, 2.0, 9.0, 3.0, 10.0, 4.0, 11.0, 5.0, 12.0, 6.0};
+    const std::int32_t expected[12] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
+    for (const std::int32_t strategy : {0, 1, 2}) {
+        n4m_pp_kbins_disc_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_create(&h, 2, strategy) == N4M_OK);
+        std::vector<double> X(clean, clean + 12);
+        std::vector<std::int32_t> Y(12, -1);
+        n4m_matrix_view_t Xv = make_rowmajor_view(X.data(), 6, 2);
+        n4m_matrix_view_t Yv = make_rowmajor_view_i32(Y.data(), 6, 2);
+
+        X[0] = not_a_number;
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_fit(h, Xv) == N4M_ERR_INVALID_ARGUMENT);
+        int fitted = 1;
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_is_fitted(h, &fitted) == N4M_OK);
+        N4M_TEST_REQUIRE(fitted == 0);
+        X[0] = clean[0];
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_fit(h, Xv) == N4M_OK);
+
+        // NaN in the first and in a later row, in either column.
+        for (const std::size_t cell : {std::size_t{0}, std::size_t{7}}) {
+            X[cell] = not_a_number;
+            N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_fit(h, Xv) ==
+                             N4M_ERR_INVALID_ARGUMENT);
+            N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_transform(h, Xv, Yv) ==
+                             N4M_ERR_INVALID_ARGUMENT);
+            X[cell] = clean[cell];
+        }
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_transform(h, Xv, Yv) == N4M_OK);
+        for (std::size_t i = 0; i < Y.size(); ++i) N4M_TEST_REQUIRE(Y[i] == expected[i]);
+
+        // New rows may be infinite: they lie below or above every edge. A fit may not.
+        X[0] = -infinite;
+        X[1] = infinite;
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_transform(h, Xv, Yv) == N4M_OK);
+        N4M_TEST_REQUIRE(Y[0] == 0 && Y[1] == 1);
+        X[1] = clean[1];
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_fit(h, Xv) == N4M_ERR_INVALID_ARGUMENT);
+        X[0] = clean[0];
+        X[11] = infinite;
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_fit(h, Xv) == N4M_ERR_INVALID_ARGUMENT);
+        X[11] = clean[11];
+        N4M_TEST_REQUIRE(n4m_transform_kbins_discretizer_transform(h, Xv, Yv) == N4M_OK);
+        for (std::size_t i = 0; i < Y.size(); ++i) N4M_TEST_REQUIRE(Y[i] == expected[i]);
+        n4m_transform_kbins_discretizer_destroy(h);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Parity tests (one per operator)
 // ---------------------------------------------------------------------------
@@ -471,6 +526,7 @@ void register_preprocessing_resampling_tests(n4m_testing::Runner& r) {
     r.run("pp_resample_parity",            verify_resample_parity);
     r.run("pp_kbins_disc_smoke",           test_kbins_disc_smoke);
     r.run("pp_kbins_disc_not_fitted",      test_kbins_disc_not_fitted);
+    r.run("pp_kbins_disc_refuses_nan",     test_kbins_disc_refuses_nan);
     r.run("pp_kbins_disc_parity",          verify_kbins_disc_parity);
     r.run("pp_range_disc_smoke",           test_range_disc_smoke);
     r.run("pp_range_disc_parity",          verify_range_disc_parity);
