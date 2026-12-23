@@ -66,6 +66,8 @@ function mdl = fit(algo, X, y, varargin)
 %   XTarget            (di_pls, ds, pds; numeric matrix)
 %   BlockSizes         (mb_pls, rosa, so_pls, on_pls; integer vector summing
 %                       to size(X, 2))
+%   ScaleY             (mb_pls; default false. true divides every response by
+%                       its sample standard deviation for the fit)
 %   Params             struct passed to GenericMethodResult fallback; the
 %                      classes above do not read it
 % An option that the algorithm does not have changes nothing.
@@ -98,6 +100,7 @@ opts = struct( ...
     "Weights",             [], ...
     "XTarget",             [], ...
     "BlockSizes",          [], ...
+    "ScaleY",              false, ...
     "Params",              struct(), ...
     "PredictionKey",       "predictions", ...
     "Family",              "gaussian");
@@ -161,6 +164,8 @@ for i = 1:2:numel(varargin)
         opts.XTarget = value;
     case "blocksizes"
         opts.BlockSizes = value;
+    case "scaley"
+        opts.ScaleY = value;
     case "params"
         opts.Params = value;
     case "predictionkey"
@@ -263,7 +268,7 @@ case "mb_pls"
     if isempty(opts.BlockSizes)
         error("n4m:nargin", "mb_pls requires BlockSizes");
     end
-    mdl = n4m.MbPlsRegression(X, y, k, opts.BlockSizes);
+    mdl = n4m.MbPlsRegression(X, y, k, opts.BlockSizes, opts.ScaleY);
 case "pls_glm"
     mdl = n4m.GlmRegression(X, y, k, opts.Family);
 case "mir_pls"

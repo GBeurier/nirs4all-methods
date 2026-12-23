@@ -93,6 +93,33 @@ for (const blocks of [[], [12], [4, 4, 5]]) {
   ok(rejected, `MBPLS rejects invalid block_sizes ${JSON.stringify(blocks)}`)
 }
 
+// scale_y of the MB-PLS role gives every response the same weight. First two rows
+// of a NumPy calculation: PLS2 on the blocks divided by the root of their width, on
+// the centred (and scaled) responses, back in their units.
+const syN = 30, syP = 12
+const syX = { data: new Float64Array(syN * syP), rows: syN, cols: syP }
+const syY = { data: new Float64Array(syN * 2), rows: syN, cols: 2 }
+for (let r = 0; r < syN; r++) {
+  const i = r + 1
+  for (let c = 0; c < syP; c++) {
+    const j = c + 1
+    syX.data[r * syP + c] = Math.sin(0.7 * i * j) + Math.cos(0.3 * i + j) * j / 4
+  }
+  syY.data[r * 2] = syX.data[r * syP] + syX.data[r * syP + 6] + 0.1 * Math.sin(i * i)
+  syY.data[r * 2 + 1] = 100 * syX.data[r * syP + 1] + Math.cos(5 * i)
+}
+for (const [params, expected] of [
+  [{ n_components: 2 }, [-0.901655360655, 47.759052348898, -0.419791085003, -17.189178048957]],
+  [{ n_components: 2, scale_y: true },
+    [0.481912299338, -43.159306869847, 0.668663444932, -68.504371549762]],
+]) {
+  const model = new n4m.MBPLS(params).fit(syX, syY, { blocks: [4, 8] })
+  const values = model.predict(syX).data
+  ok(expected.every((value, i) => Math.abs(values[i] - value) < 1e-9),
+     `MBPLS scale_y=${params.scale_y ?? false} gives the independent predictions`)
+  model.dispose()
+}
+
 // Group-sparse PLS carries one explicit group id per feature. These frozen
 // held-out predictions come from the native gPLS role for two group counts.
 const gsN = 21, gsP = 8

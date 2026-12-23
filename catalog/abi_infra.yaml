@@ -70,6 +70,7 @@ infra_abi_symbols:
   - n4m_config_get_dtype
   - n4m_config_get_gating_strategy
   - n4m_config_get_max_iter
+  - n4m_config_get_mb_pls_scale_y
   - n4m_config_get_n_components
   - n4m_config_get_operator_bank
   - n4m_config_get_pipeline
@@ -97,6 +98,7 @@ infra_abi_symbols:
   - n4m_config_set_dtype
   - n4m_config_set_gating_strategy
   - n4m_config_set_max_iter
+  - n4m_config_set_mb_pls_scale_y
   - n4m_config_set_n_components
   - n4m_config_set_operator_bank
   - n4m_config_set_pipeline

@@ -31,6 +31,12 @@
 // NIPALS default). cfg.scale_x != 0 (`mb_pls_standardized_simpls`): columns
 // standardised first, `mbpls(scale = TRUE)`, fitted with cfg.solver (SIMPLS
 // for that role).
+//
+// Every response is centred. cfg.mb_standardize_y also divides each one by its
+// sample standard deviation (n - 1; a constant response is left as it is), and
+// the single-block fit returns its coefficients in the units of Y. This is
+// `MBAnalysis::MBPLS(scale.Y = TRUE)`: that package divides by n, which scales
+// all responses by one common factor and leaves the predictions unchanged.
 
 namespace {
 

@@ -14,6 +14,7 @@ MB-PLS with standardized SIMPLS
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
 | `preset` | `—` | `'none'` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `True` | registry benchmark cell value |
@@ -84,9 +85,9 @@ Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four 
 from n4m.roles import MBPLSStandardizedSIMPLS
 ```
 
-Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4190)).
+Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2, scale_y = False, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4193)).
 
-**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
 ```r
 library(n4m)
@@ -105,6 +106,8 @@ result <- n4m_mb_pls_standardized_simpls()
 - **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
 
 - **Parity evidence** — Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+
+- **Parity evidence** — With scale_y=True, predictions for two responses match scale.Y=TRUE at 2 and 3 components. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_scaled_responses_match_mbanalysis`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

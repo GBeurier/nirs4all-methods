@@ -254,6 +254,23 @@ N4M_API n4m_status_t n4m_config_get_sparsity_lambda(const n4m_config_t* cfg, dou
     N4M_CFG_TRY_END
 }
 
+N4M_API n4m_status_t n4m_config_set_mb_pls_scale_y(n4m_config_t* cfg, int32_t enabled) {
+    if (cfg == nullptr) return N4M_ERR_NULL_POINTER;
+    N4M_CFG_TRY_BEGIN
+        if (enabled != 0 && enabled != 1) return N4M_ERR_INVALID_ARGUMENT;
+        as_core(cfg)->mb_standardize_y = enabled != 0;
+        return N4M_OK;
+    N4M_CFG_TRY_END
+}
+
+N4M_API n4m_status_t n4m_config_get_mb_pls_scale_y(const n4m_config_t* cfg, int32_t* out_enabled) {
+    if (cfg == nullptr || out_enabled == nullptr) return N4M_ERR_NULL_POINTER;
+    N4M_CFG_TRY_BEGIN
+        *out_enabled = as_core(cfg)->mb_standardize_y ? 1 : 0;
+        return N4M_OK;
+    N4M_CFG_TRY_END
+}
+
 N4M_API n4m_status_t n4m_config_set_sparse_simpls_legacy(
     n4m_config_t* cfg, int32_t enabled) {
     if (cfg == nullptr) return N4M_ERR_NULL_POINTER;

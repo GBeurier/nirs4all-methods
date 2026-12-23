@@ -124,6 +124,107 @@ void test_mb_pls() {
     }
 }
 
+// n4m_config_set_mb_pls_scale_y. The expected values are a NumPy calculation on
+// the fixture: centre and scale Y by its sample standard deviation, fit PLS2 on
+// the block-scaled X with an exact singular vector for each weight, and return
+// the coefficients to the units of Y.
+void test_mb_pls_scale_y() {
+    const auto& fx = ::n4m::test::fixtures::kMbPlsFixtures[0];
+    static const double kCoefficients[14] = {
+        0.5307342534749054, 0.3983463243994398, -0.5306767846325569, 0.8152404338915208,
+        -0.0828389790726045, -0.44468029354155764, 0.19368453159955681, -0.20066462760662948,
+        -0.21127169910024016, 0.618300408298911, 0.3325263026535758, 0.0549191735867898,
+        0.10482661934573258, 0.16789306412486424};
+    static const double kIntercept[2] = {-0.02925315082378055, -0.018311641260345943};
+
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t*  cfg = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, fx.n_components) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS) == N4M_OK);
+    n4m_matrix_view_t X = make_view(fx.X);
+
+    struct Fit {
+        std::vector<double> coefficients, intercept, predictions;
+    };
+    const auto fit = [&](std::vector<double> y) {
+        n4m_matrix_view_t Y{};
+        N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(
+            &Y, y.data(), fx.Y.rows, fx.Y.cols, N4M_DTYPE_F64) == N4M_OK);
+        n4m_method_result_t* result = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimators_mb_pls_fit(
+            ctx, cfg, &X, &Y, fx.block_sizes.values,
+            static_cast<std::int64_t>(fx.block_sizes.size), &result) == N4M_OK);
+        const auto read = [&](const char* key) {
+            const double* data = nullptr;
+            std::int64_t rows = 0, cols = 0;
+            N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(
+                result, key, &data, &rows, &cols) == N4M_OK);
+            return std::vector<double>(data, data + rows * cols);
+        };
+        Fit out{read("coefficients"), read("intercept"), read("predictions")};
+        n4m_method_result_destroy(result);
+        return out;
+    };
+    // The predictions are the affine model in the units of Y.
+    const auto check_affine = [&](const Fit& f) {
+        for (std::size_t i = 0; i < 20; ++i) {
+            for (std::size_t t = 0; t < 2; ++t) {
+                double value = f.intercept[t];
+                for (std::size_t j = 0; j < 7; ++j)
+                    value += fx.X.values[i * 7 + j] * f.coefficients[j * 2 + t];
+                N4M_TEST_REQUIRE(std::fabs(value - f.predictions[i * 2 + t]) <=
+                                 1e-10 * std::max(1.0, std::fabs(value)));
+            }
+        }
+    };
+
+    std::int32_t enabled = -1;
+    N4M_TEST_REQUIRE(n4m_config_get_mb_pls_scale_y(cfg, &enabled) == N4M_OK && enabled == 0);
+    const std::vector<double> y(fx.Y.values, fx.Y.values + fx.Y.size);
+    const Fit plain = fit(y);
+    // scale_y, on by default, has no effect on MB-PLS.
+    N4M_TEST_REQUIRE(n4m_config_set_scale_y(cfg, 0) == N4M_OK);
+    N4M_TEST_REQUIRE(fit(y).coefficients == plain.coefficients);
+
+    N4M_TEST_REQUIRE(n4m_config_set_mb_pls_scale_y(nullptr, 1) == N4M_ERR_NULL_POINTER);
+    N4M_TEST_REQUIRE(n4m_config_get_mb_pls_scale_y(cfg, nullptr) == N4M_ERR_NULL_POINTER);
+    N4M_TEST_REQUIRE(n4m_config_set_mb_pls_scale_y(cfg, 1) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_mb_pls_scale_y(cfg, 2) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_config_get_mb_pls_scale_y(cfg, &enabled) == N4M_OK && enabled == 1);
+
+    // The unit of a response changes its own coefficients only.
+    for (const double unit : {1.0, 100.0}) {
+        std::vector<double> scaled = y, coefficients(kCoefficients, kCoefficients + 14);
+        for (std::size_t i = 0; i < scaled.size(); i += 2) scaled[i] *= unit;
+        for (std::size_t j = 0; j < coefficients.size(); j += 2) coefficients[j] *= unit;
+        const double intercept[2] = {kIntercept[0] * unit, kIntercept[1]};
+        const Fit f = fit(scaled);
+        check_close("coefficients", f.coefficients.data(), 14,
+                    MatrixRef{7, 2, coefficients.data(), 14, false});
+        check_close("intercept", f.intercept.data(), 2, MatrixRef{1, 2, intercept, 2, false});
+        check_affine(f);
+    }
+
+    // A constant response is not divided and does not change the other one.
+    std::vector<double> constant = y;
+    for (std::size_t i = 1; i < constant.size(); i += 2) constant[i] = 5.0;
+    const Fit scaled_constant = fit(constant);
+    N4M_TEST_REQUIRE(n4m_config_set_mb_pls_scale_y(cfg, 0) == N4M_OK);
+    const Fit plain_constant = fit(constant);
+    for (std::size_t j = 0; j < 14; ++j)
+        N4M_TEST_REQUIRE(std::fabs(scaled_constant.coefficients[j] -
+                                   plain_constant.coefficients[j]) < 1e-12);
+    for (std::size_t i = 1; i < 40; i += 2)
+        N4M_TEST_REQUIRE(std::fabs(scaled_constant.predictions[i] - 5.0) < 1e-12);
+    // Switched off again, the fit has the bits of the default.
+    N4M_TEST_REQUIRE(fit(y).coefficients == plain.coefficients);
+
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
 void test_pls_lda() {
     for (const auto& fx : ::n4m::test::fixtures::kPlsLdaFixtures) {
         n4m_context_t* ctx = nullptr;
@@ -615,6 +716,7 @@ void test_ensemble_simpls_small_spectral_gap() {
 
 void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/mb_pls",       test_mb_pls);
+    r.run("models_extra/mb_pls_scale_y", test_mb_pls_scale_y);
     r.run("models_extra/pls_lda",      test_pls_lda);
     r.run("models_extra/pls_logistic", test_pls_logistic);
     r.run("models_extra/lw_pls",       test_lw_pls);

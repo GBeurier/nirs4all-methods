@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("sklearn")
 
 import pls4all.sklearn as p4a
+from n4m import roles
 from n4m._impl import selection
 from n4m._impl.filters import CompositeFilter, HighLeverageFilter
 from n4m._impl.resampling import RangeDiscretizer, Resampler
@@ -129,6 +130,90 @@ def test_recursive_pls_saved_by_1_10_can_be_scored():
         assert np.isnan(predictions[:3]).all()
         np.testing.assert_allclose(predictions[3:], rolling, rtol=0, atol=1e-12)
         assert restored.score(x, y) == pytest.approx(r2_score(y[3:], rolling), abs=1e-12)
+
+
+# --- multi-block PLS -------------------------------------------------------
+
+def _blocks_data():
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(50, 12))
+    y = np.c_[x[:, 0] + x[:, 7], 100 * x[:, 1] + rng.normal(size=50), 0.01 * x[:, 5]]
+    return x, y, rng.normal(size=(7, 12))
+
+
+def _mb_pls(x, y, new, sizes, *, scale_x, scale_y, components=2):
+    """Published MB-PLS with NumPy: PLS2 (NIPALS deflation) on the scaled blocks."""
+    weight = np.repeat(np.sqrt(sizes), sizes) * (x.std(0, ddof=1) if scale_x else 1.0)
+    unit = np.ones(y.shape[1])
+    if scale_y:
+        unit = y.std(0, ddof=1)
+        unit[unit == 0] = 1
+    left, right = (x - x.mean(0)) / weight, (y - y.mean(0)) / unit
+    weights, loadings, responses = [], [], []
+    for _ in range(components):
+        w = np.linalg.svd(left.T @ right)[0][:, 0]
+        t = left @ w
+        p, q = left.T @ t / (t @ t), right.T @ t / (t @ t)
+        left, right = left - np.outer(t, p), right - np.outer(t, q)
+        weights.append(w), loadings.append(p), responses.append(q)
+    w, p, q = (np.transpose(part) for part in (weights, loadings, responses))
+    beta = w @ np.linalg.solve(p.T @ w, q.T)
+    return y.mean(0) + (new - x.mean(0)) / weight @ beta * unit
+
+
+@pytest.mark.parametrize("scale_x", [False, True])
+def test_mb_pls_scale_y_gives_each_target_the_same_weight(scale_x):
+    x, y, new = _blocks_data()
+    sizes = [4, 8]
+    units = y.std(0, ddof=1)
+    predictions = {}
+    for scale_y in (False, True):
+        expected = _mb_pls(x, y, new, sizes, scale_x=scale_x, scale_y=scale_y)
+        model = p4a.MBPLSRegression(
+            2, block_sizes=sizes, scale_x=scale_x, scale_y=scale_y).fit(x, y)
+        predictions[scale_y] = model.predict(new)
+        np.testing.assert_allclose(
+            predictions[scale_y] / units, expected / units, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(
+            (new @ model.coef_.T + model.intercept_) / units, expected / units,
+            rtol=0, atol=1e-9)
+        np.testing.assert_array_equal(
+            pickle.loads(pickle.dumps(model)).predict(new), predictions[scale_y])
+    assert np.abs((predictions[True] - predictions[False]) / units).max() > 0.1
+    # The default is the published result, which never scaled the targets.
+    default = p4a.MBPLSRegression(2, block_sizes=sizes, scale_x=scale_x).fit(x, y)
+    np.testing.assert_array_equal(default.predict(new), predictions[False])
+
+
+def test_mb_pls_scale_y_with_a_constant_target():
+    x, y, new = _blocks_data()
+    y[:, 2] = 5.0
+    model = p4a.MBPLSRegression(2, block_sizes=[4, 8], scale_y=True).fit(x, y)
+    expected = _mb_pls(x, y, new, [4, 8], scale_x=True, scale_y=True)
+    np.testing.assert_allclose(model.predict(new), expected, rtol=0, atol=1e-7)
+    np.testing.assert_allclose(model.predict(new)[:, 2], 5.0, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("role", [roles.MBPLS, roles.MBPLSStandardizedSIMPLS])
+def test_mb_pls_roles_scale_the_targets(role):
+    x, y, new = _blocks_data()
+    units = y.std(0, ddof=1)
+    fit = dict(blocks=[4, 8])
+    # Fit the published model on the scaled targets, then return to their units.
+    expected = role(n_components=2).fit(x, y / units, **fit).predict(new) * units
+    model = role(n_components=2, scale_y=True).fit(x, y, **fit)
+    np.testing.assert_allclose(model.predict(new) / units, expected / units, rtol=0, atol=1e-9)
+    np.testing.assert_array_equal(
+        role.from_n4me(model.to_n4me()).predict(new), model.predict(new))
+    plain = role(n_components=2).fit(x, y, **fit).predict(new)
+    assert np.abs((plain - expected) / units).max() > 0.1
+    np.testing.assert_array_equal(
+        role(n_components=2, scale_y=False).fit(x, y, **fit).predict(new), plain)
+    if role is roles.MBPLS:
+        np.testing.assert_allclose(
+            expected / units,
+            _mb_pls(x, y, new, [4, 8], scale_x=False, scale_y=True) / units,
+            rtol=0, atol=1e-9)
 
 
 # --- scores of the selectors ------------------------------------------------

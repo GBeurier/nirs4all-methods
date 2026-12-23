@@ -447,6 +447,7 @@ models.multiblock.mb_pls:
   quantitative: true
   parameters:
     standardize: Apply calibration sample standard deviations to X columns and responses before block weighting, restoring prediction units.
+    scale_y: Divide each centred response by its calibration sample standard deviation (denominator n-1, one for a constant response) before the fit, and give coefficients and predictions in the original units. It changes only fits with several responses.
     tol: Positive threshold on the squared distance between successive normalized weights.
     max_iter: Maximum NIPALS iterations per latent component.
     preset: mbanalysis_2_1_1 disables block weighting. multiblock_0_8_10 centers each query batch independently.
@@ -486,7 +487,7 @@ models.multiblock.mb_pls_standardized_simpls:
   principle: >-
     On the calibration rows, center each predictor column and divide it by its sample standard deviation
     (a constant column keeps scale one), divide each block by the square root of its column count, concatenate
-    the blocks, center the responses (they are not scaled) and fit SIMPLS on the concatenation. Super
+    the blocks, center the responses (they are not scaled by default) and fit SIMPLS on the concatenation. Super
     scores, X weights and regression coefficients are then those of the single-block PLS; block weights
     and block scores are by-products that this profile does not return. The model is stored as an affine
     predictor in the original feature coordinates, and the same calibration transformation applies to
@@ -497,6 +498,7 @@ models.multiblock.mb_pls_standardized_simpls:
   quantitative: true
   parameters:
     preset: mbanalysis_2_1_1 uses NIPALS deflation. multiblock_0_8_10 centers and scales each query batch using its own sample statistics.
+    scale_y: Divide each centred response by its calibration sample standard deviation (denominator n-1, one for a constant response) before the fit, and give coefficients and predictions in the original units. It changes only fits with several responses.
     n_components: Number of latent components extracted (k).
   reference_notes: |-
     MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.

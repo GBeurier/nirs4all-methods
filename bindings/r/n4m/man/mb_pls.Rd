@@ -4,7 +4,14 @@
 \alias{mb_pls}
 \title{Multi-block PLS — formula entry point.}
 \usage{
-mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)
+mb_pls(
+  formula,
+  data,
+  ncomp = 2L,
+  block_sizes,
+  na.action = stats::na.omit,
+  scale_y = FALSE
+)
 }
 \arguments{
 \item{formula}{A two-sided formula (e.g. `y ~ .` or
@@ -19,6 +26,10 @@ containing the response and predictor columns referenced by
 \item{block_sizes}{Integer vector summing to the number of predictors.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
+
+\item{scale_y}{TRUE divides every response by its sample standard
+deviation for the fit, so that all responses weigh the same. Predictions and
+coefficients keep the units of the responses.}
 }
 \description{
 Multi-block PLS — formula entry point.

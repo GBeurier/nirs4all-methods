@@ -91,6 +91,9 @@ weighted_pls_fit <- function(X, Y, n_components, sample_weights) {
 #' Multi-block PLS (block-weighted SIMPLS).
 #'
 #' @param block_sizes Integer vector; must sum to ncol(X).
+#' @param scale_y TRUE divides every response by its sample standard
+#'   deviation for the fit, so that all responses weigh the same. Predictions and
+#'   coefficients keep the units of the responses.
 #' @inheritParams sparse_simpls_fit
 #' @return A list with `coefficients`, `predictions`, `x_mean`,
 #'   `x_scale`, `intercept`, `block_weights`, `rmse`.
@@ -98,17 +101,20 @@ weighted_pls_fit <- function(X, Y, n_components, sample_weights) {
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-mb_pls_fit <- function(X, Y, n_components, block_sizes) {
+mb_pls_fit <- function(X, Y, n_components, block_sizes, scale_y = FALSE) {
   xy <- .coerce_xy(X, Y)
   if (!is.numeric(block_sizes))
     stop("block_sizes must be numeric or integer")
   if (sum(block_sizes) != ncol(xy$X))
     stop(sprintf("sum(block_sizes)=%g must equal ncol(X)=%d",
                  sum(block_sizes), ncol(xy$X)))
+  if (!is.logical(scale_y) || length(scale_y) != 1L || is.na(scale_y))
+    stop("scale_y must be TRUE or FALSE")
   .Call("r_n4m_mb_pls_fit",
         xy$X, xy$Y,
         as.integer(n_components),
         as.integer(block_sizes),
+        as.integer(scale_y),
         PACKAGE = "n4m")
 }
 

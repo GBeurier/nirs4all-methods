@@ -4,7 +4,7 @@
 \alias{mb_pls_fit}
 \title{Multi-block PLS (block-weighted SIMPLS).}
 \usage{
-mb_pls_fit(X, Y, n_components, block_sizes)
+mb_pls_fit(X, Y, n_components, block_sizes, scale_y = FALSE)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -14,6 +14,10 @@ mb_pls_fit(X, Y, n_components, block_sizes)
 \item{n_components}{Integer. Number of latent components.}
 
 \item{block_sizes}{Integer vector; must sum to ncol(X).}
+
+\item{scale_y}{TRUE divides every response by its sample standard
+deviation for the fit, so that all responses weigh the same. Predictions and
+coefficients keep the units of the responses.}
 }
 \value{
 A list with `coefficients`, `predictions`, `x_mean`,

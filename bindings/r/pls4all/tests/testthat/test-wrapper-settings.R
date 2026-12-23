@@ -42,3 +42,34 @@ test_that("sparse_pls_da_fit gives the coefficients of the spls package", {
   expect_identical(sparse_pls_da_fit(X, labels, 2L)$coefficients,
                    sparse_pls_da_fit(X, labels, 2L, sparsity_lambda = 0.05)$coefficients)
 })
+
+test_that("MB-PLS scales the responses with scale_y", {
+  X <- outer(1:30, 1:12, function(i, j) sin(0.7 * i * j) + cos(0.3 * i + j) * j / 4)
+  Y <- cbind(a = X[, 1] + X[, 7] + 0.1 * sin((1:30)^2), b = 100 * X[, 2] + cos(5 * (1:30)))
+  blocks <- c(4L, 8L)
+  # First two rows of a NumPy calculation: PLS2 on the blocks divided by the root
+  # of their width, on the centred (and scaled) responses, back in their units.
+  expected <- list(
+    "FALSE" = c(-0.901655360655, 47.759052348898, -0.419791085003, -17.189178048957),
+    "TRUE" = c(0.481912299338, -43.159306869847, 0.668663444932, -68.504371549762))
+  for (scale_y in c(FALSE, TRUE)) {
+    fit <- mb_pls_fit(X, Y, 2L, blocks, scale_y = scale_y)
+    expect_lt(max(abs(as.numeric(t(fit$predictions[1:2, ])) -
+                        expected[[as.character(scale_y)]])), 1e-9)
+    affine <- sweep(X %*% fit$coefficients, 2, as.numeric(fit$intercept), "+")
+    expect_lt(max(abs(affine - fit$predictions)), 1e-9)
+    by_flag <- n4m_method("mb_pls", X, Y, 2L, params = list(block_sizes = blocks),
+                          scale_y = scale_y)
+    by_param <- n4m_method("mb_pls", X, Y, 2L,
+                           params = list(block_sizes = blocks, scale_y = scale_y))
+    formula <- mb_pls(cbind(a, b) ~ ., data.frame(Y, X), ncomp = 2L,
+                      block_sizes = blocks, scale_y = scale_y)
+    for (other in list(by_flag, by_param, formula))
+      expect_lt(max(abs(other$coefficients - fit$coefficients)), 1e-9)
+  }
+  expect_identical(mb_pls_fit(X, Y, 2L, blocks)$coefficients,
+                   mb_pls_fit(X, Y, 2L, blocks, scale_y = FALSE)$coefficients)
+  expect_error(mb_pls_fit(X, Y, 2L, blocks, scale_y = NA), "scale_y")
+  expect_error(n4m_method("mb_pls", X, Y, 2L, params = list(block_sizes = blocks, scale_y = 2)),
+               "scale_y")
+})

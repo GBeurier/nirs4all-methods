@@ -588,10 +588,11 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
             if (!standardized) {
                 const auto status = configure_nipals(cfg, p);
                 if (status != N4M_OK) return status;
-                cfg->mb_standardize_y = p.get_bool("standardize");
-                if (cfg->mb_standardize_y && cfg->query_centering) return N4M_ERR_INVALID_ARGUMENT;
             }
-            const auto st = n4m_config_set_scale_x(cfg, standardized || cfg->mb_standardize_y ? 1 : 0);
+            const bool standardize = !standardized && p.get_bool("standardize");
+            if (standardize && cfg->query_centering) return N4M_ERR_INVALID_ARGUMENT;
+            cfg->mb_standardize_y = standardize || p.get_bool("scale_y");
+            const auto st = n4m_config_set_scale_x(cfg, standardized || standardize ? 1 : 0);
             if (st != N4M_OK) return st;
             const bool simpls = standardized ? p.get_int("deflation") == 0 : p.get_int("solver") == 1;
             return n4m_config_set_solver(cfg, simpls ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);

@@ -115,6 +115,17 @@ class Config:
         _check(setter(self._h, ctypes.c_int32(int(bool(value)))))
 
     @property
+    def mb_pls_scale_y(self) -> int:
+        """Whether the MB-PLS fit scales the responses; it ignores ``scale_y``."""
+        out = ctypes.c_int32(0)
+        _check(lib.n4m_config_get_mb_pls_scale_y(self._h, ctypes.byref(out)))
+        return int(out.value)
+
+    @mb_pls_scale_y.setter
+    def mb_pls_scale_y(self, value: int | bool) -> None:
+        self._set_int32(lib.n4m_config_set_mb_pls_scale_y, value)
+
+    @property
     def center_x(self) -> int:
         out = ctypes.c_int32(0)
         _check(lib.n4m_config_get_center_x(self._h, ctypes.byref(out)))

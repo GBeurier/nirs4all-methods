@@ -540,6 +540,14 @@ N4M_API n4m_status_t n4m_config_set_store_diagnostics(n4m_config_t*, int32_t ena
 N4M_API n4m_status_t n4m_config_set_sparsity_lambda(n4m_config_t* cfg, double lambda);
 N4M_API n4m_status_t n4m_config_get_sparsity_lambda(const n4m_config_t* cfg,
                                                     double* out_lambda);
+/* ABI 2.32. n4m_estimators_mb_pls_fit always centres every response. With
+ * enabled=1 it also divides each response by its sample standard deviation
+ * (n - 1) for the fit, and returns coefficients, intercept and predictions in
+ * the units of Y; a constant response is not divided. 0 is the default.
+ * n4m_config_set_scale_y, on by default, has no effect on that function. */
+N4M_API n4m_status_t n4m_config_set_mb_pls_scale_y(n4m_config_t* cfg, int32_t enabled);
+N4M_API n4m_status_t n4m_config_get_mb_pls_scale_y(const n4m_config_t* cfg,
+                                                   int32_t* out_enabled);
 
 /* Switch `n4m_estimators_sparse_simpls_fit` between the default Chun & Keles 2010
  * spls algorithm (enabled=0; matches R `spls::spls`) and the legacy

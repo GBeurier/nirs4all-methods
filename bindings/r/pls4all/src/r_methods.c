@@ -317,7 +317,7 @@ SEXP r_n4m_weighted_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
 }
 
 SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
-                       SEXP block_sizes_sexp) {
+                       SEXP block_sizes_sexp, SEXP scale_y_sexp) {
     if (TYPEOF(block_sizes_sexp) != INTSXP && TYPEOF(block_sizes_sexp) != REALSXP)
         Rf_error("block_sizes must be integer or numeric");
     const int nc = INTEGER(n_components_sexp)[0];
@@ -350,6 +350,7 @@ SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
     if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
     n4m_config_t* cfg = basic_cfg(nc);
     n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS); /* MB-PLS requires NIPALS */
+    n4m_config_set_mb_pls_scale_y(cfg, INTEGER(scale_y_sexp)[0] != 0);
     n4m_matrix_view_t Xv, Yv;
     n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
     n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);

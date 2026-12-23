@@ -12,7 +12,7 @@
   bagging_pls = c("n_estimators", "seed"),
   boosting_pls = c("n_estimators", "learning_rate"),
   random_subspace_pls = c("n_estimators", "features_per_subspace", "seed"),
-  n_pls = c("mode_j", "mode_k"), mb_pls = "block_sizes",
+  n_pls = c("mode_j", "mode_k"), mb_pls = c("block_sizes", "scale_y"),
   di_pls = c("X_target", "di_lambda"),
   group_sparse_pls = c("group_assignment", "keep_groups", "mode", "scale", "max_iter", "tol"))
 

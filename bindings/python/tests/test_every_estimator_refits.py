@@ -391,7 +391,7 @@ CASES: dict[type, tuple[dict, dict, Transform]] = {
     p4a.DIPLSRegression: ({}, dict(di_lambda=50.0), TargetSpectra()),
     p4a.MIRPLSRegression: ({}, dict(n_components=1), WithTarget(Y2)),
     p4a.MBPLSRegression: (
-        dict(block_sizes=BLOCKS), dict(n_components=1), WithTarget(Y2)),
+        dict(block_sizes=BLOCKS), dict(scale_y=True), WithTarget(Y2)),
     p4a.NPLSRegression: (
         dict(mode_j=8, mode_k=6), dict(n_components=3), PR),
     p4a.O2PLSRegression: (

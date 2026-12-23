@@ -940,6 +940,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
                           ctx, cfg, X, Y);
         }
         n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
+        if (n4m_config_set_mb_pls_scale_y(cfg, get_int_field(params, "scale_y", 0)) != N4M_OK) {
+            mxFree(bs);
+            throw_status(N4M_ERR_INVALID_ARGUMENT, "mb_pls (scale_y)",
+                          ctx, cfg, X, Y);
+        }
         st = n4m_estimators_mb_pls_fit(ctx, cfg, &Xv, &Yv, bs, bsn, &mr);
         mxFree(bs);
         if (st == N4M_OK) {

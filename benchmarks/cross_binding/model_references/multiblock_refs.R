@@ -83,7 +83,8 @@ if (p$kind == "mbpls") {
   colnames(Y) <- paste0("y", seq_len(ncol(Y)))
   fit <- MBAnalysis::MBPLS(X = as.data.frame(X), Y = as.data.frame(Y), block = sizes,
                            name.block = names(columns), ncomp = ncomp,
-                           scale = standardized, scale.block = standardized, scale.Y = FALSE)
+                           scale = standardized, scale.block = standardized,
+                           scale.Y = isTRUE(p$scale_y))
   prediction <- predict(fit, newdata = as.data.frame(Xt), ncomp = ncomp)
 } else stop("unknown kind ", p$kind)
 write_result(job$dir, list(predictions = matrix(prediction, nrow = nrow(Xt))), versions)

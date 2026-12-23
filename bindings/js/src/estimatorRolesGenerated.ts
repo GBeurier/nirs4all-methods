@@ -4481,6 +4481,8 @@ export interface MBPLSParams {
     tol?: number;
     /** Default false. */
     standardize?: boolean;
+    /** Default false. */
+    scale_y?: boolean;
     /** Default "none". */
     preset?: "none" | "multiblock_0_8_10" | "mbanalysis_2_1_1";
 }
@@ -4495,6 +4497,7 @@ export class MBPLS extends NativeEstimator implements Regressor {
         max_iter: "int",
         tol: "double",
         standardize: "bool",
+        scale_y: "bool",
         preset: "enum",
     } as const;
 
@@ -4513,6 +4516,8 @@ NativeMethod.register("models.multiblock.mb_pls", MBPLS);
 export interface MBPLSStandardizedSIMPLSParams {
     /** Default 2. */
     n_components?: number;
+    /** Default false. */
+    scale_y?: boolean;
     /** Default "none". */
     preset?: "none" | "multiblock_0_8_10" | "mbanalysis_2_1_1";
 }
@@ -4522,6 +4527,7 @@ export class MBPLSStandardizedSIMPLS extends NativeEstimator implements Regresso
     readonly methodId = "models.multiblock.mb_pls_standardized_simpls";
     readonly paramTypes = {
         n_components: "int",
+        scale_y: "bool",
         preset: "enum",
     } as const;
 

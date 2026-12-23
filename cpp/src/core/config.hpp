@@ -122,7 +122,7 @@ class Config {
     // Estimator-role fit controls. Defaults preserve the direct C functions.
     std::int32_t improved_kernel{0};
     double sparse_alpha{0.0};  // two-sided penalized covariance weight update
-    bool mb_standardize_y{false};
+    bool mb_standardize_y{false};  // MB-PLS response scaling; that fit ignores scale_y
     double forgetting_factor{0.0};
     std::int32_t opls_predictive{1};
     double lw_localization{0.0};

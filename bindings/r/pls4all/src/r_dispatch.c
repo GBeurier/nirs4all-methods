@@ -1041,6 +1041,9 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                          "sum(block_sizes)=%lld must equal ncol(X)=%d",
                          (long long)bsum, p);
         n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
+        if (n4m_config_set_mb_pls_scale_y(
+                cfg, scale_y != 0 ? scale_y : get_int(params, "scale_y", 0)) != N4M_OK)
+            cleanup_err(ctx, cfg, "scale_y must be TRUE or FALSE");
         st = n4m_estimators_mb_pls_fit(ctx, cfg, &Xv, &Yv, bsv, bsn, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",

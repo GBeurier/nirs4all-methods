@@ -19,7 +19,7 @@ SEXP r_n4m_model_get_array(SEXP model_ptr, SEXP which);
 SEXP r_n4m_sparse_simpls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP sparsity_lambda);
 SEXP r_n4m_cppls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP gamma);
 SEXP r_n4m_weighted_pls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP sample_weights);
-SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP block_sizes);
+SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP block_sizes, SEXP scale_y);
 SEXP r_n4m_pls_glm_fit(SEXP X, SEXP Y, SEXP n_components, SEXP poisson);
 SEXP r_n4m_mir_pls_fit(SEXP X, SEXP Y, SEXP n_components);
 
@@ -53,7 +53,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_sparse_simpls_fit", (DL_FUNC)&r_n4m_sparse_simpls_fit, 4},
     {"r_n4m_cppls_fit",         (DL_FUNC)&r_n4m_cppls_fit,         4},
     {"r_n4m_weighted_pls_fit",  (DL_FUNC)&r_n4m_weighted_pls_fit,  4},
-    {"r_n4m_mb_pls_fit",        (DL_FUNC)&r_n4m_mb_pls_fit,        4},
+    {"r_n4m_mb_pls_fit",        (DL_FUNC)&r_n4m_mb_pls_fit,        5},
     {"r_n4m_pls_glm_fit",       (DL_FUNC)&r_n4m_pls_glm_fit,       4},
     {"r_n4m_mir_pls_fit",       (DL_FUNC)&r_n4m_mir_pls_fit,       3},
 

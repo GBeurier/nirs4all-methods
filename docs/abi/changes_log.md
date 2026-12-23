@@ -16,6 +16,14 @@ read this threshold, but only `n4m_estimators_sparse_simpls_fit` could set it.
 The getter and setter follow the other `n4m_config_*` functions. The default
 stays 0.
 
+`n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y` are new
+too. With 1, `n4m_estimators_mb_pls_fit` divides every response by its sample
+standard deviation for the fit. The default is 0, the published result.
+`n4m_config_set_scale_y` keeps having no effect on that function: its default is
+1, so reading it would change every existing MB-PLS fit. The manifest adds the
+elided parameter `scale_y`, default false, to `models.multiblock.mb_pls` and
+`models.multiblock.mb_pls_standardized_simpls`. States saved before keep loading.
+
 N4MM buffers accept a sparse PLS model of the SIMPLS solver. Its layout is that
 of the other latent models, so the format version does not change. A library
 before ABI 2.32 refuses such a buffer as unsupported.

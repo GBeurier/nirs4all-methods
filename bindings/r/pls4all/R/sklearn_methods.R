@@ -157,16 +157,19 @@ weighted_pls <- function(formula, data, ncomp = 2L, weights,
 
 #' Multi-block PLS — formula entry point.
 #' @param block_sizes Integer vector summing to the number of predictors.
+#' @param scale_y TRUE divides every response by its sample standard
+#'   deviation for the fit, so that all responses weigh the same. Predictions and
+#'   coefficients keep the units of the responses.
 #' @inheritParams pls
 #' @export
 mb_pls <- function(formula, data, ncomp = 2L, block_sizes,
-                    na.action = stats::na.omit) {
+                    na.action = stats::na.omit, scale_y = FALSE) {
     cl <- match.call()
     if (missing(block_sizes))
         stop("mb_pls() requires a `block_sizes` integer vector argument")
     d <- .n4m_method_design(formula, data, na.action)
     res <- mb_pls_fit(d$X, d$y, n_components = ncomp,
-                       block_sizes = block_sizes)
+                       block_sizes = block_sizes, scale_y = scale_y)
     .n4m_method_fit_object(formula, cl, d, res, ncomp,
                                 method = "mb_pls",
                                 extra = list(block_sizes = block_sizes),

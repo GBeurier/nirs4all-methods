@@ -133,9 +133,10 @@ N4M_API n4m_status_t n4m_estimators_mir_pls_fit(
     n4m_method_result_t** out_result);
 
 /* MB-PLS — block-weighted multi-block PLS (Phase 4r). Predicts on the
- * concatenated feature matrix X (n × Σ block_sizes). Result keys:
+ * concatenated feature matrix X (n × Σ block_sizes). Each response is centred;
+ * n4m_config_set_mb_pls_scale_y also scales it for the fit. Result keys:
  *   "predictions"    (n × n_targets)
- *   "coefficients"   (Σ block_sizes × n_targets, original X scale)
+ *   "coefficients"   (Σ block_sizes × n_targets, original X and Y scales)
  *   "x_mean"         (1 × Σ block_sizes)
  *   "x_scale"        (1 × Σ block_sizes)
  *   "intercept"      (1 × n_targets)

@@ -36,6 +36,14 @@ parity:
       output: "Held-out predictions."
       metric: "Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10."
       test: "bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1"
+    - id: "scaled_responses_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "MBAnalysis::MBPLS"
+      scenario: "Three unequal-width blocks and two responses in different units, with scale=TRUE, scale.block=TRUE and scale.Y=TRUE. The native fit uses scale_y=True and preset=mbanalysis_2_1_1."
+      output: "Held-out predictions."
+      metric: "With scale_y=True, predictions for two responses match scale.Y=TRUE at 2 and 3 components. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "bindings/python/tests/test_catalog_mb_pls_profiles.py:test_scaled_responses_match_mbanalysis"
 bench:
   bench_id: "models.multiblock.mb_pls_standardized_simpls"
   registry_entry: null
@@ -65,6 +73,10 @@ estimator:
       type: "int"
       default: 2
       min: 1
+    - name: "scale_y"
+      elided: true
+      type: "bool"
+      default: false
   internal:
     - name: "query_scope"
       type: "enum"

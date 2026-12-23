@@ -4147,6 +4147,7 @@ class MBPLS(NativeRegressor):
         "max_iter": "int",
         "tol": "double",
         "standardize": "bool",
+        "scale_y": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4176,6 +4177,7 @@ class MBPLS(NativeRegressor):
         max_iter=500,
         tol=1e-06,
         standardize=False,
+        scale_y=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -4184,6 +4186,7 @@ class MBPLS(NativeRegressor):
         self.max_iter = max_iter
         self.tol = tol
         self.standardize = standardize
+        self.scale_y = scale_y
         self.preset = preset
 
 
@@ -4196,6 +4199,7 @@ class MBPLSStandardizedSIMPLS(NativeRegressor):
     _method_id = "models.multiblock.mb_pls_standardized_simpls"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "scale_y": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4210,9 +4214,11 @@ class MBPLSStandardizedSIMPLS(NativeRegressor):
         self,
         *,
         n_components=2,
+        scale_y=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
+        self.scale_y = scale_y
         self.preset = preset
 
 

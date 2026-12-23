@@ -37,6 +37,14 @@ parity:
       output: "Held-out predictions."
       metric: "Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
+    - id: "scaled_responses_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "MBAnalysis::MBPLS"
+      scenario: "Three unequal-width blocks and two responses in different units, with scale=FALSE, scale.block=FALSE and scale.Y=TRUE. The native fit uses scale_y=True and preset=mbanalysis_2_1_1."
+      output: "Held-out predictions."
+      metric: "With scale_y=True, predictions for two responses match scale.Y=TRUE at 2 and 3 components. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "bindings/python/tests/test_catalog_mb_pls_profiles.py:test_scaled_responses_match_mbanalysis"
 bench:
   bench_id: "models.multiblock.mb_pls"
   registry_entry: null
@@ -94,6 +102,10 @@ estimator:
       default: 1.0e-6
       min: 0
     - name: "standardize"
+      elided: true
+      type: "bool"
+      default: false
+    - name: "scale_y"
       elided: true
       type: "bool"
       default: false

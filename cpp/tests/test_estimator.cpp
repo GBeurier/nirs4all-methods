@@ -1807,6 +1807,90 @@ void test_mb_pls_role_is_canonical(n4m_context_t* ctx) {
     }
 }
 
+// `scale_y` of the two MB-PLS roles is the C option of the same name, and a
+// state keeps it.
+void test_mb_pls_roles_scale_the_responses(n4m_context_t* ctx) {
+    const auto& fx = ::n4m::test::fixtures::kMbPlsFixtures[0];
+    std::vector<double> x(fx.X.values, fx.X.values + fx.X.size);
+    std::vector<double> y(fx.Y.values, fx.Y.values + fx.Y.size);
+    for (size_t i = 0; i < y.size(); i += 2) y[i] *= 100.0;
+    const int64_t n = fx.X.rows;
+    const int64_t q = fx.Y.cols;
+    auto X = view(x.data(), n, fx.X.cols);
+    auto Y = view(y.data(), n, q);
+    const auto n_blocks = static_cast<int64_t>(fx.block_sizes.size);
+    for (const bool standardized : {false, true}) {
+        const char* method = standardized ? "models.multiblock.mb_pls_standardized_simpls"
+                                          : "models.multiblock.mb_pls";
+        current_ = std::string(method) + "/scale_y";
+        std::printf("%s\n", current_.c_str());
+        std::vector<double> plain;
+        for (const int32_t scale_y : {0, 1}) {
+            n4m_config_t* cfg = nullptr;
+            CHECK(n4m_config_create(&cfg) == N4M_OK);
+            CHECK(n4m_config_set_n_components(cfg, fx.n_components) == N4M_OK);
+            CHECK(n4m_config_set_scale_x(cfg, standardized ? 1 : 0) == N4M_OK);
+            CHECK(n4m_config_set_solver(cfg, standardized ? N4M_SOLVER_SIMPLS
+                                                          : N4M_SOLVER_NIPALS) == N4M_OK);
+            CHECK(n4m_config_set_mb_pls_scale_y(cfg, scale_y) == N4M_OK);
+            n4m_method_result_t* result = nullptr;
+            const n4m_status_t fitted = n4m_estimators_mb_pls_fit(
+                ctx, cfg, &X, &Y, fx.block_sizes.values, n_blocks, &result);
+            n4m_config_destroy(cfg);
+            CHECK(fitted == N4M_OK);
+            const double* data = nullptr;
+            int64_t rows = 0, cols = 0;
+            CHECK(n4m_method_result_get_double_matrix(result, "predictions", &data, &rows,
+                                                      &cols) == N4M_OK);
+            CHECK(rows == n && cols == q);
+            const std::vector<double> expected(data, data + rows * cols);
+            n4m_method_result_destroy(result);
+
+            int32_t index = -1;
+            CHECK(n4m_method_find(method, &index) == N4M_OK);
+            n4m_params_t* params = nullptr;
+            CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+            CHECK(n4m_params_set_int(params, "n_components", fx.n_components) == N4M_OK);
+            CHECK(n4m_params_set_bool(params, "scale_y", scale_y) == N4M_OK);
+            n4m_estimator_t* est = nullptr;
+            const n4m_status_t created = n4m_estimator_create(ctx, method, params, &est);
+            n4m_params_destroy(params);
+            CHECK(created == N4M_OK);
+            n4m_fit_inputs_v1_t input{};
+            input.struct_size = sizeof input;
+            input.X = &X;
+            input.Y = &Y;
+            input.block_sizes = fx.block_sizes.values;
+            input.n_blocks = n_blocks;
+            CHECK(n4m_estimator_fit(ctx, est, &input) == N4M_OK);
+            std::vector<double> role(expected.size()), replay(expected.size());
+            auto R = view(role.data(), n, q);
+            CHECK(n4m_estimator_predict(ctx, est, &X, &R) == N4M_OK);
+            for (size_t i = 0; i < role.size(); ++i)
+                CHECK(std::fabs(role[i] - expected[i]) <=
+                      1e-10 * std::max(1.0, std::fabs(expected[i])));
+            const auto bytes = export_bytes(ctx, est);
+            n4m_estimator_t* back = nullptr;
+            CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &back) ==
+                  N4M_OK);
+            auto P = view(replay.data(), n, q);
+            CHECK(n4m_estimator_predict(ctx, back, &X, &P) == N4M_OK);
+            CHECK(role == replay);
+            CHECK(export_bytes(ctx, back) == bytes);
+            n4m_estimator_destroy(back);
+            n4m_estimator_destroy(est);
+            if (scale_y == 0) {
+                plain = role;
+            } else {
+                double change = 0.0;
+                for (size_t i = 0; i < role.size(); ++i)
+                    change = std::max(change, std::fabs(role[i] - plain[i]));
+                CHECK(change > 1e-3);
+            }
+        }
+    }
+}
+
 // Saturated sigmoid kernel PLS: z = 0.6 <x, y> + 2 lies in [9.2, 27.2], so
 // every tanh(z) rounds to within a few ulps of 1 (or to 1) and centering
 // keeps only the differences between entries. The expected predictions were
@@ -3008,6 +3092,7 @@ int main() {
     run([&] { test_resolved_params_round_trip(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
+    run([&] { test_mb_pls_roles_scale_the_responses(ctx); });
     run([&] { test_kernel_pls_saturated_sigmoid(ctx); });
     run([&] { test_kernel_pls_rosipal_trejo(ctx); });
     for (int64_t value :

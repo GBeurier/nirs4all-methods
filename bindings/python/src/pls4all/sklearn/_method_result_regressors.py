@@ -189,6 +189,10 @@ class MBPLSRegression(_MethodResultRegressor):
 
     Concatenates per-block X (block-balanced via x_scale_) and fits a
     SIMPLS regression. Block boundaries declared via ``block_sizes``.
+
+    ``scale_y=True`` divides every target by its sample standard deviation
+    for the fit, so that all targets weigh the same; it changes nothing with
+    one target. The predictions keep the units of ``y``.
     """
 
     _native_affine_model = True
@@ -197,7 +201,7 @@ class MBPLSRegression(_MethodResultRegressor):
     # Override _extract_state to honour that.
 
     def __init__(self, n_components: int = 2, *, block_sizes=None,
-                 scale_x: bool = True, scale_y: bool = True) -> None:
+                 scale_x: bool = True, scale_y: bool = False) -> None:
         self.n_components = n_components
         self.block_sizes = block_sizes
         self.scale_x = scale_x
@@ -227,7 +231,7 @@ class MBPLSRegression(_MethodResultRegressor):
             # Match the direct Config defaults used by the C MB-PLS entry
             # point and by the parity test.
             cfg.scale_x = bool(self.scale_x)
-            cfg.scale_y = bool(self.scale_y)
+            cfg.mb_pls_scale_y = bool(self.scale_y)
             return _methods.mb_pls_fit(ctx, cfg, X, y, block_sizes)
 
     def _extract_state(self, result, *, intercept_override=None) -> None:

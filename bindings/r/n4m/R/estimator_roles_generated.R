@@ -1242,14 +1242,14 @@ n4m_lw_pls <- function(n_components = 2L, n_neighbors = NULL, mode = "weighted",
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mb_pls <- function(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, preset = "none") {
-  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components, block_weighting = block_weighting, solver = solver, max_iter = max_iter, tol = tol, standardize = standardize, preset = preset))
+n4m_mb_pls <- function(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none") {
+  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components, block_weighting = block_weighting, solver = solver, max_iter = max_iter, tol = tol, standardize = standardize, scale_y = scale_y, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mb_pls_standardized_simpls <- function(n_components = 2L, preset = "none") {
-  .n4m_estimator("models.multiblock.mb_pls_standardized_simpls", c("regressor"), list(n_components = n_components, preset = preset))
+n4m_mb_pls_standardized_simpls <- function(n_components = 2L, scale_y = FALSE, preset = "none") {
+  .n4m_estimator("models.multiblock.mb_pls_standardized_simpls", c("regressor"), list(n_components = n_components, scale_y = scale_y, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
