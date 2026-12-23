@@ -18,9 +18,108 @@ with these two classes change for rows outside the training set. Training rows,
 `transform` without `fit`, `n4m.roles` and the other languages keep their
 values.
 
+Python: `sparsity_lambda` of the `pls4all` wrappers reaches the native fit. It
+was ignored. `SparsePLSRegression` was therefore plain PLS at every threshold,
+and `SparsePLSDAClassifier` was plain PLS-DA. Published results that change:
+
+- `SparsePLSRegression()` with its default threshold of 0.05 changes only when
+  the largest weight of a component is more than 20 times the weight of a
+  feature that no earlier component selected. Spectra without such a feature
+  keep their predictions. With 200 columns of pure noise beside 24 informative
+  ones, up to 29 columns were dropped and predictions moved by at most 5 % of
+  the standard deviation of the response.
+- Both classes change at higher thresholds, for example by up to 12 % of that
+  standard deviation at 0.3.
+- A threshold outside [0, 1) is refused.
+
+R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
+`n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
+Their predictions change when the threshold drops a feature.
+
+Python: every `n4m` transform, sample filter and splitter uses its present
+parameters in the next `fit`. After `set_params` or an assignment, 67 classes
+kept the parameters of their first `fit`. `CompositeFilter` also kept the rows
+of its first `fit`. New objects, `clone` and `GridSearchCV` keep their results.
+
+Python: `scores_` of the selectors holds a score or NaN. For 13 selectors of
+`n4m` and `pls4all` it was memory that nobody had filled. IPW gives its
+importance and ST its coefficients. SPA, CARS, SCARS, VISSA, Shaving, BVE, IRIV,
+IRF, BiPLS, SiPLS and Interval have no score for a column and give NaN. The
+selected columns do not change.
+
+Python, `pls4all`:
+
+- `PLSLDAClassifier` and `PLSQDAClassifier` predict new rows. They refused
+  them, or returned the labels of the training rows when the new array had the
+  same address in memory. Training rows keep their scores. Classifiers saved by
+  1.10 are not supported: fit them again.
+- `RecursivePLSRegression` gives NaN for the first `window_size` rows, which no
+  model predicts, and `score` leaves them out. They were 0 and entered `score`,
+  which therefore changes. The other predictions keep their values. Models saved
+  by 1.10 follow the same rule when they are loaded.
+- `aom_preprocess` runs with its default, now one operator. The former default
+  of three operators was always refused.
+
+R (`n4m` and `pls4all`):
+
+- `predict()` of a `pls_mdatools()` model applies `prep` and `exclcols` to the
+  new rows. It ignored `prep`. If you treated the rows yourself before
+  `predict()`, remove that step: they are now treated twice.
+- `recursive_pls()` gives `NA` for the first `window_size` rows instead of 0.
+  `predict()` uses the model of the last window for rows other than the
+  training rows. It returned the training values for them.
+
+Octave and MATLAB:
+
+- `predict` of an `n4m.fit` model predicts the rows that you give, for 16
+  methods that returned their training output for any rows. The help of
+  `n4m.fit` lists them. An output that exists for the training rows only is
+  refused for other rows.
+- `transform` and the monitoring statistics of `n4m.fit` models also describe
+  the rows that you give.
+- `recursive_pls` gives NaN for the first `WindowSize` rows, and `score`, `loss`
+  and `Rmse` leave them out. Other rows get the model of the last window.
+- `n4m.fit` passes `NEstimators`, `FeaturesPerSubspace` and `Seed` to
+  `random_subspace_pls`, `Lambda` to `sparse_pls_da`, `Alpha` to
+  `pls_monitoring`, `BlockSizes` to `rosa`, `so_pls` and `on_pls`, and `XTarget`
+  to `ds` and `pds`. It ignored them.
+
+JavaScript: `Model.fit` uses the settings made on its `Config`. It ignored them
+and fitted three components. A fifth argument still sets the number of
+components, and an untouched `Config` gives the same model as before. A
+combination that the native fit does not support is now refused, for example
+`Algorithm.PCR` without `setSolver(Solver.SVD)`. It returned a PLS regression.
+
+MB-PLS has the option `scale_y`, off by default. It divides every response by
+its sample standard deviation for the fit, so that all responses weigh the same,
+and gives coefficients and predictions in the original units. One response gives
+the same model with or without it. It is `scale.Y` of the R package MBAnalysis.
+`n4m.roles`, `pls4all`, R, Octave, MATLAB, JavaScript and Rust have it.
+`MBPLSRegression` of `pls4all` had `scale_y=True` as its default and ignored it.
+The default is now `False` and keeps the predictions. With an explicit
+`scale_y=True`, fits with several responses change. A `MBPLSRegression` saved by
+1.10 keeps its predictions but holds `scale_y=True`: set it to `False` before
+you fit it again. In R, `n4m_method("mb_pls", scale_y = TRUE)` ignored the
+option too.
+
+`IntegerKBinsDiscretizer` (`preprocessing.resampling.kbins_discretizer`) refuses
+NaN in `fit` and `transform`, in every language. A NaN went into bin 0, and it
+could move the bins of the other rows. `fit` also refuses infinite values, which
+gave wrong edges. `transform` still puts them in the first or last bin. Finite
+data keep their bins.
+
+`diagnostics.classification_metrics` accepts probabilities of 32-bit classifiers.
+The sum of a row can differ from 1 by 3.45e-4, before 1e-6. Rows that were
+accepted keep their results.
+
+The pages of `pls_monitoring` and `hotelling_t2` state how often normal rows
+exceed the default limits. With 30 reference rows and `alpha=0.05`, 30 % of new
+in-control rows raise a monitoring alarm. No value changes.
+
 A sparse SIMPLS model can be saved and loaded, and it has the latent vectors of
 its fit on the selected features. ABI 2.32 adds
-`n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+`n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`, and
+`n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y`.
 
 ## [1.10.1] - 2026-12-21
 
