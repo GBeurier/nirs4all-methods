@@ -126,8 +126,9 @@ void test_mb_pls() {
 
 // n4m_config_set_mb_pls_scale_y. The expected values are a NumPy calculation on
 // the fixture: centre and scale Y by its sample standard deviation, fit PLS2 on
-// the block-scaled X with an exact singular vector for each weight, and return
-// the coefficients to the units of Y.
+// X, with each column divided by its sample standard deviation and by the square
+// root of its block width, with an exact singular vector for each weight, and
+// return the coefficients to the units of Y.
 void test_mb_pls_scale_y() {
     const auto& fx = ::n4m::test::fixtures::kMbPlsFixtures[0];
     static const double kCoefficients[14] = {
