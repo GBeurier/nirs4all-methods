@@ -10260,6 +10260,8 @@ def _method_result_all(result: ctypes.c_void_p) -> dict[str, np.ndarray]:
         "final_probabilities",
         "score_path",
         "p_values",
+        "importance",
+        "coefficients",
         "probability",
         "interval_probability",
         "selection_frequency",

@@ -47,7 +47,12 @@ def _check_X_y(estimator, X, y):
 
 
 class _BaseSelector(SelectorMixin, BaseEstimator):
-    """Common machinery for every libn4m SelectorMixin wrapper."""
+    """Common machinery for every libn4m SelectorMixin wrapper.
+
+    ``scores_`` holds one value for each column. It is NaN for the methods
+    that give no score for a column: SPA, CARS, SCARS, VISSA, Shaving, BVE,
+    IRIV, IRF, BiPLS and SiPLS.
+    """
 
     def _get_support_mask(self) -> np.ndarray:
         check_is_fitted(self)
@@ -60,7 +65,7 @@ class _BaseSelector(SelectorMixin, BaseEstimator):
         self.support_ = mask
         self.selected_indices_ = indices.copy()
         if scores is None:
-            self.scores_ = np.empty(self.n_features_in_, dtype=np.float64)
+            self.scores_ = np.full(self.n_features_in_, np.nan)
         else:
             self.scores_ = np.asarray(scores, dtype=np.float64).ravel().copy()
 
@@ -571,7 +576,8 @@ class IPW(_BaseSelector):
             ctypes.c_uint64(int(self.seed)),
             n_components=int(self.n_components), with_config=False,
         )
-        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
+        self._commit_fit(indices=_native._selected_indices(fields),
+                         scores=fields.get("importance"))
         return self
 
 
@@ -599,7 +605,10 @@ class ST(_BaseSelector):
             ctypes.c_uint64(int(self.seed)),
             n_components=int(self.n_components), with_config=False,
         )
-        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
+        coefficients = fields["coefficients"]
+        # One score for each column exists with one target only.
+        scores = coefficients if coefficients.shape[1] == 1 else None
+        self._commit_fit(indices=_native._selected_indices(fields), scores=scores)
         return self
 
 

@@ -9,8 +9,9 @@ Hybrid contract for every class:
     * ``support_`` (bool[n_features_in_]) — sklearn SelectorMixin mask
     * ``selected_indices_`` (int64[n_selected]) — selection-order indices
     * ``scores_`` (float64[n_features_in_]) — per-feature score from the
-      underlying selector (VIP, coef, RC, RMSE drop, etc.). May be empty
-      for selectors that don't expose a per-feature score.
+      underlying selector (VIP, coef, RC, RMSE drop, etc.). NaN for the
+      methods that give no score for a column: SPA, CARS, SCARS, VISSA,
+      Shaving, BVE, IRIV, IRF, BiPLS, SiPLS and Interval.
 
 Each class hand-rolls its own ``fit(X, y)`` so the signature, docstring
 and parameter semantics stay readable; common machinery lives in
@@ -102,7 +103,7 @@ class _BasePls4allSelector(SelectorMixin, BaseEstimator):
         self.support_ = mask
         self.selected_indices_ = indices.copy()
         if scores is None:
-            self.scores_ = np.empty(self.n_features_in_, dtype=np.float64)
+            self.scores_ = np.full(self.n_features_in_, np.nan)
         else:
             self.scores_ = np.asarray(scores, dtype=np.float64).ravel().copy()
 
@@ -151,7 +152,8 @@ class VIPSelector(_RankerSelector):
     top_k : int
         Number of features to keep.
     n_components, solver, center_x, scale_x, tol, max_iter
-        Underlying PLS hyperparameters used for VIP scoring.
+        Underlying PLS hyperparameters used for VIP scoring. ``max_iter``
+        has no effect: the fit always converges.
 
     Notes
     -----
@@ -372,6 +374,8 @@ def _fit_direct(selector, X, y, select, scores_entry: str | None = None, **param
     res = select(Context(), X_arr, y_arr, **params)
     indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
     scores = res.matrix(scores_entry).ravel() if scores_entry else None
+    if scores is not None and scores.size != selector.n_features_in_:
+        scores = None  # several targets: no single score for each column
     selector._commit_fit(indices=indices, scores=scores)
     return selector
 
@@ -738,7 +742,7 @@ class IPWSelector(_BasePls4allSelector):
 
     def fit(self, X, y):
         return _fit_direct(
-            self, X, y, _methods.ipw_select,
+            self, X, y, _methods.ipw_select, scores_entry="importance",
             n_components=int(self.n_components),
             n_iterations=int(self.n_iterations),
             threshold=float(self.threshold),
@@ -769,7 +773,7 @@ class STSelector(_BasePls4allSelector):
 
     def fit(self, X, y):
         return _fit_direct(
-            self, X, y, _methods.st_select,
+            self, X, y, _methods.st_select, scores_entry="coefficients",
             n_components=int(self.n_components),
             shrink=np.asarray(self.shrink, dtype=np.float64).ravel(),
             n_segments=int(self.n_segments),
@@ -1138,7 +1142,7 @@ class IRFSelector(_BasePls4allSelector):
             seed=int(self.seed),
         )
         indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        # IRF probabilities are per interval, not per feature: scores_ stays unset.
+        # IRF probabilities are per interval, not per feature: scores_ stays NaN.
         self._commit_fit(indices=indices, scores=None)
         self.interval_probability_ = res.matrix("probability").ravel()
         return self
