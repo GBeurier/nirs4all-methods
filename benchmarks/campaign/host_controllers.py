@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import subprocess
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -251,20 +253,58 @@ def measure(method, reference, *, hosted=None):
     return outputs, errors, verdict
 
 
+def measure_r(pairs, rscript):
+    """The four runs of the R pairs, in one process of the R SDK."""
+    from n4m.roles import manifest
+
+    entries = {entry["method_id"]: entry for entry in manifest()["methods"]}
+    request = []
+    for method, reference in pairs:
+        node, entry = reference["host_node"], entries[method]
+        x, y, fold = operands(node.get("binary", False))
+        role = "classifier" if "classifier" in entry["roles"] else "regressor"
+        retains = "retains_training_rows" in entry["capabilities"]
+        row = dict(node, n4m_role=role, retains_rows=retains)
+        if "group_width" in node:
+            groups = np.arange(x.shape[1]) // node["group_width"]
+            row["inputs"] = {"feature_groups": groups.tolist()}
+        request.append(dict(row, x=x.tolist(), y=y.tolist(), fold=fold.tolist()))
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [Path(folder, name) for name in ("request", "result")]
+        paths[0].write_text(json.dumps(request))
+        script = Path(__file__).with_suffix(".R")
+        subprocess.run([rscript, "--vanilla", script, *paths], check=True)
+        results = json.loads(paths[1].read_bytes())
+    for (_, reference), result in zip(pairs, results, strict=True):
+        outputs = {
+            form: {
+                route: [np.array(v, dtype=float) for v in values]
+                for route, values in (result["outputs"].get(form) or {}).items()
+            }
+            for form in ("n4m", "reference")
+        }
+        yield outputs, dict(result["errors"]), judge(outputs, reference)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--methods", nargs="+", default=[])
+    parser.add_argument("--rscript", help="run the R pairs with this Rscript")
     args = parser.parse_args()
     from importlib.metadata import version
 
     names = ("nirs4all", "nirs4all-methods", "dag-ml", "scikit-learn", "pybaselines")
     versions = {name: version(name) for name in names}
     rows = []
-    for method, reference in cases("Python", args.methods):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            outputs, errors, verdict = measure(method, reference)
+    warnings.simplefilter("ignore")
+    pairs = list(cases("R" if args.rscript else "Python", args.methods))
+    if args.rscript:
+        results = measure_r(pairs, args.rscript)
+    else:
+        results = (measure(*pair) for pair in pairs)
+    for (method, reference), result in zip(pairs, results, strict=True):
+        outputs, errors, verdict = result
         # `executed_in` has the meaning that `project_sdk.py` gives to it.
         runs = [
             {

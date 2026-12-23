@@ -106,6 +106,12 @@ Three folds and held-out rows answer two separate questions:
   spectra, with the conditioning budget when the model declares one. No
   recorded draw enters a pipeline: references that need them are unscored.
 
+`--rscript "$CAMPAIGN_CONDA/bin/Rscript"` runs the R pairs instead, with the
+installed R packages on `R_LIBS`. The reference is an expression in
+`nirs4all_controller(fit, predict)`, where the `n4m` parameters are variables.
+`nirs4all_fit` runs it, and `nirs4all_run_pipeline` runs `n4m`: the R SDK
+refuses a custom controller in a DAG campaign, so each fold is a separate fit.
+
 Check `pairs/*.errors` and `unscored.json` before interpreting coverage.
 An omitted field is outside the measured SDK comparison. JavaScript runs
 in the Chromium page that executes the WASM SDK. The CLI uses Node with
