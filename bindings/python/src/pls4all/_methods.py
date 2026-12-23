@@ -10,6 +10,8 @@ freed when the wrapper is closed or garbage-collected.
 from __future__ import annotations
 
 import ctypes
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
@@ -1657,12 +1659,14 @@ def stability_select(ctx: Context, X: Any, Y: Any,
 
 
 class _FitXY(ctypes.Structure):
-    """Size-tagged prefix of n4m_fit_inputs_v1_t for supervised selectors."""
+    """Size-tagged prefix of n4m_fit_inputs_v1_t for supervised roles."""
 
     _fields_ = [
         ("struct_size", ctypes.c_uint32),
         ("X", ctypes.POINTER(MatrixView)),
         ("Y", ctypes.POINTER(MatrixView)),
+        ("labels", ctypes.POINTER(ctypes.c_int64)),
+        ("n_labels", ctypes.c_int64),
     ]
 
 
@@ -1679,13 +1683,26 @@ lib.n4m_estimator_destroy.argtypes = [ctypes.c_void_p]
 lib.n4m_estimator_destroy.restype = None
 lib.n4m_estimator_fit.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(_FitXY)]
 lib.n4m_estimator_fit_result.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+lib.n4m_estimator_decision_function.argtypes = [
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+]
+lib.n4m_estimator_export_size.argtypes = [
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_size_t),
+]
+lib.n4m_estimator_export_to_buffer.argtypes = [
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_size_t),
+]
+lib.n4m_estimator_import_from_buffer.argtypes = [
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p),
+]
 
 
-def _fit_selector_role(
-    ctx: Context, method_id: str, X: np.ndarray, Y: np.ndarray,
-    score_key: str, **params: float,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Copy the native selection and scores before releasing the estimator."""
+@contextmanager
+def _fitted_role(
+    ctx: Context, method_id: str, inputs: _FitXY, **params: float
+) -> Iterator[ctypes.c_void_p]:
+    """Fit one generic role and release it when the block ends."""
     method = method_id.encode()
     index = ctypes.c_int32()
     _check(lib.n4m_method_find(method, ctypes.byref(index)))
@@ -1700,14 +1717,58 @@ def _fit_selector_role(
     finally:
         lib.n4m_params_destroy(options)
     try:
-        inputs = _FitXY(
-            ctypes.sizeof(_FitXY), ctypes.pointer(_matrix_view(X)), ctypes.pointer(_matrix_view(Y))
-        )
         _check(lib.n4m_estimator_fit(ctx.handle, estimator, ctypes.byref(inputs)), ctx)
+        yield estimator
+    finally:
+        lib.n4m_estimator_destroy(estimator)
+
+
+def _fit_selector_role(
+    ctx: Context, method_id: str, X: np.ndarray, Y: np.ndarray,
+    score_key: str, **params: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Copy the native selection and scores before releasing the estimator."""
+    inputs = _FitXY(
+        ctypes.sizeof(_FitXY), ctypes.pointer(_matrix_view(X)), ctypes.pointer(_matrix_view(Y))
+    )
+    with _fitted_role(ctx, method_id, inputs, **params) as estimator:
         result = ctypes.c_void_p()
         _check(lib.n4m_estimator_fit_result(estimator, ctypes.byref(result)))
         with MethodResult(result, borrowed=True) as report:
             return report.vector_int64("selected_indices"), report.matrix(score_key).ravel()
+
+
+def _fit_classifier_role(
+    ctx: Context, method_id: str, X: np.ndarray, labels: np.ndarray, **params: float
+) -> bytes:
+    """Fit a native classifier role and return its fitted state."""
+    ids = np.ascontiguousarray(labels, dtype=np.int64)
+    inputs = _FitXY(
+        ctypes.sizeof(_FitXY), ctypes.pointer(_matrix_view(X)), None,
+        ids.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)), ids.size,
+    )
+    with _fitted_role(ctx, method_id, inputs, **params) as estimator:
+        size = ctypes.c_size_t()
+        _check(lib.n4m_estimator_export_size(ctx.handle, estimator, 0, ctypes.byref(size)), ctx)
+        state = ctypes.create_string_buffer(size.value)
+        _check(lib.n4m_estimator_export_to_buffer(
+            ctx.handle, estimator, 0, state, size, ctypes.byref(size)), ctx)
+        return state.raw[: size.value]
+
+
+def _classifier_role_decision(
+    ctx: Context, state: bytes, X: np.ndarray, n_classes: int
+) -> np.ndarray:
+    """Native decision scores of the rows of ``X`` from a fitted state."""
+    estimator = ctypes.c_void_p()
+    _check(lib.n4m_estimator_import_from_buffer(
+        ctx.handle, state, len(state), ctypes.byref(estimator)), ctx)
+    try:
+        scores = np.empty((X.shape[0], n_classes), dtype=np.float64)
+        _check(lib.n4m_estimator_decision_function(
+            ctx.handle, estimator, ctypes.byref(_matrix_view(X)),
+            ctypes.byref(_matrix_view(scores))), ctx)
+        return scores
     finally:
         lib.n4m_estimator_destroy(estimator)
 

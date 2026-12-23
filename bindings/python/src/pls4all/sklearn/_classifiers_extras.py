@@ -4,13 +4,13 @@ These wrap the C *_fit functions that don't fit the basic
 PLSDAClassifier mold:
 
 * :class:`SparsePLSDAClassifier` — sparse PLS-DA with int label input
-* :class:`PLSLDAClassifier` — in-sample LDA on PLS scores
+* :class:`PLSLDAClassifier` — linear-discriminant on PLS scores
 * :class:`PLSLogisticClassifier` — softmax-IRLS on PLS scores
 * :class:`PLSQDAClassifier` — quadratic-discriminant on PLS scores
 * :class:`PLSCoxRegressor` — Cox proportional-hazards on PLS scores
 
-For the in-sample-only variants (PLS-LDA, PLS-QDA, PLS-Cox), see the
-contract notes in :mod:`pls4all.sklearn._in_sample`.
+PLS-Logistic is in-sample only; see the contract notes in
+:mod:`pls4all.sklearn._in_sample`.
 """
 
 from __future__ import annotations
@@ -185,95 +185,59 @@ class PLSLogisticClassifier(BaseEstimator, ClassifierMixin):
         return self._label_encoder_.inverse_transform(int_pred)
 
 
-class _InSampleClassifierBase(BaseEstimator, ClassifierMixin):
-    """Base for in-sample-only classifiers (PLSLDA, PLSQDA, PLSCox)."""
+class _PLSDiscriminantClassifier(BaseEstimator, ClassifierMixin):
+    """Base for the discriminant classifiers on PLS scores (PLS-LDA, PLS-QDA).
 
-    _X_train_ref: int = 0
-    _decision_scores_train: np.ndarray | None = None
+    The fitted native state is kept, so any rows can be predicted.
+    """
 
-    def _fit_classifier(self, ctx, X, y_int, n_classes):
-        raise NotImplementedError
+    _method_id: str = ""
 
     def fit(self, X, y):
         X_arr, _, _ = _validate_X_y_no_mutate(X, y)
         encoder = LabelEncoder()
         y_int = encoder.fit_transform(np.asarray(y).ravel())
-        classes = np.asarray(encoder.classes_)
-        ctx = Context()
-        cfg = _basic_cfg(self.n_components)
-        try:
-            res = self._fit_classifier(ctx, X_arr, y_int, classes.size, cfg)
-            scores = np.asarray(
-                res.matrix("decision_scores"), dtype=np.float64)
-        finally:
-            cfg.close()
-        if scores.ndim == 1:
-            scores = scores.reshape(-1, 1)
+        with Context() as ctx:
+            state = _methods._fit_classifier_role(
+                ctx, self._method_id, X_arr, y_int,
+                n_components=int(self.n_components))
+            # Raises here when a class has no valid covariance.
+            _methods._classifier_role_decision(
+                ctx, state, X_arr, len(encoder.classes_))
         self._label_encoder_ = encoder
-        self.classes_ = classes
+        self.classes_ = np.asarray(encoder.classes_)
         self.n_features_in_ = int(X_arr.shape[1])
-        self._decision_scores_train = scores
-        self._X_train_ref = id(X)
+        self._state_ = state
         return self
 
     def decision_function(self, X):
-        check_is_fitted(self)
-        if id(X) != self._X_train_ref:
-            raise NotImplementedError(
-                f"{type(self).__name__} is in-sample only — the C ABI "
-                f"does not export coefficients for predict-on-new-X. "
-                f"Pass the same X used in fit() to retrieve the stored "
-                f"decision scores.")
-        return self._decision_scores_train
+        check_is_fitted(self, "_state_")
+        X_arr = _check_X_p4a(self, X)
+        with Context() as ctx:
+            return _methods._classifier_role_decision(
+                ctx, self._state_, X_arr, self.classes_.size)
 
     def predict(self, X):
-        scores = self.decision_function(X)
-        if scores.ndim == 1 or scores.shape[1] == 1:
-            int_pred = (scores.ravel() >= 0.5).astype(np.int64)
-        else:
-            int_pred = np.argmax(scores, axis=1)
+        int_pred = np.argmax(self.decision_function(X), axis=1)
         return self._label_encoder_.inverse_transform(int_pred)
 
 
-class PLSLDAClassifier(_InSampleClassifierBase):
-    """PLS-LDA on PLS scores (in-sample only)."""
+class PLSLDAClassifier(_PLSDiscriminantClassifier):
+    """PLS-LDA: linear discriminant analysis on PLS scores."""
+
+    _method_id = "models.classification.pls_lda"
 
     def __init__(self, n_components: int = 2) -> None:
         self.n_components = n_components
 
-    def _fit_classifier(self, ctx, X, y_int, n_classes, cfg):
-        return _methods.pls_lda_fit(
-            ctx, cfg, X, y_labels=y_int.astype(np.int32),
-            n_classes=int(n_classes))
 
+class PLSQDAClassifier(_PLSDiscriminantClassifier):
+    """PLS-QDA: quadratic discriminant analysis on PLS scores."""
 
-class PLSQDAClassifier(_InSampleClassifierBase):
-    """PLS-QDA on PLS scores (in-sample only).
-
-    QDA uses class_means + class_covariances which we keep around so a
-    future predict-on-new-X path can compute the Mahalanobis-style
-    decision boundary externally.
-    """
+    _method_id = "models.classification.pls_qda"
 
     def __init__(self, n_components: int = 2) -> None:
         self.n_components = n_components
-
-    def _fit_classifier(self, ctx, X, y_int, n_classes, cfg):
-        res = _methods.pls_qda_fit(
-            ctx, cfg, X, y_labels=y_int.astype(np.int32))
-        # QDA result returns "predictions" instead of "decision_scores";
-        # repackage so the in-sample base class can read it uniformly.
-        preds = np.asarray(res.matrix("predictions"), dtype=np.float64)
-        if preds.ndim == 1:
-            preds = preds.reshape(-1, 1)
-
-        class _Shim:
-            def matrix(self, key):
-                if key == "decision_scores":
-                    return preds
-                return res.matrix(key)
-
-        return _Shim()
 
 
 class PLSCoxRegressor(BaseEstimator, RegressorMixin):
