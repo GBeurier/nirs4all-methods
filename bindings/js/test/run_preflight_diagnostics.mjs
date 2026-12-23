@@ -807,6 +807,26 @@ const disp = statsPermdisp({data: new Float64Array([0, 2, 10, 14, 18]), rows: 5,
     [7, 7, 3, 3, 3], 0, 1);
 near(disp.f, 15 / 16);
 [8 / 3, 1].forEach((v, i) => near(disp.groupMeanDistances[i], v));
+// The default seed of the seeded diagnostics is 0, as in the other bindings.
+{
+    const v = new Float64Array([1, 3, 5, 7, 2, 4, 6, 8]);
+    const w = new Float64Array([2, 1, 4, 3, 6, 5, 8, 7]);
+    const X = {data: v, rows: 8, cols: 1};
+    const term = [0, 0, 1, 1, 0, 0, 1, 1], strata = [0, 0, 0, 0, 1, 1, 1, 1];
+    const cov = {data: new Float64Array([2, 0.5, 0.5, 1]), rows: 2, cols: 2};
+    for (const call of [
+        (...seed) => preflightFactorAssociation(term, v, false, 99, ...seed),
+        (...seed) => statsCorrelationTest(v, w, "pearson", 99, ...seed),
+        (...seed) => statsPermanova(X, term, strata, 99, ...seed),
+        (...seed) => statsPermdisp(X, term, 99, ...seed),
+        (...seed) => statsPermanovaFreedmanLane(X, term, [strata], 99, ...seed),
+        (...seed) => statsEnergyDistance(X, term, 2, 99, ...seed),
+        (...seed) => statsVarianceComponentsIntervals(X, term, {
+            confidence: 0.9, nBootstrap: 50, ...(seed.length ? {seed: seed[0]} : {}),
+        }),
+        (...seed) => randomMultivariateNormal(new Float64Array([0, 1]), cov, 5, ...seed),
+    ]) assert.deepEqual(call(), call(0), String(call));
+}
 // Robustness rules 13 and 15 (same cases as test_permanova.cpp): inside the
 // supported domain D (nonzero |x| in [2^-256, 2^256], max/min nonzero
 // |x| <= 2^32) results are exact up to the published exponent; outside D

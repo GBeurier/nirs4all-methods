@@ -4,7 +4,8 @@
 // legacySelectorsGenerated.ts) through the generic estimator roles.
 
 import assert from "node:assert/strict";
-import { CARS, IntervalSelect, loadModule, selectorMethods, selectVariables } from "../dist/index.js";
+import { CARS, EMCUVE, IntervalSelect, loadModule, PSO, Randomization, selectorMethods, selectVariables, UVE }
+    from "../dist/index.js";
 import { LEGACY_SELECTORS } from "../dist/legacySelectorsGenerated.js";
 
 await loadModule();
@@ -41,6 +42,20 @@ const plan = new IntervalSelect({ n_components: 2, interval_width: 3, interval_s
     .fit(X, Y);
 assert.deepEqual(Array.from(interval, Number), plan.selectedIndices());
 plan.dispose();
+
+// The default seed is 0, as in the role.
+for (const [name, Role, seed, params, plan] of [
+    ["uve_select", UVE, "noise_seed", {}, { cv: 3 }],
+    ["emcuve_select", EMCUVE, "noise_seed", { n_ensembles: 3 }, {}],
+    ["pso_select", PSO, "seed", { n_swarm: 8, n_iterations: 5 }, { cv: 3 }],
+    ["randomization_select", Randomization, "randomization_seed", { alpha: 0.5 }, {}],
+]) {
+    const unseeded = selectVariables(name, X, Y, 2, params);
+    assert.deepEqual(unseeded, selectVariables(name, X, Y, 2, { ...params, [seed]: 0 }), name);
+    const fitted = new Role({ n_components: 2, ...params, ...plan }).fit(X, Y);
+    assert.deepEqual(Array.from(unseeded, Number), fitted.selectedIndices(), name);
+    fitted.dispose();
+}
 
 assert.throws(() => selectVariables("wvc_select", X, Y, 2), /requires explicit top_k/);
 assert.throws(() => selectVariables("uve_select", X, Y, 2, { surprise: 1 }), /Unsupported/);

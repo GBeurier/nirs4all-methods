@@ -124,6 +124,29 @@ function expect_error(fn, pattern)
 end
 check("portable selector route", @() portable_selector_route(X, y));
 
+% Without a seed: the result of seed 0 and of the role with its default.
+function default_seed_route(X, y)
+    same = @(a, b) assert(isequaln(a, b));
+    same(n4m.uve_select(X, y, 3), n4m.uve_select(X, y, 3, [], [], 0));
+    same(n4m.emcuve_select(X, y, 3), n4m.emcuve_select(X, y, 3, [], [], [], [], 0));
+    same(n4m.pso_select(X, y, 3, 10, 10), n4m.pso_select(X, y, 3, 10, 10, [], [], [], [], 0));
+    same(n4m.randomization_select(X, y, 3, 30), n4m.randomization_select(X, y, 3, 30, 0));
+    cv = min(3, floor(size(X, 1) / 2));
+    role_equals(n4m.uve_select(X, y, 3), 'selection.uve', ...
+        struct('n_components', 3, 'cv', cv), X, y);
+    role_equals(n4m.emcuve_select(X, y, 3), 'selection.emcuve', ...
+        struct('n_components', 3), X, y);
+    role_equals(n4m.pso_select(X, y, 3, 10, 10), 'selection.pso', ...
+        struct('n_components', 3, 'n_swarm', 10, 'n_iterations', 10, 'cv', cv), X, y);
+    role_equals(n4m.randomization_select(X, y, 3, 30), 'selection.randomization', ...
+        struct('n_components', 3, 'n_permutations', 30), X, y);
+end
+function role_equals(res, method_id, params, X, y)
+    fit = n4m.fit_diagnostics(method_id, double(X), double(y(:)), params);
+    assert(isequal(res.selected_indices(:), double(fit.selected_indices(:)) + 1));
+end
+check("default selector seed", @() default_seed_route(X, y));
+
 printf("\n=== Diagnostics ===\n");
 check("approximate_press",    @() n4m.approximate_press(X, y, 8));
 check("one_se_rule",          @() n4m.one_se_rule(rand(10, 5)));

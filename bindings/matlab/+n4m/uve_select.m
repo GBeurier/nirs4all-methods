@@ -8,7 +8,7 @@ function res = uve_select(X, Y, varargin)
 %   n_components    int, 2
 %   noise_features  int, 0
 %   noise_scale     double, 1e-10
-%   noise_seed      int, required
+%   noise_seed      int, 0
 % The internal-CV plan uses min(3, floor(rows / 2)) contiguous folds.
 % res holds the role fit-result entries. The position entries
 % (selected_indices, selected_intervals, interval_rank, variable_rank, variable_order)

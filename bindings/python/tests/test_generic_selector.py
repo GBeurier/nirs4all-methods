@@ -10,6 +10,7 @@ import subprocess
 import numpy as np
 import pytest
 from n4m.feature_selection import SELECTOR_METHODS, Selector
+from n4m.feature_selection._legacy_generated import LEGACY_SELECTORS
 
 CASES = {
     "spa_select": {"m_max": 5},
@@ -110,6 +111,31 @@ def test_catalog_wvc_threshold_uses_the_manifest_role(samples):
     np.testing.assert_array_equal(selector.transform(x), expected.transform(x))
 
 
+SEEDED = {
+    name: next(key for key in arguments if key.endswith("seed"))
+    for name, (_, arguments, *_) in LEGACY_SELECTORS.items()
+    if any(key.endswith("seed") for key in arguments)
+}
+
+
+@pytest.mark.parametrize("method", sorted(SEEDED))
+def test_default_seed_is_zero_and_equals_the_role(method, samples):
+    from n4m import roles
+
+    x, y = samples[0][:28], samples[1][:28]
+    seed = SEEDED[method]
+    params = {key: value for key, value in CASES[method].items() if key != seed}
+    unseeded = Selector(method, n_components=2, method_params=params)
+    zero = Selector(method, n_components=2, method_params={**params, seed: 0})
+    method_id, role_params = unseeded._arguments(x.shape[0])
+    assert LEGACY_SELECTORS[method][1][seed] not in role_params
+    role = roles.method_class(method_id)(**role_params).fit(x, y)
+    unseeded.fit(x, y)
+    zero.fit(x, y)
+    for other in (zero, role):
+        np.testing.assert_array_equal(unseeded.selected_indices_, other.selected_indices_)
+
+
 def test_every_catalog_selector_routes_all_manifest_parameter_names():
     from n4m import roles
 
@@ -124,7 +150,6 @@ def test_every_catalog_selector_routes_all_manifest_parameter_names():
 
 def test_portable_names_resolve_to_catalog_roles(samples):
     from n4m import roles
-    from n4m.feature_selection._legacy_generated import LEGACY_SELECTORS
 
     x, y = samples
     # Enum arguments accept the historical integer code (choice position).
@@ -179,8 +204,7 @@ def test_catalog_spa_requires_active_validation_fold_for_fold_ids(method, sample
     [
         ("ridge", {}, "unsupported"),
         ("spa_select", {"m_min": 0}, "m_min"),
-        ("pso_select", {"n_swarm": 8}, "requires explicit seed"),
-        ("randomization_select", {}, "requires explicit randomization_seed"),
+        ("wvc_select", {}, "requires explicit top_k"),
         ("cars_select", {"seed": 7, "pretreatment": 2}, "integer code"),
         ("wvc_select", {"top_k": 2, "normalize": 1}, "boolean"),
         ("spa_select", {"autoscaling": 1}, "boolean"),

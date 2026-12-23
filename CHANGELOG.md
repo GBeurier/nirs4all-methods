@@ -85,6 +85,14 @@ Octave and MATLAB:
   `pls_monitoring`, `BlockSizes` to `rosa`, `so_pls` and `on_pls`, and `XTarget`
   to `ds` and `pds`. It ignored them.
 
+Python, R, Octave, MATLAB and JavaScript: `uve_select`, `emcuve_select`,
+`pso_select` and `randomization_select` have the default seed 0, like their
+catalog roles. They refused a call without a seed. In JavaScript the seed of
+`preflightFactorAssociation`, `statsCorrelationTest`, `statsPermanova`,
+`statsPermanovaFreedmanLane`, `statsPermdisp`, `statsEnergyDistance`,
+`statsVarianceComponentsIntervals` and `randomMultivariateNormal` also defaults
+to 0, as in the other languages. Calls with a seed keep their results.
+
 JavaScript: `Model.fit` uses the settings made on its `Config`. It ignored them
 and fitted three components. A fifth argument still sets the number of
 components, and an untouched `Config` gives the same model as before. A

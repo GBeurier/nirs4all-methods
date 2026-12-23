@@ -31,7 +31,7 @@
     method_id = "selection.emcuve",
     arguments = c(n_components = "n_components", sample_size = "sample_size", n_runs = "n_runs", noise_features = "noise_features", noise_scale = "noise_scale", noise_seed = "noise_seed", n_ensembles = "n_ensembles", vote_threshold = "vote_threshold", threshold_mode = "threshold_mode"),
     choices = list(threshold_mode = c("abs_max", "max_abs")),
-    required = c("noise_seed"),
+    required = c(),
     plan = FALSE
   ),
   "ga_select" = list(
@@ -73,7 +73,7 @@
     method_id = "selection.pso",
     arguments = c(n_components = "n_components", n_swarm = "n_swarm", n_iterations = "n_iterations", w = "w", c1 = "c1", c2 = "c2", v_max = "v_max", seed = "seed"),
     choices = list(),
-    required = c("seed"),
+    required = c(),
     plan = TRUE
   ),
   "random_frog_select" = list(
@@ -87,7 +87,7 @@
     method_id = "selection.randomization",
     arguments = c(n_components = "n_components", n_permutations = "n_permutations", randomization_seed = "randomization_seed", alpha = "alpha"),
     choices = list(),
-    required = c("randomization_seed"),
+    required = c(),
     plan = FALSE
   ),
   "rep_select" = list(
@@ -150,7 +150,7 @@
     method_id = "selection.uve",
     arguments = c(n_components = "n_components", noise_features = "noise_features", noise_scale = "noise_scale", noise_seed = "noise_seed"),
     choices = list(),
-    required = c("noise_seed"),
+    required = c(),
     plan = TRUE
   ),
   "vip_spa_select" = list(
@@ -206,8 +206,7 @@ cars_select <- function(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "c
 
 #' @rdname n4m_legacy_selectors
 #' @export
-emcuve_select <- function(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max") {
-  if (missing(noise_seed)) noise_seed <- NULL
+emcuve_select <- function(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max") {
   .n4m_legacy_select("emcuve_select", X, Y, list(n_components = n_components, sample_size = sample_size, n_runs = n_runs, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, threshold_mode = threshold_mode))
 }
 
@@ -243,8 +242,7 @@ iriv_select <- function(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "
 
 #' @rdname n4m_legacy_selectors
 #' @export
-pso_select <- function(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed) {
-  if (missing(seed)) seed <- NULL
+pso_select <- function(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed = 0L) {
   .n4m_legacy_select("pso_select", X, Y, list(n_components = n_components, n_swarm = n_swarm, n_iterations = n_iterations, w = w, c1 = c1, c2 = c2, v_max = v_max, seed = seed))
 }
 
@@ -257,8 +255,7 @@ random_frog_select <- function(X, Y, n_components = 10L, pretreatment = "center"
 
 #' @rdname n4m_legacy_selectors
 #' @export
-randomization_select <- function(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed, alpha = 0.05) {
-  if (missing(randomization_seed)) randomization_seed <- NULL
+randomization_select <- function(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed = 0L, alpha = 0.05) {
   .n4m_legacy_select("randomization_select", X, Y, list(n_components = n_components, n_permutations = n_permutations, randomization_seed = randomization_seed, alpha = alpha))
 }
 
@@ -313,8 +310,7 @@ t2_select <- function(X, Y, n_components = 10L, alpha_thresholds = c(0.2, 0.15, 
 
 #' @rdname n4m_legacy_selectors
 #' @export
-uve_select <- function(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed) {
-  if (missing(noise_seed)) noise_seed <- NULL
+uve_select <- function(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L) {
   .n4m_legacy_select("uve_select", X, Y, list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed))
 }
 

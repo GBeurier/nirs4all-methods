@@ -7,7 +7,7 @@ function res = randomization_select(X, Y, varargin)
 % argument takes the role default; an enum takes its label or integer code.
 %   n_components        int, 2
 %   n_permutations      int, 200
-%   randomization_seed  int, required
+%   randomization_seed  int, 0
 %   alpha               double, 0.05
 % res holds the role fit-result entries. The position entries
 % (selected_indices, selected_intervals, interval_rank, variable_rank, variable_order)

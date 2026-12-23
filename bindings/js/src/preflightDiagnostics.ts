@@ -681,10 +681,10 @@ export function preflightPairsWithinTolerance(query: Matrix, tolerance: number,
 }
 
 /** Factor-target association over exchangeable units with seeded permutations.
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. */
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53. */
 export function preflightFactorAssociation(factorCodes: readonly (number | bigint)[],
     targets: Float64Array, categorical: boolean, nPermutations: number,
-    seed: number | bigint): PreflightFactorAssociationResult {
+    seed: number | bigint = 0): PreflightFactorAssociationResult {
     if (factorCodes.length !== targets.length || targets.length < 2 ||
         !isInt32In(nPermutations, 0, 1_000_000)) {
         throw new RangeError("invalid association dimensions or permutation count");
@@ -740,11 +740,11 @@ export function preflightHolmAdjust(pValues: Float64Array): Float64Array {
 }
 
 /** Pearson or Spearman correlation over exchangeable units with a seeded
- * two-sided permutation test of y. The seed is an unsigned 64-bit integer;
- * pass a bigint above 2^53. */
+ * two-sided permutation test of y. The seed is an unsigned 64-bit integer,
+ * 0 by default; pass a bigint above 2^53. */
 export function statsCorrelationTest(x: Float64Array, y: Float64Array,
     method: "pearson" | "spearman", nPermutations: number,
-    seed: number | bigint): StatsCorrelationTestResult {
+    seed: number | bigint = 0): StatsCorrelationTestResult {
     if (x.length !== y.length || x.length < 2 || (method !== "pearson" && method !== "spearman") ||
         !Number.isInteger(nPermutations) || nPermutations < 0 || nPermutations > 1_000_000) {
         throw new RangeError("invalid correlation dimensions, method or permutation count");
@@ -854,10 +854,11 @@ export function statsCorrelationExact(x: Float64Array, y: Float64Array,
 }
 
 /** PERMANOVA of one categorical term on Euclidean distances between rows,
- * optionally given strata (permutations stay inside each stratum). */
+ * optionally given strata (permutations stay inside each stratum).
+ * The default seed is 0. */
 export function statsPermanova(X: Matrix, termCodes: readonly (number | bigint)[],
     strataCodes: readonly (number | bigint)[] | undefined, nPermutations: number,
-    seed: number | bigint): PermanovaResult {
+    seed: number | bigint = 0): PermanovaResult {
     validateMatrix(X);
     if (X.rows < 2 || termCodes.length !== X.rows ||
         (strataCodes !== undefined && strataCodes.length !== X.rows)) {
@@ -895,9 +896,10 @@ export function statsPermanova(X: Matrix, termCodes: readonly (number | bigint)[
 }
 
 /** PERMDISP (betadisper type "centroid"): distances to group centroids, their
- * one-way ANOVA F and a residual-permutation test. Not an exchangeability check. */
+ * one-way ANOVA F and a residual-permutation test. Not an exchangeability check.
+ * The default seed is 0. */
 export function statsPermdisp(X: Matrix, groupCodes: readonly (number | bigint)[],
-    nPermutations: number, seed: number | bigint): PermdispResult {
+    nPermutations: number, seed: number | bigint = 0): PermdispResult {
     validateMatrix(X);
     if (X.rows < 2 || groupCodes.length !== X.rows) {
         throw new RangeError("invalid PERMDISP dimensions");
@@ -935,10 +937,10 @@ export function statsPermdisp(X: Matrix, groupCodes: readonly (number | bigint)[
 
 /** Partial PERMANOVA of a term given the additive main effects of condition
  * factors (one code array per factor), tested by Freedman-Lane permutation of
- * the reduced-model residuals. */
+ * the reduced-model residuals. The default seed is 0. */
 export function statsPermanovaFreedmanLane(X: Matrix, termCodes: readonly (number | bigint)[],
     conditionCodes: readonly (readonly (number | bigint)[])[], nPermutations: number,
-    seed: number | bigint): FreedmanLaneResult {
+    seed: number | bigint = 0): FreedmanLaneResult {
     validateMatrix(X);
     if (X.rows < 2 || termCodes.length !== X.rows || conditionCodes.length > 64 ||
         conditionCodes.some((c) => c.length !== X.rows)) {
@@ -1002,11 +1004,11 @@ export interface StatsEnergyDistanceResult {
 
 /** Energy distance between groups of rows with a K-sample permutation test.
  * groupCodes are integers in [0, nGroups); the seed is an unsigned 64-bit
- * integer (pass a bigint above 2^53). The native size limits are checked
+ * integer, 0 by default (pass a bigint above 2^53). The native size limits are checked
  * before any WASM allocation and raise N4mError(ERR_UNSUPPORTED); inputs
  * outside the supported numerical domain raise the same status. */
 export function statsEnergyDistance(X: Matrix, groupCodes: readonly number[], nGroups: number,
-    nPermutations: number, seed: number | bigint): StatsEnergyDistanceResult {
+    nPermutations: number, seed: number | bigint = 0): StatsEnergyDistanceResult {
     validateMatrix(X);
     if (groupCodes.length !== X.rows || !Number.isSafeInteger(nGroups) || nGroups < 2 ||
         nGroups > X.rows || groupCodes.some((c) => !Number.isInteger(c) || c < 0 || c >= nGroups)) {
@@ -1183,14 +1185,14 @@ export function statsVarianceComponentsReml(X: Matrix,
 }
 
 /** Exact and cluster-bootstrap confidence intervals of the same model.
- * clusterIds (optional) names the resampling unit; the seed is a uint64. */
+ * clusterIds (optional) names the resampling unit; the seed is a uint64, 0 by default. */
 export function statsVarianceComponentsIntervals(X: Matrix,
     groupIds: readonly (number | bigint)[], options: {
-        confidence: number; nBootstrap: number; seed: number | bigint;
+        confidence: number; nBootstrap: number; seed?: number | bigint;
         clusterIds?: readonly (number | bigint)[]; validMask?: Uint8Array;
     }): VarianceComponentsIntervalsResult {
     validateMatrix(X);
-    const { confidence, nBootstrap, seed, clusterIds, validMask } = options;
+    const { confidence, nBootstrap, seed = 0, clusterIds, validMask } = options;
     if (groupIds.length !== X.rows || (clusterIds && clusterIds.length !== X.rows) ||
         (validMask && validMask.length !== X.data.length)) {
         throw new RangeError("variance-components group, cluster or mask length mismatch");
@@ -1375,9 +1377,10 @@ export function linearSumAssignment(cost: Matrix, maximize = false): LinearSumAs
 }
 
 /** numpy.random.default_rng(seed).multivariate_normal(mean, cov, size=n, method="cholesky").
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. Returns a row-major n x d matrix. */
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53.
+ * Returns a row-major n x d matrix. */
 export function randomMultivariateNormal(mean: Float64Array, cov: Matrix, n: number,
-    seed: number | bigint): Matrix {
+    seed: number | bigint = 0): Matrix {
     validateMatrix(cov);
     if (cov.rows !== cov.cols || mean.length !== cov.rows || !Number.isSafeInteger(n) || n < 0) {
         throw new RangeError("invalid multivariate normal dimensions");

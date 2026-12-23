@@ -75,8 +75,8 @@ class Selector(_BaseSelector):
     Catalog IDs accept the parameters and fit inputs of their role. A
     ``*_select`` name accepts the arguments of its historical C entry point,
     with enum arguments as labels or integer codes. Arguments without a
-    published default (top-k and stochastic seeds of some selectors) must be
-    explicit. ``n_components`` sets the role's component count where the
+    published default (top-k) must be explicit; seeds default to 0.
+    ``n_components`` sets the role's component count where the
     entry point took one; ``None`` keeps the historical value 2 for a
     ``*_select`` name and the role default for a catalog ID. An explicit
     ``method_params["n_components"]`` takes precedence. Entry points with an

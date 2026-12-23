@@ -12,7 +12,7 @@ function res = pso_select(X, Y, varargin)
 %   c1            double, 1.494
 %   c2            double, 1.494
 %   v_max         double, 4
-%   seed          int, required
+%   seed          int, 0
 % The internal-CV plan uses min(3, floor(rows / 2)) contiguous folds.
 % res holds the role fit-result entries. The position entries
 % (selected_indices, selected_intervals, interval_rank, variable_rank, variable_order)

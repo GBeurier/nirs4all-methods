@@ -147,8 +147,8 @@ Each portable selector name fits its catalog selector role (for example
 Arguments are positional in the order of the C entry point, given in each
 wrapper's help; an omitted or empty argument takes the role default, and an
 enumerated argument takes its label or historical integer code. Arguments
-without a published default, such as `top_k` of `n4m.wvc_select` or
-`noise_seed` of `n4m.uve_select`, must be given. The result holds the role's
+without a published default, such as `top_k` of `n4m.wvc_select`, must be
+given; the default seed is 0. The result holds the role's
 fit-result entries. Its position entries (`selected_indices`,
 `selected_intervals`, `interval_rank`, `variable_rank`, `variable_order`) are
 1-based, as in the historical wrappers.

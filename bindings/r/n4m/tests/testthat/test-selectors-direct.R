@@ -113,11 +113,25 @@ testthat::test_that("portable selector names fit their catalog selector roles", 
   testthat::expect_setequal(frog$variable_rank, seq_len(ncol(d$X)))
 })
 
+testthat::test_that("the default seed of the direct selectors is 0, as in their roles", {
+  d <- selector_data()
+  same <- function(unseeded, zero, role) {
+    testthat::expect_identical(unseeded, zero)
+    fit <- n4m_estimator_fit(role, d$X, d$y)
+    testthat::expect_equal(unseeded$selected_indices, n4m_selected_indices(fit))
+  }
+  same(uve_select(d$X, d$y), uve_select(d$X, d$y, noise_seed = 0L), n4m_uve(cv = 3L))
+  same(emcuve_select(d$X, d$y), emcuve_select(d$X, d$y, noise_seed = 0L), n4m_emcuve())
+  same(pso_select(d$X, d$y), pso_select(d$X, d$y, seed = 0L), n4m_pso(cv = 3L))
+  same(randomization_select(d$X, d$y, alpha = 0.5),
+       randomization_select(d$X, d$y, randomization_seed = 0L, alpha = 0.5),
+       n4m_randomization(alpha = 0.5))
+  testthat::expect_identical(n4m_method("pso_select", d$X, d$y, 2L), pso_select(d$X, d$y, 2L))
+})
+
 testthat::test_that("portable selectors refuse missing unpublished defaults and bad codes", {
   d <- selector_data()
   testthat::expect_error(wvc_select(d$X, d$y), "requires explicit top_k")
-  testthat::expect_error(uve_select(d$X, d$y), "requires explicit noise_seed")
-  testthat::expect_error(n4m_method("pso_select", d$X, d$y, 2L), "requires explicit seed")
   testthat::expect_error(cars_select(d$X, d$y, pretreatment = 2L), "integer code")
   testthat::expect_error(interval_select(d$X[1:3, ], d$y[1:3], interval_width = 3L),
                          "at least 4 samples")

@@ -109,7 +109,7 @@ def legacy_selectors(manifest: dict) -> dict[str, dict]:
                     f"{name}: argument {arg} has no unique {method_id} parameter"
                 )
             arguments[arg] = matches[0]
-            if params[matches[0]].get("default") is None:
+            if params[matches[0]]["required"]:
                 required.append(arg)
         if components and "n_components" not in params:
             raise SystemExit(f"{name}: {method_id} has no n_components parameter")
@@ -131,11 +131,17 @@ def legacy_parameters(manifest: dict, spec: dict) -> list[dict]:
     ``n_components`` comes first when the entry point took one, then the C
     arguments in header order. Each entry carries ``name`` (the portable
     argument), ``param`` (the role parameter) and the role parameter's
-    ``type``, ``default`` (``None`` when it has no published default) and
-    ``choices``.
+    ``type``, ``default`` (``None`` when the argument is required) and
+    ``choices``. The manifest publishes no default for an optional parameter;
+    its default is the catalog one, which the core uses for an unset value
+    (seeds: 0).
     """
+    from catalog_loader import METHODS_DIR, load_yaml_file
+
     method = next(m for m in manifest["methods"] if m["method_id"] == spec["method"])
     params = {p["name"]: p for p in method["params"]}
+    estimator = load_yaml_file(METHODS_DIR / f"{spec['method']}.yaml")["estimator"]
+    catalog = {p["name"]: p.get("default") for p in estimator["params"]}
     pairs = list(spec["arguments"].items())
     if spec["components"]:
         pairs.insert(0, ("n_components", "n_components"))
@@ -144,7 +150,9 @@ def legacy_parameters(manifest: dict, spec: dict) -> list[dict]:
             "name": arg,
             "param": param,
             "type": params[param]["type"],
-            "default": params[param].get("default"),
+            "default": catalog[param]
+            if params[param]["default"] is None and not params[param]["required"]
+            else params[param]["default"],
             "choices": tuple(params[param].get("choices") or ()),
         }
         for arg, param in pairs

@@ -295,7 +295,7 @@ def render_legacy_rd(manifest: dict) -> str:
         "point fits its catalog selector role through the generic estimator roles",
         "(\\code{\\link{n4m_estimator_fit}}). The arguments follow the entry point's",
         "order; an omitted argument takes the role default, and an argument without a",
-        "published default (top-k and some stochastic seeds) must be given. Entry points",
+        "published default (top-k) must be given; the default seed is 0. Entry points",
         "with an internal cross-validation plan use \\code{min(3, nrow(X) \\%/\\% 2)}",
         "contiguous folds (the role's \\code{cv}). \\code{n4m_method()} routes these names",
         "to the same functions.",

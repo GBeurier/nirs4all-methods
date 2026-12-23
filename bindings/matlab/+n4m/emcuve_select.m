@@ -10,7 +10,7 @@ function res = emcuve_select(X, Y, varargin)
 %   n_runs          int, 100
 %   noise_features  int, 0
 %   noise_scale     double, 1e-10
-%   noise_seed      int, required
+%   noise_seed      int, 0
 %   n_ensembles     int, 10
 %   vote_threshold  double, 0.5
 %   threshold_mode  enum, 'abs_max' (codes: 0 'abs_max', 1 'max_abs')

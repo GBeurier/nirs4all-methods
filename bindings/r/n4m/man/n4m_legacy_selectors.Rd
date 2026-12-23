@@ -56,15 +56,15 @@
 bipls_select(X, Y, n_components = 2L, n_intervals = 10L, min_intervals = 1L)
 bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 cars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
-emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")
+emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")
 ga_select(X, Y, autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)
 interval_select(X, Y, n_components = 2L, interval_width = 10L, step = 1L)
 ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
 irf_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)
 iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
-pso_select(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed)
+pso_select(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed = 0L)
 random_frog_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, top_k, seed = 0L)
-randomization_select(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed, alpha = 0.05)
+randomization_select(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed = 0L, alpha = 0.05)
 rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)
 scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 shaving_select(X, Y, n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)
@@ -73,7 +73,7 @@ spa_select(X, Y, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE
 st_select(X, Y, n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 stability_select(X, Y, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, top_k, seed = 0L)
 t2_select(X, Y, n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)
-uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed)
+uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L)
 vip_spa_select(X, Y, n_components = 2L, vip_threshold = 1.0, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)
 vissa_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L)
 wvc_select(X, Y, n_components = 2L, top_k, normalize = TRUE)
@@ -153,7 +153,7 @@ Each portable name of a historical \code{n4m_feature_selection_*_select} entry
 point fits its catalog selector role through the generic estimator roles
 (\code{\link{n4m_estimator_fit}}). The arguments follow the entry point's
 order; an omitted argument takes the role default, and an argument without a
-published default (top-k and some stochastic seeds) must be given. Entry points
+published default (top-k) must be given; the default seed is 0. Entry points
 with an internal cross-validation plan use \code{min(3, nrow(X) \%/\% 2)}
 contiguous folds (the role's \code{cv}). \code{n4m_method()} routes these names
 to the same functions.

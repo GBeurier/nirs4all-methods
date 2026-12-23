@@ -80,7 +80,7 @@ function roleParams(method: string, spec: LegacySelectorSpec, X: Matrix, nCompon
  * Fit the catalog selector role of a portable `*_select` name and return its
  * ranked zero-based selected columns. `methodParams` holds the entry point's
  * arguments; omitted ones take the role defaults, except those without a
- * published default (top-k, some stochastic seeds), which are required.
+ * published default (top-k), which are required; seeds default to 0.
  * `nComponents` sets the role's component count where the entry point took
  * one. Entry points with an internal-CV plan use min(3, rows / 2) folds.
  */
