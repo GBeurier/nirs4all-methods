@@ -27,7 +27,9 @@ containing the response and predictor columns referenced by
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }
 \description{
-Recursive PLS stores in-sample predictions rather than a reusable
-coefficient model. `predict()` therefore accepts only the fitted
-training design.
+Each training row is predicted by the PLS model of the `window_size` rows
+before it. The first `window_size` rows have no such model: their
+predictions are `NA`. `predict()` returns these values for the training
+rows. For any other rows it uses the model of the last `window_size`
+training rows.
 }

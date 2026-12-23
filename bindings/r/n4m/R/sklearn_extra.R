@@ -89,9 +89,11 @@ continuum_regression <- function(formula, data, ncomp = 2L, alpha = 0.5,
 
 #' Recursive PLS — formula entry point.
 #'
-#' Recursive PLS stores in-sample predictions rather than a reusable
-#' coefficient model. `predict()` therefore accepts only the fitted
-#' training design.
+#' Each training row is predicted by the PLS model of the `window_size` rows
+#' before it. The first `window_size` rows have no such model: their
+#' predictions are `NA`. `predict()` returns these values for the training
+#' rows. For any other rows it uses the model of the last `window_size`
+#' training rows.
 #'
 #' @inheritParams pls
 #' @param window_size Integer moving-window size.
@@ -102,6 +104,9 @@ recursive_pls <- function(formula, data, ncomp = 2L, window_size = 50L,
     d <- .n4m_method_design(formula, data, na.action)
     res <- recursive_pls_fit(d$X, d$y, n_components = ncomp,
                               window_size = as.integer(window_size))
+    predictions <- as.matrix(res$predictions)
+    predictions[res$in_window == 0L, ] <- NA_real_
+    last <- seq.int(to = nrow(d$X), length.out = as.integer(window_size))
     out <- list(
         formula = formula,
         call = cl,
@@ -111,8 +116,12 @@ recursive_pls <- function(formula, data, ncomp = 2L, window_size = 50L,
         n_features_in = ncol(d$X),
         ncomp = as.integer(ncomp),
         method = "recursive_pls",
-        predictions = as.numeric(res$predictions),
-        window_size = as.integer(window_size)
+        predictions = as.numeric(predictions),
+        window_size = as.integer(window_size),
+        training_rows = unname(d$X),
+        last_model = .n4m_fit_backend(
+            d$X[last, , drop = FALSE],
+            .n4m_as_response_matrix(d$y)[last, , drop = FALSE], ncomp)
     )
     class(out) <- c("n4m_recursive_fit", "n4m_fit_base")
     out
@@ -121,13 +130,23 @@ recursive_pls <- function(formula, data, ncomp = 2L, window_size = 50L,
 #' @export
 predict.n4m_recursive_fit <- function(object, newdata = NULL, ...) {
     if (is.null(newdata)) {
-        stop("predict.recursive_pls requires the fitted training frame")
+        stop("predict.recursive_pls requires newdata")
     }
     X <- .n4m_method_newdata(object, newdata)
-    if (nrow(X) != length(object$predictions)) {
-        stop("recursive_pls is in-sample only; newdata row count differs")
+    if (is.null(object$last_model)) {
+        # Version 1.10.0 stored only the predictions, with 0 for the first rows.
+        if (nrow(X) != length(object$predictions)) {
+            stop("this model was saved without its last window. Fit it again")
+        }
+        warning("this model was saved without its last window: the values are ",
+                "the predictions of the training rows", call. = FALSE)
+        return(replace(object$predictions, seq_len(object$window_size), NA_real_))
     }
-    object$predictions
+    if (identical(dim(X), dim(object$training_rows)) &&
+        isTRUE(all(X == object$training_rows))) {
+        return(.n4m_drop_response_dim(matrix(object$predictions, nrow(X))))
+    }
+    .n4m_drop_response_dim(unname(.n4m_backend_predict(object$last_model, X)))
 }
 
 #' Bagging PLS — formula entry point.

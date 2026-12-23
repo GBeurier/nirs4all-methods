@@ -35,7 +35,8 @@ pls_mdatools(
 \item{center}{Logical; center predictors and response.}
 \item{scale}{Logical; standardize predictors and response.}
 \item{cv}{\code{NULL}, an integer number of folds, or a list of assessment row indices.}
-\item{exclcols}{Optional predictor columns to exclude.}
+\item{exclcols}{Optional predictor columns to exclude. \code{predict()} drops
+them from new rows that still have them.}
 \item{exclrows}{Optional rows to exclude before fitting.}
 \item{x.test}{Optional external test predictor matrix.}
 \item{y.test}{Optional external test response vector or matrix.}
@@ -46,7 +47,9 @@ pls_mdatools(
 \item{alpha}{Stored for compatibility.}
 \item{gamma}{CPPLS gamma when \code{method = "cppls"}.}
 \item{cv.scope}{Stored for compatibility.}
-\item{prep}{Optional preprocessing function applied to \code{x} and \code{x.test}.}
+\item{prep}{Optional preprocessing function applied to \code{x}, to
+\code{x.test} and by \code{predict()} to new rows. Give \code{predict()} the
+untreated rows.}
 \item{fit_components}{Logical; fit component prefixes 1:ncomp.}
 \item{...}{Reserved for compatibility.}
 }

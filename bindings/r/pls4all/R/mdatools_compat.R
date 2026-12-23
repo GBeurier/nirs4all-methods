@@ -13,7 +13,8 @@
 #' @param scale Logical; standardize predictors and response.
 #' @param cv `NULL`, an integer number of folds, or a list of assessment
 #'   row indices.
-#' @param exclcols Optional predictor columns to exclude.
+#' @param exclcols Optional predictor columns to exclude. `predict()` drops them
+#'   from new rows that still have them.
 #' @param exclrows Optional rows to exclude before fitting.
 #' @param x.test Optional external test predictor matrix.
 #' @param y.test Optional external test response vector or matrix.
@@ -25,7 +26,8 @@
 #' @param alpha Stored for compatibility with mdatools result objects.
 #' @param gamma CPPLS gamma when `method = "cppls"`.
 #' @param cv.scope Stored for compatibility; currently not used.
-#' @param prep Optional preprocessing function applied to `x` and `x.test`.
+#' @param prep Optional preprocessing function applied to `x`, to `x.test` and
+#'   by `predict()` to new rows. Give `predict()` the untreated rows.
 #' @param fit_components Logical; fit component prefixes 1:ncomp.
 #' @param ... Reserved for compatibility.
 #' @return A `n4m_mdatools_pls` object.
@@ -48,6 +50,7 @@ pls_mdatools <- function(x, y,
     Y <- .n4m_as_response_matrix(y)
     storage.mode(X) <- "double"
     storage.mode(Y) <- "double"
+    n_features_raw <- ncol(X)
     if (nrow(X) != nrow(Y)) {
         stop(sprintf("nrow(x) (%d) must equal nrow(y) (%d)",
                      nrow(X), nrow(Y)))
@@ -89,6 +92,8 @@ pls_mdatools <- function(x, y,
     obj$cv.scope <- cv.scope
     obj$exclcols <- exclcols
     obj$exclrows <- exclrows
+    obj$prep <- prep
+    obj$n_features_raw <- n_features_raw
     obj$calres <- list(
         y.pred = obj$fitted.values,
         residuals = obj$residuals,
@@ -102,14 +107,7 @@ pls_mdatools <- function(x, y,
         )
     }
     if (!is.null(x.test)) {
-        Xtest <- as.matrix(x.test)
-        if (!is.null(exclcols)) {
-            Xtest <- Xtest[, -as.integer(exclcols), drop = FALSE]
-        }
-        if (!is.null(prep)) {
-            Xtest <- as.matrix(prep(Xtest))
-        }
-        ypred <- predict(obj, newdata = Xtest)
+        ypred <- predict(obj, newdata = x.test)
         obj$testres <- list(y.pred = ypred)
         if (!is.null(y.test)) {
             Ytest <- .n4m_as_response_matrix(y.test)
@@ -119,6 +117,24 @@ pls_mdatools <- function(x, y,
         }
     }
     obj
+}
+
+# New rows get the treatment of the training rows. Models saved by version 1.10.0
+# do not hold `prep`; their rows must be treated before the call.
+.n4m_mdatools_rows <- function(object, x) {
+    X <- as.matrix(x)
+    excluded <- unique(as.integer(object$exclcols))
+    n_raw <- object$n_features_raw %||%
+        (object$n_features_in + length(excluded))
+    if (length(excluded) > 0L && ncol(X) == n_raw) {
+        X <- X[, -excluded, drop = FALSE]
+    }
+    if (is.null(object$n_features_raw) && !is.null(object$call$prep)) {
+        warning("this model was saved without its `prep` function: ",
+                "give predict() rows that are already treated, or fit it again",
+                call. = FALSE)
+    }
+    if (is.null(object$prep)) X else as.matrix(object$prep(X))
 }
 
 #' @export
@@ -131,6 +147,9 @@ predict.n4m_mdatools_pls <- function(object, newdata = NULL,
     ncomp <- as.integer(ncomp)
     if (any(ncomp < 1L | ncomp > object$ncomp)) {
         stop("ncomp must be between 1 and the fitted component count")
+    }
+    if (!is.null(newdata)) {
+        newdata <- .n4m_mdatools_rows(object, newdata)
     }
     .n4m_mvr_predict_matrix(object, newdata, ncomp)
 }
