@@ -6,7 +6,7 @@ import pytest
 import scipy
 import sklearn
 from _reference_measurements import absolute_error, exact_mismatch, kbins_reference, record_reference
-from n4m import roles
+from n4m import N4MError, roles
 from scipy.interpolate import interp1d
 
 
@@ -30,6 +30,14 @@ def test_crop_numpy(shape, start, end, record_property):
         [exact_mismatch("unequal cropped values", actual, expected)],
     )
     np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("start,end", [(5, 3), (4, 4), (8, 20), (8, -1)])
+def test_crop_without_columns_is_refused(start, end):
+    x = np.ones((3, 8))
+    assert x[:, start : None if end == -1 else end].size == 0
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        roles.CropTransformer(start=start, end=end).fit(x)
 
 
 @pytest.mark.parametrize("shape,edges", [
@@ -89,6 +97,25 @@ def test_kbins_discretizer_sklearn(rows, cols, bins, strategy, record_property):
         seed=rows + bins,
     )
     np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("strategy", ["uniform", "quantile"])
+@pytest.mark.parametrize("bins", [2, 5, 10])
+def test_kbins_discretizer_constant_and_regular_columns(bins, strategy):
+    x = np.column_stack((np.full(100, 5.0), np.linspace(0, 1, 100)))
+    with pytest.warns(UserWarning, match="Feature 0 is constant"):
+        donor = kbins_reference(bins, strategy).fit(x)
+    expected = donor.transform(x)
+    # One bin for the constant column, and every requested bin for the other one.
+    assert [np.unique(column).size for column in expected.T] == [1, bins]
+    actual = roles.IntegerKBinsDiscretizer(n_bins=bins, strategy=strategy).fit(x).transform(x)
+    np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("bins", [0, 1])
+def test_kbins_discretizer_needs_two_bins(bins):
+    with pytest.raises(ValueError, match="n_bins"):
+        roles.IntegerKBinsDiscretizer(n_bins=bins).fit(np.arange(5.0)[:, None])
 
 
 @pytest.mark.parametrize("rows,cols,num_samples", [
