@@ -52,7 +52,8 @@ Python, `pls4all`:
 - `PLSLDAClassifier` and `PLSQDAClassifier` predict new rows. They refused
   them, or returned the labels of the training rows when the new array had the
   same address in memory. Training rows keep their scores. Classifiers saved by
-  1.10 are not supported: fit them again.
+  1.10 are not supported: fit them again. `PLSQDAClassifier` refuses a single
+  class, as `PLSLDAClassifier` did.
 - `RecursivePLSRegression` gives NaN for the first `window_size` rows, which no
   model predicts, and `score` leaves them out. They were 0 and entered `score`,
   which therefore changes. The other predictions keep their values. Models saved
@@ -104,9 +105,11 @@ option too.
 
 `IntegerKBinsDiscretizer` (`preprocessing.resampling.kbins_discretizer`) refuses
 NaN in `fit` and `transform`, in every language. A NaN went into bin 0, and it
-could move the bins of the other rows. `fit` also refuses infinite values, which
-gave wrong edges. `transform` still puts them in the first or last bin. Finite
-data keep their bins.
+could move the bins of the other rows. `fit` also refuses infinite values, as
+scikit-learn does; k-means bins already did. Uniform bins, and quantile bins with
+negative infinity, put every row in the first bin. Quantile bins with positive
+infinity were usually right and are now refused. `transform` still puts infinite
+values in the first or last bin. Finite data keep their bins.
 
 `diagnostics.classification_metrics` accepts probabilities of 32-bit classifiers.
 The sum of a row can differ from 1 by 3.45e-4, before 1e-6. Rows that were
