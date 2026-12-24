@@ -26,46 +26,26 @@
 #include "core/aom_calibration.hpp"
 #include "core/aom_superblock.hpp"
 #include "core/estimator/generated_factories.hpp"
+#include "core/estimator/operator_bank_params.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
-#include "core/operator_bank.hpp"
 
 namespace n4m::estimator {
 
 namespace {
 
-struct BankDeleter {
-    void operator()(n4m_operator_bank_t* b) const noexcept { n4m_operator_bank_destroy(b); }
-};
 struct GateDeleter {
     void operator()(n4m_gating_strategy_t* g) const noexcept { n4m_gating_strategy_destroy(g); }
-};
-struct PlanDeleter {
-    void operator()(n4m_validation_plan_t* p) const noexcept { n4m_validation_plan_destroy(p); }
 };
 struct ResultDeleter {
     void operator()(n4m_method_result_t* r) const noexcept { n4m_method_result_destroy(r); }
 };
-using BankPtr = std::unique_ptr<n4m_operator_bank_t, BankDeleter>;
 using GatePtr = std::unique_ptr<n4m_gating_strategy_t, GateDeleter>;
-using PlanPtr = std::unique_ptr<n4m_validation_plan_t, PlanDeleter>;
 using ResultPtr = std::unique_ptr<n4m_method_result_t, ResultDeleter>;
-
-std::vector<std::int32_t> i32s(const std::vector<std::int64_t>& values) {
-    std::vector<std::int32_t> out;
-    out.reserve(values.size());
-    for (std::int64_t v : values) out.push_back(to_i32(v));
-    return out;
-}
 
 template <typename T>
 const T* data_or_null(const std::vector<T>& v) {
     return v.empty() ? nullptr : v.data();
-}
-
-template <typename T>
-std::int64_t size_of(const std::vector<T>& v) {
-    return static_cast<std::int64_t>(v.size());
 }
 
 // Caller fold ids replace the kernels' balanced `cv` plan (cv 0 = inferred).
@@ -88,10 +68,7 @@ n4m_status_t fold_ids(n4m_context_t* ctx, const Params& params, const FitInputs&
     const std::int64_t n = in.X->rows;
     ids.assign(static_cast<std::size_t>(n), 0);
     if (in.fold_ids != nullptr) {
-        for (std::int64_t i = 0; i < n; ++i) {
-            ids[static_cast<std::size_t>(i)] = to_i32(in.fold_ids[i]);
-        }
-        n_folds = 1 + *std::max_element(ids.begin(), ids.end());
+        n_folds = caller_folds(in, ids);
     } else {
         const std::int64_t cv = params.get_int("cv");
         if (cv > n) {
@@ -110,26 +87,8 @@ n4m_status_t validation_plan(n4m_context_t* ctx, const Params& params, const Fit
                              PlanPtr& out) {
     std::vector<std::int32_t> ids;
     std::int32_t k = 0;
-    n4m_status_t st = fold_ids(ctx, params, in, ids, k);
-    if (st != N4M_OK) return st;
-    n4m_validation_plan_t* raw = nullptr;
-    st = n4m_validation_plan_create(&raw);
-    if (st != N4M_OK) return st;
-    out.reset(raw);
-    st = n4m_validation_plan_set_n_samples(raw, in.X->rows);
-    for (std::int32_t f = 0; st == N4M_OK && f < k; ++f) {
-        std::vector<std::int64_t> train, test;
-        for (std::size_t i = 0; i < ids.size(); ++i) {
-            (ids[i] == f ? test : train).push_back(static_cast<std::int64_t>(i));
-        }
-        if (train.empty() || test.empty()) {
-            set_error(ctx, "every fold must have test rows and leave train rows");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        st = n4m_validation_plan_add_fold(raw, train.data(), size_of(train), test.data(),
-                                          size_of(test));
-    }
-    return st;
+    const n4m_status_t st = fold_ids(ctx, params, in, ids, k);
+    return st == N4M_OK ? validation_plan(ctx, ids, k, out) : st;
 }
 
 // `heads` [ridge, pls, ridge_pls] as the kernels' mask (1 Ridge, 2 PLS).
@@ -161,42 +120,6 @@ n4m_status_t sweep_grid(n4m_context_t* ctx, const Params& params, Grid& g) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
-}
-
-// One strict-linear operator list: op_kinds[i] with the parameters
-// values[param_offsets[i] .. param_offsets[i + 1]).
-struct Operators {
-    std::vector<std::int32_t> kinds;
-    std::vector<std::int32_t> offsets;
-    std::vector<double> values;
-};
-
-Operators operators_of(const Params& params, const char* values_name) {
-    return {i32s(params.get_ints("op_kinds")), i32s(params.get_ints("param_offsets")),
-            params.get_doubles(values_name)};
-}
-
-n4m_status_t operator_bank(n4m_context_t* ctx, const Params& params, BankPtr& out) {
-    const Operators ops = operators_of(params, "op_params");
-    const std::size_t n = ops.kinds.size();
-    bool valid = n > 0 && ops.offsets.size() == n + 1 && ops.offsets.front() == 0 &&
-                 ops.offsets.back() == size_of(ops.values);
-    for (std::size_t i = 0; valid && i < n; ++i) valid = ops.offsets[i] <= ops.offsets[i + 1];
-    if (!valid) {
-        set_error(ctx, "op_kinds, param_offsets and op_params do not describe an operator list");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    n4m_operator_bank_t* raw = nullptr;
-    n4m_status_t st = n4m_operator_bank_create(&raw);
-    if (st != N4M_OK) return st;
-    out.reset(raw);
-    for (std::size_t i = 0; st == N4M_OK && i < n; ++i) {
-        const std::int32_t count = ops.offsets[i + 1] - ops.offsets[i];
-        st = n4m_operator_bank_add(raw, static_cast<n4m_operator_kind_t>(ops.kinds[i]),
-                                   count > 0 ? ops.values.data() + ops.offsets[i] : nullptr,
-                                   count);
-    }
-    return st;
 }
 
 // Chains of one operator each, for the kernels that take chain descriptors.
@@ -725,23 +648,6 @@ n4m_status_t copy_matrix(n4m_method_result_s& out, const char* name, const R* r,
     return st;
 }
 
-// The selectors' PLS: regression SIMPLS, as the n4m reference configures it.
-// The screened operator list, echoed in a fit result so hosts can describe the
-// candidates without re-deriving the method's defaults: operator_kinds
-// (N4M_OP_*), operator_param_offsets and operator_params (one column).
-void set_operators(n4m_method_result_s& out, const std::vector<std::int32_t>& kinds,
-                   const std::vector<std::int32_t>& offsets, const std::vector<double>& values) {
-    out.set_string_vector("operator_names", core::operator_names(kinds, offsets, values));
-    out.set_int_vector("operator_kinds", kinds);
-    out.set_int_vector("operator_param_offsets", offsets);
-    out.set_double_matrix("operator_params", values, size_of(values), 1);
-}
-
-void set_operators(n4m_method_result_s& out, const Params& params) {
-    const Operators ops = operators_of(params, "op_params");
-    set_operators(out, ops.kinds, ops.offsets, ops.values);
-}
-
 // An int32-shaped score buffer of an AOM selection result, as a double matrix.
 template <typename R>
 n4m_status_t copy_scores(n4m_method_result_s& out, const char* name, const R* r,
@@ -773,6 +679,7 @@ n4m_status_t copy_scores(n4m_method_result_s& out, const char* name, const R* r,
     return st;
 }
 
+// The selectors' PLS: regression SIMPLS, as the n4m reference configures it.
 n4m_status_t selector_setup(n4m_context_t* ctx, n4m_config_t* cfg, const Params& params,
                             const FitInputs& in, BankPtr& bank, PlanPtr& plan) {
     n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_REGRESSION);

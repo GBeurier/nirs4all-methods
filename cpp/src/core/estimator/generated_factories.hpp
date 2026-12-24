@@ -72,6 +72,7 @@ n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params
 n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_bh_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_classification_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_cls_aom_pls_da(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_opls_da(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_da(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec& spec);

@@ -28,6 +28,11 @@ struct PlsLogisticResult {
 
 // Fits the baseline-logit head on row-major PLS scores (n x n_components)
 // and 0-based labels; fills intercepts and coefficients of `out`.
+// With balanced_c > 0 the head is scikit-learn's LogisticRegression(C,
+// class_weight="balanced"): a row weighs n / (n_classes * rows of its class) and
+// the penalty is 0.5 / C times the squared coefficients. For three classes or
+// more these are the coefficients of the symmetric model, so the penalty of the
+// contrasts with the first class is I - 1 / n_classes; for two classes it is I.
 [[nodiscard]] n4m_status_t fit_pls_logistic_head(Context& ctx,
                                                  const std::vector<double>& scores,
                                                  const std::vector<std::int32_t>& labels,
@@ -35,7 +40,8 @@ struct PlsLogisticResult {
                                                  std::int32_t n_components,
                                                  std::int32_t n_classes,
                                                  std::int32_t max_iter,
-                                                 PlsLogisticResult& out);
+                                                 PlsLogisticResult& out,
+                                                 double balanced_c = 0.0);
 
 // Decision logits and probabilities (row-major n x n_classes) of the fitted
 // baseline-logit head for row-major PLS scores (n x n_components), computed

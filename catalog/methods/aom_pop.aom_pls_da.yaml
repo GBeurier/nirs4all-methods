@@ -1,0 +1,103 @@
+catalog_version: 1
+method_id: "aom_pop.aom_pls_da"
+family: "aom_pop.aom"
+category: "aom_pop"
+subcategory: "aom"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/classifier_adapters.cpp"
+  - "cpp/src/core/aom_selection.cpp"
+  - "cpp/src/core/pls_logistic.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "pls (R)"
+      version: "2.8.5"
+      function: "simpls.fit"
+      doi_or_url: "https://cran.r-project.org/package=pls"
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "StandardScaler and LogisticRegression(class_weight='balanced', solver='newton-cholesky')"
+      doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html"
+  tolerances: []
+  profiles:
+    - id: "enumerated_selection_and_head_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "The nine operators as NumPy and SciPy matrices, R pls::simpls.fit for every operator and fold, the pair with the lowest mean fold error, then the scikit-learn logistic regression."
+      scenario: "Synthetic spectra of 48 channels and 48 to 88 rows: two classes, three classes, shares 0.72/0.19/0.09, a fixed count of 12, C = 1/n, one operator, sorted rows with the default folds, and selection per component where it equals the global one."
+      output: "Fold error of every operator and component count, the selected pair, held-out class probabilities, logits and labels."
+      metric: "Exact selection and labels. Absolute 1e-9 on logits and probabilities, 2e-8 with 12 components and on the fold errors, where the reference moves by 1.1e-8 when X changes in its last bit. 1e-5 on the greedy scores of the selection per component."
+      test: "bindings/python/tests/test_aom_pls_da.py:test_reference"
+bench:
+  bench_id: "aom_pop.aom_pls_da"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "AOMPLSDA"
+    legacy_aliases: []
+  r:
+    function: "n4m_aom_pls_da"
+    legacy_aliases: []
+publications:
+  - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. https://arxiv.org/abs/2605.13587"
+notes: "Select strict-linear operators and the component count of a PLS on balanced class columns by the fold RMSE, then fit a balanced logistic regression on the standardized scores. The spectra are centred and never scaled."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "cls_aom_pls_da"
+  roles: "[classifier]"
+  state: "classifier"
+  inputs:
+    labels: "required"
+    fold_ids: "optional"
+  params:
+    - name: "selection"
+      type: "enum"
+      choices: "[global, per_component]"
+      default: "global"
+    - name: "n_components"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "max_components"
+      type: "int"
+      default: 15
+      min: 1
+    - name: "op_kinds"
+      type: "int_array"
+      default: "[0, 8, 8, 9, 9, 9, 7, 7, 15]"
+      min: 0
+      max: 18
+    - name: "param_offsets"
+      type: "int_array"
+      default: "[0, 0, 2, 4, 7, 10, 13, 14, 15, 16]"
+      min: 0
+    - name: "op_params"
+      type: "double_array"
+      default: "[11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0]"
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "C"
+      type: "double"
+      default: 1.0
+      min: 1e-300
+    - name: "max_iter"
+      type: "int"
+      default: 500
+      min: 1
+fq_name: "n4m.model_selection.aom_search.aom_pls_da"
+leaf: "aom_pls_da"
+legacy_ids:
+  - "aom_pop.aom_pls_da"
+namespace: "model_selection.aom_search"

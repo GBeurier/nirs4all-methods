@@ -408,7 +408,8 @@ namespace {
                                                     std::vector<double>& predictions,
                                                     std::vector<double>& coefficients,
                                                     std::vector<double>& input_coefficients,
-                                                    std::vector<double>& intercept) {
+                                                    std::vector<double>& intercept,
+                                                    std::vector<double>& score_directions) {
     std::vector<double> xt;
     n4m_status_t status = transform_with_operator(ctx, entry, X, xt);
     if (status != N4M_OK) {
@@ -448,7 +449,9 @@ namespace {
         ctx.set_error("AOM selected operator matrix has inconsistent shape");
         return N4M_ERR_INTERNAL;
     }
+    const auto k = static_cast<std::size_t>(model->n_components);
     input_coefficients.assign(p * q, 0.0);
+    score_directions.assign(p * k, 0.0);
     for (std::size_t src = 0; src < p; ++src) {
         for (std::size_t mid = 0; mid < p; ++mid) {
             const double value = operator_matrix[idx(src, p, mid)];
@@ -458,6 +461,9 @@ namespace {
             for (std::size_t target = 0; target < q; ++target) {
                 input_coefficients[idx(src, q, target)] +=
                     value * coefficients[idx(mid, q, target)];
+            }
+            for (std::size_t comp = 0; comp < k; ++comp) {
+                score_directions[idx(src, k, comp)] += value * model->rotations_r[idx(mid, k, comp)];
             }
         }
     }
@@ -976,7 +982,8 @@ void dominant_left_direction(const std::vector<double>& covariance,
                                                std::vector<double>& predictions,
                                                std::vector<double>& coefficients,
                                                std::vector<double>& input_coefficients,
-                                               std::vector<double>& intercept) {
+                                               std::vector<double>& intercept,
+                                               std::vector<double>& score_directions) {
     const auto rows = static_cast<std::size_t>(X.rows);
     const auto p = static_cast<std::size_t>(X.cols);
     const auto q = static_cast<std::size_t>(Y.cols);
@@ -1010,6 +1017,7 @@ void dominant_left_direction(const std::vector<double>& covariance,
         return status;
     }
     input_coefficients = coefficients;
+    score_directions = fit.weights_z;
     intercept.assign(q, 0.0);
     for (std::size_t target = 0; target < q; ++target) {
         double value = y_mean[target];
@@ -1044,7 +1052,8 @@ n4m_status_t select_aom_global(Context& ctx,
                                const n4m_matrix_view_t& Y,
                                const ValidationPlan& plan,
                                std::int32_t max_components,
-                               AomGlobalSelectionResult& out) {
+                               AomGlobalSelectionResult& out,
+                               std::int32_t min_components) {
     try {
         out = AomGlobalSelectionResult{};
         n4m_status_t status = validate_request(ctx, cfg, bank, X, Y, plan, max_components);
@@ -1078,6 +1087,7 @@ n4m_status_t select_aom_global(Context& ctx,
                 out.rmse_curves[idx(op,
                                     static_cast<std::size_t>(max_components),
                                     static_cast<std::size_t>(k - 1))] = score;
+                if (k < min_components) continue;
                 if (score < out.operator_scores[op]) {
                     out.operator_scores[op] = score;
                 }
@@ -1108,7 +1118,8 @@ n4m_status_t select_aom_global(Context& ctx,
                                           out.predictions,
                                           out.coefficients,
                                           out.input_coefficients,
-                                          out.intercept);
+                                          out.intercept,
+                                          out.score_directions);
         if (status != N4M_OK) {
             out = AomGlobalSelectionResult{};
             return status;
@@ -1134,7 +1145,8 @@ n4m_status_t select_aom_per_component(Context& ctx,
                                       const n4m_matrix_view_t& Y,
                                       const ValidationPlan& plan,
                                       std::int32_t max_components,
-                                      AomPerComponentSelectionResult& out) {
+                                      AomPerComponentSelectionResult& out,
+                                      std::int32_t min_components) {
     try {
         out = AomPerComponentSelectionResult{};
         n4m_status_t status = validate_request(ctx, cfg, bank, X, Y, plan, max_components);
@@ -1200,7 +1212,7 @@ n4m_status_t select_aom_per_component(Context& ctx,
                 return status;
             }
             out.prefix_scores[static_cast<std::size_t>(k - 1)] = score;
-            if (score < best_prefix_score) {
+            if (k >= min_components && score < best_prefix_score) {
                 best_prefix_score = score;
                 best_k = k;
             }
@@ -1224,7 +1236,8 @@ n4m_status_t select_aom_per_component(Context& ctx,
                                      out.predictions,
                                      out.coefficients,
                                      out.input_coefficients,
-                                     out.intercept);
+                                     out.intercept,
+                                     out.score_directions);
         if (status != N4M_OK) {
             out = AomPerComponentSelectionResult{};
             return status;

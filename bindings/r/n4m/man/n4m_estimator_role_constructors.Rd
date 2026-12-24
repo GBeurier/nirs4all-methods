@@ -7,6 +7,7 @@
 \alias{n4m_aom_chain_screen_refit}
 \alias{n4m_aom_chain_sweep}
 \alias{n4m_aom_pls}
+\alias{n4m_aom_pls_da}
 \alias{n4m_aom_pls_superblock}
 \alias{n4m_aom_preprocessing}
 \alias{n4m_aom_ridge_pls_superblock}
@@ -277,6 +278,7 @@ n4m_aom_chain_scores(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL
 n4m_aom_chain_screen_refit(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 0L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L)
 n4m_aom_chain_sweep(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_aom_pls(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 3L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
+n4m_aom_pls_da(selection = "global", n_components = 0L, max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, C = 1.0, max_iter = 500L)
 n4m_aom_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE)
 n4m_aom_preprocessing(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), gating_mode = "soft", input_matrix = c(), fixed_shift = 0L)
 n4m_aom_ridge_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE, ridge_space = "augmented", ridge_alpha_mode = "absolute", per_component_penalty = 0.0)
@@ -541,6 +543,7 @@ n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1
 n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)
 }
 \arguments{
+\item{C}{Native parameter (double); defaults come from the n4m manifest.}
 \item{a_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{a_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{absolute_threshold}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1021,6 +1024,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{segment}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segments}{Native parameter (int); defaults come from the n4m manifest.}
 \item{select}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{selection}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{selection_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{selection_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{shift_hi}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1159,6 +1163,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_aom_chain_screen_refit}: \code{aom_pop.aom_chain_screen_refit} (regressor)
 \item \code{n4m_aom_chain_sweep}: \code{aom_pop.aom_chain_sweep} (regressor)
 \item \code{n4m_aom_pls}: \code{aom_pop.aom_pls} (regressor)
+\item \code{n4m_aom_pls_da}: \code{aom_pop.aom_pls_da} (classifier)
 \item \code{n4m_aom_pls_superblock}: \code{aom_pop.aom_pls_superblock} (regressor)
 \item \code{n4m_aom_preprocessing}: \code{aom_pop.aom_preprocessing} (transformer)
 \item \code{n4m_aom_ridge_pls_superblock}: \code{aom_pop.aom_ridge_pls_superblock} (regressor)

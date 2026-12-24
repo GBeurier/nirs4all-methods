@@ -13,8 +13,10 @@
 #include <memory>
 #include <vector>
 
+#include "core/aom_selection.hpp"
 #include "core/config.hpp"
 #include "core/estimator/generated_factories.hpp"
+#include "core/estimator/operator_bank_params.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/extra_pls.hpp"
 #include "core/model.hpp"
@@ -65,6 +67,35 @@ n4m_status_t import_model(n4m_context_t* ctx, n4m_state_reader_t* r, ModelPtr& o
     const n4m_status_t st =
         n4m_model_import_from_buffer(ctx, packed.data(), static_cast<std::size_t>(size), &raw);
     if (st == N4M_OK) out.reset(raw);
+    return st;
+}
+
+// Row-major softmax of n x c decision scores.
+std::vector<double> softmax(const std::vector<double>& decision, std::size_t c) {
+    std::vector<double> proba(decision.size(), 0.0);
+    for (std::size_t i = 0; i * c < decision.size(); ++i) {
+        const double* row = decision.data() + i * c;
+        const double top = *std::max_element(row, row + c);
+        double sum = 0.0;
+        for (std::size_t j = 0; j < c; ++j) sum += proba[i * c + j] = std::exp(row[j] - top);
+        for (std::size_t j = 0; j < c; ++j) proba[i * c + j] /= sum;
+    }
+    return proba;
+}
+
+// N4MM model of the rows X * coefficients (p x q) + intercept.
+n4m_status_t affine_model(n4m_context_t* ctx, std::int64_t training_rows, std::int64_t p,
+                          std::int64_t q, const double* coefficients, const double* intercept,
+                          ModelPtr& out) {
+    n4m_linear_predictor_spec_t spec{};
+    spec.source_training_samples = training_rows;
+    spec.n_features = to_i32(p);
+    spec.n_targets = to_i32(q);
+    spec.coefficients = coefficients;
+    spec.intercept = intercept;
+    n4m_model_t* model = nullptr;
+    const n4m_status_t st = n4m_model_import_linear_predictor(ctx, &spec, &model);
+    if (st == N4M_OK) out.reset(model);
     return st;
 }
 
@@ -426,15 +457,7 @@ class PlsQdaClassifier final : public ClassifierAdapter {
                         std::vector<double>& decision, std::vector<double>& proba) const override {
         const n4m_status_t st = core::pls_qda_decision(*ctx, model_, X, decision);
         if (st != N4M_OK) return st;
-        const auto c = static_cast<std::size_t>(model_.n_classes);
-        proba.assign(decision.size(), 0.0);
-        for (std::size_t i = 0; i * c < decision.size(); ++i) {
-            const double* row = decision.data() + i * c;
-            const double top = *std::max_element(row, row + c);
-            double sum = 0.0;
-            for (std::size_t j = 0; j < c; ++j) sum += proba[i * c + j] = std::exp(row[j] - top);
-            for (std::size_t j = 0; j < c; ++j) proba[i * c + j] /= sum;
-        }
+        proba = softmax(decision, static_cast<std::size_t>(model_.n_classes));
         return N4M_OK;
     }
 
@@ -482,11 +505,11 @@ class PlsQdaClassifier final : public ClassifierAdapter {
     core::PlsQdaResult model_;
 };
 
-// The indicator and sparse heads both predict a score per class from
-// an N4MM model. Scores are unbounded and are not probabilities.
+// One score per class from an N4MM model. The scores of the indicator and
+// sparse heads are unbounded and are not probabilities.
 class ClassScoreModel : public ClassifierAdapter {
   public:
-    ClassScoreModel() : ClassifierAdapter(false) {}
+    explicit ClassScoreModel(bool probabilities = false) : ClassifierAdapter(probabilities) {}
 
   protected:
     n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
@@ -607,16 +630,7 @@ class SparsePlsDaClassifier final : public ClassScoreModel {
             for (std::int64_t f = 0; f < p; ++f) v -= x_mean[f] * coef[f * c + j];
             intercept[static_cast<std::size_t>(j)] = v;
         }
-        n4m_linear_predictor_spec_t spec{};
-        spec.source_training_samples = in.X->rows;
-        spec.n_features = to_i32(p);
-        spec.n_targets = to_i32(c);
-        spec.coefficients = coef;
-        spec.intercept = intercept.data();
-        n4m_model_t* model = nullptr;
-        st = n4m_model_import_linear_predictor(ctx, &spec, &model);
-        if (st == N4M_OK) model_.reset(model);
-        return st;
+        return affine_model(ctx, in.X->rows, p, c, coef, intercept.data(), model_);
     }
 
     // The affine class-score map keeps no latent dimension: n_components and
@@ -625,8 +639,217 @@ class SparsePlsDaClassifier final : public ClassScoreModel {
 
 };
 
+// Common parts of the classifiers that fit a regression to balanced class
+// columns, then a balanced logistic head on its latent scores. The scores are
+// affine in X, so the state is one N4MM model from X to the class logits.
+class BalancedHeadClassifier : public ClassScoreModel {
+  public:
+    BalancedHeadClassifier() : ClassScoreModel(true) {}
+
+  protected:
+    n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
+                        std::vector<double>& decision, std::vector<double>& proba) const override {
+        const n4m_status_t st = ClassScoreModel::scores(ctx, X, decision, proba);
+        if (st == N4M_OK) proba = softmax(decision, static_cast<std::size_t>(n_classes()));
+        return st;
+    }
+
+    // The logits carry no trace of the parameters: they are provenance.
+    n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
+
+    // n x C: 1 / sqrt(share of the class) in the column of the row's class,
+    // else 0. A column then has the variance 1 - share.
+    std::vector<double> balanced_targets(const std::vector<std::int32_t>& labels) const {
+        const auto c = static_cast<std::size_t>(n_classes());
+        const auto n = static_cast<double>(labels.size());
+        std::vector<double> counts(c, 0.0), targets(labels.size() * c, 0.0);
+        for (std::int32_t label : labels) counts[static_cast<std::size_t>(label)] += 1.0;
+        for (std::size_t i = 0; i < labels.size(); ++i) {
+            const auto j = static_cast<std::size_t>(labels[i]);
+            targets[i * c + j] = 1.0 / std::sqrt(counts[j] / n);
+        }
+        return targets;
+    }
+
+    // The caller's folds, or those of scikit-learn's StratifiedKFold(cv)
+    // without shuffle: rows sorted by class (classes by first appearance) are
+    // dealt to the folds in turn, which gives the count of every class in every
+    // fold, and the rows of a class then fill the folds in data order.
+    n4m_status_t folds(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                       const std::vector<std::int32_t>& labels,
+                       std::vector<std::int32_t>& ids, std::int32_t& n_folds) const {
+        ids.assign(labels.size(), 0);
+        if (in.fold_ids != nullptr) {
+            n_folds = caller_folds(in, ids);
+            return N4M_OK;
+        }
+        if (params.get_int("cv") > size_of(labels)) {
+            set_error(ctx, "cv must be in [2, n_samples]");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        n_folds = to_i32(params.get_int("cv"));
+        const auto cv = static_cast<std::size_t>(n_folds);
+        std::vector<bool> seen(static_cast<std::size_t>(n_classes()), false);
+        std::size_t dealt = 0;
+        for (const std::int32_t cls : labels) {
+            if (seen[static_cast<std::size_t>(cls)]) continue;
+            seen[static_cast<std::size_t>(cls)] = true;
+            std::vector<std::int64_t> room(cv, 0);
+            for (std::int32_t label : labels) {
+                if (label == cls) ++room[dealt++ % cv];
+            }
+            std::size_t fold = 0;
+            for (std::size_t i = 0; i < labels.size(); ++i) {
+                if (labels[i] != cls) continue;
+                while (room[fold] == 0) ++fold;
+                --room[fold];
+                ids[i] = static_cast<std::int32_t>(fold);
+            }
+        }
+        return N4M_OK;
+    }
+
+    // Logistic head on the training scores X * directions (p x k), each column
+    // standardized (population deviation), folded into the class logits. The
+    // logit of the first class is 0.
+    n4m_status_t fit_head(n4m_context_t* ctx, const Params& params, const n4m_matrix_view_t& X,
+                          const std::vector<std::int32_t>& labels,
+                          std::vector<double> directions) {
+        const auto n = static_cast<std::size_t>(X.rows);
+        const auto p = static_cast<std::size_t>(X.cols);
+        const auto c = static_cast<std::size_t>(n_classes());
+        const std::size_t k = directions.size() / p;
+        std::vector<double> latent(n * k), offset(k, 0.0);
+        ModelPtr projection;
+        n4m_status_t st = affine_model(ctx, X.rows, X.cols, size_of(offset), directions.data(),
+                                       offset.data(), projection);
+        n4m_matrix_view_t T{};
+        n4m_matrix_view_init_rowmajor(&T, latent.data(), X.rows, size_of(offset), N4M_DTYPE_F64);
+        if (st == N4M_OK) st = n4m_model_predict(ctx, projection.get(), &X, &T);
+        if (st != N4M_OK) return st;
+        for (std::size_t a = 0; a < k; ++a) {
+            double mean = 0.0, squares = 0.0;
+            for (std::size_t i = 0; i < n; ++i) mean += latent[i * k + a];
+            mean /= static_cast<double>(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                const double d = latent[i * k + a] - mean;
+                squares += d * d;
+            }
+            const double deviation = std::sqrt(squares / static_cast<double>(n));
+            const double scale = deviation > 0.0 ? deviation : 1.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                latent[i * k + a] = (latent[i * k + a] - mean) / scale;
+            }
+            for (std::size_t f = 0; f < p; ++f) directions[f * k + a] /= scale;
+            offset[a] = mean / scale;
+        }
+        core::PlsLogisticResult head;
+        st = core::fit_pls_logistic_head(*ctx, latent, labels, X.rows, to_i32(size_of(offset)),
+                                         n_classes(), to_i32(params.get_int("max_iter")), head,
+                                         params.get_double("C"));
+        if (st != N4M_OK) return st;
+        std::vector<double> coefficients(p * c, 0.0), intercept(c, 0.0);
+        for (std::size_t j = 1; j < c; ++j) {
+            const double* beta = head.coefficients.data() + (j - 1) * k;
+            intercept[j] = head.intercepts[j - 1];
+            for (std::size_t a = 0; a < k; ++a) {
+                intercept[j] -= offset[a] * beta[a];
+                for (std::size_t f = 0; f < p; ++f) {
+                    coefficients[f * c + j] += directions[f * k + a] * beta[a];
+                }
+            }
+        }
+        return affine_model(ctx, X.rows, X.cols, n_classes(), coefficients.data(),
+                            intercept.data(), model_);
+    }
+};
+
+// AOM-PLS-DA, or POP-PLS-DA with selection "per_component": the AOM or POP
+// selection of operators and component count on the balanced class columns.
+class AomPlsDaClassifier final : public BalancedHeadClassifier {
+  public:
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
+
+  protected:
+    n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                             const std::vector<std::int32_t>& labels) override {
+        result_.reset();
+        std::vector<std::int32_t> ids;
+        std::int32_t n_folds = 0;
+        BankPtr bank;
+        PlanPtr plan;
+        n4m_status_t st = operator_bank(ctx, params, bank);
+        if (st == N4M_OK) st = folds(ctx, params, in, labels, ids, n_folds);
+        if (st == N4M_OK) st = validation_plan(ctx, ids, n_folds, plan);
+        if (st != N4M_OK) return st;
+        // Centred PLS of k components needs k < rows in every training fold.
+        std::int64_t limit = in.X->cols;
+        for (const auto& fold : plan->folds) {
+            limit = std::min(limit, size_of(fold.train_indices) - 1);
+        }
+        const std::int64_t fixed = params.get_int("n_components");
+        if (limit < std::max<std::int64_t>(fixed, 1)) {
+            ctx->set_errorf("n_components=%lld needs as many columns and more rows in every "
+                            "training fold; the data allow %lld",
+                            static_cast<long long>(fixed), static_cast<long long>(limit));
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const std::int32_t most =
+            to_i32(fixed > 0 ? fixed : std::min(limit, params.get_int("max_components")));
+        const std::int32_t least = fixed > 0 ? most : 1;
+
+        core::Config cfg;
+        cfg.solver = N4M_SOLVER_SIMPLS;
+        cfg.scale_x = 0;
+        cfg.scale_y = 0;
+        std::vector<double> targets = balanced_targets(labels);
+        n4m_matrix_view_t Y{};
+        n4m_matrix_view_init_rowmajor(&Y, targets.data(), in.X->rows, n_classes(), N4M_DTYPE_F64);
+        auto result = std::make_unique<n4m_method_result_s>();
+        std::vector<std::int64_t> operators;  // one per component
+        std::vector<double> directions;
+        if (params.get_int("selection") == 0) {
+            core::AomGlobalSelectionResult r;
+            st = core::select_aom_global(*ctx, cfg, *bank, *in.X, Y, *plan, most, r, least);
+            if (st != N4M_OK) return st;
+            directions = std::move(r.score_directions);
+            operators.assign(static_cast<std::size_t>(r.selected_n_components),
+                             r.selected_operator_index);
+            result->set_scalar("best_score", r.best_score);
+            result->set_double_matrix("rmse_curves", std::move(r.rmse_curves), r.n_operators, most);
+        } else {
+            core::AomPerComponentSelectionResult r;
+            st = core::select_aom_per_component(*ctx, cfg, *bank, *in.X, Y, *plan, most, r, least);
+            if (st != N4M_OK) return st;
+            directions = std::move(r.score_directions);
+            operators = r.selected_operator_indices;
+            result->set_scalar("best_score", r.best_score);
+            result->set_double_matrix("component_scores", std::move(r.component_scores), most,
+                                      r.n_operators);
+        }
+        set_operators(*result, params);
+        result->set_int64_vector("selected_operator_indices", operators);
+        result->set_scalar("selected_n_components", static_cast<double>(operators.size()));
+        st = fit_head(ctx, params, *in.X, labels, std::move(directions));
+        if (st == N4M_OK) result_ = std::move(result);
+        return st;
+    }
+
+    n4m_status_t load_head(n4m_context_t* ctx, const Params& params,
+                           n4m_state_reader_t* r) override {
+        result_.reset();
+        return BalancedHeadClassifier::load_head(ctx, params, r);
+    }
+
+  private:
+    std::unique_ptr<n4m_method_result_s> result_;
+};
+
 }  // namespace
 
+std::unique_ptr<Adapter> make_cls_aom_pls_da(const MethodSpec&) {
+    return std::make_unique<AomPlsDaClassifier>();
+}
 std::unique_ptr<Adapter> make_cls_pls_da(const MethodSpec&) {
     return std::make_unique<IndicatorClassifier>(false);
 }

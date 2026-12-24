@@ -30,6 +30,9 @@ struct AomGlobalSelectionResult {
     std::vector<double> coefficients;     // selected transformed operator space, n_features x n_targets
     std::vector<double> input_coefficients;  // folded original input space, n_features x n_targets
     std::vector<double> intercept;        // 1 x n_targets, pairs with input_coefficients
+    // Input-space directions Z, n_features x selected_n_components: the training
+    // scores are (X - column means) Z.
+    std::vector<double> score_directions;
 };
 
 struct AomPerComponentSelectionResult {
@@ -46,7 +49,11 @@ struct AomPerComponentSelectionResult {
     std::vector<double> coefficients;                     // original input space, n_features x n_targets
     std::vector<double> input_coefficients;                // same as coefficients, for AOM result parity
     std::vector<double> intercept;                        // 1 x n_targets
+    std::vector<double> score_directions;  // as in AomGlobalSelectionResult
 };
+
+// Both selections choose between min_components and max_components components;
+// equal bounds fix the count and leave only the operators to choose.
 
 [[nodiscard]] n4m_status_t select_aom_global(
     Context& ctx,
@@ -56,7 +63,8 @@ struct AomPerComponentSelectionResult {
     const n4m_matrix_view_t& Y,
     const ValidationPlan& plan,
     std::int32_t max_components,
-    AomGlobalSelectionResult& out);
+    AomGlobalSelectionResult& out,
+    std::int32_t min_components = 1);
 
 [[nodiscard]] n4m_status_t select_aom_per_component(
     Context& ctx,
@@ -66,7 +74,8 @@ struct AomPerComponentSelectionResult {
     const n4m_matrix_view_t& Y,
     const ValidationPlan& plan,
     std::int32_t max_components,
-    AomPerComponentSelectionResult& out);
+    AomPerComponentSelectionResult& out,
+    std::int32_t min_components = 1);
 
 // Public-ABI-side wrappers. These hold the row/col shape of `predictions`
 // alongside the internal selection result and expose typed buffer slices so

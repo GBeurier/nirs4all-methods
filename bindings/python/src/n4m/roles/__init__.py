@@ -27,6 +27,7 @@ from ._base import (
 )
 from ._generated import (
     AOMPLS,
+    AOMPLSDA,
     BEADS,
     BVE,
     CARS,
@@ -301,6 +302,7 @@ from ._pipeline import RolePipeline
 
 __all__ = [
     "AOMPLS",
+    "AOMPLSDA",
     "BEADS",
     "BVE",
     "CARS",

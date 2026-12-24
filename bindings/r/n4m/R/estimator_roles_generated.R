@@ -9,6 +9,7 @@
   "aom_pop.aom_chain_screen_refit" = c("regressor"),
   "aom_pop.aom_chain_sweep" = c("regressor"),
   "aom_pop.aom_pls" = c("regressor"),
+  "aom_pop.aom_pls_da" = c("classifier"),
   "aom_pop.aom_pls_superblock" = c("regressor"),
   "aom_pop.aom_preprocessing" = c("transformer"),
   "aom_pop.aom_ridge_pls_superblock" = c("regressor"),
@@ -280,6 +281,7 @@
   "aom_pop.aom_chain_screen_refit" = "n4m_aom_chain_screen_refit",
   "aom_pop.aom_chain_sweep" = "n4m_aom_chain_sweep",
   "aom_pop.aom_pls" = "n4m_aom_pls",
+  "aom_pop.aom_pls_da" = "n4m_aom_pls_da",
   "aom_pop.aom_pls_superblock" = "n4m_aom_pls_superblock",
   "aom_pop.aom_preprocessing" = "n4m_aom_preprocessing",
   "aom_pop.aom_ridge_pls_superblock" = "n4m_aom_ridge_pls_superblock",
@@ -578,6 +580,12 @@ n4m_aom_chain_sweep <- function(chain_offsets = NULL, op_kinds = NULL, param_off
 #' @export
 n4m_aom_pls <- function(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 3L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
   .n4m_estimator("aom_pop.aom_pls", c("regressor"), list(max_components = max_components, op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, cv = cv, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_aom_pls_da <- function(selection = "global", n_components = 0L, max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, C = 1.0, max_iter = 500L) {
+  .n4m_estimator("aom_pop.aom_pls_da", c("classifier"), list(selection = selection, n_components = n_components, max_components = max_components, op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, cv = cv, C = C, max_iter = max_iter))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -453,6 +453,55 @@ class AOMPLS(NativeRegressor):
         self.scale_y = scale_y
 
 
+class AOMPLSDA(NativeClassifier):
+    """Native ``aom_pop.aom_pls_da`` (classifier).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "aom_pop.aom_pls_da"
+    _param_types: ClassVar[dict[str, str]] = {
+        "selection": "enum",
+        "n_components": "int",
+        "max_components": "int",
+        "op_kinds": "int_array",
+        "param_offsets": "int_array",
+        "op_params": "double_array",
+        "cv": "int",
+        "C": "double",
+        "max_iter": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "selection": (
+            "global",
+            "per_component",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        selection="global",
+        n_components=0,
+        max_components=15,
+        op_kinds=(0, 8, 8, 9, 9, 9, 7, 7, 15),
+        param_offsets=(0, 0, 2, 4, 7, 10, 13, 14, 15, 16),
+        op_params=(11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1),
+        cv=5,
+        C=1,
+        max_iter=500,
+    ) -> None:
+        self.selection = selection
+        self.n_components = n_components
+        self.max_components = max_components
+        self.op_kinds = op_kinds
+        self.param_offsets = param_offsets
+        self.op_params = op_params
+        self.cv = cv
+        self.C = C
+        self.max_iter = max_iter
+
+
 class AOMPLSSuperblock(NativeRegressor):
     """Native ``aom_pop.aom_pls_superblock`` (regressor)."""
 
@@ -9168,6 +9217,7 @@ class TransferMetrics(NativeProcedure):
 
 __all__ = [
     "AOMPLS",
+    "AOMPLSDA",
     "BEADS",
     "BVE",
     "CARS",

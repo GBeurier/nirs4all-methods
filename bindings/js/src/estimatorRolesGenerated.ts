@@ -419,6 +419,67 @@ export class AOMPLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("aom_pop.aom_pls", AOMPLS);
 
+/** Parameters of AOMPLSDA; unset values take the native defaults. */
+export interface AOMPLSDAParams {
+    /** Default "global". */
+    selection?: "global" | "per_component";
+    /** Default 0. */
+    n_components?: number;
+    /** Default 15. */
+    max_components?: number;
+    /** Default [0, 8, 8, 9, 9, 9, 7, 7, 15]. */
+    op_kinds?: number[];
+    /** Default [0, 0, 2, 4, 7, 10, 13, 14, 15, 16]. */
+    param_offsets?: number[];
+    /** Default [11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1]. */
+    op_params?: number[];
+    /** Default 5. */
+    cv?: number;
+    /** Default 1. */
+    C?: number;
+    /** Default 500. */
+    max_iter?: number;
+}
+
+/** Native `aom_pop.aom_pls_da` (classifier). Required fit inputs: labels. */
+export class AOMPLSDA extends NativeEstimator implements ProbabilisticClassifier {
+    readonly methodId = "aom_pop.aom_pls_da";
+    readonly paramTypes = {
+        selection: "enum",
+        n_components: "int",
+        max_components: "int",
+        op_kinds: "int_array",
+        param_offsets: "int_array",
+        op_params: "double_array",
+        cv: "int",
+        C: "double",
+        max_iter: "int",
+    } as const;
+    protected readonly labelTarget = true;
+
+    constructor(params: AOMPLSDAParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    decisionFunction(X: Matrix): Matrix {
+        return this.decisionMatrix(X);
+    }
+
+    predictLabels(X: Matrix): number[] {
+        return this.labelArray(X);
+    }
+
+    classes(): number[] {
+        return this.classArray();
+    }
+
+    predictProba(X: Matrix): Matrix {
+        return this.probaMatrix(X);
+    }
+}
+NativeMethod.register("aom_pop.aom_pls_da", AOMPLSDA);
+
 /** Parameters of AOMPLSSuperblock; unset values take the native defaults. */
 export interface AOMPLSSuperblockParams {
     /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */

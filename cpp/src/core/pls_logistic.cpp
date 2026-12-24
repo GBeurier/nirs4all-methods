@@ -232,12 +232,36 @@ void compute_row_probabilities(const std::vector<double>& beta,
     }
 }
 
+// Row weights and penalty of the head. `shared` is subtracted from every pair
+// of classes of the penalty matrix; 0 keeps it diagonal.
+struct HeadPenalty {
+    std::vector<double> weights;  // empty: every row weighs 1
+    double ridge{kLogisticRidge};
+    double shared{0.0};
+
+    [[nodiscard]] double weight(std::size_t row) const noexcept {
+        return weights.empty() ? 1.0 : weights[row];
+    }
+};
+
+[[nodiscard]] double class_sum(const std::vector<double>& beta,
+                               std::size_t n_terms,
+                               std::size_t n_classes,
+                               std::size_t term) noexcept {
+    double sum = 0.0;
+    for (std::size_t cls = 0; cls + 1U < n_classes; ++cls) {
+        sum += beta[param_idx(cls, n_terms, term)];
+    }
+    return sum;
+}
+
 [[nodiscard]] double objective(const std::vector<double>& beta,
                                const std::vector<double>& design,
                                const std::vector<std::int32_t>& labels,
                                std::size_t n_samples,
                                std::size_t n_terms,
-                               std::size_t n_classes) {
+                               std::size_t n_classes,
+                               const HeadPenalty& penalty) {
     std::vector<double> logits;
     std::vector<double> probabilities;
     double loss = 0.0;
@@ -251,13 +275,19 @@ void compute_row_probabilities(const std::vector<double>& beta,
         for (std::size_t cls = 1; cls < n_classes; ++cls) {
             denom += std::exp(logits[cls] - max_logit);
         }
-        loss += max_logit + std::log(denom) -
-                logits[static_cast<std::size_t>(labels[row])];
+        loss += penalty.weight(row) * (max_logit + std::log(denom) -
+                                       logits[static_cast<std::size_t>(labels[row])]);
     }
     for (std::size_t cls = 1; cls < n_classes; ++cls) {
         for (std::size_t term = 1; term < n_terms; ++term) {
             const double value = beta[param_idx(cls - 1U, n_terms, term)];
-            loss += 0.5 * kLogisticRidge * value * value;
+            loss += 0.5 * penalty.ridge * value * value;
+        }
+    }
+    if (penalty.shared > 0.0) {
+        for (std::size_t term = 1; term < n_terms; ++term) {
+            const double sum = class_sum(beta, n_terms, n_classes, term);
+            loss -= 0.5 * penalty.shared * sum * sum;
         }
     }
     return loss;
@@ -270,6 +300,7 @@ void compute_row_probabilities(const std::vector<double>& beta,
                                                  std::size_t n_components,
                                                  std::size_t n_classes,
                                                  std::int32_t max_iter,
+                                                 const HeadPenalty& penalty,
                                                  ::n4m::core::PlsLogisticResult& out) {
     const std::size_t n_terms = n_components + 1U;
     const std::size_t n_tail_classes = n_classes - 1U;
@@ -299,6 +330,7 @@ void compute_row_probabilities(const std::vector<double>& beta,
     std::vector<double> logits;
     std::vector<double> probabilities;
     const int iterations = std::max(1, static_cast<int>(max_iter));
+    bool converged = false;
     for (int iter = 0; iter < iterations; ++iter) {
         resize_fill(gradient, param_count, 0.0);
         resize_fill(hessian, hessian_size, 0.0);
@@ -310,6 +342,7 @@ void compute_row_probabilities(const std::vector<double>& beta,
                                       n_classes,
                                       logits,
                                       probabilities);
+            const double row_weight = penalty.weight(row);
             for (std::size_t cls_j = 0; cls_j < n_tail_classes; ++cls_j) {
                 const std::size_t actual_j = cls_j + 1U;
                 const double pj = probabilities[actual_j];
@@ -317,12 +350,12 @@ void compute_row_probabilities(const std::vector<double>& beta,
                     labels[row] == static_cast<std::int32_t>(actual_j) ? 1.0 : 0.0;
                 for (std::size_t term = 0; term < n_terms; ++term) {
                     gradient[param_idx(cls_j, n_terms, term)] +=
-                        (pj - yj) * design[idx(row, n_terms, term)];
+                        row_weight * (pj - yj) * design[idx(row, n_terms, term)];
                 }
                 for (std::size_t cls_l = 0; cls_l < n_tail_classes; ++cls_l) {
                     const std::size_t actual_l = cls_l + 1U;
                     const double pl = probabilities[actual_l];
-                    const double weight = pj * ((cls_j == cls_l ? 1.0 : 0.0) - pl);
+                    const double weight = row_weight * pj * ((cls_j == cls_l ? 1.0 : 0.0) - pl);
                     for (std::size_t term_a = 0; term_a < n_terms; ++term_a) {
                         const double za = design[idx(row, n_terms, term_a)];
                         const std::size_t hrow = param_idx(cls_j, n_terms, term_a);
@@ -339,8 +372,19 @@ void compute_row_probabilities(const std::vector<double>& beta,
         for (std::size_t cls = 0; cls < n_tail_classes; ++cls) {
             for (std::size_t term = 1; term < n_terms; ++term) {
                 const std::size_t offset = param_idx(cls, n_terms, term);
-                gradient[offset] += kLogisticRidge * beta[offset];
-                hessian[idx(offset, param_count, offset)] += kLogisticRidge;
+                gradient[offset] += penalty.ridge * beta[offset];
+                hessian[idx(offset, param_count, offset)] += penalty.ridge;
+            }
+        }
+        for (std::size_t term = 1; penalty.shared > 0.0 && term < n_terms; ++term) {
+            const double sum = class_sum(beta, n_terms, n_classes, term);
+            for (std::size_t cls_j = 0; cls_j < n_tail_classes; ++cls_j) {
+                const std::size_t offset = param_idx(cls_j, n_terms, term);
+                gradient[offset] -= penalty.shared * sum;
+                for (std::size_t cls_l = 0; cls_l < n_tail_classes; ++cls_l) {
+                    hessian[idx(offset, param_count, param_idx(cls_l, n_terms, term))] -=
+                        penalty.shared;
+                }
             }
         }
 
@@ -352,14 +396,18 @@ void compute_row_probabilities(const std::vector<double>& beta,
         for (const double value : step) {
             max_step = std::max(max_step, std::fabs(value));
         }
-        if (max_step <= kLogisticTol) break;
+        if (max_step <= kLogisticTol) {
+            converged = true;
+            break;
+        }
 
         const double current = objective(beta,
                                          design,
                                          labels,
                                          n_samples,
                                          n_terms,
-                                         n_classes);
+                                         n_classes,
+                                         penalty);
         const double objective_rounding =
             8.0 * std::numeric_limits<double>::epsilon() * (1.0 + std::fabs(current));
         double alpha = 1.0;
@@ -374,7 +422,8 @@ void compute_row_probabilities(const std::vector<double>& beta,
                                                     labels,
                                                     n_samples,
                                                     n_terms,
-                                                    n_classes);
+                                                    n_classes,
+                                                    penalty);
             // Near the optimum the objective decrease can be smaller than
             // its rounding error even when the undamped Newton step is
             // still resolvable. Do not confuse backtracking with convergence.
@@ -389,6 +438,10 @@ void compute_row_probabilities(const std::vector<double>& beta,
             return N4M_ERR_CONVERGENCE_FAILED;
         }
         beta = candidate;
+    }
+    if (!converged && !penalty.weights.empty()) {
+        ctx.set_errorf("the logistic head did not converge in max_iter=%d Newton steps", iterations);
+        return N4M_ERR_CONVERGENCE_FAILED;
     }
 
     out.intercepts.assign(n_tail_classes, 0.0);
@@ -438,14 +491,26 @@ n4m_status_t fit_pls_logistic_head(Context& ctx,
                                    std::int32_t n_components,
                                    std::int32_t n_classes,
                                    std::int32_t max_iter,
-                                   PlsLogisticResult& out) {
+                                   PlsLogisticResult& out,
+                                   double balanced_c) {
     out = PlsLogisticResult{};
     out.n_samples = n_samples;
     out.n_classes = n_classes;
     out.n_components = n_components;
+    HeadPenalty penalty;
+    if (balanced_c > 0.0) {
+        std::vector<double> counts(static_cast<std::size_t>(n_classes), 0.0);
+        for (const std::int32_t label : labels) counts[static_cast<std::size_t>(label)] += 1.0;
+        for (const std::int32_t label : labels) {
+            penalty.weights.push_back(static_cast<double>(n_samples) /
+                                      (n_classes * counts[static_cast<std::size_t>(label)]));
+        }
+        penalty.ridge = 1.0 / balanced_c;
+        penalty.shared = n_classes > 2 ? penalty.ridge / n_classes : 0.0;
+    }
     return fit_baseline_logistic(ctx, scores, labels, static_cast<std::size_t>(n_samples),
                                  static_cast<std::size_t>(n_components),
-                                 static_cast<std::size_t>(n_classes), max_iter, out);
+                                 static_cast<std::size_t>(n_classes), max_iter, penalty, out);
 }
 
 void pls_logistic_predict(const std::vector<double>& intercepts,
@@ -578,6 +643,7 @@ n4m_status_t fit_predict_pls_logistic(Context& ctx,
                                        k,
                                        c,
                                        cfg.max_iter,
+                                       HeadPenalty{},
                                        out);
         if (status != N4M_OK) {
             out = PlsLogisticResult{};

@@ -1135,6 +1135,80 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
     }
 }
 
+// AOM-PLS-DA against properties of the balanced head that need no reference:
+// at the optimum the weighted probabilities of every class sum to n / K, and
+// the penalty treats the classes alike, so their numbering changes nothing.
+void test_aom_pls_da(n4m_context_t* ctx, Inputs& in) {
+    const auto n = static_cast<size_t>(kTrain);
+    std::vector<int64_t> labels;
+    for (int64_t label : in.labels) labels.push_back(label == 20 && labels.size() % 3 ? 30 : label);
+    const auto fit = [&](const std::vector<int64_t>& y, int64_t selection, int64_t fixed,
+                         const int64_t* folds, AomFit& out) {
+        int32_t index = -1;
+        CHECK(n4m_method_find("aom_pop.aom_pls_da", &index) == N4M_OK);
+        n4m_params_t* params = nullptr;
+        CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+        CHECK(n4m_params_set_enum(params, "selection", selection ? "per_component" : "global") ==
+              N4M_OK);
+        CHECK(n4m_params_set_int(params, "n_components", fixed) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "max_components", 4) == N4M_OK);
+        CHECK(n4m_estimator_create(ctx, "aom_pop.aom_pls_da", params, &out.est) == N4M_OK);
+        n4m_params_destroy(params);
+        n4m_fit_inputs_v1_t inputs{};
+        inputs.struct_size = sizeof(inputs);
+        inputs.X = &in.X;
+        inputs.labels = y.data();
+        inputs.n_labels = kTrain;
+        inputs.fold_ids = folds;
+        inputs.n_fold_ids = folds ? kTrain : 0;
+        const n4m_status_t st = n4m_estimator_fit(ctx, out.est, &inputs);
+        if (st == N4M_OK) CHECK(n4m_estimator_fit_result(out.est, &out.result) == N4M_OK);
+        return st;
+    };
+    const auto proba = [&](const AomFit& f) {
+        std::vector<double> values(n * 3);
+        auto P = view(values.data(), kTrain, 3);
+        CHECK(n4m_estimator_predict_proba(ctx, f.est, &in.X, &P) == N4M_OK);
+        return values;
+    };
+    for (int64_t selection : {0, 1}) {
+        for (int64_t fixed : {0, 3}) {
+            current_ = "aom pls da " + std::to_string(selection) + " " + std::to_string(fixed);
+            AomFit f, renumbered;
+            CHECK(fit(labels, selection, fixed, nullptr, f) == N4M_OK);
+            const auto k = f.scalar("selected_n_components");
+            CHECK(fixed ? k == 3.0 : k >= 1.0 && k <= 4.0);
+            CHECK(f.strings("operator_names").size() == 9);
+            const auto p = proba(f);
+            const int64_t names[3] = {10, 20, 30};
+            for (size_t c = 0; c < 3; ++c) {
+                double sum = 0.0;
+                for (size_t i = 0; i < n; ++i) {
+                    const auto size = std::count(labels.begin(), labels.end(), labels[i]);
+                    sum += static_cast<double>(n) / (3.0 * static_cast<double>(size)) * p[i * 3 + c];
+                }
+                CHECK(std::fabs(sum - static_cast<double>(n) / 3.0) < 1e-8);
+            }
+            // 10, 20, 30 become 7, 5, 6: the first class is now the last one.
+            std::vector<int64_t> other;
+            for (int64_t v : labels) other.push_back(v == names[0] ? 7 : v == names[1] ? 5 : 6);
+            CHECK(fit(other, selection, fixed, nullptr, renumbered) == N4M_OK);
+            const auto q = proba(renumbered);
+            for (size_t i = 0; i < n; ++i) {
+                for (size_t c = 0; c < 3; ++c) {
+                    CHECK(std::fabs(p[i * 3 + c] - q[i * 3 + (c + 2) % 3]) < 1e-9);
+                }
+            }
+        }
+    }
+    current_ = "aom pls da refusals";
+    AomFit one, large, empty;
+    CHECK(fit(std::vector<int64_t>(n, 4), 0, 0, nullptr, one) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(fit(labels, 0, kCols + 1, nullptr, large) == N4M_ERR_INVALID_ARGUMENT);
+    const std::vector<int64_t> same_fold(n, 0);
+    CHECK(fit(labels, 0, 0, same_fold.data(), empty) == N4M_ERR_INVALID_ARGUMENT);
+}
+
 // Every context-taking entry point refuses a NULL context before reaching a
 // method (some adapters and kernels dereference it), for every method.
 void test_null_context_refused(n4m_context_t* ctx, Inputs& in) {
@@ -3084,6 +3158,7 @@ int main() {
     run([&] { test_in_sample_equivalence(ctx, in); });
     run([&] { test_aom_in_sample(ctx, in); });
     run([&] { test_aom_fit_diagnostics(ctx, in); });
+    run([&] { test_aom_pls_da(ctx, in); });
     run([&] { test_null_context_refused(ctx, in); });
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });

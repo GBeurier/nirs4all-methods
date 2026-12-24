@@ -142,6 +142,7 @@ CLASS_NAMES = {
     "aom_pop.ridge_global": "AOMRidgeGlobal",
     "aom_pop.aom_pls": "AOMPLS",
     "aom_pop.pop_pls": "POPPLS",
+    "aom_pop.aom_pls_da": "AOMPLSDA",
     "aom_pop.robust_hpo": "AOMRobustHPO",
     "aom_pop.ridge_blender": "AOMRidgeBlender",
     "aom_pop.operator_pls_stack": "AOMOperatorPLSStack",
