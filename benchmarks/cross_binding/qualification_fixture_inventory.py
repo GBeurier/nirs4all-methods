@@ -15,6 +15,12 @@ RETIRED_PARAMS = {
     "aom_pop.pop_pls": ("center_x", "center_y", "scale_x", "scale_y"),
     "aom_pop.operator_pls_stack": ("center_x", "center_y", "scale_x", "scale_y"),
 }
+# These recipes leave the setting out. They used the default of release 1.10,
+# and the reference of the same recipe computes that form.
+FORMER_DEFAULTS = {
+    "n4m.roles.LWPLS": {"lambda_in_similarity": 0.0},
+    "n4m.roles.SparsePLSDA": {"classifier": "indicator"},
+}
 
 
 def read_record(root: Path, entry: dict) -> dict:
@@ -27,6 +33,8 @@ def read_record(root: Path, entry: dict) -> dict:
     for node in record.get("pipeline", ()):
         for name in RETIRED_PARAMS.get(node.get("method"), ()):
             node["params"].pop(name, None)
+        if former := FORMER_DEFAULTS.get(node.get("operator")):
+            node["params"] = {**former, **node["params"]}
     return record
 
 
