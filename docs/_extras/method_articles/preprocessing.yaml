@@ -943,6 +943,9 @@ preprocessing.scaling.log_transform:
     Fit any offset inside training folds. An offset changes the meaning of the resulting intensities.
     A log transform has the sign and units of physical absorbance only under the corresponding measurement
     convention.
+    When the calibration data hold a value that is zero or negative, the automatic offset gives the smallest one
+    the value `min_value`: with the default and the natural logarithm it becomes -18.4, far from the others.
+    Set `min_value` to the smallest intensity that has a meaning in your data, or give an `offset` of your own.
   principle: >-
     Let $m=\min_{\rm calibration}(X+a)$ for the supplied offset $a$. If `auto_offset` is enabled and
     $m\leq 0$, increase $a$ by `min_value` minus $m$. Use the fitted offset for new values and replace
