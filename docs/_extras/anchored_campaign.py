@@ -865,7 +865,7 @@ def matrix_columns(catalog):
              "backends": [("cli", "CLI"), *SDK_NAMES.items()],
              "columns": [
                  column("primary", "CLI", "CLI · portable C++ versus the primary reference (verdict)"),
-                 *(sdk_column("primary", key, f"n4a · {name} SDK versus the primary reference in the same SDK (verdict)")
+                 *(sdk_column("primary", key, f"n4a · n4m in the {name} SDK versus the primary reference in the same language (verdict)")
                    for key, name in SDK_NAMES.items()),
              ]},
             {"key": "n4a", "label": "In-n4a runs vs direct C++",
@@ -876,7 +876,7 @@ def matrix_columns(catalog):
             {"key": "secondary", "label": "Secondary references",
              "columns": [
                  column("secondary", "CLI", "CLI · secondary references versus portable C++ (no verdict)"),
-                 {**column("secondary", "n4a", "n4a · secondary references in their own SDK (no verdict)", "sdk"),
+                 {**column("secondary", "n4a", "n4a · secondary references in their own language (no verdict)", "sdk"),
                   "backends": sdks},
              ]},
         ]
@@ -921,6 +921,28 @@ PRIMARY_BASIS = {
     "composed-primitives": "Reviewed composition of published primitives",
     "analytic-witness": "Analytic witness of an original n4m method",
 }
+
+
+def reference_place(rows):
+    """Say where the references of the language runs were called. Older campaigns have no record."""
+    places = Counter()
+    seen = set()
+    for row in rows:
+        for run in (row["left"], row["right"]):
+            key = row["fixture_sha256"], run["id"], run.get("reference_id")
+            if row["mode"] != "sdk" or run["role"] != "reference" or key in seen:
+                continue
+            seen.add(key)
+            places[run.get("executed_in")] += 1
+    direct, pipeline = places["direct"], places["sdk"]
+    if direct and pipeline:
+        return (f"In the language runs, the published packages were called directly in {direct} "
+                f"run{'s' if direct != 1 else ''} and inside a nirs4all pipeline in {pipeline}.")
+    if direct:
+        return "In the language runs, the published packages were called directly, as in your own script."
+    if pipeline:
+        return "In the language runs, the published packages ran inside a nirs4all pipeline, as n4m did."
+    return None
 
 
 def _self_run(run):
@@ -1507,6 +1529,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             "original_reason": original_reason,
             "scores": modes,
             "references": reference_summary(identifier, canonical, versions, rows, cases),
+            "reference_place": reference_place(rows),
             "pending": {mode: PENDING_LABEL.format(reason=reason) for mode, reason in pending.items()},
             "matrix": _matrix_cells(rows, cases),
             "details": "method-results.html?" + urlencode({"method": identifier}),
@@ -1729,13 +1752,15 @@ def campaign_summary(card, prefix="../"):
         )
     if reference:
         meaning = (
-            "Portable n4m C++ and the in-n4a SDK run are validated against the primary reference, which alone gives "
+            "Portable n4m C++ and n4m inside an SDK pipeline are validated against the primary reference, which alone gives "
             "the verdict. Bindings and build variants are validated against portable C++. Secondary references are "
             "measured against portable C++ and against each other and never change the verdict. "
             "Δ is the arithmetic mean difference between portable n4m C++ and the primary reference, separately for "
             "CLI and n4a. The time ratio divides the reference time by the n4m time; above 1×, n4m took less time. "
             "Timings are shown only once they are validated."
         )
+        if place := card.get("reference_place"):
+            meaning += f" {place}"
     else:
         meaning = escape(card.get("original_reason") or "No published reference comparison is recorded.")
     secondaries = (card.get("references") or {}).get("secondaries", ())

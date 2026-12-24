@@ -345,6 +345,7 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: v
 .n4c-verdict .n4c-badge { padding: 3px 9px 3px 3px; font-size: 10px; }
 .n4c-verdict .n4c-badge > span[aria-hidden] { width: 14px; height: 14px; font-size: 10px; }
 .n4c-reason { display: block; max-width: 40ch; margin-top: 4px; color: var(--c-warn); font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.n4c-place { min-width: 100px; color: var(--c-text); font-size: 12px; }
 .n4c-anchor-note { color: var(--c-primary-deep); font-size: 12px; font-style: italic; }
 .n4c-executed { color: var(--c-faint); font: 650 11px var(--c-sans); text-transform: uppercase; letter-spacing: .05em; }
 .method-result-chart { margin: 6px 0 4px; }

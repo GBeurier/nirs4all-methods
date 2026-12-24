@@ -36,7 +36,8 @@
   <div id="method-result-content" hidden>
     <section class="n4c-summary" aria-label="Campaign summary">
       <div><div class="n4c-modes is-wide" id="method-result-scores"></div>
-      <p class="n4c-mode-note" id="method-result-subset" hidden>The in-language comparisons are a subset: some requests cannot be expressed through a language’s SDK, and the stress cases where packages fail mostly run in the native library only.</p></div>
+      <p class="n4c-mode-note" id="method-result-subset" hidden>The in-language comparisons are a subset: some requests cannot be expressed through a language’s SDK, and the stress cases where packages fail mostly run in the native library only.</p>
+      <p class="n4c-mode-note" id="method-result-place" hidden></p></div>
       <dl class="n4c-facts" id="method-result-facts"></dl>
     </section>
     <details class="n4c-definition" id="reference-pairs" hidden>
@@ -82,6 +83,7 @@
         <caption class="n4c-sr">Implementations compared with n4m, through the native library and in the reference’s language, for each test dataset</caption>
         <thead><tr>
           <th scope="col">Implementation</th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-place-head">Where it ran</span></th>
           <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-delta-head">Δ vs n4m</span></th>
           <th scope="col">Error / budget</th>
           <th scope="col">Status</th>
@@ -91,6 +93,7 @@
       </details>
     </section>
     <span hidden id="tip-delta-head">Measured difference between this implementation and n4m, with its metric. References are compared with the standard C++ build and with n4m running in the reference’s own language. Language bindings and optional builds are compared with the standard C++ build.</span>
+    <span hidden id="tip-place-head">Called directly: the function received the data itself, as in your own script. In a nirs4all pipeline: the function ran as one step of a nirs4all analysis. Not recorded: an older campaign did not keep this information.</span>
     <span hidden id="tip-cuda-build">Compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.</span>
     <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
     <details id="method-result-host-not-applicable" class="n4c-definition" hidden><summary>Host and build applicability</summary><ul></ul></details>

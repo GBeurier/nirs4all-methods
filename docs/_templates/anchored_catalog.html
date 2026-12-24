@@ -127,7 +127,7 @@
         {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if sdk_campaign or not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}{% endif %}
       </{{ mode_tag }}>
       {% if score_link and sdk_campaign %}<span hidden id="tip-{{ key }}-{{ uid }}">
-        {{ 'Native library: n4m’s compiled core compared directly with the output of each published package' if key == 'cli' else label ~ ': n4m running in the package’s own language, in the same environment' }}.
+        {{ 'Native library: n4m’s compiled core compared directly with the output of each published package' if key == 'cli' else label ~ ': n4m running in the package’s own language, in the same environment' }}.{% if key == 'sdk' and method.reference_place %} {{ method.reference_place }}{% endif %}
         {% if largest and largest.flags is defined %}{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}. {% if largest.agreement_display %}n4m differs from the agreeing references by at most {{ largest.agreement_display }}.{% endif %}
         {% for flag in largest.flags %}{{ flag.name | e }} is a {{ flag.label }}: it deviates by {{ flag.display }}{% if flag.after_preset %}, and by {{ flag.after_preset }} once the n4m preset reproduces it{% endif %}; this is the package’s deviation, not an n4m error. {% endfor %}{% endif %}Open it for every run.
       </span>{% elif score_link %}<span hidden id="tip-{{ key }}-{{ uid }}">

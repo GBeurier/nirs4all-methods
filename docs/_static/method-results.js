@@ -28,7 +28,9 @@
     const method = query.get("method");
     // Native library: n4m's compiled core compared directly with the package's output.
     // In-language: n4m runs in the package's own language, in the same environment as the reference.
+    // The reference itself is called directly or inside the pipeline: `executed_in` of each run tells which.
     const MODES = { cli: "Native library", sdk: "In the reference's language" };
+    const PLACES = { direct: "Called directly", sdk: "In a nirs4all pipeline" };
     let chart;
     let fixture;
     // Display names for fixtures (fixture-labels.js). Identifiers, digests and filter values stay as recorded.
@@ -538,6 +540,13 @@
         const name = known ? [known.library, known.callable || known.description].filter(Boolean).join(" · ") : run.implementation;
         return { name: name || run.implementation, icon: lang, order: 0 };
     }
+    /* The native library runs always call the function. Language runs of older campaigns did not record the place. */
+    function placeOf(run) {
+        return PLACES[run.executed_in] || (run.mode === "cli" ? PLACES.direct : "Not recorded");
+    }
+    function placeCell(run, span = 1) {
+        return `<td class="n4c-place"${span > 1 ? ` rowspan="${span}"` : ""}>${escape(placeOf(run))}</td>`;
+    }
     function provenance(run, extra = []) {
         return [...new Set([
             `${run.language} · ${run.implementation}`,
@@ -580,7 +589,7 @@
     }
     function renderRuns(selected, others, covered) {
         const table = runSection.querySelector(".n4c-compare");
-        const columns = 4;
+        const columns = 5;
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
         for (const item of [...selected, ...others]) {
@@ -610,7 +619,8 @@
                 const id = `${mode}-anchor-${fixtureIndex}-${anchor.id}`;
                 const label = { label: implementationLabel(anchor, "anchor", {}), type: "anchor", mode, implementation: { ...anchor, hardware } };
                 html += `<tr class="n4c-row is-anchor" id="${escape(id)}">${implementationCell(label, 1, ["the baseline for this mode and fixture"])}`
-                    + `<td class="n4c-anchor-note" colspan="${columns - 2}">Baseline for this mode and fixture</td>`
+                    + placeCell(anchor)
+                    + `<td class="n4c-anchor-note" colspan="${columns - 3}">Baseline for this mode and fixture</td>`
                     + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
             }
             const groups = new Map();
@@ -638,14 +648,15 @@
                     const id = `${mode}-${first.unpaired ? "run" : "row"}-${first.index}`;
                     if (first.unpaired) {
                         html += `<tr class="n4c-row is-${first.type}" id="${id}">${implementationCell(first, 1)}`
-                            + `<td class="n4c-anchor-note" colspan="${columns - 2}">No comparison recorded for this run</td>`
+                            + placeCell(first.implementation)
+                            + `<td class="n4c-anchor-note" colspan="${columns - 3}">No comparison recorded for this run</td>`
                             + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
                         continue;
                     }
                     metrics.forEach((row, position) => {
                         const outside = covered && !covered.has(row.id) ? " is-off-baseline" : "";
                         html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}${outside}" id="${row.id}">`;
-                        if (!position) html += implementationCell(row, metrics.length);
+                        if (!position) html += implementationCell(row, metrics.length) + placeCell(row.implementation, metrics.length);
                         const check = row.validation;
                         const scaled = row.status === "pass" && check?.qualifier === "conditioning-limited"
                             && Number.isFinite(check.max_abs_diff) && Number.isFinite(check.tol_cond);
@@ -766,6 +777,9 @@
                 + "</div>";
         }).join("");
         root.querySelector("#method-result-subset").hidden = !(card.reference_display && card.largest?.sdk);
+        const place = root.querySelector("#method-result-place");
+        place.textContent = card.reference_place || "";
+        place.hidden = !card.reference_place;
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
         const implementations = new Set(rows.map(row => `${row.type}:${row.implementation.implementation}:${row.implementation.build || ""}:${routeOf(row.implementation) || ""}`)).size;
         const counts = {};
