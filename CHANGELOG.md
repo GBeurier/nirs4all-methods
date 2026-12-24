@@ -25,6 +25,15 @@ chooses the same penalty on the same folds, but trains this last step on the
 rows that fitted the ridge, so its probabilities differ. The page of the method
 lists the differences and what they change on 13 data sets.
 
+Every language: a model with EMSC (`preprocessing.scatter.emsc`), EPO
+(`preprocessing.orthogonalization.epo`), COW (`preprocessing.alignment.cow_align`) or
+icoshift (`preprocessing.alignment.icoshift_align`) saved by release 1.6.1 or earlier is
+refused: fit it again. Release 1.10 corrected these four calculations but still loaded the
+old models, and they gave wrong predictions without a message: the corrected spectra moved by up to
+0.4 for spectra near 1. An icoshift model with `max_shift=0` still loads. When any model
+of an earlier release is refused, the message now says to fit it again. Models saved by
+1.10 load as before.
+
 The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.

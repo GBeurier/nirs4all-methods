@@ -19,10 +19,12 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <vector>
 
+#include "core/common/context.hpp"
 #include "core/estimator/spec.hpp"
 
 namespace n4m::estimator {
@@ -185,6 +187,29 @@ std::string resolve_former_id(const Reader& r, const std::string& method_id) {
     }
     return method_id;
 }
+
+// Methods whose calculation was corrected without a change of their state, and
+// the first writer ABI minor that has the corrected one. An older state would
+// load and give other values than those the model was used with.
+struct Correction {
+    const char* method_id;
+    std::uint32_t minor;
+};
+constexpr Correction kCorrections[] = {{"preprocessing.alignment.cow_align", 29},
+                                       {"preprocessing.alignment.icoshift_align", 29},
+                                       {"preprocessing.orthogonalization.epo", 29},
+                                       {"preprocessing.scatter.emsc", 29}};
+
+bool corrected_since(const Params& params, std::uint32_t writer_minor) {
+    const std::string method_id = params.spec().method_id;
+    // Without a shift, icoshift returned the spectra unchanged and still does.
+    if (method_id == "preprocessing.alignment.icoshift_align" && params.get_int("max_shift") == 0) {
+        return false;
+    }
+    return std::any_of(std::begin(kCorrections), std::end(kCorrections), [&](const Correction& c) {
+        return method_id == c.method_id && writer_minor < c.minor;
+    });
+}
 }  // namespace
 
 n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
@@ -236,6 +261,10 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     return N4M_OK;
 }
 
+// Everything after the header, written under the ABI minor `writer_minor`.
+static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t writer_minor,
+                                std::unique_ptr<n4m_estimator_s>& out);
+
 n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::size_t size,
                           std::uint64_t max_bytes, std::unique_ptr<n4m_estimator_s>& out) {
     if (size > max_bytes) {
@@ -259,6 +288,17 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
         set_error(ctx, "unsupported N4ME format or writer ABI major version");
         return N4M_ERR_VERSION_INCOMPATIBLE;
     }
+    const n4m_status_t st = decode_body(ctx, r, minor, out);
+    if (st != N4M_OK && minor < N4M_ABI_VERSION_MINOR) {
+        const std::string reason = ctx->last_error();
+        ctx->set_errorf("%s. The model was saved by an earlier release of Methods: fit it again",
+                        reason.c_str());
+    }
+    return st;
+}
+
+static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t writer_minor,
+                                std::unique_ptr<n4m_estimator_s>& out) {
     std::string method_id;
     if (!r.str(method_id, kMaxName)) return corrupt(ctx, "truncated N4ME method id");
     // A released method id later reused by a different method: states whose
@@ -342,6 +382,10 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
             set_error_named(ctx, "N4ME payload omits parameter", spec.params[i].name);
             return N4M_ERR_CORRUPT_BUFFER;
         }
+    }
+    if (corrected_since(params, writer_minor)) {
+        set_error_named(ctx, "release 1.10 corrected the calculation of", spec.method_id);
+        return N4M_ERR_VERSION_INCOMPATIBLE;
     }
     std::uint64_t caps = 0, n_features = 0, n_outputs = 0;
     std::uint32_t n_blocks = 0;

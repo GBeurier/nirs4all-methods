@@ -90,6 +90,13 @@ The earlier results of these methods were wrong in the cases below.
   were in another unit, or when you asked for more components than the spectra
   hold. The changelog names them.
 
+## Models saved before version 1.10
+
+Version 1.10 corrected [EMSC](../methods/pp_emsc.md), [EPO](../methods/pp_epo.md),
+[COW](../methods/pp_cow_align.md) and [icoshift](../methods/pp_icoshift_align.md). A
+model with one of them, saved by version 1.6.1 or earlier, loaded in 1.10 but
+predicted other values. Version 1.11 refuses it and asks you to fit it again.
+
 ## Packages
 
 | Language | Package | Version |

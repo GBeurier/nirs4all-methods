@@ -13,6 +13,12 @@ choices keep their order and values.
 The manifest adds the classifiers `aom_pop.aom_pls_da` and
 `aom_pop.aom_ridge_classifier`. They have no function of their own: use the generic `n4m_estimator_*` functions.
 
+`n4m_estimator_import_from_buffer` refuses, with `N4M_ERR_VERSION_INCOMPATIBLE`,
+the N4ME states of EMSC, EPO, COW and icoshift that a writer before ABI 2.29
+(release 1.6.1 or earlier) saved: release 1.10 corrected their calculation and the
+state cannot show it. When a state of an older writer is refused, the message says
+that the model must be fitted again. The wire format is unchanged.
+
 Two symbols are new: `n4m_config_set_sparsity_lambda` and
 `n4m_config_get_sparsity_lambda`. The sparse PLS and sparse PLS-DA fits already
 read this threshold, but only `n4m_estimators_sparse_simpls_fit` could set it.
@@ -399,7 +405,8 @@ argument list.
   Both are new
   `elided` manifest parameters: N4ME omits them at their default, so EPO states
   written by Methods 1.6 import unchanged (as regression projections) and keep
-  their bytes on re-export. A groups state appends its source and P to the
+  their bytes on re-export (ABI 2.32 refuses them, because Methods 1.6 did not
+  apply the projection to new rows). A groups state appends its source and P to the
   state block.
 
 ## 2026-12-05 — ABI 2.28.0 unchanged: selector role of the fixed-window iPLS scan (unreleased)
