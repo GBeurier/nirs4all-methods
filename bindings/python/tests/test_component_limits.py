@@ -130,3 +130,47 @@ def test_lw_pls_stops_at_the_rank_and_keeps_a_small_true_component(mean):
     x, y = mean + u @ loadings.T, u @ [1.0, 2.0]
     got = roles.LWPLS(n_components=8, n_neighbors=12).fit(x, y).predict(x)
     np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
+
+
+SOLVERS = ("nipals", "simpls", "orthogonal_scores", "kernel_algorithm", "wide_kernel")
+SOLVERS += ("svd", "power", "randomized_svd")
+ENGINE = {
+    s: lambda s=s: roles.PLSRegression(
+        n_components=8, solver=s, scale_x=False, scale_y=False
+    )
+    for s in SOLVERS
+}
+ENGINE["pcr"] = lambda: roles.PCR(n_components=8, scale_x=False)
+
+
+@pytest.mark.parametrize("name", ENGINE)
+@pytest.mark.parametrize("mean", [50.0, 5000.0])
+def test_pls_and_pcr_stop_at_the_rank_of_spectra_far_from_zero(name, mean):
+    u, loadings, rng = factors(2)
+    x = mean + u @ loadings.T
+    y = u @ [1.0, 2.0] + 0.05 * rng.normal(size=40)
+    new = x + 0.02 * rng.normal(size=x.shape)
+    weights = np.linalg.pinv(x - x.mean(axis=0), rcond=1e-6) @ (y - y.mean())
+    got = ENGINE[name]().fit(x, y).predict(new)
+    expected = (new - x.mean(axis=0)) @ weights + y.mean()
+    np.testing.assert_allclose(np.ravel(got), expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("name", ENGINE)
+def test_pls_and_pcr_keep_a_small_true_component(name):
+    u, loadings, _ = factors(2, small=1e-7)
+    x, y = 50 + u @ loadings.T, u @ [1.0, 2.0]
+    got = ENGINE[name]().fit(x, y).predict(x)
+    np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
+
+
+def test_pls_does_not_scale_a_column_that_is_constant_up_to_rounding():
+    rng = np.random.default_rng(8)
+    x = rng.normal(size=(30, 6))
+    y = x[:, 0] - x[:, 1]
+    x[:, 5] = 1000.0
+    x[3, 5] = np.nextafter(1000.0, 2000.0)
+    model = roles.PLSRegression(n_components=3, scale_x=True).fit(x, y)
+    moved = x.copy()
+    moved[:, 5] += 0.01
+    assert np.abs(model.predict(moved) - model.predict(x)).max() < 1.0

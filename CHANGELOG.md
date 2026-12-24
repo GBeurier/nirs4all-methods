@@ -76,6 +76,15 @@ sizes: the predictions of `lw_pls` were wrong by up to 90 % on spectra near 1e-6
 loses digits on small columns: its predictions change by at most 1e-9 of the range of the
 target on ordinary spectra. The two others keep their bytes there.
 
+Every language: `models.pls.pls_regression` with every solver, `models.pls.pcr` and the
+methods that use their engine stop at the rank of spectra far from zero. The limit
+left out the rounding error of the centring: with spectra of rank 2 and a mean of 50 to
+5000, more components than the rank gave predictions up to 1e12 times the range of the target.
+A column that is constant up to rounding is not scaled any more. Coefficients and
+predictions of ordinary fits keep their bytes. The published component resolution now
+contains this error, 2 eps times the size before centring (times sqrt(n) for `pcr`), and is
+larger, so the bytes of a saved model change.
+
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows, and it centres the spectra and the scores at their L1 median,
 the point with the least sum of distances to the rows. The paper (Serneels et

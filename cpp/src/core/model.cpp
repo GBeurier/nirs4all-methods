@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+#include "core/common/centring.hpp"
 #include "core/common/column_stats.hpp"
 #include "core/model.hpp"
 #include "core/dynamic_pls.hpp"
@@ -89,6 +90,20 @@ public:
         return std::ldexp(value, -ex_ - ey_);
     }
 
+    // Rounding error of the unit-scaled working matrices after `steps` operations.
+    double x_error(const std::vector<double>& x, const ::n4m::core::Model& model,
+                   std::size_t steps) const {
+        std::vector<double> mean = model.x_mean;
+        scale_by_power_of_two(mean, -ex_);
+        return ::n4m::core::rounding_error(x, mean, model.x_scale, steps);
+    }
+    double y_error(const std::vector<double>& y, const ::n4m::core::Model& model,
+                   std::size_t steps) const {
+        std::vector<double> mean = model.y_mean;
+        scale_by_power_of_two(mean, -ey_);
+        return ::n4m::core::rounding_error(y, mean, model.y_scale, steps);
+    }
+
     // Also publishes the X-Y cross-covariance `resolution` of the unit-scaled
     // working matrices in the caller's units (X times Y) and the
     // per-component `unresolved` flags (1.0 or 0.0).
@@ -136,16 +151,19 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
 // Absolute numerical resolution of the cross-covariance X_k'Y_k of the
 // deflated working matrices, from the unit-scaled X_0, Y_0 (before any
 // deflation): its n-term inner products and up to `a` rank-one deflations
-// perturb it by at most about (n + a) eps ||X_0||_F ||Y_0||_F. A component
-// whose cross-covariance does not exceed this bound has no resolved direction
-// and is published as a null component (null_component_flags); above it the
-// solvers use no absolute threshold.
-[[nodiscard]] double cross_covariance_resolution(const std::vector<double>& x,
+// perturb it by at most about (n + a) eps ||X_0||_F ||Y_0||_F, and the
+// rounding that centring uncovers by about 2 eps times the uncentred norms. A
+// component whose cross-covariance does not exceed this bound has no resolved
+// direction and is published as a null component (null_component_flags); above
+// it the solvers use no absolute threshold.
+[[nodiscard]] double cross_covariance_resolution(const UnitScaling& units,
+                                                 const ::n4m::core::Model& model,
+                                                 const std::vector<double>& x,
                                                  const std::vector<double>& y,
                                                  std::size_t n,
-                                                 std::size_t a) noexcept {
-    return static_cast<double>(n + a) * std::numeric_limits<double>::epsilon() *
-           std::sqrt(squared_norm(x)) * std::sqrt(squared_norm(y));
+                                                 std::size_t a) {
+    return units.x_error(x, model, n + a) * std::sqrt(squared_norm(y)) +
+           units.y_error(y, model, 0) * std::sqrt(squared_norm(x));
 }
 
 // Squared norms of the q columns of the row-major (p x q) matrix `m`.
@@ -390,7 +408,7 @@ void center_scale_in_place(const std::vector<double>& original,
         const double denom = static_cast<double>(rows - 1U);
         for (std::size_t j = 0; j < cols; ++j) {
             const double stddev = std::sqrt(sumsq[j] / denom);
-            scale[j] = ::n4m::core::detail::guarded_scale(stddev);
+            scale[j] = ::n4m::core::detail::guarded_scale(stddev, mean[j], rows);
         }
         for (std::size_t i = 0; i < rows; ++i) {
             double* row = standardized.data() + i * cols;
@@ -2389,7 +2407,7 @@ n4m_status_t fit_pls_regression_nipals(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
     std::vector<double> covariance_ss;
 
     resize_fill(model->weights_w, p * a, 0.0);
@@ -3308,7 +3326,7 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
     std::vector<double> covariance_ss;
 
     resize_fill(model->weights_w, p * a, 0.0);
@@ -3803,7 +3821,7 @@ n4m_status_t fit_pls_regression_kernel(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
     std::vector<double> covariance_ss;
 
     resize_fill(model->weights_w, p * a, 0.0);
@@ -4136,7 +4154,7 @@ n4m_status_t fit_pls_regression_svd(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
 
     resize_fill(model->weights_w, p * a, 0.0);
     resize_fill(model->loadings_p, p * a, 0.0);
@@ -4313,7 +4331,7 @@ n4m_status_t fit_pls_regression_power(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
 
     resize_fill(model->weights_w, p * a, 0.0);
     resize_fill(model->loadings_p, p * a, 0.0);
@@ -4490,7 +4508,7 @@ n4m_status_t fit_pls_regression_randomized_svd(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
 
     resize_fill(model->weights_w, p * a, 0.0);
     resize_fill(model->loadings_p, p * a, 0.0);
@@ -4754,14 +4772,17 @@ n4m_status_t fit_pcr_svd(
     // stable sort, canonical sign), as documented in n4m.h.
     //
     // The SVD resolves each singular value to an absolute accuracy of about
-    // (n + p) eps sigma_max. A direction above that bound is kept, however
-    // small relative to sigma_max. At or below it the direction is not
-    // resolved (it may not exist, e.g. beyond the rank of X): the component
-    // and every later one (the singular values are sorted) are published as
-    // null components, with zero W, P, Q, R, T and U columns, no contribution
-    // to the coefficients, and flagged unresolved below.
+    // (n + p) eps sigma_max. The rounding of the column means, up to about
+    // sqrt(n) eps |mean|, adds a constant direction of its own. A direction
+    // above their sum is kept, however small relative to sigma_max. At or
+    // below it the direction is not resolved (it may not exist, e.g. beyond
+    // the rank of X): the component and every later one (the singular values
+    // are sorted) are published as null components, with zero W, P, Q, R, T
+    // and U columns, no contribution to the coefficients, and flagged
+    // unresolved below.
     const double sigma_resolution =
-        static_cast<double>(n + p) * std::numeric_limits<double>::epsilon() * svd_s[0];
+        static_cast<double>(n + p) * std::numeric_limits<double>::epsilon() * svd_s[0] +
+        std::sqrt(static_cast<double>(n)) * unit_scaling.x_error(xs, *model, 0);
     std::vector<double> direction(p, 0.0);
     std::vector<double> directions;
     std::vector<double> eigenvalues;
@@ -4940,7 +4961,7 @@ n4m_status_t fit_pls_regression_simpls(
     center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
-    const double resolution = cross_covariance_resolution(xk, yk, n, a);
+    const double resolution = cross_covariance_resolution(unit_scaling, *model, xk, yk, n, a);
     // Tracks the deflated covariance, which rescale_resolved_covariance rescales.
     double covariance_resolution = resolution;
 
