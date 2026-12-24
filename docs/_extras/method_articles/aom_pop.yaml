@@ -67,7 +67,11 @@ aom_pop.aom_chain_ridge_pls:
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     chain_params: Ordered settings for the preprocessing operations in the chain or bank.
     cv: Number of validation folds used to compare calibration candidates.
-    pls_components: Candidate numbers of PLS components to evaluate.
+    pls_components: >-
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
+      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
+      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
+      the default was 2 components.
 
 aom_pop.aom_chain_scores:
   purpose: >-
@@ -190,8 +194,8 @@ aom_pop.aom_pls:
   principle: >-
     Fit PLS for each operator in the bank and score each allowable component prefix. Refit the operator
     and prefix with the lowest mean fold RMSE on the full calibration set. The default bank contains
-    nine operators, with up to three components and three folds. Within PLS, both predictors and
-    responses remain unscaled during the search and final fit.
+    nine operators. PLS centres the predictors and the responses and never scales them, during the
+    search and in the final fit.
   mathematics: >-
     For candidate transform $A_b$ and component count $a$, let $\hat y_{ir,-f}(b,a)$ be the prediction
     for row $i$ and response $r$ from the model fitted without fold $f$. Choose the pair minimizing
@@ -200,15 +204,21 @@ aom_pop.aom_pls:
   quantitative: true
   parameters:
     center_x: Subtract the column mean of X before fitting.
-    scale_x: Compatibility flag. PLS scaling is disabled in both cross-validation and refit.
     center_y: Subtract the column mean of y before fitting.
-    scale_y: Compatibility flag. PLS scaling is disabled in both cross-validation and refit.
-    cv: Number of folds shared by all operator and component candidates.
-    max_components: Largest PLS prefix evaluated for each candidate operator.
+    cv: Number of folds shared by all operator and component candidates. The default, five, is the setting of the AOM paper.
+    max_components: >-
+      Largest PLS component count evaluated for each operator. The default, 15, is the setting of the AOM
+      paper. The bound is reduced to the rows of the smallest training fold minus one, and to the number of
+      wavelengths.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     op_params: Ordered settings for the preprocessing operations in the bank.
+  reference_notes: |-
+    **Defaults.** At most 15 components, five folds, centred and never scaled spectra, and the pair with the
+    lowest fold error: these are the settings of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). Up to
+    release 1.10 the defaults were three components and three folds; `max_components=3, cv=3` gives the old
+    results. The operators are not those of the paper: its compact list is the default of `aom_pls_da`.
 
 aom_pop.aom_pls_da:
   purpose: >-
@@ -278,9 +288,8 @@ aom_pop.aom_pls_da:
       with three or more.
     max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
   reference_notes: |-
-    **Defaults that differ from `aom_pls`.** `aom_pls` uses three contiguous folds, at most three components
-    and another operator list (windows 5 and 7, and a Norris-Williams derivative). Its scaling options do not
-    exist here: the spectra are never scaled.
+    **Defaults that differ from `aom_pls`.** `aom_pls` uses contiguous folds and another operator list
+    (windows 5 and 7, and a Norris-Williams derivative).
 
     **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
 
@@ -355,7 +364,11 @@ aom_pop.aom_pls_superblock:
     center_x: Subtract calibration predictor means before fitting.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
-    pls_components: Candidate numbers of PLS components to evaluate.
+    pls_components: >-
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
+      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
+      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
+      the default was 2 components.
 
 aom_pop.aom_preprocessing:
   purpose: Produce a single spectral view from a fixed bank of linear preprocessing operators.
@@ -549,7 +562,11 @@ aom_pop.aom_ridge_pls_superblock:
     ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
-    pls_components: Candidate numbers of PLS components to evaluate.
+    pls_components: >-
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
+      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
+      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
+      the default was 2 components.
 
 aom_pop.aom_staged_chain_campaign:
   purpose: >-
@@ -750,15 +767,21 @@ aom_pop.pop_pls:
   quantitative: true
   parameters:
     center_x: Compatibility flag. X is always column-centred.
-    scale_x: Compatibility flag. X is never scaled.
     center_y: Compatibility flag. Y is always column-centred.
-    scale_y: Compatibility flag. Y is never scaled.
-    cv: Number of folds used to compare extensions and prefixes.
-    max_components: Maximum length of the greedy component path.
+    cv: Number of folds used to compare extensions and prefixes. The default, five, is the setting of the AOM paper.
+    max_components: >-
+      Maximum length of the greedy component path. The default, 15, is the setting of the AOM paper. The bound
+      is reduced to the rows of the smallest training fold minus one, and to the number of wavelengths. The
+      path ends earlier when the spectra hold no further component.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     op_params: Ordered settings for the preprocessing operations in the bank.
+  reference_notes: |-
+    **Defaults.** At most 15 components, five folds, centred and never scaled spectra: these are the settings
+    of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). Up to release 1.10 the defaults were three
+    components and three folds; `max_components=3, cv=3` gives the old results. The operators are not those of
+    the paper: its compact list is the default of `aom_pls_da`.
 
 aom_pop.ridge_active_superblock:
   purpose: Select useful and nonredundant spectral views before fitting a combined ridge calibration.

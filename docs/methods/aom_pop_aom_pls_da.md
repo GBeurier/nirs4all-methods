@@ -8,7 +8,7 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **Python (verified public re-export):** `from n4m.roles import AOMPLSDA`
 
-**Signature:** [`AOMPLSDA(*, selection = 'global', n_components = 0, max_components = 15, op_kinds = (0, 8, 8, 9, 9, 9, 7, 7, 15), param_offsets = (0, 0, 2, 4, 7, 10, 13, 14, 15, 16), op_params = (11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1), cv = 5, C = 1, max_iter = 500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L456)
+**Signature:** [`AOMPLSDA(*, selection = 'global', n_components = 0, max_components = 15, op_kinds = (0, 8, 8, 9, 9, 9, 7, 7, 15), param_offsets = (0, 0, 2, 4, 7, 10, 13, 14, 15, 16), op_params = (11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1), cv = 5, C = 1, max_iter = 500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L450)
 
 **R (source-verified):** [`n4m_aom_pls_da(selection = "global", n_components = 0L, max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, C = 1.0, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
