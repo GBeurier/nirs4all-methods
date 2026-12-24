@@ -149,7 +149,10 @@ mean). `standard_scale`, `ridge`, the standardized forms of MB-PLS, the AOM ridg
 blender, `ridge_pls`, `weighted_pls`, `robust_pls`, the AOM sweeps and the autoscale and
 Pareto steps of the native pipelines divided by rounding there, so a small change of
 that wavelength in new rows could change a prediction by 1e8 times the target. The AOM
-sweeps did it for some exactly constant wavelengths too. Other columns keep their bytes.
+sweeps did it for some exactly constant wavelengths too. The sweeps work on sums of
+squares, which lose more digits, so their limit is wider: a wavelength counts as constant
+when its standard deviation is at most sqrt(rows x 2.2e-16) times its root mean square,
+1.5e-7 of its mean for 100 rows. Other columns keep their bytes.
 
 Breaking, every language: `aom_pop.ridge_blender` gives the same model when a constant
 is added to the target. Its weights came from a search that started far from the
