@@ -108,8 +108,8 @@ n4m_status_t n4m_pp_kubelka_munk_apply(
         const __m128d vone = _mm_set1_pd(1.0);
         for (; i + 1 < total; i += 2) {
             __m128d R = _mm_loadu_pd(X + i);
-            R = _mm_max_pd(R, vlo);
-            R = _mm_min_pd(R, vhi);
+            R = _mm_max_pd(vlo, R);  // the second operand is kept when it is NaN
+            R = _mm_min_pd(vhi, R);
             __m128d y = _mm_div_pd(vhalf, R);
             y = _mm_sub_pd(y, vone);
             y = _mm_add_pd(y, _mm_mul_pd(vhalf, R));

@@ -53,7 +53,8 @@ constexpr double kEps = 1e-12;
 [[nodiscard]] n4m_status_t copy_matrix(Context& ctx,
                                         const n4m_matrix_view_t& V,
                                         const char* name,
-                                        std::vector<double>& out) {
+                                        std::vector<double>& out,
+                                        bool missing = false) {
     if (validate_nonnull_view(V) != N4M_OK || V.dtype != N4M_DTYPE_F64) {
         ctx.set_errorf("%s must be a finite F64 row-major matrix", name);
         return N4M_ERR_INVALID_ARGUMENT;
@@ -74,8 +75,10 @@ constexpr double kEps = 1e-12;
     for (std::size_t r = 0; r < rows; ++r) {
         for (std::size_t c = 0; c < cols; ++c) {
             const double v = data[r * rs + c * cs];
-            // We intentionally allow NaN here for missing-aware NIPALS;
-            // callers that need strict finiteness should re-check.
+            if (!missing && !std::isfinite(v)) {
+                ctx.set_errorf("%s contains NaN or Inf", name);
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             out[r * cols + c] = v;
         }
     }
@@ -4063,9 +4066,9 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     }
     out = WeightedPlsResult{};
     std::vector<double> X_all, Y_all;
-    n4m_status_t status = copy_matrix(ctx, X, "X", X_all);
+    n4m_status_t status = copy_matrix(ctx, X, "X", X_all, true);
     if (status != N4M_OK) return status;
-    status = copy_matrix(ctx, Y, "Y", Y_all);
+    status = copy_matrix(ctx, Y, "Y", Y_all, true);
     if (status != N4M_OK) return status;
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);

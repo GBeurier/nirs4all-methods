@@ -301,6 +301,12 @@ def test_signal_floors():
     )
 
 
+def test_kubelka_munk_keeps_a_missing_value_in_every_column():
+    x = np.full((5, 5), 0.5)
+    np.fill_diagonal(x, np.nan)
+    np.testing.assert_array_equal(roles.KubelkaMunk().fit_transform(x), np.where(np.isnan(x), np.nan, 0.25))
+
+
 @pytest.mark.parametrize("percent", [False, True])
 def test_signal_conversions_and_their_inverses(percent):
     scale = 100 if percent else 1

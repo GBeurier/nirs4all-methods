@@ -68,7 +68,8 @@ lost components on spectra or targets near 1e-5. On spectra with values near 1e4
 noise, `so_pls` took components from rounding errors. `so_pls` now drops a score below
 5e-8 of its block, and `rosa` one that orthogonalization reduces to less than 1e-7. Spectra of
 usual size with a noise of 1e-4 or more keep their bytes; with less noise and many components,
-the last ones can differ.
+the last ones can differ. A column 1e7 times larger than the rest of its block hides the rest:
+standardize such a block.
 
 Every language: `models.local.lw_pls`, `models.specialized.n_pls` and
 `aom_pop.operator_pls_stack` give the same model in every unit. Their limits had fixed
@@ -77,6 +78,15 @@ sizes: the predictions of `lw_pls` were wrong by up to 90 % on spectra near 1e-6
 `operator_pls_stack` also added 1 to each sum of squares and took it off again, which
 loses digits on small columns: its predictions change by at most 1e-9 of the range of the
 target on ordinary spectra. The two others keep their bytes there.
+
+A `lw_pls` model saved by release 1.10 with `lambda_in_similarity` at 0.1 or below can predict
+some rows differently, as its corrected limit applies to it too: 2 of 12 new rows moved by up to
+8 % of the range in one test, to the values of a 50-digit calculation.
+
+Every language: `bagging_pls`, `boosting_pls`, `fused_sparse_pls`, `mir_pls`,
+`random_subspace_pls` and `robust_pls` refuse a missing value in the target. They gave the same
+prediction for every row, or a wrong model. `pls_qda` refuses a new row with a missing value; it
+gave the first class. `kubelka_munk` keeps a missing value; it gave 5e9 in some columns.
 
 Every language: `models.pls.pls_regression` and `models.pls.pcr` do not scale a column that
 is constant up to rounding any more. Other fits and saved models keep their bytes.

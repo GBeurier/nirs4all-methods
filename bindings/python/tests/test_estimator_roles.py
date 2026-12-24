@@ -1797,3 +1797,26 @@ def test_continuum_jico_singular_exhausted_scores_keep_ols_solution():
         np.testing.assert_array_equal(fit["direction_counts"], [directions.shape[1]])
         if preset == "none":
             assert directions.shape == (3, 1)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["BaggingPLS", "BoostingPLS", "CPPLS", "FusedSparsePLS", "MIRPLS", "RandomSubspacePLS", "RobustPLS"],
+)
+@pytest.mark.parametrize("missing", ["X", "y"])
+def test_a_missing_value_is_refused(name, missing):
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(40, 12))
+    y = x[:, 0] + 0.1 * rng.normal(size=40)
+    (x if missing == "X" else y)[3] = np.nan
+    with pytest.raises(Exception, match="contains NaN or Inf"):
+        getattr(roles, name)().fit(x, y)
+
+
+def test_pls_qda_refuses_a_new_row_with_a_missing_value():
+    rng = np.random.default_rng(0)
+    x, labels = rng.normal(size=(60, 8)), np.repeat([0, 1, 2], 20)
+    model = roles.PLSQDA(n_components=2).fit(x + labels[:, None], labels)
+    x[3, 0] = np.nan
+    with pytest.raises(Exception, match="contains NaN or Inf"):
+        model.predict(x)
