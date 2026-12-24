@@ -6,7 +6,13 @@ package name `n4m`. It builds against the same ABI-2 `libn4m` engine
 as the other bindings. The separately released `pls4all` R package is
 the slim PLS compatibility subset.
 
-Install from the package directory, then load the current namespace:
+Install the released package from R-universe:
+
+```r
+install.packages("n4m", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))
+```
+
+From a copy of the repository, install the package directory instead:
 
 ```r
 install.packages("bindings/r/n4m", repos = NULL, type = "source")

@@ -4,15 +4,15 @@ _Group_: **Ensemble** · _Registry tolerance_: `n/a`
 
 ## Description
 
-`NativeMomentStackRegressor` builds a small linear meta-model over out-of-fold
+`MomentStack` builds a small linear meta-model over out-of-fold
 predictions from native moment-compatible base models:
 
-- Ridge (`NativeRidgeRegressor`)
-- PLS via `NativeMomentSweepRegressor(heads=("pls", ...))`
-- PCR (`NativePCRRegressor`)
-- Continuum regression (`NativeContinuumRegressionRegressor`)
-- ECR (`NativeECRRegressor`)
-- CPPLS (`NativeCPPLSRegressor`)
+- Ridge (`Ridge`)
+- PLS via `MomentSweepRegressor(heads=("pls", ...))`
+- PCR (`PCR`)
+- Continuum regression (`ContinuumRegression`)
+- ECR (`ECR`)
+- CPPLS (`CPPLS`)
 
 The base models are fit only on training folds when producing OOF predictions.
 The final reusable estimator refits the same base models on all training rows,
@@ -43,10 +43,9 @@ dataset-name routing.
 ## Usage
 
 ```python
-import n4m
-from n4m.sklearn import NativeMomentStackRegressor
+from n4m.ensemble import MomentStack, moment_stack
 
-model = n4m.moment_stack(
+model = moment_stack(
     X_train,
     y_train,
     base_models=("ridge", "pcr", "pls"),
@@ -56,7 +55,7 @@ model = n4m.moment_stack(
     scale_x=False,
 )
 
-same_model_type = NativeMomentStackRegressor(
+same_model_type = MomentStack(
     base_models=("ridge", "pcr", "pls"),
     cv=5,
     inner_cv=3,

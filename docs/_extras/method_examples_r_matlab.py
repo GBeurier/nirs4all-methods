@@ -112,6 +112,9 @@ _INPUTS = {
 }
 
 _HINTS = {
+    "splitters.binned_strat_group_kfold": "The default five folds need at least five groups.",
+    "splitters.spxy_g_fold": "The default five folds need at least five groups.",
+    "utilities.transfer_metrics": "The default ten neighbours need more than 20 spectra in X and in X_target.",
     "aom_pop.aom_chain_fixed_fit": "This example removes a linear trend before fitting.",
     "preprocessing.scatter.weighted_snv": "Supply a positive weight for each channel.",
     "models.multiblock.on_pls": "Specify a unique component count for each block.",

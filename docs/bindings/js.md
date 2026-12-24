@@ -1,7 +1,11 @@
 # JavaScript / WebAssembly binding
 
-The package [`@nirs4all/methods`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/js),
+The package [`@nirs4all/methods`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/js)
 uses the ABI-2 `libn4m` engine compiled to WebAssembly for browsers and Node.js.
+
+```bash
+npm install @nirs4all/methods
+```
 
 ```js
 import * as n4m from "@nirs4all/methods";

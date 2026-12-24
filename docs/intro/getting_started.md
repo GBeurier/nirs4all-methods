@@ -11,10 +11,11 @@ your language, install the package, then follow the worked example.
 | R | `install.packages("n4m", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))` |
 | MATLAB or GNU Octave | compile the functions with the [MATLAB and Octave guide](../bindings/matlab.md) |
 | JavaScript (browser) | `npm install @nirs4all/methods`, then follow the [JavaScript guide](../bindings/js.md) |
-| Rust | add the `n4m` crate, then follow the [Rust guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m) |
+| Rust | `cargo add n4m@0.8`, then follow the [Rust guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m) |
 
 Every language calls the same validated C++ core, so the methods and their
-results are the same whichever you choose.
+results are the same whichever you choose. These lines install version 1.11
+(crate `n4m` 0.8 in Rust). [What is new](whats_new.md) lists its changes.
 
 ## A first calibration on spectra (Python)
 

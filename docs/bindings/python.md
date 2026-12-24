@@ -6,6 +6,15 @@ role subpackages that mirror the `n4m.<role>` namespace. See
 the [Python package README](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/README.md) for installation and loader rules, and the
 [ABI 2.0 migration guide](../MIGRATION_ABI2.md) for the old→new mapping.
 
+## Install
+
+```bash
+python -m pip install nirs4all-methods
+```
+
+The package contains the compiled library. Add `pls4all` for the small PLS-only
+package, and `scikit-learn` to use the methods in scikit-learn pipelines.
+
 ## Hello-version
 
 ```python

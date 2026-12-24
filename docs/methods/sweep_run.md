@@ -81,9 +81,9 @@ Scalars:
 ## Python
 
 ```python
-import n4m
+from n4m.model_selection.sweep import sweep_run
 
-res = n4m.sweep_run(
+res = sweep_run(
     X,
     y,
     cv=5,
@@ -97,7 +97,7 @@ res = n4m.sweep_run(
 With explicit folds:
 
 ```python
-res = n4m.sweep_run(
+res = sweep_run(
     X,
     y,
     fold_ids=fold_ids,
@@ -109,7 +109,7 @@ res = n4m.sweep_run(
 For broad ranking passes, skip selected-model output buffers:
 
 ```python
-scores = n4m.sweep_run(
+scores = sweep_run(
     X,
     y,
     cv=5,
@@ -145,7 +145,9 @@ For broad exact moment screens, use the measured CPU/CUDA crossover helper
 before launching the process that imports `n4m`:
 
 ```python
-plan = n4m.moment_screen_backend_recommendation(
+from n4m.model_selection.sweep import moment_screen_backend_recommendation
+
+plan = moment_screen_backend_recommendation(
     X.shape[0],
     X.shape[1],
     head="pls",
@@ -176,12 +178,12 @@ active for that PLS shape. The default PLS device-loop threshold is
 `p >= 1024`; pass `cuda_pls_min_device_features=256` or another positive value
 only when you are explicitly benchmarking medium-width GPU PLS screens.
 
-Sklearn-style native estimator:
+The scikit-learn style estimator:
 
 ```python
-from n4m.sklearn import NativeMomentSweepRegressor
+from n4m.ensemble import MomentSweepRegressor
 
-model = NativeMomentSweepRegressor(
+model = MomentSweepRegressor(
     cv=5,
     ridge_lambdas=[0.01, 0.1, 1.0, 10.0],
     pls_components=[2, 4, 6],
@@ -224,7 +226,7 @@ then the per-component `gemv/dot/ger/axpy` deflations stay on device before
 Multi-fold exact-CV PLS1 screens reuse one CUDA workspace across fold-local
 moment designs, avoiding repeated device allocation while preserving the same
 per-fold scores. Passing `cuda_pls_parallel_folds=True` to `sweep_run` or
-`NativeMomentSweepRegressor` enables bounded stream-parallel batches for those
+`MomentSweepRegressor` enables bounded stream-parallel batches for those
 independent exact PLS1 moment jobs on the selected single GPU; the historical
 `N4M_CUDA_PLS_PARALLEL_FOLDS=1` environment variable remains a profiling
 override. `N4M_CUDA_PLS_MANY_BATCHED=1` enables an experimental tiled CUDA
@@ -232,7 +234,7 @@ scheduler for the default many-job exact PLS1 moment path; it uses
 strided-batched cuBLAS for the dominant component products plus a small native
 CUDA sign-normalization kernel, preserves scores, and remains opt-in until
 broader timings justify making it automatic. Passing `cuda_pls_many_batched=True` to
-`sweep_run` or `NativeMomentSweepRegressor` enables the same route without an
+`sweep_run` or `MomentSweepRegressor` enables the same route without an
 environment variable and takes precedence over `cuda_pls_parallel_folds=True`
 when both knobs are set. `N4M_CUDA_PLS_MANY_LEGACY=1` forces the legacy
 non-batched route even if the explicit Python flag or environment opt-in is set,
@@ -264,24 +266,3 @@ RMSE. If that max-component fit fails on a fold, the implementation falls back
 to separate per-component materialized fits for that fold. The C++ tests compare
 single-component and multi-component score tables against explicit fold-by-fold
 `n4m_model_fit` and `n4m_model_predict`.
-
-The timing smoke is:
-
-```bash
-python3 benchmarks/cross_binding/bench_moment_sweep_timing.py
-```
-
-The run writes its measured timings to `build/benchmarks/moment_sweep_timing.csv`
-by default. Use `--output` to retain CPU and CUDA runs separately. The
-[qualification methodology](../benchmarks/methodology.md) explains how
-release timings identify the hardware and comparisons.
-
-The CSVs include `n_pls_moment_cv_fits`,
-`n_pls_moment_cuda_parallel_fold_batches`,
-`n_pls_moment_cuda_parallel_fold_jobs`, `n_pls_materialized_cv_fits`,
-`n_pls_moment_final_fits`, and `n_pls_materialized_final_fits` so timing rows
-can be tied to the exact PLS fit work paid by the route. On CUDA builds,
-rerun with `--cuda-pls-parallel-folds` to compare bounded stream-parallel
-exact PLS1 moment scheduling against the default reusable workspace path. Use
-`--cuda-pls-min-device-features 256` or another positive threshold to test
-whether medium-width PLS moment screens should enter the CUDA device route.

@@ -156,11 +156,14 @@ _DATA = {
     "utilities.ragged_summary": (
         "values",
         "",
-        "Pack measurements into values and give sample offsets from zero to the row count.",
+        "Pack the measurements of all samples into one column. The offsets go from zero to its row count.",
     ),
 }
 
 _HINTS = {
+    "splitters.binned_strat_group_kfold": "The default five folds need at least five groups.",
+    "splitters.spxy_g_fold": "The default five folds need at least five groups.",
+    "utilities.transfer_metrics": "The default ten neighbours need more than 20 spectra in X and in X_target.",
     "diagnostics.cluster_jaccard_matrix": "Give the cluster counts of the two partitions.",
     "diagnostics.factor_association_exact": "Use a small sample so all distinct permutations can be enumerated.",
     "models.multiblock.o2pls": "Use a multivariate response block y_train with at least three columns.",

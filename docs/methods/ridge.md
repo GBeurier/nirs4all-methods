@@ -18,9 +18,9 @@ ridge-augmented SIMPLS.
 ## Python Usage
 
 ```python
-import n4m
+from n4m.estimators.regression.regularized import ridge
 
-res = n4m.ridge(X, y, alpha=0.1)
+res = ridge(X, y, alpha=0.1)
 y_hat = res["predictions"]
 coef = res["coefficients"]
 intercept = res["intercept"]
@@ -32,9 +32,9 @@ Returned keys include `coefficients`, `intercept`, `x_mean`, `x_scale`,
 Reusable sklearn-style wrapper:
 
 ```python
-from n4m.sklearn import NativeRidgeRegressor
+from n4m.estimators.regression.regularized import Ridge
 
-model = NativeRidgeRegressor(alpha=0.1).fit(X, y)
+model = Ridge(alpha=0.1).fit(X, y)
 y_hat = model.predict(X_test)
 ```
 
