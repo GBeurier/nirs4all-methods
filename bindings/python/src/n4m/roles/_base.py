@@ -484,7 +484,8 @@ class NativeMethod(BaseEstimator):
 
     # -- construction -------------------------------------------------------
 
-    def _native_params(self, ctx: _Context) -> ctypes.c_void_p:
+    def _native_params(self, ctx: _Context, given=None) -> ctypes.c_void_p:
+        """Native parameter values: all of them, or only the names in ``given``."""
         _validate_snv_role(self)
         index = ctypes.c_int32()
         check(
@@ -499,7 +500,7 @@ class NativeMethod(BaseEstimator):
         try:
             for name, kind in self._param_types.items():
                 value = getattr(self, name)
-                if value is None:
+                if value is None or (given is not None and name not in given):
                     continue
                 key = name.encode()
                 if kind == "int":

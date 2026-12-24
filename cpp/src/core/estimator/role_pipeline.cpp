@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <type_traits>
 
 #include "core/common/context.hpp"
@@ -318,6 +319,34 @@ std::int32_t first_param_mismatch(const Params& recipe, const Params& state) {
     return -1;
 }
 
+// `recipe` with the state's value of every parameter it leaves unset whose
+// default changed after release 1.10: a recipe of that release was fitted with
+// the former default, and the state holds it.
+Params with_former_defaults(Params recipe, const Params& state) {
+    static const std::vector<const char*> kBank = {"max_components", "cv", "op_kinds", "op_params",
+                                                   "param_offsets"};
+    static const std::map<std::string, std::vector<const char*>> kChanged = {
+        {"aom_pop.aom_chain_ridge_pls", {"pls_components"}},
+        {"aom_pop.aom_pls", kBank},
+        {"aom_pop.aom_pls_superblock", {"pls_components"}},
+        {"aom_pop.aom_ridge_pls_superblock", {"pls_components"}},
+        {"aom_pop.pop_pls", kBank},
+        {"models.ensembles.random_subspace_pls", {"features_per_subspace"}},
+        {"models.local.lw_pls", {"lambda_in_similarity"}},
+        {"models.regularized.robust_pls", {"huber_k", "max_irls_iter"}},
+        {"models.sparse.sparse_pls_da", {"classifier"}},
+        {"selection.bipls", {"n_components"}},
+        {"selection.rep", {"vip_threshold"}},
+        {"selection.swpa_pls", {"n_components"}}};
+    const auto changed = kChanged.find(recipe.spec().method_id);
+    if (changed == kChanged.end()) return recipe;
+    for (const char* name : changed->second) {
+        const std::int32_t i = param_index(recipe.spec(), name);
+        if (!recipe.raw(i).set) recipe.raw(i) = state.raw(i);
+    }
+    return recipe;
+}
+
 // The capability a stateful step's role needs from its fitted state.
 std::uint64_t needed_capability(std::uint32_t role) noexcept {
     switch (role) {
@@ -616,8 +645,8 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
 n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::int32_t n_states,
                              const void* const* buffers, const std::size_t* sizes) {
     reset(p);
-    std::vector<const n4m_role_pipeline_s::Step*> stateful;
-    for (const auto& step : p.steps) {
+    std::vector<n4m_role_pipeline_s::Step*> stateful;
+    for (auto& step : p.steps) {
         if (step.state_index >= 0) stateful.push_back(&step);
     }
     if (stateful.empty()) {
@@ -634,6 +663,7 @@ n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::in
         return N4M_ERR_NULL_POINTER;
     }
     std::vector<std::unique_ptr<n4m_estimator_s>> states;
+    std::vector<Params> recipes;
     std::int64_t n_features = 0;
     for (std::size_t i = 0; i < stateful.size(); ++i) {
         const auto& step = *stateful[i];
@@ -653,12 +683,13 @@ n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::in
                             method_at(est->method_index)->method_id);
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        const std::int32_t mismatch = first_param_mismatch(step.params, est->params);
+        recipes.push_back(with_former_defaults(step.params, est->params));
+        const std::int32_t mismatch = first_param_mismatch(recipes.back(), est->params);
         if (mismatch >= 0) {
             ctx->set_errorf("%s: parameter '%s' is %s in the state but %s in the recipe",
                             where.c_str(), spec.params[mismatch].name,
                             format_param(est->params, mismatch).c_str(),
-                            format_param(step.params, mismatch).c_str());
+                            format_param(recipes.back(), mismatch).c_str());
             return N4M_ERR_INVALID_ARGUMENT;
         }
         if ((est->adapter->capabilities() & needed_capability(step.role)) == 0) {
@@ -686,6 +717,7 @@ n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::in
                         static_cast<long long>(n_features));
         return N4M_ERR_SHAPE_MISMATCH;
     }
+    for (std::size_t i = 0; i < stateful.size(); ++i) stateful[i]->params = std::move(recipes[i]);
     p.states = std::move(states);
     p.n_features = n_features;
     p.fitted = true;

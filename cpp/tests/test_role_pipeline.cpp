@@ -1009,6 +1009,52 @@ void test_spectral_encoder_role(Data& d) {
     n4m_params_destroy(enc);
 }
 
+// A recipe of release 1.10 leaves the former defaults unset; its state holds them.
+void test_former_defaults(Data& d) {
+    current_ = "former defaults";
+    const char* id = "models.regularized.robust_pls";
+    auto X = view(d.x, kRows, kCols);
+    auto Y = view(d.y, kRows, 1);
+    n4m_params_t* former = params_for(id);
+    CHECK(n4m_params_set_double(former, "huber_k", 1.345) == N4M_OK);
+    CHECK(n4m_params_set_int(former, "max_irls_iter", 5) == N4M_OK);
+    n4m_role_pipeline_t* fitted = make({id}, {former});
+    auto in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, fitted, &in) == N4M_OK);
+    const auto expected = predict(fitted, X);
+    const std::vector<std::vector<unsigned char>> states = {export_state(fitted, 0)};
+
+    n4m_role_pipeline_t* p = make({id});
+    CHECK(import(p, states) == N4M_OK);
+    CHECK(predict(p, X) == expected);
+    CHECK(export_state(p, 0) == states[0]);
+    // The recipe now holds these values: a new fit gives the same model.
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    CHECK(predict(p, X) == expected);
+    n4m_role_pipeline_destroy(p);
+
+    // A written value still contradicts the state, also the present default.
+    n4m_params_t* written = params_for(id);
+    CHECK(n4m_params_set_int(written, "max_irls_iter", 30) == N4M_OK);
+    p = make({id}, {written});
+    expect_error(import(p, states), N4M_ERR_INVALID_ARGUMENT,
+                 "parameter 'max_irls_iter' is 5 in the state but 30 in the recipe");
+    n4m_role_pipeline_destroy(p);
+    n4m_role_pipeline_destroy(fitted);
+
+    // So does an unset parameter whose default never changed.
+    CHECK(n4m_params_set_bool(former, "scale_x", 1) == N4M_OK);
+    fitted = make({id}, {former});
+    CHECK(n4m_role_pipeline_fit(ctx_, fitted, &in) == N4M_OK);
+    p = make({id});
+    expect_error(import(p, {export_state(fitted, 0)}), N4M_ERR_INVALID_ARGUMENT,
+                 "parameter 'scale_x' is true in the state but false in the recipe");
+    n4m_role_pipeline_destroy(p);
+    n4m_role_pipeline_destroy(fitted);
+    n4m_params_destroy(former);
+    n4m_params_destroy(written);
+}
+
 int main() {
     if (n4m_context_create(&ctx_) != N4M_OK) return 1;
     int failures = 0;
@@ -1035,6 +1081,7 @@ int main() {
     run([&] { test_external_parameter(d); });
     run([&] { test_conditional_inputs(d); });
     run([&] { test_spectral_encoder_role(d); });
+    run([&] { test_former_defaults(d); });
     n4m_context_destroy(ctx_);
     std::printf("n4m_role_pipeline_tests: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

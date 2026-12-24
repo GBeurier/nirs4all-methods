@@ -25,6 +25,7 @@ from .._matrix import as_f64_2d, numpy_to_view
 from .._types import Status
 from ._base import (
     _check_exact_float,
+    NativeEstimator,
     _Context,
     _encode_labels,
     _fit_inputs,
@@ -211,7 +212,25 @@ class RolePipeline(BaseEstimator):
             label_names,
             None,
         )
+        pipeline._write_former_defaults(payloads)
         return pipeline
+
+    def _write_former_defaults(self, payloads) -> None:
+        """Write in ``steps`` what states up to release 1.10 hold for unset parameters."""
+        for i, info in enumerate(self.steps_info_):
+            payload = payloads[info["state_index"]]
+            # Bytes 12 to 16 hold the ABI minor version of the writer (1.11: 32).
+            if info["state_index"] < 0 or int.from_bytes(payload[12:16], "little") >= 32:
+                continue
+            method_id, given = _parse_step(self.steps[i])
+            default = method_class(method_id)(**given).get_params()
+            former = {
+                name: list(value) if isinstance(value, tuple) else value
+                for name, value in NativeEstimator.from_n4me(payload).get_params().items()
+                if name not in given and default[name] is not None and value != default[name]
+            }
+            if former:
+                self.steps[i] = {"class": f"n4m:{method_id}", "params": {**given, **former}}
 
     @staticmethod
     def _checked_label_table(handle, class_names) -> np.ndarray:
@@ -238,7 +257,7 @@ class RolePipeline(BaseEstimator):
             params = []
             try:
                 for method_id, values in parsed:
-                    params.append(method_class(method_id)(**values)._native_params(ctx))
+                    params.append(method_class(method_id)(**values)._native_params(ctx, values))
                 ids = (ctypes.c_char_p * len(parsed))(*(m.encode() for m, _ in parsed))
                 ctx.check(
                     lib.n4m_role_pipeline_create(
@@ -652,3 +671,4 @@ class RolePipeline(BaseEstimator):
                 state.get("_label_names_"),
             )
             self._handle_, restored._handle_ = restored._handle_, None
+            self.steps = restored.steps

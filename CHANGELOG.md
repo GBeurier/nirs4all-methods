@@ -159,6 +159,11 @@ is added to the target. Its weights came from a search that started far from the
 solution when the target has a large mean, so target + 100 moved the predictions by 5 %
 of the range. All its weights change; the cross-validated error of the blend is lower.
 
+Every language: a role pipeline saved up to release 1.10 loads with the default that its
+state holds, when the recipe leaves unset a parameter whose default changed since. A value
+that the recipe writes must still equal the one of the state. In Python, `steps` then names
+the values in use.
+
 Every language: the predictions of `models.multiblock.mir_pls` do not depend on the unit of
 the spectra or of a target. The inverse added a fixed 1e-6; it now adds 1e-6 of each
 diagonal term. Spectra around 1 change little, but a target multiplied by 1000 gave

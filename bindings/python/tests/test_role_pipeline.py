@@ -212,6 +212,38 @@ def test_training_rows_export_needs_opt_in_and_states_round_trip():
     np.testing.assert_array_equal(clone.predict(X), pipeline.predict(X))
 
 
+# RobustPLS fitted by the published 1.10.0 with its own defaults, on 12 rows of 4 columns.
+ROBUST_1_10 = base64.b64decode(
+    "TjRNRQEAAAACAAAAHwAAAAAAAAAdAAAAbW9kZWxzLnJlZ3VsYXJpemVkLnJvYnVzdF9wbHMHAAAADAAAAG5f"
+    "Y29tcG9uZW50cwEAAAABAAAAAAAAAAIAAAAAAAAABwAAAGh1YmVyX2sCAAAAAQAAAAAAAACF61G4HoX1Pw0A"
+    "AABtYXhfaXJsc19pdGVyAQAAAAEAAAAAAAAABQAAAAAAAAAIAAAAY2VudGVyX3gDAAAAAQAAAAAAAAABAAAA"
+    "AAAAAAcAAABzY2FsZV94AwAAAAEAAAAAAAAAAAAAAAAAAAAIAAAAY2VudGVyX3kDAAAAAQAAAAAAAAABAAAA"
+    "AAAAAAcAAABzY2FsZV95AwAAAAEAAAAAAAAAAAAAAAAAAACCAQAAAAAAAAQAAAAAAAAAAQAAAAAAAAABAAAA"
+    "TjRNTTABAAAAAAAATjRNTQEAAAACAAAAHwAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAQAAAAAAAAAAQAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAje21oPfGsD4BAAAABAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAPA/AAAAAAAA8D8B"
+    "AAAAAAAAAG93cfPrqvI/AQAAAAAAAAAAAAAAAADwPwQAAAAAAAAAXAeI2KDNwr/in1SJCP6yP4PljS0KsrE/"
+    "FSlsByE1wD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1xqU0vqbQ"
+    "5FOUMi1mzOmu"
+)
+
+
+def test_a_state_of_1_10_loads_in_a_recipe_that_left_the_defaults_unset():
+    robust = "models.regularized.robust_pls"
+    given = [{"class": f"n4m:{robust}", "params": {"n_components": 2}}]
+    pipeline = RolePipeline.from_states(given, [ROBUST_1_10])
+    X = [[2.198, 0.874, 0.625, 1.046], [3.203, 1.471, 1.387, 0.224]]
+    expected = [1.084330853443128, 0.9295756533001746]  # from 1.10.0
+    np.testing.assert_allclose(pipeline.predict(X), expected, rtol=REPLAY_TOL)
+    # The steps name the values in use, and the recipe of the caller is not changed.
+    former = {"n_components": 2, "huber_k": 1.345, "max_irls_iter": 5}
+    assert pipeline.steps == [{"class": f"n4m:{robust}", "params": former}]
+    assert given[0]["params"] == {"n_components": 2}
+    assert pickle.loads(pickle.dumps(pipeline)).steps == pipeline.steps
+    with pytest.raises(N4MError, match="'max_irls_iter' is 5 in the state but 30 in"):
+        RolePipeline.from_states([(robust, {"max_irls_iter": 30})], [ROBUST_1_10])
+
+
 def test_failed_refit_keeps_the_fitted_pipeline():
     X, y = data()
     pipeline = RolePipeline(["models.regularized.ridge"]).fit(X, y)
