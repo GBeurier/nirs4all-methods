@@ -65,7 +65,7 @@ iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", see
 pso_select(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed = 0L)
 random_frog_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, top_k, seed = 0L)
 randomization_select(X, Y, n_components = 2L, n_permutations = 200L, randomization_seed = 0L, alpha = 0.05)
-rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)
+rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 0.5, n_repeats = 3L, seed = 0L)
 scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 shaving_select(X, Y, n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)
 sipls_select(X, Y, n_components = 2L, interval_width = 10L, combination_size = 2L)

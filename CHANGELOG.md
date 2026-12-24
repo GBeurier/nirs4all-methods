@@ -104,6 +104,15 @@ same defaults. For the results of R, use `preset="chemometrics_1_4_4"`
 (`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) take the L1 median
 and have no option for the centre. Saved models keep their predictions.
 
+Breaking, every language: these methods have the default of the paper or of the
+reference package. It is the same in the roles and in the direct functions. An explicit
+value keeps its results, and saved models keep their predictions.
+
+- `selection.rep`: `vip_threshold` is 0.5, as in R `plsVarSel::rep_pls`. It was 1. On
+  simulated spectra the median error of a PLS on the selected wavelengths is 0.18 in
+  place of 0.40 of the standard deviation of the target. For the old results, set
+  `vip_threshold=1`.
+
 Every language: robust and piecewise direct standardization
 (`robust_direct_standardization`, `piecewise_direct_standardization`) use the
 minimum-norm map when there are fewer transfer rows than coefficients, or spectra of

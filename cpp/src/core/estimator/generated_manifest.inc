@@ -3299,7 +3299,7 @@ const ParamSpec kParams_selection_randomization[] = {
 };
 const std::int64_t kDefault_selection_rep_n_components[] = {10};
 const double kDefault_selection_rep_ratio[] = {0.75};
-const double kDefault_selection_rep_vip_threshold[] = {1.0};
+const double kDefault_selection_rep_vip_threshold[] = {0.5};
 const std::int64_t kDefault_selection_rep_n_repeats[] = {3};
 const std::int64_t kDefault_selection_rep_seed[] = {0};
 const ParamSpec kParams_selection_rep[] = {

@@ -8812,7 +8812,7 @@ export interface REPParams {
     n_components?: number;
     /** Default 0.75. */
     ratio?: number;
-    /** Default 1. */
+    /** Default 0.5. */
     vip_threshold?: number;
     /** Default 3. */
     n_repeats?: number;

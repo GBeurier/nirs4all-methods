@@ -7,7 +7,7 @@ function res = rep_select(X, Y, varargin)
 % argument takes the role default; an enum takes its label or integer code.
 %   n_components   int, 10
 %   ratio          double, 0.75
-%   vip_threshold  double, 1
+%   vip_threshold  double, 0.5
 %   n_repeats      int, 3
 %   seed           int, 0
 % res holds the role fit-result entries. The position entries

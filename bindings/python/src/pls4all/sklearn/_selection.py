@@ -701,7 +701,7 @@ class REPSelector(_BasePls4allSelector):
         *,
         n_components: int = 10,
         ratio: float = 0.75,
-        vip_threshold: float = 1.0,
+        vip_threshold: float = 0.5,
         n_repeats: int = 3,
         seed: int = 0,
     ) -> None:

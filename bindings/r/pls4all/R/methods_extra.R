@@ -884,7 +884,7 @@ sipls_select <- function(X, Y, n_components,
 #' @return A named list of the native result entries; \code{selected_indices}
 #'   (1-based) is the selection.
 #' @export
-rep_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0,
+rep_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 0.5,
                         n_repeats = 3L, seed = 0L) {
     n4m_method("rep_select", X, Y, n_components,
                    params = list(ratio = as.numeric(ratio),

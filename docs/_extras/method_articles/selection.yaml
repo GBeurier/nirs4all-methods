@@ -535,7 +535,7 @@ selection.rep:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    vip_threshold: Below-threshold VIP identifies candidates for backward elimination. A small candidate set triggers removal of the lowest-VIP variables.
+    vip_threshold: Below-threshold VIP identifies candidates for backward elimination. A small candidate set triggers removal of the lowest-VIP variables. The default 0.5 is that of R `plsVarSel::rep_pls`.
     seed: Seed that makes random draws reproducible.
     ratio: Calibration fraction used for each candidate split or resampling run.
     n_repeats: Number of independent calibration and test splits used to estimate selection frequency.

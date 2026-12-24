@@ -529,7 +529,7 @@ class REP(_BaseSelector):
     """Regularized elimination procedure PLS, the R plsVarSel ``rep_pls`` algorithm."""
 
     def __init__(self, *, n_components: int = 10, ratio: float = 0.75,
-                 vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0) -> None:
+                 vip_threshold: float = 0.5, n_repeats: int = 3, seed: int = 0) -> None:
         self.n_components = n_components
         self.ratio = ratio
         self.vip_threshold = vip_threshold

@@ -13,7 +13,7 @@ REP-PLS repeated coefficient pruning
 |------|------|---------|-------|
 | `n_components` | `int` | `10` | current public binding signature |
 | `ratio` | `float` | `0.75` | current public binding signature |
-| `vip_threshold` | `float` | `1.0` | current public binding signature |
+| `vip_threshold` | `float` | `0.5` | current public binding signature |
 | `n_repeats` | `int` | `3` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
@@ -54,9 +54,9 @@ Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import REP
 ```
 
-Source signature: `REP(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L528)).
+Source signature: `REP(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 0.5, n_repeats: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L528)).
 
-**R (source-verified):** [`rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 0.5, n_repeats = 3L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)

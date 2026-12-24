@@ -66,7 +66,7 @@ estimator:
       max: 1.0
     - name: "vip_threshold"
       type: "double"
-      default: 1.0
+      default: 0.5
     - name: "n_repeats"
       type: "int"
       default: 3

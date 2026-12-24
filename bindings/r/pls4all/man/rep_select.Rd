@@ -10,7 +10,7 @@ rep_select(
   Y,
   n_components = 10L,
   ratio = 0.75,
-  vip_threshold = 1,
+  vip_threshold = 0.5,
   n_repeats = 3L,
   seed = 0L
 )

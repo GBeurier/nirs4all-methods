@@ -261,7 +261,7 @@ randomization_select <- function(X, Y, n_components = 2L, n_permutations = 200L,
 
 #' @rdname n4m_legacy_selectors
 #' @export
-rep_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L) {
+rep_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 0.5, n_repeats = 3L, seed = 0L) {
   .n4m_legacy_select("rep_select", X, Y, list(n_components = n_components, ratio = ratio, vip_threshold = vip_threshold, n_repeats = n_repeats, seed = seed))
 }
 

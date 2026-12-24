@@ -1978,7 +1978,7 @@ n4m_randomization <- function(n_components = 2L, n_permutations = 200L, randomiz
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rep <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L) {
+n4m_rep <- function(n_components = 10L, ratio = 0.75, vip_threshold = 0.5, n_repeats = 3L, seed = 0L) {
   .n4m_estimator("selection.rep", c("selector"), list(n_components = n_components, ratio = ratio, vip_threshold = vip_threshold, n_repeats = n_repeats, seed = seed))
 }
 

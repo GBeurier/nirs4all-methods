@@ -28,6 +28,7 @@ PUBLISHED = {
     wrappers.RecursivePLSRegression: {"window_size": 50},
     wrappers.LWPLSRegression: {"n_neighbors": 30},
     wrappers.PDSTransformer: {"window_half_width": 5},
+    wrappers.REPSelector: {"vip_threshold": 0.5},
     splitters.SPXYFold: {"n_splits": 5, "y_metric": "mahalanobis"},
     splitters.SPXYGroupFold: {"n_splits": 5, "y_metric": "mahalanobis", "aggregation": "mean"},
     diagnostics.factor_association_exact: {"max_arrangements": 10_000_000},
@@ -59,6 +60,13 @@ def test_default_fits_do_not_scale(spectra, wrapper, role) -> None:
     expected = role.fit(X, y).predict(X)
     np.testing.assert_allclose(wrapper().fit(X, y).predict(X).ravel(), expected.ravel(),
                                rtol=0, atol=1e-8)
+
+
+def test_rep_has_one_default_threshold(spectra) -> None:
+    X, y = spectra
+    assert roles.REP().vip_threshold == 0.5
+    np.testing.assert_array_equal(wrappers.REPSelector().fit(X, y).get_support(),
+                                  roles.REP().fit(X, y).get_support())
 
 
 def test_default_ridge_does_not_scale(spectra) -> None:

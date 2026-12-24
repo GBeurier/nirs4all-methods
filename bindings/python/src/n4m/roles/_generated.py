@@ -8145,7 +8145,7 @@ class REP(NativeSelector):
         *,
         n_components=10,
         ratio=0.75,
-        vip_threshold=1,
+        vip_threshold=0.5,
         n_repeats=3,
         seed=0,
     ) -> None:
