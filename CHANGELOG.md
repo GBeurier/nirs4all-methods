@@ -60,6 +60,14 @@ linear kernel. The kernel holds the squares of the component sizes: on spectra w
 mean near 1 or above, a component below 1e-6 of the first is not separated from
 rounding. An rbf fit with nearly as many components as rows can keep one more.
 
+Every language: `models.multiblock.on_pls`, `models.multiblock.rosa` and
+`models.multiblock.so_pls` give the same model in every unit. Their limits had fixed
+sizes. `on_pls` with unique components changed by 40 to 100 % on spectra near 1e-3; it
+kept no unique component there and stopped its iterations too early. `rosa` and `so_pls`
+lost components on spectra or targets near 1e-5, and components 1e-7 times smaller than
+the first. `so_pls` also lost them on spectra with values above 1e4. Spectra of usual
+size keep their bytes.
+
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows. With two or more components it subtracted the medians of the
 scores in the wrong order, as R chemometrics 1.4.4 `prm` does. It now subtracts

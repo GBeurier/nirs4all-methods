@@ -51,3 +51,54 @@ def test_kernel_pls_keeps_a_small_true_component():
     np.testing.assert_allclose(
         np.ravel(KERNEL["bilateral"](2).fit(x, y).predict(x)), y, atol=1e-3
     )
+
+
+MULTIBLOCK = {
+    "rosa": lambda k: roles.ROSA(n_components=k),
+    "rosa_pls2": lambda k: roles.ROSA(n_components=k, weight_rule="pls2"),
+    "so_pls": lambda k: roles.SOPLS(n_components_per_block=[k, 2, 2]),
+}
+
+
+@pytest.mark.parametrize("name", MULTIBLOCK)
+@pytest.mark.parametrize(("fx", "fy"), [(1e-6, 1.0), (1e7, 1.0), (1.0, 1e-6)])
+def test_multiblock_pls_does_not_depend_on_the_unit(name, fx, fy):
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(40, 12))
+    y = x[:, [0, 5, 9]] @ rng.normal(size=(3, 2)) + 0.1 * rng.normal(size=(40, 2))
+    blocks = {"blocks": np.array([4, 4, 4])}
+    expected = MULTIBLOCK[name](4).fit(x, y, **blocks).predict(x)
+    got = MULTIBLOCK[name](4).fit(fx * x, fy * y, **blocks).predict(fx * x) / fy
+    np.testing.assert_allclose(got, expected, rtol=1e-8, atol=1e-8)
+
+
+@pytest.mark.parametrize("name", ["rosa", "so_pls"])
+def test_multiblock_pls_keeps_a_small_true_component(name):
+    u, loadings, _ = factors(2, small=1e-8)
+    y = u @ [1.0, 2.0]
+    model = {
+        "rosa": roles.ROSA(n_components=2),
+        "so_pls": roles.SOPLS(n_components_per_block=[2]),
+    }
+    x = u @ loadings.T
+    got = model[name].fit(x, y, blocks=np.array([60])).predict(x)
+    np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
+
+
+@pytest.mark.parametrize("unit", [1e-6, 1e-3, 1e3])
+def test_on_pls_does_not_depend_on_the_unit(unit):
+    rng = np.random.default_rng(3)
+    joint, unique = rng.normal(size=(40, 1)), rng.normal(size=(40, 3))
+    x = np.hstack(
+        [
+            joint @ rng.normal(size=(1, 8)) + unique[:, [b]] @ rng.normal(size=(1, 8))
+            for b in range(3)
+        ]
+    )
+    x += 0.05 * rng.normal(size=x.shape)
+
+    def scores(data):
+        model = roles.OnPLS(n_joint=1, n_unique_per_block=[1, 1, 1])
+        return model.fit(data, blocks=np.array([8, 8, 8])).transform(data)
+
+    np.testing.assert_allclose(scores(unit * x) / unit, scores(x), atol=1e-5)

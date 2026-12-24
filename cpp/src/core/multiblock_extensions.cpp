@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/centring.hpp"
 #include "core/common/double_double.hpp"
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
@@ -99,12 +100,13 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
 
 [[nodiscard]] bool dominant_direction(const std::vector<double>& M,
                                        std::size_t rows, std::size_t cols,
-                                       std::vector<double>& out);
+                                       std::vector<double>& out, double floor = 1e-6);
 
 // Standard NIPALS PLS1: returns weights W (p × k), x-scores T (n × k),
 // x-loadings P (p × k), regression coefficients (p × q) computed in
 // centered space. Y must be (n × q). Operates on already-centered xk/yk;
-// the caller restores intercepts.
+// the caller restores intercepts. An X'Y not larger than `floor`, its rounding error,
+// gives null components.
 [[nodiscard]] n4m_status_t nipals_pls(std::vector<double>& xk,
                                        std::vector<double>& yk,
                                        std::size_t n, std::size_t p,
@@ -113,7 +115,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
                                        std::vector<double>& T,
                                        std::vector<double>& P,
                                        std::vector<double>& Q,
-                                       std::vector<double>& B) {
+                                       std::vector<double>& B, double floor = 1e-6) {
     W.assign(p * k, 0.0);
     T.assign(n * k, 0.0);
     P.assign(p * k, 0.0);
@@ -139,7 +141,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
                 }
             }
         }
-        if (!dominant_direction(S, p, q, w)) {
+        if (!dominant_direction(S, p, q, w, floor)) {
             std::fill(w.begin(), w.end(), 0.0);
         } else {
             double first = 0.0;
@@ -159,7 +161,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
         std::vector<double> u(n, 0.0);
         const double tt = squared_norm(t);
         std::fill(q_load.begin(), q_load.end(), 0.0);
-        if (tt >= kEps) {
+        if (tt > 0.0) {
             for (std::size_t target = 0; target < q; ++target) {
                 for (std::size_t i = 0; i < n; ++i) {
                     q_load[target] += yk[i * q + target] * t[i];
@@ -167,7 +169,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
                 q_load[target] /= tt;
             }
             const double cc = squared_norm(q_load);
-            if (cc >= kEps) {
+            if (cc > 0.0) {
                 for (std::size_t i = 0; i < n; ++i) {
                     for (std::size_t target = 0; target < q; ++target) {
                         u[i] += yk[i * q + target] * q_load[target];
@@ -179,7 +181,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
 
         // p_load = X' t / (t.t)
         const double tt2 = squared_norm(t);
-        if (tt2 < kEps) {
+        if (!(tt2 > 0.0)) {
             for (std::size_t f = 0; f < p; ++f) {
                 W[f * k + comp] = w[f];
             }
@@ -649,10 +651,11 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     return N4M_OK;
 }
 
-// Dominant left singular direction of M (rows × cols) via power iteration.
+// Dominant left singular direction of M (rows × cols); false when no column of M is
+// larger than `floor`.
 [[nodiscard]] bool dominant_direction(const std::vector<double>& M,
                                        std::size_t rows, std::size_t cols,
-                                       std::vector<double>& out) {
+                                       std::vector<double>& out, double floor) {
     // The exact leading left singular vector of M (rows x cols), signed so
     // that it correlates positively with the column of largest norm (the
     // former power-iteration start). Multiblock and OmicsPLS compute it by
@@ -670,7 +673,7 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     for (std::size_t c = 1; c < cols; ++c) {
         if (col_norm[c] > col_norm[best_col]) best_col = c;
     }
-    if (col_norm[best_col] < kEps) return false;
+    if (!(std::sqrt(col_norm[best_col]) > floor)) return false;
     // n4m_svd_compact needs a tall operand: decompose M or M'.
     const bool tall = rows >= cols;
     const std::size_t m = tall ? rows : cols;
@@ -797,7 +800,7 @@ std::size_t svd_rank(const std::vector<double>& S, std::size_t m, std::size_t n)
         for (std::size_t c = 0; c < q; ++c) w[f] += W0[f * q + c] * coef[c];
     }
     const double norm = std::sqrt(squared_norm(w));
-    if (norm < kEps) return false;
+    if (!(norm > 0.0)) return false;
     for (double& v : w) v /= norm;
     return true;
 }
@@ -1099,6 +1102,13 @@ n4m_status_t fit_so_pls(Context& ctx,
             for (std::size_t i = 0; i < n; ++i)
                 std::copy_n(&X_buf[i * p], p, &active_x[i * p_total + offset]);
         }
+        const std::size_t k_b =
+            static_cast<std::size_t>(n_components_per_block[block]);
+        // Rounding error of X'Y, before the earlier blocks are taken out of X.
+        const std::size_t steps = n + std::min(k_b, n);
+        const double floor =
+            rounding_error(X_buf, x_mean, {}, steps) * std::sqrt(squared_norm(Y_buf)) +
+            rounding_error(Y_buf, out.y_mean, {}, steps) * std::sqrt(squared_norm(X_buf));
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
@@ -1111,7 +1121,7 @@ n4m_status_t fit_so_pls(Context& ctx,
                 for (std::size_t i = 0; i < n; ++i)
                     t_prev[i] = prev_scores[i * k_prev + kp];
                 const double tt = squared_norm(t_prev);
-                if (tt < kEps) continue;
+                if (!(tt > 0.0)) continue;
                 for (std::size_t f = 0; f < p; ++f) {
                     double dot_val = 0.0;
                     for (std::size_t i = 0; i < n; ++i) {
@@ -1129,8 +1139,6 @@ n4m_status_t fit_so_pls(Context& ctx,
         }
         offset += p;
 
-        const std::size_t k_b =
-            static_cast<std::size_t>(n_components_per_block[block]);
         if (k_b == 0) {
             block_scores.emplace_back();
             score_maps.emplace_back();
@@ -1139,7 +1147,7 @@ n4m_status_t fit_so_pls(Context& ctx,
         std::vector<double> Y_centered = Y_residual;
         std::vector<double> W, T, P_load, Q_load, B;
         status = nipals_pls(X_buf, Y_centered, n, p, q, k_b,
-                            W, T, P_load, Q_load, B);
+                            W, T, P_load, Q_load, B, floor);
         if (status != N4M_OK) return status;
         std::vector<double> coefs, R;
         coefficients_from_nipals(W, P_load, Q_load, B, p, q, k_b, coefs, &R);
@@ -1255,7 +1263,10 @@ namespace {
 
 // Matches the Python reference's two-tier convergence:
 //   * `kOnPlsNplsTol` (= OnPLS.consts.TOLERANCE = 5e-8) controls the
-//     nPLS Gauss-Seidel break and the "non-trivial" sanity thresholds.
+//     nPLS Gauss-Seidel break, for blocks of usual size; a sum of squares
+//     below 1 takes 1e-12 of itself. The reference also uses 5e-8 as the
+//     limit of a non-trivial vector, whatever the unit of the blocks; here
+//     that limit is the rounding error of the blocks.
 //   * `kOnPlsPcaEps` (= OnPLS init's `eps`) controls the NIPALS-PCA
 //     `||p - p_old||` break. We pass 1e-14 to match
 //     `_OnPlsPythonReference` (`eps=1e-14`).
@@ -1266,14 +1277,15 @@ constexpr double kOnPlsMinExplainedFraction = 0.01;
 
 // NIPALS-PCA single-component on M (rows × cols). Mirrors
 // `OnPLS.estimators.PCA._compute_component`: start vector = column of
-// largest squared norm; power-iterate p ← M' (M p), normalise p.
+// largest squared norm; power-iterate p ← M' (M p), normalise p. Both stay
+// zero when M is not larger than `floor`, its rounding error.
 void on_pls_pca1(const std::vector<double>& M,
                  std::size_t rows, std::size_t cols,
                  std::vector<double>& p_out,
-                 std::vector<double>& t_out) {
+                 std::vector<double>& t_out, double floor) {
     p_out.assign(cols, 0.0);
     t_out.assign(rows, 0.0);
-    if (rows == 0 || cols == 0) return;
+    if (!(std::sqrt(squared_norm(M)) > floor)) return;
     std::vector<double> col_ss(cols, 0.0);
     for (std::size_t r = 0; r < rows; ++r) {
         for (std::size_t c = 0; c < cols; ++c) {
@@ -1296,7 +1308,7 @@ void on_pls_pca1(const std::vector<double>& M,
         p[c] = s.hi;
     }
     double pn = std::sqrt(squared_norm(p));
-    if (pn > kOnPlsNplsTol) {  // norm guard uses TOLERANCE (5e-8)
+    if (pn > 0.0) {
         for (double& v : p) v /= pn;
     }
     std::vector<double> p_old(cols, 0.0);
@@ -1319,7 +1331,7 @@ void on_pls_pca1(const std::vector<double>& M,
             p[c] = s.hi;
         }
         pn = std::sqrt(squared_norm(p));
-        if (pn > kOnPlsNplsTol) {  // norm guard uses TOLERANCE (5e-8)
+        if (pn > 0.0) {
             for (double& v : p) v /= pn;
         }
         double change = 0.0;
@@ -1337,12 +1349,12 @@ void on_pls_pca1(const std::vector<double>& M,
 // Multi-component NIPALS-PCA on M (rows × cols), returning P (cols × K)
 // row-major. Deflates M between components.
 void on_pls_pca_k(std::vector<double> M, std::size_t rows, std::size_t cols,
-                  std::size_t K, std::vector<double>& P_out) {
+                  std::size_t K, std::vector<double>& P_out, double floor) {
     P_out.assign(cols * K, 0.0);
     if (K == 0) return;
     std::vector<double> p_vec, t_vec;
     for (std::size_t k = 0; k < K; ++k) {
-        on_pls_pca1(M, rows, cols, p_vec, t_vec);
+        on_pls_pca1(M, rows, cols, p_vec, t_vec, floor);
         for (std::size_t c = 0; c < cols; ++c) P_out[c * K + k] = p_vec[c];
         for (std::size_t r = 0; r < rows; ++r) {
             for (std::size_t c = 0; c < cols; ++c) {
@@ -1437,14 +1449,16 @@ std::size_t on_pls_column_rank(const std::vector<double>& M,
 // Single-component nPLS via Gauss-Seidel iteration on the
 // sum-of-pairwise-scores objective. Initial w_i = ones(p_i)/sqrt(p_i);
 // update w_i ← X_i' Σ_{j : pred_comp[i][j]>0} X_j w_j and normalize.
-// Matches `OnPLS.estimators.nPLS._fit` exactly.
+// Matches `OnPLS.estimators.nPLS._fit` exactly. A block whose update is not
+// larger than `floor`, its rounding error, gets a null component.
 void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
                    const std::vector<std::size_t>& pb,
                    std::size_t n,
                    const std::vector<std::vector<std::int32_t>>& pred_comp,
                    std::vector<std::vector<double>>& w_out,
                    std::vector<std::vector<double>>& t_out,
-                   std::vector<std::vector<double>>& p_out) {
+                   std::vector<std::vector<double>>& p_out,
+                   const std::vector<double>& floor, double tolerance) {
     const std::size_t nb = Xb.size();
     w_out.assign(nb, {});
     t_out.assign(nb, {});
@@ -1481,7 +1495,7 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
         return val;
     };
     double prev_f = func_value();
-    std::vector<double> rhs;
+    std::vector<double> rhs, size(nb, 0.0);
     for (int it = 0; it < kOnPlsMaxIter; ++it) {
         for (std::size_t i = 0; i < nb; ++i) {
             std::vector<double> accum(n, 0.0);
@@ -1498,9 +1512,9 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
                 }
                 rhs[f] = s;
             }
-            const double nrm = std::sqrt(squared_norm(rhs));
-            if (nrm > kOnPlsNplsTol) {
-                for (double& v : rhs) v /= nrm;
+            size[i] = std::sqrt(squared_norm(rhs));
+            if (size[i] > 0.0) {
+                for (double& v : rhs) v /= size[i];
             }
             w_out[i] = rhs;
             recompute_Xw(i);
@@ -1508,9 +1522,10 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
         const double new_f = func_value();
         const double err = (it >= 1) ? (new_f - prev_f) : new_f;
         prev_f = new_f;
-        if (std::fabs(err) < kOnPlsNplsTol) break;
+        if (!(std::fabs(err) >= tolerance)) break;
     }
     for (std::size_t i = 0; i < nb; ++i) {
+        if (!(size[i] > floor[i])) std::fill(w_out[i].begin(), w_out[i].end(), 0.0);
         t_out[i].assign(n, 0.0);
         for (std::size_t r = 0; r < n; ++r) {
             double s = 0.0;
@@ -1522,7 +1537,7 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
         p_out[i].assign(pb[i], 0.0);
         double tt = 0.0;
         for (double v : t_out[i]) tt += v * v;
-        if (tt > kOnPlsNplsTol) {
+        if (tt > 0.0) {
             for (std::size_t f = 0; f < pb[i]; ++f) {
                 double s = 0.0;
                 for (std::size_t r = 0; r < n; ++r) {
@@ -1555,7 +1570,10 @@ void on_pls_pinv(const std::vector<double>& A,
         }
     }
     std::vector<double> V(k * k, 0.0);
+    double size = 0.0;  // the limits below shrink with an A smaller than 1
     for (std::size_t i = 0; i < k; ++i) V[i * k + i] = 1.0;
+    for (std::size_t i = 0; i < k; ++i) size += AtA[i * k + i];
+    size = std::min(size, 1.0);
     for (int sweep = 0; sweep < 80; ++sweep) {
         double off = 0.0;
         for (std::size_t i = 0; i < k; ++i) {
@@ -1563,11 +1581,11 @@ void on_pls_pinv(const std::vector<double>& A,
                 if (i != j) off += AtA[i * k + j] * AtA[i * k + j];
             }
         }
-        if (off < 1e-28) break;
+        if (off <= 1e-28 * size * size) break;
         for (std::size_t p_idx = 0; p_idx + 1 < k; ++p_idx) {
             for (std::size_t q_idx = p_idx + 1; q_idx < k; ++q_idx) {
                 const double apq = AtA[p_idx * k + q_idx];
-                if (std::fabs(apq) < 1e-30) continue;
+                if (std::fabs(apq) <= 1e-30 * size) continue;
                 const double app = AtA[p_idx * k + p_idx];
                 const double aqq = AtA[q_idx * k + q_idx];
                 const double tau = (aqq - app) / (2.0 * apq);
@@ -1690,7 +1708,7 @@ n4m_status_t fit_on_pls(Context& ctx,
     std::vector<std::vector<double>> Xc(nb);     // mutable centered blocks
     std::vector<std::vector<double>> means(nb);
     std::vector<std::size_t> pb(nb, 0);
-    std::vector<double> block_ss(nb);
+    std::vector<double> block_ss(nb), error(nb);
     for (std::size_t b = 0; b < nb; ++b) {
         n4m_status_t status = copy_matrix(ctx, X_blocks[b], "X_block", Xc[b]);
         if (status != N4M_OK) return status;
@@ -1698,6 +1716,19 @@ n4m_status_t fit_on_pls(Context& ctx,
         column_means(Xc[b], n, pb[b], means[b]);
         subtract_means(Xc[b], n, pb[b], means[b]);
         block_ss[b] = squared_norm(Xc[b]);
+        error[b] = rounding_error(Xc[b], means[b], {}, 2 * n);
+    }
+    // Rounding error of X_i'X_j, and of the sum over the blocks j that nPLS uses.
+    const auto cross_error = [&](std::size_t i, std::size_t j) {
+        return error[i] * std::sqrt(block_ss[j]) + error[j] * std::sqrt(block_ss[i]);
+    };
+    std::vector<double> joint_error(nb, 0.0);
+    double total_ss = 0.0;
+    for (std::size_t i = 0; i < nb; ++i) {
+        total_ss += block_ss[i];
+        for (std::size_t j = 0; j < nb; ++j) {
+            if (i != j) joint_error[i] += cross_error(i, j);
+        }
     }
 
     // pred_comp[i][j] = n_joint for i ≠ j, 0 on diagonal (matches the
@@ -1732,7 +1763,7 @@ n4m_status_t fit_on_pls(Context& ctx,
                 const std::size_t K =
                     static_cast<std::size_t>(pred_comp[i][j]);
                 std::vector<double> P_chunk;
-                on_pls_pca_k(std::move(Mat), pb[j], pb[i], K, P_chunk);
+                on_pls_pca_k(std::move(Mat), pb[j], pb[i], K, P_chunk, cross_error(i, j));
                 chunks.push_back(std::move(P_chunk));
                 chunk_cols.push_back(K);
             }
@@ -1817,7 +1848,9 @@ n4m_status_t fit_on_pls(Context& ctx,
                 }
             }
             std::vector<double> wortho, t_unused;
-            on_pls_pca1(Wortho, k_gj, pi, wortho, t_unused);
+            // Zero when the block holds no more unique direction, up to the convergence
+            // error of gjW.
+            on_pls_pca1(Wortho, k_gj, pi, wortho, t_unused, 1e-9 * block_ss[i]);
             std::vector<double> tortho(n, 0.0);
             for (std::size_t r = 0; r < n; ++r) {
                 double s = 0.0;
@@ -1828,7 +1861,7 @@ n4m_status_t fit_on_pls(Context& ctx,
             }
             double toto = 0.0;
             for (double v : tortho) toto += v * v;
-            if (toto <= kOnPlsNplsTol) break;
+            if (!(toto > 0.0)) break;
             std::vector<double> portho(pi, 0.0);
             for (std::size_t f = 0; f < pi; ++f) {
                 double s = 0.0;
@@ -1861,7 +1894,8 @@ n4m_status_t fit_on_pls(Context& ctx,
     std::int32_t fitted_joint = 0;
     for (std::int32_t k = 0; k < n_joint; ++k) {
         std::vector<std::vector<double>> wk, tk, pk;
-        on_pls_npls_1(Xc, pb, n, pred_comp, wk, tk, pk);
+        on_pls_npls_1(Xc, pb, n, pred_comp, wk, tk, pk, joint_error,
+                      total_ss < 1.0 ? 1e-12 * total_ss : kOnPlsNplsTol);
         // A joint component after the first must explain at least 1% in
         // every block, relative to the original centered block. Keep
         // rejected columns zero in the fixed-width public results.
@@ -2118,6 +2152,17 @@ n4m_status_t fit_rosa(Context& ctx,
     const std::vector<std::vector<double>> X_centred =
         (canonical && q > 1) ? X_bufs : std::vector<std::vector<double>>{};
 
+    // Rounding error of X_b'Y: a block gives no component from a smaller one.
+    const std::size_t steps = n + std::min(static_cast<std::size_t>(n_components), n);
+    const double y_error = rounding_error(Y_buf, out.y_mean, {}, steps);
+    std::vector<double> floor(n_blocks);
+    for (std::size_t b = 0; b < n_blocks; ++b) {
+        const auto first = out.x_mean.begin() + static_cast<std::ptrdiff_t>(offsets[b]);
+        const std::vector<double> mean(first, first + static_cast<std::ptrdiff_t>(p_block[b]));
+        floor[b] = rounding_error(X_bufs[b], mean, {}, steps) * std::sqrt(squared_norm(Y_buf)) +
+                   y_error * std::sqrt(squared_norm(X_bufs[b]));
+    }
+
     for (std::int32_t comp = 0; comp < n_components; ++comp) {
         std::int32_t best_block = -1;
         double best_score = -std::numeric_limits<double>::infinity();
@@ -2140,9 +2185,10 @@ n4m_status_t fit_rosa(Context& ctx,
                 }
             }
             std::vector<double> w;
+            if (!(std::sqrt(squared_norm(S)) > floor[b])) continue;
             const bool found = (canonical && q > 1)
                 ? canonical_direction(X_centred[b], n, pb, Y_residual, q, S, w)
-                : dominant_direction(S, pb, q, w);
+                : dominant_direction(S, pb, q, w, 0.0);
             if (!found) continue;
             std::vector<double> t(n, 0.0);
             for (std::size_t i = 0; i < n; ++i) {
@@ -2155,7 +2201,7 @@ n4m_status_t fit_rosa(Context& ctx,
             for (std::size_t j = 0; j < previous_scores.size(); ++j) {
                 const std::vector<double>& prev = previous_scores[j];
                 const double tt_prev = squared_norm(prev);
-                if (tt_prev < kEps) continue;
+                if (!(tt_prev > 0.0)) continue;
                 double proj = 0.0;
                 for (std::size_t i = 0; i < n; ++i) proj += prev[i] * t[i];
                 proj /= tt_prev;
@@ -2163,7 +2209,7 @@ n4m_status_t fit_rosa(Context& ctx,
                 projections[j] = proj;
             }
             const double tt = squared_norm(t);
-            if (tt < kEps) continue;
+            if (!(tt > 0.0)) continue;
             // Score = correlation with Y_residual squared norm.
             double score = 0.0;
             for (std::size_t target = 0; target < q; ++target) {
