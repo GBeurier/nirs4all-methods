@@ -1105,14 +1105,17 @@ n4m_status_t fit_so_pls(Context& ctx,
         }
         const std::size_t k_b =
             static_cast<std::size_t>(n_components_per_block[block]);
-        // A component needs an X'Y above its rounding error, and a score above 1e-6 of the block:
-        // a weaker one leaves its own error, larger than that rounding, to the later blocks.
+        // Smallest X'Y of a component: 1e-6, less for small data, and never below its rounding.
+        // Smallest score: 5e-8 of the block. A weaker one leaves its own error, larger than that
+        // rounding, to the later blocks.
         const std::size_t steps = n + std::min(k_b, n);
         const double x_norm = std::sqrt(squared_norm(X_buf));
         const double y_norm = std::sqrt(squared_norm(Y_buf));
-        const double floor = rounding_error(X_buf, x_mean, {}, steps) * y_norm +
-                             rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm;
-        const double score_floor = kEps * x_norm * x_norm;
+        const double floor = std::max(
+            std::min(1e-6, 1e-9 * x_norm * y_norm),
+            rounding_error(X_buf, x_mean, {}, steps) * y_norm +
+                rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm);
+        const double score_floor = 2.5e-15 * x_norm * x_norm;
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
@@ -2200,7 +2203,7 @@ n4m_status_t fit_rosa(Context& ctx,
                     t[i] += X_bufs[b][i * pb + f] * w[f];
                 }
             }
-            // Orthogonalize t against previous scores. Less than 1e-6 of it is rounding, not a component.
+            // Orthogonalize t against previous scores. Less than 1e-7 of it is rounding, not a component.
             const double raw = squared_norm(t);
             std::vector<double> projections(previous_scores.size(), 0.0);
             for (std::size_t j = 0; j < previous_scores.size(); ++j) {
@@ -2214,7 +2217,7 @@ n4m_status_t fit_rosa(Context& ctx,
                 projections[j] = proj;
             }
             const double tt = squared_norm(t);
-            if (!(tt > kEps * raw)) continue;
+            if (!(tt > 1e-14 * raw)) continue;
             // Score = correlation with Y_residual squared norm.
             double score = 0.0;
             for (std::size_t target = 0; target < q; ++target) {

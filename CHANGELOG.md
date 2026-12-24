@@ -65,10 +65,10 @@ Every language: `models.multiblock.on_pls`, `models.multiblock.rosa` and
 sizes. `on_pls` with unique components changed by 40 to 100 % on spectra near 1e-3; it
 kept no unique component there and stopped its iterations too early. `rosa` and `so_pls`
 lost components on spectra or targets near 1e-5. On spectra with values near 1e4 and without
-noise, `so_pls` took components from rounding errors. Both now drop a score below 1e-6 of its
-block or of its own size before orthogonalization. Spectra of usual size with a noise of 1e-4
-or more keep their bytes; with less noise and many components, the last ones that release
-1.10 dropped are now kept.
+noise, `so_pls` took components from rounding errors. `so_pls` now drops a score below
+5e-8 of its block, and `rosa` one that orthogonalization reduces to less than 1e-7. Spectra of
+usual size with a noise of 1e-4 or more keep their bytes; with less noise and many components,
+the last ones can differ.
 
 Every language: `models.local.lw_pls`, `models.specialized.n_pls` and
 `aom_pop.operator_pls_stack` give the same model in every unit. Their limits had fixed
@@ -82,8 +82,10 @@ Every language: `models.pls.pls_regression` and `models.pls.pcr` do not scale a 
 is constant up to rounding any more. Other fits and saved models keep their bytes.
 
 Known limit, as in release 1.10, scikit-learn and R `pls`: with more components than the rank
-of spectra without any noise, PLS and PCR can use components of rounding errors. The error is 1 to
-2 % of the range of the target at a usual mean, and very large when the mean is 50 times the spread or more.
+of spectra without any noise, PLS, PCR and SO-PLS can use components of rounding errors. For PLS and
+PCR, the error is 1 to 2 % of the range of the target at a usual mean, and very large when the mean is
+50 times the spread or more. SO-PLS was wrong on 8 to 13 of 120 such sets, by up to 50 % (release 1.10:
+10 to 120 sets, depending on the unit).
 
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows, and it centres the spectra and the scores at their L1 median,

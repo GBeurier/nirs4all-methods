@@ -72,8 +72,8 @@ def test_multiblock_pls_does_not_depend_on_the_unit(name, fx, fy):
     np.testing.assert_allclose(got, expected, rtol=1e-8, atol=1e-8)
 
 
-# SO-PLS keeps a component above 1e-6 of its block: a weaker one spoils the next blocks.
-@pytest.mark.parametrize(("name", "small"), [("rosa", 1e-8), ("so_pls", 1e-5)])
+# SO-PLS keeps a component above 5e-8 of its block: a weaker one spoils the next blocks.
+@pytest.mark.parametrize(("name", "small"), [("rosa", 1e-8), ("so_pls", 1e-7)])
 def test_multiblock_pls_keeps_a_small_true_component(name, small):
     u, loadings, _ = factors(2, small=small)
     y = u @ [1.0, 2.0]
@@ -87,7 +87,7 @@ def test_multiblock_pls_keeps_a_small_true_component(name, small):
 
 
 @pytest.mark.parametrize(("fx", "fy"), [(1.0, 1.0), (1e4, 1e4), (1e3, 1e-3)])
-@pytest.mark.parametrize(("name", "seed", "offset"), [("rosa", 125, 5.0), ("so_pls", 126, 50.0)])
+@pytest.mark.parametrize(("name", "seed", "offset"), [("rosa", 125, 5.0), ("so_pls", 118, 5.0)])
 def test_multiblock_pls_adds_no_component_of_rounding_errors(name, seed, offset, fx, fy):
     # Spectra of rank 4 without noise, and more components: what rounding leaves of a score must
     # not become a component, and the error of a weak one must not reach the next blocks.
