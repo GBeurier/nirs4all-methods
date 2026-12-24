@@ -890,10 +890,7 @@ N4M_API n4m_status_t n4m_model_transform_alloc(
  * one absolute bound, in the units of the centred (and, with autoscaling,
  * scaled) X times Y, below which a component's X-Y cross-covariance cannot be
  * told apart from rounding: (n + a) eps ||X||_F ||Y||_F on ||X_k'Y_k||_F for
- * the PLS solvers, (n + p) eps sigma_max(X) ||Y||_F on ||Y't_k|| for PCR. Both
- * also contain the rounding that centring uncovers when the mean of the data is
- * large: about 2 eps times the norm before centring (times sqrt(n) in the X
- * term of PCR).
+ * the PLS solvers, (n + p) eps sigma_max(X) ||Y||_F on ||Y't_k|| for PCR.
  * A component is "unresolved" (flag 1.0) when its cross-covariance is not
  * above that bound. Two cases are covered by one flag, and the flag is not a
  * claim about either: the component may be mathematically undefined (its
@@ -914,8 +911,8 @@ N4M_API n4m_status_t n4m_model_transform_alloc(
  * null as well: the flags are 0 for the leading resolved components and 1
  * for the rest.
  *
- * PCR convention: a component whose X singular value is resolved (above the
- * X term of the bound) keeps its X direction (W = P = v_k, R,
+ * PCR convention: a component whose X singular value is resolved
+ * (sigma_k > (n + p) eps sigma_max) keeps its X direction (W = P = v_k, R,
  * T = X v_k) and its Y loading q (accurate only to the bound divided by
  * sigma_k^2 in absolute terms; it is not set to zero, so it contributes to
  * the coefficients); when its ||Y't_k|| is not above the resolution it is
