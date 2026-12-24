@@ -324,7 +324,8 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
                                        std::size_t n, std::size_t p, std::size_t q,
                                        std::size_t a,
                                        std::vector<double>& coefficients,
-                                       std::vector<std::vector<double>>* prefixes = nullptr) {
+                                       std::vector<std::vector<double>>* prefixes = nullptr,
+                                       double covariance_floor = 0.0) {
     coefficients.assign(p * q, 0.0);
     if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
@@ -389,7 +390,7 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
                     covariance[f * q + c] = s;
                 }
             }
-            if (!(squared_norm(covariance) > 0.0)) break;
+            if (!(std::sqrt(squared_norm(covariance)) > covariance_floor)) break;
             const n4m_status_t status =
                 simpls_leading_direction(ctx, covariance, p, q, k, x_weights);
             if (status != N4M_OK) return status;
@@ -398,6 +399,7 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             const double xw_norm = std::sqrt(xw_n2);
             for (double& v : x_weights) v /= xw_norm;
         }
+        bool exhausted = false;
         std::fill(x_weights_old.begin(), x_weights_old.end(), 100.0);
         for (int it = 0; q == 1 && it < max_iter; ++it) {
             // x_weights = X.T @ y_score / (y_score . y_score)
@@ -410,6 +412,8 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             }
             double xw_n2 = 0.0;
             for (double v : x_weights) xw_n2 += v * v;
+            exhausted = !(std::sqrt(xw_n2) * ys_ss > covariance_floor);
+            if (exhausted) break;
             const double xw_norm = std::sqrt(xw_n2) + eps;
             for (double& v : x_weights) v /= xw_norm;
 
@@ -454,6 +458,8 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             if (diff2 < tol || q == 1) break;
             x_weights_old = x_weights;
         }
+
+        if (exhausted) break;
 
         // svd-flip: sign such that argmax(|x_weights|) is non-negative.
         std::size_t arg = 0;
@@ -2182,23 +2188,58 @@ n4m_status_t fit_ridge_pls(Context& ctx,
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
-    const std::size_t rows = ridge_lambda > 0.0 ? n + p : n;
+    // With fewer rows than predictors, write X = R'Q'. The penalty is the same in
+    // every direction and the weights stay in the span of the rows of X, so the fit
+    // of the n columns of R' has the coefficients b, and Qb are those of X.
+    const std::size_t width = ridge_lambda > 0.0 && p > n ? n : p;
+    std::vector<double> qr, tau(n);
+    if (width < p) {
+        qr.resize(p * n);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t f = 0; f < p; ++f) qr[f * n + i] = X_buf[i * p + f];
+        }
+        status = n4m_householder_qr(qr.data(), static_cast<std::int64_t>(p),
+                                    static_cast<std::int64_t>(n), tau.data());
+        if (status != N4M_OK) return status;
+        X_buf.assign(n * n, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t c = 0; c <= i; ++c) X_buf[i * n + c] = qr[c * n + i];
+        }
+    }
+    const std::size_t rows = ridge_lambda > 0.0 ? n + width : n;
     if (ridge_lambda > 0.0) {
-        X_buf.resize(rows * p, 0.0);
+        X_buf.resize(rows * width, 0.0);
         Y_buf.resize(rows * q, 0.0);
         const double aug = std::sqrt(ridge_lambda);
-        for (std::size_t f = 0; f < p; ++f) X_buf[(n + f) * p + f] = aug;
+        for (std::size_t f = 0; f < width; ++f) X_buf[(n + f) * width + f] = aug;
     }
     std::vector<double> coefs;
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
-        status = simple_simpls(ctx, X_buf, Y_buf, rows, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, Y_buf, rows, width, q, a, coefs, nullptr);
     } else {
-        status = simple_nipals(ctx, X_buf, Y_buf, rows, p, q, a, coefs, prefixes);
+        // Once the fit equals the ridge solution, X'Y holds only rounding errors. A
+        // component taken from them can spoil the coefficients.
+        const double floor = std::numeric_limits<double>::epsilon() *
+                             std::sqrt(squared_norm(X_buf)) * std::sqrt(squared_norm(Y_buf));
+        status = simple_nipals(ctx, X_buf, Y_buf, rows, width, q, a, coefs, prefixes, floor);
     }
     if (status != N4M_OK) return status;
-    unscale_coefficients(coefs, p, q, x_scale, y_scale);
+    const auto restore = [&](std::vector<double>& b) {
+        b.resize(p * q, 0.0);
+        for (std::size_t k = width < p ? n : 0; k-- > 0;) {
+            for (std::size_t t = 0; t < q; ++t) {
+                double dot = b[k * q + t];
+                for (std::size_t f = k + 1; f < p; ++f) dot += qr[f * n + k] * b[f * q + t];
+                dot *= tau[k];
+                b[k * q + t] -= dot;
+                for (std::size_t f = k + 1; f < p; ++f) b[f * q + t] -= dot * qr[f * n + k];
+            }
+        }
+        unscale_coefficients(b, p, q, x_scale, y_scale);
+    };
+    restore(coefs);
     if (prefixes != nullptr) {
-        for (auto& prefix : *prefixes) unscale_coefficients(prefix, p, q, x_scale, y_scale);
+        for (auto& prefix : *prefixes) restore(prefix);
     }
     out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);

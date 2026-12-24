@@ -2,7 +2,7 @@
 """Defaults of the AOM roles: the settings of the AOM paper (arXiv 2605.13587).
 
 The compact bank of nine operators, at most 15 components, five folds, centred
-and never scaled spectra. AOMChainRidgePLS screens one chain instead of the grid.
+and never scaled spectra.
 """
 
 import base64
