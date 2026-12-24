@@ -5303,9 +5303,9 @@ NativeMethod.register("models.regularized.ridge_pls", RidgePLS);
 export interface RobustPLSParams {
     /** Default 2. */
     n_components?: number;
-    /** Default 1.345. */
+    /** Default 0. */
     huber_k?: number;
-    /** Default 5. */
+    /** Default 30. */
     max_irls_iter?: number;
     /** Default true. */
     center_x?: boolean;

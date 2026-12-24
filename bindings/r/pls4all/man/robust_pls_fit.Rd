@@ -4,7 +4,7 @@
 \alias{robust_pls_fit}
 \title{Robust PLS via Huber IRLS.}
 \usage{
-robust_pls_fit(X, Y, n_components, huber_k = 1.345, max_irls_iter = 20L)
+robust_pls_fit(X, Y, n_components, huber_k = 4, max_irls_iter = 30L)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,7 +13,7 @@ robust_pls_fit(X, Y, n_components, huber_k = 1.345, max_irls_iter = 20L)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{huber_k}{Numeric >= 0. Huber loss tuning constant.}
+\item{huber_k}{Numeric > 0. Tuning constant of the Fair weight.}
 
 \item{max_irls_iter}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 }

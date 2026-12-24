@@ -1986,8 +1986,8 @@ const ParamSpec kParams_models_regularized_ridge_pls[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_regularized_ridge_pls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_models_regularized_robust_pls_n_components[] = {2};
-const double kDefault_models_regularized_robust_pls_huber_k[] = {1.345};
-const std::int64_t kDefault_models_regularized_robust_pls_max_irls_iter[] = {5};
+const double kDefault_models_regularized_robust_pls_huber_k[] = {0.0};
+const std::int64_t kDefault_models_regularized_robust_pls_max_irls_iter[] = {30};
 const std::int64_t kDefault_models_regularized_robust_pls_center_x[] = {1};
 const std::int64_t kDefault_models_regularized_robust_pls_scale_x[] = {0};
 const std::int64_t kDefault_models_regularized_robust_pls_center_y[] = {1};
@@ -2015,9 +2015,9 @@ const ParamSpec kParams_models_regularized_robust_pls[] = {
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_preset, 3, false, false, true},
     {"score_centring", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_score_centring, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_score_centring, 2, false, false, true},
 };
-const PresetValue kPresetValues_models_regularized_robust_pls_0[] = {{9, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}, {2, INT64_C(30), 0.0, false}};
-const PresetValue kPresetValues_models_regularized_robust_pls_1[] = {{11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}, {2, INT64_C(30), 0.0, false}};
-const PresetSpec kPresets_models_regularized_robust_pls[] = {{"chemometrics_1_4_4", "chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order)", kPresetValues_models_regularized_robust_pls_0, 4}, {"chemometrics_1_4_4_l1m", "chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component)", kPresetValues_models_regularized_robust_pls_1, 3}};
+const PresetValue kPresetValues_models_regularized_robust_pls_0[] = {{9, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}};
+const PresetValue kPresetValues_models_regularized_robust_pls_1[] = {{11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}};
+const PresetSpec kPresets_models_regularized_robust_pls[] = {{"chemometrics_1_4_4", "chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order)", kPresetValues_models_regularized_robust_pls_0, 3}, {"chemometrics_1_4_4_l1m", "chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component)", kPresetValues_models_regularized_robust_pls_1, 2}};
 const std::int64_t kDefault_models_regularized_weighted_pls_n_components[] = {2};
 const std::int64_t kDefault_models_regularized_weighted_pls_center_x[] = {1};
 const std::int64_t kDefault_models_regularized_weighted_pls_scale_x[] = {1};

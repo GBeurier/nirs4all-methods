@@ -68,14 +68,14 @@ def weighted_line(x, y, weights, z):
     return intercept + slope * z
 
 
-@pytest.mark.parametrize("weighting", ["tukey", "huber"])
-def test_residual_reweighting(weighting):
+@pytest.mark.parametrize("weighting, constant", [("tukey", 4.685), ("huber", 1.345)])
+def test_residual_reweighting(weighting, constant):
     x = np.arange(11.0)
     y = 2 * x + np.sin(x)
     y[4] += 15
     initial = weighted_line(x, y, np.ones_like(y), x)
     absolute = np.abs(y - initial)
-    u = absolute / (1.4826 * np.median(absolute) * 1.345)
+    u = absolute / (1.4826 * np.median(absolute) * constant)
     weights = (
         np.maximum(1 - u**2, 0) ** 2 if weighting == "tukey" else 1 / np.maximum(u, 1)
     )

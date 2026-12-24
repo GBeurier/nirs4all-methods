@@ -673,8 +673,8 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                                    REAL(w), (int64_t)Rf_length(w), &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "robust_pls") == 0) {
-        double k = get_double(params, "huber_k", 1.345);
-        int it = get_int(params, "max_irls_iter", 20);
+        double k = get_double(params, "huber_k", 4.0);
+        int it = get_int(params, "max_irls_iter", 30);
         st = n4m_estimators_robust_pls_fit(ctx, cfg, &Xv, &Yv, k, it, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "ridge_pls") == 0) {

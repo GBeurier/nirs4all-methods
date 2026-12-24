@@ -470,7 +470,12 @@ std::unique_ptr<Adapter> make_affine_cppls(const MethodSpec&) {
 
 std::unique_ptr<Adapter> make_affine_robust_pls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_estimators_robust_pls_fit(ctx, cfg, in.X, in.Y, p.get_double("huber_k"),
+        // 0 is the published constant of each weighting: Fair (PRM), Huber, Tukey.
+        constexpr double kPublished[] = {4.0, 1.345, 4.685};
+        const double given = p.get_double("huber_k");
+        const double k =
+            given > 0.0 ? given : kPublished[static_cast<std::size_t>(p.get_int("weighting"))];
+        return n4m_estimators_robust_pls_fit(ctx, cfg, in.X, in.Y, k,
                                              narrow(p.get_int("max_irls_iter")), out);
     }, [](const Params& p, n4m_config_t* cfg) {
         const auto weighting = p.get_int("weighting");

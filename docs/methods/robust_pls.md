@@ -12,8 +12,8 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `huber_k` | `double` | `1.345` | Huber threshold (in residual-stdev units) controlling IRLS reweighting; smaller = more robust. |
-| `max_irls_iter` | `int` | `5` | Maximum IRLS reweighting iterations. |
+| `huber_k` | `double` | `0.0` | Tuning constant of the weight; 0 takes the published one: 4 for `prm`, 1.345 for `huber`, 4.685 for `tukey`. |
+| `max_irls_iter` | `int` | `30` | Maximum IRLS reweighting iterations. |
 | `center_x` | `bool` | `True` | Subtract the centre chosen by `centring` from X (Huber and Tukey: the mean). |
 | `scale_x` | `bool` | `False` | Divide the columns of X by their MAD times 1.4826 (Huber and Tukey: standard deviation). |
 | `center_y` | `bool` | `True` | Subtract the median of y (Huber and Tukey: the mean). |
@@ -30,8 +30,8 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `chemometrics_1_4_4` | chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order) | `centring=column_median`, `score_centring=recycled_medians` | `huber_k=4.0`, `max_irls_iter=30` |
-| `chemometrics_1_4_4_l1m` | chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component) | `score_centring=recycled_medians` | `huber_k=4.0`, `max_irls_iter=30` |
+| `chemometrics_1_4_4` | chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order) | `centring=column_median`, `score_centring=recycled_medians` | `huber_k=4.0` |
+| `chemometrics_1_4_4_l1m` | chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component) | `score_centring=recycled_medians` | `huber_k=4.0` |
 
 ## Explanations
 
@@ -49,11 +49,11 @@ Calibration containing moderate response or leverage contamination where robust 
 
 ### Limits and validation
 
-The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode. `chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts one L1 median from the scores, as published. `preset=chemometrics_1_4_4_l1m` agrees with the default of the package, `opt="l1m"`, and `preset=chemometrics_1_4_4` with `opt="median"`. The package stops its L1 median at 1e-8, so predictions agree within 1e-7 of the range of the target; with that minimum finished they agree within 1e-13. With `opt="l1m"` the package stops with an error for one component.
+The default PRM-style path uses Fair weights and huber_k is their tuning constant, 4 by default as published. Huber and Tukey weights are options. `chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts one L1 median from the scores, as published. `preset=chemometrics_1_4_4_l1m` agrees with the default of the package, `opt="l1m"`, and `preset=chemometrics_1_4_4` with `opt="median"`. The package stops its L1 median at 1e-8, so predictions agree within 1e-7 of the range of the target; with that minimum finished they agree within 1e-13. With `opt="l1m"` the package stops with an error for one component.
 
 ### Implementation
 
-PRM centres the training spectra at their L1 median by default, the point with the least sum of distances to the rows, as the paper and `chemometrics::prm(opt="l1m")` do. Weiszfeld steps lengthened by the secant rule find it, to 1e-12 of the median distance. `centring="column_median"` takes the median of each column, as `opt="median"`. The scores are centred in the same way. The response is centred at its median. Both scale flags default to false. An enabled scale flag divides the corresponding columns by their MAD, with R's factor 1.4826 and unit scaling for zero MAD, before the L1 median. `center_x` and `center_y` turn the centring of the data off. The weighted latent fits reuse that preprocessing without re-centring. The public `huber_k` is the Fair tuning constant in PRM mode. The legacy branch performs Huber IRLS.
+PRM centres the training spectra at their L1 median by default, the point with the least sum of distances to the rows, as the paper and `chemometrics::prm(opt="l1m")` do. Weiszfeld steps lengthened by the secant rule find it, to 1e-12 of the median distance. `centring="column_median"` takes the median of each column, as `opt="median"`. The scores are centred in the same way. The response is centred at its median. Both scale flags default to false. An enabled scale flag divides the corresponding columns by their MAD, with R's factor 1.4826 and unit scaling for zero MAD, before the L1 median. `center_x` and `center_y` turn the centring of the data off. The weighted latent fits reuse that preprocessing without re-centring. `huber_k` is the tuning constant of the weight; 0 takes the published one: 4 for PRM, 1.345 for Huber and 4.685 for Tukey weights.
 
 ### Sources and provenance
 
@@ -88,9 +88,9 @@ from n4m.estimators.regression.robust import robust_pls
 result = robust_pls(X, y)
 ```
 
-Source signature: `robust_pls(X, y, *, huber_k: float = 1.345, max_irls_iter: int = 5, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788)).
+Source signature: `robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788)).
 
-**R (source-verified):** [`robust_pls(formula, data, ncomp = 2L, huber_k = 1.345, max_irls_iter = 20L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`robust_pls(formula, data, ncomp = 2L, huber_k = 4, max_irls_iter = 30L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
 **MATLAB / Octave (source-verified):** [`robust_pls(X, Y, n_components, huber_k, max_irls_iter)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/robust_pls.m).
 

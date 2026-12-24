@@ -858,7 +858,7 @@ def weighted_pls_fit(ctx: Context, cfg: Config,
 def robust_pls_fit(ctx: Context, cfg: Config,
                     X: Any, Y: Any,
                     huber_k: float,
-                    max_irls_iter: int = 5) -> MethodResult:
+                    max_irls_iter: int = 30) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)

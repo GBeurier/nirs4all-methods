@@ -155,6 +155,7 @@ METHOD_PARAM_OVERRIDES: dict[tuple[str, str], str] = {
     # ECR: elastic-net mixing (interpreted as the L2/L1 trade-off in the C kernel).
     ("ecr", "alpha"): "Elastic-net mixing weight (0 = pure L2, 1 = pure L1) applied to the PLS coefficient path.",
     # Robust PLS: medians and MAD, not means and standard deviations.
+    ("robust_pls", "huber_k"): "Tuning constant of the weight; 0 takes the published one: 4 for `prm`, 1.345 for `huber`, 4.685 for `tukey`.",
     ("robust_pls", "center_x"): "Subtract the centre chosen by `centring` from X (Huber and Tukey: the mean).",
     ("robust_pls", "scale_x"): "Divide the columns of X by their MAD times 1.4826 (Huber and Tukey: standard deviation).",
     ("robust_pls", "center_y"): "Subtract the median of y (Huber and Tukey: the mean).",

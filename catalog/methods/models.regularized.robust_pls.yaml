@@ -63,11 +63,11 @@ estimator:
       min: 1
     - name: "huber_k"
       type: "double"
-      default: 1.345
+      default: 0.0
       min: 0.0
     - name: "max_irls_iter"
       type: "int"
-      default: 5
+      default: 30
       min: 1
     - name: "center_x"
       type: "bool"
@@ -111,11 +111,11 @@ estimator:
     - id: "chemometrics_1_4_4"
       reference: "chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order)"
       fixed: "[centring=column_median, score_centring=recycled_medians]"
-      defaults: "[huber_k=4.0, max_irls_iter=30]"
+      defaults: "[huber_k=4.0]"
     - id: "chemometrics_1_4_4_l1m"
       reference: "chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component)"
       fixed: "[score_centring=recycled_medians]"
-      defaults: "[huber_k=4.0, max_irls_iter=30]"
+      defaults: "[huber_k=4.0]"
 fq_name: "n4m.estimators.regression.robust.robust_pls"
 leaf: "robust_pls"
 legacy_ids:

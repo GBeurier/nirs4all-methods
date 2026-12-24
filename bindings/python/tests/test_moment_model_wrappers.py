@@ -6290,7 +6290,7 @@ def test_i32_endpoints_forward_without_large_fit(field, value, _i32_native_calls
     setter, fit = events[-2:]
     assert setter["value"] == (value if field == "n_components" else 2)
     assert setter["status"] == 0
-    assert fit["value"] == (value if field == "max_irls_iter" else 5)
+    assert fit["value"] == (value if field == "max_irls_iter" else 30)
     assert "status" not in fit
 
 

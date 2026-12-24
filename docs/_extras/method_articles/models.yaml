@@ -1174,7 +1174,7 @@ models.regularized.robust_pls:
   when_to_use: |-
     Calibration containing moderate response or leverage contamination where robust residual weighting is justified.
 
-    The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; the residual IRLS profiles support Huber and Tukey weights.
+    The default PRM-style path uses Fair weights and uses huber_k as its tuning constant; the residual IRLS profiles support Huber and Tukey weights.
   principle: >-
     The default single-response partial robust M-regression profile centres the spectra and the scores at
     their L1 median and the response at its median, with optional $1.4826\,\mathrm{MAD}$ scaling. The residual control sets the Fair weight rather than a hard
@@ -1187,9 +1187,9 @@ models.regularized.robust_pls:
   quantitative: true
   parameters:
     tol: Stop when the largest absolute weight change is at most this value. Zero runs the requested iteration count.
-    weighting: Partial robust M regression or weighted PLS with Huber or Tukey residual weights. For Tukey, set huber_k to the desired cutoff, commonly 4.685.
+    weighting: Partial robust M regression or weighted PLS with Huber or Tukey residual weights. Each has its own constant huber_k.
     n_components: Number of latent components extracted (k).
-    huber_k: Fair residual weight tuning constant in the default single-response PRM profile.
+    huber_k: Tuning constant of the weight. 0 takes the published constant, 4 for prm, 1.345 for huber and 4.685 for tukey. The direct functions fit prm and need a value above 0.
     max_irls_iter: Maximum IRLS reweighting iterations.
     centring: Centre of the spectra and of the scores in the PRM profile, their L1 median or the median of each column.
     preset: "chemometrics_1_4_4_l1m gives the default of R prm and chemometrics_1_4_4 its opt='median'. Both repeat the medians of the scores in column-major order, so the fit depends on the row order."

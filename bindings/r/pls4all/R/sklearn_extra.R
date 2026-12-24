@@ -34,11 +34,11 @@ ecr <- function(formula, data, ncomp = 2L, alpha = 0.5,
 #'   in-sample predictions, training RMSE, and method-specific
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
-#' @param huber_k Numeric >= 0. Huber loss tuning constant.
+#' @param huber_k Numeric > 0. Tuning constant of the Fair weight.
 #' @param max_irls_iter Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @export
 robust_pls <- function(formula, data, ncomp = 2L,
-                        huber_k = 1.345, max_irls_iter = 20L,
+                        huber_k = 4, max_irls_iter = 30L,
                         na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)

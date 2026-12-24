@@ -8,8 +8,8 @@ robust_pls(
   formula,
   data,
   ncomp = 2L,
-  huber_k = 1.345,
-  max_irls_iter = 20L,
+  huber_k = 4,
+  max_irls_iter = 30L,
   na.action = stats::na.omit
 )
 }
@@ -23,7 +23,7 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{huber_k}{Numeric >= 0. Huber loss tuning constant.}
+\item{huber_k}{Numeric > 0. Tuning constant of the Fair weight.}
 
 \item{max_irls_iter}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 

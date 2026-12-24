@@ -1,13 +1,13 @@
 % Defaults that the Octave wrappers have published since 1.10.0. Some differ from
 % the defaults of the native roles. Both are valid settings, so a change of
-% either is a change of published results. AOM-PLS and POP-PLS are the exception:
-% every form has the defaults of the AOM paper.
+% either is a change of published results. AOM-PLS, POP-PLS and robust PLS are the
+% exception: every form has the defaults of the paper.
 [i, j] = ndgrid(1:80, 1:12);
 X = (sin(0.7 * i .* j) + cos(0.3 * i + j)) .* j / 4;
 y = 10 * X(:, 2) - 5 * X(:, 5) + sin(5 * i(:, 1));
 same = @(a, b) assert(a.predictions, b.predictions, 1e-10);
 same(n4m.ridge_pls(X, y, 2), n4m.ridge_pls(X, y, 2, 1.0));
-same(n4m.robust_pls(X, y, 2), n4m.robust_pls(X, y, 2, 1.345, 20));
+same(n4m.robust_pls(X, y, 2), n4m.robust_pls(X, y, 2, 4, 30));
 same(n4m.recursive_pls(X, y, 2), n4m.recursive_pls(X, y, 2, 50));
 same(n4m.lw_pls(X, y, 2), n4m.lw_pls(X, y, 2, 30));
 same(n4m.gpr_pls(X, y, 2), n4m.gpr_pls(X, y, 2, 1.0, 1e-4));

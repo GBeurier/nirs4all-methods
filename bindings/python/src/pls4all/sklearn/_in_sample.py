@@ -155,7 +155,7 @@ class RobustPLSRegression(_MethodResultRegressor):
     _native_affine_model = True
 
     def __init__(
-        self, n_components: int = 2, *, huber_k: float = 1.345, max_irls_iter: int = 20
+        self, n_components: int = 2, *, huber_k: float = 4.0, max_irls_iter: int = 30
     ) -> None:
         self.n_components = n_components
         self.huber_k = huber_k

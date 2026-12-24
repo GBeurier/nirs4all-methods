@@ -592,8 +592,8 @@ class NativeRobustPLSRegressor(_NativeDirectMomentRegressor):
     def __init__(
         self,
         *,
-        huber_k: float = 1.345,
-        max_irls_iter: int = 5,
+        huber_k: float = 4.0,
+        max_irls_iter: int = 30,
         n_components: int = 2,
         center_x: bool | None = None,
         scale_x: bool | None = False,

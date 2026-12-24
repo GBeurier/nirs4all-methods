@@ -76,14 +76,12 @@ sizes: the predictions of `lw_pls` were wrong by up to 90 % on spectra near 1e-6
 loses digits on small columns: its predictions change by at most 1e-9 of the range of the
 target on ordinary spectra. The two others keep their bytes there.
 
-Every language: `models.pls.pls_regression` with every solver, `models.pls.pcr` and the
-methods that use their engine stop at the rank of spectra far from zero. The limit
-left out the rounding error of the centring: with spectra of rank 2 and a mean of 50 to
-5000, more components than the rank gave predictions up to 1e12 times the range of the target.
-A column that is constant up to rounding is not scaled any more. Coefficients and
-predictions of ordinary fits keep their bytes. The published component resolution now
-contains this error, 2 eps times the size before centring (times sqrt(n) for `pcr`), and is
-larger, so the bytes of a saved model change.
+Every language: `models.pls.pls_regression` and `models.pls.pcr` do not scale a column that
+is constant up to rounding any more. Other fits and saved models keep their bytes.
+
+Known limit, as in release 1.10, scikit-learn and R `pls`: with more components than the rank
+of spectra without any noise, and a mean of 50 times their spread or more, PLS and PCR can
+return very large predictions.
 
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows, and it centres the spectra and the scores at their L1 median,
@@ -95,7 +93,12 @@ default weighting changes, also with one component. In 200 fits on two data sets
 largest change of a held-out prediction is 17 % of the range of the target
 (median of the fits; 60 % at worst), and the prediction error is 2 % higher at
 the median. The new option `centring="column_median"` gives the median of each
-column. For the results of R, use `preset="chemometrics_1_4_4"`
+column. The default constant of the weight is the published one, 4 in place of 1.345, which
+belongs to Huber's weight, with up to 30 iterations in place of 5: with 10 % of wrong
+reference values the median error on new rows is 0.075 in place of 0.100 (40 sets).
+`huber_k=0`, the new default, takes the published constant of each weighting: 4 for `prm`,
+1.345 for `huber` and 4.685 for `tukey`. The direct functions of every language have the
+same defaults. For the results of R, use `preset="chemometrics_1_4_4"`
 (`prm(opt = "median")`, the results of release 1.10 with the options of R) or
 `preset="chemometrics_1_4_4_l1m"` (`prm(opt = "l1m")`). The direct functions
 (`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) take the L1 median

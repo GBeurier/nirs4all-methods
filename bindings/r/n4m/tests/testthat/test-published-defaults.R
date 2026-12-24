@@ -13,7 +13,7 @@ data <- local({
 test_that("signature defaults are the published ones", {
   published <- list(
     ridge_fit = list(ridge_lambda = 1), ridge_pls_fit = list(ridge_lambda = 1),
-    ridge_pls = list(ridge_lambda = 1), robust_pls_fit = list(huber_k = 1.345, max_irls_iter = 20L),
+    ridge_pls = list(ridge_lambda = 1), robust_pls_fit = list(huber_k = 4, max_irls_iter = 30L),
     recursive_pls_fit = list(window_size = 50L), lw_pls_fit = list(n_neighbors = 30L),
     gpr_pls_fit = list(length_scale = 1, noise_level = 1e-4), pds_fit = list(window_half_width = 2L),
     savgol_transform = list(polyorder = 3L), n4m_splitter_run = list(n_splits = 3L),
@@ -25,7 +25,7 @@ test_that("signature defaults are the published ones", {
 
 test_that("omitted parameters are the published ones", {
   published <- list(
-    ridge_pls = list(ridge_lambda = 1), robust_pls = list(huber_k = 1.345, max_irls_iter = 20L),
+    ridge_pls = list(ridge_lambda = 1), robust_pls = list(huber_k = 4, max_irls_iter = 30L),
     recursive_pls = list(window_size = 50L), lw_pls = list(n_neighbors = 30L),
     gpr_pls = list(length_scale = 1, noise_level = 1e-4), sparse_simpls = list(sparsity_lambda = 0.05))
   for (name in names(published))

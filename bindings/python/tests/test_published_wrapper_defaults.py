@@ -24,7 +24,7 @@ PUBLISHED = {
     wrappers.SparseSimplsRegression: {"sparsity_lambda": 0.05},
     wrappers.Ridge: {"alpha": 1.0, "scale_x": False},
     wrappers.RidgePLSRegression: {"ridge_lambda": 1.0},
-    wrappers.RobustPLSRegression: {"huber_k": 1.345, "max_irls_iter": 20},
+    wrappers.RobustPLSRegression: {"huber_k": 4.0, "max_irls_iter": 30},
     wrappers.RecursivePLSRegression: {"window_size": 50},
     wrappers.LWPLSRegression: {"n_neighbors": 30},
     wrappers.PDSTransformer: {"window_half_width": 5},
@@ -52,7 +52,7 @@ def test_signature_defaults(wrapper) -> None:
 
 @pytest.mark.parametrize("wrapper, role", [
     (wrappers.RidgePLSRegression, roles.RidgePLS(ridge_lambda=1.0, **UNSCALED)),
-    (wrappers.RobustPLSRegression, roles.RobustPLS(max_irls_iter=20, **UNSCALED)),
+    (wrappers.RobustPLSRegression, roles.RobustPLS(**UNSCALED)),
 ], ids=["ridge_pls", "robust_pls"])
 def test_default_fits_do_not_scale(spectra, wrapper, role) -> None:
     X, y = spectra

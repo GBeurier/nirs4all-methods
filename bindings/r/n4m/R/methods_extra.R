@@ -32,13 +32,13 @@ di_pls_fit <- function(X_source, Y_source, n_components, X_target, di_lambda = 1
 
 #' Robust PLS via Huber IRLS.
 #' @param n_components Integer. Number of latent components.
-#' @param huber_k Numeric >= 0. Huber loss tuning constant.
+#' @param huber_k Numeric > 0. Tuning constant of the Fair weight.
 #' @param max_irls_iter Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 robust_pls_fit <- function(X, Y, n_components,
-                            huber_k = 1.345, max_irls_iter = 20L) {
+                            huber_k = 4, max_irls_iter = 30L) {
     n4m_method("robust_pls", X, Y, n_components,
                    params = list(huber_k = huber_k,
                                   max_irls_iter = as.integer(max_irls_iter)))

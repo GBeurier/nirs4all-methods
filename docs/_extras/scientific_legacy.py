@@ -130,7 +130,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "robust_pls": (
         "Calibration containing moderate response or leverage contamination where robust residual weighting is justified.",
-        "The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode. "
+        "The default PRM-style path uses Fair weights and huber_k is their tuning constant, 4 by default as published. Huber and Tukey weights are options. "
         "`chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts one L1 median from the scores, as published. `preset=chemometrics_1_4_4_l1m` agrees with the default of the package, `opt=\"l1m\"`, and `preset=chemometrics_1_4_4` with `opt=\"median\"`. The package stops its L1 median at 1e-8, so predictions agree within 1e-7 of the range of the target; with that minimum finished they agree within 1e-13. With `opt=\"l1m\"` the package stops with an error for one component.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -1123,8 +1123,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                       'is claimed.',
              'principle': 'This routine fits a SIMPLS mapping from Y to X and then converts that '
                           'map into a predictor from X to Y with the regularized right '
-                          'pseudoinverse $\\mathbf A^T(\\mathbf A\\mathbf A^T+10^{-6}\\mathbf '
-                          'I)^{-1}$. The name does not denote a fixed mid-infrared absorbance '
+                          'pseudoinverse $\\mathbf A^T(\\mathbf G+10^{-6}\\operatorname{diag}\\mathbf '
+                          'G)^{-1}$ with $\\mathbf G=\\mathbf A\\mathbf A^T$. The name does not denote a fixed mid-infrared absorbance '
                           'transform or OSC procedure.',
              'title': 'MIR-PLS inverse-regression variant'},
  'missing_aware_nipals': {
@@ -1639,8 +1639,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                   'corresponding columns by their MAD, with R\'s factor 1.4826 and '
                                   'unit scaling for zero MAD, before the L1 median. `center_x` and '
                                   '`center_y` turn the centring of the data off. The weighted latent fits reuse that preprocessing '
-                                  'without re-centring. The public `huber_k` is the Fair tuning constant '
-                                  'in PRM mode. The legacy branch performs Huber IRLS.',
+                                  'without re-centring. `huber_k` is the tuning constant of the weight; '
+                                  '0 takes the published one: 4 for PRM, 1.345 for Huber and 4.685 for '
+                                  'Tukey weights.',
                 'paper': 'Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). '
                          '*Partial robust M-regression*. Chemometrics and Intelligent Laboratory '
                          'Systems 79(1--2), 55--64. DOI '

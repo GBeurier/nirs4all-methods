@@ -429,8 +429,8 @@ static int n4m_wasm_model_fit_tier_b(
             break;
         }
         case MK_ROBUST_PLS: {
-            double huber_k = n_params >= 1 ? params[0] : 1.345;
-            int max_irls = n_params >= 2 ? (int)params[1] : 20;
+            double huber_k = n_params >= 1 ? params[0] : 4.0;
+            int max_irls = n_params >= 2 ? (int)params[1] : 30;
             s = n4m_estimators_robust_pls_fit(ctx, cfg, &xv, &yv, huber_k, max_irls, &res);
             break;
         }
