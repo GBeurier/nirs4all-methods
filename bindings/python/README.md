@@ -24,7 +24,7 @@ import numpy as np
 import pls4all
 from pls4all.sklearn import PLSRegression
 
-print(pls4all.version())      # e.g. "1.9.0+abi.2.32.0"
+print(pls4all.version())      # e.g. "1.11.0+abi.2.32.0"
 print(pls4all.abi_version())  # (2, 32, 0)
 
 rng = np.random.default_rng(0)
@@ -237,7 +237,7 @@ matching native library from the same Methods release. On Linux, use the
 following commands with your local paths.
 
 ```bash
-python -m pip install /path/to/pls4all-1.10.1.tar.gz
+python -m pip install /path/to/pls4all-1.11.0.tar.gz
 export PLS4ALL_LIB_PATH=/path/to/nirs4all-methods/build/dev-release/cpp/src/libn4m.so
 python -c 'import pls4all; print(pls4all.version(), pls4all.abi_version())'
 ```

@@ -404,7 +404,8 @@ in-control rows raise a monitoring alarm. No value changes.
 A sparse SIMPLS model can be saved and loaded, and it has the latent vectors of
 its fit on the selected features. ABI 2.32 adds
 `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`, and
-`n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y`.
+`n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y`. The Rust crate
+advances to `n4m` 0.8.0 for ABI 2.32.
 
 ## [1.10.1] - 2026-12-21
 
