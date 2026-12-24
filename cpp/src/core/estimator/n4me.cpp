@@ -147,6 +147,13 @@ bool declares_all(const MethodSpec& spec, const std::vector<std::string>& names)
     });
 }
 
+// The AOM and POP selectors never scaled, but stored these two options up to
+// release 1.10: read and dropped.
+bool retired_param(const std::string& method_id, const std::string& name) {
+    return (method_id == "aom_pop.aom_pls" || method_id == "aom_pop.pop_pls") &&
+           (name == "scale_x" || name == "scale_y");
+}
+
 std::string resolve_former_id(const Reader& r, const std::string& method_id) {
     const MethodSpec* named = method_at(method_index(method_id.c_str()));
     std::vector<std::string> names;
@@ -249,9 +256,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     const MethodSpec& spec = *method_at(index);
     Params params(spec);
     std::uint32_t n_params = 0;
-    if (!r.u32(n_params) || n_params > static_cast<std::uint32_t>(spec.n_params)) {
-        return corrupt(ctx, "N4ME parameter count does not match the method");
-    }
+    if (!r.u32(n_params)) return corrupt(ctx, "truncated N4ME parameter count");
     // A stored package convention is evidence of the selected preset, never
     // an override. Check after reading the selector, independent of wire order.
     std::vector<std::int64_t> internal(static_cast<std::size_t>(spec.n_params - spec.public_count()), -1);
@@ -262,6 +267,10 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
         if (!r.str(name, kMaxName) || !r.u32(type) || !r.u64(count) ||
             count > r.remaining() / 8) {
             return corrupt(ctx, "truncated N4ME parameter");
+        }
+        const unsigned char* skipped = nullptr;
+        if (retired_param(method_id, name) && r.take(static_cast<std::size_t>(count) * 8, skipped)) {
+            continue;
         }
         const std::int32_t pi = param_index(spec, name.c_str());
         if (pi < 0 || static_cast<std::uint32_t>(spec.params[pi].type) != type ||

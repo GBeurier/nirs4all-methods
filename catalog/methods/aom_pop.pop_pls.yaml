@@ -60,8 +60,9 @@ publications: []
 notes: >-
   Original Methods calibration. Greedily choose the best preprocessing extension at each PLS
   component using cross-validation, then select and refit the best prefix. Both predictors and
-  responses are column-centred and unscaled in every fold and in the refit. The four centering
-  and scaling flags are accepted for compatibility.
+  responses are column-centred and unscaled in every fold and in the refit. The two centering
+  flags are accepted for compatibility. The defaults, at most 15 components and five folds, are
+  the settings of Beurier et al. (2026), https://arxiv.org/abs/2605.13587.
 c_surface:
   - "n4m_model_selection_pop_pls_result_destroy"
   - "n4m_model_selection_pop_pls_result_get_best_score"
@@ -88,7 +89,7 @@ estimator:
   params:
     - name: "max_components"
       type: "int"
-      default: 3
+      default: 15
       min: 1
     - name: "op_kinds"
       type: "int_array"
@@ -104,18 +105,12 @@ estimator:
       default: "[1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0]"
     - name: "cv"
       type: "int"
-      default: 3
+      default: 5
       min: 2
     - name: "center_x"
       type: "bool"
       default: true
-    - name: "scale_x"
-      type: "bool"
-      default: true
     - name: "center_y"
-      type: "bool"
-      default: true
-    - name: "scale_y"
       type: "bool"
       default: true
 fq_name: "n4m.model_selection.aom_search.pop_pls"

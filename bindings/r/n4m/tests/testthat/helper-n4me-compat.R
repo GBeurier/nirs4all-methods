@@ -92,6 +92,12 @@ assert_n4me_reexport_equivalent <- function(original, current, writer = c(2L, 15
       length(parameters) == 1L && identical(rawToChar(parameters[[1L]][[1L]]), "eps")) {
     before$state[[1L]] <- charToRaw("preprocessing.scatter.correlation_weighted_snv")
   }
+  # Up to 1.10 the AOM and POP selectors stored two scaling options that
+  # changed no result. They are read and dropped.
+  if (rawToChar(before$state[[1L]]) %in% c("aom_pop.aom_pls", "aom_pop.pop_pls")) {
+    before$state[[2L]] <- Filter(
+      function(p) !(rawToChar(p[[1L]]) %in% c("scale_x", "scale_y")), parameters)
+  }
   stopifnot(identical(before$writer, writer),
             identical(after$writer, as.integer(n4m_abi_version())),
             identical(before$framing, after$framing), identical(before$state, after$state))

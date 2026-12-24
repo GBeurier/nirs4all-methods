@@ -1120,7 +1120,8 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
         CHECK(scores[op] == fit.scalar("best_score"));
         CHECK(*std::min_element(scores.begin(), scores.end()) == scores[op]);
         const auto curves = fit.matrix("rmse_curves", rows, cols);
-        CHECK(rows == static_cast<int64_t>(kinds.size()) && cols == 3);
+        // The default of 15 components, cut to the columns.
+        CHECK(rows == static_cast<int64_t>(kinds.size()) && cols == kCols);
     }
     current_ = "pop pls diagnostics";
     {
@@ -1129,9 +1130,37 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
         const auto kinds = fit.ints("operator_kinds");
         int64_t rows = 0, cols = 0;
         fit.matrix("component_scores", rows, cols);
-        CHECK(rows == 3 && cols == static_cast<int64_t>(kinds.size()));
+        CHECK(rows == kCols && cols == static_cast<int64_t>(kinds.size()));
         fit.matrix("prefix_scores", rows, cols);
-        CHECK(rows == 3 && cols == 1);
+        CHECK(rows == kCols && cols == 1);
+    }
+    current_ = "aom defaults on six rows";
+    n4m_matrix_view_t X = in.X, Y = in.Y;
+    X.rows = Y.rows = 6;
+    n4m_fit_inputs_v1_t few{};
+    few.struct_size = sizeof(few);
+    few.X = &X;
+    few.Y = &Y;
+    const auto status = [&](const char* id, std::vector<int64_t> components) {
+        int32_t index = -1;
+        n4m_params_t* params = nullptr;
+        CHECK(n4m_method_find(id, &index) == N4M_OK);
+        CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+        if (!components.empty()) {
+            CHECK(n4m_params_set_int_array(params, "pls_components", components.data(),
+                                           static_cast<int64_t>(components.size())) == N4M_OK);
+        }
+        AomFit fit;
+        CHECK(n4m_estimator_create(ctx, id, params, &fit.est) == N4M_OK);
+        n4m_params_destroy(params);
+        return n4m_estimator_fit(ctx, fit.est, &few);
+    };
+    for (const char* id : {"aom_pop.aom_pls", "aom_pop.pop_pls"}) CHECK(status(id, {}) == N4M_OK);
+    for (const char* id : {"aom_pop.aom_pls_superblock", "aom_pop.aom_ridge_pls_superblock",
+                           "aom_pop.aom_chain_ridge_pls"}) {
+        CHECK(status(id, {}) == N4M_OK);
+        // Only the default list is an upper limit.
+        CHECK(status(id, {1, 5}) == N4M_ERR_INVALID_ARGUMENT);
     }
 }
 

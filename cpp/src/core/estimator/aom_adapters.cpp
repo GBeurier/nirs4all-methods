@@ -83,12 +83,26 @@ n4m_status_t fold_ids(n4m_context_t* ctx, const Params& params, const FitInputs&
     return N4M_OK;
 }
 
-n4m_status_t validation_plan(n4m_context_t* ctx, const Params& params, const FitInputs& in,
-                             PlanPtr& out) {
-    std::vector<std::int32_t> ids;
-    std::int32_t k = 0;
-    const n4m_status_t st = fold_ids(ctx, params, in, ids, k);
-    return st == N4M_OK ? validation_plan(ctx, ids, k, out) : st;
+// Largest PLS component count that every centred training fold can carry: below
+// its rows, and at most the columns.
+std::int32_t component_limit(const FitInputs& in, const std::vector<std::int32_t>& ids) {
+    std::vector<std::int64_t> held(
+        static_cast<std::size_t>(*std::max_element(ids.begin(), ids.end())) + 1U, 0);
+    for (const std::int32_t id : ids) ++held[static_cast<std::size_t>(id)];
+    const std::int64_t train = in.X->rows - *std::max_element(held.begin(), held.end());
+    return to_i32(std::max<std::int64_t>(std::min(train - 1, in.X->cols), 1));
+}
+
+// `pls_components` equal to its default, 1 to 15, is an upper limit: the counts
+// that the data cannot carry are left out. Any other list is taken as given.
+bool component_grid(const Params& params, const FitInputs& in,
+                    const std::vector<std::int32_t>& ids, std::vector<std::int32_t>& grid) {
+    grid = i32s(params.get_ints("pls_components"));
+    if (!params.at_default(param_index(params.spec(), "pls_components"))) return false;
+    const std::int32_t limit = component_limit(in, ids);
+    grid.erase(std::remove_if(grid.begin(), grid.end(), [limit](auto k) { return k > limit; }),
+               grid.end());
+    return true;
 }
 
 // `heads` [ridge, pls, ridge_pls] as the kernels' mask (1 Ridge, 2 PLS).
@@ -503,6 +517,9 @@ n4m_status_t fit_superblock(n4m_context_t* ctx, const Params& params, const FitI
     n4m_status_t st = operator_bank(ctx, params, bank);
     if (st == N4M_OK) st = fold_ids(ctx, params, in, ids, k);
     if (st != N4M_OK) return st;
+    if (options.head != core::SuperblockHead::kRidge) {
+        options.skip_failed_components = component_grid(params, in, ids, options.components);
+    }
     options.rms_scaling = params.get_int("block_scaling") == 0;
     options.center_x = params.get_bool("center_x");
     auto result = std::make_unique<n4m_method_result_s>();
@@ -558,7 +575,6 @@ n4m_status_t fit_pls_superblock(n4m_context_t* ctx, n4m_config_t*, const Params&
                                 const FitInputs& in, n4m_method_result_t** out) {
     core::SuperblockOptions o;
     o.head = core::SuperblockHead::kPls;
-    o.components = i32s(params.get_ints("pls_components"));
     o.center_y = params.get_bool("center_y");
     return fit_superblock(ctx, params, in, std::move(o), out);
 }
@@ -570,7 +586,6 @@ n4m_status_t fit_ridge_pls_superblock(n4m_context_t* ctx, n4m_config_t*, const P
     o.score_ridge = params.get_int("ridge_space") == 1;
     o.relative_alpha = params.get_int("ridge_alpha_mode") == 1;
     o.penalty_exponent = params.get_double("per_component_penalty");
-    o.components = i32s(params.get_ints("pls_components"));
     o.lambdas = params.get_doubles("ridge_lambdas");
     return fit_superblock(ctx, params, in, std::move(o), out);
 }
@@ -621,7 +636,7 @@ n4m_status_t fit_chain_ridge_pls(n4m_context_t* ctx, n4m_config_t*, const Params
     o.mixture_size = to_i32(params.get_int("max_mixture_size"));
     o.cd_iters = to_i32(params.get_int("cd_iters"));
     o.rho = params.get_double("rho");
-    o.components = i32s(params.get_ints("pls_components"));
+    component_grid(params, in, ids, o.components);
     o.lambdas = params.get_doubles("ridge_lambdas");
     o.center_x = params.get_bool("center_x");
     o.center_y = params.get_bool("center_y");
@@ -680,13 +695,21 @@ n4m_status_t copy_scores(n4m_method_result_s& out, const char* name, const R* r,
 }
 
 // The selectors' PLS: regression SIMPLS, as the n4m reference configures it.
+// `most` is max_components, or less when the training folds are small.
 n4m_status_t selector_setup(n4m_context_t* ctx, n4m_config_t* cfg, const Params& params,
-                            const FitInputs& in, BankPtr& bank, PlanPtr& plan) {
+                            const FitInputs& in, BankPtr& bank, PlanPtr& plan,
+                            std::int32_t& most) {
+    std::vector<std::int32_t> ids;
+    std::int32_t k = 0;
     n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_REGRESSION);
     if (st == N4M_OK) st = n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
     if (st == N4M_OK) st = n4m_config_set_deflation(cfg, N4M_DEFLATION_REGRESSION);
     if (st == N4M_OK) st = operator_bank(ctx, params, bank);
-    if (st == N4M_OK) st = validation_plan(ctx, params, in, plan);
+    if (st == N4M_OK) st = fold_ids(ctx, params, in, ids, k);
+    if (st == N4M_OK) st = validation_plan(ctx, ids, k, plan);
+    if (st == N4M_OK) {
+        most = std::min(to_i32(params.get_int("max_components")), component_limit(in, ids));
+    }
     return st;
 }
 
@@ -694,11 +717,12 @@ n4m_status_t fit_aom_pls(n4m_context_t* ctx, n4m_config_t* cfg, const Params& pa
                          const FitInputs& in, n4m_method_result_t** out) {
     BankPtr bank;
     PlanPtr plan;
-    n4m_status_t st = selector_setup(ctx, cfg, params, in, bank, plan);
+    std::int32_t most = 0;
+    n4m_status_t st = selector_setup(ctx, cfg, params, in, bank, plan, most);
     if (st != N4M_OK) return st;
     n4m_aom_global_result_t* raw = nullptr;
     st = n4m_model_selection_aom_pls_select(ctx, cfg, bank.get(), in.X, in.Y, plan.get(),
-                                            to_i32(params.get_int("max_components")), &raw);
+                                            most, &raw);
     const std::unique_ptr<n4m_aom_global_result_t, void (*)(n4m_aom_global_result_t*)> r(
         raw, n4m_model_selection_aom_pls_result_destroy);
     if (st != N4M_OK) return st;
@@ -747,11 +771,12 @@ n4m_status_t fit_pop_pls(n4m_context_t* ctx, n4m_config_t* cfg, const Params& pa
                          const FitInputs& in, n4m_method_result_t** out) {
     BankPtr bank;
     PlanPtr plan;
-    n4m_status_t st = selector_setup(ctx, cfg, params, in, bank, plan);
+    std::int32_t most = 0;
+    n4m_status_t st = selector_setup(ctx, cfg, params, in, bank, plan, most);
     if (st != N4M_OK) return st;
     n4m_aom_per_component_result_t* raw = nullptr;
     st = n4m_model_selection_pop_pls_select(ctx, cfg, bank.get(), in.X, in.Y, plan.get(),
-                                            to_i32(params.get_int("max_components")), &raw);
+                                            most, &raw);
     const std::unique_ptr<n4m_aom_per_component_result_t,
                           void (*)(n4m_aom_per_component_result_t*)>
         r(raw, n4m_model_selection_pop_pls_result_destroy);

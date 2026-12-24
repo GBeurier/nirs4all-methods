@@ -43,6 +43,7 @@ struct SuperblockOptions {
     bool one_se{false};
     bool fold_mean{false};   // lowest mean of the fold RMSEs, not RMSE of all held-out rows
     bool ridge_path{false};  // Ridge: one decomposition per fold, of the smaller Gram matrix
+    bool skip_failed_components{false};  // PLS: a count above the rank of a fold is not chosen
     bool score_ridge{false};
     bool relative_alpha{false};
     double penalty_exponent{0};

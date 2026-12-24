@@ -58,9 +58,14 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
     let id_start = reader.position;
     let method_id = reader.text();
     let id_end = reader.position;
+    let count_start = reader.position;
     let parameter_count = reader.u32();
     let mut historical_vsn = false;
+    // Up to 1.10 the AOM and POP selectors stored two scaling options that
+    // changed no result. They are read and dropped.
+    let mut retired = Vec::new();
     for _ in 0..parameter_count {
+        let start = reader.position;
         let name = reader.text();
         let kind = reader.u32();
         let count = reader.count().checked_mul(8).unwrap();
@@ -70,6 +75,11 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
             && kind == 2
             && count == 8;
         reader.take(count);
+        if matches!(method_id, "aom_pop.aom_pls" | "aom_pop.pop_pls")
+            && matches!(name, "scale_x" | "scale_y")
+        {
+            retired.push(start..reader.position);
+        }
     }
     let canonical_id = if historical_vsn {
         "preprocessing.scatter.correlation_weighted_snv"
@@ -121,6 +131,11 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
         }
     }
     assert_eq!(reader.position, reader.end);
+    let kept = parameter_count - u32::try_from(retired.len()).unwrap();
+    result[count_start..count_start + 4].copy_from_slice(&kept.to_le_bytes());
+    for range in retired.into_iter().rev() {
+        result.drain(range);
+    }
     if historical_vsn {
         let encoded_size = u32::try_from(canonical_id.len()).unwrap().to_le_bytes();
         result.splice(

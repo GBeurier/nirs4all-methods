@@ -107,6 +107,14 @@ def assert_n4me_reexport_equivalent(
         and [record[:3] for record in old_state["parameters"]] == [("eps", 2, 1)]
     ):
         old_state["method_id"] = "preprocessing.scatter.correlation_weighted_snv"
+    # Up to 1.10 the AOM and POP selectors stored two scaling options that
+    # changed no result. They are read and dropped.
+    if old_state["method_id"] in {"aom_pop.aom_pls", "aom_pop.pop_pls"}:
+        old_state["parameters"] = [
+            record
+            for record in old_state["parameters"]
+            if record[0] not in {"scale_x", "scale_y"}
+        ]
     assert old_state == new_state
     assert original[:8] == current[:8]
     # The decoded equality covers every outer body field and every learned

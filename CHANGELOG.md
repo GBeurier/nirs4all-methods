@@ -60,6 +60,28 @@ ridge keeps its values. The reference is now scikit-learn `NearestNeighbors`
 and `Ridge` on globally centered data, instead of nirs4all-aom 0.10.4, which
 has the same defect.
 
+Breaking, every language: five AOM roles have the defaults of the AOM paper
+(arXiv 2605.13587), at most 15 PLS components and five folds. They stopped at two
+or three components, which is too few for most spectra.
+
+- `aom_pop.aom_pls` and `aom_pop.pop_pls`: `max_components` is 15 and `cv` is 5.
+  Both were 3. Set `max_components=3, cv=3` for the old results.
+- `aom_pop.aom_chain_ridge_pls`, `aom_pop.aom_pls_superblock` and
+  `aom_pop.aom_ridge_pls_superblock`: `pls_components` is 1 to 15. It was 2. Set
+  `pls_components=[2]` for the old results. Both superblock fits take longer in
+  proportion to the number of counts: give a shorter list if time matters.
+- With few rows or wavelengths, `max_components` and the default list are reduced
+  to what the smallest training fold allows, so the defaults work from six rows.
+  A `max_components` that was too large was refused before, except when it was
+  equal to the rows of that fold. A list that you give is used as it is.
+- `pop_pls` stops when the spectra hold no further component. It was an error.
+- `scale_x` and `scale_y` of `aom_pls` and `pop_pls` are removed: they had no
+  effect. A model saved by 1.10 still loads and predicts. Remove both names from
+  your code, which is refused otherwise.
+
+The functions `aom_pls()`, `pop_pls()`, `aom_global_select` and the classes
+`AOMPLSRegressor` and `POPPLSRegressor` keep their defaults.
+
 R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
 Their predictions change when the threshold drops a feature.

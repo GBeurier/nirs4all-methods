@@ -75,7 +75,7 @@ estimator:
       default: "[1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0]"
     - name: "pls_components"
       type: "int_array"
-      default: "[2]"
+      default: "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]"
       min: 1
     - name: "cv"
       type: "int"

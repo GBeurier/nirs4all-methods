@@ -27,7 +27,7 @@ const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_chain_offsets[] = {0, 1,
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15, 7, 9, 7, 10, 8, 15};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16, 17, 20, 21, 24, 26, 27};
 const double kDefault_aom_pop_aom_chain_ridge_pls_chain_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0};
-const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_pls_components[] = {2};
+const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_pls_components[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 const double kDefault_aom_pop_aom_chain_ridge_pls_ridge_lambdas[] = {0.0, 0.1, 1.0, 10.0};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_center_x[] = {1};
@@ -46,7 +46,7 @@ const ParamSpec kParams_aom_pop_aom_chain_ridge_pls[] = {
     {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_ridge_pls_op_kinds, nullptr, 15, 0.0, 18.0, nullptr, 0, false, false},
     {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_ridge_pls_param_offsets, nullptr, 16, 0.0, kNaN, nullptr, 0, false, false},
     {"chain_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_ridge_pls_chain_params, 27, kNaN, kNaN, nullptr, 0, false, false},
-    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_ridge_pls_pls_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_ridge_pls_pls_components, nullptr, 15, 1.0, kNaN, nullptr, 0, false, false},
     {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_ridge_pls_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_ridge_pls_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_ridge_pls_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -176,15 +176,13 @@ const ParamSpec kParams_aom_pop_aom_chain_sweep[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_sweep_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_sweep_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_sweep_moment_policy, 3, false, false},
 };
-const std::int64_t kDefault_aom_pop_aom_pls_max_components[] = {3};
+const std::int64_t kDefault_aom_pop_aom_pls_max_components[] = {15};
 const std::int64_t kDefault_aom_pop_aom_pls_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
 const std::int64_t kDefault_aom_pop_aom_pls_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
 const double kDefault_aom_pop_aom_pls_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
-const std::int64_t kDefault_aom_pop_aom_pls_cv[] = {3};
+const std::int64_t kDefault_aom_pop_aom_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_pls_center_x[] = {1};
-const std::int64_t kDefault_aom_pop_aom_pls_scale_x[] = {1};
 const std::int64_t kDefault_aom_pop_aom_pls_center_y[] = {1};
-const std::int64_t kDefault_aom_pop_aom_pls_scale_y[] = {1};
 const ParamSpec kParams_aom_pop_aom_pls[] = {
     {"max_components", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_pls_max_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_pls_op_kinds, nullptr, 9, 0.0, 18.0, nullptr, 0, false, false},
@@ -192,9 +190,7 @@ const ParamSpec kParams_aom_pop_aom_pls[] = {
     {"op_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_pls_op_params, 16, kNaN, kNaN, nullptr, 0, false, false},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_pls_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_pls_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_pls_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_pls_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_pls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_aom_pop_aom_pls_da_selection[] = {0};
 const char* const kChoices_aom_pop_aom_pls_da_selection[] = {"global", "per_component"};
@@ -220,7 +216,7 @@ const ParamSpec kParams_aom_pop_aom_pls_da[] = {
 const std::int64_t kDefault_aom_pop_aom_pls_superblock_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
 const std::int64_t kDefault_aom_pop_aom_pls_superblock_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
 const double kDefault_aom_pop_aom_pls_superblock_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
-const std::int64_t kDefault_aom_pop_aom_pls_superblock_pls_components[] = {2};
+const std::int64_t kDefault_aom_pop_aom_pls_superblock_pls_components[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 const std::int64_t kDefault_aom_pop_aom_pls_superblock_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_pls_superblock_block_scaling[] = {0};
 const char* const kChoices_aom_pop_aom_pls_superblock_block_scaling[] = {"rms", "none"};
@@ -230,7 +226,7 @@ const ParamSpec kParams_aom_pop_aom_pls_superblock[] = {
     {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_pls_superblock_op_kinds, nullptr, 9, 0.0, 18.0, nullptr, 0, false, false},
     {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_pls_superblock_param_offsets, nullptr, 10, 0.0, kNaN, nullptr, 0, false, false},
     {"op_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_pls_superblock_op_params, 16, kNaN, kNaN, nullptr, 0, false, false},
-    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_pls_superblock_pls_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_pls_superblock_pls_components, nullptr, 15, 1.0, kNaN, nullptr, 0, false, false},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_pls_superblock_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"block_scaling", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_pls_superblock_block_scaling, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_pls_superblock_block_scaling, 2, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_pls_superblock_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -274,7 +270,7 @@ const ParamSpec kParams_aom_pop_aom_ridge_classifier[] = {
 const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
 const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
 const double kDefault_aom_pop_aom_ridge_pls_superblock_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
-const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_pls_components[] = {2};
+const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_pls_components[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 const double kDefault_aom_pop_aom_ridge_pls_superblock_ridge_lambdas[] = {0.0, 0.1, 1.0, 10.0};
 const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_ridge_pls_superblock_block_scaling[] = {0};
@@ -289,7 +285,7 @@ const ParamSpec kParams_aom_pop_aom_ridge_pls_superblock[] = {
     {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_ridge_pls_superblock_op_kinds, nullptr, 9, 0.0, 18.0, nullptr, 0, false, false},
     {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_ridge_pls_superblock_param_offsets, nullptr, 10, 0.0, kNaN, nullptr, 0, false, false},
     {"op_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_ridge_pls_superblock_op_params, 16, kNaN, kNaN, nullptr, 0, false, false},
-    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_ridge_pls_superblock_pls_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_ridge_pls_superblock_pls_components, nullptr, 15, 1.0, kNaN, nullptr, 0, false, false},
     {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_ridge_pls_superblock_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_ridge_pls_superblock_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"block_scaling", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_ridge_pls_superblock_block_scaling, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_ridge_pls_superblock_block_scaling, 2, false, false},
@@ -430,15 +426,13 @@ const ParamSpec kParams_aom_pop_operator_pls_stack[] = {
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_operator_pls_stack_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_operator_pls_stack_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
-const std::int64_t kDefault_aom_pop_pop_pls_max_components[] = {3};
+const std::int64_t kDefault_aom_pop_pop_pls_max_components[] = {15};
 const std::int64_t kDefault_aom_pop_pop_pls_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
 const std::int64_t kDefault_aom_pop_pop_pls_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
 const double kDefault_aom_pop_pop_pls_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
-const std::int64_t kDefault_aom_pop_pop_pls_cv[] = {3};
+const std::int64_t kDefault_aom_pop_pop_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_pop_pls_center_x[] = {1};
-const std::int64_t kDefault_aom_pop_pop_pls_scale_x[] = {1};
 const std::int64_t kDefault_aom_pop_pop_pls_center_y[] = {1};
-const std::int64_t kDefault_aom_pop_pop_pls_scale_y[] = {1};
 const ParamSpec kParams_aom_pop_pop_pls[] = {
     {"max_components", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_pop_pls_max_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_pop_pls_op_kinds, nullptr, 9, 0.0, 18.0, nullptr, 0, false, false},
@@ -446,9 +440,7 @@ const ParamSpec kParams_aom_pop_pop_pls[] = {
     {"op_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_pop_pls_op_params, 16, kNaN, kNaN, nullptr, 0, false, false},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_pop_pls_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_pop_pls_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_pop_pls_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_pop_pls_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_pop_pls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_aom_pop_ridge_active_superblock_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
 const std::int64_t kDefault_aom_pop_ridge_active_superblock_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
@@ -3762,7 +3754,7 @@ const MethodSpec kMethods[] = {
     {"aom_pop.aom_chain_scores", "n4m.model_selection.aom_search.aom_chain_scores", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_aom_pop_aom_chain_scores, 14, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aom_chain_scores},
     {"aom_pop.aom_chain_screen_refit", "n4m.model_selection.aom_campaign.aom_chain_screen_refit", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_screen_refit, 27, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_screen_refit, nullptr},
     {"aom_pop.aom_chain_sweep", "n4m.model_selection.aom_search.aom_chain_sweep", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_sweep, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_sweep, nullptr},
-    {"aom_pop.aom_pls", "n4m.model_selection.aom_search.aom_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_pls, nullptr},
+    {"aom_pop.aom_pls", "n4m.model_selection.aom_search.aom_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_pls, nullptr},
     {"aom_pop.aom_pls_da", "n4m.model_selection.aom_search.aom_pls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_aom_pop_aom_pls_da, 9, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_aom_pls_da, nullptr},
     {"aom_pop.aom_pls_superblock", "n4m.compose.aom_superblock.aom_pls_superblock", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls_superblock, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_pls_superblock, nullptr},
     {"aom_pop.aom_preprocessing", "n4m.model_selection.aom_search.aom_preprocessing", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_aom_pop_aom_preprocessing, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_aom_preprocessing, nullptr},
@@ -3774,7 +3766,7 @@ const MethodSpec kMethods[] = {
     {"aom_pop.linear_ridge_grid", "n4m.ensemble.linear_ridge_grid", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_linear_ridge_grid},
     {"aom_pop.linear_stack_compress", "n4m.ensemble.linear_stack_compress", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_aom_pop_linear_stack_compress, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_linear_stack_compress},
     {"aom_pop.operator_pls_stack", "n4m.ensemble.aom_operator_pls_stack", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_operator_pls_stack, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_operator_pls_stack, nullptr},
-    {"aom_pop.pop_pls", "n4m.model_selection.aom_search.pop_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_pop_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pop_pls, nullptr},
+    {"aom_pop.pop_pls", "n4m.model_selection.aom_search.pop_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_pop_pls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pop_pls, nullptr},
     {"aom_pop.ridge_active_superblock", "n4m.compose.aom_superblock.ridge_active_superblock", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_ridge_active_superblock, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_ridge_active_superblock, nullptr},
     {"aom_pop.ridge_blender", "n4m.ensemble.aom_ridge_blender", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_ridge_blender, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_ridge_blender, nullptr},
     {"aom_pop.ridge_global", "n4m.model_selection.aom_search.ridge_global", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_ridge_global, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_ridge_global, nullptr},

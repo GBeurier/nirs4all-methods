@@ -1167,6 +1167,10 @@ n4m_status_t select_aom_per_component(Context& ctx,
                     best_op = static_cast<std::int32_t>(op);
                 }
             }
+            if (!std::isfinite(best_score) && component > 0 && component >= min_components) {
+                max_components = component;  // the rank is reached: keep the components found
+                break;
+            }
             if (!std::isfinite(best_score)) {
                 ctx.set_error("POP selection found no finite candidate score");
                 out = AomPerComponentSelectionResult{};

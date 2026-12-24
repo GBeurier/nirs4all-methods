@@ -84,7 +84,7 @@ export interface AOMChainRidgePLSParams {
     param_offsets?: number[];
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1, 1, 7, 2, 1, 1, 5, 5, 1, 5, 2, 1]. */
     chain_params?: number[];
-    /** Default [2]. */
+    /** Default [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]. */
     pls_components?: number[];
     /** Default [0, 0.1, 1, 10]. */
     ridge_lambdas?: number[];
@@ -373,7 +373,7 @@ NativeMethod.register("aom_pop.aom_chain_sweep", AOMChainSweep);
 
 /** Parameters of AOMPLS; unset values take the native defaults. */
 export interface AOMPLSParams {
-    /** Default 3. */
+    /** Default 15. */
     max_components?: number;
     /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */
     op_kinds?: number[];
@@ -381,16 +381,12 @@ export interface AOMPLSParams {
     param_offsets?: number[];
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
     op_params?: number[];
-    /** Default 3. */
+    /** Default 5. */
     cv?: number;
     /** Default true. */
     center_x?: boolean;
     /** Default true. */
-    scale_x?: boolean;
-    /** Default true. */
     center_y?: boolean;
-    /** Default true. */
-    scale_y?: boolean;
 }
 
 /** Native `aom_pop.aom_pls` (regressor). */
@@ -403,9 +399,7 @@ export class AOMPLS extends NativeEstimator implements Regressor {
         op_params: "double_array",
         cv: "int",
         center_x: "bool",
-        scale_x: "bool",
         center_y: "bool",
-        scale_y: "bool",
     } as const;
 
     constructor(params: AOMPLSParams = {}) {
@@ -488,7 +482,7 @@ export interface AOMPLSSuperblockParams {
     param_offsets?: number[];
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
     op_params?: number[];
-    /** Default [2]. */
+    /** Default [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]. */
     pls_components?: number[];
     /** Default 5. */
     cv?: number;
@@ -633,7 +627,7 @@ export interface AOMRidgePLSSuperblockParams {
     param_offsets?: number[];
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
     op_params?: number[];
-    /** Default [2]. */
+    /** Default [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]. */
     pls_components?: number[];
     /** Default [0, 0.1, 1, 10]. */
     ridge_lambdas?: number[];
@@ -984,7 +978,7 @@ NativeMethod.register("aom_pop.operator_pls_stack", AOMOperatorPLSStack);
 
 /** Parameters of POPPLS; unset values take the native defaults. */
 export interface POPPLSParams {
-    /** Default 3. */
+    /** Default 15. */
     max_components?: number;
     /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */
     op_kinds?: number[];
@@ -992,16 +986,12 @@ export interface POPPLSParams {
     param_offsets?: number[];
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
     op_params?: number[];
-    /** Default 3. */
+    /** Default 5. */
     cv?: number;
     /** Default true. */
     center_x?: boolean;
     /** Default true. */
-    scale_x?: boolean;
-    /** Default true. */
     center_y?: boolean;
-    /** Default true. */
-    scale_y?: boolean;
 }
 
 /** Native `aom_pop.pop_pls` (regressor). */
@@ -1014,9 +1004,7 @@ export class POPPLS extends NativeEstimator implements Regressor {
         op_params: "double_array",
         cv: "int",
         center_x: "bool",
-        scale_x: "bool",
         center_y: "bool",
-        scale_y: "bool",
     } as const;
 
     constructor(params: POPPLSParams = {}) {

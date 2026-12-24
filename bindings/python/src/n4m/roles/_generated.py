@@ -113,7 +113,7 @@ class AOMChainRidgePLS(NativeRegressor):
         op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15, 7, 9, 7, 10, 8, 15),
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16, 17, 20, 21, 24, 26, 27),
         chain_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1, 1, 7, 2, 1, 1, 5, 5, 1, 5, 2, 1),
-        pls_components=(2,),
+        pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15),
         ridge_lambdas=(0, 0.1, 1, 10),
         cv=5,
         center_x=True,
@@ -424,23 +424,19 @@ class AOMPLS(NativeRegressor):
         "op_params": "double_array",
         "cv": "int",
         "center_x": "bool",
-        "scale_x": "bool",
         "center_y": "bool",
-        "scale_y": "bool",
     }
 
     def __init__(
         self,
         *,
-        max_components=3,
+        max_components=15,
         op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15),
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16),
         op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1),
-        cv=3,
+        cv=5,
         center_x=True,
-        scale_x=True,
         center_y=True,
-        scale_y=True,
     ) -> None:
         self.max_components = max_components
         self.op_kinds = op_kinds
@@ -448,9 +444,7 @@ class AOMPLS(NativeRegressor):
         self.op_params = op_params
         self.cv = cv
         self.center_x = center_x
-        self.scale_x = scale_x
         self.center_y = center_y
-        self.scale_y = scale_y
 
 
 class AOMPLSDA(NativeClassifier):
@@ -529,7 +523,7 @@ class AOMPLSSuperblock(NativeRegressor):
         op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15),
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16),
         op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1),
-        pls_components=(2,),
+        pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15),
         cv=5,
         block_scaling="rms",
         center_x=True,
@@ -664,7 +658,7 @@ class AOMRidgePLSSuperblock(NativeRegressor):
         op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15),
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16),
         op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1),
-        pls_components=(2,),
+        pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15),
         ridge_lambdas=(0, 0.1, 1, 10),
         cv=5,
         block_scaling="rms",
@@ -1012,23 +1006,19 @@ class POPPLS(NativeRegressor):
         "op_params": "double_array",
         "cv": "int",
         "center_x": "bool",
-        "scale_x": "bool",
         "center_y": "bool",
-        "scale_y": "bool",
     }
 
     def __init__(
         self,
         *,
-        max_components=3,
+        max_components=15,
         op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15),
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16),
         op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1),
-        cv=3,
+        cv=5,
         center_x=True,
-        scale_x=True,
         center_y=True,
-        scale_y=True,
     ) -> None:
         self.max_components = max_components
         self.op_kinds = op_kinds
@@ -1036,9 +1026,7 @@ class POPPLS(NativeRegressor):
         self.op_params = op_params
         self.cv = cv
         self.center_x = center_x
-        self.scale_x = scale_x
         self.center_y = center_y
-        self.scale_y = scale_y
 
 
 class AOMRidgeActiveSuperblock(NativeRegressor):

@@ -924,6 +924,14 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
         for (std::size_t c = 0; c < grid.size(); ++c) {
             Head h;
             st = fit_head(ctx, grid[c], Ztr, fold.train.size(), width, Ytr, q, h);
+            // Past the rank of the fold there is no such model: it cannot win.
+            if (st == N4M_ERR_NUMERICAL_FAILURE && options.skip_failed_components &&
+                grid[c].components > 1) {
+                for (std::size_t i : fold.valid)
+                    for (std::size_t t = 0; t < q; ++t)
+                        oof[c][i * q + t] = std::numeric_limits<double>::infinity();
+                continue;
+            }
             if (st != N4M_OK) return st;
             predict_rows(Zva, width, h, q, fold.valid, oof[c]);
         }

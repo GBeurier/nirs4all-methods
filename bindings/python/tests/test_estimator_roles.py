@@ -1087,8 +1087,14 @@ def _aom_references():
             aom_search.AOMFixedCandidateRegressor(chain, fit_mode="final_only"),
         ),
         "aom_pop.ridge_global": ({}, aom_search.AOMRidgeGlobalRegressor()),
-        "aom_pop.aom_pls": ({}, aom_search.AOMPLSRegressor()),
-        "aom_pop.pop_pls": ({}, aom_search.POPPLSRegressor()),
+        "aom_pop.aom_pls": (
+            {"max_components": 3, "cv": 3},
+            aom_search.AOMPLSRegressor(),
+        ),
+        "aom_pop.pop_pls": (
+            {"max_components": 3, "cv": 3},
+            aom_search.POPPLSRegressor(),
+        ),
         "aom_pop.robust_hpo": ({}, aom_search.AOMRobustHPOSweepRegressor()),
         "aom_pop.ridge_blender": ({}, AOMRidgeBlenderRegressor()),
         "aom_pop.operator_pls_stack": ({}, AOMOperatorPLSStackRegressor()),
