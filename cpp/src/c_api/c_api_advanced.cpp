@@ -131,26 +131,21 @@ bool solve_linear(std::vector<double> a, std::vector<double> b,
 }
 
 std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
-                            bool intercept, double ridge,
-                            const std::vector<std::int64_t>* rows = nullptr,
-                            std::int64_t lo = 0, std::int64_t hi = -1) {
-    const std::int64_t x_cols = (hi < 0) ? x.cols : (hi - lo);
-    const std::int64_t params = x_cols + (intercept ? 1 : 0);
+                            bool intercept, double ridge) {
+    const std::int64_t params = x.cols + (intercept ? 1 : 0);
     const std::size_t params_sz = to_index(params);
     const std::size_t y_cols_sz = to_index(y.cols);
-    const std::size_t n_rows_sz = rows ? rows->size() : to_index(x.rows);
     std::vector<double> xtx(params_sz * params_sz, 0.0);
     std::vector<double> coef(params_sz * y_cols_sz, 0.0);
     std::vector<double> xty(params_sz, 0.0);
 
-    for (std::size_t rr = 0; rr < n_rows_sz; ++rr) {
-        const std::int64_t i = rows ? (*rows)[rr] : static_cast<std::int64_t>(rr);
+    for (std::int64_t i = 0; i < x.rows; ++i) {
         for (std::size_t a = 0; a < params_sz; ++a) {
             const std::int64_t a_i = static_cast<std::int64_t>(a);
-            const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, lo + a_i);
+            const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, a_i);
             for (std::size_t b = 0; b < params_sz; ++b) {
                 const std::int64_t b_i = static_cast<std::int64_t>(b);
-                const double vb = (intercept && b_i == params - 1) ? 1.0 : at(x, i, lo + b_i);
+                const double vb = (intercept && b_i == params - 1) ? 1.0 : at(x, i, b_i);
                 xtx[row_major(a, params_sz, b)] += va * vb;
             }
         }
@@ -163,12 +158,11 @@ std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
     for (std::size_t out_col = 0; out_col < y_cols_sz; ++out_col) {
         const std::int64_t out_col_i = static_cast<std::int64_t>(out_col);
         std::fill(xty.begin(), xty.end(), 0.0);
-        for (std::size_t rr = 0; rr < n_rows_sz; ++rr) {
-            const std::int64_t i = rows ? (*rows)[rr] : static_cast<std::int64_t>(rr);
+        for (std::int64_t i = 0; i < x.rows; ++i) {
             const double yy = at(y, i, out_col_i);
             for (std::size_t a = 0; a < params_sz; ++a) {
                 const std::int64_t a_i = static_cast<std::int64_t>(a);
-                const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, lo + a_i);
+                const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, a_i);
                 xty[a] += va * yy;
             }
         }
@@ -277,11 +271,14 @@ struct DSState {
 // pycaltransfer ds_pc_transfer_fit with every component of the source):
 // F = pinv(Xs) Xt on column-centred rows when an intercept is fitted, with
 // the offset mean(Xt) - F' mean(Xs). The pseudo-inverse keeps the singular
-// values above max(n, p) * eps * s_max, the numpy.linalg.matrix_rank and pinv
-// convention, so fewer pairs than channels + 1 give the minimum-norm map
-// instead of an arbitrary exact fit.
+// values above max(n, p) * eps * norm(Xs), Xs before centring because the
+// rounding of the centring follows it. So fewer pairs than channels + 1 give
+// the minimum-norm map instead of an arbitrary exact fit.
+// `normal_equations_hold` tells whether the normal equations, intercept
+// included, have full numerical rank by the same convention.
 n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
-                           bool fit_intercept, std::vector<double>& coef) {
+                           bool fit_intercept, std::vector<double>& coef,
+                           bool* normal_equations_hold = nullptr) {
     const std::size_t n = to_index(source.rows);
     const std::size_t p = to_index(source.cols);
     const std::size_t q = to_index(target.cols);
@@ -327,10 +324,18 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
     auto right = [&](std::size_t j, std::size_t r) {
         return wide ? u[row_major(j, k, r)] : vt[row_major(r, c, j)];
     };
-    const double tol = (k > 0 ? sv[0] : 0.0) * static_cast<double>(std::max(n, p)) *
-                       std::numeric_limits<double>::epsilon();
+    double sumsq = 0.0;
+    for (std::size_t i = 0; i < n * p; ++i) sumsq += source.data[i] * source.data[i];
+    const double eps_n = static_cast<double>(std::max(n, p)) *
+                         std::numeric_limits<double>::epsilon();
+    const double tol = eps_n * std::sqrt(sumsq);
     std::size_t rank = 0;
     while (rank < k && sv[rank] > tol) ++rank;
+    if (normal_equations_hold != nullptr) {
+        const double ones = fit_intercept ? static_cast<double>(n) : 0.0;
+        *normal_equations_hold = n >= p + (fit_intercept ? 1U : 0U) &&
+            sv[k - 1] * sv[k - 1] > eps_n * (sumsq + ones);
+    }
     // W = diag(1/s) U_r' Xt_c (rank x q); F = V_r W.
     std::vector<double> w(rank * q, 0.0);
     for (std::size_t r = 0; r < rank; ++r) {
@@ -361,6 +366,19 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
             coef[row_major(p, q, j)] = offset;
         }
     }
+    return N4M_OK;
+}
+
+// Least squares by the normal equations while these have full rank, else the
+// minimum-norm map. A ridge always has a unique solution.
+n4m_status_t fit_transfer(const MatrixIn& source, const MatrixIn& target,
+                          bool fit_intercept, double ridge, std::vector<double>& coef) {
+    if (!(ridge > 0.0)) {
+        bool full_rank = false;
+        const n4m_status_t st = fit_min_norm(source, target, fit_intercept, coef, &full_rank);
+        if (st != N4M_OK || !full_rank) return st;
+    }
+    coef = fit_ols(source, target, fit_intercept, ridge);
     return N4M_OK;
 }
 
@@ -472,7 +490,15 @@ n4m_status_t pds_fit(PDSState& s, const n4m_matrix_view_t& source_v,
         for (std::int64_t i = 0; i < source.rows; ++i) {
             ycol[static_cast<std::size_t>(i)] = at(target, i, j);
         }
-        s.coefs.push_back(fit_ols(source, y, s.fit_intercept, s.ridge, nullptr, lo, hi));
+        std::vector<double> window;
+        window.reserve(to_index(source.rows * (hi - lo)));
+        for (std::int64_t i = 0; i < source.rows; ++i) {
+            const double* row = source.data + i * source.cols;
+            window.insert(window.end(), row + lo, row + hi);
+        }
+        st = fit_transfer({window.data(), source.rows, hi - lo}, y, s.fit_intercept, s.ridge,
+                          s.coefs.emplace_back());
+        if (st != N4M_OK) return st;
     }
     s.fitted = true;
     return N4M_OK;
@@ -1804,7 +1830,18 @@ extern "C" N4M_API n4m_status_t n4m_domain_adaptation_robust_direct_standardizat
         for (std::size_t i = 0; i < source_rows; ++i) keep[i] = static_cast<std::int64_t>(i);
         std::vector<double> coef;
         for (std::int32_t iter = 0; iter < std::max<std::int32_t>(1, h->max_iter); ++iter) {
-            coef = fit_ols(source, target, h->s.fit_intercept, h->s.ridge, &keep);
+            std::vector<double> kept_source, kept_target;
+            for (const std::int64_t i : keep) {
+                const double* s_row = source.data + i * source.cols;
+                const double* t_row = target.data + i * target.cols;
+                kept_source.insert(kept_source.end(), s_row, s_row + source.cols);
+                kept_target.insert(kept_target.end(), t_row, t_row + target.cols);
+            }
+            const auto kept = static_cast<std::int64_t>(keep.size());
+            st = fit_transfer({kept_source.data(), kept, source.cols},
+                              {kept_target.data(), kept, target.cols},
+                              h->s.fit_intercept, h->s.ridge, coef);
+            if (st != N4M_OK) return st;
             DSState tmp = h->s;
             tmp.fitted = true;
             tmp.features = source.cols;
@@ -1833,7 +1870,7 @@ extern "C" N4M_API n4m_status_t n4m_domain_adaptation_robust_direct_standardizat
             }
             keep.swap(next);
         }
-        h->s.coef = coef.empty() ? fit_ols(source, target, h->s.fit_intercept, h->s.ridge, &keep) : coef;
+        h->s.coef = std::move(coef);
         h->s.features = source.cols;
         h->s.fitted = true;
         return N4M_OK;

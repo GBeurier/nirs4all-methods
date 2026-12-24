@@ -47,7 +47,7 @@ Instrument transfer with a small proportion of mismatched or corrupted paired st
 
 ### Limits and validation
 
-Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it.
+Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it. With fewer pairs than `n_features + 1`, or spectra of lower rank, it returns the minimum-norm map of `DirectStandardization` and cannot trim a pair.
 
 ### Implementation
 

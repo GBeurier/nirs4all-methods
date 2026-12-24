@@ -46,7 +46,7 @@ Instrument transfer when wavelength-local response differences make one dense gl
 
 ### Limits and validation
 
-Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
+Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. With too few pairs for a window, or a window of lower rank, the regression has the minimum norm, as in direct standardization. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
 
 ### Implementation
 

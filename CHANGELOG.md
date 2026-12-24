@@ -60,6 +60,16 @@ result of R, use `preset="chemometrics_1_4_4"`. The direct functions
 (`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) have no preset.
 One component keeps its bytes.
 
+Every language: robust and piecewise direct standardization
+(`robust_direct_standardization`, `piecewise_direct_standardization`) use the
+minimum-norm map when there are fewer transfer rows than coefficients, or spectra of
+lower rank, as `direct_standardization` does. They took an arbitrary exact fit: with 30
+rows and 100 wavelengths the robust form was wrong by up to 8 standard deviations, now
+0.02. With so few rows the robust form cannot drop a pair and gives the same map as
+`direct_standardization`. `direct_standardization` itself is corrected for spectra
+whose mean is hundreds of times their spread. Full-rank
+problems keep their bytes.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

@@ -37,7 +37,7 @@ Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument sta
 
 ### Mathematical principle
 
-Using n paired source and target spectra, DS fits a global affine map $X_s F+\mathbf{1}a\approx X_t$. Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·s_max (the numpy.linalg.matrix_rank convention), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS. With `fit_intercept=false` the rows are not centred. With `ridge > 0` the normal equations are regularized, including the intercept coefficient.
+Using n paired source and target spectra, DS fits a global affine map $X_s F+\mathbf{1}a\approx X_t$. Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·‖X_s‖ (X_s before centring, whose rounding they would otherwise fit), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS. With `fit_intercept=false` the rows are not centred. With `ridge > 0` the normal equations are regularized, including the intercept coefficient.
 
 ### Appropriate uses
 

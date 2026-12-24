@@ -1731,7 +1731,7 @@ preprocessing.transfer.direct_standardization:
     fit_intercept: Fit an additive shift between the paired source and target spectra.
     ridge: Nonnegative squared-coefficient penalty stabilizing the transfer regression.
   reference_notes: |-
-    Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·s_max (the numpy.linalg.matrix_rank convention), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS.
+    Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·‖X_s‖ (X_s before centring, whose rounding they would otherwise fit), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS.
 
     Methods releases before 1.7.0 returned an arbitrary exact fit, not the minimum-norm map, when n − 1 ≤ p.
 
@@ -1740,7 +1740,7 @@ preprocessing.transfer.piecewise_direct_standardization:
   when_to_use: |-
     Instrument transfer when wavelength-local response differences make one dense global DS map unnecessarily flexible.
 
-    Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
+    Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. With too few pairs for a window, or a window of lower rank, the regression has the minimum norm, as in direct standardization. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
   principle: >-
     For target channel $j$, the paired target values are regressed by least squares, with an intercept
     (`fit_intercept`) and optional `ridge`, on the source channels of the window $[j-h,\,j+h]$ with $h=\lfloor
@@ -1763,7 +1763,7 @@ preprocessing.transfer.robust_direct_standardization:
   when_to_use: |-
     Instrument transfer with a small proportion of mismatched or corrupted paired standards.
 
-    Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it.
+    Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it. With fewer pairs than `n_features + 1`, or spectra of lower rank, it returns the minimum-norm map of `DirectStandardization` and cannot trim a pair.
   principle: >-
     Refit the transfer after scoring all paired standards against the current fit. When the proposed retained
     count is at most the number of input wavelengths, restore every standard. This fallback can prevent

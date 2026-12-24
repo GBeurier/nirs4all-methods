@@ -845,7 +845,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "$X_s F+\\mathbf{1}a\\approx X_t$. Without ridge, F is the minimum-norm least-squares "
         "solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with "
         "$a=\\bar x_t-F^\\top\\bar x_s$; the pseudo-inverse keeps the singular values above "
-        "max(n, p)·eps·s_max (the numpy.linalg.matrix_rank convention), so with n − 1 ≤ p "
+        "max(n, p)·eps·‖X_s‖ (X_s before centring, whose rounding they would otherwise fit), "
+        "so with n − 1 ≤ p "
         "channels the map is the minimum-norm one, as in the published DS. With "
         "`fit_intercept=false` the rows are not centred. With `ridge > 0` the normal equations "
         "are regularized, including the intercept coefficient.",
@@ -1610,8 +1611,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Instrument transfer when wavelength-local response differences make one dense global DS map "
         "unnecessarily flexible.",
         "Requires aligned paired standards. Window width trades locality against conditioning; edge "
-        "windows differ in size and local linear maps cannot correct nonlinear detector effects. An "
-        "even `window_size` spans `window_size + 1` channels. The agreement with the published "
+        "windows differ in size and local linear maps cannot correct nonlinear detector effects. With "
+        "too few pairs for a window, or a window of lower rank, the regression has the minimum norm, "
+        "as in direct standardization. An even `window_size` spans `window_size + 1` channels. The agreement with the published "
         "implementation below holds for odd `window_size` and windows of at most n_pairs − 1 "
         "channels.",
         "`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses "
@@ -1777,7 +1779,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "standards.",
         "Hard trimming can discard legitimate domain extremes and the method is not a formal "
         "high-breakdown estimator. It still assumes one global linear map and enough retained "
-        "pairs to identify it.",
+        "pairs to identify it. With fewer pairs than `n_features + 1`, or spectra of lower rank, "
+        "it returns the minimum-norm map of `DirectStandardization` and cannot trim a pair.",
         "`n4m.domain_adaptation.standardization.RobustDirectStandardization` calls "
         "`n4m_domain_adaptation_robust_direct_standardization_*`; trimming is implemented in "
         "`cpp/src/c_api/c_api_advanced.cpp`.",
