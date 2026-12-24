@@ -86,6 +86,21 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
     }
 }
 
+// A column that is constant up to rounding (as in `guarded_scale`) holds no signal. Alone in
+// its block, its rounding errors would pass limits that are relative to the block.
+void clear_constant_columns(std::vector<double>& centred, std::size_t rows,
+                            const std::vector<double>& means) {
+    const std::size_t cols = means.size();
+    for (std::size_t c = 0; c < cols; ++c) {
+        double ss = 0.0;
+        for (std::size_t r = 0; r < rows; ++r) ss += centred[r * cols + c] * centred[r * cols + c];
+        const double rounding = static_cast<double>(rows) *
+                                std::numeric_limits<double>::epsilon() * std::fabs(means[c]);
+        if (ss > static_cast<double>(rows) * rounding * rounding) continue;
+        for (std::size_t r = 0; r < rows; ++r) centred[r * cols + c] = 0.0;
+    }
+}
+
 double squared_norm(const std::vector<double>& v) {
     double s = 0.0;
     for (double value : v) s += value * value;
@@ -162,7 +177,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
         std::vector<double> u(n, 0.0);
         const double tt = squared_norm(t);
         std::fill(q_load.begin(), q_load.end(), 0.0);
-        if (tt >= score_floor) {
+        if (tt > 0.0 && tt >= score_floor) {
             for (std::size_t target = 0; target < q; ++target) {
                 for (std::size_t i = 0; i < n; ++i) {
                     q_load[target] += yk[i * q + target] * t[i];
@@ -182,7 +197,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
 
         // p_load = X' t / (t.t)
         const double tt2 = squared_norm(t);
-        if (tt2 < score_floor) {
+        if (!(tt2 > 0.0) || tt2 < score_floor) {
             for (std::size_t f = 0; f < p; ++f) {
                 W[f * k + comp] = w[f];
             }
@@ -1097,6 +1112,7 @@ n4m_status_t fit_so_pls(Context& ctx,
         std::vector<double> x_mean;
         column_means(X_buf, n, p, x_mean);
         subtract_means(X_buf, n, p, x_mean);
+        clear_constant_columns(X_buf, n, x_mean);
         std::copy(x_mean.begin(), x_mean.end(),
                   out.x_mean.begin() + static_cast<std::ptrdiff_t>(offset));
         if (cfg.pooled_prediction && n_components_per_block[block] > 0) {
@@ -2123,6 +2139,7 @@ n4m_status_t fit_rosa(Context& ctx,
         std::vector<double> mean;
         column_means(X_bufs[b], n, p_block[b], mean);
         subtract_means(X_bufs[b], n, p_block[b], mean);
+        clear_constant_columns(X_bufs[b], n, mean);
         std::copy(mean.begin(), mean.end(),
                   out.x_mean.begin() + static_cast<std::ptrdiff_t>(offsets[b]));
         x_maps[b].assign(p_total * p_block[b], 0.0);

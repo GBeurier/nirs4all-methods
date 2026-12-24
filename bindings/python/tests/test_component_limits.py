@@ -106,6 +106,27 @@ def test_multiblock_pls_adds_no_component_of_rounding_errors(name, seed, offset,
     np.testing.assert_allclose(np.ravel(model.predict(x[40:])), expected, atol=1e-6 * np.ptp(expected))
 
 
+@pytest.mark.parametrize("name", ["rosa", "so_pls"])
+@pytest.mark.parametrize("flat", ["zero", "constant", "constant up to rounding"])
+def test_multiblock_pls_ignores_a_block_without_signal(name, flat):
+    rng = np.random.default_rng(0)
+    first, last = rng.normal(size=(40, 3)), rng.normal(size=(40, 2))
+    y = first[:, 0] + last[:, 1] + 0.3 * rng.normal(size=40)
+    block = np.full((40, 4), {"zero": 0.0}.get(flat, 0.1))
+    if flat == "constant up to rounding":
+        block[rng.random((40, 4)) < 0.5] = np.nextafter(0.1, 1)
+    with_block, without = np.hstack([first, block, last]), np.hstack([first, last])
+    if name == "rosa":
+        model, expected = roles.ROSA(n_components=7), roles.ROSA(n_components=5)
+    else:
+        model = roles.SOPLS(n_components_per_block=[2, 2, 2])
+        expected = roles.SOPLS(n_components_per_block=[2, 2])
+    model.fit(with_block[:30], y[:30], blocks=np.array([3, 4, 2]))
+    expected.fit(without[:30], y[:30], blocks=np.array([3, 2]))
+    with_block[30:, 3:7] += 1e-9  # a model that uses the block amplifies this
+    np.testing.assert_allclose(model.predict(with_block[30:]), expected.predict(without[30:]), atol=1e-12)
+
+
 @pytest.mark.parametrize("unit", [1e-6, 1e-3, 1e3])
 def test_on_pls_does_not_depend_on_the_unit(unit):
     rng = np.random.default_rng(3)
