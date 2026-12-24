@@ -121,7 +121,9 @@ largest change of a held-out prediction is 17 % of the range of the target
 (median of the fits; 60 % at worst), and the prediction error is 2 % higher at
 the median. The new option `centring="column_median"` gives the median of each
 column. The default constant of the weight is the published one, 4 in place of 1.345, which
-belongs to Huber's weight, with up to 30 iterations in place of 5: with 10 % of wrong
+belongs to Huber's weight, with up to 30 iterations in place of 5 (in place of 20 in the
+direct functions `robust_pls` and `robust_pls_fit` of R and in
+`pls4all.sklearn.RobustPLSRegression`): with 10 % of wrong
 reference values the median error on new rows is 0.075 in place of 0.100 (40 sets).
 `huber_k=0`, the new default, takes the published constant of each weighting: 4 for `prm`,
 1.345 for `huber` and 4.685 for `tukey`. The direct functions of every language have the
