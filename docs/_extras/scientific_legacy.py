@@ -52,9 +52,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "cppls": (
         "Classification or multivariate calibration where Canonical Powered PLS response weighting is useful.",
         "With one response, predictions agree with R pls 2.8.5 `cppls(lower = gamma, upper = gamma)` within 2e-14 for gamma from 0 to 1. "
-        "With three responses the largest gap is 1e-8 at gamma = 0.1, where R itself moves by as much when the rows are reversed, and 2e-12 at 0, 0.3, 0.7, 0.9 and 1. "
-        "At gamma = 0.5 with several responses the model takes the PLS2 direction and differs from R. "
-        "For gamma strictly between 0 and 1, the canonical step of R uses the responses without centring them, and so does this one: with several responses, centre them first to have the published method. "
+        "With several responses and gamma strictly between 0 and 1, the canonical step of R uses the responses without centring them, so a constant added to a response changes its fit. "
+        "The default centres them, as published, and agrees with R on responses centred beforehand; `preset=pls_2_8_5` agrees with R on the responses as given. "
+        "With three responses the predictions agree within 2e-12 at gamma = 0, 0.3, 0.5, 0.8 and 1. At gamma = 0.1 the canonical step is ill conditioned: the gap to R reaches 4e-7, while against a 60-digit computation R is off by 5e-7 and this model by 2e-7. "
         "When the predictor residual has a lower rank than the number of responses, the fitted values agree but the coefficients are not unique and can differ.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),

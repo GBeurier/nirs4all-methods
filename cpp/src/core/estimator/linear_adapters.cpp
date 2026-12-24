@@ -462,6 +462,9 @@ std::unique_ptr<Adapter> make_pcr(const MethodSpec&) {
 std::unique_ptr<Adapter> make_affine_cppls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         return n4m_estimators_cppls_fit(ctx, cfg, in.X, in.Y, p.get_double("gamma"), out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        cfg->cppls_responses_as_given = p.get_int("canonical_responses") == 1;
+        return N4M_OK;
     });
 }
 

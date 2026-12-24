@@ -4839,6 +4839,8 @@ export interface CPPLSParams {
     n_components?: number;
     /** Default 0.5. */
     gamma?: number;
+    /** Default "none". */
+    preset?: "none" | "pls_2_8_5";
 }
 
 /** Native `models.pls.cppls` (regressor). */
@@ -4847,6 +4849,7 @@ export class CPPLS extends NativeEstimator implements Regressor {
     readonly paramTypes = {
         n_components: "int",
         gamma: "double",
+        preset: "enum",
     } as const;
 
     constructor(params: CPPLSParams = {}) {

@@ -1146,7 +1146,7 @@ def _cppls_pls4all(ctx, cfg, X, Y, *, n_components, gamma, **_):
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
     # Default matches R `pls::cppls(lower=gamma, upper=gamma)` (Indahl, Liland
-    # & Næs 2009). Set `cfg.solver = pls4all.Solver.SIMPLS`
+    # & Næs 2009) on centred targets. Set `cfg.solver = pls4all.Solver.SIMPLS`
     # to opt into the legacy column-σ^γ-rescaled SIMPLS recipe.
     cfg.solver = pls4all.Solver.NIPALS
     cfg.deflation = pls4all.Deflation.REGRESSION
@@ -5128,14 +5128,13 @@ class _CpplsRReference(RAdapter):
 pdf(NULL)
 suppressPackageStartupMessages(library(pls))
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
-Y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-df <- data.frame(Y=Y, X=I(X))
+df <- data.frame(Y=I(Y), X=I(X))
 fit <- cppls(Y ~ X, ncomp={self._k}, data=df, scale=FALSE,
              lower={self._gamma!r}, upper={self._gamma!r})
-preds <- as.numeric(predict(fit, ncomp={self._k},
-                              newdata=data.frame(X=I(Xn))))
-write.table(matrix(preds, ncol=1), file='{pred_path}',
+preds <- predict(fit, ncomp={self._k}, newdata=data.frame(X=I(Xn)))
+write.table(matrix(preds, ncol=ncol(Y)), file='{pred_path}',
             sep=',', row.names=FALSE, col.names=FALSE)
 """
 

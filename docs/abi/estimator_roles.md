@@ -92,6 +92,7 @@ reproduce the estimator. For example,
 | Spline smoothing | `scipy_1_18_1` | Restart the knot search with full workspace after exhaustion. |
 | SO-PLS, ROSA, MB-PLS and standardized SIMPLS | `multiblock_0_8_10` | Use pooled prediction, recycled means and query-local preprocessing respectively. Query-dependent predictions have no fixed affine export. |
 | Continuum regression | `jico_0_1` | Normalize nonzero residual directions even after numerical exhaustion. Only the first OLS direction is identifiable. |
+| CPPLS | `pls_2_8_5` | Use the responses without centring them in the canonical step. |
 | GA | `plsvarsel` | Keep parent fitness and return the first widest chromosome. |
 | Random Frog, IRF, SPA, VISSA | `auswahl_0_9` | Match scalar partition ties, exhausted interval starts and zero-norm projection. The centered profile uses the same rules. |
 | CARS, IRIV | `carsalgo_0_5_no_plot`, `libpls_1_95` | Report the missing plot object or the infeasible sampling loop at three or fewer variables. |

@@ -35,8 +35,9 @@ notes: |
   Centre X and Y, extract powered loading weights and deflate the predictors only, as R
   `pls::cppls` with `lower = upper = gamma`. gamma=0 keeps the predictor with the largest
   standard deviation, gamma=1 the one with the largest correlation, and gamma=0.5 weights by
-  the covariance. With several targets gamma=0.5 takes the PLS2 direction, not the canonical
-  direction of R. The direct legacy SIMPLS path divides centred predictor columns with
+  the covariance. With several targets a canonical correlation between the candidate scores and
+  the centred targets gives the direction. R does not centre the targets in that step: preset
+  `pls_2_8_5` does the same. The direct legacy SIMPLS path divides centred predictor columns with
   non-negligible spread by their population standard deviation raised to gamma and maps the
   coefficients back to the original predictor scale.
 c_surface:
@@ -58,6 +59,16 @@ estimator:
       default: 0.5
       min: 0.0
       max: 1.0
+  internal:
+    - name: "canonical_responses"
+      type: "enum"
+      choices: "[centered, as_given]"
+      default: "centered"
+  presets:
+    - id: "pls_2_8_5"
+      reference: "pls 2.8.5 cppls (responses not centred in the canonical step)"
+      fixed: "[canonical_responses=as_given]"
+      defaults: "[]"
 fq_name: "n4m.estimators.regression.latent.cppls"
 leaf: "cppls"
 legacy_ids:

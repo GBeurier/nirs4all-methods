@@ -1340,8 +1340,8 @@ static n4m_status_t first_canonical_weights(std::vector<double> Z, std::vector<d
 }
 
 // Loading weights of R `pls:::RcalP` with lower = upper = gamma, for centred X
-// and Yc. w stays zero when nothing is left to extract. The canonical step takes
-// the targets Y as given, without centring, as R does.
+// and Yc. w stays zero when nothing is left to extract. The canonical step uses
+// the targets Y.
 static n4m_status_t cppls_powered_weights(const std::vector<double>& X,
                                           const std::vector<double>& Yc,
                                           const std::vector<double>& Y,
@@ -1394,14 +1394,13 @@ static n4m_status_t cppls_powered_weights(const std::vector<double>& X,
 }
 
 // Canonical Powered PLS (Indahl, Liland & Næs 2009) — R `pls::cppls` with
-// `lower = upper = gamma`. gamma = 0.5 keeps the weights X^T Y: NIPALS PLS1 for
-// one target, and the PLS2 direction for several, where R takes the canonical
-// direction instead. Any other gamma follows R for one and several targets.
-// Operates on already-centered X/Y (Y_raw holds the targets as given) and
-// produces (p × q) regression coefficients in centered space.
+// `lower = upper = gamma`. One target at gamma = 0.5 is NIPALS PLS1. Operates on
+// already-centered X/Y and produces (p × q) regression coefficients in centered
+// space. y_canonical holds the targets of the canonical step: centered in the
+// published method, as given in R.
 static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
                        const std::vector<double>& yk_orig,
-                       const std::vector<double>& y_raw,
+                       const std::vector<double>& y_canonical,
                        const std::vector<double>& x_mean,
                        double gamma,
                        std::size_t n, std::size_t p, std::size_t q,
@@ -1424,7 +1423,8 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
         for (std::size_t r = 0; r < n; ++r) s += std::fabs(xk[r * p + f]);
         return s;
     };
-    std::vector<double> spent(gamma == 0.5 ? 0 : p);
+    const bool powered = q > 1 || gamma != 0.5;
+    std::vector<double> spent(powered ? p : 0);
     for (std::size_t f = 0; f < spent.size(); ++f) {
         const double rounding = std::numeric_limits<double>::epsilon() * static_cast<double>(n * n);
         spent[f] = std::max(1e-12 * absolute_sum(f), rounding * std::fabs(x_mean[f]));
@@ -1433,73 +1433,21 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
     for (std::size_t comp = 0; comp < a; ++comp) {
         // w = (deflated X)^T Y, then normalise.
         std::vector<double> w(p, 0.0);
-        if (gamma != 0.5) {
+        if (powered) {
             for (std::size_t f = 0; f < p; ++f) {
                 if (absolute_sum(f) > spent[f]) continue;
                 for (std::size_t r = 0; r < n; ++r) xk[r * p + f] = 0.0;
             }
             const n4m_status_t status =
-                cppls_powered_weights(xk, yk_orig, y_raw, n, p, q, gamma, w);
+                cppls_powered_weights(xk, yk_orig, y_canonical, n, p, q, gamma, w);
             if (status != N4M_OK) return status;
-        } else if (q == 1) {
+        } else {
             for (std::size_t f = 0; f < p; ++f) {
                 double s = 0.0;
                 for (std::size_t r = 0; r < n; ++r) {
                     s += xk[r * p + f] * yk_orig[r];
                 }
                 w[f] = s;
-            }
-        } else {
-            // Dominant left singular vector of X^T Y (the PLS2 direction) by
-            // power iteration. R `pls::cppls` takes W0 %*% cancorr(X W0, Y)$A[, 1]
-            // here, which is another direction.
-            std::vector<double> XtY(p * q, 0.0);
-            for (std::size_t f = 0; f < p; ++f) {
-                for (std::size_t c = 0; c < q; ++c) {
-                    double s = 0.0;
-                    for (std::size_t r = 0; r < n; ++r) {
-                        s += xk[r * p + f] * yk_orig[r * q + c];
-                    }
-                    XtY[f * q + c] = s;
-                }
-            }
-            std::size_t best = 0;
-            double best_norm = -1.0;
-            for (std::size_t c = 0; c < q; ++c) {
-                double s = 0.0;
-                for (std::size_t f = 0; f < p; ++f) {
-                    const double v = XtY[f * q + c];
-                    s += v * v;
-                }
-                if (s > best_norm) { best_norm = s; best = c; }
-            }
-            for (std::size_t f = 0; f < p; ++f) w[f] = XtY[f * q + best];
-            double wn = std::sqrt(squared_norm(w));
-            if (wn < kEps) break;
-            for (double& v : w) v /= wn;
-            for (int it = 0; it < 100; ++it) {
-                std::vector<double> tmp(q, 0.0);
-                for (std::size_t c = 0; c < q; ++c) {
-                    for (std::size_t f = 0; f < p; ++f) {
-                        tmp[c] += XtY[f * q + c] * w[f];
-                    }
-                }
-                std::vector<double> w_new(p, 0.0);
-                for (std::size_t f = 0; f < p; ++f) {
-                    for (std::size_t c = 0; c < q; ++c) {
-                        w_new[f] += XtY[f * q + c] * tmp[c];
-                    }
-                }
-                const double n2 = std::sqrt(squared_norm(w_new));
-                if (n2 < kEps) break;
-                for (double& v : w_new) v /= n2;
-                double change = 0.0;
-                for (std::size_t f = 0; f < p; ++f) {
-                    const double d = w_new[f] - w[f];
-                    change += d * d;
-                }
-                w = std::move(w_new);
-                if (change < 1e-14) break;
             }
         }
         const double w_norm = std::sqrt(squared_norm(w));
@@ -1636,7 +1584,7 @@ n4m_status_t fit_cppls(Context& ctx,
         std::min(n - 1, p));
     std::vector<double> coefs;
 
-    // The default solver is R `pls::cppls` with lower = upper = gamma.
+    // The default solver is CPPLS as in R `pls::cppls(lower = upper = gamma)`.
     // Opt-in `cfg.solver = N4M_SOLVER_SIMPLS` selects the legacy
     // "column σ^γ rescale + SIMPLS" recipe.
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
@@ -1670,7 +1618,8 @@ n4m_status_t fit_cppls(Context& ctx,
             }
         }
     } else {
-        status = cppls_nipals_pls1(X_buf, Y_buf, Y_raw, out.x_mean, gamma, n, p, q, a, coefs);
+        status = cppls_nipals_pls1(X_buf, Y_buf, cfg.cppls_responses_as_given ? Y_raw : Y_buf,
+                                   out.x_mean, gamma, n, p, q, a, coefs);
         if (status != N4M_OK) {
             ctx.set_error("CPPLS: the canonical correlation step failed");
             return status;

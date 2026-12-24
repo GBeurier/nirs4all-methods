@@ -4463,6 +4463,13 @@ class CPPLS(NativeRegressor):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "gamma": "double",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "preset": (
+            "none",
+            "pls_2_8_5",
+        ),
     }
 
     def __init__(
@@ -4470,9 +4477,11 @@ class CPPLS(NativeRegressor):
         *,
         n_components=2,
         gamma=0.5,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.gamma = gamma
+        self.preset = preset
 
 
 class DynamicPLS(NativeProcedure):

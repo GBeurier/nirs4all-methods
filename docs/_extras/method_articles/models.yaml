@@ -758,7 +758,7 @@ models.pls.cppls:
     $\operatorname{sign}(c_{jk})|c_{jk}|^{\gamma/(1-\gamma)}s_j^{(1-\gamma)/\gamma}$. At $\gamma=1/2$ it is
     proportional to the covariance. At $\gamma=0$ only the largest $s_j$ keeps a weight, at $\gamma=1$ only the
     largest $|c_{jk}|$. With one response the candidate column is the loading weight. With several, the columns
-    $W_0$ are combined by the first canonical weights of $X_aW_0$ against $Y$.
+    $W_0$ are combined by the first canonical weights of $X_aW_0$ against the centred $Y$.
 
     If $t_a$ is predictor score $a$ and $p_a=X_a^\top t_a/(t_a^\top t_a)$ its loading, deflate $X_{a+1}=X_a-t_ap_a^\top$
     from centred predictor residual $X_a$. The centred response stays fixed.
@@ -768,15 +768,15 @@ models.pls.cppls:
     gamma: >-
       Balance between the standard deviation of a predictor (toward 0) and its correlation with the responses
       (toward 1). 0.5 weights by the covariance: with one response this is PLS1.
+    preset: The pls_2_8_5 preset uses the responses without centring them in the canonical step, as the R package does.
   reference_notes: >-
     The reference is R pls 2.8.5 `cppls` with `lower = upper = gamma`. Its search of gamma in an interval
     (`lower < upper`) is not available. Release 1.10 and earlier fitted gamma=0.5 whatever the value given.
 
 
-    Two points matter with several responses. At gamma=0.5 the model takes the PLS2 direction, where R takes the
-    canonical one, so the results differ. For gamma strictly between 0 and 1, `cppls` does not centre the responses
-    in its canonical step, and this model does the same: adding a constant to a response changes the fit. Centre
-    the responses before the fit to have the method as published.
+    With several responses and gamma strictly between 0 and 1, `cppls` does not centre the responses in its canonical
+    step, so adding a constant to a response changes its fit. This model centres them, as the method is published,
+    and equals `cppls` on responses centred beforehand. `preset=pls_2_8_5` equals `cppls` on the responses as given.
 
 models.pls.kernel:
   title: Centered-Gram SIMPLS kernel regression

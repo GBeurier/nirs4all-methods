@@ -1306,8 +1306,8 @@ n4m_multibranch_regressor <- function(branch_kinds = c(), branch_shapes = c(), f
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_cppls <- function(n_components = 2L, gamma = 0.5) {
-  .n4m_estimator("models.pls.cppls", c("regressor"), list(n_components = n_components, gamma = gamma))
+n4m_cppls <- function(n_components = 2L, gamma = 0.5, preset = "none") {
+  .n4m_estimator("models.pls.cppls", c("regressor"), list(n_components = n_components, gamma = gamma, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

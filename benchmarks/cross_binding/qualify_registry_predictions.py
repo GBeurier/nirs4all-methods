@@ -280,23 +280,30 @@ def latent_regression_cases():
                 tolerance,
             )
 
-        for gamma in (0.0, 0.3, 0.8, 1.0):
+        # R does not centre the responses in the canonical step: the preset takes
+        # them as given, the default matches R on centred responses.
+        targets = np.hstack((y + 3, x[:, [3]] - y - 2, x[:, [4]] + 0.5 * x[:, [0]]))
+        powered = [(gamma, "pls_2_8_5") for gamma in (0.0, 0.3, 0.5, 0.8, 1.0)]
+        for gamma, preset in [*powered, (0.8, None)]:
 
-            def powered(gamma=gamma, x=x, y=y, query=query):
+            def cppls(gamma=gamma, preset=preset, x=x, y=targets, query=query):
+                means = 0.0 if preset else y.mean(axis=0)
                 model = _CpplsRReference(n_components=2, gamma=gamma)
-                model.fit(x, y)
-                return model.predict(query)
+                model.fit(x, y - means)
+                return model.predict(query) + means
 
             yield Case(
                 "models.pls.cppls",
-                f"latent_pls1_gamma{gamma:g}_held_out_v1/{rows}x{features}",
+                f"latent_cppls3_gamma{gamma:g}_{preset or 'centered'}_held_out_v1/{rows}x{features}",
                 seed,
-                {"n_components": 2, "gamma": gamma},
+                {"n_components": 2, "gamma": gamma}
+                | ({"preset": preset} if preset else {}),
                 x,
                 query,
-                y,
-                powered,
-                f"pls::cppls(lower=upper={gamma:g})",
+                targets,
+                cppls,
+                f"pls::cppls(lower=upper={gamma:g})"
+                + ("" if preset else " on centred responses"),
                 "pls",
                 1e-8,
             )

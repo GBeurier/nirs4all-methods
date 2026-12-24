@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #
 # Reference values of R pls::cppls (lower = upper = gamma) for models.pls.cppls.
+# cppls does not centre the responses in its canonical step. With several
+# responses, `as_given` is cppls(Y) and `centered` is cppls on centred responses.
 # Run with R 4 and the packages pls 2.8.5 and jsonlite:
 #   Rscript parity/cppls_reference.R parity/fixtures/cppls_gamma_v1.json
 suppressMessages(library(pls))
@@ -32,17 +34,19 @@ cases <- list()
 for (name in names(designs)) {
   d <- designs[[name]]
   for (q in c(1, ncol(d$Y))) {
-    for (gamma in c(0, 0.1, 0.3, 0.5, 0.7, 0.9, 1)) {
-      # Several targets at gamma = 0.5: Methods keeps the PLS2 direction.
-      if (q > 1 && gamma == 0.5) next
-      train <- list(x = d$X, y = d$Y[, seq_len(q), drop = FALSE])
-      fit <- cppls(y ~ x, ncomp = d$n_components, data = train, lower = gamma, upper = gamma)
-      predicted <- predict(fit, list(x = d$X_new), ncomp = d$n_components)
-      cases[[length(cases) + 1]] <- list(
-        design = name, n_targets = q, gamma = gamma,
-        coefficients = matrix(fit$coefficients[, , d$n_components], ncol(d$X)),
-        predictions = matrix(predicted, nrow(d$X_new))
-      )
+    for (gamma in c(0, 0.1, 0.3, 0.5, 0.8, 1)) {
+      for (responses in c("as_given", if (q > 1) "centered")) {
+        y <- d$Y[, seq_len(q), drop = FALSE]
+        means <- if (responses == "centered") colMeans(y) else rep(0, q)
+        train <- list(x = d$X, y = sweep(y, 2, means))
+        fit <- cppls(y ~ x, ncomp = d$n_components, data = train, lower = gamma, upper = gamma)
+        predicted <- predict(fit, list(x = d$X_new), ncomp = d$n_components)
+        cases[[length(cases) + 1]] <- list(
+          design = name, n_targets = q, gamma = gamma, responses = responses,
+          coefficients = matrix(fit$coefficients[, , d$n_components], ncol(d$X)),
+          predictions = sweep(matrix(predicted, nrow(d$X_new)), 2, means, "+")
+        )
+      }
     }
   }
 }

@@ -61,8 +61,8 @@ class SparseSimplsRegression(_MethodResultRegressor):
 class CPPLSRegression(_MethodResultRegressor):
     """Canonical Powered PLS (Indahl, Liland & Næs 2009).
 
-    Matches R `pls::cppls` with `lower=upper=gamma`. With several targets
-    `gamma=0.5` takes the PLS2 direction, which differs from R. To opt into the legacy
+    Matches R `pls::cppls` with `lower=upper=gamma`, on centred targets when
+    there are several. To opt into the legacy
     `column-σ^γ-rescaled SIMPLS` recipe, set
     ``solver=pls4all.Solver.SIMPLS``.
     """

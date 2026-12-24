@@ -96,6 +96,9 @@ class Config {
     // dominant eigenvalue separation test.
     bool ecr_relative_change{false};
 
+    // CPPLS canonical step on the responses as given, without centring (R pls).
+    bool cppls_responses_as_given{false};
+
     // Resolved package conventions used only by the estimator role.
     bool recycle_response_means{false};
     bool pooled_prediction{false};

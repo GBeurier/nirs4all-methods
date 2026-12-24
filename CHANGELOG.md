@@ -31,10 +31,14 @@ rows of the call.
 
 CPPLS (`models.pls.cppls`) uses `gamma`. The parameter was recorded and never
 used, so every value gave the result of 0.5. The model now equals R pls 2.8.5
-`cppls(lower = gamma, upper = gamma)`. Results with another `gamma` than 0.5
-change; the default 0.5 keeps its bytes, and saved models keep their
-predictions until they are fitted again. With several targets, 0.5 is still the
-PLS2 direction and differs from R.
+`cppls(lower = gamma, upper = gamma)`. With one target the default 0.5 keeps its
+bytes and other values change. With several targets every result changes, the
+default 0.5 included: 1.10 took the PLS2 direction there, and the model now takes
+the canonical direction of the method. `models.pls.pls_regression` with the NIPALS solver and
+without scaling still gives PLS2. R does not centre the targets in the canonical
+step, so its fit changes when a constant is added to a target. The default
+centres them, as published; `preset="pls_2_8_5"` gives the result of R. Saved
+models keep their predictions until they are fitted again.
 
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
