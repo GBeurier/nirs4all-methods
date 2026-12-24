@@ -138,6 +138,14 @@ R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
 Their predictions change when the threshold drops a feature.
 
+Every language: `ridge_pls` stops at the ridge solution. With more components than
+the rank of the spectra it went on with rounding errors, and its predictions could
+be wrong by a factor of 1e5. The same fit inside `aom_chain_ridge_pls` and the ridge
+superblock is corrected. With more wavelengths than rows it is also much faster:
+0.04 s in place of 0.8 s for 131 rows and 2151 wavelengths, and
+`aom_chain_ridge_pls` takes 6 s there in place of 146 s. Other results move by
+rounding only.
+
 Every language: `pop_pls` with several targets uses the exact leading singular
 direction, as SIMPLS does. It stopped after 200 power steps. The error depended
 on the ratio of the two leading singular values of X'Y: relative to the largest
