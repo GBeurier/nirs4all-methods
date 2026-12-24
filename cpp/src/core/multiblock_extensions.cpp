@@ -106,7 +106,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
 // x-loadings P (p × k), regression coefficients (p × q) computed in
 // centered space. Y must be (n × q). Operates on already-centered xk/yk;
 // the caller restores intercepts. An X'Y not larger than `floor`, its rounding error,
-// gives null components.
+// gives null components, and so does a score with a sum of squares below `score_floor`.
 [[nodiscard]] n4m_status_t nipals_pls(std::vector<double>& xk,
                                        std::vector<double>& yk,
                                        std::size_t n, std::size_t p,
@@ -115,7 +115,8 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
                                        std::vector<double>& T,
                                        std::vector<double>& P,
                                        std::vector<double>& Q,
-                                       std::vector<double>& B, double floor = 1e-6) {
+                                       std::vector<double>& B, double floor = 1e-6,
+                                       double score_floor = kEps) {
     W.assign(p * k, 0.0);
     T.assign(n * k, 0.0);
     P.assign(p * k, 0.0);
@@ -161,7 +162,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
         std::vector<double> u(n, 0.0);
         const double tt = squared_norm(t);
         std::fill(q_load.begin(), q_load.end(), 0.0);
-        if (tt > 0.0) {
+        if (tt >= score_floor) {
             for (std::size_t target = 0; target < q; ++target) {
                 for (std::size_t i = 0; i < n; ++i) {
                     q_load[target] += yk[i * q + target] * t[i];
@@ -181,7 +182,7 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
 
         // p_load = X' t / (t.t)
         const double tt2 = squared_norm(t);
-        if (!(tt2 > 0.0)) {
+        if (tt2 < score_floor) {
             for (std::size_t f = 0; f < p; ++f) {
                 W[f * k + comp] = w[f];
             }
@@ -1081,7 +1082,6 @@ n4m_status_t fit_so_pls(Context& ctx,
     // score_maps[b] (p_total × k_b): the scores of block b as a linear map of
     // the centered concatenated row, T_b = (x - x_mean) score_maps[b].
     std::vector<std::vector<double>> score_maps;
-    std::vector<double> block_errors;  // Rounding error of the scores of each block.
     block_scores.reserve(X_blocks.size());
     score_maps.reserve(X_blocks.size());
     std::vector<double> active_x, response_scores, loadings, scores;
@@ -1105,9 +1105,17 @@ n4m_status_t fit_so_pls(Context& ctx,
         }
         const std::size_t k_b =
             static_cast<std::size_t>(n_components_per_block[block]);
+        // Smallest X'Y and score of a component: 1e-6, less for small data, and never below the
+        // rounding of X'Y. A weak score leaves its own error, larger than that rounding, to the
+        // later blocks.
         const std::size_t steps = n + std::min(k_b, n);
         const double x_norm = std::sqrt(squared_norm(X_buf));
-        double x_error = rounding_error(X_buf, x_mean, {}, steps);
+        const double y_norm = std::sqrt(squared_norm(Y_buf));
+        const double floor = std::max(
+            std::min(1e-6, 1e-9 * x_norm * y_norm),
+            rounding_error(X_buf, x_mean, {}, steps) * y_norm +
+                rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm);
+        const double score_floor = std::min(kEps, 1e-18 * x_norm * x_norm);
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
@@ -1121,14 +1129,12 @@ n4m_status_t fit_so_pls(Context& ctx,
                     t_prev[i] = prev_scores[i * k_prev + kp];
                 const double tt = squared_norm(t_prev);
                 if (!(tt > 0.0)) continue;
-                double removed = 0.0;
                 for (std::size_t f = 0; f < p; ++f) {
                     double dot_val = 0.0;
                     for (std::size_t i = 0; i < n; ++i) {
                         dot_val += t_prev[i] * X_buf[i * p + f];
                     }
                     dot_val /= tt;
-                    removed += dot_val * dot_val;
                     for (std::size_t i = 0; i < n; ++i) {
                         X_buf[i * p + f] -= dot_val * t_prev[i];
                     }
@@ -1136,16 +1142,9 @@ n4m_status_t fit_so_pls(Context& ctx,
                         M[r * p + f] -= dot_val * score_maps[prev][r * k_prev + kp];
                     }
                 }
-                // A weak score of an earlier block leaves its own error in X.
-                x_error += block_errors[prev] * std::sqrt(removed);
             }
         }
         offset += p;
-        block_errors.push_back(x_error);
-        // Rounding error of X'Y.
-        const double floor =
-            x_error * std::sqrt(squared_norm(Y_buf)) +
-            rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm;
 
         if (k_b == 0) {
             block_scores.emplace_back();
@@ -1155,7 +1154,7 @@ n4m_status_t fit_so_pls(Context& ctx,
         std::vector<double> Y_centered = Y_residual;
         std::vector<double> W, T, P_load, Q_load, B;
         status = nipals_pls(X_buf, Y_centered, n, p, q, k_b,
-                            W, T, P_load, Q_load, B, floor);
+                            W, T, P_load, Q_load, B, floor, score_floor);
         if (status != N4M_OK) return status;
         std::vector<double> coefs, R;
         coefficients_from_nipals(W, P_load, Q_load, B, p, q, k_b, coefs, &R);
