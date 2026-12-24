@@ -437,9 +437,9 @@ N4M_API n4m_status_t n4m_feature_selection_randomization_select(
  * whose removal gives the lowest RMSECV, every model scored at the first
  * local minimum of its RMSECV over 1..cfg->n_components components, with X
  * mean-centred and Y autoscaled in each calibration segment of the plan
- * (whose test sets must cover every row once). The path stops at
- * min_intervals intervals (1 is the bipls path); the subset of lowest
- * RMSECV on the path, the full model included, is selected. */
+ * (whose test sets must cover every row once). Too few columns or calibration
+ * rows lower n_components. The path stops at min_intervals intervals (1 is the
+ * bipls path); its subset of lowest RMSECV, full model included, is selected. */
 N4M_API n4m_status_t n4m_feature_selection_bipls_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,

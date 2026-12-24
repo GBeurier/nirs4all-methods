@@ -8072,7 +8072,7 @@ NativeMethod.register("preprocessing.wavelets.wavelet_svd", WaveletSVD);
 
 /** Parameters of BiPLS; unset values take the native defaults. */
 export interface BiPLSParams {
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
     /** Default 10. */
     n_intervals?: number;
@@ -9112,7 +9112,7 @@ NativeMethod.register("selection.stability", Stability);
 
 /** Parameters of SwpaPLS; unset values take the native defaults. */
 export interface SwpaPLSParams {
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
     /** Default 1000. */
     n_runs?: number;

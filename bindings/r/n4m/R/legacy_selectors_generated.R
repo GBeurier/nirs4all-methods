@@ -188,7 +188,7 @@
 
 #' @rdname n4m_legacy_selectors
 #' @export
-bipls_select <- function(X, Y, n_components = 2L, n_intervals = 10L, min_intervals = 1L) {
+bipls_select <- function(X, Y, n_components = 10L, n_intervals = 10L, min_intervals = 1L) {
   .n4m_legacy_select("bipls_select", X, Y, list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals))
 }
 

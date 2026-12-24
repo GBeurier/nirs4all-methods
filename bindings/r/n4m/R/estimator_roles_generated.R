@@ -1894,7 +1894,7 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
+n4m_bipls <- function(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
   .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, preset = preset))
 }
 
@@ -2020,7 +2020,7 @@ n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "cente
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none") {
+n4m_swpa_pls <- function(n_components = 10L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none") {
   .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, significance_test = significance_test, permutation_rule = permutation_rule, seed = seed, preset = preset))
 }
 

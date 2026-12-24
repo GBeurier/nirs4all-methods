@@ -101,6 +101,10 @@
       [0.24907443199843732, 0.3565403582283255, 0.39438520977323716]
     ]
   },
+  "selection.bipls": {
+    "reference": "The defaults of release 1.10, given as parameters, return the outputs of the archived state.",
+    "params": {"n_intervals": 4, "n_components": 2}
+  },
   "selection.randomization": {
     "reference": "Methods 1.7.0 / ABI 2.29 continuous SplitMix64 stream on the immutable role fixture inputs. Same-engine transport check.",
     "selected_indices": [10, 8, 3, 6, 9, 11, 1, 0, 5, 7],

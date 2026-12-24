@@ -2929,7 +2929,7 @@ const ParamSpec kParams_preprocessing_wavelets_wavelet_svd[] = {
     {"n_components", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_wavelets_wavelet_svd_n_components, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"per_level", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_wavelets_wavelet_svd_per_level, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
 };
-const std::int64_t kDefault_selection_bipls_n_components[] = {2};
+const std::int64_t kDefault_selection_bipls_n_components[] = {10};
 const std::int64_t kDefault_selection_bipls_n_intervals[] = {10};
 const std::int64_t kDefault_selection_bipls_min_intervals[] = {1};
 const std::int64_t kDefault_selection_bipls_cv[] = {3};
@@ -3395,7 +3395,7 @@ const ParamSpec kParams_selection_stability[] = {
     {"ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_stability_ratio, 1, 0.0, 1.0, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_stability_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
-const std::int64_t kDefault_selection_swpa_pls_n_components[] = {2};
+const std::int64_t kDefault_selection_swpa_pls_n_components[] = {10};
 const std::int64_t kDefault_selection_swpa_pls_n_runs[] = {1000};
 const std::int64_t kDefault_selection_swpa_pls_window_size[] = {0};
 const double kDefault_selection_swpa_pls_ratio[] = {0.75};

@@ -814,7 +814,13 @@ std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
     return with_draws(
         [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
            core::MethodResult& out) {
-            const core::SwpaParams params{p.get_int("n_components"), p.get_int("n_runs"),
+            // The default bound is lowered to the columns. The rows and the
+            // window already lower every bound in the kernel.
+            auto components = p.get_int("n_components");
+            if (p.at_default(param_index(p.spec(), "n_components"))) {
+                components = std::min(components, in.X->cols);
+            }
+            const core::SwpaParams params{components, p.get_int("n_runs"),
                 p.get_int("window_size"), p.get_double("ratio"), p.get_double("alpha"),
                 p.get_int("significance_test") == 1, p.get_int("permutation_rule") == 1};
             return core::select_by_swpa(ctx, *in.X, *in.Y, params, draws, out);

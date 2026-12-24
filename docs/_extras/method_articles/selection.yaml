@@ -28,7 +28,7 @@ selection.bipls:
     max_steps: Maximum number of `mdatools` removal steps, also bounded by `min_intervals`.
     component_selection: In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule.
     procedure: Use segmented NIPALS or backward stepwise SIMPLS.
-    n_components: Maximum number of PLS components evaluated per subset.
+    n_components: Maximum number of PLS components tried per subset, 10 by default as in mdatools. Each fit lowers it to its number of columns and to the rows of the smallest calibration segment minus one.
     min_intervals: Minimum number of intervals retained by biPLS backward elimination.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     n_intervals: Number of wavelength intervals into which the predictor matrix is partitioned.
@@ -771,7 +771,7 @@ selection.swpa_pls:
   quantitative: true
   parameters:
     preset: "plsvarsel pairs each submodel with its permutation for signed ranks and uses permutation_rule=cumulative_prefixes."
-    n_components: Maximum number of latent components tried per subwindow.
+    n_components: Maximum number of latent components tried per subwindow, 10 by default as in plsVarSel. Each fit lowers it to the window size minus one and to the calibration rows.
     n_runs: Number of independently sampled submodels.
     window_size: Number of sampled features per fit. Zero uses the smaller of ten and the input width.
     ratio: Fraction of rows sampled for calibration, rounded down.
@@ -847,7 +847,7 @@ selection.uve:
   parameters:
     threshold_percentile: Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold.
     preset: "plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled."
-    n_components: Number of latent components extracted (k).
+    n_components: Number of latent components extracted (k). With `resampling=monte_carlo` it is the largest number tried by cross-validation.
     noise_features: Number of artificial predictors in `plan`. Zero uses one per wavelength, as `plsvarsel` always does.
     noise_seed: Seed for the appended noise variables.
     min_features: Minimum retained wavelength count. Minus one uses the requested component count. Zero disables completion and the `plsvarsel` replacement.

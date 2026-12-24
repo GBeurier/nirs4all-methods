@@ -55,7 +55,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import WVCThreshold
 ```
 
-Source signature: `WVCThreshold(*, n_components: int = 2, normalize: bool = True, threshold: float = 0.5)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L731)).
+Source signature: `WVCThreshold(*, n_components: int = 2, normalize: bool = True, threshold: float = 0.5)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L732)).
 
 **R (source-verified):** [`wvc_threshold_select(X, Y, n_components = 2L, normalize = TRUE, threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 

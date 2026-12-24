@@ -7442,7 +7442,7 @@ class BiPLS(NativeSelector):
     def __init__(
         self,
         *,
-        n_components=2,
+        n_components=10,
         n_intervals=10,
         min_intervals=1,
         cv=3,
@@ -8410,7 +8410,7 @@ class SwpaPLS(NativeSelector):
     def __init__(
         self,
         *,
-        n_components=2,
+        n_components=10,
         n_runs=1000,
         window_size=0,
         ratio=0.75,

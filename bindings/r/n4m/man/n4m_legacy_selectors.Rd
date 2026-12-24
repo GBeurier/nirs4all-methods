@@ -53,7 +53,7 @@
 \alias{n4m_feature_select_wvc_threshold}
 \title{Portable selector names of the catalog selector roles}
 \usage{
-bipls_select(X, Y, n_components = 2L, n_intervals = 10L, min_intervals = 1L)
+bipls_select(X, Y, n_components = 10L, n_intervals = 10L, min_intervals = 1L)
 bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 cars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")

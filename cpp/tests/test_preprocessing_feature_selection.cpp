@@ -584,10 +584,15 @@ void test_itoolbox_interval_selectors() {
     for (int64_t i = 0; i < size; ++i) N4M_TEST_REQUIRE(v[i] == 1 || v[i] == 2);
     n4m_method_result_destroy(res);
     res = nullptr;
-    // One interval of two columns cannot hold three components.
-    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 3) == N4M_OK);
+    // Each model lowers a larger bound to its own columns: 10 down to one interval of 3 or 2.
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 50) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_feature_selection_bipls_select_v2(ctx, cfg, &X, &Y, plan, 4, 1, &res) ==
-                     N4M_ERR_INVALID_ARGUMENT);
+                     N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "components_path", &v, &size) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(size == 4 && v[0] >= 1 && v[0] <= 10 && v[3] >= 1 && v[3] <= 3);
+    n4m_method_result_destroy(res);
+    res = nullptr;
     N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
 
     N4M_TEST_REQUIRE(n4m_feature_selection_sipls_select(ctx, cfg, &X, &Y, plan, 3, 2, &res) ==

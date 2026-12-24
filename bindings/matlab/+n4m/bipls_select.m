@@ -5,7 +5,7 @@ function res = bipls_select(X, Y, varargin)
 %
 % Positional arguments follow the C entry point. An omitted or empty
 % argument takes the role default; an enum takes its label or integer code.
-%   n_components   int, 2
+%   n_components   int, 10
 %   n_intervals    int, 10
 %   min_intervals  int, 1
 % The internal-CV plan uses min(3, floor(rows / 2)) contiguous folds.

@@ -116,6 +116,24 @@ or three components, which is too few for most spectra.
   the names: `POPPLS()` for `POPPLS(center_x=False)`. A model saved by 1.10 still
   loads and predicts. `aom_pls` keeps `center_x` and `center_y`, which act there.
 
+Every language: `bipls` and `swpa_pls` try up to 10 components by default, as
+`mdatools::ipls` and `plsVarSel::spa_pls` do. The limit was 2, so the default
+could not fit a response that needs more. For the old results, give the value:
+`BiPLS(n_components=2)`, `SwpaPLS(n_components=2)`, in Python also
+`BiPLSSelector(n_components=2)`, in R `bipls_select(X, Y, 2)`, in Octave and
+MATLAB `n4m.bipls_select(X, Y, 2)`, in JavaScript `n_components: 2` in the
+options. The generic `Selector("bipls_select")` of Python still uses 2, as it
+does for every `*_select` name.
+
+- `bipls` lowers the count for each model to its columns, and to the rows of the
+  smallest calibration segment minus one, as `mdatools` does. Too large a count
+  was refused before, so `BiPLS()` failed on spectra of 12 wavelengths. A count
+  that was accepted gives the same result to the last bit.
+- `swpa_pls` with `preset="plsvarsel"` and fewer than 10 columns lowers the
+  default to the number of columns. Other larger counts are refused as before.
+- `interval_select`, `uve` and `emcuve` keep 2: by default they fit exactly that
+  number of components, it is not a limit.
+
 R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
 Their predictions change when the threshold drops a feature.

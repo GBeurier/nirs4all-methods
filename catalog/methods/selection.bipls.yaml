@@ -59,7 +59,7 @@ estimator:
   params:
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
     - name: "n_intervals"
       type: "int"

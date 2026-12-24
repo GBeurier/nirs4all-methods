@@ -11,7 +11,7 @@ biPLS backward interval elimination
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `n_components` | `int` | `10` | Number of latent components extracted (k). |
 | `n_intervals` | `int` | `10` |  |
 | `min_intervals` | `int` | `1` | Minimum number of intervals retained by biPLS backward elimination. |
 | `cv` | `int` | `3` |  |
@@ -93,9 +93,9 @@ Selected variables, interval path and CV outputs.
 from n4m.feature_selection.wrapper import BiPLS
 ```
 
-Source signature: `BiPLS(*, n_components: int = 2, n_intervals: int = 10, min_intervals: int = 1, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L619)).
+Source signature: `BiPLS(*, n_components: int = 10, n_intervals: int = 10, min_intervals: int = 1, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L619)).
 
-**R (source-verified):** [`bipls_select(X, Y, n_components = 2L, n_intervals = 10L, min_intervals = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`bipls_select(X, Y, n_components = 10L, n_intervals = 10L, min_intervals = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)

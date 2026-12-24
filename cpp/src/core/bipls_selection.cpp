@@ -13,18 +13,6 @@
 
 namespace n4m::core {
 
-namespace {
-
-// Fewest columns of any model on the path: the min_intervals shortest ones.
-std::int64_t smallest_model(const std::vector<std::int64_t>& intervals, std::int32_t keep) {
-    std::vector<std::int64_t> lengths;
-    for (std::size_t i = 1; i < intervals.size(); i += 2) lengths.push_back(intervals[i]);
-    std::sort(lengths.begin(), lengths.end());
-    return std::accumulate(lengths.begin(), lengths.begin() + keep, std::int64_t{0});
-}
-
-}  // namespace
-
 n4m_status_t select_by_bipls(Context& ctx,
                              const Config& cfg,
                              const n4m_matrix_view_t& X,
@@ -54,29 +42,27 @@ n4m_status_t select_by_bipls(Context& ctx,
                            static_cast<int>(n_intervals), static_cast<int>(min_intervals));
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        const std::int64_t lv = cfg.n_components;
         const std::vector<std::int64_t> intervals = segment_pls::equal_intervals(x.cols, n_intervals);
-        if (lv < 1 || smallest_model(intervals, min_intervals) < lv) {
-            ctx.set_errorf("n_components must be in [1, %lld], the columns of the smallest "
-                           "model on the path; got %lld",
-                           static_cast<long long>(smallest_model(intervals, min_intervals)),
-                           static_cast<long long>(lv));
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
         std::vector<std::vector<std::int64_t>> segments;
         status = segment_pls::plan_segments(ctx, plan, x.rows, segments);
         if (status != N4M_OK) return status;
+        // As mdatools ipls does, each model tries at most its columns and the
+        // rows of the smallest calibration segment minus one.
+        std::int64_t lv = cfg.n_components;
         for (const auto& test : segments) {
-            if (x.rows - static_cast<std::int64_t>(test.size()) <= lv) {
-                ctx.set_error("every calibration segment needs more rows than n_components");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
+            lv = std::min(lv, x.rows - static_cast<std::int64_t>(test.size()) - 1);
+        }
+        if (lv < 1) {
+            ctx.set_error("biPLS needs n_components >= 1 and two rows in every calibration segment");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
 
         const auto score = [&](const std::vector<std::int64_t>& active) {
             const auto columns = segment_pls::interval_columns(intervals, active);
             return segment_pls::first_local_minimum(
-                segment_pls::pls_val_rmse(selpls::select_columns(x, columns), y, lv, segments));
+                segment_pls::pls_val_rmse(selpls::select_columns(x, columns), y,
+                                          std::min(lv, static_cast<std::int64_t>(columns.size())),
+                                          segments));
         };
 
         std::vector<std::int64_t> active(static_cast<std::size_t>(n_intervals));

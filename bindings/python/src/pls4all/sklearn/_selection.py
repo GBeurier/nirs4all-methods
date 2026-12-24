@@ -831,7 +831,7 @@ class BiPLSSelector(_BasePls4allSelector):
     def __init__(
         self,
         *,
-        n_components: int = 2,
+        n_components: int = 10,
         n_intervals: int = 10,
         min_intervals: int = 1,
         n_folds: int = 3,

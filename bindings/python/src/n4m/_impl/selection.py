@@ -619,11 +619,12 @@ class ST(_BaseSelector):
 class BiPLS(_BaseSelector):
     """biPLS — backward interval elimination (Leardi & Nørgaard 2004, iToolbox bipls).
 
-    ``n_components`` is the largest number of components; each model uses the
-    first local minimum of its RMSECV.
+    ``n_components`` is the largest number of components, lowered when a model
+    has fewer columns or a fold few rows; each model uses the first local
+    minimum of its RMSECV.
     """
 
-    def __init__(self, *, n_components: int = 2, n_intervals: int = 10,
+    def __init__(self, *, n_components: int = 10, n_intervals: int = 10,
                  min_intervals: int = 1, n_folds: int = 3) -> None:
         self.n_components = n_components
         self.n_intervals = n_intervals
