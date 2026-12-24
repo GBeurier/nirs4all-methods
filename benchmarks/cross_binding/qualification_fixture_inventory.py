@@ -18,7 +18,9 @@ RETIRED_PARAMS = {
 # These recipes leave the setting out. They used the default of release 1.10,
 # and the reference of the same recipe computes that form.
 FORMER_DEFAULTS = {
+    "n4m.roles.AOMPLS": {"cv": 3},
     "n4m.roles.LWPLS": {"lambda_in_similarity": 0.0},
+    "n4m.roles.POPPLS": {"cv": 3},
     "n4m.roles.SparsePLSDA": {"classifier": "indicator"},
 }
 

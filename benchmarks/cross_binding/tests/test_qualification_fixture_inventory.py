@@ -15,6 +15,7 @@ from benchmarks.cross_binding.qualification_fixture_inventory import read_record
         ("n4m.roles.LWPLS", {"n_neighbors": 7}, {"n_neighbors": 7, "lambda_in_similarity": 0.0}),
         ("n4m.roles.LWPLS", {"lambda_in_similarity": 2.0}, {"lambda_in_similarity": 2.0}),
         ("n4m.roles.SparsePLSDA", {}, {"classifier": "indicator"}),
+        ("n4m.roles.POPPLS", {"max_components": 2}, {"max_components": 2, "cv": 3}),
         ("sklearn_reference.WeightedLocalPLS", {"n_neighbors": 7}, {"n_neighbors": 7}),
     ],
 )
