@@ -10,7 +10,7 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 **Signature:** [`transfer_metrics(X_source, X_target, n_components: int = 10, k_neighbors: int = 10, seed: int = 0, *, paired: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/metrics.py#L111)
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_transfer_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2159)
+**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_transfer_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2167)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_transfer_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

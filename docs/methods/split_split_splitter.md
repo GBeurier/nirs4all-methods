@@ -25,7 +25,7 @@ from n4m.model_selection.splitters import DataTwinning
 
 Source signature: [`DataTwinning(test_size: float = 0.25, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L452).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/split_split_splitter.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2087)
+**R** · [Usage example](https://methods.nirs4all.org/methods/split_split_splitter.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2095)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/split_split_splitter.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

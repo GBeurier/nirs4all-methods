@@ -31,7 +31,7 @@ from n4m.transform.resampling import Resampler
 
 Source signature: [`Resampler(target_wavelengths: Sequence[float] | None = None, method: int = 0, crop_min: float = 0.0, crop_max: float = 0.0, use_crop: bool = False, fill_value: float = 0.0, bounds_error: bool = False, extrapolate: bool = False, *, tgt_min: float | None = None, tgt_step: float | None = None, tgt_n: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L73).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_resampler.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1643)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_resampler.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1651)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_resampler.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

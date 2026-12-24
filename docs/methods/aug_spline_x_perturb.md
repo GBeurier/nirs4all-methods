@@ -29,7 +29,7 @@ from n4m.augmentation.splines import SplineXPerturbationAugmenter
 
 Source signature: [`SplineXPerturbationAugmenter(spline_degree: int = 3, perturbation_density: float = 0.05, perturbation_range_min: float = -0.1, perturbation_range_max: float = 0.1, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1100).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_x_perturb.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L887)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_x_perturb.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L895)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_x_perturb.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

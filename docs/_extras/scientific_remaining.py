@@ -96,6 +96,24 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
         + _REPO + "cpp/include/n4m/estimator.h",
     ),
+    "aom_pop_aom_ridge_classifier": _entry(
+        "AOM-Ridge classifier",
+        "Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in "
+        "near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). "
+        "Ridge: Hoerl, A. and Kennard, R. (1970). [DOI](https://doi.org/10.1080/00401706.1970.10488634). "
+        "Held-out outputs for the logistic head: Platt, J. (1999). Probabilistic outputs for support vector "
+        "machines and comparisons to regularized likelihood methods.",
+        "Fit one ridge on the scaled outputs of all strict-linear operators for balanced class columns, then "
+        "a class-weighted logistic regression on the standardized held-out ridge outputs.",
+        "Classification of spectra when no single preprocessing is expected to be enough.",
+        "The selection needs an outer assessment. Every class needs rows in two folds at least, and few rows "
+        "for each class give a weak head.",
+        "The state is one affine model from the spectra to the log odds. The reference enumerates every "
+        "penalty and fold with NumPy and scikit-learn 1.9.1.",
+        _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
+        + _REPO + "cpp/src/core/aom_superblock.cpp; "
+        + _REPO + "parity/aom_ridge_classifier_reference.py",
+    ),
     "aom_pop_aom_pls_da": _entry(
         "AOM-PLS discriminant analysis",
         "Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in "

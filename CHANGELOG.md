@@ -16,6 +16,15 @@ probabilities differ: its penalty applies to scores of another scale. The page
 of the method lists the differences and the settings that remove them. The
 other models keep their results.
 
+Second new classifier in every language: the AOM-Ridge classifier
+(`aom_pop.aom_ridge_classifier`, in Python `n4m.roles.AOMRidgeClassifier`). One
+ridge uses all preprocessing operators together, and its penalty is chosen by
+cross-validation on balanced class columns. The logistic regression that gives
+the probabilities learns from held-out ridge outputs. `nirs4all-aom` 0.10.4
+chooses the same penalty on the same folds, but trains this last step on the
+rows that fitted the ridge, so its probabilities differ. The page of the method
+lists the differences and what they change on 13 data sets.
+
 The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.

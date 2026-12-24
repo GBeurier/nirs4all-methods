@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.kernel`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/models_pls_kernel_rosipal_trejo.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1319)
+**R** · [Usage example](https://methods.nirs4all.org/methods/models_pls_kernel_rosipal_trejo.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1327)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_pls_kernel_rosipal_trejo.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

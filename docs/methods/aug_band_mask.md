@@ -30,7 +30,7 @@ from n4m.augmentation.spectral import BandMasking
 
 Source signature: [`BandMasking(n_bands_lo: int = 1, n_bands_hi: int = 3, bw_lo: int = 5, bw_hi: int = 15, mode: str | int = 'zero', rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L564).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_band_mask.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L833)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_band_mask.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L841)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_band_mask.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

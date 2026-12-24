@@ -26,7 +26,7 @@ from n4m.augmentation.noise import GaussianAdditiveNoise
 
 Source signature: [`GaussianAdditiveNoise(sigma: float = 0.01, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L354).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_gaussian_noise.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L761)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_gaussian_noise.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L769)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_gaussian_noise.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

@@ -25,7 +25,7 @@ from n4m.feature_selection.filter import VarianceFilter
 
 Source signature: [`VarianceFilter(threshold: float = 0.0, top_k: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L429).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/filter_variance.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1139)
+**R** · [Usage example](https://methods.nirs4all.org/methods/filter_variance.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1147)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_variance.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

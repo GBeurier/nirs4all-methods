@@ -25,7 +25,7 @@ from n4m.transform.scaling import Normalize
 
 Source signature: [`Normalize(feature_min: float = -1.0, feature_max: float = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L184).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_normalize.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1667)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_normalize.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1675)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_normalize.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

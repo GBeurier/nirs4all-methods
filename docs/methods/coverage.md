@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **277**
-- Curated scientific records: **282**
-- Resolved documentation pages: **277**
+- Catalog entries: **278**
+- Curated scientific records: **283**
+- Resolved documentation pages: **278**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -17,6 +17,7 @@ This generated report records the documentation source used for each catalog ent
 | `aom_pop.aom_pls_da` | [aom_pop_aom_pls_da](aom_pop_aom_pls_da.md) | curated |
 | `aom_pop.aom_pls_superblock` | [aom_pls_superblock](aom_pls_superblock.md) | curated |
 | `aom_pop.aom_preprocessing` | [aom_preprocess](aom_preprocess.md) | curated |
+| `aom_pop.aom_ridge_classifier` | [aom_pop_aom_ridge_classifier](aom_pop_aom_ridge_classifier.md) | curated |
 | `aom_pop.aom_ridge_pls_superblock` | [aom_ridge_pls_superblock](aom_ridge_pls_superblock.md) | curated |
 | `aom_pop.aom_staged_chain_campaign` | [aom_staged_chain_campaign](aom_staged_chain_campaign.md) | curated |
 | `aom_pop.aom_sweep` | [aom_sweep_run](aom_sweep_run.md) | curated |

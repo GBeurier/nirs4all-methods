@@ -270,6 +270,19 @@ component counts in columns) with `selection=global`, and
 `component_scores` (components in rows, operators in columns) with
 `selection=per_component`.
 
+### AOM-Ridge classifier
+
+`aom_pop.aom_ridge_classifier` has the inputs, default folds, outputs
+and state of AOM-PLS-DA. It also refuses a class with rows in one fold
+only.
+
+The fit result holds the operators, the penalty (`selected_alpha`, and
+`selected_candidate_id` in the grid), the ridge (`input_coefficients`,
+`intercept`) and its held-out outputs (`oof_predictions`), which train
+the head. `mean_fold_rmse` is the criterion of the choice. The last
+column of `candidate_scores` and `selected_cv_rmse` are the error over
+all held-out rows, as in `aom_pop.ridge_superblock`.
+
 ### Dynamic-inner PLS
 
 `models.pls.dynamic_pls` is a procedure. Pass training X and y and

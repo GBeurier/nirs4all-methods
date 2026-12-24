@@ -10,8 +10,8 @@ The manifest adds `diagnostics.classification_metrics` and the choice
 `descriptive` of `conventions` in `diagnostics.regression_metrics`. Existing
 choices keep their order and values.
 
-The manifest adds the classifier `aom_pop.aom_pls_da`. It has no function of its
-own: use the generic `n4m_estimator_*` functions.
+The manifest adds the classifiers `aom_pop.aom_pls_da` and
+`aom_pop.aom_ridge_classifier`. They have no function of their own: use the generic `n4m_estimator_*` functions.
 
 Two symbols are new: `n4m_config_set_sparsity_lambda` and
 `n4m_config_get_sparsity_lambda`. The sparse PLS and sparse PLS-DA fits already

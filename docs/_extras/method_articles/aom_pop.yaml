@@ -371,6 +371,137 @@ aom_pop.aom_preprocessing:
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     op_params: Ordered settings for the preprocessing operations in the bank.
 
+aom_pop.aom_ridge_classifier:
+  purpose: >-
+    Classify spectra with one ridge on several preprocessings at once, and return class probabilities.
+  when_to_use: |-
+    Use for two or more classes when no single preprocessing is expected to be enough. `aom_pls_da` chooses one
+    operator instead. Estimate the quality of the whole fit on outer folds or on independent samples: the fold
+    errors of the selection are optimistic.
+
+    To know what the operators bring, compare with the same method and the identity operator only
+    (`op_kinds=[0]`, `param_offsets=[0, 0]`, `op_params=[]`), on the same folds.
+
+    Every class needs rows in two folds at least. With few rows for each class the head has little to learn
+    from: see the measured limits below.
+  principle: |-
+    1. Each class becomes one column, equal to one over the square root of the class share for its rows and
+       zero for the others, as in `aom_pls_da`.
+    2. Every operator is applied to the centred spectra. Each result is scaled to a mean square of one, and all
+       of them enter one ridge regression side by side. The centring and the scales are fitted again in every
+       fold. The penalty with the lowest mean fold error is kept, and the ridge is fitted again on all rows.
+    3. The head is a logistic regression where every class has the same total weight. It learns from the
+       standardized held-out ridge outputs of the folds, not from the outputs of the rows that fitted the
+       ridge.
+
+    Spectra have more channels than rows, so a ridge follows the labels of its own rows closely. A head that
+    learns from these outputs is too sure of itself on new spectra.
+
+    The default operators are those of `aom_pls_da`: identity, Savitzky-Golay smoothing (window 11 with
+    degree 2, window 21 with degree 3), first derivative (the same two), second derivative (window 11,
+    degree 2), detrending of degree 1 and 2, and the central difference.
+  mathematics: |-
+    Let $X$ be the centred spectra with $p$ channels, $A_b$ the matrix of operator $b=1,\ldots,B$ and
+    $Z=[s_1XA_1\,|\cdots|\,s_BXA_B]$, where $s_b$ gives block $b$ a mean square of one. Let $\pi_c$ be the share
+    of class $c$ and $Y_{ic}=\pi_c^{-1/2}$ if row $i$ has class $c$, else zero. For a grid value $g$ the ridge
+    minimizes
+
+    $$
+    \|Y-\bar Y-ZW\|_F^2+\alpha\|W\|_F^2,\qquad \alpha=Bp\,10^{g}.
+    $$
+
+    $Bp$ is the mean diagonal of $ZZ^\top$, so the same grid suits any number of channels and operators. The
+    selected penalty minimizes the mean over the folds of the root mean squared error on all class columns.
+
+    Let $t_i$ be the output for row $i$ of the ridge fitted without the fold of row $i$, and $z_i$ this output
+    standardized with the mean and the population deviation over all rows. With $n$ rows, $K$ classes and $n_c$
+    rows of class $c$, the head minimizes
+
+    $$
+    -\sum_{i=1}^{n}\frac{n}{K\,n_{y_i}}\log p_{y_i}(z_i)+\frac{1}{2C}\,P(\beta),
+    $$
+
+    with the conventions of scikit-learn that the page of `aom_pls_da` describes. A new spectrum goes through
+    the ridge fitted on all rows, the same standardization and the head. Its log odds are linear in the
+    spectrum, and the first class is their reference.
+  quantitative: true
+  parameters:
+    op_kinds: Linear preprocessing operations that enter the ridge together.
+    param_offsets: Boundaries separating the settings of successive operations.
+    op_params: Ordered settings of the operations.
+    alpha_grid_low: >-
+      Power of ten of the first penalty, relative to the number of operators times the number of channels.
+    alpha_grid_high: Power of ten of the last penalty, on the same scale.
+    alpha_grid_size: >-
+      Number of penalties, at equal steps of the power. With 1, the penalty is the one of `alpha_grid_low`.
+    cv: >-
+      Number of folds, used when no fold numbers are given. The folds are stratified, without shuffling, so
+      they need no seed.
+    C: >-
+      Inverse strength of the penalty on the head. The same value does not weigh the same with two classes and
+      with three or more.
+    max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
+  reference_notes: |-
+    **The ridge is the one of `aom_ridge_superblock`.** With the same operators, folds and penalty the outputs
+    are the same. That method chooses its penalty by the error over all held-out rows, on a grid given in
+    absolute values. This one takes the mean of the fold errors, like `aom_pls_da` and `nirs4all-aom`.
+
+    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
+
+    | Subject | `nirs4all-aom` 0.10.4 | Runs of the paper | Here | Setting that gives it back |
+    |---|---|---|---|---|
+    | Rows of the head | The outputs of the rows that fitted the ridge | The same | Held-out outputs of the folds | None |
+    | Scale of the outputs under the penalty of the head | As they are | The same | Standardized | None |
+    | Folds | Five shuffled folds, not stratified | Three shuffled folds, not stratified | Five stratified folds | Give the fold numbers |
+    | Penalty near an end of the grid | The grid is extended by three powers of ten, at most twice | The same | The grid is kept | Extend it with `alpha_grid_low` or `alpha_grid_high` |
+    | Scale of the operators | Mean square of one | Not scaled | Mean square of one | None for the runs of the paper |
+    | Class with rows in one fold only | Accepted | The same | Refused | None |
+    | Solver of the head | Stops early | The same | Solved to rounding | None. Probabilities differ by at most 4.8e-4 in 16 fits |
+    | Other selections (one operator, active set, kernel weights, scatter corrections) | Offered | Compared | Not offered | None |
+
+    With the folds of the package, the penalty was the same in 16 of 16 fits, and the ridge outputs for new
+    spectra differed by at most 1.8e-11.
+  validation: |-
+    The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
+    matrices, fits the scikit-learn `Ridge` for every penalty and fold, takes the lowest mean fold error, and
+    fits the scikit-learn head on the held-out outputs. In seven stored cases the penalty and the labels are
+    the same.
+
+    | Case | Fold errors | Held-out ridge outputs | Log odds | Probabilities |
+    |---|---:|---:|---:|---:|
+    | Two classes | 8.0e-13 | 6.2e-15 | 8.0e-15 | 1.8e-15 |
+    | Three classes | 1.8e-10 | 5.7e-14 | 7.0e-14 | 1.2e-14 |
+    | Shares near 0.75, 0.17 and 0.08 | 6.2e-10 | 2.2e-15 | 7.9e-15 | 1.8e-15 |
+    | One operator, more rows than channels | 2.6e-10 | 1.6e-12 | 1.3e-12 | 1.4e-13 |
+    | One penalty | 5.8e-15 | 8.5e-13 | 3.6e-13 | 8.2e-14 |
+    | `C` of 0.05 | 1.8e-10 | 5.7e-14 | 3.2e-14 | 7.3e-15 |
+    | Default folds, rows sorted by class | 6.5e-12 | 1.8e-14 | 3.2e-14 | 6.0e-15 |
+
+    Values are the largest absolute differences. The largest fold differences are at the smallest penalties,
+    where the fold errors move by up to 5.6e-10 when the spectra change in their last bit.
+
+    **Which rows and which scale for the head.** Thirteen classification sets of near-infrared spectra, with 30
+    to 975 training rows and 2 to 10 classes, were each split three times. The ridge is the same in the first
+    three lines. The values are means over the sets. In the log loss every class has the same weight, and lower
+    is better. The calibration error compares the probability of the chosen class with its accuracy in ten
+    bins, with the same weights.
+
+    | Head | Log loss | Calibration error | Balanced accuracy |
+    |---|---:|---:|---:|
+    | Held-out outputs, standardized (this method) | 0.621 | 0.112 | 0.764 |
+    | Outputs of the training rows, standardized | 0.739 | 0.133 | 0.761 |
+    | Outputs of the training rows, not standardized (`nirs4all-aom`) | 0.677 | 0.130 | 0.761 |
+    | `aom_pls_da` | 0.632 | 0.125 | 0.768 |
+
+    The log loss of this method is lower than on the second line in 10 sets of 13, than on the third in 9, and
+    than that of `aom_pls_da` in 8. This does not show that a ridge gives better probabilities than
+    `aom_pls_da`.
+
+    **Limits.** Held-out outputs cost accuracy when rows are few. On simulated spectra with 33 rows and three
+    classes the balanced accuracy was 0.557, against 0.585 for a head on the training rows (25 draws); with
+    303 rows both gave 0.676. On the set with 10 classes and 175 rows the log loss was 1.879, against 1.815
+    for the head of `nirs4all-aom`.
+
 aom_pop.aom_ridge_pls_superblock:
   purpose: Stabilize a latent calibration built from several correlated preprocessing views.
   when_to_use: |-

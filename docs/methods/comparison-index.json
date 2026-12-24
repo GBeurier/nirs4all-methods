@@ -54,6 +54,12 @@
     "name": "AOM (Adaptive Operator Mixture) preprocessing bank"
   },
   {
+    "id": "aom_pop.aom_ridge_classifier",
+    "family": "aom_pop",
+    "page": "aom_pop_aom_ridge_classifier",
+    "name": "aom ridge classifier"
+  },
+  {
     "id": "aom_pop.aom_ridge_pls_superblock",
     "family": "aom_pop",
     "page": "aom_ridge_pls_superblock",
