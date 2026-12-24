@@ -390,7 +390,10 @@ def supplemental_profiles(args):
         return result
     import importlib
 
-    from benchmarks.cross_binding.model_references import common, run
+    from sklearn.cross_decomposition import PLSRegression
+    from sklearn.model_selection import cross_val_predict
+
+    from benchmarks.cross_binding.model_references import common, metrics, run
     from benchmarks.cross_binding.run_standalone_originals import matrix_of
 
     parents = {}
@@ -426,6 +429,18 @@ def supplemental_profiles(args):
             ),
         ):
             yield from pls.cases()
+        # Classes of the response and of its cross-validated prediction.
+        x, y, _ = reflectance(40, 120, 21)
+        predicted = cross_val_predict(PLSRegression(3), x, y, cv=5)
+        limits = np.quantile(y, (1 / 3, 2 / 3))
+        yield metrics.classification_case(
+            "labels",
+            "bands-from-nirs-three-classes",
+            np.digitize(np.ravel(predicted), limits),
+            np.digitize(np.ravel(y), limits),
+            metrics.LABEL_OUTPUTS,
+            "scikit-learn",
+        )
         with patch.object(
             spectral_augmentation, "spectra", lambda seed, n: spectrum(seed, 20, n)[0]
         ):

@@ -80,7 +80,9 @@ def design(name, package, seed):
         )
     if name in ENUMERATED:
         shares, params = ENUMERATED[name][seed]
-        x, y = enumeration(name).spectra(seed, 80, shares)
+        # The verdict of a method needs one fixture with the width of spectra.
+        width = 120 if seed in {97, 98} else 48
+        x, y = enumeration(name).spectra(seed, 80, shares, width)
         return classify(x[:60]), params, "predict_proba", x[:60], y[:60], x[60:]
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 120)
