@@ -10,9 +10,11 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <utility>
 #include <vector>
 
+#include "core/common/centring.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
 #include "core/common/status.hpp"
@@ -136,7 +138,7 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
             sumsq += delta * delta;
         }
         const double stddev = ::n4m::core::detail::guarded_scale(
-            std::sqrt(sumsq / static_cast<double>(rows - 1U)));
+            std::sqrt(sumsq / static_cast<double>(rows - 1U)), mean[col], rows);
         scale[col] = stddev;
     }
     for (std::size_t row = 0; row < rows; ++row) {
@@ -184,6 +186,10 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
     std::vector<double> weights(rows, 0.0);
     std::vector<double> centered_y(rows, 0.0);
     std::vector<double> centered_x(rows * cols, 0.0);
+    std::vector<double> weighted_y(rows, 0.0);
+    const auto norm = [](const std::vector<double>& v) {
+        return std::sqrt(std::inner_product(v.begin(), v.end(), v.begin(), 0.0));
+    };
     std::vector<double> centered_query(cols, 0.0);
     std::vector<double> x_w(cols, 0.0);
     std::vector<double> w_a(cols, 0.0);
@@ -271,6 +277,14 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
                     queries[idx(row, cols, col)] - x_w[col];
             }
 
+            // Rounding error of X'(w y).
+            const std::size_t steps = rows + std::min(n_components, rows);
+            for (std::size_t i = 0; i < rows; ++i) weighted_y[i] = weights[i] * centered_y[i];
+            const double floor =
+                ::n4m::core::rounding_error(centered_x, x_w, {}, steps) * norm(weighted_y) +
+                ::n4m::core::rounding_error(centered_y, {y_w}, {}, steps) * norm(centered_x) *
+                    *std::max_element(weights.begin(), weights.end());
+
             // Prediction starts at the weighted mean.
             double prediction = y_w;
 
@@ -287,7 +301,7 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
                     norm_sq += acc * acc;
                 }
                 const double norm_val = std::sqrt(norm_sq);
-                if (!(norm_val > 1e-10) || !std::isfinite(norm_val)) {
+                if (!(norm_val > floor) || !std::isfinite(norm_val)) {
                     break;
                 }
                 for (std::size_t col = 0; col < cols; ++col) {
@@ -308,7 +322,7 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
                 for (std::size_t i = 0; i < rows; ++i) {
                     denom += weights[i] * t_a[i] * t_a[i];
                 }
-                if (!(denom > 1e-10) || !std::isfinite(denom)) {
+                if (!(denom > 0.0) || !std::isfinite(denom)) {
                     break;
                 }
 

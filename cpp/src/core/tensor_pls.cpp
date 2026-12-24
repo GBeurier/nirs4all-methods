@@ -9,6 +9,7 @@
 #include <new>
 #include <vector>
 
+#include "core/common/centring.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 
@@ -66,7 +67,8 @@ double squared_norm(const std::vector<double>& v) {
 // single column can stay in a subdominant singular subspace indefinitely.
 n4m_status_t rank_one_decomposition(std::vector<double> matrix,
                                     std::size_t rows, std::size_t cols,
-                                    std::vector<double>& u, std::vector<double>& v) {
+                                    std::vector<double>& u, std::vector<double>& v,
+                                    double floor = kEps) {
     const auto rank = std::min(rows, cols);
     std::vector<double> left(rows * rank), values(rank), right(rank * cols);
     const n4m_status_t status = n4m_svd_compact(
@@ -75,7 +77,7 @@ n4m_status_t rank_one_decomposition(std::vector<double> matrix,
     if (status != N4M_OK) return status;
     u.assign(rows, 0.0);
     v.assign(cols, 0.0);
-    if (values.front() < kEps) return N4M_OK;
+    if (!(values.front() > floor)) return N4M_OK;
     for (std::size_t i = 0; i < rows; ++i) u[i] = left[i * rank];
     std::copy_n(right.begin(), cols, v.begin());
     return N4M_OK;
@@ -166,6 +168,11 @@ n4m_status_t fit_n_pls(Context& ctx,
         }
     }
 
+    // Rounding error of X'Y: a smaller one holds no further component.
+    const std::size_t steps = n + std::min(a, n);
+    const double floor =
+        rounding_error(X_buf, out.x_mean, {}, steps) * std::sqrt(squared_norm(Y_buf)) +
+        rounding_error(Y_buf, out.y_mean, {}, steps) * std::sqrt(squared_norm(X_buf));
     std::vector<double> X_residual = X_buf;
     std::vector<double> Y_residual = Y_buf;
 
@@ -186,7 +193,7 @@ n4m_status_t fit_n_pls(Context& ctx,
         }
         // Find the supervised feature direction, then separate its tensor modes.
         std::vector<double> w_full, dummy_v;
-        status = rank_one_decomposition(std::move(Z), JK, q, w_full, dummy_v);
+        status = rank_one_decomposition(std::move(Z), JK, q, w_full, dummy_v, floor);
         if (status != N4M_OK) {
             ctx.set_error("N-PLS: cross-covariance SVD failed");
             return status;
@@ -212,7 +219,7 @@ n4m_status_t fit_n_pls(Context& ctx,
             t[i] = s;
         }
         const double tt = squared_norm(t);
-        if (tt < kEps) break;
+        if (!(tt > 0.0)) break;
 
         // q_load = Y' t / tt
         std::vector<double> q_load(q, 0.0);
@@ -227,7 +234,7 @@ n4m_status_t fit_n_pls(Context& ctx,
         // u = Y q_load / (q_load.q_load), b = u'.t/tt
         const double cc = squared_norm(q_load);
         double b = 0.0;
-        if (cc > kEps) {
+        if (cc > 0.0) {
             std::vector<double> u(n, 0.0);
             for (std::size_t i = 0; i < n; ++i) {
                 double s = 0.0;

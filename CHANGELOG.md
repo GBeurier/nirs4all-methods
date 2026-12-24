@@ -68,6 +68,14 @@ lost components on spectra or targets near 1e-5, and components 1e-7 times small
 the first. `so_pls` also lost them on spectra with values above 1e4. Spectra of usual
 size keep their bytes.
 
+Every language: `models.local.lw_pls`, `models.specialized.n_pls` and
+`aom_pop.operator_pls_stack` give the same model in every unit. Their limits had fixed
+sizes: the predictions of `lw_pls` were wrong by up to 90 % on spectra near 1e-6 and by
+7 % near 1e-4 with 8 components, those of `n_pls` by 30 to 60 % near 1e-6.
+`operator_pls_stack` also added 1 to each sum of squares and took it off again, which
+loses digits on small columns: its predictions change by at most 1e-9 of the range of the
+target on ordinary spectra. The two others keep their bytes there.
+
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows. With two or more components it subtracted the medians of the
 scores in the wrong order, as R chemometrics 1.4.4 `prm` does. It now subtracts

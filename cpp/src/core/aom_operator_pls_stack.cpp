@@ -14,6 +14,7 @@
 
 #include "core/aom_operators.hpp"
 #include "core/aom_robust_hpo.hpp"
+#include "core/common/centring.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/operator_entry.hpp"
 #include "core/ridge.hpp"
@@ -355,15 +356,17 @@ void extract_rows(const std::vector<double>& src,
     return N4M_OK;
 }
 
+// `size` is the largest raw |value|: a column that varies by less than 1e-12 of it is
+// constant up to the rounding of the operators.
 void fit_standardizer(const std::vector<double>& X,
                       std::int64_t rows,
-                      std::int64_t cols,
+                      std::int64_t cols, double size,
                       Standardizer& scaler,
                       std::vector<double>& scaled) {
     const auto n = static_cast<std::size_t>(rows);
     const auto p = static_cast<std::size_t>(cols);
     scaler.mean.assign(p, 0.0);
-    scaler.scale.assign(p, 1.0);
+    scaler.scale.assign(p, 0.0);
     for (std::size_t r = 0; r < n; ++r) {
         for (std::size_t c = 0; c < p; ++c) {
             scaler.mean[c] += X[at(r, p, c)];
@@ -380,9 +383,9 @@ void fit_standardizer(const std::vector<double>& X,
         }
     }
     for (std::size_t c = 0; c < p; ++c) {
-        const double stddev = std::sqrt((scaler.scale[c] - 1.0) * inv_n);
+        const double stddev = std::sqrt(scaler.scale[c] * inv_n);
         scaler.scale[c] =
-            (stddev > 1e-12 && std::isfinite(stddev)) ? stddev : 1.0;
+            (stddev > 1e-12 * size && std::isfinite(stddev)) ? stddev : 1.0;
     }
     for (std::size_t r = 0; r < n; ++r) {
         for (std::size_t c = 0; c < p; ++c) {
@@ -405,6 +408,10 @@ void apply_standardizer(const std::vector<double>& X,
                 (X[at(r, p, c)] - scaler.mean[c]) / scaler.scale[c];
         }
     }
+}
+
+[[nodiscard]] double norm(const std::vector<double>& v) noexcept {
+    return std::sqrt(std::inner_product(v.begin(), v.end(), v.begin(), 0.0));
 }
 
 [[nodiscard]] bool invert_square(std::vector<double> a,
@@ -452,6 +459,7 @@ void apply_standardizer(const std::vector<double>& X,
                                               std::int64_t rows,
                                               std::int64_t cols,
                                               std::int32_t requested_components,
+                                              const Standardizer& scaler, double size,
                                               Projector& projector) {
     const auto n = static_cast<std::size_t>(rows);
     const auto p = static_cast<std::size_t>(cols);
@@ -478,6 +486,11 @@ void apply_standardizer(const std::vector<double>& X,
         }
     }
 
+    // Rounding error of X'y: a smaller one holds no further component.
+    const double floor =
+        rounding_error(Xr, std::vector<double>(p, size), scaler.scale, n + k_max) * norm(yr) +
+        rounding_error(yr, {y_mean}, {}, n + k_max) * norm(Xr);
+
     std::vector<double> W;
     std::vector<double> P;
     std::size_t k_eff = 0;
@@ -490,10 +503,8 @@ void apply_standardizer(const std::vector<double>& X,
                 w[c] += Xr[at(r, p, c)] * yr[r];
             }
         }
-        double w_norm = 0.0;
-        for (const auto value : w) w_norm += value * value;
-        w_norm = std::sqrt(w_norm);
-        if (w_norm <= 1e-12) break;
+        const double w_norm = norm(w);
+        if (!(w_norm > floor)) break;
         for (auto& value : w) value /= w_norm;
 
         std::vector<double> t(n, 0.0);
@@ -504,7 +515,7 @@ void apply_standardizer(const std::vector<double>& X,
         }
         double denom = 0.0;
         for (const auto value : t) denom += value * value;
-        if (denom <= 1e-12) break;
+        if (!(denom > 0.0)) break;
 
         std::vector<double> loading(p, 0.0);
         for (std::size_t c = 0; c < p; ++c) {
@@ -660,6 +671,9 @@ void append_block(std::vector<double>& dst,
     train_features.clear();
     std::int64_t current_cols = 0;
 
+    double size = 0.0;  // the first view holds the raw spectra
+    for (const double value : operator_views.front()) size = std::max(size, std::fabs(value));
+
     for (const auto& view : operator_views) {
         std::vector<double> Xtrain;
         extract_rows(view, p, train_rows, Xtrain);
@@ -667,7 +681,7 @@ void append_block(std::vector<double>& dst,
         std::vector<double> scaled;
         fit_standardizer(Xtrain,
                          static_cast<std::int64_t>(train_rows.size()),
-                         p,
+                         p, size,
                          fitted_view.scaler,
                          scaled);
         n4m_status_t status = fit_pls1_projector(ctx,
@@ -676,6 +690,7 @@ void append_block(std::vector<double>& dst,
                                                  static_cast<std::int64_t>(train_rows.size()),
                                                  p,
                                                  components,
+                                                 fitted_view.scaler, size,
                                                  fitted_view.projector);
         if (status != N4M_OK) return status;
         std::vector<double> scores;

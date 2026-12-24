@@ -102,3 +102,31 @@ def test_on_pls_does_not_depend_on_the_unit(unit):
         return model.fit(data, blocks=np.array([8, 8, 8])).transform(data)
 
     np.testing.assert_allclose(scores(unit * x) / unit, scores(x), atol=1e-5)
+
+
+OTHERS = {
+    "n_pls": lambda: roles.NPLS(n_components=6, mode_j=6, mode_k=2),
+    "lw_pls": lambda: roles.LWPLS(n_components=6, n_neighbors=12),
+    "operator_stack": lambda: roles.AOMOperatorPLSStack(
+        components=[6], alphas=[1.0], cv=3
+    ),
+}
+
+
+@pytest.mark.parametrize("name", OTHERS)
+@pytest.mark.parametrize("unit", [1e-6, 1e-4, 1e4])
+def test_other_pls_variants_do_not_depend_on_the_unit(name, unit):
+    rng = np.random.default_rng(4)
+    x = 0.5 + np.cumsum(rng.normal(size=(40, 12)), axis=1) * 0.1
+    y = x[:, 2] - x[:, 8] + 0.05 * rng.normal(size=40)
+    expected = OTHERS[name]().fit(x, y).predict(x)
+    got = OTHERS[name]().fit(unit * x, y).predict(unit * x)
+    np.testing.assert_allclose(got, expected, rtol=1e-9, atol=1e-9)
+
+
+@pytest.mark.parametrize("mean", [0.0, 50.0])
+def test_lw_pls_stops_at_the_rank_and_keeps_a_small_true_component(mean):
+    u, loadings, _ = factors(2, small=1e-7)
+    x, y = mean + u @ loadings.T, u @ [1.0, 2.0]
+    got = roles.LWPLS(n_components=8, n_neighbors=12).fit(x, y).predict(x)
+    np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
