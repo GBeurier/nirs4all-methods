@@ -349,6 +349,11 @@ n4m_status_t select_stepwise_intervals(
     *out = nullptr;
     const auto inputs = validate_regression_cv_inputs(ctx, X, Y, plan);
     if (inputs != N4M_OK) return inputs;
+    if (Y.cols != 1 && !options.r2) {
+        ctx.set_error("stepwise interval iPLS compares the RMSE of one response; "
+                      "select for each target or set scoring=r2");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
     selpls::Matrix x;
     const auto dense = selpls::read_dense(ctx, X, "X", x);
     if (dense != N4M_OK) return dense;

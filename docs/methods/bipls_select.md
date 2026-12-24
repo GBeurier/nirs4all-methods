@@ -43,7 +43,7 @@ Chemometrics 18(11), 486–497. [DOI](https://doi.org/10.1002/cem.893).
 
 Partition channels as evenly as possible into contiguous intervals. Fit and score the subsets obtained by omitting one interval at a time, then continue backwards from the best omission. The default `itoolbox` path compares the full model with all retained elimination steps. The `mdatools` profile uses the full model as a diagnostic and selects among subsets after at least one removal.
 
-Let $S$ be the current set of intervals. At each step compare the CV errors of PLS fits on $S\setminus\{j\}$ for each $j\in S$, then remove the interval giving the smallest error. In `itoolbox` the full model can win. In `mdatools` rank subsets by the first response's pooled RMSE after component selection. Accept successive component counts while every response RMSE is nonincreasing (a tie stops a two-count search). For `wold` with more than two feasible counts, each response RMSE must be at most $\sqrt{0.95}$ times its previous value. Select the first minimum on the removal path.
+Let $S$ be the current set of intervals. At each step compare the CV errors of PLS fits on $S\setminus\{j\}$ for each $j\in S$, then remove the interval giving the smallest error. In `itoolbox` the full model can win. In `mdatools` rank subsets by the pooled RMSE of the response after component selection. Several responses are refused, except with `scoring=r2`, which averages $R^2$ over them. Accept successive component counts while every response RMSE is nonincreasing (a tie stops a two-count search). For `wold` with more than two feasible counts, each response RMSE must be at most $\sqrt{0.95}$ times its previous value. Select the first minimum on the removal path.
 
 ### Appropriate uses
 

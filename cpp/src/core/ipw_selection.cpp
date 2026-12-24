@@ -67,6 +67,10 @@ n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
             ctx.set_error("X and Y must have the same number of rows");
             return N4M_ERR_SHAPE_MISMATCH;
         }
+        if (Y.cols != 1) {
+            ctx.set_error("IPW ranks the wavelengths for one response; select for each target");
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
         if (n < 10 || params.n_iterations < 1 || !(params.threshold >= 0.0 && params.threshold < 1.0) ||
             params.n_components < 1 || params.n_components > std::min(n - 1, p)) {
             ctx.set_error("IPW needs >= 10 rows, n_iterations >= 1, threshold in [0, 1) and "

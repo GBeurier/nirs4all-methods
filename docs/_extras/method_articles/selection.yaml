@@ -14,8 +14,9 @@ selection.bipls:
   mathematics: >-
     Let $S$ be the current set of intervals. At each step compare the CV errors of PLS fits on
     $S\setminus\{j\}$ for each $j\in S$, then remove the interval giving the smallest error.
-    In `itoolbox` the full model can win. In `mdatools` rank subsets by the first response's
-    pooled RMSE after component selection. Accept successive component counts while every
+    In `itoolbox` the full model can win. In `mdatools` rank subsets by the pooled RMSE of the
+    response after component selection. Several responses are refused, except with `scoring=r2`,
+    which averages $R^2$ over them. Accept successive component counts while every
     response RMSE is nonincreasing (a tie stops a two-count search). For `wold` with more
     than two feasible counts, each response RMSE must be at most $\sqrt{0.95}$ times its
     previous value. Select the first minimum on the removal path.
@@ -287,7 +288,8 @@ selection.interval_select:
     where $S$ is the set already selected. For each trial, accept successive component counts
     while every response RMSE is nonincreasing (a tie stops a two-count search). With `wold` and
     more than two feasible counts, require each RMSE to be at most $\sqrt{0.95}$ times the previous
-    value. Rank trials by the first response's RMSE and keep the first minimum on the addition path.
+    value. Rank trials by the RMSE of the response and keep the first minimum on the addition path.
+    Several responses are refused, except with `scoring=r2`, which averages $R^2$ over them.
     The full-spectrum model is scored as a diagnostic.
   quantitative: true
   parameters:
@@ -320,7 +322,7 @@ selection.ipw:
   when_to_use: |-
     Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.
 
-    The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance.
+    The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance. It takes one response: select for each target.
   principle: >-
     With s the column standard deviations of X, the weights start at z = s / Σ s (X and y standardized
     when `scale` is true). Each iteration fits kernel PLS on X · z with ten random cross-validation segments,

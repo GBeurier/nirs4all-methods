@@ -33,7 +33,7 @@ Iteratively reweighting predictors by their regression-coefficient importance to
 
 ### Limits and validation
 
-The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance.
+The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance. It takes one response: select for each target.
 
 ### Implementation
 

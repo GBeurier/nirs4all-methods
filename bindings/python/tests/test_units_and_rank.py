@@ -125,3 +125,27 @@ def test_genetic_selection_ignores_the_unit_of_the_target():
         assert (sizes == 1).any()
         assert (fitness[sizes == 1] == expected).all()
         assert (fitness[sizes > 1] != expected).all()
+
+
+STEPWISE = [
+    (roles.IntervalSelect, {"search": "forward_stepwise", "interval_width": 4}),
+    (roles.BiPLS, {"procedure": "simpls_stepwise", "n_intervals": 6}),
+]
+
+
+@pytest.mark.parametrize(("role", "options"), [(roles.IPW, {}), *STEPWISE])
+def test_selection_for_one_target_refuses_several(role, options):
+    x, _ = _spectra(40, 24)
+    with pytest.raises(N4MError, match="select for each target"):
+        role(**options).fit(x, x[:, [3, 12]])
+
+
+@pytest.mark.parametrize(("role", "options"), STEPWISE)
+def test_stepwise_r2_judges_all_targets(role, options):
+    x, _ = _spectra(40, 24)
+    y = x[:, [3, 12]]
+    fit = [
+        role(scoring="r2", **options).fit(x, target).selected_indices_
+        for target in (y, y[:, ::-1])
+    ]
+    np.testing.assert_array_equal(*fit)

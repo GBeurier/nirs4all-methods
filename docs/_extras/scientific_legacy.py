@@ -460,7 +460,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "ipw_select": (
         "Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.",
-        "The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance.",
+        "The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance. It takes one response: select for each target.",
         _src("cpp/src/core/ipw_selection.cpp"),
     ),
     "st_select": (

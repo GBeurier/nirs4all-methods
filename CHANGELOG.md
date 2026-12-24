@@ -88,6 +88,11 @@ depend on the unit of the target. A subset of one wavelength had the fixed error
 so a target in g/kg could keep one wavelength in place of five. It now loses against
 every larger subset. `preset="plsvarsel"` keeps the 100 of the package.
 
+Breaking, every language: `selection.ipw`, and `selection.interval_select` and
+`selection.bipls` with the stepwise search (also `preset="mdatools"`), refuse several
+targets: select for each target. They judged only the first one and did not say so.
+`scoring="r2"` averages over the targets and still accepts them.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples
