@@ -1014,7 +1014,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "title": "Univariate target outlier filter",
         "paper": (
             "No single paper defines this four-rule facade. IQR fences, z scores, percentiles, and scaled MAD "
-            "are classical robust/descriptive rules; the exact NumPy-compatible percentile interpolation is source-defined."
+            "are classical robust/descriptive rules; the exact NumPy-compatible percentile interpolation is source-defined. "
+            "The limit 3.5 of the MAD rule: Iglewicz, B. & Hoaglin, D. C. (1993). *How to Detect and Handle Outliers*. "
+            "ASQC Quality Press."
         ),
         "principle": (
             "Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses "

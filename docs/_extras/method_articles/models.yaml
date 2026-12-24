@@ -389,6 +389,11 @@ models.local.local_ridge:
     k: Number of nearest calibration rows, clipped at the training count.
     alpha: Nonnegative ridge penalty shared by local and global fits.
     local_weight_beta: Local fraction between zero for global ridge and one for the local model.
+  reference_notes: >-
+    Up to release 1.10 this method took the rows with the largest centered inner product with the query, as
+    nirs4all-aom 0.10.4 does. These are rows far from the training mean, not near the query. The predictions
+    therefore change when `k` is smaller than the number of training rows and `local_weight_beta` is above
+    zero. No setting gives the former choice of rows.
   validation: >-
     Two campaign designs (seven neighbours, penalty 0.8, 18 held-out rows) pass against scikit-learn 1.9.1
     NearestNeighbors with KernelRidge and against a NumPy solve of the Gram submatrix, with a maximum absolute

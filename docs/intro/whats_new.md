@@ -1,0 +1,105 @@
+# What is new in Methods 1.11
+
+Version 1.11 adds two classifiers, corrects several methods and gives more
+methods the default settings of their paper. If you update from version 1.10,
+read the two tables below: some results change when you leave a setting at its
+default. A model that you saved with 1.10 keeps its predictions until you fit
+it again.
+
+The [changelog](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md)
+lists every change, with its size on measured or simulated data.
+
+## Two classifiers for spectra
+
+Both choose the spectral preprocessing during the calibration, accept two or
+more classes and return class probabilities. They exist in every language.
+
+- [AOM-PLS-DA](../methods/aom_pop_aom_pls_da.md) (`AOMPLSDA` in Python) keeps
+  the one preprocessing and the number of PLS components with the lowest
+  cross-validation error.
+- The [AOM-Ridge classifier](../methods/aom_pop_aom_ridge_classifier.md)
+  (`AOMRidgeClassifier` in Python) uses all the preprocessings together in one
+  ridge model.
+
+```python
+import numpy as np
+from n4m.roles import AOMPLSDA
+
+rng = np.random.default_rng(0)
+wavelengths = np.linspace(1100, 2500, 120)
+variety = np.repeat(["A", "B", "C"], 20)
+centre = np.repeat([1450, 1940, 2100], 20)[:, None]
+band = np.exp(-0.5 * ((wavelengths - centre) / 60) ** 2)
+baseline = rng.normal(0.3, 0.1, size=(60, 1))
+spectra = baseline + 0.05 * band + rng.normal(0, 0.02, size=(60, 120))
+
+train = np.arange(60) % 4 != 0
+model = AOMPLSDA().fit(spectra[train], variety[train])
+print(model.predict(spectra[~train]))
+print(model.predict_proba(spectra[~train]).round(2))
+```
+
+## New default settings
+
+These defaults now come from the paper of the method or from its reference
+package. The last column gives the result of version 1.10 again: we checked it
+against the published 1.10.0 package, value for value.
+
+| Method | New default | Where it comes from | Setting of version 1.10 |
+|---|---|---|---|
+| [Outlier filter on the reference values](../methods/filter_y_outlier.md) | `threshold=0`: 1.5 for `iqr`, 3 for `zscore`, 3.5 for `mad` | Usual limits; Iglewicz and Hoaglin (1993) for `mad` | `threshold=1.5` |
+| [Random-subspace PLS](../methods/random_subspace_pls.md) | `features_per_subspace=0`: half of the wavelengths | Ho (1998) | `features_per_subspace=10` |
+| [Locally weighted PLS](../methods/lw_pls.md) (`LWPLS`) | `lambda_in_similarity=1` | R package `lwpls` | `lambda_in_similarity=0` |
+| [Sparse PLS-DA](../methods/sparse_pls_da.md) | `classifier="lda"` | Chung and Keleş (2010), R package `spls` | `classifier="indicator"` |
+| [Robust PLS](../methods/robust_pls.md) | Centre at the L1 median, `huber_k=0` (the published constant: 4, or 1.345 for `huber` and 4.685 for `tukey`), 30 iterations | Serneels et al. (2005), R package `chemometrics` | `preset="chemometrics_1_4_4", huber_k=1.345, max_irls_iter=5` |
+| [AOM-PLS](../methods/aom_pls.md) and [POP-PLS](../methods/pop_pls.md) | Nine preprocessings of the paper, up to 15 components, five folds | [Beurier et al. (2026)](https://arxiv.org/abs/2605.13587) | See "Defaults" on the page of each method |
+| [Ridge-PLS on chains](../methods/aom_chain_ridge_pls.md), [AOM-PLS superblock](../methods/aom_pls_superblock.md) and [AOM-Ridge-PLS superblock](../methods/aom_ridge_pls_superblock.md) | `pls_components` from 1 to 15 | Beurier et al. (2026) | `pls_components=[2]` |
+| [Backward interval PLS](../methods/bipls_select.md) | Up to 10 components | R package `mdatools` | `n_components=2` |
+| [Subwindow permutation analysis](../methods/selection_swpa_pls.md) | Up to 10 components | R package `plsVarSel` | `n_components=2` |
+| [Backward VIP elimination (REP)](../methods/rep_select.md) | `vip_threshold=0.5` | R package `plsVarSel` | `vip_threshold=1` |
+
+## Settings that follow a package
+
+Some packages differ from the published method. A `preset` gives the result of
+the package:
+
+| Method | Preset | Result |
+|---|---|---|
+| [Robust PLS](../methods/robust_pls.md) | `chemometrics_1_4_4_l1m` | R `chemometrics::prm` with its defaults |
+| [Robust PLS](../methods/robust_pls.md) | `chemometrics_1_4_4` | R `chemometrics::prm(opt = "median")` |
+| [CPPLS](../methods/cppls.md) | `pls_2_8_5` | R `pls::cppls` with several responses |
+| [Genetic algorithm](../methods/ga_select.md) | `plsvarsel` | R `plsVarSel::ga_pls` |
+
+The section "Reference presets" of a method page lists the presets of the other
+methods.
+
+## Corrected methods
+
+The earlier results of these methods were wrong in the cases below.
+
+- [Local ridge](../methods/models_local_local_ridge.md) now uses the calibration
+  spectra nearest to the new spectrum. It took those with the largest product
+  with the new spectrum after centring, which are often far from it.
+- [CPPLS](../methods/cppls.md) uses the value of `gamma` that you give. It always
+  took 0.5. With several responses its results change for every `gamma`.
+- In Python, `Normalize` and `SimpleScale` of `n4m.transform.scaling` keep the
+  ranges of the calibration spectra. They took those of the new spectra.
+- [Sparse PLS](../methods/sparse_simpls.md) and sparse PLS-DA use the threshold
+  that you give, in the functions and classes that ignored it.
+- Several methods gave other results when the spectra or the reference values
+  were in another unit, or when you asked for more components than the spectra
+  hold. The changelog names them.
+
+## Packages
+
+| Language | Package | Version |
+|---|---|---|
+| Python | `nirs4all-methods`, `pls4all` | 1.11.0 |
+| R | `n4m`, `pls4all` | 1.11.0 |
+| JavaScript | `@nirs4all/methods` | 1.11.0 |
+| MATLAB and GNU Octave | sources of the repository | 1.11.0 |
+| Rust | `n4m` | 0.8.0 |
+
+[Get started](getting_started.md) gives the install line of each language. The C
+interface is version 2.32; the
+[changes log](../abi/changes_log.md) lists its new functions.

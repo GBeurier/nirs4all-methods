@@ -13,7 +13,9 @@ order for a first visit.
 3. [How we validate scientifically](intro/concepts.md): paper defaults,
    references, agreement, package presets and the method statuses.
 4. [Protocol](benchmarks/protocol.md): how the validation campaign is run.
-5. [Catalogue](methods/index.md): choose a method by analytical task and open
+5. [What is new in Methods 1.11](intro/whats_new.md): new classifiers, new
+   default settings and corrected methods.
+6. [Catalogue](methods/index.md): choose a method by analytical task and open
    its page. The <a href="index.html">campaign catalogue</a>, the
    <a href="validation.html">matrix</a> and the
    <a href="divergence-register.html">Reference problems</a> show the results.
@@ -38,6 +40,7 @@ intro/overview
 intro/getting_started
 intro/concepts
 benchmarks/protocol
+intro/whats_new
 methods/index
 bibliography
 ```
