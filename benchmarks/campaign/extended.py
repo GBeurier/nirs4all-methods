@@ -41,13 +41,17 @@ ENUMERATED = {
         91: ((0.36, 0.32, 0.32), {}),
         92: ((0.5, 0.3, 0.2), {"selection": "per_component", **ONE_OPERATOR}),
         93: ((0.6, 0.4), {"n_components": 6}),
+        97: ((0.4, 0.35, 0.25), {"max_components": 4, "cv": 4, "C": 0.2}),
     },
     "aom_ridge_classifier": {
         94: ((0.36, 0.32, 0.32), {}),
         95: ((0.5, 0.3, 0.2), ONE_OPERATOR),
         96: ((0.6, 0.4), {"alpha_grid_low": -3.0, "alpha_grid_high": 3.0, "C": 0.2}),
+        98: ((0.4, 0.35, 0.25), {"alpha_grid_size": 13, "cv": 4}),
     },
 }
+# The seed that blends the local ridge with the global one.
+LOCAL_BLEND = 407
 
 
 def design(name, package, seed):
@@ -96,7 +100,8 @@ def design(name, package, seed):
         "resample_transformer": {"num_samples": 31},
         "ridge": {"alpha": 1.0, "scale_x": False},
         "pls_da": {"n_components": 1},
-        "local_ridge": {"k": 7, "alpha": 0.8},
+        "local_ridge": {"k": 7, "alpha": 0.8}
+        | ({"local_weight_beta": 0.4} if seed == LOCAL_BLEND else {}),
         "dynamic_pls": {"n_components": 1, "lags": 1, "scale": False},
         "kopls": {"kernel": "rbf", "gamma": 0.2},
         "pls_regression": {"tol": 1e-12},
@@ -159,14 +164,19 @@ def python_stock(name, package, x, y, query, params):
         reference = enumeration(name)
         operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
         if name == "aom_pls_da":
-            options = {"n_components": params.get("n_components", 0)}
+            options = {
+                "n_components": params.get("n_components", 0),
+                "max_components": params.get("max_components", 15),
+                "c": params.get("C", 1.0),
+            }
         else:
             ends = [
                 params.get(f"alpha_grid_{k}", v)
                 for k, v in (("low", -6.0), ("high", 6.0))
             ]
-            options = {"grid": (*ends, 50), "c": params.get("C", 1.0)}
-        folds = reference.stratified_folds(y)
+            size = params.get("alpha_grid_size", 50)
+            options = {"grid": (*ends, size), "c": params.get("C", 1.0)}
+        folds = reference.stratified_folds(y, params.get("cv", 5))
         return reference.fit_predict(x, y, query, folds, operators, **options)[
             "probabilities"
         ]
@@ -240,6 +250,11 @@ def python_stock(name, package, x, y, query, params):
                     sub + params["alpha"] * np.eye(len(ids)), centered[ids]
                 )
             predictions.append(y.mean(0) + pred)
+        beta = params.get("local_weight_beta", 1.0)
+        if beta < 1:
+            penalty = params["alpha"] * np.eye(len(gram))
+            fitted = y.mean(0) + cross @ np.linalg.solve(gram + penalty, centered)
+            return beta * np.array(predictions) + (1 - beta) * fitted
         return np.array(predictions)
     if name == "dynamic_pls":
         from trendfitter.models import DiPLS
@@ -453,6 +468,8 @@ def designs(spec):
     for name, seeds in ENUMERATED.items():
         if spec["id"] == f"python-{name.replace('_', '-')}-enumeration":
             return tuple(seeds)
+    if spec["id"] in {"python-local-ridge-gram", "python-scikit-learn-local-ridge"}:
+        return (403, LOCAL_BLEND, 819)
     return (403, 819)
 
 

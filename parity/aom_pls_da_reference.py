@@ -242,9 +242,9 @@ def shuffled_folds(n):
     return folds
 
 
-def stratified_folds(y):
+def stratified_folds(y, n_folds=5):
     folds = np.zeros(len(y), int)
-    for i, (_, test) in enumerate(StratifiedKFold(5).split(folds, y)):
+    for i, (_, test) in enumerate(StratifiedKFold(n_folds).split(folds, y)):
         folds[test] = i
     return folds
 

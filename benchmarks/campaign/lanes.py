@@ -2155,6 +2155,7 @@ def checks(args):
                 "s17b_analytic_witnesses",
                 "catalog_cluster_statistics",
                 "catalog_aom_profiles",
+                "aom_pop_regressors",
                 "s20b_analytic_witnesses",
                 "reference_selection_witnesses",
                 "catalog_aom_campaign_references",
