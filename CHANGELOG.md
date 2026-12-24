@@ -436,8 +436,6 @@ its fit on the selected features. ABI 2.32 adds
 `n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y`. The Rust crate
 advances to `n4m` 0.8.0 for ABI 2.32.
 
-## [1.10.1] - 2026-12-21
-
 Slim `pls4all` wheels keep their verified native runtime. Source installs
 require an explicit external runtime. Both installation paths check native
 compatibility before numerical use.
