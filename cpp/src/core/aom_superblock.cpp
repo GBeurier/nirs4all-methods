@@ -903,7 +903,7 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
         if (st == N4M_OK) st = apply_design(ctx, operators, Xva, fold.valid.size(), p, d, Zva);
         if (st != N4M_OK) return st;
         const std::size_t width = d.ops.size() * p;
-        if (options.ridge_path) {
+        if (options.ridge_path && width > fold.train.size()) {
             st = ridge_path(grid, Ztr, Zva, width, Ytr, q, fold.valid, oof);
             if (st != N4M_OK) return st;
             continue;

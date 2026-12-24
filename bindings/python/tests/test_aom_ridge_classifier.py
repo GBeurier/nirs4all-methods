@@ -89,6 +89,22 @@ def test_live_reference(monkeypatch):
         record("aom_pop.aom_ridge_classifier", np.log(odds))
 
 
+@pytest.mark.parametrize("width", [63, 64, 65])
+def test_both_sides_of_the_kernel_limit(monkeypatch, width):
+    """64 training rows in every fold: one column fewer, as many, one more."""
+    monkeypatch.syspath_prepend(PARITY)
+    sys.modules.pop("aom_ridge_classifier_reference", None)
+    import aom_ridge_classifier_reference as reference
+
+    x, labels = reference.spectra(92, 92, (0.4, 0.35, 0.25), p=width)
+    folds, few = np.arange(80) % 5, (-4.0, 2.0, 13)
+    expected = reference.fit_predict(
+        x[:80], labels[:80], x[80:], folds, reference.COMPACT[:1], grid=few
+    )
+    model = AOMRidgeClassifier(**grid(*few), **IDENTITY)
+    check(model.fit(x[:80], labels[:80], fold_ids=folds), expected, x[80:])
+
+
 def test_ridge_is_the_ridge_superblock():
     """One eigendecomposition per fold gives the ridge of every penalty."""
     x, y, _ = data("three")

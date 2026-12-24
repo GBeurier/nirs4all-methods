@@ -144,6 +144,64 @@ def fit_predict(
     }
 
 
+def sequence(x, y, operators):
+    """Centred PLS with one operator matrix per component: input directions
+    (p x k, unit-norm training scores) and coefficients of all the components."""
+    x, y = x - x.mean(axis=0), y - y.mean(axis=0)
+    covariance = x.T @ y
+    directions, basis = [], []
+    for a in operators:
+        left = np.linalg.svd(a.T @ covariance, full_matrices=False)[0][:, 0]
+        z = a @ left
+        z /= np.linalg.norm(x @ z)
+        v = x.T @ (x @ z)
+        for _ in range(2):
+            for b in basis:
+                v -= b * (b @ v)
+        v /= np.linalg.norm(v)
+        covariance = covariance - np.outer(v, v @ covariance)
+        directions.append(z)
+        basis.append(v)
+    z = np.column_stack(directions)
+    scores = x @ z
+    return z, z @ np.linalg.solve(scores.T @ scores, scores.T @ y)
+
+
+def fit_predict_per_component(
+    x, y, held_out, folds, operators=COMPACT, max_components=15, c=1.0
+):
+    """An operator for each component, chosen in sequence, by NumPy only."""
+    classes, encoded = np.unique(y, return_inverse=True)
+    targets = np.eye(len(classes))[encoded] / np.sqrt(np.bincount(encoded) / len(y))
+    matrices = [operator_matrix(o, x.shape[1]) for o in operators]
+
+    def error(chain):
+        errors = []
+        for f in np.unique(folds):
+            test = folds == f
+            coefficients = sequence(
+                x[~test], targets[~test], [matrices[o] for o in chain]
+            )[1]
+            fitted = (x[test] - x[~test].mean(axis=0)) @ coefficients
+            fitted += targets[~test].mean(axis=0)
+            errors.append(np.sqrt(np.mean((fitted - targets[test]) ** 2)))
+        return np.mean(errors)
+
+    chain, table = [], []
+    for _ in range(max_components):
+        table.append([error([*chain, o]) for o in range(len(matrices))])
+        chain.append(int(np.argmin(table[-1])))
+    count = int(np.min(table, axis=1).argmin()) + 1
+    directions = sequence(x, targets, [matrices[o] for o in chain[:count]])[0]
+    mean = x.mean(axis=0)
+    head = balanced_head(c).fit((x - mean) @ directions, y)
+    return {
+        "selected_operators": chain[:count],
+        "component_scores": np.array(table),
+        "probabilities": head.predict_proba((held_out - mean) @ directions),
+    }
+
+
 def rscript():
     return os.environ["N4M_RSCRIPT"]
 
@@ -168,6 +226,8 @@ def spectra(seed, n, shares, p=48):
     amounts = rng.normal(size=(len(labels), 5))
     amounts[:, 1] += 1.4 * (labels == 1)
     amounts[:, 3] += 1.6 * (labels == 2)
+    amounts[:, 4] += 1.5 * (labels == 3)
+    amounts[:, 0] += 1.3 * (labels == 4)
     x = 1 + 0.1 * amounts @ bands
     x += 0.6 * rng.normal(size=(len(labels), 1)) * axis
     x += 0.4 * rng.normal(size=(len(labels), 1)) + rng.normal(scale=0.004, size=x.shape)
@@ -196,6 +256,7 @@ def main():
         ("three", 12, 75, (0.36, 0.32, 0.32), (3, 7, 20)),
         ("unbalanced", 13, 100, (0.75, 0.17, 0.08), (0, 1, 2)),
         ("sorted", 14, 63, (0.46, 0.3, 0.24), (20, 3, 7)),
+        ("five", 15, 112, (0.3, 0.25, 0.2, 0.15, 0.1), (9, 1, 4, 2, 7)),
     ):
         x, labels = spectra(seed, n, shares)
         y = np.array(names)[labels]
@@ -209,6 +270,7 @@ def main():
         ("two_classes", "two", {}),
         ("three_classes", "three", {}),
         ("unbalanced_shares", "unbalanced", {}),
+        ("five_classes", "five", {}),
         ("one_operator", "three", {"operators": identity, "max_components": 8}),
         ("fixed_components", "two", {"n_components": 12}),
         ("penalty_one_over_n", "three", {"c": 1 / 63}),

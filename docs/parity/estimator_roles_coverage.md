@@ -30,10 +30,10 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `aom_pop.aom_chain_screen_refit` | estimator | regressor | manifest only |
 | `aom_pop.aom_chain_sweep` | estimator | regressor | Python, R, JS/WASM |
 | `aom_pop.aom_pls` | estimator | regressor | Python, R, JS/WASM |
-| `aom_pop.aom_pls_da` | estimator | classifier | manifest only |
+| `aom_pop.aom_pls_da` | estimator | classifier | Python, R, JS/WASM |
 | `aom_pop.aom_pls_superblock` | estimator | regressor | Python, R, JS/WASM |
 | `aom_pop.aom_preprocessing` | estimator | transformer | Python, R, JS/WASM |
-| `aom_pop.aom_ridge_classifier` | estimator | classifier | manifest only |
+| `aom_pop.aom_ridge_classifier` | estimator | classifier | Python, R, JS/WASM |
 | `aom_pop.aom_ridge_pls_superblock` | estimator | regressor | Python, R, JS/WASM |
 | `aom_pop.aom_staged_chain_campaign` | estimator | regressor | manifest only |
 | `aom_pop.aom_sweep` | estimator | regressor | Python, R, JS/WASM |

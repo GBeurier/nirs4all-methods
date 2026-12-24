@@ -89,6 +89,7 @@ def main():
         ("three", 22, 75, (0.36, 0.32, 0.32), (3, 7, 20)),
         ("unbalanced", 23, 100, (0.75, 0.17, 0.08), (0, 1, 2)),
         ("sorted", 24, 63, (0.46, 0.3, 0.24), (20, 3, 7)),
+        ("five", 25, 112, (0.3, 0.25, 0.2, 0.15, 0.1), (9, 1, 4, 2, 7)),
     ):
         x, labels = spectra(seed, n, shares)
         y = np.array(names)[labels]
@@ -101,6 +102,7 @@ def main():
         ("two_classes", "two", {}),
         ("three_classes", "three", {}),
         ("unbalanced_shares", "unbalanced", {}),
+        ("five_classes", "five", {}),
         # One block of 48 channels and 63 rows: the ridge has more rows than columns.
         ("one_operator", "three", {"operators": COMPACT[:1]}),
         ("one_penalty", "two", {"grid": (-2.0, -2.0, 1)}),

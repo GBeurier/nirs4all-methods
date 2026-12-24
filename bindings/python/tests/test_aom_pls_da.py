@@ -79,6 +79,14 @@ def test_reference(name):
     assert restored.to_n4me() == model.to_n4me()
 
 
+def load_reference():
+    path = PARITY / "aom_pls_da_reference.py"
+    spec = importlib.util.spec_from_file_location("aom_pls_da_reference", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_live_reference(monkeypatch):
     """The reference on other data than the stored cases."""
     rscript = os.getenv("N4M_RSCRIPT") or shutil.which("Rscript")
@@ -89,10 +97,7 @@ def test_live_reference(monkeypatch):
     ):
         pytest.skip("Rscript with the package pls is unavailable")
     monkeypatch.setenv("N4M_RSCRIPT", rscript)
-    path = PARITY / "aom_pls_da_reference.py"
-    spec = importlib.util.spec_from_file_location("aom_pls_da_reference", path)
-    reference = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(reference)
+    reference = load_reference()
     x, labels = reference.spectra(91, 80, (0.4, 0.3, 0.2, 0.1))
     train, folds = np.arange(80) < 65, np.arange(65) % 4
     expected = reference.fit_predict(x[train], labels[train], x[~train], folds, c=3.0)
@@ -125,6 +130,28 @@ def test_default_folds_are_stratified(counts, cv, order):
     explicit = AOMPLSDA(max_components=2, cv=cv, **IDENTITY).fit(x, y, fold_ids=folds)
     np.testing.assert_array_equal(
         default.fit_result_["rmse_curves"], explicit.fit_result_["rmse_curves"]
+    )
+
+
+@pytest.mark.parametrize("name", ["two", "three", "unbalanced", "five"])
+def test_per_component_reference(name):
+    """Nine operators and six components, enumerated by NumPy only."""
+    x, y, x_new = data(name)
+    folds = np.arange(len(y)) % 5
+    expected = load_reference().fit_predict_per_component(
+        x, y, x_new, folds, max_components=6
+    )
+    model = AOMPLSDA(selection="per_component", max_components=6)
+    model.fit(x, y, fold_ids=folds)
+    result = model.fit_result_
+    chosen = expected["selected_operators"]
+    assert len(set(chosen)) > 1
+    np.testing.assert_array_equal(result["selected_operator_indices"], chosen)
+    np.testing.assert_allclose(
+        result["component_scores"], expected["component_scores"], rtol=0, atol=TOL
+    )
+    np.testing.assert_allclose(
+        model.predict_proba(x_new), expected["probabilities"], rtol=0, atol=TOL
     )
 
 

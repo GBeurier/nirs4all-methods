@@ -42,7 +42,7 @@ struct SuperblockOptions {
     std::vector<std::int32_t> components;  // PLS / Ridge-PLS component counts
     bool one_se{false};
     bool fold_mean{false};   // lowest mean of the fold RMSEs, not RMSE of all held-out rows
-    bool ridge_path{false};  // Ridge: one eigendecomposition per fold serves all alphas
+    bool ridge_path{false};  // Ridge, more columns than rows: one eigendecomposition per fold
     bool score_ridge{false};
     bool relative_alpha{false};
     double penalty_exponent{0};

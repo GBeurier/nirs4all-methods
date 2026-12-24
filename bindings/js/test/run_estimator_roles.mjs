@@ -82,8 +82,6 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.scatter.vsn",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
     "models.classification.pls_da", "models.classification.opls_da",
-    "aom_pop.aom_pls_da",
-    "aom_pop.aom_ridge_classifier",
     "models.specialized.exponential_pls",
     "models.pls.kopls",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
