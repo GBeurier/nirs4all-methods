@@ -12,6 +12,7 @@
 #include <optional>
 #include <vector>
 
+#include "core/common/centring.hpp"
 #include "core/common/linalg.h"
 #include "core/common/svd.h"
 #include "core/common/linalg.hpp"
@@ -175,16 +176,14 @@ double squared_norm(const std::vector<double>& v) {
 // follow `Yhat = K_c @ B + y_mean`; out-of-sample predictions use the
 // centered test-vs-train Gram matrix K_test_c.
 //
-// The implementation gracefully stops if the residual covariance, the X
-// score, or the deflation basis collapses to (near) zero — relevant when
-// K_c is rank-deficient (e.g. when the RBF kernel saturates to ~I for
-// high-dimensional inputs).
+// The fit stops when the residual covariance is not larger than `floor`, its
+// rounding error: K_c or Y_c holds no further component.
 [[nodiscard]] n4m_status_t simpls_kc_coefficients(
     Context& ctx,
     const std::vector<double>& K_c,   // n x n row-major
     const std::vector<double>& Y_c,   // n x q row-major (already y-centered)
     std::size_t n, std::size_t q,
-    std::size_t a_requested,
+    std::size_t a_requested, double floor,
     std::vector<double>& coefficients) {  // n x q row-major
     (void)ctx;  // currently no error-message channel used inside SIMPLS
     coefficients.assign(n * q, 0.0);
@@ -209,7 +208,6 @@ double squared_norm(const std::vector<double>& v) {
     std::vector<double> Q_mat(q * a_requested, 0.0);   // y_loadings
     std::vector<double> V_mat(n * a_requested, 0.0);   // deflation basis
 
-    const double tiny = std::numeric_limits<double>::epsilon();
     std::size_t a_used = 0;
 
     for (std::size_t comp = 0; comp < a_requested; ++comp) {
@@ -222,7 +220,7 @@ double squared_norm(const std::vector<double>& v) {
                 r[i] = S[i * q + 0];
                 rn += r[i] * r[i];
             }
-            if (rn <= tiny) break;  // residual covariance vanished
+            if (!(std::sqrt(rn) > floor)) break;
             const double inv = 1.0 / std::sqrt(rn);
             for (double& v : r) v *= inv;
         } else {
@@ -243,7 +241,7 @@ double squared_norm(const std::vector<double>& v) {
                     best_target = t;
                 }
             }
-            if (best_norm <= tiny) break;
+            if (!(std::sqrt(best_norm) > floor)) break;
             const double inv = 1.0 / std::sqrt(best_norm);
             for (std::size_t i = 0; i < n; ++i) {
                 r[i] = S[i * q + best_target] * inv;
@@ -263,7 +261,7 @@ double squared_norm(const std::vector<double>& v) {
                     right[t] = s;
                 }
                 const double rn = std::sqrt(squared_norm(right));
-                if (rn <= tiny) { converged = false; break; }
+                if (!(rn > 0.0)) { converged = false; break; }
                 for (double& v : right) v /= rn;
                 // next_r = S right
                 for (std::size_t i = 0; i < n; ++i) {
@@ -274,7 +272,7 @@ double squared_norm(const std::vector<double>& v) {
                     next_r[i] = s;
                 }
                 const double ln = std::sqrt(squared_norm(next_r));
-                if (ln <= tiny) { converged = false; break; }
+                if (!(ln > 0.0)) { converged = false; break; }
                 for (double& v : next_r) v /= ln;
                 double dotrr = 0.0;
                 for (std::size_t i = 0; i < n; ++i) dotrr += next_r[i] * r[i];
@@ -295,7 +293,7 @@ double squared_norm(const std::vector<double>& v) {
         n4m::linalg::gemv(n4m::linalg::Trans_No, n, n, 1.0,
                           K_c.data(), r.data(), 0.0, t.data());
         const double t_norm = std::sqrt(squared_norm(t));
-        if (t_norm <= tiny) break;
+        if (!(t_norm > 0.0)) break;
         const double inv_t = 1.0 / t_norm;
         for (double& v : t) v *= inv_t;
         for (double& v : r) v *= inv_t;
@@ -320,7 +318,7 @@ double squared_norm(const std::vector<double>& v) {
             }
         }
         const double v_norm = std::sqrt(squared_norm(v));
-        if (v_norm <= tiny) break;
+        if (!(v_norm > 0.0)) break;
         const double inv_v = 1.0 / v_norm;
         for (double& x : v) x *= inv_v;
 
@@ -413,25 +411,20 @@ double squared_norm(const std::vector<double>& v) {
 // on both sides and the centered responses on the left. Track the dual
 // directions that map the original Gram matrix to each deflated score.
 // This triangular orthogonalization evaluates Eq. (10) without an inverse.
+// The fit stops at the rounding errors `gram_floor` and `response_floor`.
 [[nodiscard]] n4m_status_t rosipal_trejo_coefficients(
     Context& ctx, std::vector<double>& gram, std::vector<double>& response,
-    std::size_t n, std::size_t q, KernelPlsResult& out, bool response_only) {
+    std::size_t n, std::size_t q, KernelPlsResult& out, bool response_only,
+    double gram_floor, double response_floor) {
     constexpr double tolerance = 1e-13;
     const int max_iter = response_only ? 1000 : 500;
     const auto requested = static_cast<std::size_t>(out.n_components);
     const auto limit = std::min(requested, n - 1);
     const auto original_gram = response_only ? std::vector<double>{} : gram;
     const auto original_response = response_only ? response : std::vector<double>{};
-    double gram_scale = 0.0;
-    for (double value : gram) gram_scale = std::max(gram_scale, std::abs(value));
-    const double eps = std::numeric_limits<double>::epsilon();
-    const double gram_floor = eps * gram_scale * static_cast<double>(n);
 
     std::vector<double> t(n), u(n), next_u(n), previous_t(n), dual(n), gram_t(n), loading(q);
     std::vector<std::vector<double>> scores, directions, original_gram_scores;
-    double response_scale = 0.0;
-    for (double value : response) response_scale = std::max(response_scale, std::abs(value));
-    const double response_floor = eps * response_scale * std::sqrt(static_cast<double>(n));
     for (std::size_t component = 0; component < limit; ++component) {
         // Start from the first non-null residual response column. A fixed
         // seed direction makes the otherwise arbitrary NIPALS start repeatable.
@@ -786,6 +779,10 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         out.K_train_row_means = std::move(fitted->x_mean);
         return N4M_OK;
     }
+    // A saturated sigmoid kernel is constant to rounding, although K keeps its distance
+    // from the level.
+    const double raw_norm =
+        std::hypot(std::sqrt(squared_norm(K)), level * static_cast<double>(n));
     // Centering of K: K_c = K - 1_n K - K 1_n + 1_n K 1_n  (== H K H with
     // H = I - 11'/n). Row & column means of K_c are zero by construction, and
     // K_c does not depend on a constant (the sigmoid saturation level) added
@@ -815,13 +812,24 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     //   y_hat = K_test_c @ alpha + y_mean.
     out.alpha.assign(n * q, 0.0);
     const std::size_t a_req = static_cast<std::size_t>(cfg.n_components);
+    // Rounding errors of the centred kernel, measured on the raw one, and of Y: about twice
+    // the largest seen. A strict bound, in n + p in place of its root, would hide true
+    // components, since a kernel holds the squares of their sizes.
+    const auto steps = static_cast<std::size_t>(std::sqrt(static_cast<double>(n + p)) / 2.0) + 1;
+    const double k_floor = std::numeric_limits<double>::epsilon() * static_cast<double>(steps) *
+                           raw_norm;
+    const double y_floor = rounding_error(Y_buf, out.y_mean, scales, steps);
     if (fit == KernelPlsFit::Orthogonal) {
         status = orthogonal_kernel_coefficients(ctx, K, Y_buf, n, q, a_req,
                                                 static_cast<std::size_t>(orthogonal), out.alpha);
     } else if (fit == KernelPlsFit::GramSimpls) {
-        status = simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req, out.alpha);
+        status = simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req,
+                                        k_floor * std::sqrt(squared_norm(Y_buf)) +
+                                            y_floor * std::sqrt(squared_norm(K)),
+                                        out.alpha);
     } else {
-        status = rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out, fit == KernelPlsFit::ResponseOnly);
+        status = rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out,
+                                            fit == KernelPlsFit::ResponseOnly, k_floor, y_floor);
     }
     if (status != N4M_OK) return status;
 

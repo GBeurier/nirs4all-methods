@@ -51,6 +51,15 @@ constant wavelength as zero, also when it refused it before. In canonical mode
 gives the same model in every unit: it stopped too early on spectra or targets
 with small values. Components within the rank keep their bytes.
 
+Every language: `models.pls.kernel` and `models.pls.kernel_rosipal_trejo` stop
+taking components at the rounding error of the kernel and of the targets. The limit of
+`models.pls.kernel` had a fixed size, so with a linear kernel the predictions were wrong by 5 %
+of the range of the target on spectra near 1e-3 and by 70 % near 1e-5. The other one
+took components from rounding errors, or refused the fit, on spectra of low rank with a
+linear kernel. The kernel holds the squares of the component sizes: on spectra with a
+mean near 1 or above, a component below 1e-6 of the first is not separated from
+rounding. An rbf fit with nearly as many components as rows can keep one more.
+
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
 order of the rows. With two or more components it subtracted the medians of the
 scores in the wrong order, as R chemometrics 1.4.4 `prm` does. It now subtracts
