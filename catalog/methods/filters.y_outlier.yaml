@@ -74,7 +74,7 @@ estimator:
       default: "iqr"
     - name: "threshold"
       type: "double"
-      default: 1.5
+      default: 0.0
     - name: "lower_percentile"
       type: "double"
       default: 1.0
@@ -98,7 +98,7 @@ estimator:
     - id: "feature_engine_1_9"
       reference: "feature-engine 1.9.4 OutlierTrimmer rejects a zero fitted span"
       fixed: "[constant_span=refuse]"
-      defaults: "[]"
+      defaults: "[threshold=1.5]"
 fq_name: "n4m.outlier_detection.y_outlier"
 leaf: "y_outlier"
 legacy_ids:

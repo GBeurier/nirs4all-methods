@@ -1020,7 +1020,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses "
             "$[\\mu-t\\sigma,\\mu+t\\sigma]$; percentile uses configured quantiles; MAD uses "
             "$[m-t(1.4826\\,MAD),m+t(1.4826\\,MAD)]$. Apply keeps values inside the learned bounds "
-            "and returns mask plus counts. Quantiles use linear interpolation."
+            "and returns mask plus counts. Quantiles use linear interpolation. By default t is 1.5 (IQR), "
+            "3 (z score) or 3.5 (MAD, Iglewicz and Hoaglin 1993)."
         ),
         "use_cases": "Auditable removal or flagging of extreme reference values before fitting a calibration model.",
         "limitations": (

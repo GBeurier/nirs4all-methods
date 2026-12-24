@@ -108,6 +108,10 @@ Breaking, every language: these methods have the default of the paper or of the
 reference package. It is the same in the roles and in the direct functions. An explicit
 value keeps its results, and saved models keep their predictions.
 
+- `filters.y_outlier`: `threshold` is 0, the published value of the chosen method: 1.5 for
+  `iqr`, 3 for `zscore` and 3.5 for `mad` (Iglewicz and Hoaglin 1993). It was 1.5 for every
+  method, so `zscore` and `mad` rejected 12 % of the rows of clean normal data; they now
+  reject about 0.1 %. For the old results, set `threshold=1.5`.
 - `models.ensembles.random_subspace_pls`: `features_per_subspace` is 0, half of the
   wavelengths, as in Ho (1998). It was 10 for every number of wavelengths. On simulated
   spectra of 200 wavelengths the median error on new rows is 0.14 in place of 0.27 of the

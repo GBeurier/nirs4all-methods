@@ -73,8 +73,11 @@ n4m_filter_y_outlier_state_t* n4m_filter_y_outlier_state_new(
         method != N4M_CORE_Y_OUTLIER_MAD) {
         return NULL;
     }
-    if (threshold <= 0.0) {
+    if (threshold < 0.0) {
         return NULL;
+    }
+    if (threshold == 0.0) {  /* published values: Tukey, three sigma, Iglewicz and Hoaglin */
+        threshold = method == N4M_CORE_Y_OUTLIER_ZSCORE ? 3.0 : method == N4M_CORE_Y_OUTLIER_MAD ? 3.5 : 1.5;
     }
     if (!(lower_pct >= 0.0 && upper_pct <= 100.0 && lower_pct < upper_pct)) {
         return NULL;

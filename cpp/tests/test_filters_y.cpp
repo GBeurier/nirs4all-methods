@@ -460,10 +460,7 @@ void test_y_outlier_create_param_validation() {
         &h, 99,
         1.5, 1.0, 99.0) == N4M_ERR_INVALID_ARGUMENT);
     FILTER_REQUIRE(h == nullptr);
-    // Non-positive threshold.
-    FILTER_REQUIRE(n4m_outlier_detection_y_outlier_create(&h, N4M_Y_OUTLIER_IQR,
-                                                 0.0, 1.0, 99.0)
-                    == N4M_ERR_INVALID_ARGUMENT);
+    // Negative threshold. 0 is the published value of the method.
     FILTER_REQUIRE(n4m_outlier_detection_y_outlier_create(&h, N4M_Y_OUTLIER_IQR,
                                                  -1.0, 1.0, 99.0)
                     == N4M_ERR_INVALID_ARGUMENT);

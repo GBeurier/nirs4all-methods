@@ -196,10 +196,11 @@ filters.y_outlier:
   quantitative: true
   parameters:
     diagnostics: Return lower and upper training bounds, center and scale for the selected rule.
-    preset: The feature_engine_1_9 preset refuses a zero fitted span for the selected trimming method.
+    preset: The feature_engine_1_9 preset refuses a zero fitted span for the selected trimming method. Its threshold is 1.5 for every rule.
     threshold: >-
       Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected
-      rule.
+      rule. 0 takes the published value of the rule: 1.5 for iqr, 3 for zscore, and 3.5 for mad
+      (Iglewicz and Hoaglin 1993, with the MAD multiplied by 1.4826).
     method: Select the statistic used to estimate acceptable bounds on the calibration response.
     lower_percentile: Lowest accepted response quantile for the percentile rule.
     upper_percentile: Highest accepted response quantile for the percentile rule.

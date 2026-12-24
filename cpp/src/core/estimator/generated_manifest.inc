@@ -1499,7 +1499,7 @@ const PresetValue kPresetValues_filters_x_outlier_2[] = {{7, INT64_C(2), 0.0, tr
 const PresetSpec kPresets_filters_x_outlier[] = {{"sklearn_1_9", "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor", kPresetValues_filters_x_outlier_0, 13}, {"robustbase_0_99", "robustbase 0.99 covMcd", kPresetValues_filters_x_outlier_1, 8}, {"robustbase_0_99_det", "robustbase 0.99 covMcd with recorded DetMCD initHsets", kPresetValues_filters_x_outlier_2, 10}};
 const std::int64_t kDefault_filters_y_outlier_method[] = {0};
 const char* const kChoices_filters_y_outlier_method[] = {"iqr", "zscore", "percentile", "mad"};
-const double kDefault_filters_y_outlier_threshold[] = {1.5};
+const double kDefault_filters_y_outlier_threshold[] = {0.0};
 const double kDefault_filters_y_outlier_lower_percentile[] = {1.0};
 const double kDefault_filters_y_outlier_upper_percentile[] = {99.0};
 const std::int64_t kDefault_filters_y_outlier_diagnostics[] = {0};
@@ -1516,8 +1516,8 @@ const ParamSpec kParams_filters_y_outlier[] = {
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_y_outlier_preset, nullptr, 1, kNaN, kNaN, kChoices_filters_y_outlier_preset, 2, false, false, true},
     {"constant_span", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_y_outlier_constant_span, nullptr, 1, kNaN, kNaN, kChoices_filters_y_outlier_constant_span, 2, false, false, true},
 };
-const PresetValue kPresetValues_filters_y_outlier_0[] = {{6, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_filters_y_outlier[] = {{"feature_engine_1_9", "feature-engine 1.9.4 OutlierTrimmer rejects a zero fitted span", kPresetValues_filters_y_outlier_0, 1}};
+const PresetValue kPresetValues_filters_y_outlier_0[] = {{6, INT64_C(1), 0.0, true}, {1, INT64_C(0), 1.5, false}};
+const PresetSpec kPresets_filters_y_outlier[] = {{"feature_engine_1_9", "feature-engine 1.9.4 OutlierTrimmer rejects a zero fitted span", kPresetValues_filters_y_outlier_0, 2}};
 const std::int64_t kDefault_model_selection_ranking_method[] = {0};
 const char* const kChoices_model_selection_ranking_method[] = {"average_rank", "elo", "bradley_terry", "trueskill_1v1", "weng_lin_bradley_terry"};
 const std::int64_t kDefault_model_selection_ranking_higher_is_better[] = {0};

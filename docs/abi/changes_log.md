@@ -32,7 +32,8 @@ The manifest adds the elided parameter `centring` and two presets to
 new fit uses the default `l1_median`.
 
 `n4m_ensemble_random_subspace_pls_fit` accepts 0 for `features_per_subspace`: half of
-the columns. It was refused before.
+the columns. It was refused before. `n4m_outlier_detection_y_outlier_create` accepts 0 for
+`threshold`: the published value of the method.
 
 N4MM buffers accept a sparse PLS model of the SIMPLS solver. Its layout is that
 of the other latent models, so the format version does not change. A library

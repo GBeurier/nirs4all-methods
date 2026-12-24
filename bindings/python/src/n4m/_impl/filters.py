@@ -44,14 +44,14 @@ class YOutlierFilter(_NativeHandle):
     Threshold semantics follow nirs4all's :class:`YOutlierFilter`:
 
     * For ``"iqr"`` / ``"zscore"`` / ``"mad"``: ``threshold`` is the
-      multiplier on the IQR / σ / MAD bounds.
+      multiplier on the IQR / σ / MAD bounds; 0 takes 1.5 / 3 / 3.5.
     * For ``"percentile"``: ``lower_percentile`` and ``upper_percentile``
       define the keep band.
     """
 
     _C_PREFIX = "n4m_outlier_detection_y_outlier"
 
-    def __init__(self, method: str = "iqr", threshold: float = 1.5,
+    def __init__(self, method: str = "iqr", threshold: float = 0.0,
                  lower_percentile: float = 1.0, upper_percentile: float = 99.0):
         try:
             self._method_int = _Y_METHODS[method]

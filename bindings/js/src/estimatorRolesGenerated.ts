@@ -3958,7 +3958,7 @@ NativeMethod.register("filters.x_outlier", XOutlierFilter);
 export interface YOutlierFilterParams {
     /** Default "iqr". */
     method?: "iqr" | "zscore" | "percentile" | "mad";
-    /** Default 1.5. */
+    /** Default 0. */
     threshold?: number;
     /** Default 1. */
     lower_percentile?: number;

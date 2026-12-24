@@ -10500,7 +10500,7 @@ def y_outlier_iqr(
 def y_outlier_filter(
     y,
     method: str | int = "iqr",
-    threshold: float = 1.5,
+    threshold: float = 0.0,
     lower_percentile: float = 1.0,
     upper_percentile: float = 99.0,
 ):

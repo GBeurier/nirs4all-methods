@@ -3,6 +3,8 @@
 import numpy as np
 import pytest
 from n4m import roles
+from n4m._impl.native import y_outlier_filter
+from n4m.outlier_detection import YOutlierFilter
 
 
 @pytest.mark.parametrize(
@@ -38,6 +40,27 @@ def test_cutoffs(method):
         np.testing.assert_allclose(
             scores, ((xc - xc @ vt.T @ vt) ** 2).sum(1), atol=1e-10
         )
+
+
+@pytest.mark.parametrize("method, published", [("iqr", 1.5), ("zscore", 3.0), ("mad", 3.5)])
+def test_default_threshold_is_the_published_one(method, published):
+    y = np.random.default_rng(4).normal(size=400)
+    y[:3] = 8.0
+    x = y[:, None]
+    center, scale = {
+        "iqr": (np.quantile(y, [0.25, 0.75]), np.subtract(*np.quantile(y, [0.75, 0.25]))),
+        "zscore": (y.mean(), y.std()),
+        "mad": (np.median(y), 1.4826 * np.median(np.abs(y - np.median(y)))),
+    }[method]
+    low, high = center + published * scale * np.array([-1, 1])
+    expected = (y >= low) & (y <= high)
+    assert not expected[:3].any() and expected.mean() > 0.95
+    np.testing.assert_array_equal(roles.YOutlierFilter(method=method).fit(x, y).get_mask(x, y), expected)
+    np.testing.assert_array_equal(YOutlierFilter(method).fit(y).apply(y)[0], expected)
+    np.testing.assert_array_equal(y_outlier_filter(y, method)[0], expected)
+    preset = roles.YOutlierFilter(method=method, preset="feature_engine_1_9").fit(x, y)
+    explicit = roles.YOutlierFilter(method=method, threshold=1.5).fit(x, y)
+    np.testing.assert_array_equal(preset.get_mask(x, y), explicit.get_mask(x, y))
 
 
 @pytest.mark.parametrize("method", ["iqr", "mad", "zscore", "percentile"])

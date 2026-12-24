@@ -374,7 +374,7 @@ n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold
 n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE, diagnostics = FALSE)
 n4m_variance(threshold = 0.0, top_k = -1L)
 n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, diagnostics = FALSE, preset = "none")
-n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")
+n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")
 n4m_normalize_loss()
 n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
 n4m_relative_gain()

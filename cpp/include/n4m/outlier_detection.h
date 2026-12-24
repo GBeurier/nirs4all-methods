@@ -28,6 +28,8 @@ typedef enum n4m_y_outlier_method_t {
  *
  * The filter follows the classical sklearn fit/apply split:
  *   - `_create` constructs an unfitted handle from the method + thresholds.
+ *     A threshold of 0 takes the published value of the method: 1.5 (IQR),
+ *     3 (Z-score) or 3.5 (MAD).
  *   - `_fit(handle, y, n)` learns the per-method bounds from the training
  *     y vector (one shot; idempotent — recomputes on every call).
  *   - `_apply(handle, y, n, mask, stats)` applies the previously learned

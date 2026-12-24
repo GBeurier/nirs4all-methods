@@ -1156,7 +1156,7 @@ n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_y_outlier <- function(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none") {
+n4m_y_outlier <- function(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none") {
   .n4m_estimator("filters.y_outlier", c("sample_filter"), list(method = method, threshold = threshold, lower_percentile = lower_percentile, upper_percentile = upper_percentile, diagnostics = diagnostics, preset = preset))
 }
 

@@ -87,7 +87,7 @@ N4M_API n4m_status_t n4m_outlier_detection_y_outlier_create(
         method != static_cast<int32_t>(N4M_Y_OUTLIER_MAD)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (threshold <= 0.0) {
+    if (threshold < 0.0) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (!(lower_pct >= 0.0 && upper_pct <= 100.0 && lower_pct < upper_pct)) {

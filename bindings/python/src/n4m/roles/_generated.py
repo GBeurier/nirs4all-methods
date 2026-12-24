@@ -3728,7 +3728,7 @@ class YOutlierFilter(NativeSampleFilter):
         self,
         *,
         method="iqr",
-        threshold=1.5,
+        threshold=0,
         lower_percentile=1,
         upper_percentile=99,
         diagnostics=False,

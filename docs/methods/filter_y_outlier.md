@@ -16,7 +16,7 @@ Univariate outlier filter on the target vector ``y``.
 Threshold semantics follow nirs4all's :class:`YOutlierFilter`:
 
 * For ``"iqr"`` / ``"zscore"`` / ``"mad"``: ``threshold`` is the
-  multiplier on the IQR / σ / MAD bounds.
+  multiplier on the IQR / σ / MAD bounds; 0 takes 1.5 / 3 / 3.5.
 * For ``"percentile"``: ``lower_percentile`` and ``upper_percentile``
   define the keep band.
 ```
@@ -27,13 +27,13 @@ Threshold semantics follow nirs4all's :class:`YOutlierFilter`:
 | Name | Type | Default |
 |------|------|---------|
 | `method` | `str` | `'iqr'` |
-| `threshold` | `float` | `1.5` |
+| `threshold` | `float` | `0.0` |
 | `lower_percentile` | `float` | `1.0` |
 | `upper_percentile` | `float` | `99.0` |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_y_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L50) · [`n4m_outlier_detection_y_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L41) · [`n4m_outlier_detection_y_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L45) · [`n4m_outlier_detection_y_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L47) · [`n4m_outlier_detection_y_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_outlier_detection_y_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L52) · [`n4m_outlier_detection_y_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L43) · [`n4m_outlier_detection_y_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L47) · [`n4m_outlier_detection_y_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L49) · [`n4m_outlier_detection_y_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -41,7 +41,7 @@ Threshold semantics follow nirs4all's :class:`YOutlierFilter`:
 from n4m.outlier_detection import YOutlierFilter
 ```
 
-Source signature: [`YOutlierFilter(method: str = 'iqr', threshold: float = 1.5, lower_percentile: float = 1.0, upper_percentile: float = 99.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L40).
+Source signature: [`YOutlierFilter(method: str = 'iqr', threshold: float = 0.0, lower_percentile: float = 1.0, upper_percentile: float = 99.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L40).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/filter_y_outlier.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1159)
 
@@ -55,7 +55,7 @@ No single paper defines this four-rule facade. IQR fences, z scores, percentiles
 
 ### Mathematical principle
 
-Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses $[\mu-t\sigma,\mu+t\sigma]$; percentile uses configured quantiles; MAD uses $[m-t(1.4826\,MAD),m+t(1.4826\,MAD)]$. Apply keeps values inside the learned bounds and returns mask plus counts. Quantiles use linear interpolation.
+Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses $[\mu-t\sigma,\mu+t\sigma]$; percentile uses configured quantiles; MAD uses $[m-t(1.4826\,MAD),m+t(1.4826\,MAD)]$. Apply keeps values inside the learned bounds and returns mask plus counts. Quantiles use linear interpolation. By default t is 1.5 (IQR), 3 (z score) or 3.5 (MAD, Iglewicz and Hoaglin 1993).
 
 ### Appropriate uses
 
