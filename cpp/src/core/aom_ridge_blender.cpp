@@ -412,6 +412,7 @@ std::vector<double> solve_simplex_qp(const std::vector<double>& Z,
                                      const std::vector<double>& y,
                                      std::int64_t n_rows,
                                      std::int64_t n_candidates,
+                                     std::int64_t n_targets,
                                      double regularizer) {
     const auto rows = static_cast<std::size_t>(n_rows);
     const auto k = static_cast<std::size_t>(n_candidates);
@@ -419,12 +420,18 @@ std::vector<double> solve_simplex_qp(const std::vector<double>& Z,
     std::vector<double> uniform(k, 1.0 / static_cast<double>(k));
     std::vector<double> ztz(k * k, 0.0);
     std::vector<double> zty(k, 0.0);
+    // The weights sum to 1, so removing the mean of each target from Z and y
+    // keeps the solution, and the gradient steps no longer depend on that mean.
+    const auto q = static_cast<std::size_t>(n_targets);
+    std::vector<double> mean(q, 0.0);
+    for (std::size_t r = 0; r < rows; ++r) mean[r % q] += y[r] / static_cast<double>(rows / q);
     for (std::size_t r = 0; r < rows; ++r) {
+        const double m = mean[r % q];
         for (std::size_t i = 0; i < k; ++i) {
-            const double zi = Z[r * k + i];
-            zty[i] += zi * y[r];
+            const double zi = Z[r * k + i] - m;
+            zty[i] += zi * (y[r] - m);
             for (std::size_t j = 0; j < k; ++j) {
-                ztz[i * k + j] += zi * Z[r * k + j];
+                ztz[i * k + j] += zi * (Z[r * k + j] - m);
             }
         }
     }
@@ -614,7 +621,7 @@ n4m_status_t fit_aom_ridge_blender(Context& ctx,
     }
 
     out.weights = solve_simplex_qp(out.oof_candidate_predictions, Yall, n_flat,
-                                   n_candidates, regularizer);
+                                   n_candidates, q, regularizer);
     out.input_coefficients.assign(static_cast<std::size_t>(p * q), 0.0);
     out.intercept.assign(static_cast<std::size_t>(q), 0.0);
     for (std::int64_t c = 0; c < n_candidates; ++c) {

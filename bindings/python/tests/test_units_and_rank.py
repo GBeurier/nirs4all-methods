@@ -92,3 +92,11 @@ def test_a_nearly_constant_wavelength_has_no_weight(name, options, value):
     moved = x.copy()
     moved[:, 5] += 0.05
     np.testing.assert_allclose(model.predict(moved), model.predict(x), atol=1e-6)
+
+
+def test_blender_adds_a_constant_of_the_target_to_the_predictions():
+    x, y = _nearly_constant(1.0)
+    x = np.delete(x, 5, axis=1)
+    first = roles.AOMRidgeBlender().fit(x, y).predict(x)
+    second = roles.AOMRidgeBlender().fit(x, y + 100).predict(x)
+    np.testing.assert_allclose(second - 100, first, atol=1e-9)

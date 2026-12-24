@@ -78,6 +78,11 @@ divided by rounding there, so a small change of that wavelength in new rows
 could change a prediction by 1e8 times the target. The AOM sweeps did it for some
 exactly constant wavelengths too. Other columns keep their bytes.
 
+Breaking, every language: `aom_pop.ridge_blender` gives the same model when a constant
+is added to the target. Its weights came from a search that started far from the
+solution when the target has a large mean, so target + 100 moved the predictions by 5 %
+of the range. All its weights change; the cross-validated error of the blend is lower.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples
