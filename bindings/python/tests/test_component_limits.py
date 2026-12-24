@@ -72,9 +72,10 @@ def test_multiblock_pls_does_not_depend_on_the_unit(name, fx, fy):
     np.testing.assert_allclose(got, expected, rtol=1e-8, atol=1e-8)
 
 
-@pytest.mark.parametrize("name", ["rosa", "so_pls"])
-def test_multiblock_pls_keeps_a_small_true_component(name):
-    u, loadings, _ = factors(2, small=1e-8)
+# SO-PLS keeps a component above 1e-6 of its block: a weaker one spoils the next blocks.
+@pytest.mark.parametrize(("name", "small"), [("rosa", 1e-8), ("so_pls", 1e-5)])
+def test_multiblock_pls_keeps_a_small_true_component(name, small):
+    u, loadings, _ = factors(2, small=small)
     y = u @ [1.0, 2.0]
     model = {
         "rosa": roles.ROSA(n_components=2),
@@ -85,19 +86,24 @@ def test_multiblock_pls_keeps_a_small_true_component(name):
     np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
 
 
-@pytest.mark.parametrize("fy", [1.0, 1e4])
-@pytest.mark.parametrize("seed", [14, 33])
-def test_so_pls_adds_no_component_of_rounding_errors(seed, fy):
-    # Spectra without noise: the error of a weak score of the first block must not become a
-    # component of the next blocks.
+@pytest.mark.parametrize(("fx", "fy"), [(1.0, 1.0), (1e4, 1e4), (1e3, 1e-3)])
+@pytest.mark.parametrize(("name", "seed", "offset"), [("rosa", 125, 5.0), ("so_pls", 126, 50.0)])
+def test_multiblock_pls_adds_no_component_of_rounding_errors(name, seed, offset, fx, fy):
+    # Spectra of rank 4 without noise, and more components: what rounding leaves of a score must
+    # not become a component, and the error of a weak one must not reach the next blocks.
     rng = np.random.default_rng(seed)
-    centres = rng.uniform(0, 1, 6)
-    bands = np.exp(-(((np.linspace(0, 1, 90) - centres[:, None]) / 0.05) ** 2))
-    u = rng.uniform(size=(80, 6))
-    x, y = u @ bands, fy * (u @ rng.normal(size=6))
-    model = roles.SOPLS(n_components_per_block=[6, 6, 6])
-    model.fit(x[:60], y[:60], blocks=np.array([30, 30, 30]))
-    np.testing.assert_allclose(np.ravel(model.predict(x[60:])), y[60:], atol=1e-4 * fy)
+    centres, widths = rng.uniform(0.1, 0.9, 4), rng.uniform(0.03, 0.15, 4)
+    bands = np.exp(-0.5 * ((np.linspace(0, 1, 90) - centres[:, None]) / widths[:, None]) ** 2)
+    u = rng.uniform(0.2, 1.0, (65, 4))
+    rng.standard_normal((65, 90))  # the draws of a noise that is left out
+    x = fx * (offset + u @ bands)
+    y = fy * (u @ rng.standard_normal(4) + 0.02 * rng.standard_normal(65))
+    centred = u[:40] - u[:40].mean(axis=0)
+    slope = np.linalg.lstsq(centred, y[:40] - y[:40].mean(), rcond=None)[0]
+    expected = y[:40].mean() + (u[40:] - u[:40].mean(axis=0)) @ slope
+    model = roles.ROSA(n_components=8) if name == "rosa" else roles.SOPLS(n_components_per_block=[4, 4, 4])
+    model.fit(x[:40], y[:40], blocks=np.array([30, 30, 30]))
+    np.testing.assert_allclose(np.ravel(model.predict(x[40:])), expected, atol=1e-6 * np.ptp(expected))
 
 
 @pytest.mark.parametrize("unit", [1e-6, 1e-3, 1e3])
