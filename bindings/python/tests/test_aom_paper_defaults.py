@@ -27,8 +27,8 @@ PAPER = {
     "AOMChainRidgePLS": {
         "pls_components": UP_TO_15,
         "cv": 5,
-        "policy": "single",
-        "screen_rank": 200,
+        "policy": "grid",
+        "screen_rank": 0,
     },
     "AOMPLSSuperblock": {"pls_components": UP_TO_15, "cv": 5},
     "AOMRidgePLSSuperblock": {"pls_components": UP_TO_15, "cv": 5},
@@ -187,25 +187,6 @@ def test_a_chosen_list_with_an_impossible_count_is_refused(name):
     x, y = spectra(6)
     with pytest.raises(Exception, match="PLS components must be in"):
         getattr(roles, name)(pls_components=(1, 5)).fit(x, y)
-
-
-def test_chain_state_of_release_1_10_keeps_the_grid():
-    """Those states omit the policy, whose default was then the grid."""
-    doc = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    method_id = "aom_pop.aom_chain_ridge_pls"
-    case = next(c for c in doc["cases"] if c["method_id"] == method_id)
-    payload = base64.b64decode(case["n4me_base64"])
-    assert b"policy" not in payload
-    model = roles.NativeEstimator.from_n4me(payload)
-    assert model.get_params()["policy"] == "grid"
-    assert b"policy" not in model.to_n4me()
-    x, y = spectra(30, 24)
-    for options in ({}, {"screen_rank": 0}, {"policy": "hard"}, {"policy": "grid"}):
-        fitted = roles.AOMChainRidgePLS(**options).fit(x, y)
-        back = roles.NativeEstimator.from_n4me(fitted.to_n4me())
-        for key in ("policy", "screen_rank"):
-            assert back.get_params()[key] == fitted.get_params()[key]
-        np.testing.assert_array_equal(back.predict(x), fitted.predict(x))
 
 
 @pytest.mark.parametrize("name", SELECTORS)

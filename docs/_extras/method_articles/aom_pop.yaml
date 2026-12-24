@@ -57,13 +57,13 @@ aom_pop.aom_chain_ridge_pls:
     component_shrinkage_gamma: Multiply the score ridge penalty for component h by h raised to this power.
     screen_top_k: Maximum screened chains per training partition. Zero retains all.
     screen_rank: >-
-      Truncated training SVD rank for chain energy in the covariance screen. The default is 200. Zero uses full
+      Truncated training SVD rank for chain energy in the covariance screen. Zero, the default, uses full
       energy. The numerator always uses the exact cross-product. The policy `grid` does not use it.
     policy: >-
-      `single`, the default, takes the chain with the highest covariance and fits ridge on its PLS scores.
-      `grid` cross-validates every chain; it was the default up to release 1.10. `hard` chooses one chain per
-      score and `soft` a positive sparse mixture. All but `grid` require one target and centred inputs: with
-      several targets, set `policy="grid"`.
+      `grid`, the default, cross-validates every chain. `single` takes the chain with the highest covariance
+      and fits ridge on its PLS scores: with `screen_rank=200` it had the error of the grid on eight data
+      sets (ratio 0.998, interval 0.963 to 1.033) and is faster. `hard` chooses one chain per score and
+      `soft` a positive sparse mixture. All but `grid` require one target and centred inputs.
     ridge_lambdas: Candidate strengths of ridge shrinkage in the latent calibration.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.

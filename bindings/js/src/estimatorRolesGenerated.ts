@@ -94,9 +94,9 @@ export interface AOMChainRidgePLSParams {
     center_x?: boolean;
     /** Default true. */
     center_y?: boolean;
-    /** Default "single". */
+    /** Default "grid". */
     policy?: "grid" | "single" | "hard" | "soft";
-    /** Default 200. */
+    /** Default 0. */
     screen_rank?: number;
     /** Default 0. */
     screen_top_k?: number;

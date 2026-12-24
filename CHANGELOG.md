@@ -86,13 +86,6 @@ or three components, which is too few for most spectra.
     `n4m.aom_pls(X, Y, 3, 9, 3)`. Their bank was already the one of the paper.
   - JavaScript: `fitAom(X, Y, k, 5, 0, [0, 7, 8, 9, 15])`, and the same for
     `fitPop`. The third argument may now be left out.
-- `aom_pop.aom_chain_ridge_pls`: `policy` is `single` and `screen_rank` is 200. The
-  error is that of the grid of all chains (ratio 0.998, interval 0.963 to 1.033,
-  on eight data sets) in 0.9 s in place of 40 s. Set `policy="grid"` for the old
-  choice, without `screen_rank`, which the grid does not use. The grid is also
-  needed with several targets or without centring. A model saved by 1.10 without
-  a policy keeps the grid in its next fit. `hard` and `soft` also screen with rank
-  200: set `screen_rank=0` for their old results.
 - `aom_pop.aom_chain_ridge_pls`, `aom_pop.aom_pls_superblock` and
   `aom_pop.aom_ridge_pls_superblock`: `pls_components` is 1 to 15. It was 2. Set
   `pls_components=[2]` for the old results. One fit of the largest count of

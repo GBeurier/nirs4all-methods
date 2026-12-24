@@ -1,9 +1,6 @@
 # JS and Rust use the shared refit scenarios in
 # parity/fixtures/estimator_roles_refits.json. R ships this small source mirror.
 estimator_role_refits <- list(
-  "aom_pop.aom_chain_ridge_pls" = list(
-    params = list(chain_offsets = c(0L, 1L, 2L), op_kinds = c(0L, 7L), param_offsets = c(0L, 0L, 1L), chain_params = 1, pls_components = 2L, policy = "grid")
-  ),
   "aom_pop.aom_pls" = list(
     params = list(op_kinds = c(0L, 7L), param_offsets = c(0L, 0L, 1L), op_params = 1, max_components = 3L, cv = 3L)
   ),

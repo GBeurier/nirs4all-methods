@@ -107,7 +107,7 @@ estimator:
     - name: "policy"
       elided: true
       type: "enum"
-      default: "single"
+      default: "grid"
       choices: "[grid, single, hard, soft]"
     - name: "screen_rank"
       elided: true
@@ -115,7 +115,7 @@ estimator:
         parameter: "policy"
         values: "[single, hard, soft]"
       type: "int"
-      default: 200
+      default: 0
       min: 0
     - name: "screen_top_k"
       elided: true
