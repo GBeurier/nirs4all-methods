@@ -1135,6 +1135,49 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
     }
 }
 
+// The AOM-Ridge classifier: the numbering of the classes changes nothing, and
+// the head needs held-out rows of a class that the ridge has seen.
+void test_aom_ridge_classifier(n4m_context_t* ctx, Inputs& in) {
+    const auto n = static_cast<size_t>(kTrain);
+    std::vector<int64_t> labels, other;
+    for (int64_t label : in.labels) labels.push_back(label == 20 && labels.size() % 3 ? 30 : label);
+    // 10, 20, 30 become 7, 5, 6: the first class is now the last one.
+    for (int64_t v : labels) other.push_back(v == 10 ? 7 : v == 20 ? 5 : 6);
+    const auto fit = [&](const std::vector<int64_t>& y, AomFit& out) {
+        CHECK(n4m_estimator_create(ctx, "aom_pop.aom_ridge_classifier", nullptr, &out.est) ==
+              N4M_OK);
+        n4m_fit_inputs_v1_t inputs{};
+        inputs.struct_size = sizeof(inputs);
+        inputs.X = &in.X;
+        inputs.labels = y.data();
+        inputs.n_labels = kTrain;
+        const n4m_status_t st = n4m_estimator_fit(ctx, out.est, &inputs);
+        if (st == N4M_OK) CHECK(n4m_estimator_fit_result(out.est, &out.result) == N4M_OK);
+        return st;
+    };
+    const auto proba = [&](const AomFit& f) {
+        std::vector<double> values(n * 3);
+        auto P = view(values.data(), kTrain, 3);
+        CHECK(n4m_estimator_predict_proba(ctx, f.est, &in.X, &P) == N4M_OK);
+        return values;
+    };
+    current_ = "aom ridge classifier";
+    AomFit f, renumbered, one, lonely;
+    CHECK(fit(labels, f) == N4M_OK);
+    CHECK(fit(other, renumbered) == N4M_OK);
+    CHECK(f.strings("operator_names").size() == 9);
+    CHECK(f.scalar("selected_alpha") == renumbered.scalar("selected_alpha"));
+    const auto p = proba(f), q = proba(renumbered);
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t c = 0; c < 3; ++c) {
+            CHECK(std::fabs(p[i * 3 + c] - q[i * 3 + (c + 2) % 3]) < 1e-9);
+        }
+    }
+    CHECK(fit(std::vector<int64_t>(n, 4), one) == N4M_ERR_INVALID_ARGUMENT);
+    labels[0] = 99;
+    CHECK(fit(labels, lonely) == N4M_ERR_INVALID_ARGUMENT);
+}
+
 // AOM-PLS-DA against properties of the balanced head that need no reference:
 // at the optimum the weighted probabilities of every class sum to n / K, and
 // the penalty treats the classes alike, so their numbering changes nothing.
@@ -3159,6 +3202,7 @@ int main() {
     run([&] { test_aom_in_sample(ctx, in); });
     run([&] { test_aom_fit_diagnostics(ctx, in); });
     run([&] { test_aom_pls_da(ctx, in); });
+    run([&] { test_aom_ridge_classifier(ctx, in); });
     run([&] { test_null_context_refused(ctx, in); });
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });

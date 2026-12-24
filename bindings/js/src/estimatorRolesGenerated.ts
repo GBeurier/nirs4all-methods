@@ -564,6 +564,67 @@ export class AOMPreprocessing extends NativeEstimator implements Transformer {
 }
 NativeMethod.register("aom_pop.aom_preprocessing", AOMPreprocessing);
 
+/** Parameters of AOMRidgeClassifier; unset values take the native defaults. */
+export interface AOMRidgeClassifierParams {
+    /** Default [0, 8, 8, 9, 9, 9, 7, 7, 15]. */
+    op_kinds?: number[];
+    /** Default [0, 0, 2, 4, 7, 10, 13, 14, 15, 16]. */
+    param_offsets?: number[];
+    /** Default [11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1]. */
+    op_params?: number[];
+    /** Default -6. */
+    alpha_grid_low?: number;
+    /** Default 6. */
+    alpha_grid_high?: number;
+    /** Default 50. */
+    alpha_grid_size?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Default 1. */
+    C?: number;
+    /** Default 500. */
+    max_iter?: number;
+}
+
+/** Native `aom_pop.aom_ridge_classifier` (classifier). Required fit inputs: labels. */
+export class AOMRidgeClassifier extends NativeEstimator implements ProbabilisticClassifier {
+    readonly methodId = "aom_pop.aom_ridge_classifier";
+    readonly paramTypes = {
+        op_kinds: "int_array",
+        param_offsets: "int_array",
+        op_params: "double_array",
+        alpha_grid_low: "double",
+        alpha_grid_high: "double",
+        alpha_grid_size: "int",
+        cv: "int",
+        C: "double",
+        max_iter: "int",
+    } as const;
+    protected readonly labelTarget = true;
+
+    constructor(params: AOMRidgeClassifierParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    decisionFunction(X: Matrix): Matrix {
+        return this.decisionMatrix(X);
+    }
+
+    predictLabels(X: Matrix): number[] {
+        return this.labelArray(X);
+    }
+
+    classes(): number[] {
+        return this.classArray();
+    }
+
+    predictProba(X: Matrix): Matrix {
+        return this.probaMatrix(X);
+    }
+}
+NativeMethod.register("aom_pop.aom_ridge_classifier", AOMRidgeClassifier);
+
 /** Parameters of AOMRidgePLSSuperblock; unset values take the native defaults. */
 export interface AOMRidgePLSSuperblockParams {
     /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */

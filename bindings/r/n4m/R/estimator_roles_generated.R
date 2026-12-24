@@ -12,6 +12,7 @@
   "aom_pop.aom_pls_da" = c("classifier"),
   "aom_pop.aom_pls_superblock" = c("regressor"),
   "aom_pop.aom_preprocessing" = c("transformer"),
+  "aom_pop.aom_ridge_classifier" = c("classifier"),
   "aom_pop.aom_ridge_pls_superblock" = c("regressor"),
   "aom_pop.aom_staged_chain_campaign" = c("regressor"),
   "aom_pop.aom_sweep" = c("regressor"),
@@ -284,6 +285,7 @@
   "aom_pop.aom_pls_da" = "n4m_aom_pls_da",
   "aom_pop.aom_pls_superblock" = "n4m_aom_pls_superblock",
   "aom_pop.aom_preprocessing" = "n4m_aom_preprocessing",
+  "aom_pop.aom_ridge_classifier" = "n4m_aom_ridge_classifier",
   "aom_pop.aom_ridge_pls_superblock" = "n4m_aom_ridge_pls_superblock",
   "aom_pop.aom_staged_chain_campaign" = "n4m_aom_staged_chain_campaign",
   "aom_pop.aom_sweep" = "n4m_aom_sweep",
@@ -598,6 +600,12 @@ n4m_aom_pls_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L,
 #' @export
 n4m_aom_preprocessing <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), gating_mode = "soft", input_matrix = c(), fixed_shift = 0L) {
   .n4m_estimator("aom_pop.aom_preprocessing", c("transformer"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, gating_mode = gating_mode, input_matrix = input_matrix, fixed_shift = fixed_shift))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_aom_ridge_classifier <- function(op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), alpha_grid_low = -6.0, alpha_grid_high = 6.0, alpha_grid_size = 50L, cv = 5L, C = 1.0, max_iter = 500L) {
+  .n4m_estimator("aom_pop.aom_ridge_classifier", c("classifier"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, alpha_grid_low = alpha_grid_low, alpha_grid_high = alpha_grid_high, alpha_grid_size = alpha_grid_size, cv = cv, C = C, max_iter = max_iter))
 }
 
 #' @rdname n4m_estimator_role_constructors

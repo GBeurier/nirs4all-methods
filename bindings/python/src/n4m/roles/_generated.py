@@ -583,6 +583,49 @@ class AOMPreprocessing(NativeTransformer):
         self.fixed_shift = fixed_shift
 
 
+class AOMRidgeClassifier(NativeClassifier):
+    """Native ``aom_pop.aom_ridge_classifier`` (classifier).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "aom_pop.aom_ridge_classifier"
+    _param_types: ClassVar[dict[str, str]] = {
+        "op_kinds": "int_array",
+        "param_offsets": "int_array",
+        "op_params": "double_array",
+        "alpha_grid_low": "double",
+        "alpha_grid_high": "double",
+        "alpha_grid_size": "int",
+        "cv": "int",
+        "C": "double",
+        "max_iter": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        op_kinds=(0, 8, 8, 9, 9, 9, 7, 7, 15),
+        param_offsets=(0, 0, 2, 4, 7, 10, 13, 14, 15, 16),
+        op_params=(11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1),
+        alpha_grid_low=-6,
+        alpha_grid_high=6,
+        alpha_grid_size=50,
+        cv=5,
+        C=1,
+        max_iter=500,
+    ) -> None:
+        self.op_kinds = op_kinds
+        self.param_offsets = param_offsets
+        self.op_params = op_params
+        self.alpha_grid_low = alpha_grid_low
+        self.alpha_grid_high = alpha_grid_high
+        self.alpha_grid_size = alpha_grid_size
+        self.cv = cv
+        self.C = C
+        self.max_iter = max_iter
+
+
 class AOMRidgePLSSuperblock(NativeRegressor):
     """Native ``aom_pop.aom_ridge_pls_superblock`` (regressor)."""
 
@@ -9276,6 +9319,7 @@ __all__ = [
     "AOMPreprocessing",
     "AOMRidgeActiveSuperblock",
     "AOMRidgeBlender",
+    "AOMRidgeClassifier",
     "AOMRidgeGlobal",
     "AOMRidgeMKLSuperblock",
     "AOMRidgePLSSuperblock",

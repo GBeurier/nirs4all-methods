@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/aom_selection.hpp"
+#include "core/aom_superblock.hpp"
 #include "core/config.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/operator_bank_params.hpp"
@@ -709,17 +710,12 @@ class BalancedHeadClassifier : public ClassScoreModel {
         return N4M_OK;
     }
 
-    // Logistic head on the training scores X * directions (p x k), each column
-    // standardized (population deviation), folded into the class logits. The
-    // logit of the first class is 0.
+    // Logistic head on the training scores X * directions (p x k).
     n4m_status_t fit_head(n4m_context_t* ctx, const Params& params, const n4m_matrix_view_t& X,
                           const std::vector<std::int32_t>& labels,
                           std::vector<double> directions) {
-        const auto n = static_cast<std::size_t>(X.rows);
-        const auto p = static_cast<std::size_t>(X.cols);
-        const auto c = static_cast<std::size_t>(n_classes());
-        const std::size_t k = directions.size() / p;
-        std::vector<double> latent(n * k), offset(k, 0.0);
+        const std::size_t k = directions.size() / static_cast<std::size_t>(X.cols);
+        std::vector<double> latent(static_cast<std::size_t>(X.rows) * k), offset(k, 0.0);
         ModelPtr projection;
         n4m_status_t st = affine_model(ctx, X.rows, X.cols, size_of(offset), directions.data(),
                                        offset.data(), projection);
@@ -727,6 +723,21 @@ class BalancedHeadClassifier : public ClassScoreModel {
         n4m_matrix_view_init_rowmajor(&T, latent.data(), X.rows, size_of(offset), N4M_DTYPE_F64);
         if (st == N4M_OK) st = n4m_model_predict(ctx, projection.get(), &X, &T);
         if (st != N4M_OK) return st;
+        return fit_head(ctx, params, X, labels, std::move(latent), std::move(directions),
+                        std::move(offset));
+    }
+
+    // Logistic head on the given scores (n x k) of the training rows, each
+    // column standardized (population deviation), folded into the class logits
+    // for rows of scores X * directions + offset. The logit of the first class
+    // is 0.
+    n4m_status_t fit_head(n4m_context_t* ctx, const Params& params, const n4m_matrix_view_t& X,
+                          const std::vector<std::int32_t>& labels, std::vector<double> latent,
+                          std::vector<double> directions, std::vector<double> offset) {
+        const auto n = static_cast<std::size_t>(X.rows);
+        const auto p = static_cast<std::size_t>(X.cols);
+        const auto c = static_cast<std::size_t>(n_classes());
+        const std::size_t k = offset.size();
         for (std::size_t a = 0; a < k; ++a) {
             double mean = 0.0, squares = 0.0;
             for (std::size_t i = 0; i < n; ++i) mean += latent[i * k + a];
@@ -741,12 +752,12 @@ class BalancedHeadClassifier : public ClassScoreModel {
                 latent[i * k + a] = (latent[i * k + a] - mean) / scale;
             }
             for (std::size_t f = 0; f < p; ++f) directions[f * k + a] /= scale;
-            offset[a] = mean / scale;
+            offset[a] = (mean - offset[a]) / scale;
         }
         core::PlsLogisticResult head;
-        st = core::fit_pls_logistic_head(*ctx, latent, labels, X.rows, to_i32(size_of(offset)),
-                                         n_classes(), to_i32(params.get_int("max_iter")), head,
-                                         params.get_double("C"));
+        const n4m_status_t st = core::fit_pls_logistic_head(
+            *ctx, latent, labels, X.rows, to_i32(size_of(offset)), n_classes(),
+            to_i32(params.get_int("max_iter")), head, params.get_double("C"));
         if (st != N4M_OK) return st;
         std::vector<double> coefficients(p * c, 0.0), intercept(c, 0.0);
         for (std::size_t j = 1; j < c; ++j) {
@@ -845,8 +856,85 @@ class AomPlsDaClassifier final : public BalancedHeadClassifier {
     std::unique_ptr<n4m_method_result_s> result_;
 };
 
+// Ridge on the outputs of all operators together, fitted to the balanced class
+// columns. The head learns from the held-out ridge outputs of the folds: with
+// more channels than rows, the outputs of the rows that fitted the ridge follow
+// their own labels too closely to calibrate probabilities.
+class AomRidgeClassifier final : public BalancedHeadClassifier {
+  public:
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
+
+  protected:
+    n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                             const std::vector<std::int32_t>& labels) override {
+        result_.reset();
+        std::vector<std::int32_t> ids;
+        std::int32_t n_folds = 0;
+        BankPtr bank;
+        n4m_status_t st = operator_bank(ctx, params, bank);
+        if (st == N4M_OK) st = folds(ctx, params, in, labels, ids, n_folds);
+        if (st != N4M_OK) return st;
+        // The held-out outputs of a class that its ridge never saw say nothing.
+        std::vector<std::int32_t> first(static_cast<std::size_t>(n_classes()), -1);
+        std::vector<bool> spread(first.size(), false);
+        for (std::size_t i = 0; i < labels.size(); ++i) {
+            const auto c = static_cast<std::size_t>(labels[i]);
+            if (first[c] < 0) first[c] = ids[i];
+            if (ids[i] != first[c]) spread[c] = true;
+        }
+        if (std::find(spread.begin(), spread.end(), false) != spread.end()) {
+            set_error(ctx, "every class needs rows in at least two folds");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+
+        // Blocks of unit mean square give the kernel a mean diagonal of
+        // operators x channels: the grid is relative to it.
+        core::SuperblockOptions options;
+        options.fold_mean = true;
+        options.ridge_path = true;
+        const double unit = static_cast<double>(in.X->cols) *
+                            static_cast<double>(bank->entries().size());
+        const double low = params.get_double("alpha_grid_low");
+        const std::int64_t size = params.get_int("alpha_grid_size");
+        const double step = size > 1 ? (params.get_double("alpha_grid_high") - low) /
+                                           static_cast<double>(size - 1)
+                                     : 0.0;
+        for (std::int64_t i = 0; i < size; ++i) {
+            options.lambdas.push_back(unit * std::pow(10.0, low + static_cast<double>(i) * step));
+        }
+
+        std::vector<double> targets = balanced_targets(labels);
+        n4m_matrix_view_t Y{};
+        n4m_matrix_view_init_rowmajor(&Y, targets.data(), in.X->rows, n_classes(), N4M_DTYPE_F64);
+        auto result = std::make_unique<n4m_method_result_s>();
+        st = core::fit_aom_superblock(*ctx, bank->entries(), *in.X, Y, ids, options, *result);
+        if (st == N4M_OK) {
+            st = fit_head(ctx, params, *in.X, labels,
+                          result->double_arrays.at("oof_predictions"),
+                          result->double_arrays.at("input_coefficients"),
+                          result->double_arrays.at("intercept"));
+        }
+        if (st != N4M_OK) return st;
+        set_operators(*result, params);
+        result_ = std::move(result);
+        return N4M_OK;
+    }
+
+    n4m_status_t load_head(n4m_context_t* ctx, const Params& params,
+                           n4m_state_reader_t* r) override {
+        result_.reset();
+        return BalancedHeadClassifier::load_head(ctx, params, r);
+    }
+
+  private:
+    std::unique_ptr<n4m_method_result_s> result_;
+};
+
 }  // namespace
 
+std::unique_ptr<Adapter> make_cls_aom_ridge_classifier(const MethodSpec&) {
+    return std::make_unique<AomRidgeClassifier>();
+}
 std::unique_ptr<Adapter> make_cls_aom_pls_da(const MethodSpec&) {
     return std::make_unique<AomPlsDaClassifier>();
 }
