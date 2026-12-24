@@ -5,6 +5,7 @@
 #   kind = "splsda":  spls::splsda (sparse PLS discriminant analysis)
 #   kind = "spls":    spls::spls (sparse PLS regression, Chun & Keles 2010)
 source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "common.R"))
+source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "prm_l1m.R"))
 job <- read_job(commandArgs(trailingOnly = TRUE)[[1L]])
 X <- as.matrix(job$arrays$X); Xt <- as.matrix(job$arrays$Xt)
 p <- job$params
@@ -61,9 +62,12 @@ if (p$kind == "lwpls") {
   write_result(job$dir, list(directions = fit$C), package_versions("JICO"))
 } else if (p$kind == "prm") {
   grDevices::pdf(file = NULL)
-  fit <- chemometrics::prm(X, as.numeric(job$arrays$y), a = as.integer(p$ncomp),
-                           fairct = p$fairct, opt = "median", usesvd = FALSE)
+  y <- as.numeric(job$arrays$y)
+  a <- as.integer(p$ncomp)
+  fit <- if (is.null(p$recycled))
+    chemometrics::prm(X, y, a = a, fairct = p$fairct, opt = "median", usesvd = FALSE) else
+    prm_l1m(X, y, a, p$fairct, p$recycled)
   write_result(job$dir, list(coefficients = as.numeric(fit$coef),
                             calibration = as.numeric(fit$fitted.values)),
-               package_versions("chemometrics"))
+               package_versions("chemometrics", "pcaPP"))
 } else stop("unknown kind")

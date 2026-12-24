@@ -411,7 +411,7 @@ n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_
 n4m_continuum_regression(n_components = 2L, alpha = 0.5, root_stop = "roundoff", preset = "none")
 n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)
 n4m_ridge_pls(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
-n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE, weighting = "prm", tol = 0.0, preset = "none")
+n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE, weighting = "prm", tol = 0.0, centring = "l1_median", preset = "none")
 n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none")
 n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
@@ -606,6 +606,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{center}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{centring}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{chain_chunk_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{chain_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{chain_params}{Native parameter (double_array); defaults come from the n4m manifest.}

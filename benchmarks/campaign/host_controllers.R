@@ -1,6 +1,8 @@
 # Runs both forms of each R pair of host_nodes.json, directly and through the
 # R SDK. host_controllers.py writes the request and judges the predictions.
 library(nirs4all)
+here <- dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)))
+source(file.path(here, "../cross_binding/model_references/prm_l1m.R"))
 paths <- commandArgs(trailingOnly = TRUE)
 request <- jsonlite::fromJSON(paths[[1L]], simplifyMatrix = TRUE, simplifyDataFrame = FALSE)
 

@@ -584,7 +584,7 @@ class NativeWeightedPLSRegressor(_NativeDirectMomentRegressor):
 
 
 class NativeRobustPLSRegressor(_NativeDirectMomentRegressor):
-    """Partial robust M-regression with median centring and optional MAD scaling."""
+    """Partial robust M-regression with L1-median centring and optional MAD scaling."""
 
     _method_name = "robust_pls"
     _diagnostic_scalar_keys = ("huber_k",)

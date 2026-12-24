@@ -1188,8 +1188,8 @@ def _robust_pls_pls4all(ctx, cfg, X, Y, *, n_components, huber_k,
     cfg.scale_x = False
     cfg.scale_y = False
     # Default robust_pls now runs Partial Robust M-regression (Serneels et al.
-    # 2005) as R `chemometrics::prm(..., opt='median', usesvd=FALSE)`, with one
-    # median per score. The role preset chemometrics_1_4_4 recycles them as R does.
+    # 2005) as R `chemometrics::prm(..., opt='l1m', usesvd=FALSE)`, with one
+    # median per score. The role presets chemometrics_1_4_4* recycle them as R does.
     # `huber_k` is reinterpreted as PRM's Fair-weight tuning constant
     # `fairct`. Set `cfg.robust_pls_legacy = 1` for the pre-0.97.4 Huber-IRLS
     # over weighted SIMPLS path.

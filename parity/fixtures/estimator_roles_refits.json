@@ -71,9 +71,9 @@
     "predict": [0.27471841193226987, 1.9901720955512325, -1.1316976896164337, -3.2340843849286944, 1.8309245944725074, -2.5560950560285467, 0.1247199099081917, 2.5788045417856518, 0.4396500025024661, 1.4173945611819663, 1.9054694324186743, 0.21917095526288666]
   },
   "models.regularized.robust_pls": {
-    "reference": "R chemometrics 1.4.4 prm(opt='median', fairct=4, usesvd=FALSE) on the immutable estimator_roles_n4me.json training and evaluation arrays. The fit uses the registry preprocessing defaults.",
+    "reference": "R chemometrics 1.4.4 prm(opt='l1m', fairct=4, usesvd=FALSE), with one median per score and the L1 median exact to rounding (prm_l1m.R), on the immutable estimator_roles_n4me.json training and evaluation arrays. The fit uses the registry preprocessing defaults.",
     "params": {"huber_k": 4, "max_irls_iter": 30},
-    "predict": [0.330150008757099, 1.97933681382911, -1.08693964333924, -3.26779080444326, 1.85200482908682, -2.5583584414717, 0.11266049642972, 2.54650031722619, 0.433354330598096, 1.41443225569594, 1.89507863919629, 0.243174174480457]
+    "predict": [0.341157143402034, 1.97529101715457, -1.07108353366261, -3.28217745378921, 1.85678257295664, -2.51206904896479, 0.109930184607026, 2.56808636213235, 0.439942748097315, 1.41210969392049, 1.89949024543763, 0.234423507026923]
   },
   "models.regularized.weighted_pls": {
     "reference": "R pls 2.8.5 plsr(method='simpls') on standardised X and y (unit weights) on the immutable estimator_roles_n4me.json training and evaluation arrays, libn4m 1.7.0+abi.2.29.0 fresh fit with default parameters. Max abs difference 5.8e-15.",

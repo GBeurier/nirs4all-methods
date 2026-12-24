@@ -1176,12 +1176,14 @@ models.regularized.robust_pls:
 
     The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; the residual IRLS profiles support Huber and Tukey weights.
   principle: >-
-    The default single-response partial robust M-regression profile uses optional median centering and
-    $1.4826\,\mathrm{MAD}$ scaling for predictors and response. The residual control sets the Fair weight rather than a hard
+    The default single-response partial robust M-regression profile centres the spectra and the scores at
+    their L1 median and the response at its median, with optional $1.4826\,\mathrm{MAD}$ scaling. The residual control sets the Fair weight rather than a hard
     clipping boundary.
   mathematics: >-
     For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit
-    is $1/(1+|u|/c)^2$. Residual and leverage weights are combined when refitting PLS.
+    is $1/(1+|u|/c)^2$. Residual and leverage weights are combined when refitting PLS. The L1 median of
+    rows $x_i$ is the point $m$ that minimizes $\sum_i\lVert x_i-m\rVert$; the leverage weight uses the
+    distances to it.
   quantitative: true
   parameters:
     tol: Stop when the largest absolute weight change is at most this value. Zero runs the requested iteration count.
@@ -1189,7 +1191,9 @@ models.regularized.robust_pls:
     n_components: Number of latent components extracted (k).
     huber_k: Fair residual weight tuning constant in the default single-response PRM profile.
     max_irls_iter: Maximum IRLS reweighting iterations.
-    center_x: Subtract each predictor column’s calibration median in the PRM profile. Residual IRLS uses means.
+    centring: Centre of the spectra and of the scores in the PRM profile, their L1 median or the median of each column.
+    preset: "chemometrics_1_4_4_l1m gives the default of R prm and chemometrics_1_4_4 its opt='median'. Both repeat the medians of the scores in column-major order, so the fit depends on the row order."
+    center_x: Subtract the calibration centre of the spectra chosen by centring in the PRM profile. Residual IRLS uses means.
     scale_x: Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations.
     center_y: Subtract the response’s calibration median in the PRM profile. Residual IRLS uses means.
     scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations.

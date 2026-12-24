@@ -150,7 +150,7 @@ class WeightedPLSRegression(_InSampleOnlyRegressor):
 
 
 class RobustPLSRegression(_MethodResultRegressor):
-    """Partial robust M-regression with median centring and no scaling."""
+    """Partial robust M-regression with L1-median centring and no scaling."""
 
     _native_affine_model = True
 

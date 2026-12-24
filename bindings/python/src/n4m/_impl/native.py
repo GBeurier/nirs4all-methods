@@ -8797,7 +8797,7 @@ def robust_pls(
     center_y: bool | None = None,
     scale_y: bool | None = False,
 ) -> dict[str, np.ndarray | float]:
-    """Fit partial robust M-regression with median centring and no scaling by default.
+    """Fit partial robust M-regression with L1-median centring and no scaling by default.
 
     Each enabled scale flag divides the training columns by their R-compatible
     MAD. The result includes the fitted scales and coefficients in input units.

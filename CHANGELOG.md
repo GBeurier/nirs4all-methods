@@ -77,13 +77,20 @@ loses digits on small columns: its predictions change by at most 1e-9 of the ran
 target on ordinary spectra. The two others keep their bytes there.
 
 Breaking, every language: `models.regularized.robust_pls` does not depend on the
-order of the rows. With two or more components it subtracted the medians of the
-scores in the wrong order, as R chemometrics 1.4.4 `prm` does. It now subtracts
-from each score its own median, as published, so its predictions change by about
-1 % of the range of the target (median of 200 fits; 70 % at worst). For the
-result of R, use `preset="chemometrics_1_4_4"`. The direct functions
-(`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) have no preset.
-One component keeps its bytes.
+order of the rows, and it centres the spectra and the scores at their L1 median,
+the point with the least sum of distances to the rows. The paper (Serneels et
+al., 2005) and the default of R chemometrics 1.4.4 `prm` do the same. It took the
+median of each column before, and with two or more components it subtracted the
+medians of the scores in the wrong order, as `prm` does. Every result of the
+default weighting changes, also with one component. In 200 fits on two data sets of the R package, the
+largest change of a held-out prediction is 17 % of the range of the target
+(median of the fits; 60 % at worst), and the prediction error is 2 % higher at
+the median. The new option `centring="column_median"` gives the median of each
+column. For the results of R, use `preset="chemometrics_1_4_4"`
+(`prm(opt = "median")`, the results of release 1.10 with the options of R) or
+`preset="chemometrics_1_4_4_l1m"` (`prm(opt = "l1m")`). The direct functions
+(`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) take the L1 median
+and have no option for the centre. Saved models keep their predictions.
 
 Every language: robust and piecewise direct standardization
 (`robust_direct_standardization`, `piecewise_direct_standardization`) use the
@@ -98,10 +105,10 @@ problems keep their bytes.
 Every language: a wavelength that is constant except for its last bits is not scaled
 any more, by the rule of scikit-learn `StandardScaler` (spread at most rows x 2.2e-16 x
 mean). `standard_scale`, `ridge`, the standardized forms of MB-PLS, the AOM ridge
-blender, the AOM sweeps and the autoscale and Pareto steps of the native pipelines
-divided by rounding there, so a small change of that wavelength in new rows
-could change a prediction by 1e8 times the target. The AOM sweeps did it for some
-exactly constant wavelengths too. Other columns keep their bytes.
+blender, `ridge_pls`, `weighted_pls`, `robust_pls`, the AOM sweeps and the autoscale and
+Pareto steps of the native pipelines divided by rounding there, so a small change of
+that wavelength in new rows could change a prediction by 1e8 times the target. The AOM
+sweeps did it for some exactly constant wavelengths too. Other columns keep their bytes.
 
 Breaking, every language: `aom_pop.ridge_blender` gives the same model when a constant
 is added to the target. Its weights came from a search that started far from the

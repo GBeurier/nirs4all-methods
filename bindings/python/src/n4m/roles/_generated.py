@@ -4898,6 +4898,7 @@ class RobustPLS(NativeRegressor):
         "scale_y": "bool",
         "weighting": "enum",
         "tol": "double",
+        "centring": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4906,9 +4907,14 @@ class RobustPLS(NativeRegressor):
             "huber",
             "tukey",
         ),
+        "centring": (
+            "l1_median",
+            "column_median",
+        ),
         "preset": (
             "none",
             "chemometrics_1_4_4",
+            "chemometrics_1_4_4_l1m",
         ),
     }
 
@@ -4924,6 +4930,7 @@ class RobustPLS(NativeRegressor):
         scale_y=False,
         weighting="prm",
         tol=0,
+        centring="l1_median",
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -4935,6 +4942,7 @@ class RobustPLS(NativeRegressor):
         self.scale_y = scale_y
         self.weighting = weighting
         self.tol = tol
+        self.centring = centring
         self.preset = preset
 
 

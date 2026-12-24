@@ -476,6 +476,7 @@ std::unique_ptr<Adapter> make_affine_robust_pls(const MethodSpec&) {
         const auto weighting = p.get_int("weighting");
         cfg->robust_pls_legacy = weighting != 0;
         cfg->tukey_bisquare = weighting == 2;
+        cfg->prm_column_median = p.get_int("centring") == 1;
         cfg->prm_recycled_medians = p.get_int("score_centring") == 1;
         cfg->weight_tol = p.get_double("tol");
         return N4M_OK;

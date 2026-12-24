@@ -1995,10 +1995,12 @@ const std::int64_t kDefault_models_regularized_robust_pls_scale_y[] = {0};
 const std::int64_t kDefault_models_regularized_robust_pls_weighting[] = {0};
 const char* const kChoices_models_regularized_robust_pls_weighting[] = {"prm", "huber", "tukey"};
 const double kDefault_models_regularized_robust_pls_tol[] = {0.0};
+const std::int64_t kDefault_models_regularized_robust_pls_centring[] = {0};
+const char* const kChoices_models_regularized_robust_pls_centring[] = {"l1_median", "column_median"};
 const std::int64_t kDefault_models_regularized_robust_pls_preset[] = {0};
-const char* const kChoices_models_regularized_robust_pls_preset[] = {"none", "chemometrics_1_4_4"};
+const char* const kChoices_models_regularized_robust_pls_preset[] = {"none", "chemometrics_1_4_4", "chemometrics_1_4_4_l1m"};
 const std::int64_t kDefault_models_regularized_robust_pls_score_centring[] = {0};
-const char* const kChoices_models_regularized_robust_pls_score_centring[] = {"column_median", "recycled_medians"};
+const char* const kChoices_models_regularized_robust_pls_score_centring[] = {"own_median", "recycled_medians"};
 const ParamSpec kParams_models_regularized_robust_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_regularized_robust_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"huber_k", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_robust_pls_huber_k, 1, 0.0, kNaN, nullptr, 0, false, false},
@@ -2009,11 +2011,13 @@ const ParamSpec kParams_models_regularized_robust_pls[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_regularized_robust_pls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"weighting", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_weighting, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_weighting, 3, false, false, true},
     {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_robust_pls_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true, 7, UINT64_C(6)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_preset, 2, false, false, true},
+    {"centring", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_centring, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_centring, 2, false, false, true, 7, UINT64_C(1)},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_preset, 3, false, false, true},
     {"score_centring", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_robust_pls_score_centring, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_robust_pls_score_centring, 2, false, false, true},
 };
-const PresetValue kPresetValues_models_regularized_robust_pls_0[] = {{10, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}, {2, INT64_C(30), 0.0, false}};
-const PresetSpec kPresets_models_regularized_robust_pls[] = {{"chemometrics_1_4_4", "chemometrics 1.4.4 prm (score medians repeated in column-major order; the fit depends on the row order)", kPresetValues_models_regularized_robust_pls_0, 3}};
+const PresetValue kPresetValues_models_regularized_robust_pls_0[] = {{9, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}, {2, INT64_C(30), 0.0, false}};
+const PresetValue kPresetValues_models_regularized_robust_pls_1[] = {{11, INT64_C(1), 0.0, true}, {1, INT64_C(0), 4.0, false}, {2, INT64_C(30), 0.0, false}};
+const PresetSpec kPresets_models_regularized_robust_pls[] = {{"chemometrics_1_4_4", "chemometrics 1.4.4 prm(opt='median') (score medians repeated in column-major order; the fit depends on the row order)", kPresetValues_models_regularized_robust_pls_0, 4}, {"chemometrics_1_4_4_l1m", "chemometrics 1.4.4 prm(opt='l1m'), the default of the package (L1 median repeated in column-major order; the package stops with an error for one component)", kPresetValues_models_regularized_robust_pls_1, 3}};
 const std::int64_t kDefault_models_regularized_weighted_pls_n_components[] = {2};
 const std::int64_t kDefault_models_regularized_weighted_pls_center_x[] = {1};
 const std::int64_t kDefault_models_regularized_weighted_pls_scale_x[] = {1};
@@ -3891,7 +3895,7 @@ const MethodSpec kMethods[] = {
     {"models.regularized.continuum_regression", "n4m.estimators.regression.latent.continuum_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_continuum_regression, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_continuum_regression, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_continuum_regression, 1, 3},
     {"models.regularized.ridge", "n4m.estimators.regression.regularized.ridge", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge, nullptr},
     {"models.regularized.ridge_pls", "n4m.estimators.regression.regularized.ridge_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge_pls, nullptr},
-    {"models.regularized.robust_pls", "n4m.estimators.regression.robust.robust_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_robust_pls, 11, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_robust_pls, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_robust_pls, 1, 9},
+    {"models.regularized.robust_pls", "n4m.estimators.regression.robust.robust_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_robust_pls, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_robust_pls, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_robust_pls, 2, 10},
     {"models.regularized.weighted_pls", "n4m.estimators.regression.robust.weighted_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_weighted_pls, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_weighted_pls, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_weighted_pls, 1, 7},
     {"models.sparse.fused_sparse_pls", "n4m.estimators.regression.sparse.fused_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_fused_sparse_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_fused_sparse_pls, nullptr},
     {"models.sparse.group_sparse_pls", "n4m.estimators.regression.sparse.group_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_group_sparse_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_group_sparse_pls, nullptr},

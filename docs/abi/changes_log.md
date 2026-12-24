@@ -27,6 +27,10 @@ standard deviation for the fit. The default is 0, the published result.
 elided parameter `scale_y`, default false, to `models.multiblock.mb_pls` and
 `models.multiblock.mb_pls_standardized_simpls`. States saved before keep loading.
 
+The manifest adds the elided parameter `centring` and two presets to
+`models.regularized.robust_pls`. States saved before keep their predictions, and a
+new fit uses the default `l1_median`.
+
 N4MM buffers accept a sparse PLS model of the SIMPLS solver. Its layout is that
 of the other latent models, so the format version does not change. A library
 before ABI 2.32 refuses such a buffer as unsupported.

@@ -208,26 +208,39 @@ def robust_pls_cases():
     for seed in (8111, 8112, 8113):
         X, y, _ = spectra(seed, 50, 10, k=3, noise=0.25)
         y[::11] += 3
-        for ncomp in (1, 2):
+        for name, preset, ncomp in (
+            ("", "chemometrics_1_4_4", 1),
+            ("", "chemometrics_1_4_4", 2),
+            ("-l1m", "chemometrics_1_4_4_l1m", 2),
+            ("-l1m", "chemometrics_1_4_4_l1m", 3),
+            ("-l1m-own-medians", "none", 1),
+            ("-l1m-own-medians", "none", 2),
+            ("-l1m-own-medians", "none", 3),
+        ):
             params = {
                 "n_components": ncomp, "huber_k": 4.0, "max_irls_iter": 30,
-                "preset": "chemometrics_1_4_4",
+                "preset": preset,
             }
+            job = {"kind": "prm", "ncomp": ncomp, "fairct": 4}
+            if name:
+                job["recycled"] = preset != "none"
 
             def fit(X=X, y=y, p=params):
                 result = RobustPLS(**p).fit(X, y).fit_result_
                 return {"coefficients": result["coefficients"].ravel()}
 
             yield Case(
-                "models.regularized.robust_pls", "r-chemometrics-prm-coefficients", "primary",
+                "models.regularized.robust_pls",
+                f"r-chemometrics-prm{name or '-coefficients'}", "secondary" if name else "primary",
                 "chemometrics::prm", f"50x10-seed{seed}-k{ncomp}",
-                lambda X=X, y=y, k=ncomp: run_r(
-                    "sparse_local_refs.R", {"X": X, "Xt": X, "y": y},
-                    {"kind": "prm", "ncomp": k, "fairct": 4},
+                lambda X=X, y=y, job=job: run_r(
+                    "sparse_local_refs.R", {"X": X, "Xt": X, "y": y}, job
                 ),
                 fit, {"coefficients": "coefficients"}, params,
-                "a=n_components; fairct=huber_k; opt='median', usesvd=FALSE. "
-                "Compare coefficients on raw X and one response with scale_x=scale_y=FALSE.",
+                f"a=n_components; fairct=huber_k; opt='{'l1m' if name else 'median'}', "
+                "usesvd=FALSE. "
+                "Compare coefficients on raw X and one response with scale_x=scale_y=FALSE."
+                + (" prm_l1m.R states the changes to the stock function." if name else ""),
             )
 
 

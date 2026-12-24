@@ -89,11 +89,11 @@ N4M_API n4m_status_t n4m_estimators_weighted_pls_fit(
     int64_t sample_weights_size,
     n4m_method_result_t** out_result);
 
-/* Partial robust M-regression with median centring and optional MAD scaling
+/* Partial robust M-regression with L1-median centring and optional MAD scaling
  * as selected by cfg. Disable both scale flags for the chemometrics::prm
  * preprocessing defaults. That package also recycles the score medians over the
- * rows; only the preset chemometrics_1_4_4 of the estimator role does so.
- * huber_k is PRM's Fair tuning constant, and
+ * rows; only the chemometrics presets of the estimator role do so, and only the
+ * role can centre at column medians (centring). huber_k is PRM's Fair tuning constant, and
  * max_irls_iter <= 0 uses 30 iterations. The result contains "coefficients"
  * in input units, "predictions", "x_mean", "y_mean", "x_scale", "y_scale",
  * and scalars "rmse" and "huber_k". The legacy Huber path omits the scales.

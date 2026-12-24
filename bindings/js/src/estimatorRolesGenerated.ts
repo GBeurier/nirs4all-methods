@@ -5319,8 +5319,10 @@ export interface RobustPLSParams {
     weighting?: "prm" | "huber" | "tukey";
     /** Default 0. */
     tol?: number;
+    /** Default "l1_median". */
+    centring?: "l1_median" | "column_median";
     /** Default "none". */
-    preset?: "none" | "chemometrics_1_4_4";
+    preset?: "none" | "chemometrics_1_4_4" | "chemometrics_1_4_4_l1m";
 }
 
 /** Native `models.regularized.robust_pls` (regressor). */
@@ -5336,6 +5338,7 @@ export class RobustPLS extends NativeEstimator implements Regressor {
         scale_y: "bool",
         weighting: "enum",
         tol: "double",
+        centring: "enum",
         preset: "enum",
     } as const;
 

@@ -160,7 +160,7 @@ void center_scale_columns(std::vector<double>& values, std::size_t rows,
             ss += (weights != nullptr ? weights[r] : 1.0) * v * v;
         }
         const double sd = std::sqrt(ss / total * correction);
-        spread[c] = detail::guarded_scale(sd);
+        spread[c] = detail::guarded_scale(sd, mean[c], rows);
         for (std::size_t r = 0; r < rows; ++r) values[r * cols + c] /= spread[c];
     }
     if (!center) std::fill(mean.begin(), mean.end(), 0.0);
@@ -1808,11 +1808,72 @@ void prm_pls1(std::vector<double>& x,
     }
 }
 
+// L1 (spatial) median: moves `centre` to the point with the least sum of
+// distances to the n rows of `data`. Weiszfeld steps, with the correction of
+// Vardi and Zhang (2000) for rows equal to the centre. The secant length makes
+// them longer, because spectra close to a line need thousands of plain steps;
+// when the sum of distances grows, the plain step is taken instead. The
+// tolerance is relative to the median distance, so the unit has no effect.
+void l1_median(const std::vector<double>& data, std::size_t n, std::size_t p,
+               std::vector<double>& centre) {
+    std::vector<double> distance(n), pull(p, 0.0), last_pull(p), move(p, 0.0), plain;
+    double least = std::numeric_limits<double>::infinity();
+    for (int iteration = 0; iteration < 1000; ++iteration) {
+        double total = 0.0;
+        for (std::size_t r = 0; r < n; ++r) {
+            double s = 0.0;
+            for (std::size_t f = 0; f < p; ++f) {
+                const double d = data[r * p + f] - centre[f];
+                s += d * d;
+            }
+            total += distance[r] = std::sqrt(s);
+        }
+        if (total > least && !plain.empty()) {
+            centre.swap(plain);
+            plain.clear();
+            std::fill(move.begin(), move.end(), 0.0);
+            continue;
+        }
+        least = total;
+        // Zero when half of the rows equal the centre, which is then the median.
+        const double tolerance = 1e-12 * r_median(distance);
+        if (!(tolerance > 0.0)) return;
+        pull.swap(last_pull);
+        std::fill(pull.begin(), pull.end(), 0.0);
+        double weight = 0.0, equal_rows = 0.0;
+        for (std::size_t r = 0; r < n; ++r) {
+            if (distance[r] <= tolerance) {
+                ++equal_rows;
+                continue;
+            }
+            weight += 1.0 / distance[r];
+            for (std::size_t f = 0; f < p; ++f)
+                pull[f] += (data[r * p + f] - centre[f]) / distance[r];
+        }
+        const double force = std::sqrt(squared_norm(pull));
+        if (force <= equal_rows) return;
+        const double weiszfeld = (1.0 - equal_rows / force) / weight;
+        double curvature = 0.0;
+        for (std::size_t f = 0; f < p; ++f) curvature += move[f] * (last_pull[f] - pull[f]);
+        const double step =
+            curvature > 0.0 ? std::max(weiszfeld, squared_norm(move) / curvature) : weiszfeld;
+        plain = centre;
+        for (std::size_t f = 0; f < p; ++f) {
+            plain[f] += weiszfeld * pull[f];
+            move[f] = step * pull[f];
+            centre[f] += move[f];
+        }
+        if (step * force <= tolerance) return;
+    }
+}
+
 // Partial Robust M-regression (Serneels et al. 2005, Chemom. Intell. Lab.
-// Syst. 79:55-64) matching R `chemometrics::prm(..., opt='median',
-// usesvd=FALSE)`. In `dt <- T - mt` R repeats the medians mt in column-major
-// order instead of one per column, so its fit depends on the row order;
-// cfg.prm_recycled_medians copies it. Univariate y only.
+// Syst. 79:55-64). The spectra and the scores are centred by their L1 median,
+// as in the paper and in R `chemometrics::prm(..., opt='l1m', usesvd=FALSE)`,
+// or by the median of each column (cfg.prm_column_median, opt='median'). In
+// `dt <- T - mt` R repeats the medians mt in column-major order instead of one
+// per column, so its fit depends on the row order; cfg.prm_recycled_medians
+// copies it. Univariate y only.
 n4m_status_t fit_partial_robust_m(Context& ctx,
                                    const Config& cfg,
                                    const n4m_matrix_view_t& X,
@@ -1850,9 +1911,9 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     }
     // R's mad() always measures absolute deviations from the column median.
     // The centring flags only control the offsets applied to the data.
-    auto mad = [](std::vector<double> values, double median) {
+    auto mad = [n](std::vector<double> values, double median) {
         for (double& value : values) value = std::fabs(value - median);
-        return detail::guarded_scale(1.4826 * r_median(std::move(values)));
+        return detail::guarded_scale(1.4826 * r_median(std::move(values)), median, n);
     };
     std::vector<double> mx(p, 0.0);
     std::vector<double> sx(p, 1.0);
@@ -1875,6 +1936,12 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     for (std::size_t r = 0; r < n; ++r) {
         for (std::size_t f = 0; f < p; ++f) Xmc[r * p + f] = (X_buf[r * p + f] - mx[f]) / sx[f];
         ymc[r] = y_vec[r] / sy;
+    }
+    if (cfg.center_x != 0 && !cfg.prm_column_median) {
+        std::vector<double> shift(p, 0.0);
+        l1_median(Xmc, n, p, shift);
+        subtract_means(Xmc, n, p, shift);
+        for (std::size_t f = 0; f < p; ++f) mx[f] += sx[f] * shift[f];
     }
     // Initial weights from leverage-on-Xmc and |ymc|.
     std::vector<double> wx(n, 0.0);
@@ -1960,11 +2027,12 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
             const double t = 1.0 + std::fabs(rn / fairct);
             wy[r] = 1.0 / (t * t);
         }
-        // mt := per-column median of T
+        // mt := median of the scores
         for (std::size_t k = 0; k < a; ++k) {
             for (std::size_t r = 0; r < n; ++r) column[r] = T_scores[r * a + k];
             mt[k] = r_median(column);
         }
+        if (!cfg.prm_column_median) l1_median(T_scores, n, a, mt);
         // dt := T - mt; the recycling of R is dt[i, j] = T[i, j] - mt[(i + j*n) mod a].
         // Then wt = sqrt(sum(dt^2, axis=1)).
         for (std::size_t r = 0; r < n; ++r) {
@@ -2103,8 +2171,7 @@ n4m_status_t fit_robust_pls(Context& ctx,
                              double huber_k,
                              std::int32_t max_irls_iter,
                              WeightedPlsResult& out) {
-    // Default: Partial Robust M-regression (Serneels et al. 2005) matching
-    // R `chemometrics::prm(..., opt='median', usesvd=FALSE)`.
+    // Default: Partial Robust M-regression (Serneels et al. 2005).
     // The `huber_k` parameter is reinterpreted as PRM's Fair-weight tuning
     // constant (chemometrics default fairct=4); pass any positive scale.
     // Set `cfg.robust_pls_legacy = 1` to opt back into the pre-0.97.4

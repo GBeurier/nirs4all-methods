@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 from n4m import roles
+from scipy.optimize import root
 
 MODELS = {
     "robust": lambda k: roles.RobustPLS(n_components=k),
@@ -34,8 +35,8 @@ def test_components_beyond_the_rank_change_nothing(name, rank, mean):
     x, y, rng = low_rank(rank, 60, mean)
     y = y + 0.05 * rng.normal(size=y.size)
     model = fit(name, 6, x, y)
-    if name == "robust":  # no closed form; centring at the medians adds one to the rank
-        expected = fit(name, rank + 1, x, y).predict(x)
+    if name == "robust":  # no closed form
+        expected = fit(name, rank, x, y).predict(x)
     else:
         u = np.linalg.svd(x - x.mean(0), full_matrices=False)[0][:, :rank]
         expected = y.mean() + u @ (u.T @ (y - y.mean()))
@@ -56,6 +57,20 @@ def test_constant_wavelengths_change_nothing(name):
     wide = np.hstack((x, np.full((40, 5), 0.1)))
     expected = fit(name, 4, x, y).predict(x)
     np.testing.assert_allclose(fit(name, 4, wide, y).predict(wide), expected, atol=1e-10)
+
+
+@pytest.mark.parametrize("name", ["RidgePLS", "WeightedPLS", "RobustPLS"])
+def test_a_nearly_constant_wavelength_has_no_weight(name):
+    """Scaling divided it by its rounding, so new rows moved the prediction by up to 1e8."""
+    rng = np.random.default_rng(8)
+    x = rng.normal(size=(48, 10))
+    x[:, 5] = 123.456
+    x[::2, 5] = np.nextafter(123.456, np.inf)
+    y = 3 * x[:, 0] - 2 * x[:, 3] + 0.05 * rng.normal(size=48)
+    model = getattr(roles, name)(n_components=8, scale_x=True).fit(x, y)
+    moved = x.copy()
+    moved[:, 5] += 0.05
+    np.testing.assert_allclose(model.predict(moved), model.predict(x), atol=1e-6)
 
 
 def test_canonical_group_pls_stops_when_the_targets_are_used_up():
@@ -80,13 +95,37 @@ def test_cppls_does_not_depend_on_the_unit(unit):
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
-def partial_robust_m(x, y, components, tuning, iterations, recycled):
+def column_median(x):
+    return np.median(x, axis=0)
+
+
+def l1_median(x):
+    """The point where the unit vectors to the rows add up to zero, by SciPy."""
+    if x.shape[1] == 1:
+        return np.median(x, axis=0)
+
+    def equations(m):
+        d = m - x
+        r = np.linalg.norm(d, axis=1)
+        u = d / r[:, None]
+        return u.sum(axis=0), np.eye(m.size) * (1 / r).sum() - (u / r[:, None]).T @ u
+
+    m = np.median(x, axis=0)
+    for _ in range(30):  # Weiszfeld steps give the start
+        w = 1 / np.linalg.norm(x - m, axis=1)
+        m = w @ x / w.sum()
+    m = root(equations, m, jac=True, tol=1e-14).x
+    assert np.linalg.norm(equations(m)[0]) < 1e-9
+    return m
+
+
+def partial_robust_m(x, y, components, tuning, iterations, centre, recycled):
     """Partial robust M-regression, Serneels et al. (2005); `recycled` as R chemometrics."""
 
     def fair(z):
         return 1 / (1 + np.abs(z / (tuning * np.median(np.abs(z))))) ** 2
 
-    x0, y0 = x - np.median(x, axis=0), y - np.median(y)
+    x0, y0 = x - centre(x), y - np.median(y)
     weight, before = fair(np.linalg.norm(x0, axis=1)) * fair(y0), 1e5
     for _ in range(iterations - 1):
         root = np.sqrt(weight)
@@ -104,10 +143,11 @@ def partial_robust_m(x, y, components, tuning, iterations, recycled):
         coefficients = basis @ np.linalg.lstsq(e @ basis, f, rcond=None)[0]
         scores = t / root[:, None]
         residual = y0 - scores @ loadings
-        median = np.median(scores, axis=0)
-        centre = np.resize(median, scores.T.shape).T if recycled else median
+        middle = centre(scores)
+        if recycled:
+            middle = np.resize(middle, scores.T.shape).T
         weight = fair(residual - np.median(residual))
-        weight = weight * fair(np.linalg.norm(scores - centre, axis=1))
+        weight = weight * fair(np.linalg.norm(scores - middle, axis=1))
         size = np.linalg.norm(loadings)
         if abs(size - before) / size <= 0.01:
             break
@@ -115,22 +155,78 @@ def partial_robust_m(x, y, components, tuning, iterations, recycled):
     return coefficients, np.median(y - x @ coefficients)
 
 
-@pytest.mark.parametrize("preset", ["none", "chemometrics_1_4_4"])
+@pytest.mark.parametrize(
+    ("choice", "centre", "recycled"),
+    [
+        ({}, l1_median, False),
+        ({"centring": "column_median"}, column_median, False),
+        ({"preset": "chemometrics_1_4_4"}, column_median, True),
+        ({"preset": "chemometrics_1_4_4_l1m"}, l1_median, True),
+    ],
+)
 @pytest.mark.parametrize("components", [1, 2, 3])
-def test_robust_pls_is_the_published_method(preset, components):
+def test_robust_pls_is_the_published_method(choice, centre, recycled, components):
     rng = np.random.default_rng(4)
     x = rng.normal(size=(41, 8)) @ np.diag(np.linspace(2, 0.5, 8))
     y = x[:, 0] - x[:, 3] + 0.2 * rng.normal(size=41)
     y[::9] += 4
     options = {"huber_k": 4.0, "max_irls_iter": 30}
-    got = roles.RobustPLS(n_components=components, preset=preset, **options).fit(x, y)
-    b, offset = partial_robust_m(x, y, components, 4.0, 30, recycled=preset != "none")
+    got = roles.RobustPLS(n_components=components, **choice, **options).fit(x, y)
+    b, offset = partial_robust_m(x, y, components, 4.0, 30, centre, recycled)
     np.testing.assert_allclose(np.ravel(got.predict(x)), x @ b + offset, atol=1e-10)
 
 
-def test_robust_pls_does_not_depend_on_the_order_of_the_rows():
+def test_robust_pls_does_not_depend_on_rows_units_or_offsets():
     rng = np.random.default_rng(5)
     x = rng.normal(size=(30, 8))
     y, order = x[:, 0] + 0.3 * rng.normal(size=30), rng.permutation(30)
-    fits = [roles.RobustPLS(n_components=3).fit(x[i], y[i]) for i in (slice(None), order)]
-    np.testing.assert_allclose(fits[0].predict(x), fits[1].predict(x), atol=1e-12)
+
+    def predict(x, y, new):
+        return np.ravel(roles.RobustPLS(n_components=3).fit(x, y).predict(new))
+
+    expected = predict(x, y, x)
+    np.testing.assert_allclose(predict(x[order], y[order], x), expected, atol=1e-10)
+    for unit in (1e-6, 1e5):
+        np.testing.assert_allclose(predict(unit * x, y, unit * x), expected, atol=1e-10)
+        np.testing.assert_allclose(predict(x, unit * y, x) / unit, expected, atol=1e-10)
+    np.testing.assert_allclose(predict(x, y + 100, x) - 100, expected, atol=1e-10)
+    np.testing.assert_allclose(predict(x + 100, y, x + 100), expected, atol=1e-10)
+
+
+@pytest.mark.parametrize("noise", [1.0, 1e-3])
+def test_robust_pls_centres_the_spectra_at_the_l1_median(noise):
+    """Rows close to a line make the minimum flat: plain Weiszfeld steps stop far from it."""
+    rng = np.random.default_rng(6)
+    x = np.outer(rng.normal(size=20), rng.normal(size=9)) + noise * rng.normal(size=(20, 9))
+    model = roles.RobustPLS(n_components=1, center_y=False).fit(x, x[:, 0])
+    np.testing.assert_allclose(model.fit_result_["x_mean"].ravel(), l1_median(x), atol=1e-9)
+    # A row that holds the L1 median itself does not stop the iteration.
+    x[0] = 2 * x[1:].mean(axis=0) - x[0]
+    x = np.vstack((x, l1_median(x)))
+    model = roles.RobustPLS(n_components=1, center_y=False).fit(x, x[:, 0])
+    np.testing.assert_allclose(model.fit_result_["x_mean"].ravel(), x[-1], atol=1e-9)
+
+
+def test_robust_pls_resists_an_outlying_row():
+    rng = np.random.default_rng(7)
+    x = rng.normal(size=(40, 6))
+    y = x @ np.arange(1.0, 7.0) + 0.1 * rng.normal(size=40)
+    x_bad, y_bad = x.copy(), y.copy()
+    x_bad[0], y_bad[0] = 1e4, -1e6
+
+    def moved(role):
+        fits = [role(n_components=6).fit(*data).predict(x) for data in ((x, y), (x_bad, y_bad))]
+        return np.abs(np.subtract(*fits)).max() / np.ptp(y)
+
+    assert moved(roles.RobustPLS) < 0.1
+    assert moved(roles.PLSRegression) > 2
+
+
+def test_robust_pls_beyond_the_rank_is_close_to_minimum_norm_least_squares():
+    x, y, rng = low_rank(3, 60, 0.5)
+    new = 0.5 + rng.normal(size=(5, 3)) @ np.linalg.svd(x - x.mean(0))[2][:3]
+    coefficients = np.linalg.pinv(x - x.mean(0), rcond=1e-10) @ (y - y.mean())
+    expected = y.mean() + (new - x.mean(0)) @ coefficients
+    got = np.ravel(roles.RobustPLS(n_components=8).fit(x, y).predict(new))
+    # The fit passes through the medians, not the means: 0.009 off for predictions from -1 to 4.
+    np.testing.assert_allclose(got, expected, rtol=0, atol=0.02)

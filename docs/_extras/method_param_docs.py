@@ -154,6 +154,11 @@ METHOD_PARAM_OVERRIDES: dict[tuple[str, str], str] = {
     ("kernel_pls_rbf", "gamma"): "RBF kernel bandwidth γ (with K(x, x') = exp(-γ‖x − x'‖²)).",
     # ECR: elastic-net mixing (interpreted as the L2/L1 trade-off in the C kernel).
     ("ecr", "alpha"): "Elastic-net mixing weight (0 = pure L2, 1 = pure L1) applied to the PLS coefficient path.",
+    # Robust PLS: medians and MAD, not means and standard deviations.
+    ("robust_pls", "center_x"): "Subtract the centre chosen by `centring` from X (Huber and Tukey: the mean).",
+    ("robust_pls", "scale_x"): "Divide the columns of X by their MAD times 1.4826 (Huber and Tukey: standard deviation).",
+    ("robust_pls", "center_y"): "Subtract the median of y (Huber and Tukey: the mean).",
+    ("robust_pls", "scale_y"): "Divide y by its MAD times 1.4826 (Huber and Tukey: standard deviation).",
     # Randomization test: significance level for the permutation p-value cut.
     ("randomization_select", "alpha"): "Significance level for the permutation-based variable retention test.",
 }

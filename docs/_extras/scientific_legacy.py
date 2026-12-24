@@ -131,7 +131,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "robust_pls": (
         "Calibration containing moderate response or leverage contamination where robust residual weighting is justified.",
         "The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode. "
-        "`chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts from each score its own median, as published; `preset=chemometrics_1_4_4` agrees with the package.",
+        "`chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts one L1 median from the scores, as published. `preset=chemometrics_1_4_4_l1m` agrees with the default of the package, `opt=\"l1m\"`, and `preset=chemometrics_1_4_4` with `opt=\"median\"`. The package stops its L1 median at 1e-8, so predictions agree within 1e-7 of the range of the target; with that minimum finished they agree within 1e-13. With `opt=\"l1m\"` the package stops with an error for one component.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "ridge_pls": (
@@ -1627,12 +1627,17 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'then fits PLS to that augmented problem. Consequently the penalty can '
                             'alter the latent directions as well as shrink the final regression '
                             'coefficients.'},
- 'robust_pls': {'implementation': 'PRM centres each training column at its median by default, '
-                                  'matching the preprocessing of `chemometrics::prm(opt="median")`. '
+ 'robust_pls': {'implementation': 'PRM centres the training spectra at their L1 median by default, the '
+                                  'point with the least sum of distances to the rows, as the paper and '
+                                  '`chemometrics::prm(opt="l1m")` do. Weiszfeld steps lengthened by the '
+                                  'secant rule find it, to 1e-12 of the median distance. '
+                                  '`centring="column_median"` takes the median of each column, as '
+                                  '`opt="median"`. The scores are centred in the same way. The response '
+                                  'is centred at its median. '
                                   'Both scale flags default to false. An enabled scale flag divides the '
                                   'corresponding columns by their MAD, with R\'s factor 1.4826 and '
-                                  'unit scaling for zero MAD. Centre flags control the median '
-                                  'subtraction. The weighted latent fits reuse that preprocessing '
+                                  'unit scaling for zero MAD, before the L1 median. `center_x` and '
+                                  '`center_y` turn the centring of the data off. The weighted latent fits reuse that preprocessing '
                                   'without re-centring. The public `huber_k` is the Fair tuning constant '
                                   'in PRM mode. The legacy branch performs Huber IRLS.',
                 'paper': 'Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). '
