@@ -10,7 +10,13 @@ from anchored_campaign import reference_place
 from build_methods import parse_methods_catalog
 from import_campaign import CAMPAIGN, FILES, problems
 from method_page_layout import layout_method
-from sdk_campaign import SDK_NAMES, campaign_totals, load_companions, sdk_clocks
+from sdk_campaign import (
+    SDK_NAMES,
+    campaign_totals,
+    hosted_row,
+    load_companions,
+    sdk_clocks,
+)
 
 DOCS = Path(__file__).resolve().parents[1]
 
@@ -87,6 +93,29 @@ def test_the_page_says_where_the_references_ran():
     assert "inside a nirs4all pipeline, as n4m did" in reference_place(rows(pipeline))
     mixed = reference_place(rows(direct, direct, pipeline))
     assert "directly in 2 runs and inside a nirs4all pipeline in 1" in mixed
+
+
+def test_hosted_reference_rows_keep_the_two_questions_apart():
+    def row(judgement, **errors):
+        pair = {"sdk": "r", "reference_id": "stock", "errors": errors, "judgement": judgement}
+        return hosted_row(pair)
+
+    same = {"max_abs": 0.0, "within": True}
+    arms = {"n4m direct = pipeline": same, "reference direct = pipeline": same}
+    transform = row({**arms, "n4m = reference, pipeline": {"max_abs": 3.6e-11, "within": False},
+                     "n4m = reference, spectra": {"max_abs": 2.9e-12, "within": True}})
+    assert transform["sdk"] == "R"
+    assert transform["reference"] == transform["n4m"] == "Identical"
+    assert transform["agreement"] == "Δ 2.9e-12, within budget"
+    assert "ridge after them differ by 3.6e-11" in transform["detail"]
+    model = row({"n4m direct = pipeline": {"max_abs": 0.5, "within": False},
+                 "n4m = reference, pipeline": {"max_abs": 0.5, "within": False}})
+    assert model["n4m"] == "Differs by 0.5"
+    assert model["reference"] == "Not measured"
+    assert model["agreement"] == "Δ 0.5, outside budget"
+    unscored = row({**arms, "n4m = reference": {"unscored": "no draws"}})
+    assert (unscored["agreement"], unscored["detail"]) == ("Not measured", "no draws")
+    assert row({}, pipeline="refused")["detail"] == "refused"
 
 
 def test_protocol_numbers_come_from_the_campaign():

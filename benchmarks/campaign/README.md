@@ -106,6 +106,9 @@ Three folds and held-out rows answer two separate questions:
   spectra, with the conditioning budget when the model declares one. No
   recorded draw enters a pipeline: references that need them are unscored.
 
+`publish.py` reads `nodes-python.json` and `nodes-r.json` next to the catalogue. The
+run details of each method show the judgements, not the outputs.
+
 `--rscript "$CAMPAIGN_CONDA/bin/Rscript"` runs the R pairs instead, with the
 installed R packages on `R_LIBS`. The reference is an expression in
 `nirs4all_controller(fit, predict)`, where the `n4m` parameters are variables.

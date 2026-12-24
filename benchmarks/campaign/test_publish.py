@@ -120,3 +120,17 @@ def test_archived_sdk_operator_is_removed_without_losing_binding_evidence():
     remove_archived_self_references(case)
     assert case["comparisons"] == edges[:2]
     assert [r["id"] for r in case["runs"]["cli"]] == ["stock", "cpp", "py"]
+
+
+def test_publish_keeps_the_hosted_references_without_their_outputs(tmp_path):
+    import json
+
+    from publish import hosted_references
+
+    assert hosted_references(tmp_path) == []
+    judgement = {"reference direct = pipeline": {"max_abs": 0.0, "within": True}}
+    pair = dict(method="example", reference_id="stock", errors={}, judgement=judgement)
+    (tmp_path / "nodes-r.json").write_text(
+        json.dumps({"versions": {}, "pairs": [dict(pair, runs=[{"output": [1.0]}])]})
+    )
+    assert hosted_references(tmp_path) == [dict(pair, sdk="r")]

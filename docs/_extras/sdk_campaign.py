@@ -23,6 +23,37 @@ def self_reference(*names):
     )
 
 
+def hosted_row(pair: dict) -> dict:
+    """One table row: a reference run by a pipeline of its SDK and by a direct call."""
+    judged, errors = pair["judgement"], pair["errors"]
+
+    def same(arm: str) -> str:
+        result = judged.get(f"{arm} direct = pipeline")
+        if result is None:
+            return "Not measured"
+        return f"Differs by {result['max_abs']:.2g}" if result["max_abs"] else "Identical"
+
+    # A transform is judged on its spectra. The ridge that follows amplifies the difference.
+    predictions = judged.get("n4m = reference, pipeline")
+    result = judged.get("n4m = reference, spectra") or predictions
+    detail = "; ".join(errors.values())
+    if result is None:
+        agreement = "Not measured"
+        detail = detail or judged.get("n4m = reference", {}).get("unscored", "")
+    else:
+        agreement = f"Δ {result['max_abs']:.2g}, {'within' if result['within'] else 'outside'} budget"
+        if result is not predictions and predictions:
+            detail = detail or f"Spectra. The predictions of the ridge after them differ by {predictions['max_abs']:.2g}."
+    return {
+        "sdk": SDK_NAMES[pair["sdk"]],
+        "reference_id": pair["reference_id"],
+        "reference": same("reference"),
+        "n4m": same("n4m"),
+        "agreement": agreement,
+        "detail": detail,
+    }
+
+
 def load_companions(campaign: Path) -> tuple[dict, dict]:
     """Bind the host observations and problem projection to the selected measurements."""
     digest = hashlib.sha256(campaign.read_bytes()).hexdigest()
@@ -38,9 +69,12 @@ def load_companions(campaign: Path) -> tuple[dict, dict]:
     register = Path(__file__).resolve().parents[2] / "parity/discrepancy_register.json"
     if problems["register_sha256"] != hashlib.sha256(register.read_bytes()).hexdigest():
         raise ValueError("The campaign and discrepancy register differ")
-    methods = defaultdict(lambda: {"hosts": [], "comparators": []})
+    methods = defaultdict(lambda: {"hosts": [], "comparators": [], "hosted": []})
     for ref in problems["references"]:
         methods[ref["method"]]["comparators"].append(ref)
+    # Campaigns before 1.11 have no such lane.
+    for pair in problems.get("hosted", ()):
+        methods[pair["method"]]["hosted"].append(hosted_row(pair))
     for sdk, name in SDK_NAMES.items():
         host = read(sdk)
         if host["sdk"] != sdk:

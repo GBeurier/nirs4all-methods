@@ -119,7 +119,7 @@
         const rows = data.rows.map((row, index) => describe(row, index, labels));
         const anchorLabel = data.hosts ? "n4m in each mode" : "Standard C++ build";
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
-        if (data.hosts) renderHosts(data.hosts, data.comparators);
+        if (data.hosts) renderHosts(data.hosts, data.comparators, data.hosted || []);
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
         renderAgreement(card, data.reference_agreement || {});
@@ -722,7 +722,7 @@
         matrix.href = `${root.dataset.matrix}#${encodeURIComponent(card.id)}`;
         matrix.hidden = false;
     }
-    function renderHosts(hosts, comparators) {
+    function renderHosts(hosts, comparators, hosted) {
         const panel = root.querySelector("#sdk-coverage");
         const cells = hosts.map(host => {
             const check = host.cross_runtime;
@@ -740,7 +740,11 @@
             + '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Language</th><th>Operation</th><th>Agreement</th><th>vs Rust</th></tr></thead>'
             + `<tbody>${cells.join("")}</tbody></table></div>`
             + (references.length ? '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Reference</th><th>Role</th><th>Language</th><th>Native library comparisons</th><th>In-language comparisons</th></tr></thead>'
-                + `<tbody>${references.join("")}</tbody></table></div>` : '<p>Original (no external reference). See the method page for scientific controls.</p>');
+                + `<tbody>${references.join("")}</tbody></table></div>` : '<p>Original (no external reference). See the method page for scientific controls.</p>')
+            + (hosted.length ? '<h3>References inside a nirs4all pipeline</h3><p>n4m and the reference each run in a pipeline of the SDK and by a direct call, on the same data. The first two results compare the pipeline with the direct call.</p>'
+                + '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Reference</th><th>SDK</th><th>Reference: pipeline and direct call</th><th>n4m: pipeline and direct call</th><th>n4m and reference in the pipeline</th></tr></thead>'
+                + `<tbody>${hosted.map(row => `<tr><th scope="row">${escape(row.reference_id)}</th><td>${escape(row.sdk)}</td><td>${escape(row.reference)}</td>`
+                    + `<td>${escape(row.n4m)}</td><td>${escape(row.agreement)}<small>${escape(row.detail)}</small></td></tr>`).join("")}</tbody></table></div>` : "");
         panel.hidden = false;
     }
 

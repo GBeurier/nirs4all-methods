@@ -271,6 +271,22 @@ def remove_clocks(data):
             remove_clocks(item)
 
 
+def hosted_references(root):
+    """Judgements of the host-controllers lane, without its outputs."""
+    return [
+        dict(
+            sdk=sdk,
+            method=pair["method"],
+            reference_id=pair["reference_id"],
+            errors=pair["errors"],
+            judgement=pair["judgement"],
+        )
+        for sdk in ("python", "r")
+        if (path := root / f"nodes-{sdk}.json").exists()
+        for pair in read(path)["pairs"]
+    ]
+
+
 def publish(cli, root, out, *, refresh=None):
     out.mkdir(parents=True, exist_ok=True)
     file = cli / "anchored-campaign.json.gz"
@@ -345,6 +361,7 @@ def publish(cli, root, out, *, refresh=None):
 
     summary["host_identity_missing"] = coverage["host_identity_missing"]
     summary["additional_reference_gaps"] = coverage["additional_reference_gaps"]
+    summary["hosted"] = hosted_references(root)
     complete = (
         file.name == "anchored-campaign.json.gz"
         and not coverage["host_identity_missing"]
