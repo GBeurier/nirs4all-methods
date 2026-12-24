@@ -85,6 +85,20 @@ def operator_matrix(operator, p):
     return out
 
 
+def balanced_head(c):
+    """Class-weighted logistic regression on standardised scores."""
+    return make_pipeline(
+        StandardScaler(),
+        LogisticRegression(
+            C=c,
+            class_weight="balanced",
+            solver="newton-cholesky",
+            tol=1e-12,
+            max_iter=500,
+        ),
+    )
+
+
 def fit_predict(
     x, y, held_out, folds, operators=COMPACT, max_components=15, n_components=0, c=1.0
 ):
@@ -116,16 +130,7 @@ def fit_predict(
     k = n_components or int(k) + 1
     directions = matrices[op] @ full[op, :, :k]
     centred = x.mean(axis=0)
-    head = make_pipeline(
-        StandardScaler(),
-        LogisticRegression(
-            C=c,
-            class_weight="balanced",
-            solver="newton-cholesky",
-            tol=1e-12,
-            max_iter=500,
-        ),
-    ).fit((x - centred) @ directions, y)
+    head = balanced_head(c).fit((x - centred) @ directions, y)
     scores = (held_out - centred) @ directions
     probabilities = head.predict_proba(scores)
     ordered = np.sort(allowed.ravel())
