@@ -73,7 +73,8 @@ rounding. An rbf fit with nearly as many components as rows can keep one more.
 Every language: `models.multiblock.on_pls`, `models.multiblock.rosa` and
 `models.multiblock.so_pls` give the same model in every unit. Their limits had fixed
 sizes. `on_pls` with unique components changed by 40 to 100 % on spectra near 1e-3; it
-kept no unique component there and stopped its iterations too early. `rosa` and `so_pls`
+kept no unique component there and stopped its iterations too early. With few rows the
+unique loadings move on spectra near 1 too: by up to 13 % with 12 rows. `rosa` and `so_pls`
 lost components on spectra or targets near 1e-5. On spectra with values near 1e4 and without
 noise, `so_pls` took components from rounding errors. `so_pls` now drops a score below
 5e-8 of its block, and `rosa` one that orthogonalization reduces to less than 1e-7. Spectra of
@@ -285,6 +286,8 @@ or three components, which is too few for most spectra.
     ("norris_williams", [5, 5, 1]), ("finite_difference", [1])]`.
   - R: `aom_pls(X, Y, max_components = 3, cv = 3)`. Octave and MATLAB:
     `n4m.aom_pls(X, Y, 3, 9, 3)`. Their bank was already the one of the paper.
+    `n4m.fit('aom_pls', X, y)` and `n4m.fit('pop_pls', X, y)` have the 5 folds too, but keep 2
+    components, the default of `n4m.fit`: give `NumComponents`, for example 15.
   - JavaScript: `fitAom(X, Y, k, 5, 0, [0, 7, 8, 9, 15])`, and the same for
     `fitPop`. The third argument may now be left out.
 - `aom_pop.aom_chain_ridge_pls`, `aom_pop.aom_pls_superblock` and
@@ -392,6 +395,8 @@ Octave and MATLAB:
   the rows that you give.
 - `recursive_pls` gives NaN for the first `WindowSize` rows, and `score`, `loss`
   and `Rmse` leave them out. Other rows get the model of the last window.
+- A `RecursivePlsRegression` object that MATLAB saved in a `.mat` file with 1.10 must be fitted
+  again: it does not hold the training rows that `predict` now needs.
 - `n4m.fit` passes `NEstimators`, `FeaturesPerSubspace` and `Seed` to
   `random_subspace_pls`, `Lambda` to `sparse_pls_da`, `Alpha` to
   `pls_monitoring`, `BlockSizes` to `rosa`, `so_pls` and `on_pls`, and `XTarget`
