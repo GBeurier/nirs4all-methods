@@ -6175,8 +6175,6 @@ def aom_per_component_select(
     operators=None,
     cv: int = 5,
     fold_ids=None,
-    center_x: bool | None = None,
-    center_y: bool | None = None,
 ) -> dict[str, np.ndarray | float]:
     """Run the native POP-PLS per-component AOM operator selector."""
     return _run_aom_selector(
@@ -6189,8 +6187,6 @@ def aom_per_component_select(
         operators=operators,
         cv=cv,
         fold_ids=fold_ids,
-        center_x=center_x,
-        center_y=center_y,
     )
 
 
@@ -8436,10 +8432,6 @@ def aom_operator_pls_stack(
     alphas=(1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0),
     std_penalty: float = 0.0,
     gap_penalty: float = 0.0,
-    center_x: bool | None = None,
-    scale_x: bool | None = None,
-    center_y: bool | None = None,
-    scale_y: bool | None = None,
 ) -> dict[str, np.ndarray | float]:
     """Run native strict-linear AOM operator PLS score stack with Ridge head."""
     X_arr = as_f64_2d(X)
@@ -8485,13 +8477,6 @@ def aom_operator_pls_stack(
     try:
         check(lib.n4m_context_create(ctypes.byref(ctx)), "n4m_context_create")
         check(lib.n4m_config_create(ctypes.byref(cfg)), "n4m_config_create")
-        _set_model_config(
-            cfg,
-            center_x=center_x,
-            scale_x=scale_x,
-            center_y=center_y,
-            scale_y=scale_y,
-        )
         Xv = numpy_to_view(X_arr)
         Yv = numpy_to_view(y_arr)
         fold_ptr = (

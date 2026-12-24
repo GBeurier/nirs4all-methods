@@ -347,7 +347,6 @@ _OPERATOR_PLS_STACK_OPTIONS = (
     "alphas",
     "std_penalty",
     "gap_penalty",
-    *_MODEL_SCALE_OPTIONS,
 )
 _ROBUST_HPO_OPTIONS = (
     "profile",

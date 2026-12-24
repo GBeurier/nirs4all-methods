@@ -147,11 +147,13 @@ bool declares_all(const MethodSpec& spec, const std::vector<std::string>& names)
     });
 }
 
-// The AOM and POP selectors never scaled, but stored these two options up to
-// release 1.10: read and dropped.
+// Centring and scaling options without effect, stored up to release 1.10: read
+// and dropped. AOM-PLS keeps its two centring options, which act.
 bool retired_param(const std::string& method_id, const std::string& name) {
-    return (method_id == "aom_pop.aom_pls" || method_id == "aom_pop.pop_pls") &&
-           (name == "scale_x" || name == "scale_y");
+    const bool scale = name == "scale_x" || name == "scale_y";
+    if (method_id == "aom_pop.aom_pls") return scale;
+    return (method_id == "aom_pop.pop_pls" || method_id == "aom_pop.operator_pls_stack") &&
+           (scale || name == "center_x" || name == "center_y");
 }
 
 std::string resolve_former_id(const Reader& r, const std::string& method_id) {

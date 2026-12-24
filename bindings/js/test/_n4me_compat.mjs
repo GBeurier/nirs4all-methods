@@ -81,11 +81,16 @@ export function assertN4meReexportEquivalent(api, original, current, label, writ
         parameters[0][2] === 1) {
         before.state.methodId = Buffer.from("preprocessing.scatter.correlation_weighted_snv");
     }
-    // Up to 1.10 the AOM and POP selectors stored two scaling options that
+    // Up to 1.10 three AOM methods stored centering and scaling options that
     // changed no result. They are read and dropped.
-    if (["aom_pop.aom_pls", "aom_pop.pop_pls"].includes(methodId.toString("utf8"))) {
+    const retired = {
+        "aom_pop.aom_pls": ["scale_x", "scale_y"],
+        "aom_pop.pop_pls": ["center_x", "center_y", "scale_x", "scale_y"],
+        "aom_pop.operator_pls_stack": ["center_x", "center_y", "scale_x", "scale_y"],
+    }[methodId.toString("utf8")];
+    if (retired) {
         before.state.parameters = parameters.filter(
-            ([name]) => !["scale_x", "scale_y"].includes(name.toString("utf8")));
+            ([name]) => !retired.includes(name.toString("utf8")));
     }
     const oldNative = api.NativeEstimator.fromN4me(original);
     const newNative = api.NativeEstimator.fromN4me(current);

@@ -17,8 +17,6 @@ POP-PLS — per-component adaptive operator selection
 | `operators` | `—` | `None` | current public binding signature |
 | `cv` | `int` | `5` | current public binding signature |
 | `fold_ids` | `—` | `None` | current public binding signature |
-| `center_x` | `bool \| None` | `None` | current public binding signature |
-| `center_y` | `bool \| None` | `None` | current public binding signature |
 | `n_operators` | `int` | `9` | registry benchmark cell value |
 
 ## Explanations
@@ -77,7 +75,7 @@ from n4m.model_selection.aom_search import aom_per_component_select
 result = aom_per_component_select(X, y)
 ```
 
-Source signature: `aom_per_component_select(X, y, *, max_components: int = 15, operators = None, cv: int = 5, fold_ids = None, center_x: bool | None = None, center_y: bool | None = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6170)).
+Source signature: `aom_per_component_select(X, y, *, max_components: int = 15, operators = None, cv: int = 5, fold_ids = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6170)).
 
 **R (source-verified):** [`pop_pls(X, Y, max_components = 15L, n_operators = 9L, cv = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

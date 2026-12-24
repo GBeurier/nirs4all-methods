@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.regression.local`** · _Fully-qualified_: `n4m.es
 
 **Python (verified public re-export):** `from n4m.roles import LocalRidge`
 
-**Signature:** [`LocalRidge(*, k = 50, alpha = 1, local_weight_beta = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4160)
+**Signature:** [`LocalRidge(*, k = 50, alpha = 1, local_weight_beta = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4142)
 
 **R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

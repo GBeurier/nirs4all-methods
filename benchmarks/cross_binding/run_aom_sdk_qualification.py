@@ -136,7 +136,7 @@ ANALYTICAL = "analytical-witness"
 
 
 UNSCALED = {"scale_x": False, "scale_y": False}
-SINGLE_PLS = {**BANK, "max_components": 1, "cv": 3, **UNSCALED}
+SINGLE_PLS = {**BANK, "max_components": 1, "cv": 3}
 SINGLE_RIDGE = {**IDENTITY, "alphas": [0.125], "block_scaling": "none"}
 RIDGE_CAMPAIGN = {
     **CAMPAIGN,

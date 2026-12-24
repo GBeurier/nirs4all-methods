@@ -939,14 +939,6 @@ export interface AOMOperatorPLSStackParams {
     std_penalty?: number;
     /** Default 0. */
     gap_penalty?: number;
-    /** Default true. */
-    center_x?: boolean;
-    /** Default true. */
-    scale_x?: boolean;
-    /** Default true. */
-    center_y?: boolean;
-    /** Default true. */
-    scale_y?: boolean;
 }
 
 /** Native `aom_pop.operator_pls_stack` (regressor). */
@@ -959,10 +951,6 @@ export class AOMOperatorPLSStack extends NativeEstimator implements Regressor {
         alphas: "double_array",
         std_penalty: "double",
         gap_penalty: "double",
-        center_x: "bool",
-        scale_x: "bool",
-        center_y: "bool",
-        scale_y: "bool",
     } as const;
 
     constructor(params: AOMOperatorPLSStackParams = {}) {
@@ -988,10 +976,6 @@ export interface POPPLSParams {
     op_params?: number[];
     /** Default 5. */
     cv?: number;
-    /** Default true. */
-    center_x?: boolean;
-    /** Default true. */
-    center_y?: boolean;
 }
 
 /** Native `aom_pop.pop_pls` (regressor). */
@@ -1003,8 +987,6 @@ export class POPPLS extends NativeEstimator implements Regressor {
         param_offsets: "int_array",
         op_params: "double_array",
         cv: "int",
-        center_x: "bool",
-        center_y: "bool",
     } as const;
 
     constructor(params: POPPLSParams = {}) {

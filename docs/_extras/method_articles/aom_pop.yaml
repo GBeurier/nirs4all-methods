@@ -757,11 +757,7 @@ aom_pop.operator_pls_stack:
   quantitative: true
   parameters:
     gap_penalty: Weight on the gap between validation and calibration loss.
-    center_x: Compatibility flag. Each view is centred during standardization, and the ridge score columns are centred.
-    center_y: Compatibility flag. The ridge head always centres the response.
-    scale_y: Compatibility flag. The response is unscaled.
     std_penalty: Weight on the variability of validation loss across folds.
-    scale_x: Compatibility flag. View scaling is fixed, and the ridge score columns remain unscaled.
     profile: Preset governing which preprocessing chains are included in the search.
     components: Candidate numbers of latent scores contributed by each view.
     alphas: Candidate strengths of squared-coefficient shrinkage.
@@ -783,8 +779,6 @@ aom_pop.pop_pls:
     lowest-error prefix.
   quantitative: true
   parameters:
-    center_x: Compatibility flag. X is always column-centred.
-    center_y: Compatibility flag. Y is always column-centred.
     cv: Number of folds used to compare extensions and prefixes. The default, five, is the setting of the AOM paper.
     max_components: >-
       Maximum length of the greedy component path. The default, 15, is the setting of the AOM paper. The bound

@@ -5776,7 +5776,6 @@ def test_native_aom_operator_pls_stack_compact_contract():
         fold_ids=folds,
         components=[1, 2],
         alphas=[0.01, 1.0],
-        scale_x=False,
     )
 
     assert res["candidate_scores"].shape == (4, 7)
@@ -5818,7 +5817,6 @@ def test_native_aom_operator_pls_stack_compact_contract():
         fold_ids=folds,
         components=[1, 2],
         alphas=[0.01, 1.0],
-        scale_x=False,
     ).fit(X, y)
     np.testing.assert_allclose(
         model.predict(X),
@@ -5908,7 +5906,6 @@ def test_native_aom_wide_preconfigured_banks_include_fck_variants():
         fold_ids=folds,
         components=[1],
         alphas=[0.1],
-        scale_x=False,
     )
     assert stack["n_operators"] == 31.0
     assert stack["operator_feature_offsets"].shape == (32,)

@@ -102,6 +102,12 @@ or three components, which is too few for most spectra.
   Python functions and classes: they had no effect. A model saved by 1.10 still
   loads and predicts. Remove both names from your code, which is refused
   otherwise.
+- `center_x` and `center_y` of `pop_pls`, and `center_x`, `scale_x`, `center_y`
+  and `scale_y` of `aom_operator_pls_stack`, are removed in the same way, from
+  the roles and from the Python functions and classes. Both methods always centre
+  and never read these options. For the old results, make the same call without
+  the names: `POPPLS()` for `POPPLS(center_x=False)`. A model saved by 1.10 still
+  loads and predicts. `aom_pls` keeps `center_x` and `center_y`, which act there.
 
 R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.

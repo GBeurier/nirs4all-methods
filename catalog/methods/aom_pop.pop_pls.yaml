@@ -60,8 +60,7 @@ publications: []
 notes: >-
   Original Methods calibration. Greedily choose the best preprocessing extension at each PLS
   component using cross-validation, then select and refit the best prefix. Both predictors and
-  responses are column-centred and unscaled in every fold and in the refit. The two centering
-  flags are accepted for compatibility. The defaults, the nine operators of the compact bank, at most 15
+  responses are column-centred and unscaled in every fold and in the refit. The defaults, the nine operators of the compact bank, at most 15
   components and five folds, are the settings of Beurier et al. (2026),
   https://arxiv.org/abs/2605.13587.
 c_surface:
@@ -108,12 +107,6 @@ estimator:
       type: "int"
       default: 5
       min: 2
-    - name: "center_x"
-      type: "bool"
-      default: true
-    - name: "center_y"
-      type: "bool"
-      default: true
 fq_name: "n4m.model_selection.aom_search.pop_pls"
 leaf: "pop_pls"
 legacy_ids:

@@ -60,9 +60,8 @@ publications: []
 notes: >-
   Fit a PLS1 projector on each standardized view from the compact or wide strict-linear AOM
   operator bank. Concatenate the resulting scores and fit a ridge head with centred, unscaled
-  scores and response. Cross-validation chooses component count and ridge penalty. center_x,
-  scale_x, center_y and scale_y are compatibility flags. View standardization and ridge-head
-  preprocessing are fixed.
+  scores and response. Cross-validation chooses component count and ridge penalty. View
+  standardization and ridge-head preprocessing are fixed.
 c_surface:
   - "n4m_ensemble_aom_operator_pls_stack_fit"
 estimator:
@@ -98,18 +97,6 @@ estimator:
       type: "double"
       default: 0.0
       min: 0.0
-    - name: "center_x"
-      type: "bool"
-      default: true
-    - name: "scale_x"
-      type: "bool"
-      default: true
-    - name: "center_y"
-      type: "bool"
-      default: true
-    - name: "scale_y"
-      type: "bool"
-      default: true
 fq_name: "n4m.ensemble.aom_operator_pls_stack"
 leaf: "aom_operator_pls_stack"
 legacy_ids:

@@ -77,6 +77,9 @@ def test_class_function_and_role_have_the_same_defaults(name, rows):
     assert tuple(result["operator_kinds"]) == COMPACT["op_kinds"]
     with pytest.raises(TypeError):
         getattr(aom_search, name + "Regressor")(scale_x=False)
+    if name == "POPPLS":
+        with pytest.raises(TypeError):
+            aom_search.POPPLSRegressor(center_x=False)
 
 
 @pytest.mark.parametrize("targets", [1, 2])
@@ -189,18 +192,28 @@ def test_a_chosen_list_with_an_impossible_count_is_refused(name):
         getattr(roles, name)(pls_components=(1, 5)).fit(x, y)
 
 
-@pytest.mark.parametrize("name", SELECTORS)
+FIXED = ("center_x", "scale_x", "center_y", "scale_y")
+RETIRED = {
+    "AOMPLS": ("aom_pop.aom_pls", ("scale_x", "scale_y")),
+    "POPPLS": ("aom_pop.pop_pls", FIXED),
+    "AOMOperatorPLSStack": ("aom_pop.operator_pls_stack", FIXED),
+}
+
+
+@pytest.mark.parametrize("name", RETIRED)
 def test_state_of_release_1_10_still_predicts(name):
-    """Those states store scale_x and scale_y, which never had an effect."""
+    """Those states store options that never had an effect."""
     doc = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    method_id = f"aom_pop.{name[:3].lower()}_pls"
+    method_id, retired = RETIRED[name]
     case = next(c for c in doc["cases"] if c["method_id"] == method_id)
     payload = base64.b64decode(case["n4me_base64"])
-    assert b"scale_x" in payload and b"scale_y" in payload
+    assert all(option.encode() in payload for option in retired)
     model = roles.NativeEstimator.from_n4me(payload)
     np.testing.assert_allclose(
         model.predict(np.asarray(doc["x_test"])), case["predict"], rtol=1e-9, atol=1e-9
     )
-    assert b"scale_" not in model.to_n4me()
-    with pytest.raises(TypeError):
-        getattr(roles, name)(scale_x=True)
+    state = model.to_n4me()
+    for option in retired:
+        assert option.encode() not in state
+        with pytest.raises(TypeError):
+            getattr(roles, name)(**{option: True})

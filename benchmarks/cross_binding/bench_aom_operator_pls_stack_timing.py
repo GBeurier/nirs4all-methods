@@ -52,7 +52,6 @@ def run_stack(X, y, folds, cv, profile, components, alphas, std_penalty, gap_pen
         alphas=alphas,
         std_penalty=std_penalty,
         gap_penalty=gap_penalty,
-        scale_x=False,
     )
 
 
@@ -67,7 +66,6 @@ def run_stack_wrapper(
         alphas=alphas,
         std_penalty=std_penalty,
         gap_penalty=gap_penalty,
-        scale_x=False,
     ).fit(X, y)
 
 

@@ -957,10 +957,6 @@ class AOMOperatorPLSStack(NativeRegressor):
         "alphas": "double_array",
         "std_penalty": "double",
         "gap_penalty": "double",
-        "center_x": "bool",
-        "scale_x": "bool",
-        "center_y": "bool",
-        "scale_y": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
@@ -978,10 +974,6 @@ class AOMOperatorPLSStack(NativeRegressor):
         alphas=(0.001, 0.01, 0.1, 1, 10, 100),
         std_penalty=0,
         gap_penalty=0,
-        center_x=True,
-        scale_x=True,
-        center_y=True,
-        scale_y=True,
     ) -> None:
         self.profile = profile
         self.cv = cv
@@ -989,10 +981,6 @@ class AOMOperatorPLSStack(NativeRegressor):
         self.alphas = alphas
         self.std_penalty = std_penalty
         self.gap_penalty = gap_penalty
-        self.center_x = center_x
-        self.scale_x = scale_x
-        self.center_y = center_y
-        self.scale_y = scale_y
 
 
 class POPPLS(NativeRegressor):
@@ -1005,8 +993,6 @@ class POPPLS(NativeRegressor):
         "param_offsets": "int_array",
         "op_params": "double_array",
         "cv": "int",
-        "center_x": "bool",
-        "center_y": "bool",
     }
 
     def __init__(
@@ -1017,16 +1003,12 @@ class POPPLS(NativeRegressor):
         param_offsets=(0, 0, 2, 4, 7, 10, 13, 14, 15, 16),
         op_params=(11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1),
         cv=5,
-        center_x=True,
-        center_y=True,
     ) -> None:
         self.max_components = max_components
         self.op_kinds = op_kinds
         self.param_offsets = param_offsets
         self.op_params = op_params
         self.cv = cv
-        self.center_x = center_x
-        self.center_y = center_y
 
 
 class AOMRidgeActiveSuperblock(NativeRegressor):

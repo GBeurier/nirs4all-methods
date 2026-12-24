@@ -4145,10 +4145,6 @@ class NativeAOMOperatorPLSStackRegressor(RegressorMixin, BaseEstimator):
         alphas: Sequence[float] = (1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0),
         std_penalty: float = 0.0,
         gap_penalty: float = 0.0,
-        center_x: bool | None = None,
-        scale_x: bool | None = None,
-        center_y: bool | None = None,
-        scale_y: bool | None = None,
     ) -> None:
         self.profile = profile
         self.cv = int(cv)
@@ -4157,10 +4153,6 @@ class NativeAOMOperatorPLSStackRegressor(RegressorMixin, BaseEstimator):
         self.alphas = tuple(float(v) for v in alphas)
         self.std_penalty = float(std_penalty)
         self.gap_penalty = float(gap_penalty)
-        self.center_x = center_x
-        self.scale_x = scale_x
-        self.center_y = center_y
-        self.scale_y = scale_y
 
     def fit(self, X, y):
         X_arr = _as_X(X)
@@ -4177,10 +4169,6 @@ class NativeAOMOperatorPLSStackRegressor(RegressorMixin, BaseEstimator):
             alphas=self.alphas,
             std_penalty=self.std_penalty,
             gap_penalty=self.gap_penalty,
-            center_x=self.center_x,
-            scale_x=self.scale_x,
-            center_y=self.center_y,
-            scale_y=self.scale_y,
         )
         coef = np.asarray(result["input_coefficients"], dtype=np.float64)
         intercept = np.asarray(result["input_intercept"], dtype=np.float64).reshape(-1)
@@ -4384,15 +4372,11 @@ class NativePOPPLSRegressor(_NativeAOMSelectorRegressor):
         operators=None,
         cv: int = 5,
         fold_ids=None,
-        center_x: bool | None = None,
-        center_y: bool | None = None,
     ) -> None:
         self.max_components = int(max_components)
         self.operators = operators
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.center_x = center_x
-        self.center_y = center_y
 
     def _fit_native_result(self, X: np.ndarray, y: np.ndarray) -> dict:
         return _native.pop_pls(
@@ -4402,8 +4386,6 @@ class NativePOPPLSRegressor(_NativeAOMSelectorRegressor):
             operators=self.operators,
             cv=self.cv,
             fold_ids=self.fold_ids,
-            center_x=self.center_x,
-            center_y=self.center_y,
         )
 
     def get_diagnostics(self) -> dict[str, object]:

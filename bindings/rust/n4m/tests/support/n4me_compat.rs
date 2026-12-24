@@ -61,7 +61,7 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
     let count_start = reader.position;
     let parameter_count = reader.u32();
     let mut historical_vsn = false;
-    // Up to 1.10 the AOM and POP selectors stored two scaling options that
+    // Up to 1.10 three AOM methods stored centering and scaling options that
     // changed no result. They are read and dropped.
     let mut retired = Vec::new();
     for _ in 0..parameter_count {
@@ -75,9 +75,14 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
             && kind == 2
             && count == 8;
         reader.take(count);
-        if matches!(method_id, "aom_pop.aom_pls" | "aom_pop.pop_pls")
-            && matches!(name, "scale_x" | "scale_y")
-        {
+        if matches!(
+            (method_id, name),
+            ("aom_pop.aom_pls", "scale_x" | "scale_y")
+                | (
+                    "aom_pop.pop_pls" | "aom_pop.operator_pls_stack",
+                    "center_x" | "center_y" | "scale_x" | "scale_y"
+                )
+        ) {
             retired.push(start..reader.position);
         }
     }

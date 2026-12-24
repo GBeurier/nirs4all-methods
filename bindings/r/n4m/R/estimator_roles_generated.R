@@ -646,14 +646,14 @@ n4m_linear_stack_compress <- function(base_intercepts = NULL, meta_weights = NUL
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_operator_pls_stack <- function(profile = "compact", cv = 5L, components = c(2L, 4L, 8L), alphas = c(0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty = 0.0, gap_penalty = 0.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
-  .n4m_estimator("aom_pop.operator_pls_stack", c("regressor"), list(profile = profile, cv = cv, components = components, alphas = alphas, std_penalty = std_penalty, gap_penalty = gap_penalty, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+n4m_operator_pls_stack <- function(profile = "compact", cv = 5L, components = c(2L, 4L, 8L), alphas = c(0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty = 0.0, gap_penalty = 0.0) {
+  .n4m_estimator("aom_pop.operator_pls_stack", c("regressor"), list(profile = profile, cv = cv, components = components, alphas = alphas, std_penalty = std_penalty, gap_penalty = gap_penalty))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pop_pls <- function(max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, center_x = TRUE, center_y = TRUE) {
-  .n4m_estimator("aom_pop.pop_pls", c("regressor"), list(max_components = max_components, op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, cv = cv, center_x = center_x, center_y = center_y))
+n4m_pop_pls <- function(max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L) {
+  .n4m_estimator("aom_pop.pop_pls", c("regressor"), list(max_components = max_components, op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors
