@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -37,7 +38,7 @@ from benchmarks.cross_binding.qualification_validation import (
 from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 
 HOST = execution_host()
-CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.9.0."
+CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe."
 
 
 def document(cases=(), gaps=(), **extra):
@@ -51,6 +52,17 @@ def fixture(*arrays):
         digest.update(json.dumps(values.shape).encode())
         digest.update(values.tobytes())
     return digest.hexdigest()
+
+
+def source_version():
+    """Version that a build of this checkout reports: `X.Y.Z+abi.A.B.C`."""
+    header = (ROOT / "cpp/include/n4m/n4m_version.h").read_text()
+    numbers = [
+        re.search(rf"define N4M_{kind}_VERSION_{part}\s+(\d+)", header)[1]
+        for kind in ("PROJECT", "ABI")
+        for part in ("MAJOR", "MINOR", "PATCH")
+    ]
+    return ".".join(numbers[:3]) + "+abi." + ".".join(numbers[3:])
 
 
 def elapsed(fn, *args, **kwargs):
@@ -245,7 +257,7 @@ def verify_build(args):
         )["identity"]
         if (
             identity["git_revision"] != args.revision
-            or identity["version"] != "1.9.0+abi.2.31.0"
+            or identity["version"] != source_version()
             or Path(identity["library_path"]).resolve()
             != library(args.profile).resolve()
         ):

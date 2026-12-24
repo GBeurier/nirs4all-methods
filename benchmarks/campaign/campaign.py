@@ -1,4 +1,4 @@
-"""Methods 1.9.0 CLI campaign orchestration and release gate."""
+"""Methods CLI campaign orchestration and release gate."""
 
 import argparse
 import collections
@@ -329,6 +329,8 @@ class Campaign:
             profile,
             revision_option,
             *TARGETS,
+            # The lane original-witnesses runs this native test.
+            *(["n4m_multibranch_gradient_tests"] if profile == "dev-release" else []),
         ]
         if profile in WASM:
             command = [
