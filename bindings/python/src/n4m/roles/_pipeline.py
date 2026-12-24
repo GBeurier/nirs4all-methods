@@ -216,12 +216,14 @@ class RolePipeline(BaseEstimator):
         return pipeline
 
     def _write_former_defaults(self, payloads) -> None:
-        """Write in ``steps`` what states up to release 1.10 hold for unset parameters."""
+        """Write in ``steps`` the former default that a state of release 1.10 holds for an unset parameter.
+
+        A later release can have written the state again, so its version says nothing.
+        """
         for i, info in enumerate(self.steps_info_):
-            payload = payloads[info["state_index"]]
-            # Bytes 12 to 16 hold the ABI minor version of the writer (1.11: 32).
-            if info["state_index"] < 0 or int.from_bytes(payload[12:16], "little") >= 32:
+            if info["state_index"] < 0:
                 continue
+            payload = payloads[info["state_index"]]
             method_id, given = _parse_step(self.steps[i])
             default = method_class(method_id)(**given).get_params()
             former = {
