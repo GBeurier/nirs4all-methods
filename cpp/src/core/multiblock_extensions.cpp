@@ -1115,7 +1115,7 @@ n4m_status_t fit_so_pls(Context& ctx,
             std::min(1e-6, 1e-9 * x_norm * y_norm),
             rounding_error(X_buf, x_mean, {}, steps) * y_norm +
                 rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm);
-        const double score_floor = std::min(kEps, 1e-18 * x_norm * x_norm);
+        const double score_floor = std::min(kEps, 1e-16 * x_norm * x_norm);
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
