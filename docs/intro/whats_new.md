@@ -52,7 +52,7 @@ against the published 1.10.0 package, value for value.
 | [Locally weighted PLS](../methods/lw_pls.md) (`LWPLS`) | `lambda_in_similarity=1` | R package `lwpls` | `lambda_in_similarity=0` |
 | [Sparse PLS-DA](../methods/sparse_pls_da.md) | `classifier="lda"` | Chung and Keleş (2010), R package `spls` | `classifier="indicator"` |
 | [Robust PLS](../methods/robust_pls.md) | Centre at the L1 median, `huber_k=0` (the published constant: 4, or 1.345 for `huber` and 4.685 for `tukey`), 30 iterations | Serneels et al. (2005), R package `chemometrics` | `preset="chemometrics_1_4_4", huber_k=1.345, max_irls_iter=5` |
-| [AOM-PLS](../methods/aom_pls.md) and [POP-PLS](../methods/pop_pls.md) | Nine preprocessings of the paper, up to 15 components, five folds | [Beurier et al. (2026)](https://arxiv.org/abs/2605.13587) | See "Defaults" on the page of each method |
+| [AOM-PLS](../methods/aom_pls.md) and [POP-PLS](../methods/pop_pls.md) | Nine preprocessings of the paper, up to 15 components, five folds | [Beurier et al. (2026)](https://arxiv.org/abs/2605.13587) | `max_components=3, cv=3` and the nine preprocessings that `AOMPLSSuperblock` still uses by default (`op_kinds`, `param_offsets`, `op_params`) |
 | [Ridge-PLS on chains](../methods/aom_chain_ridge_pls.md), [AOM-PLS superblock](../methods/aom_pls_superblock.md) and [AOM-Ridge-PLS superblock](../methods/aom_ridge_pls_superblock.md) | `pls_components` from 1 to 15 | Beurier et al. (2026) | `pls_components=[2]` |
 | [Backward interval PLS](../methods/bipls_select.md) | Up to 10 components | R package `mdatools` | `n_components=2` |
 | [Subwindow permutation analysis](../methods/selection_swpa_pls.md) | Up to 10 components | R package `plsVarSel` | `n_components=2` |
