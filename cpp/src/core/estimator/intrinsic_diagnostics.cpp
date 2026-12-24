@@ -136,6 +136,15 @@ struct DeclaredAxis {
                                  - axis[static_cast<std::size_t>(j)])
                         : next - slope;
     }
+    // Sum of the absolute terms of `first` or `second`, which bounds their rounding error.
+    double terms(const Data& d, std::int64_t i, std::int64_t j, int order) const {
+        const double step = physical ? std::abs(axis[static_cast<std::size_t>(j + order)]
+                                                - axis[static_cast<std::size_t>(j)])
+                                     : 1.0;
+        if (order == 1)
+            return (std::abs(d.at(i, j + 1)) + std::abs(d.at(i, j))) / step;
+        return (physical ? 2 : 1) * (terms(d, i, j, 1) + terms(d, i, j + 1, 1)) / step;
+    }
 };
 std::unique_ptr<n4m_method_result_s> result(const Data& d) {
     auto out = std::make_unique<n4m_method_result_s>();
@@ -422,7 +431,8 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
         auto evaluate = [&](int order, const std::string& kind) {
             const auto span = static_cast<std::size_t>(order);
             const std::size_t positions = p > span ? p - span : 0;
-            std::vector<double> value(n * positions, 0), center(positions, 0), scale(positions, 0);
+            std::vector<double> value(n * positions, 0), center(positions, 0), scale(positions, 0),
+                rounding(positions, 0);
             std::vector<char> defined(n * positions, 0), evaluated(positions, 0);
             std::vector<double> evaluated_scales;
             for (std::size_t k = 0; k < positions; ++k) {
@@ -441,6 +451,9 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
                     value[i * positions + k] = v;
                     defined[i * positions + k] = 1;
                     column.push_back(v);
+                    rounding[k] = std::max(rounding[k],
+                                           4 * std::numeric_limits<double>::epsilon()
+                                               * axis.terms(d, row, at, order));
                 }
                 if (column.size() < min_spectra
                     || std::any_of(column.begin(), column.end(), [](double v) {
@@ -471,7 +484,7 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
                     ++eligible[i];
                     ++band_evaluated[k + 1];
                     if (std::abs(value[i * positions + k] - center[k])
-                        > threshold * std::max(scale[k], floor)) {
+                        > std::max(threshold * std::max(scale[k], floor), rounding[k])) {
                         ++events;
                         ++band_counts[k + 1];
                     }

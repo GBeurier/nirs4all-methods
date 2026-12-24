@@ -441,6 +441,20 @@ def test_population_events_with_zero_dispersion():
     assert_array_equal(values(spiked, "spike_count"), [0, 0, 0, 0, 0, 3])
 
 
+@pytest.mark.parametrize("axis", [None, np.linspace(1100, 2500, 40), np.linspace(1100, 2500, 40)[::-1] ** 1.1])
+def test_population_events_do_not_count_rounding(axis):
+    offsets = np.linspace(-1000, 1000, 30)[:, None]
+    x = np.tile(np.sin(np.linspace(0, 3, 40)), (30, 1)) + offsets
+    declared = {} if axis is None else {"axis_basis": "physical", "axis_values": axis.tolist()}
+    out = run("spectral_population_events_qc", x, **declared)
+    assert out["global_jump_count"] == 0
+    assert out["global_spike_count"] == 0
+    x[4, 20] += 1e-9
+    out = run("spectral_population_events_qc", x, **declared)
+    assert values(out, "jump_count")[4] == out["global_jump_count"] == 2
+    assert values(out, "spike_count")[4] == out["global_spike_count"] == 3
+
+
 def test_noise_proxy_exact_mad_normalization_and_db(measure):
     rng = np.random.default_rng(39)
     x = 2 + rng.normal(0, 0.02, (10, 60))

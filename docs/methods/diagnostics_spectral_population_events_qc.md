@@ -45,7 +45,7 @@ Flagging narrow spikes and steps that are atypical relative to the other spectra
 
 ### Limits and validation
 
-Atypicality is relative to the supplied population: a mixture of instruments, products or acquisition settings widens the per-position scale and hides events, while a feature present in only a few spectra can be flagged. An event is not proof of cosmic rays, detector splices or any physical cause. Positions with fewer than min_spectra eligible spectra are not evaluated. At zero effective scale, an exact match to the median is typical and a strict departure is an event. Missing bands are not bridged.
+Atypicality is relative to the supplied population: a mixture of instruments, products or acquisition settings widens the per-position scale and hides events, while a feature present in only a few spectra can be flagged. An event is not proof of cosmic rays, detector splices or any physical cause. Positions with fewer than min_spectra eligible spectra are not evaluated. At zero effective scale, an exact match to the median is typical and a departure larger than the rounding error of the derivative is an event. Missing bands are not bridged.
 
 ### Implementation
 

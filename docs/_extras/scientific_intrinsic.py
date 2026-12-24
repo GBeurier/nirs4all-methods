@@ -68,8 +68,8 @@ SCIENTIFIC_CONTENT = {
         "while a feature present in only a few spectra can be flagged. An event is not proof "
         "of cosmic rays, detector splices or any physical cause. Positions with fewer than "
         "min_spectra eligible spectra are not evaluated. At zero effective scale, an exact "
-        "match to the median is typical and a strict departure is an event. Missing bands "
-        "are not bridged.",
+        "match to the median is typical and a departure larger than the rounding error of "
+        "the derivative is an event. Missing bands are not bridged.",
         "One mask-aware native generic procedure sharing the declared-axis derivative helper "
         "of the row-local protocol, which is unchanged. Independent NumPy oracles validate "
         "masks, irregular physical axes, per-band attribution and pooled denominators; smooth "

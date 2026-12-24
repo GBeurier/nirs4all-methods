@@ -83,6 +83,10 @@ A `lw_pls` model saved by release 1.10 with `lambda_in_similarity` at 0.1 or bel
 some rows differently, as its corrected limit applies to it too: 2 of 12 new rows moved by up to
 8 % of the range in one test, to the values of a 50-digit calculation.
 
+Every language: `diagnostics.spectral_population_events_qc` does not count rounding errors as
+jumps or spikes any more, when most spectra of the population have the same shape. On 30 copies
+of one spectrum with other offsets it counted 102 jumps, for differences of 9e-16.
+
 Every language: `bagging_pls`, `boosting_pls`, `fused_sparse_pls`, `mir_pls`,
 `random_subspace_pls` and `robust_pls` refuse a missing value in the target. They gave the same
 prediction for every row, or a wrong model. `pls_qda` refuses a new row with a missing value; it
