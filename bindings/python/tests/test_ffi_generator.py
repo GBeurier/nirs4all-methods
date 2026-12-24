@@ -43,5 +43,5 @@ def test_generated_declarations_match_headers(generator):
 
     # Formatting is not part of the ABI contract.
     assert ast.dump(ast.parse(generator.generate())) == ast.dump(
-        ast.parse(generator.OUTPUT.read_text())
+        ast.parse(generator.OUTPUT.read_text(encoding="utf-8"))
     )
