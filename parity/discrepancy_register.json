@@ -6499,6 +6499,7 @@
    "paper_rule": "Native can fit with calibration MAD scaling and a capped iteration count.",
    "implemented_rule": "PRM uses its own robust fit controls. Its documented arguments expose centering and Fair weights; there is no MAD scaling option.",
    "native_compatibility": {
+    "preset": "chemometrics_1_4_4",
     "scale_x": false,
     "scale_y": false,
     "huber_k": 4,

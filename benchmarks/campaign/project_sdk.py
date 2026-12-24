@@ -401,6 +401,8 @@ def project(args):
             raise ValueError(f"Missing extended SDK fixtures: {pending}")
     (args.root / "unscored.json").write_text(json.dumps(failures, indent=2) + "\n")
     for sdk, rows in groups.items():
+        for run in (run for row in rows for run in row["runs"]):
+            run["executed_in"] = "sdk" if run["role"] == "native" else "direct"
         (args.root / (sdk + ".json.gz")).write_bytes(
             gzip.compress(json.dumps(rows, allow_nan=False).encode(), mtime=0)
         )
