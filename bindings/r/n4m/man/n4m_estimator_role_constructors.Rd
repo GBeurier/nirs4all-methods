@@ -415,7 +415,7 @@ n4m_robust_pls(n_components = 2L, huber_k = 0.0, max_irls_iter = 30L, center_x =
 n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none")
 n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
-n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator")
+n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "lda")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")
 n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)

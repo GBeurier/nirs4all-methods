@@ -69,7 +69,7 @@ Held-out posterior matrix in sorted class order.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L48). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
 **R (source-verified):** [`pls_qda_fit(X, y_labels, n_components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

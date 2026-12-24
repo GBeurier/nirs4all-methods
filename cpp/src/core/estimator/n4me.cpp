@@ -160,13 +160,15 @@ bool retired_param(const std::string& method_id, const std::string& name) {
 // Omitted in a state when it is 0, the default up to release 1.10.
 bool formerly_zero(const Params& params, std::int32_t i) {
     const std::string method_id = params.spec().method_id, name = params.spec().params[i].name;
-    return method_id == "models.local.lw_pls" && name == "lambda_in_similarity" &&
-           params.get_int("mode") == 0;
+    return (method_id == "models.sparse.sparse_pls_da" && name == "classifier") ||
+           (method_id == "models.local.lw_pls" && name == "lambda_in_similarity" &&
+            params.get_int("mode") == 0);
 }
 
 bool omitted(const Params& params, std::int32_t i) {
-    return formerly_zero(params, i) ? params.get_double(params.spec().params[i].name) == 0.0
-                                    : params.elided(i);
+    const ParamSpec& p = params.spec().params[i];
+    if (!formerly_zero(params, i)) return params.elided(i);
+    return is_int_type(p.type) ? params.get_int(p.name) == 0 : params.get_double(p.name) == 0.0;
 }
 
 std::string resolve_former_id(const Reader& r, const std::string& method_id) {
@@ -324,9 +326,12 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     // Only an elided parameter may be missing (it then takes its default);
     // every other parameter must be stored resolved.
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
-        const double zero = 0.0;
         if (!params.raw(i).set && formerly_zero(params, i)) {
-            const auto st = params.set_doubles(spec.params[i].name, spec.params[i].type, &zero, 1);
+            const ParamSpec& p = spec.params[i];
+            const std::int64_t none = 0;
+            const double zero = 0.0;
+            const auto st = is_int_type(p.type) ? params.set_ints(p.name, p.type, &none, 1)
+                                                : params.set_doubles(p.name, p.type, &zero, 1);
             if (st != N4M_OK) return st;
         }
         if (i >= spec.public_count()) {

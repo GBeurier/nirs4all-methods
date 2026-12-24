@@ -118,6 +118,12 @@ value keeps its results, and saved models keep their predictions.
   0.32 in place of 0.38 of the standard deviation of the target; with a linear response it
   is the same (0.15). For the old results, set `lambda_in_similarity=0`. A model saved by
   1.10 keeps its value. `n_neighbors` now acts only with 0 or with `mode="knn"`.
+- `models.sparse.sparse_pls_da`: `classifier` is `lda`, as in Chung and Keles (2010) and in
+  R `spls::splsda`. It was `indicator`, the class with the largest fitted indicator. On
+  simulated spectra the error rate is 0.14 in place of 0.27. The direct functions change in
+  the same way: their `coefficients` and `y_mean` are now those of the discriminant. LDA
+  refuses a class without rows and fewer selected wavelengths than components. For the old
+  results, use the role with `classifier="indicator"`. A model saved by 1.10 keeps its head.
 - `selection.rep`: `vip_threshold` is 0.5, as in R `plsVarSel::rep_pls`. It was 1. On
   simulated spectra the median error of a PLS on the selected wavelengths is 0.18 in
   place of 0.40 of the standard deviation of the target. For the old results, set

@@ -5475,7 +5475,7 @@ export interface SparsePLSDAParams {
     sparsity_lambda?: number;
     /** Default "simpls". */
     select?: "simpls" | "pls2";
-    /** Default "indicator". */
+    /** Default "lda". */
     classifier?: "indicator" | "lda";
 }
 

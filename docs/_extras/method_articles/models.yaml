@@ -1327,8 +1327,8 @@ models.sparse.sparse_pls_da:
   principle: >-
     Standardize predictor columns and centre the class indicators. At each component, threshold the current
     direction relative to its largest absolute entry. The default then deflates the active predictor columns
-    by the fitted SIMPLS rotations. The alternative deflates the response. The historical indicator
-    head selects the largest fitted indicator. The LDA head fits a pooled-covariance discriminant with
+    by the fitted SIMPLS rotations. The alternative deflates the response. The indicator
+    head selects the largest fitted indicator. The LDA head, the default, fits a pooled-covariance discriminant with
     empirical priors on the final sparse scores. Its binary fit uses a single 0/1 response.
   mathematics: >-
     For direction $z$ and relative threshold $\eta$, use $z'_j=\operatorname{sgn}(z_j)\max(|z_j|-\eta\max_i|z_i|,0)$.
@@ -1339,7 +1339,7 @@ models.sparse.sparse_pls_da:
     n_components: Number of latent components extracted (k).
     sparsity_lambda: Fraction of the maximum absolute current direction used for relative thresholding.
     select: Choose predictor deflation (simpls) or response deflation (pls2).
-    classifier: Use indicator regression or fit LDA on the sparse PLS scores.
+    classifier: Fit LDA on the sparse PLS scores (`lda`, the default, as in R `spls::splsda`) or take the largest fitted class indicator (`indicator`).
   reference_notes: |-
     R spls 2.3-2 `splsda(classifier="lda")` and `predict` qualify native
     `classifier="lda", select="simpls"` on sample-standardized data with full-rank within-class

@@ -1323,7 +1323,8 @@ def test_sparse_pls_da_boundary_and_frozen_class_predictions(labelled):
     case = next(
         c for c in doc["cases"] if c["method_id"] == "models.sparse.sparse_pls_da"
     )
-    est = roles.SparsePLSDA(**case["params"]).fit(doc["x_train"], doc["labels_train"])
+    # The archived state has the default of 1.10.
+    est = roles.SparsePLSDA(classifier="indicator").fit(doc["x_train"], doc["labels_train"])
     np.testing.assert_array_equal(est.classes_, case["classes"])
     np.testing.assert_array_equal(est.predict(doc["x_test"]), case["predict_labels"])
 

@@ -2067,7 +2067,7 @@ const std::int64_t kDefault_models_sparse_sparse_pls_da_n_components[] = {2};
 const double kDefault_models_sparse_sparse_pls_da_sparsity_lambda[] = {0.05};
 const std::int64_t kDefault_models_sparse_sparse_pls_da_select[] = {0};
 const char* const kChoices_models_sparse_sparse_pls_da_select[] = {"simpls", "pls2"};
-const std::int64_t kDefault_models_sparse_sparse_pls_da_classifier[] = {0};
+const std::int64_t kDefault_models_sparse_sparse_pls_da_classifier[] = {1};
 const char* const kChoices_models_sparse_sparse_pls_da_classifier[] = {"indicator", "lda"};
 const ParamSpec kParams_models_sparse_sparse_pls_da[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_sparse_sparse_pls_da_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},

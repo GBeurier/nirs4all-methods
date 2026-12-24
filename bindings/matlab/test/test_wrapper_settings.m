@@ -5,20 +5,20 @@ X = sin(0.7 * i .* j) + cos(0.3 * i + j) .* j / 4;
 for k = 1:3
     X(:, k) = X(:, k) + 2 * (labels == k - 1);
 end
-% First two rows of the predictions of the R package spls 2.3.2:
-% spls(X, classes, K = 2, eta = eta, eps = 1e-10, maxstep = 5000).
+% First two rows of the linear discriminants on the scores of the R package spls 2.3.2:
+% splsda(X, labels, K = 2, eta = eta, eps = 1e-10, maxstep = 5000).
 eta = [0.05, 0.5, 0.8];
 dropped = [3, 8, 9];
-expected = [0.9970298857, 0.1994212089, -0.1964510946, 0.2718802760, 0.9937053051, -0.2655855811;
-            0.8030858736, 0.3514304476, -0.1545163213, 0.1655224506, 1.0317909577, -0.1973134084;
-            0.9235299047, 0.2375653487, -0.1610952533, 0.3655690720, 0.9199726966, -0.2855417685];
+expected = [3.3199232259, -12.3015202591, -8.2676453824, -10.9033401768, 6.7313030956, -13.0772053344;
+            0.8866394027, -3.6500310607, -11.4115276919, -5.5932606068, 6.3578827124, -14.9395414555;
+            1.0324213341, -7.2290135373, -9.1477088873, -5.5555377124, 6.5245983644, -16.3133617426];
 % The field predictions holds class indicators, so the decision values come from the coefficients.
 centred = X(1:2, :) - mean(X);
 for c = 1:3
     fit = n4m.sparse_pls_da(X, labels, 2, eta(c));
     assert(sum(all(fit.coefficients == 0, 2)) == dropped(c));
-    values = 1 / 3 + centred * fit.coefficients;
-    assert(max(abs(reshape(values', 1, []) - expected(c, :))) < 1e-9);
+    values = fit.y_mean + centred * fit.coefficients;
+    assert(max(abs(reshape(values', 1, []) - expected(c, :))) < 1e-8);
 end
 printf("sparse_pls_da uses its threshold\n");
 

@@ -12,6 +12,7 @@ import pickle
 import numpy as np
 import pytest
 from pls4all import Config
+from n4m.roles import SparsePLSDA
 from pls4all.sklearn import SparsePLSDAClassifier, SparsePLSRegression
 
 
@@ -122,10 +123,19 @@ def test_sparse_pls_da_uses_its_threshold(spectra, eta) -> None:
     labels = np.digitize(y, np.quantile(y, [0.33, 0.66]))
     classes = np.eye(3)[labels]
     # The kernel follows spls with select = "simpls", see fit_sparse_pls_da.
-    beta, _ = sparse_pls(Z, classes - classes.mean(axis=0), 2, eta, select="simpls")
-    model = SparsePLSDAClassifier(n_components=2, sparsity_lambda=eta).fit(X, labels)
+    beta, active = sparse_pls(Z, classes - classes.mean(axis=0), 2, eta, select="simpls")
+    indicator = SparsePLSDA(sparsity_lambda=eta, classifier="indicator").fit(X, labels)
     np.testing.assert_allclose(
-        model.decision_function(X), Z @ beta + classes.mean(axis=0), rtol=0, atol=1e-9)
+        indicator.decision_function(X), Z @ beta + classes.mean(axis=0), rtol=0, atol=1e-9)
+    # Both forms fit by default the linear discriminant of spls::splsda on the scores.
+    scores = Z[:, active] @ simpls(Z[:, active], classes - classes.mean(axis=0), 2)[1]
+    means = np.linalg.solve(classes.T @ classes, classes.T @ scores)
+    within = scores - classes @ means
+    slopes = np.linalg.solve(within.T @ within / (len(X) - 3), means.T)
+    expected = scores @ slopes - 0.5 * np.sum(means.T * slopes, axis=0) + np.log(classes.mean(axis=0))
+    for model in (SparsePLSDAClassifier(sparsity_lambda=eta), SparsePLSDA(sparsity_lambda=eta)):
+        np.testing.assert_allclose(
+            model.fit(X, labels).decision_function(X), expected, rtol=1e-8, atol=1e-7)
 
 
 def test_config_stores_the_threshold_in_the_native_object() -> None:

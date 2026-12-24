@@ -407,8 +407,10 @@ void semantic_mutations(n4m_context_t* ctx, int32_t index, const n4m_method_info
             continue;
         }
         if (st == N4M_OK) {
-            // A nearest-neighbour LW-PLS has no localization: its state omits the stored one.
-            if (current_ != "models.local.lw_pls" || std::strcmp(pi.name, "mode") != 0)
+            // A nearest-neighbour LW-PLS has no localization, and the indicator head of sparse
+            // PLS-DA is omitted: the new state is shorter.
+            if ((current_ != "models.local.lw_pls" || std::strcmp(pi.name, "mode") != 0) &&
+                (current_ != "models.sparse.sparse_pls_da" || std::strcmp(pi.name, "classifier") != 0))
                 CHECK(export_bytes(ctx, back) == mutated);
             n4m_estimator_destroy(back);
         }

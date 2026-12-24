@@ -173,9 +173,12 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
             }
         if self.operand == "binding":
             runner = type(self).native_runner
+            params = self.params
+            if self.method == SparsePLSDA._method_id:  # its reference takes the largest indicator
+                params = {"classifier": "indicator", **params}
             self.estimator_ = (
-                CLASSIFIERS[self.method](**self.params) if runner is None
-                else CppRoleClassifier(self.method, self.params, runner, type(self).native_roles)
+                CLASSIFIERS[self.method](**params) if runner is None
+                else CppRoleClassifier(self.method, params, runner, type(self).native_roles)
             ).fit(x, labels)
             if not np.array_equal(self.estimator_.classes_, self.classes_):
                 raise ValueError(

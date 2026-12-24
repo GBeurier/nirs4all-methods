@@ -44,11 +44,11 @@ Sparse multiclass discrimination with one-hot responses and an interpretable wav
 
 ### Limits and validation
 
-The prediction surface returns the class with the highest score. Tune $\eta$ and the component count on validation data. The active set grows with the component index. `classifier='lda'` fits the discriminant on sparse SIMPLS scores as in `spls::splsda`. The historical `classifier='indicator'` assigns the class with the largest fitted indicator.
+The prediction surface returns the class with the highest score. Tune $\eta$ and the component count on validation data. The active set grows with the component index. `classifier='lda'` fits the discriminant on sparse SIMPLS scores as in `spls::splsda` and is the default. `classifier='indicator'` assigns the class with the largest fitted indicator.
 
 ### Implementation
 
-`n4m_estimators_sparse_pls_da_fit` (role classifier). Parameters: `n_components` (default 2) and `sparsity_lambda` (the sparsity level $\eta$, default 0.05, in $[0,1)$); labels are non-negative integers and at least two classes are required. The `spls::splsda` settings $\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and `maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with `select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is refused. The native role exposes `classifier='lda'` for the two-stage algorithm and `classifier='indicator'` (default) for the historical indicator regression. Both heads store an affine score per class and select its largest value. The dedicated C function uses the indicator head and has a legacy flag (`sparse_simpls_legacy`), not exposed by the role, that restores an older absolute soft-thresholding recipe so that old bundles can be reproduced.
+`n4m_estimators_sparse_pls_da_fit` (role classifier). Parameters: `n_components` (default 2) and `sparsity_lambda` (the sparsity level $\eta$, default 0.05, in $[0,1)$); labels are non-negative integers and at least two classes are required. The `spls::splsda` settings $\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and `maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with `select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is refused. The native role exposes `classifier='lda'` (default) for the published two-stage algorithm and `classifier='indicator'` for the indicator regression. Both heads store an affine score per class and select its largest value. The dedicated C function uses the LDA head and has a legacy flag (`sparse_simpls_legacy`), not exposed by the role, that restores an older absolute soft-thresholding recipe so that old bundles can be reproduced.
 
 ### Sources and provenance
 
@@ -70,7 +70,7 @@ Selected-variable support and held-out class labels, including prediction after 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L21). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L22). Use the linked public header for the exact signature, configuration, and result handles.
 
 **R (source-verified):** [`sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

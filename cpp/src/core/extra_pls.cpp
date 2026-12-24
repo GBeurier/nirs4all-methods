@@ -872,7 +872,7 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         ctx.set_error("sparse PLS-DA needs at least two classes");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    const bool lda = cfg.sparse_pls_da_lda;
+    const bool lda = cfg.sparse_pls_da_lda && cfg.sparse_simpls_legacy == 0;
     const bool binary_response = lda && classes == 2;
     const std::size_t q = binary_response ? 1 : classes;
     std::vector<double> Yv(n * q, 0.0);

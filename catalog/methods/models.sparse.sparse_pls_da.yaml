@@ -49,8 +49,8 @@ notes: |
   Sparse PLS thresholds each latent direction and refits SIMPLS on the selected predictors.
   The default SIMPLS selection projects the active predictors off the fitted rotations.
   PLS2 selection keeps the predictors fixed and uses response residuals.
-  The historical default classifier=indicator takes the greatest fitted indicator.
-  classifier=lda fits a pooled-covariance discriminant with empirical class priors on the
+  classifier=indicator, the default up to 1.10, takes the greatest fitted indicator.
+  classifier=lda, the default as in spls::splsda, fits a pooled-covariance discriminant with empirical class priors on the
   sparse scores, using one binary indicator or a column for each multiclass label.
   The published spls::splsda qualification covers classifier=lda and select=simpls.
 c_surface:
@@ -79,7 +79,7 @@ estimator:
     - name: "classifier"
       type: "enum"
       choices: "[indicator, lda]"
-      default: "indicator"
+      default: "lda"
       elided: true
 fq_name: "n4m.estimators.classification.sparse_pls_da"
 leaf: "sparse_pls_da"

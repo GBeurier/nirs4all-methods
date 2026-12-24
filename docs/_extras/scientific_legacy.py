@@ -93,7 +93,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
             r"The prediction surface returns the class with the highest score. Tune $\eta$ "
             r"and the component count on validation data. The active set grows with the component "
             r"index. `classifier='lda'` fits the discriminant on sparse SIMPLS scores as in "
-            r"`spls::splsda`. The historical `classifier='indicator'` assigns the class "
+            r"`spls::splsda` and is the default. `classifier='indicator'` assigns the class "
             r"with the largest fitted indicator."
         ),
         _src("cpp/src/core/extra_pls.cpp"),
@@ -1786,10 +1786,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"$\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and "
                        r"`maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with "
                        r"`select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is "
-                       r"refused. The native role exposes `classifier='lda'` for the two-stage "
-                       r"algorithm and `classifier='indicator'` (default) for the historical "
+                       r"refused. The native role exposes `classifier='lda'` (default) for the published "
+                       r"two-stage algorithm and `classifier='indicator'` for the "
                        r"indicator regression. Both heads store an affine score per class and "
-                       r"select its largest value. The dedicated C function uses the indicator "
+                       r"select its largest value. The dedicated C function uses the LDA "
                        r"head and has a legacy flag "
                        r"(`sparse_simpls_legacy`), not exposed by the role, that restores an older "
                        r"absolute soft-thresholding recipe so that old bundles can be reproduced."),

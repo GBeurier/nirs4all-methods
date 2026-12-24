@@ -18,26 +18,26 @@ test_that("sparse_pls_da_fit uses its threshold", {
                "sparsity_lambda")
 })
 
-test_that("sparse_pls_da_fit gives the coefficients of the spls package", {
+test_that("sparse_pls_da_fit gives the discriminant of the spls package", {
   labels <- (0:29) %% 3L
   X <- outer(1:30, 1:12, function(i, j) sin(0.7 * i * j) + cos(0.3 * i + j) * j / 4)
   for (k in 1:3) X[, k] <- X[, k] + 2 * (labels == k - 1)
-  # First two rows of predict(spls::spls(X, diag(3)[labels + 1, ], K = 2, eta = eta), X),
-  # spls 2.3.2, eps = 1e-10, maxstep = 5000.
+  # First two rows of the linear discriminants (moment covariance, empirical priors) on the scores of
+  # spls::splsda(X, labels, K = 2, eta = eta), spls 2.3.2, eps = 1e-10, maxstep = 5000.
   expected <- list(
-    list(0.05, 3, c(0.9970298857, 0.1994212089, -0.1964510946,
-                    0.2718802760, 0.9937053051, -0.2655855811)),
-    list(0.5, 8, c(0.8030858736, 0.3514304476, -0.1545163213,
-                   0.1655224506, 1.0317909577, -0.1973134084)),
-    list(0.8, 9, c(0.9235299047, 0.2375653487, -0.1610952533,
-                   0.3655690720, 0.9199726966, -0.2855417685)))
+    list(0.05, 3, c(3.3199232259, -12.3015202591, -8.2676453824,
+                    -10.9033401768, 6.7313030956, -13.0772053344)),
+    list(0.5, 8, c(0.8866394027, -3.6500310607, -11.4115276919,
+                   -5.5932606068, 6.3578827124, -14.9395414555)),
+    list(0.8, 9, c(1.0324213341, -7.2290135373, -9.1477088873,
+                   -5.5555377124, 6.5245983644, -16.3133617426)))
   # The field predictions holds class indicators, so the decision values come from the coefficients.
   centred <- sweep(X, 2, colMeans(X))[1:2, ]
   for (case in expected) {
     fit <- sparse_pls_da_fit(X, labels, 2L, sparsity_lambda = case[[1]])
     expect_equal(sum(rowSums(abs(fit$coefficients)) == 0), case[[2]])
-    values <- 1 / 3 + centred %*% fit$coefficients
-    expect_lt(max(abs(as.numeric(t(values)) - case[[3]])), 1e-9)
+    values <- sweep(centred %*% fit$coefficients, 2, fit$y_mean, "+")
+    expect_lt(max(abs(as.numeric(t(values)) - case[[3]])), 1e-8)
   }
   expect_identical(sparse_pls_da_fit(X, labels, 2L)$coefficients,
                    sparse_pls_da_fit(X, labels, 2L, sparsity_lambda = 0.05)$coefficients)

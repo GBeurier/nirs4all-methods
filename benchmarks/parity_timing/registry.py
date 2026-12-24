@@ -1914,41 +1914,13 @@ def _missing_aware_nipals_pls4all(ctx, cfg, X, Y, *, n_components, **_):
 
 def _sparse_pls_da_pls4all(ctx, cfg, X, Y, *, n_components,
                             sparsity_lambda, n_classes, classifier="argmax", **kwargs):
-    """pls4all sparse PLS-DA wrapper.
+    """Sparse PLS-DA role: the LDA head of R `spls::splsda`, or the argmax of the class indicators."""
+    from n4m.roles import SparsePLSDA
 
-    Default path: Chun & Keles
-    2010 sparse SIMPLS on dummy-coded class labels with
-    `scale_x = TRUE`, `scale_y = FALSE` (matches R `spls::splsda`'s
-    pipeline), then argmax → one-hot predictions emitted by the C API.
-
-    Setting `cfg.sparse_simpls_legacy = 1` selects the pre-0.97.x naive
-    `simple_simpls + soft_threshold(weights)` recipe; that opt-in path
-    is not exercised by the parity registry.
-    """
-    if classifier == "lda":
-        from n4m.roles import SparsePLSDA
-
-        model = SparsePLSDA(n_components=n_components, sparsity_lambda=sparsity_lambda,
-                            classifier=classifier).fit(X, kwargs["y_labels"])
-        labels = np.asarray(model.predict(X), dtype=int).reshape(-1)
-        return _PredictionsOnlyResult(np.eye(n_classes)[labels])
-
-    import pls4all
-    cfg.algorithm = pls4all.Algorithm.SPARSE_PLS
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.sparsity_lambda = sparsity_lambda
-    cfg.center_x = True
-    cfg.center_y = True
-    cfg.scale_x = True
-    cfg.scale_y = False
-    # Match R `spls::spls.dv` (and `SparsePlsDaPythonReference`) inner
-    # power-iteration convergence parameters when q > 1.
-    cfg.tol = 1e-4
-    cfg.max_iter = 100
-    labels = kwargs["y_labels"]
-    return pls4all.sparse_pls_da_fit(ctx, cfg, X, labels)
+    model = SparsePLSDA(n_components=n_components, sparsity_lambda=sparsity_lambda,
+                        classifier="lda" if classifier == "lda" else "indicator").fit(X, kwargs["y_labels"])
+    labels = np.asarray(model.predict(X), dtype=int).reshape(-1)
+    return _PredictionsOnlyResult(np.eye(n_classes)[labels])
 
 
 def _group_sparse_pls_python(X: np.ndarray, Y: np.ndarray,

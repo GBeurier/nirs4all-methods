@@ -9,7 +9,8 @@ extern "C" {
 #endif
 
 /* Sparse PLS-DA (§7). Dummy-encodes integer class labels then runs
- * sparse SIMPLS with the configured `sparsity_lambda` from `cfg`.
+ * sparse SIMPLS with the configured `sparsity_lambda` from `cfg`, and
+ * fits a linear discriminant on the sparse scores, as spls::splsda.
  * `y_labels` must be a length-n_samples buffer of non-negative class
  * IDs (max value implies n_classes). The result contains:
  *   "coefficients"  (n_features x n_classes)
