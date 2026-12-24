@@ -442,8 +442,10 @@ struct HeadSpec {
     double exponent{0};
 };
 
+// `prefixes` receives the heads with 1, 2, ... components, when the solver has them.
 n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows, std::size_t cols,
-                      const Vec& Y, std::size_t q, Head& out) {
+                      const Vec& Y, std::size_t q, Head& out,
+                      std::vector<Head>* prefixes = nullptr) {
     Config cfg;
     cfg.scale_x = 0;
     cfg.scale_y = 0;
@@ -467,8 +469,12 @@ n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows,
         cfg.center_x = 0;
         cfg.center_y = h.center_y ? 1 : 0;
         SweepResult r;
+        std::vector<std::pair<Vec, Vec>> path;
         const n4m_status_t st = run_moment_final_fit(ctx, cfg, Zv, view_of(Ym, rows, q), 1,
-                                                     static_cast<double>(h.components), r);
+                                                     static_cast<double>(h.components), r, &path);
+        if (st == N4M_OK && prefixes != nullptr) {
+            for (auto& [beta, offset] : path) prefixes->push_back({std::move(beta), std::move(offset)});
+        }
         out.beta = std::move(r.coefficients);
         out.offset = std::move(r.intercept);
         return st;
@@ -515,14 +521,51 @@ n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows,
         return N4M_OK;
     }
     WeightedPlsResult r;
-    const n4m_status_t st = fit_ridge_pls(ctx, cfg, Zv, view_of(Ym, rows, q), h.lambda, r);
+    std::vector<Vec> path;
+    const n4m_status_t st = fit_ridge_pls(ctx, cfg, Zv, view_of(Ym, rows, q), h.lambda, r,
+                                          prefixes != nullptr ? &path : nullptr);
     if (st != N4M_OK) return st;
-    out.beta = std::move(r.coefficients);
-    out.offset.assign(q, 0.0);
-    for (std::size_t t = 0; t < q; ++t) {
-        double dot = 0.0;
-        for (std::size_t j = 0; j < cols; ++j) dot += r.x_mean[j] * out.beta[j * q + t];
-        out.offset[t] = r.y_mean[t] - dot;
+    const auto head_of = [&](Vec beta) {
+        Vec offset(q);
+        for (std::size_t t = 0; t < q; ++t) {
+            double dot = 0.0;
+            for (std::size_t j = 0; j < cols; ++j) dot += r.x_mean[j] * beta[j * q + t];
+            offset[t] = r.y_mean[t] - dot;
+        }
+        return Head{std::move(beta), std::move(offset)};
+    };
+    out = head_of(std::move(r.coefficients));
+    for (Vec& beta : path) prefixes->push_back(head_of(std::move(beta)));
+    return N4M_OK;
+}
+
+// Every head of the grid on one training set. The first components of a PLS do
+// not depend on the next ones, so one fit of the largest count gives the smaller
+// counts of the same lambda. With `skip_failed`, a count above one that the
+// solver cannot compute leaves an empty head.
+n4m_status_t fit_heads(Context& ctx, const std::vector<HeadSpec>& grid, bool skip_failed, Vec& Z,
+                       std::size_t rows, std::size_t cols, const Vec& Y, std::size_t q,
+                       std::vector<Head>& heads) {
+    heads.assign(grid.size(), {});
+    Index order(grid.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        return grid[a].components > grid[b].components;
+    });
+    for (std::size_t c : order) {
+        if (!heads[c].beta.empty()) continue;
+        std::vector<Head> prefixes;
+        const auto st = fit_head(ctx, grid[c], Z, rows, cols, Y, q, heads[c], &prefixes);
+        if (st == N4M_ERR_NUMERICAL_FAILURE && skip_failed && grid[c].components > 1) {
+            heads[c] = {};
+            continue;
+        }
+        if (st != N4M_OK) return st;
+        for (std::size_t s = 0; s < grid.size() && !prefixes.empty(); ++s) {
+            const auto k = static_cast<std::size_t>(grid[s].components);
+            if (heads[s].beta.empty() && grid[s].lambda == grid[c].lambda && k <= prefixes.size())
+                heads[s] = prefixes[k - 1];
+        }
     }
     return N4M_OK;
 }
@@ -921,19 +964,19 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
             if (st != N4M_OK) return st;
             continue;
         }
+        std::vector<Head> heads;
+        st = fit_heads(ctx, grid, options.skip_failed_components, Ztr, fold.train.size(), width,
+                       Ytr, q, heads);
+        if (st != N4M_OK) return st;
         for (std::size_t c = 0; c < grid.size(); ++c) {
-            Head h;
-            st = fit_head(ctx, grid[c], Ztr, fold.train.size(), width, Ytr, q, h);
             // Past the rank of the fold there is no such model: it cannot win.
-            if (st == N4M_ERR_NUMERICAL_FAILURE && options.skip_failed_components &&
-                grid[c].components > 1) {
+            if (heads[c].beta.empty()) {
                 for (std::size_t i : fold.valid)
                     for (std::size_t t = 0; t < q; ++t)
                         oof[c][i * q + t] = std::numeric_limits<double>::infinity();
                 continue;
             }
-            if (st != N4M_OK) return st;
-            predict_rows(Zva, width, h, q, fold.valid, oof[c]);
+            predict_rows(Zva, width, heads[c], q, fold.valid, oof[c]);
         }
     }
     const bool rpls = options.head == SuperblockHead::kRidgePls;
@@ -1447,11 +1490,11 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
             }
             if (st != N4M_OK) return st;
             const Vec Ytr = take_rows(Yd, q, fold.train);
+            std::vector<Head> heads;
+            st = fit_heads(ctx, grid, false, Ztr, ntr, p, Ytr, q, heads);
+            if (st != N4M_OK) return st;
             for (std::size_t c = 0; c < per_chain; ++c) {
-                Head h;
-                st = fit_head(ctx, grid[c], Ztr, ntr, p, Ytr, q, h);
-                if (st != N4M_OK) return st;
-                predict_rows(Zva, p, h, q, fold.valid, oof[c]);
+                predict_rows(Zva, p, heads[c], q, fold.valid, oof[c]);
             }
         }
         for (std::size_t c = 0; c < per_chain; ++c) {

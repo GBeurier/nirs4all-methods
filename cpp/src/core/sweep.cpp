@@ -2742,7 +2742,9 @@ n4m_status_t run_moment_final_fit(Context& ctx,
                                   const n4m_matrix_view_t& Y,
                                   std::int32_t head_id,
                                   double param,
-                                  SweepResult& out) {
+                                  SweepResult& out,
+                                  std::vector<std::pair<std::vector<double>,
+                                                        std::vector<double>>>* prefixes) {
     n4m_status_t st = validate_xy(ctx, X, Y);
     if (st != N4M_OK) return st;
     if (head_id != 0 && head_id != 1) {
@@ -2825,6 +2827,9 @@ n4m_status_t run_moment_final_fit(Context& ctx,
                                           prefix_fits, &used_cuda_device);
             if (st != N4M_OK) return st;
             final_fit = prefix_fits[static_cast<std::size_t>(component - 1)];
+            for (auto& fit : prefix_fits) {
+                if (prefixes != nullptr) prefixes->emplace_back(fit.coefficients, fit.intercept);
+            }
             out.n_pls_moment_candidates = 1;
             out.n_pls_moment_final_fits = 1;
             if (used_cuda_device) {

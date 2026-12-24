@@ -95,8 +95,11 @@ or three components, which is too few for most spectra.
   200: set `screen_rank=0` for their old results.
 - `aom_pop.aom_chain_ridge_pls`, `aom_pop.aom_pls_superblock` and
   `aom_pop.aom_ridge_pls_superblock`: `pls_components` is 1 to 15. It was 2. Set
-  `pls_components=[2]` for the old results. Both superblock fits take longer in
-  proportion to the number of counts: give a shorter list if time matters.
+  `pls_components=[2]` for the old results. One fit of the largest count of
+  each fold now gives the smaller counts, with the same bytes. With 1 to 15 on 60
+  spectra of 576 wavelengths, the ridge superblock takes 162 s in place of 1315 s,
+  the PLS superblock 17 s in place of 159 s and the grid of the chains 5 s in
+  place of 24 s.
 - With few rows or wavelengths, `max_components` and the default list are reduced
   to what the smallest training fold allows, so the defaults work from six rows.
   A `max_components` that was too large was refused before, except when it was

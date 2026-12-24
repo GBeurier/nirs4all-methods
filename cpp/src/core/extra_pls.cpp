@@ -293,6 +293,11 @@ void splsda_spls_dv(const std::vector<double>& Z,
     out = c;
 }
 
+// Coefficients of the first `a` of the `stride` NIPALS components.
+void nipals_coefficients(const std::vector<double>& W, const std::vector<double>& P_load,
+                         const std::vector<double>& Q_load, std::size_t stride, std::size_t a,
+                         std::size_t p, std::size_t q, std::vector<double>& coefficients);
+
 // NIPALS-PLS (regression deflation) on centered data, mirroring sklearn's
 // PLSRegression(algorithm="nipals") implementation in
 // sklearn/cross_decomposition/_pls.py. Returns regression coefficients
@@ -317,7 +322,8 @@ void splsda_spls_dv(const std::vector<double>& Z,
                                        std::vector<double> yk,
                                        std::size_t n, std::size_t p, std::size_t q,
                                        std::size_t a,
-                                       std::vector<double>& coefficients) {
+                                       std::vector<double>& coefficients,
+                                       std::vector<std::vector<double>>* prefixes = nullptr) {
     coefficients.assign(p * q, 0.0);
     if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
@@ -503,13 +509,24 @@ void splsda_spls_dv(const std::vector<double>& Z,
         }
     }
 
+    for (std::size_t k = 1; prefixes != nullptr && k <= a; ++k) {
+        prefixes->emplace_back(p * q);
+        nipals_coefficients(W, P_load, Q_load, a, k, p, q, prefixes->back());
+    }
+    nipals_coefficients(W, P_load, Q_load, a, a, p, q, coefficients);
+    return N4M_OK;
+}
+
+void nipals_coefficients(const std::vector<double>& W, const std::vector<double>& P_load,
+                         const std::vector<double>& Q_load, std::size_t stride, std::size_t a,
+                         std::size_t p, std::size_t q, std::vector<double>& coefficients) {
     // R = W @ pinv(P.T @ W); coef = R @ Q.T
     // P.T @ W is (a × a). Invert via Gauss-Jordan (matches simple_simpls).
     std::vector<double> pw(a * a, 0.0);
     for (std::size_t i = 0; i < a; ++i) {
         for (std::size_t j = 0; j < a; ++j) {
             double s = 0.0;
-            for (std::size_t f = 0; f < p; ++f) s += P_load[f * a + i] * W[f * a + j];
+            for (std::size_t f = 0; f < p; ++f) s += P_load[f * stride + i] * W[f * stride + j];
             pw[i * a + j] = s;
         }
     }
@@ -550,7 +567,7 @@ void splsda_spls_dv(const std::vector<double>& Z,
     for (std::size_t f = 0; f < p; ++f) {
         for (std::size_t j = 0; j < a; ++j) {
             double s = 0.0;
-            for (std::size_t i = 0; i < a; ++i) s += W[f * a + i] * inv[i * a + j];
+            for (std::size_t i = 0; i < a; ++i) s += W[f * stride + i] * inv[i * a + j];
             R[f * a + j] = s;
         }
     }
@@ -558,11 +575,10 @@ void splsda_spls_dv(const std::vector<double>& Z,
     for (std::size_t f = 0; f < p; ++f) {
         for (std::size_t c = 0; c < q; ++c) {
             double s = 0.0;
-            for (std::size_t k2 = 0; k2 < a; ++k2) s += R[f * a + k2] * Q_load[c * a + k2];
+            for (std::size_t k2 = 0; k2 < a; ++k2) s += R[f * a + k2] * Q_load[c * stride + k2];
             coefficients[f * q + c] = s;
         }
     }
-    return N4M_OK;
 }
 
 // SIMPLS in centered space. Builds the regression
@@ -2029,7 +2045,8 @@ n4m_status_t fit_ridge_pls(Context& ctx,
                             const n4m_matrix_view_t& X,
                             const n4m_matrix_view_t& Y,
                             double ridge_lambda,
-                            WeightedPlsResult& out) {
+                            WeightedPlsResult& out,
+                            std::vector<std::vector<double>>* prefixes) {
     out = WeightedPlsResult{};
     if (!(ridge_lambda >= 0.0) || !std::isfinite(ridge_lambda)) {
         ctx.set_error("ridge_lambda must be >= 0");
@@ -2067,10 +2084,13 @@ n4m_status_t fit_ridge_pls(Context& ctx,
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
         status = simple_simpls(ctx, X_buf, Y_buf, rows, p, q, a, coefs, nullptr);
     } else {
-        status = simple_nipals(ctx, X_buf, Y_buf, rows, p, q, a, coefs);
+        status = simple_nipals(ctx, X_buf, Y_buf, rows, p, q, a, coefs, prefixes);
     }
     if (status != N4M_OK) return status;
     unscale_coefficients(coefs, p, q, x_scale, y_scale);
+    if (prefixes != nullptr) {
+        for (auto& prefix : *prefixes) unscale_coefficients(prefix, p, q, x_scale, y_scale);
+    }
     out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);

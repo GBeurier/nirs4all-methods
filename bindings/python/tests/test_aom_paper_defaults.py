@@ -79,6 +79,36 @@ def test_class_function_and_role_have_the_same_defaults(name, rows):
         getattr(aom_search, name + "Regressor")(scale_x=False)
 
 
+@pytest.mark.parametrize("targets", [1, 2])
+@pytest.mark.parametrize("rank", [8, 3], ids=["full rank", "rank three"])
+@pytest.mark.parametrize(
+    ("name", "options"),
+    [
+        ("AOMPLSSuperblock", {}),
+        ("AOMRidgePLSSuperblock", {"ridge_lambdas": (0.0, 1.0)}),
+        ("AOMChainRidgePLS", {"ridge_lambdas": (0.0, 1.0), "policy": "grid"}),
+    ],
+    ids=lambda value: value if isinstance(value, str) else "",
+)
+def test_counts_of_one_fit_equal_single_fits(name, options, rank, targets):
+    """A list of counts takes the smaller ones from the fit of the largest."""
+    x, y = spectra(30, 24, rank, 2e-3 if rank == 8 else 0.0)
+    y = np.column_stack([y, x[:, 3]])[:, :targets]
+    cls = getattr(roles, name)
+    counts = (5, 1, 9, 3) if rank == 8 else (3, 1, 2)
+    fit = cls(pls_components=counts, **options).fit(x, y).fit_result_
+    scores = fit["candidate_scores"]
+    components = scores[:, 2 if name == "AOMChainRidgePLS" else 1]
+    for count in counts:
+        single = cls(pls_components=(count,), **options).fit(x, y).fit_result_
+        np.testing.assert_array_equal(
+            scores[components == count, -1], single["candidate_scores"][:, -1]
+        )
+        if count == fit["selected_n_components"]:
+            for key in ("oof_predictions", "input_coefficients"):
+                np.testing.assert_array_equal(fit[key], single[key])
+
+
 def operator_matrix(kind, params, columns):
     """The linear operators used below, written out with NumPy."""
     if kind == 0:

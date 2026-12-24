@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "n4m/n4m.h"
@@ -99,7 +100,8 @@ struct SweepResult {
 // Fit one already-selected Ridge/PLS candidate on all rows without running CV.
 // This is intentionally not a ranking entry point: selected_cv_rmse and
 // candidate_scores[..., cv_rmse] are NaN unless a higher-level wrapper injects
-// a previously verified exact-CV score.
+// a previously verified exact-CV score. The moment PLS computes every smaller
+// component count too: `prefixes` receives their coefficients and intercepts.
 [[nodiscard]] n4m_status_t run_moment_final_fit(
     Context& ctx,
     const Config& cfg,
@@ -107,7 +109,8 @@ struct SweepResult {
     const n4m_matrix_view_t& Y,
     std::int32_t head_id,
     double param,
-    SweepResult& out);
+    SweepResult& out,
+    std::vector<std::pair<std::vector<double>, std::vector<double>>>* prefixes = nullptr);
 
 // Internal acceleration hook used by strict-linear AOM chain sweeps. The
 // caller provides all-sample and held-out moments already expressed in the
