@@ -50,22 +50,15 @@ from build_methods import (  # noqa: E402
 )
 from generate_scientific_reference_index import _links, validate_records  # noqa: E402
 from method_benchmark_tables import replace_benchmark_section  # noqa: E402
+from method_examples import article_examples  # noqa: E402
 from public_api_docs import (  # noqa: E402
     binding_for_catalog,
-    cross_bindings_for_catalog,
-    scan_matlab_public_api,
     scan_public_api,
-    scan_r_public_api,
 )
 
 CATALOG = parse_methods_catalog(ROOT / "catalog" / "methods")
 CATALOG_IDS = {method["method_id"] for method in CATALOG}
 REGISTRY_SIZE = len(json.loads(TRUTH_SOURCES_LOCK_JSON.read_bytes())["methods"])
-# Compatibility floors for the existing verified bindings. Adding a method or a
-# binding only changes the owner declaration and generated corpus.
-MIN_PYTHON_VERIFIED = 208
-MIN_R_VERIFIED = 91
-MIN_MATLAB_VERIFIED = 71
 
 SCIENTIFIC_HEADINGS = (
     "### Bibliographic source",
@@ -550,18 +543,6 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
     out = corpus.first
     page_for = _coverage_pages(out)
     public = scan_public_api()
-    r_public = scan_r_public_api()
-    matlab_public = scan_matlab_public_api()
-    python_bindings = {
-        method["method_id"]: binding_for_catalog(method, public) for method in CATALOG
-    }
-    assert (
-        sum(binding is not None for binding in python_bindings.values())
-        >= MIN_PYTHON_VERIFIED
-    )
-
-    rendered_r = 0
-    rendered_matlab = 0
     for method in CATALOG:
         method_id = method["method_id"]
         text = page_for[method_id].read_text(encoding="utf-8")
@@ -574,49 +555,24 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
             or "### API" in text
         ), method_id
 
-        binding = python_bindings[method_id]
-        if binding is None:
-            assert "Python (verified public re-export)" not in text, method_id
-            assert "cpp/include/n4m/" in text, (
-                f"{method_id}: C-only surface lacks header link"
-            )
-        else:
-            assert binding["import"] in text, (
-                f"{method_id}: missing verified Python import"
-            )
-            assert f"{binding['symbol']}{binding['signature'] or '(...)'}" in text, (
-                f"{method_id}: missing exact Python signature"
-            )
+        binding = binding_for_catalog(method, public)
+        assert binding["import"] in text, f"{method_id}: missing Python import"
+        assert f"{binding['symbol']}{binding['signature']}" in text, (
+            f"{method_id}: missing exact Python signature"
+        )
+        for example in article_examples(method):
+            assert f"**{example['language']} (source-verified):**" in text, method_id
+            assert example["code"] in text, f"{method_id}: {example['language']} code"
 
         for symbol in catalog_c_symbols(method):
             assert symbol in text, (
                 f"{method_id}: catalog C ABI symbol omitted: {symbol}"
             )
 
-        cross = cross_bindings_for_catalog(method, r_public, matlab_public)
-        for key, label in (
-            ("r", "R (source-verified)"),
-            ("matlab", "MATLAB / Octave (source-verified)"),
-        ):
-            binding = cross.get(key)
-            if binding is None:
-                continue
-            assert label in text, f"{method_id}: {key} source-verified binding omitted"
-            assert f"{binding['symbol']}{binding['signature'] or '(...)'}" in text, (
-                f"{method_id}: {key} signature drift"
-            )
-            if key == "r":
-                rendered_r += 1
-            else:
-                rendered_matlab += 1
-
         pre_benchmark = text.split("### Benchmarks", maxsplit=1)[0]
         assert not _RETIRED_ROUTE.search(pre_benchmark), (
             f"{method_id}: retired route appears outside benchmark provenance"
         )
-
-    assert rendered_r >= MIN_R_VERIFIED
-    assert rendered_matlab >= MIN_MATLAB_VERIFIED
 
 
 def test_source_generation_leaves_a_slot_for_qualified_benchmarks(
@@ -649,18 +605,15 @@ def test_union_parameter_annotations_do_not_split_markdown_table_cells(
     corpus: GeneratedCorpus,
 ) -> None:
     """A union annotation must remain one cell when Sphinx parses the table."""
-    pcr = (corpus.first / "pcr.md").read_text(encoding="utf-8")
-    row = next(line for line in pcr.splitlines() if line.startswith("| `center_x` |"))
+    page = (corpus.first / "diagnostics_explain_linear_shap.md").read_text(
+        encoding="utf-8"
+    )
+    row = next(line for line in page.splitlines() if line.startswith("| `intercept` |"))
     # Markdown tables use ``|`` as a cell separator.  The source annotation
-    # is ``bool | None`` and therefore needs an escaped pipe in generated
+    # is ``ArrayLike | None`` and therefore needs an escaped pipe in generated
     # Markdown; checking the parsed cells catches visually shifted HTML rows.
     cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", row)[1:-1]]
-    assert cells == [
-        "`center_x`",
-        r"`bool \| None`",
-        "`True`",
-        "current public binding signature",
-    ]
+    assert cells == ["`intercept`", r"`ArrayLike \| None`", "`None`"]
 
 
 def test_committed_corpus_matches_clean_generation_and_preserves_manual_pages(

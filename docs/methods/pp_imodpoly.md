@@ -6,43 +6,89 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_imodpoly_*`
 
 Improved modified polynomial baseline correction (Zhao, Lui, McLean and Zeng 2007).
 
-<details>
-<summary>Full binding docstring</summary>
-
-```text
-Improved modified polynomial baseline correction (Zhao, Lui, McLean and Zeng 2007).
-
-The defaults are the paper's: peak removal after the first fit, the residual standard deviation over the retained
-points and a stop at a 5 % relative change of that deviation. ``deviation_points="all"`` with ``tol=1e-3``
-reproduces pybaselines ``imodpoly``.
-```
-</details>
-
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `polyorder` | `int` | `2` |
-| `max_iter` | `int` | `250` |
-| `tol` | `float` | `0.05` |
-| `mask_initial_peaks` | `bool` | `True` |
-| `deviation_points` | `str` | `'retained'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `polyorder` | `int` | `2` | Highest degree of the polynomial used to describe the spectral background. Minimum `0`. |
+| `max_iter` | `int` | `250` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `tol` | `double` | `0.05` | Relative residual-standard-deviation change used to stop fitting. Minimum `0.0`. |
+| `mask_initial_peaks` | `bool` | `true` | Exclude channels above the initial fitted polynomial plus one residual standard deviation from later fits. |
+| `deviation_points` | `enum` | `"retained"` | Channels used to estimate residual spread after the first fit. All-channel deviation still fits only the retained channels when masking is enabled. Values are `retained`, `all`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_imodpoly_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L111) · [`n4m_transform_imodpoly_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L121) · [`n4m_transform_imodpoly_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L126) · [`n4m_transform_imodpoly_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L127). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IModPoly(*, polyorder=2, max_iter=250, tol=0.05, mask_initial_peaks=True, deviation_points='retained')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5670).
 
 ```python
-from n4m.transform.baseline import IModPoly
+from n4m.roles import IModPoly
+
+model = IModPoly()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`IModPoly(polyorder: int = 2, max_iter: int = 250, tol: float = 0.05, mask_initial_peaks: bool = True, deviation_points: str = 'retained')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L171).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_imodpoly.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1531)
+**R (source-verified):** [`n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1531).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_imodpoly.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_imodpoly()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.baselines.imodpoly');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`IModPoly.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6192).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IModPoly();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.baselines.imodpoly";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

@@ -8,26 +8,86 @@ Per-column integer binning using uniform or quantile edges.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `n_bins` | `int` | `5` |
-| `strategy` | `str \| int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_bins` | `int` | `5` | Requested number of intervals per fitted feature. Minimum `2`. |
+| `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
+| `encode` | `enum` | `"ordinal"` | Return bin indices or a dense indicator matrix in feature order. Each block contains the bins remaining after edge deduplication. Values are `ordinal`, `onehot`. |
+| `return_centers` | `bool` | `false` | Expose fitted bin_centers and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c]. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_kbins_discretizer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L59) · [`n4m_transform_kbins_discretizer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L62) · [`n4m_transform_kbins_discretizer_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L63) · [`n4m_transform_kbins_discretizer_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L65) · [`n4m_transform_kbins_discretizer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L67). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IntegerKBinsDiscretizer(*, n_bins=5, strategy='uniform', encode='ordinal', return_centers=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6198).
 
 ```python
-from n4m.transform.resampling import IntegerKBinsDiscretizer
+from n4m.roles import IntegerKBinsDiscretizer
+
+model = IntegerKBinsDiscretizer()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`IntegerKBinsDiscretizer(n_bins: int = 5, strategy: str | int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L182).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_kbins_disc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1633)
+**R (source-verified):** [`n4m_kbins_discretizer(n_bins = 5L, strategy = "uniform", encode = "ordinal", return_centers = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1633).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_kbins_disc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_kbins_discretizer()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.resampling.kbins_discretizer');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`IntegerKBinsDiscretizer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6751).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IntegerKBinsDiscretizer();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.resampling.kbins_discretizer";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

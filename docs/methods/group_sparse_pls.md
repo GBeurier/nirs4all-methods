@@ -11,17 +11,14 @@ Group PLS (gPLS)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `X` | `Any` | `required` | current public binding signature |
-| `y` | `Any` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `group_assignment` | `Any` | `required` | current public binding signature |
-| `keep_groups` | `Any` | `0` | current public binding signature |
-| `mode` | `str` | `'regression'` | current public binding signature |
-| `scale` | `bool` | `True` | current public binding signature |
-| `max_iter` | `int` | `500` | current public binding signature |
-| `tol` | `float` | `1e-06` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `keep_groups` | `int_array` | `[0]` | Counts of groups retained per component. Zero retains all groups, so the default array containing zero imposes no group restriction. Minimum `0`. |
+| `mode` | `enum` | `"regression"` | Deflate the response using the predictor score for regression or using its own score for canonical extraction. Values are `regression`, `canonical`. |
+| `scale` | `bool` | `true` | Standardize calibration predictor columns before evaluating group scores. |
+| `max_iter` | `int` | `500` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `tol` | `double` | `1e-06` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). Minimum `0.0`. |
 
 ## Explanations
 
@@ -71,17 +68,75 @@ Held-out predictions.
 
 **C ABI (ABI 2):** [`n4m_estimators_group_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L230) · [`n4m_estimators_group_sparse_pls_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L227). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`GroupSparsePLS(*, n_components=2, keep_groups=(0,), mode='regression', scale=True, max_iter=500, tol=1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5018).
 
 ```python
-from n4m.estimators.regression.sparse import group_sparse_pls
+from n4m.roles import GroupSparsePLS
+
+model = GroupSparsePLS()
+model.fit(X_train, y_train, feature_groups=feature_groups)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `group_sparse_pls(X: Any, y: Any, *, n_components: int = 2, group_assignment: Any, keep_groups: Any = 0, mode: str = 'regression', scale: bool = True, max_iter: int = 500, tol: float = 1e-06)` ([`n4m/estimators/regression/sparse.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/sparse.py#L39)).
+Use one sample per row. Put the corresponding measured responses in y_train. Assign a group code to each column. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, keep_groups = 0L, mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-6)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1399).
 
-**MATLAB / Octave (source-verified):** [`group_sparse_pls(X, Y, n_components, group_assignment, keep_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_sparse_pls.m).
+```r
+library(n4m)
+spec <- n4m_group_sparse_pls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, feature_groups = feature_groups)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give a group ID for each column.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.sparse.group_sparse_pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('feature_groups', feature_groups));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give a group ID for each column.
+
+**JavaScript / WASM (source-verified):** [`GroupSparsePLS.fit(X_train, y_train, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5448).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.GroupSparsePLS();
+let predictions;
+try {
+  model.fit(X_train, y_train, { featureGroups: feature_groups });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Assign a group code to each column. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.sparse.group_sparse_pls";
+let inputs = FitInputs::new(x).y(y).feature_groups(&feature_groups);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use one integer group code per feature. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

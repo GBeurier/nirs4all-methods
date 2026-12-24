@@ -9,17 +9,19 @@ EMCUVE ensemble MC-UVE
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `noise_features` | `int` | `0` | current public binding signature |
-| `noise_scale` | `float` | `1e-10` | current public binding signature |
-| `noise_seed` | `int` | `0` | current public binding signature |
-| `n_ensembles` | `int` | `10` | current public binding signature |
-| `vote_threshold` | `float` | `0.5` | current public binding signature |
-| `sample_size` | `int` | `0` | current public binding signature |
-| `n_runs` | `int` | `100` | current public binding signature |
-| `threshold_mode` | `int` | `0` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `noise_features` | `int` | `0` | Number of artificial noise variables appended to X for the UVE threshold. Minimum `0`. |
+| `noise_scale` | `double` | `1e-10` | Amplitude of the artificial variables used as a noise benchmark. Minimum `0.0`. |
+| `noise_seed` | `int` (optional) | `0` | Seed for the appended noise variables. Minimum `0`. |
+| `n_ensembles` | `int` | `10` | Number of UVE replicates contributing votes. A feature qualifies at or above the specified vote fraction. Minimum `1`. |
+| `vote_threshold` | `double` | `0.5` | Minimum fraction of selecting members, including equality. Minimum `0.0`. Maximum `1.0`. |
+| `sample_size` | `int` | `0` | Number of calibration observations used in each resampled fit. Minimum `0`. |
+| `n_runs` | `int` | `100` | Number of repeated randomized models or searches used to estimate the final ranking. Minimum `2`. |
+| `threshold_mode` | `enum` | `"abs_max"` | Whether to take the absolute value after finding the maximum signed noise stability or before taking the maximum. Values are `abs_max`, `max_abs`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 
@@ -59,27 +61,76 @@ The aligned stage has equal support and max absolute 1.40e-12, max relative 1.06
 
 **C ABI (ABI 2):** [`n4m_feature_selection_emcuve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L408) · [`n4m_feature_selection_emcuve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L722). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`EMCUVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, n_ensembles=10, vote_threshold=0.5, sample_size=0, n_runs=100, threshold_mode='abs_max')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7609).
 
 ```python
-from n4m.feature_selection.wrapper import EMCUVE
+from n4m.roles import EMCUVE
+
+model = EMCUVE()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, sample_size: int = 0, n_runs: int = 100, threshold_mode: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L761)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1915).
 
 ```r
 library(n4m)
-result <- emcuve_select(X, Y)
+spec <- n4m_emcuve()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.emcuve_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.emcuve');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`EMCUVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8276).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.EMCUVE();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.emcuve";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

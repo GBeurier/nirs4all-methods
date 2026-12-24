@@ -6,29 +6,71 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.local_
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import LocalDensity`
+**Python (source-verified):** [`LocalDensity(*, valid_mask=(), mode='training', n_neighbors=20, neighbourhood='k_distance', density_offset=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2835).
 
-**Signature:** [`LocalDensity(*, valid_mask = (), mode = 'training', n_neighbors = 20, neighbourhood = 'k_distance', density_offset = 0, preset = 'none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2835)
+```python
+from n4m.roles import LocalDensity
 
-**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+result = LocalDensity().run(X)
+```
+
+Use one sample per row.
+
+**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1003).
 
 ```r
 library(n4m)
-result <- n4m_local_density()
+spec <- n4m_local_density()
+result <- n4m_run(spec, X)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_local_density.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.local_density', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`LocalDensity.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3057).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.LocalDensity().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.local_density";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let lof_values = result.double_matrix("lof_values")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `valid_mask` | `—` | `()` |
-| `mode` | `—` | `'training'` |
-| `n_neighbors` | `—` | `20` |
-| `neighbourhood` | `—` | `'k_distance'` |
-| `density_offset` | `—` | `0` |
-| `preset` | `—` | `'none'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Optional completeness mask. Every supplied entry must be one. Minimum `0`. Maximum `1`. |
+| `mode` | `enum` | `"training"` | Training scores the calibration population against itself. Novelty scores new spectra against a frozen reference. Values are `training`, `novelty`. |
+| `n_neighbors` | `int` | `20` | Neighbour rank for LOF, capped at the reference population size minus one. Minimum `1`. Maximum `2147483647`. |
+| `neighbourhood` | `enum` | `"k_distance"` | Include ties at the k-distance or take exactly k neighbours in distance and row order. Values are `k_distance`, `exactly_k`. |
+| `density_offset` | `double` | `0.0` | Add this value to the mean reachability distance before inversion, for training and novelty scores. Minimum `0.0`. |
+| `preset` | `enum` | `"none"` | sklearn uses exactly k neighbours and adds 1e-10 before taking the reciprocal of the mean reachability distance. Values are `none`, `sklearn`. |
 
 ### Presets
 

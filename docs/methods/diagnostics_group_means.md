@@ -6,21 +6,65 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.group_means` · _C
 
 **C ABI (ABI 2):** [`n4m_stats_group_means`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L834). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import group_means`
+**Python (source-verified):** [`GroupMeans()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2755).
 
-**Signature:** [`group_means(x: ArrayLike, groups: ArrayLike, n_groups: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L167)
+```python
+from n4m.roles import GroupMeans
 
-**R (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = GroupMeans().run(X, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_means.m).
+Use one sample per row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_group_means()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L979).
+
+```r
+library(n4m)
+spec <- n4m_group_means()
+result <- n4m_run(spec, X, groups = groups)
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('diagnostics.group_means', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**JavaScript / WASM (source-verified):** [`GroupMeans.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2940).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.GroupMeans().run(X, undefined, { groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.group_means";
+let inputs = FitInputs::new(x).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let means = result.double_matrix("means")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `n_groups` | `int` | `required` |
+This operation has no declared tuning parameters.
 
 ## Explanations
 

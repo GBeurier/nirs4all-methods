@@ -9,20 +9,19 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `huber_k` | `double` | `0.0` | Tuning constant of the weight; 0 takes the published one: 4 for `prm`, 1.345 for `huber`, 4.685 for `tukey`. |
-| `max_irls_iter` | `int` | `30` | Maximum IRLS reweighting iterations. |
-| `center_x` | `bool` | `True` | Subtract the centre chosen by `centring` from X (Huber and Tukey: the mean). |
-| `scale_x` | `bool` | `False` | Divide the columns of X by their MAD times 1.4826 (Huber and Tukey: standard deviation). |
-| `center_y` | `bool` | `True` | Subtract the median of y (Huber and Tukey: the mean). |
-| `scale_y` | `bool` | `False` | Divide y by its MAD times 1.4826 (Huber and Tukey: standard deviation). |
-| `weighting` | `enum` | `prm` | Choices: prm, huber, tukey |
-| `tol` | `double` | `0.0` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
-| `centring` | `enum` | `l1_median` | Choices: l1_median, column_median |
-| `X` | `—` | `required` | current public binding signature |
-| `y` | `—` | `required` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `huber_k` | `double` | `0.0` | Tuning constant of the weight. 0 takes the published constant, 4 for prm, 1.345 for huber and 4.685 for tukey. The direct functions fit prm and need a value above 0. Minimum `0.0`. |
+| `max_irls_iter` | `int` | `30` | Maximum IRLS reweighting iterations. Minimum `1`. |
+| `center_x` | `bool` | `true` | Subtract the calibration centre of the spectra chosen by centring in the PRM profile. Residual IRLS uses means. |
+| `scale_x` | `bool` | `false` | Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations. |
+| `center_y` | `bool` | `true` | Subtract the response’s calibration median in the PRM profile. Residual IRLS uses means. |
+| `scale_y` | `bool` | `false` | Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations. |
+| `weighting` | `enum` | `"prm"` | Partial robust M regression or weighted PLS with Huber or Tukey residual weights. Each has its own constant huber_k. Values are `prm`, `huber`, `tukey`. |
+| `tol` | `double` | `0.0` | Stop when the largest absolute weight change is at most this value. Zero runs the requested iteration count. Minimum `0`. |
+| `centring` | `enum` | `"l1_median"` | Centre of the spectra and of the scores in the PRM profile, their L1 median or the median of each column. Values are `l1_median`, `column_median`. |
+| `preset` | `enum` | `"none"` | chemometrics_1_4_4_l1m gives the default of R prm and chemometrics_1_4_4 its opt='median'. Both repeat the medians of the scores in column-major order, so the fit depends on the row order. Values are `none`, `chemometrics_1_4_4`, `chemometrics_1_4_4_l1m`. |
 
 ### Presets
 
@@ -81,18 +80,77 @@ Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise ato
 
 **C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`RobustPLS(*, n_components=2, huber_k=0, max_irls_iter=30, center_x=True, scale_x=False, center_y=True, scale_y=False, weighting='prm', tol=0, centring='l1_median', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4887).
 
 ```python
-from n4m.estimators.regression.robust import robust_pls
-result = robust_pls(X, y)
+from n4m.roles import RobustPLS
+
+model = RobustPLS()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`robust_pls(formula, data, ncomp = 2L, huber_k = 4, max_irls_iter = 30L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`n4m_robust_pls(n_components = 2L, huber_k = 0.0, max_irls_iter = 30L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE, weighting = "prm", tol = 0.0, centring = "l1_median", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1381).
 
-**MATLAB / Octave (source-verified):** [`robust_pls(X, Y, n_components, huber_k, max_irls_iter)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/robust_pls.m).
+```r
+library(n4m)
+spec <- n4m_robust_pls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.regularized.robust_pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`RobustPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5329).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.RobustPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.regularized.robust_pls";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+**Python function:** [`robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788). Import it with `from n4m.estimators.regression.robust import robust_pls`. It has the parameters of this signature and not those of the table.
 
 **Registry parity references** 📐
 

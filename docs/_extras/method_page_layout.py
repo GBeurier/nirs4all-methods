@@ -247,16 +247,13 @@ def layout_method(
     api = sections.get("API and bindings") or sections.get("API surface", "")
     api, _, registry = api.partition("**Registry parity references**")
     signatures = [
-        line.replace("Source signature:", "Python signature ·").replace(
-            "**Signature:**", "**Python signature**"
-        )
+        line
         for line in api.splitlines()
         if line.startswith(
             (
-                "Source signature:",
-                "**Signature:**",
+                "**Python (source-verified)",
+                "**Python function:**",
                 "**R (source-verified)",
-                "**MATLAB / Octave (source-verified)",
             )
         )
     ]

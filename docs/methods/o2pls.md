@@ -10,12 +10,11 @@ O2PLS — bi-directional OPLS (Trygg & Wold 2003)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_targets` | `int` | `4` | registry benchmark cell value |
-| `n_predictive` | `int` | `2` | registry benchmark cell value |
-| `n_x_orthogonal` | `int` | `1` | registry benchmark cell value |
-| `n_y_orthogonal` | `int` | `1` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_predictive` | `int` | `2` | Number of joint (predictive) components shared by X and Y in O2-PLS. Minimum `1`. |
+| `n_x_orthogonal` | `int` | `1` | Number of X-orthogonal components (Y-irrelevant structure in X). Minimum `0`. |
+| `n_y_orthogonal` | `int` | `1` | Number of Y-orthogonal components (X-irrelevant structure in Y). Minimum `0`. |
 
 ## Explanations
 
@@ -50,9 +49,75 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`o2pls(formula, data, n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**Python (source-verified):** [`O2PLS(*, n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4303).
 
-**MATLAB / Octave (source-verified):** [`o2pls(X, Y, n_predictive, n_x_orthogonal, n_y_orthogonal)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/o2pls.m).
+```python
+from n4m.roles import O2PLS
+
+model = O2PLS()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Use a multivariate response block y_train with at least three columns. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1279).
+
+```r
+library(n4m)
+spec <- n4m_o2pls()
+fit <- n4m_estimator_fit(spec, X_train, y = Y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Use at least three columns in the paired second block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.o2pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, Y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Use at least three columns in the paired second block.
+
+**JavaScript / WASM (source-verified):** [`O2PLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4672).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.O2PLS();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use a multivariate response block y_train with at least three columns. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.o2pls";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. Use two matched blocks x and y, each with at least three independent columns. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

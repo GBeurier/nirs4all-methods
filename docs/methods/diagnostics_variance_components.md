@@ -6,21 +6,72 @@ _Namespace_: **`n4m.stats.variance_components`** · _Fully-qualified_: `n4m.stat
 
 **C ABI (ABI 2):** [`n4m_stats_variance_components_intervals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L744) · [`n4m_stats_variance_components_reml`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L715). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import variance_components`
+**Python (source-verified):** [`VarianceComponents(*, valid_mask=(), within_sd_confidence=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3344).
 
-**Signature:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L659)
+```python
+from n4m.roles import VarianceComponents
 
-**R (source-verified):** [`variance_components(x, groups, clusters = NULL, valid_mask = NULL, confidence = 0.95, bootstrap_draws = 0L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = VarianceComponents().run(X, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`variance_components(x, groups, clusters, valid_mask, confidence, bootstrap_draws, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/variance_components.m).
+Use one sample per row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_variance_components(valid_mask = c(), within_sd_confidence = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1117).
+
+```r
+library(n4m)
+spec <- n4m_variance_components()
+result <- n4m_run(spec, X, groups = groups)
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('diagnostics.variance_components', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**JavaScript / WASM (source-verified):** [`VarianceComponents.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3619).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.VarianceComponents().run(X, undefined, { groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.variance_components";
+let inputs = FitInputs::new(x).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let icc = result.double_matrix("icc")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
+
+**Python function:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L659). Import it with `from n4m.metrics.diagnostics import variance_components`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `valid_mask` | `ArrayLike \| None` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Eligibility mask marking values that contribute to spectral statistics. Minimum `0`. Maximum `1`. |
+| `within_sd_confidence` | `double` (optional) | `0.0` | Confidence level for the interval around the within-specimen standard deviation, or zero to omit it. Minimum `0.0`. Maximum `1.0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

@@ -8,23 +8,81 @@ Transfer by subtracting source mean and adding target mean.
 
 ## Parameters
 
-_No constructor parameters._
+This operation has no declared tuning parameters.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_local_centering_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L157) · [`n4m_transform_local_centering_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L159) · [`n4m_transform_local_centering_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L161) · [`n4m_transform_local_centering_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L167) · [`n4m_transform_local_centering_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L164). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`LocalCentering()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6494).
 
 ```python
-from n4m.transform.scatter import LocalCentering
+from n4m.roles import LocalCentering
+
+model = LocalCentering()
+model.fit(X_train, X_target=X_target)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`LocalCentering()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L203).
+Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_local_centering.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1717)
+**R (source-verified):** [`n4m_local_centering()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1717).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_local_centering.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_local_centering()
+fit <- n4m_estimator_fit(spec, X_train, X_target = X_target)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.scatter.local_centering');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('X_target', X_target));
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
+
+**JavaScript / WASM (source-verified):** [`LocalCentering.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7127).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.LocalCentering();
+let transformed;
+try {
+  model.fit(X_train, undefined, { XTarget: X_target });
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.scatter.local_centering";
+let inputs = FitInputs::new(x).x_target(x_target);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each row of x_target with the same sample in x. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

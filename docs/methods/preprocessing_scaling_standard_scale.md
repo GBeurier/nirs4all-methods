@@ -6,21 +6,83 @@ _Namespace_: **`n4m.transform.scaling`** · _Fully-qualified_: `n4m.transform.sc
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import StandardScale`
+**Python (source-verified):** [`StandardScale(*, with_mean=True, with_std=True, ddof=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6417).
 
-**Signature:** [`StandardScale(*, with_mean = True, with_std = True, ddof = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6417)
+```python
+from n4m.roles import StandardScale
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_scaling_standard_scale.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1693)
+model = StandardScale()
+model.fit(X_train)
+transformed = model.transform(X_new)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_scaling_standard_scale.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use one sample per row. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_standard_scale(with_mean = TRUE, with_std = TRUE, ddof = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1693).
+
+```r
+library(n4m)
+spec <- n4m_standard_scale()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.scaling.standard_scale');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`StandardScale.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7031).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.StandardScale();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.scaling.standard_scale";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `with_mean` | `—` | `True` |
-| `with_std` | `—` | `True` |
-| `ddof` | `—` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `with_mean` | `bool` | `true` | Subtract the fitted calibration mean of each channel. |
+| `with_std` | `bool` | `true` | Divide each wavelength by its fitted calibration standard deviation. |
+| `ddof` | `int` | `0` | Degrees of freedom subtracted from the number of calibration rows in the variance divisor. Minimum `0`. |
 
 ## Explanations
 

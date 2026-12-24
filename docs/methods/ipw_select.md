@@ -9,13 +9,13 @@ IPW-PLS iterative predictor weighting
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `10` | current public binding signature |
-| `n_iterations` | `int` | `10` | current public binding signature |
-| `threshold` | `float` | `0.01` | current public binding signature |
-| `scale` | `bool` | `True` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
+| `n_iterations` | `int` | `10` | Number of selection iterations or Monte-Carlo passes. Minimum `1`. |
+| `threshold` | `double` | `0.01` | Cutoff on normalized coefficient-and-scale importance used during iterative pruning. Minimum `0.0`. Maximum `1.0`. |
+| `scale` | `bool` | `true` | Standardize predictor and response columns before computing the IPW importance path. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 ## Explanations
 
@@ -48,27 +48,76 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L485) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L625). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IPW(*, n_components=10, n_iterations=10, threshold=0.01, scale=True, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7862).
 
 ```python
-from n4m.feature_selection.wrapper import IPW
+from n4m.roles import IPW
+
+model = IPW()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `IPW(*, n_components: int = 10, n_iterations: int = 10, threshold: float = 0.01, scale: bool = True, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L556)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1945).
 
 ```r
 library(n4m)
-result <- ipw_select(X, Y)
+spec <- n4m_ipw()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`ipw_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ipw_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.ipw_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.ipw');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`IPW.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8527).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IPW();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.ipw";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

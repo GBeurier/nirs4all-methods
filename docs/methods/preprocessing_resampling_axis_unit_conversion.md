@@ -6,26 +6,83 @@ _Namespace_: **`n4m.transform.resampling`** · _Fully-qualified_: `n4m.transform
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import AxisUnitConversion`
+**Python (source-verified):** [`AxisUnitConversion(*, source_unit='nm', target_unit='cm-1', spectral_density=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6142).
 
-**Signature:** [`AxisUnitConversion(*, source_unit = 'nm', target_unit = 'cm-1', spectral_density = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6142)
+```python
+from n4m.roles import AxisUnitConversion
 
-**R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+model = AxisUnitConversion()
+model.fit(X_train, axis=axis)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1621).
 
 ```r
 library(n4m)
-result <- n4m_axis_unit_conversion()
+spec <- n4m_axis_unit_conversion()
+fit <- n4m_estimator_fit(spec, X_train, axis = wavelengths)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_resampling_axis_unit_conversion.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.resampling.axis_unit_conversion');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('axis', wavelengths));
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
+
+**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6692).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.AxisUnitConversion();
+let transformed;
+try {
+  model.fit(X_train, undefined, { axis });
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.resampling.axis_unit_conversion";
+let inputs = FitInputs::new(x).axis(&wavelengths);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Give wavelengths in nm in column order. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `source_unit` | `—` | `'nm'` |
-| `target_unit` | `—` | `'cm-1'` |
-| `spectral_density` | `—` | `False` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `source_unit` | `enum` | `"nm"` | Unit in which the supplied spectral coordinates are expressed. Values are `nm`, `um`, `cm-1`. |
+| `target_unit` | `enum` | `"cm-1"` | Wavelength or wavenumber unit requested for the output coordinates. Values are `nm`, `um`, `cm-1`. |
+| `spectral_density` | `bool` | `false` | Apply the coordinate-change Jacobian to density values when converting the axis. |
 
 ## Explanations
 

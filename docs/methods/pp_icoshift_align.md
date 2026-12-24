@@ -8,27 +8,96 @@ Interval correlation shifting with fixed-size intervals.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `reference` | `—` | `None` |
-| `interval_size` | `int` | `32` |
-| `max_shift` | `int` | `5` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `reference` | `double_array` | `[]` | Spectrum defining the alignment target. An empty reference uses the calibration mean. |
+| `interval_size` | `int` | `32` | Nominal number of channels in one wavelength alignment region. Minimum `1`. |
+| `max_shift` | `int` | `5` | Maximum searched displacement from the original channel positions. Minimum `0`. |
+| `tail_mode` | `enum` | `"align"` | With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width. Values are `align`, `keep_last`. |
+| `lag_bounds` | `enum` | `"manual"` | With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search. Values are `manual`, `half_interval`. |
+| `preset` | `enum` | `"none"` | The icoshift_octave preset selects magnitude_full_intervals for the tested Octave transforms. Values are `none`, `icoshift_octave`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `icoshift_octave` | icoshift 3.0 with complex inverse FFT under GNU Octave | `correlation_peak=magnitude_full_intervals` | — |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_icoshift_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L26) · [`n4m_transform_icoshift_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L29) · [`n4m_transform_icoshift_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L31) · [`n4m_transform_icoshift_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L36) · [`n4m_transform_icoshift_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L33). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IcoshiftAlignment(*, reference=(), interval_size=32, max_shift=5, tail_mode='align', lag_bounds='manual', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5430).
 
 ```python
-from n4m.transform.alignment import IcoshiftAlignment
+from n4m.roles import IcoshiftAlignment
+
+model = IcoshiftAlignment()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L392).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_icoshift_align.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1483)
+**R (source-verified):** [`n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1483).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_icoshift_align.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_icoshift_align()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.alignment.icoshift_align');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`IcoshiftAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5915).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IcoshiftAlignment();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.alignment.icoshift_align";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

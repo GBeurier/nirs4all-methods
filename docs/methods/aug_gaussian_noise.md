@@ -8,27 +8,73 @@ Add IID Gaussian noise to each element of ``X``.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `sigma` | `float` | `0.01` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `sigma` | `double` | `0.01` | Noise standard deviation as a fraction of the spectrum's population standard deviation. Minimum `0.0`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `variation_scope` | `enum` | `"sample"` | Draw independently per spectrum or share one random realization across the batch. Values are `sample`, `batch`. |
+| `smoothing_kernel_width` | `double` | `0.0` | Gaussian standard deviation in channels for reflected convolution of the noise before scaling. Zero disables smoothing. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_gaussian_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L21) · [`n4m_augmentation_gaussian_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L16) · [`n4m_augmentation_gaussian_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`GaussianNoise(*, sigma=0.01, seed=None, variation_scope='sample', smoothing_kernel_width=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1757).
 
 ```python
-from n4m.augmentation.noise import GaussianAdditiveNoise
+from n4m.roles import GaussianNoise
+
+X_aug = GaussianNoise().augment(X_train)
 ```
 
-Source signature: [`GaussianAdditiveNoise(sigma: float = 0.01, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L354).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_gaussian_noise.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L769)
+**R (source-verified):** [`n4m_gaussian_noise(sigma = 0.01, seed = NULL, variation_scope = "sample", smoothing_kernel_width = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L769).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_gaussian_noise.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_gaussian_noise()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.noise.gaussian_noise', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`GaussianNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1787).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.GaussianNoise().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.noise.gaussian_noise";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

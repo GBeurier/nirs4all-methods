@@ -6,9 +6,86 @@ _Namespace_: **`n4m.estimators.regression.kernel`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/models_pls_kernel_rosipal_trejo.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1327)
+**Python (source-verified):** [`KernelRosipalTrejo(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, deflation='bilateral')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4578).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_pls_kernel_rosipal_trejo.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```python
+from n4m.roles import KernelRosipalTrejo
+
+model = KernelRosipalTrejo()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1327).
+
+```r
+library(n4m)
+spec <- n4m_kernel_rosipal_trejo()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.pls.kernel_rosipal_trejo');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`KernelRosipalTrejo.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4967).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.KernelRosipalTrejo();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.pls.kernel_rosipal_trejo";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `kernel` | `enum` | `"rbf"` | Similarity function used to construct the Gram matrix. Values are `linear`, `rbf`, `polynomial`. |
+| `gamma` | `double` | `0.0` | Nonlinear kernel coefficient. A zero value uses the reciprocal predictor count. Minimum `0.0`. |
+| `coef0` | `double` | `1.0` | Additive constant in the polynomial kernel. Minimum `0.0`. |
+| `degree` | `int` | `3` | Degree of the polynomial kernel (ignored otherwise). Minimum `1`. |
+| `deflation` | `enum` | `"bilateral"` | Use bilateral kernel-and-response deflation (default), or response-only updates with a fixed Gram matrix. Values are `bilateral`, `response_only`. |
 
 ## Explanations
 

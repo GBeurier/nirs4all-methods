@@ -8,32 +8,98 @@ Robust SNV using median + k * MAD.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `with_center` | `bool` | `True` |
-| `with_scale` | `bool` | `True` |
-| `k` | `float` | `1.4826` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `with_center` | `bool` | `true` | Subtract the row median before robust normalization. |
+| `with_scale` | `bool` | `true` | Divide by the scaled median absolute difference or absolute intensity. |
+| `k` | `double` | `1.4826` | Multiplier on median absolute dispersion used to estimate robust scale. Minimum `0.0`. |
+| `zero_spread` | `enum` | `"unscaled"` | The default `unscaled` uses unit scale for zero MAD. With `zero`, a non-positive or non-finite scale produces a zero row as in mioXpektron 0.0.4. Values are `unscaled`, `zero`. |
+| `nan_policy` | `enum` | `"propagate"` | The default `propagate` includes NaNs in the median inputs. Use `omit` to skip them as in mioXpektron 0.0.4. Values are `propagate`, `omit`. |
+| `nonfinite_output` | `enum` | `"keep"` | The default `keep` retains non-finite normalized values. Use `zero` to replace them with zero as in mioXpektron 0.0.4. Values are `keep`, `zero`. |
+| `preset` | `enum` | `"none"` | `preset="mioxpektron"` sets `zero_spread=zero`, `nan_policy=omit`, `nonfinite_output=zero` (mioXpektron 0.0.4). Values are `none`, `mioxpektron`, `desctools`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `mioxpektron` | mioXpektron 0.0.4 robust SNV | `zero_spread=zero`, `nan_policy=omit`, `nonfinite_output=zero` | — |
+| `desctools` | DescTools 0.99.60 RobScale on finite rows (zero denominator retained) | `mad_denominator=literal` | — |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_robust_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L50) · [`n4m_transform_robust_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L53) · [`n4m_transform_robust_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`RNV(*, with_center=True, with_scale=True, k=1.4826, zero_spread='unscaled', nan_policy='propagate', nonfinite_output='keep', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6660).
 
 ```python
-from n4m.transform.scatter import RNV
+from n4m.roles import RNV
+
+model = RNV()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`RNV(with_center: bool = True, with_scale: bool = True, k: float = 1.4826)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L111).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`robust_snv_transform(X, with_center = TRUE, with_scale = TRUE, k = 1.4826)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
+**R (source-verified):** [`n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826, zero_spread = "unscaled", nan_policy = "propagate", nonfinite_output = "keep", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1753).
 
 ```r
 library(n4m)
-result <- robust_snv_transform(X)
+spec <- n4m_robust_snv()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_rnv.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.scatter.robust_snv');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`RNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7327).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.RNV();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.scatter.robust_snv";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

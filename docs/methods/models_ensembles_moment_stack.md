@@ -6,18 +6,26 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.moment_stack
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.ensemble import moment_stack`
+**Python (source-verified):** [`moment_stack(X, y, **kwargs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8915).
 
-**Signature:** [`moment_stack(X, y, **kwargs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8915)
+```python
+from n4m.ensemble import moment_stack
 
+model = moment_stack(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Pair calibration spectra with measured responses. Keep the same columns for new samples.
 
 ### Parameters
 
+This table gives the parameters of the Python function `moment_stack`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `X` | `—` | `required` |
 | `y` | `—` | `required` |
-| `kwargs` | `—` | `required` |
+| `**kwargs` | `—` | `—` |
 
 ## Explanations
 

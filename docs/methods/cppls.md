@@ -11,12 +11,11 @@ CPPLS (Canonical Powered PLS, Indahl Liland & Næs 2009)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `gamma` | `double` | `0.5` | Balance of standard deviation and correlation in the loading weights (0 → largest standard deviation only, 0.5 → covariance, 1 → largest correlation only). |
-| `X` | `—` | `required` | current public binding signature |
-| `y` | `—` | `required` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `gamma` | `double` | `0.5` | Balance between the standard deviation of a predictor (toward 0) and its correlation with the responses (toward 1). 0.5 weights by the covariance: with one response this is PLS1. Minimum `0.0`. Maximum `1.0`. |
+| `preset` | `enum` | `"none"` | The pls_2_8_5 preset uses the responses without centring them in the canonical step, as the R package does. Values are `none`, `pls_2_8_5`. |
 
 ### Presets
 
@@ -57,18 +56,77 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_cppls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`CPPLS(*, n_components=2, gamma=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4459).
 
 ```python
-from n4m.estimators.regression.latent import cppls
-result = cppls(X, y)
+from n4m.roles import CPPLS
+
+model = CPPLS()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `cppls(X, y, *, gamma: float = 0.5, n_components: int = 2)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8660)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`cppls(formula, data, ncomp = 2L, gamma = 0.5, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
+**R (source-verified):** [`n4m_cppls(n_components = 2L, gamma = 0.5, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1309).
 
-**MATLAB / Octave (source-verified):** [`cppls(X, Y, n_components, gamma)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cppls.m).
+```r
+library(n4m)
+spec <- n4m_cppls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.pls.cppls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`CPPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4847).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.CPPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.pls.cppls";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+**Python function:** [`cppls(X, y, *, gamma: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8660). Import it with `from n4m.estimators.regression.latent import cppls`. It has the parameters of this signature and not those of the table.
 
 **Registry parity references** 📐
 

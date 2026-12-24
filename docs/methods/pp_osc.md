@@ -6,43 +6,86 @@ _Group_: **Feature extraction** · _C ABI_: `n4m_transform_osc_*`
 
 Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
 
-<details>
-<summary>Full binding docstring</summary>
-
-```text
-Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
-
-Removes ``n_components`` directions of ``X`` that are orthogonal to the univariate response ``y``
-(J. Chemometrics 16, 119-128, https://doi.org/10.1002/cem.695). With ``scale=True`` ``X`` and ``y``
-are centred and scaled by their column mean and sample standard deviation for the fit and the corrected
-spectra are returned on the input scale; with ``scale=False`` nothing is centred or scaled, so the filter
-acts on the raw matrix. A centred ``X`` of rank one is returned unchanged. The outputs equal
-``pyopls.OPLS(scale=True)`` returned on the input scale.
-```
-</details>
-
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `n_components` | `int` | `1` |
-| `scale` | `bool` | `True` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `1` | Number of response-orthogonal spectral directions to remove. Minimum `1`. |
+| `scale` | `bool` | `true` | Use calibration column means and sample standard deviations for the fit, then restore the input intensity scale. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_osc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L13) · [`n4m_transform_osc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L15) · [`n4m_transform_osc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L16) · [`n4m_transform_osc_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L22) · [`n4m_transform_osc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L25) · [`n4m_transform_osc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`OSC(*, n_components=1, scale=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6123).
 
 ```python
-from n4m.transform.orthogonalization import OSC
+from n4m.roles import OSC
+
+model = OSC()
+model.fit(X_train, y_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`OSC(n_components: int = 1, scale: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L27).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_osc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1615)
+**R (source-verified):** [`n4m_osc(n_components = 1L, scale = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1615).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_osc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_osc()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.orthogonalization.osc');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`OSC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6663).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.OSC();
+let transformed;
+try {
+  model.fit(X_train, y_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.orthogonalization.osc";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

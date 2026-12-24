@@ -9,24 +9,25 @@ GA-PLS genetic algorithm selection
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `autoscaling` | `enum` | `autoscaling` | Choices: raw, center, autoscaling |
-| `n_deletion_groups` | `int` | `5` |  |
-| `population_size` | `int` | `30` | Number of candidate feature subsets per generation. |
-| `initial_variables_mean` | `double` | `5.0` |  |
-| `max_variables` | `int` | `30` |  |
-| `mutation_probability` | `double` | `0.01` |  |
-| `crossover_probability` | `double` | `0.5` |  |
-| `backward_frequency` | `int` | `100` |  |
-| `n_runs` | `int` | `100` |  |
-| `max_components` | `int` | `15` |  |
-| `n_evaluations` | `int` | `200` |  |
-| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `procedure` | `enum` | `hybrid_stepwise` | Choices: hybrid_stepwise, elitist_binary |
-| `binary_population_size` | `int` | `100` |  |
-| `generations` | `int` | `5` |  |
-| `zero_to_one_ratio` | `int` | `10` |  |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `autoscaling` | `enum` | `"autoscaling"` | Standardize wavelength columns using their calibration variability. Values are `raw`, `center`, `autoscaling`. |
+| `n_deletion_groups` | `int` | `5` | Number of groups considered during the variable deletion step. Minimum `2`. |
+| `population_size` | `int` | `30` | Number of candidate feature subsets per generation. Minimum `2`. |
+| `initial_variables_mean` | `double` | `5.0` | Expected number of active wavelengths in the initial candidate masks. Minimum `0.0`. |
+| `max_variables` | `int` | `30` | Maximum number of wavelengths allowed in a candidate mask. Minimum `1`. |
+| `mutation_probability` | `double` | `0.01` | Probability controlling random edits to a candidate wavelength mask. Minimum `0.0`. Maximum `1.0`. |
+| `crossover_probability` | `double` | `0.5` | Probability of generating a candidate by combining parent masks. Minimum `0.0`. Maximum `1.0`. |
+| `backward_frequency` | `int` | `100` | Frequency of attempts to prune variables by backward elimination. Minimum `1`. |
+| `n_runs` | `int` | `100` | Number of repeated randomized models or searches used to estimate the final ranking. Minimum `1`. |
+| `max_components` | `int` | `15` | Upper limit on the PLS component counts scored within each candidate calibration. Minimum `1`. |
+| `n_evaluations` | `int` | `200` | Budget of candidate evaluations for the genetic search. Minimum `1`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `procedure` | `enum` | `"hybrid_stepwise"` | Use the hybrid stepwise search or a binary genetic algorithm with elitism. Values are `hybrid_stepwise`, `elitist_binary`. |
+| `binary_population_size` | `int` | `100` | Number of chromosomes per generation in the plsVarSel preset. Minimum `5`. |
+| `generations` | `int` | `5` | Number of scored generations in the plsVarSel preset. Minimum `1`. |
+| `zero_to_one_ratio` | `int` | `10` | Relative weight of zero versus one in initial and replacement bits. Minimum `1`. |
+| `preset` | `enum` | `"none"` | plsvarsel retains parent fitness at endpoint crossover and returns the first widest terminal mask. Values are `none`, `plsvarsel`. |
 
 ### Presets
 
@@ -67,27 +68,76 @@ Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeur
 
 **C ABI (ABI 2):** [`n4m_feature_selection_ga_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L248) · [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L672). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`GA(*, autoscaling='autoscaling', n_deletion_groups=5, population_size=30, initial_variables_mean=5, max_variables=30, mutation_probability=0.01, crossover_probability=0.5, backward_frequency=100, n_runs=100, max_components=15, n_evaluations=200, seed=0, procedure='hybrid_stepwise', binary_population_size=100, generations=5, zero_to_one_ratio=10, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7695).
 
 ```python
-from n4m.feature_selection.wrapper import GA
+from n4m.roles import GA
+
+model = GA()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `GA(*, autoscaling: str = 'autoscaling', n_deletion_groups: int = 5, population_size: int = 30, initial_variables_mean: float = 5.0, max_variables: int = 30, mutation_probability: float = 0.01, crossover_probability: float = 0.5, backward_frequency: int = 100, n_runs: int = 100, max_components: int = 15, n_evaluations: int = 200, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L354)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`ga_select(X, Y, autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1927).
 
 ```r
 library(n4m)
-result <- ga_select(X, Y)
+spec <- n4m_ga()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`ga_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ga_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.ga_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.ga');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`GA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8390).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.GA();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.ga";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

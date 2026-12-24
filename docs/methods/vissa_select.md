@@ -9,17 +9,18 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `10` | Number of latent components extracted (k). |
-| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. |
-| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
-| `n_submodels` | `int` | `5000` | Number of bootstrap sub-models drawn per VISSA iteration. |
-| `ratio` | `double` | `0.05` |  |
-| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `procedure` | `enum` | `nested_shrinking_rounds` | Choices: nested_shrinking_rounds, frequency_top_k |
-| `top_k` | `int` | `0` | Number of features to retain. |
-| `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
+| `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
+| `n_submodels` | `int` | `5000` | Number of fixed-column-count binary masks evaluated at each inner step. Minimum `2`. |
+| `ratio` | `double` | `0.05` | Fraction of best-performing candidate subsets contributing to the next sampling weights. Minimum `0.0`. Maximum `1.0`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `procedure` | `enum` | `"nested_shrinking_rounds"` | Use nested shrinking rounds from the 2014 authors’ code of Deng et al. or select the top frequencies. Values are `nested_shrinking_rounds`, `frequency_top_k`. |
+| `top_k` | `int` | `0` | Fixed number of wavelengths in the auswahl preset. Zero takes half. Minimum `0`. |
+| `max_iter` | `int` | `100` | Maximum rounds of mask reweighting in the auswahl preset. Minimum `1`. |
+| `preset` | `enum` | `"none"` | auswahl_0_9 ranks by frequency with autoscaling and 1000 submodels. Values are `none`, `auswahl_0_9`, `auswahl_0_9_center`. |
 
 ### Presets
 
@@ -61,27 +62,76 @@ Current implementation: [cpp/src/core/vissa_selection.cpp](https://github.com/GB
 
 **C ABI (ABI 2):** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L686). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`VISSA(*, n_components=10, n_folds=5, pretreatment='center', n_submodels=5000, ratio=0.05, seed=0, procedure='nested_shrinking_rounds', top_k=0, max_iter=100, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8633).
 
 ```python
-from n4m.feature_selection.wrapper import VISSA
+from n4m.roles import VISSA
+
+model = VISSA()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `VISSA(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', n_submodels: int = 5000, ratio: float = 0.05, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L436)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`vissa_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2053).
 
 ```r
 library(n4m)
-result <- vissa_select(X, Y)
+spec <- n4m_vissa()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`vissa_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/vissa_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.vissa_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.vissa');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`VISSA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9395).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.VISSA();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.vissa";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

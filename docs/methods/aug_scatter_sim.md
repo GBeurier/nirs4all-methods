@@ -8,30 +8,75 @@ MSC-style multiplicative/additive scatter simulation.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `a_low` | `float` | `-0.05` |
-| `a_high` | `float` | `0.05` |
-| `b_low` | `float` | `0.9` |
-| `b_high` | `float` | `1.1` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `a_low` | `double` | `-0.05` | Lower bound on the additive scatter offset. |
+| `a_high` | `double` | `0.05` | Upper bound on the additive scatter offset. |
+| `b_low` | `double` | `0.9` | Lower bound on the multiplicative scatter factor. |
+| `b_high` | `double` | `1.1` | Upper bound on the multiplicative scatter factor. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `reference` | `double_array` | `[]` | Optional training reference r, one value per channel. Empty uses each spectrum. For global mean use GroupMeans on one training group and reuse its means row. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_scatter_sim_msc_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L17) · [`n4m_augmentation_scatter_sim_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L13) · [`n4m_augmentation_scatter_sim_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`ScatterSimMSC(*, a_low=-0.05, a_high=0.05, b_low=0.9, b_high=1.1, seed=None, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2148).
 
 ```python
-from n4m.augmentation.scattering import ScatterSimulationMSC
+from n4m.roles import ScatterSimMSC
+
+X_aug = ScatterSimMSC().augment(X_train)
 ```
 
-Source signature: [`ScatterSimulationMSC(a_low: float = -0.05, a_high: float = 0.05, b_low: float = 0.9, b_high: float = 1.1, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L714).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_scatter_sim.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L835)
+**R (source-verified):** [`n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L835).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_scatter_sim.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_scatter_sim_msc()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.scattering.scatter_sim_msc', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2211).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.ScatterSimMSC().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.scattering.scatter_sim_msc";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

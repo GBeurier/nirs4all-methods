@@ -8,27 +8,101 @@ Static fractional convolutional kernel bank transformer.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `kernel_size` | `int` | `—` |
-| `alphas` | `Sequence[float] \| None` | `None` |
-| `sigmas` | `Sequence[float] \| None` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `kernel_size` | `int` (required) | `—` | Odd number of channels in the centred filter. Minimum `3`. |
+| `alphas` | `double_array` (required) | `—` | Fractional orders evaluated by the spectral filter bank. |
+| `sigmas` | `double_array` (required) | `—` | Factors scaling the filter coordinate in each convolution branch. |
+| `additional_kernel_sizes` | `int_array` | `[]` | Additional odd widths after kernel_size, evaluated for each order and coordinate scale. Supports share a center. |
+| `mode` | `enum` | `"nearest"` | Boundary convention as in scipy.ndimage.convolve1d. Constant uses zero. Values are `nearest`, `reflect`, `mirror`, `constant`, `wrap`. |
+| `sigma` | `double` | `3.0` | Positive standard deviation of the common Gaussian envelope in scaled index units. Minimum `0`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_fck_static_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L26) · [`n4m_transform_fck_static_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L31) · [`n4m_transform_fck_static_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L35) · [`n4m_transform_fck_static_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`FCKStaticTransformer(*, kernel_size=None, alphas=None, sigmas=None, additional_kernel_sizes=(), mode='nearest', sigma=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7056).
 
 ```python
-from n4m.transform.specialized import FCKStaticTransformer
+from n4m.roles import FCKStaticTransformer
+
+model = FCKStaticTransformer(
+    kernel_size=5,
+    alphas=[0.0, 1.0],
+    sigmas=[1.0, 2.0],
+)
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L217).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_fck_static.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1831)
+**R (source-verified):** [`n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1831).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_fck_static.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_fck_static(kernel_size = 5, alphas = c(1), sigmas = c(2))
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.specialized.fck_static');
+step.params = struct('kernel_size', 5, 'alphas', [1], 'sigmas', [2]);
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`FCKStaticTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7745).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.FCKStaticTransformer({
+  kernel_size: 5,
+  alphas: [0.0, 1.0],
+  sigmas: [1.0, 2.0],
+});
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "preprocessing.specialized.fck_static";
+let inputs = FitInputs::new(x);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("kernel_size", 5)?;
+params.set_double_array("alphas", &[0.0, 1.0])?;
+params.set_double_array("sigmas", &[1.0, 2.0])?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

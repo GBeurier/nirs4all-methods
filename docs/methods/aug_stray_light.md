@@ -8,31 +8,74 @@ Stray-light edge artifact.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `stray_light_fraction` | `float` | `0.001` |
-| `edge_enhancement` | `float` | `2.0` |
-| `edge_width` | `float` | `0.1` |
-| `include_peak_truncation` | `bool` | `True` |
-| `wavelengths` | `—` | `None` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `stray_light_fraction` | `double` | `0.001` | Proportion of background optical signal before amplification at the edges. Minimum `0.0`. |
+| `edge_enhancement` | `double` | `2.0` | Multiplier governing the extra stray light near the axis boundaries. |
+| `edge_width` | `double` | `0.1` | Fraction of channels at each end where stray light is enhanced. Minimum `0.0`. Maximum `0.5`. |
+| `include_peak_truncation` | `bool` | `true` | Further compress bands whose input absorbance exceeds the peak threshold. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_stray_light_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L73) · [`n4m_augmentation_stray_light_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L66) · [`n4m_augmentation_stray_light_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L78). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`StrayLight(*, stray_light_fraction=0.001, edge_enhancement=2, edge_width=0.1, include_peak_truncation=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1547).
 
 ```python
-from n4m.augmentation.instrument import StrayLightAugmenter
+from n4m.roles import StrayLight
+
+X_aug = StrayLight().augment(X_train)
 ```
 
-Source signature: [`StrayLightAugmenter(stray_light_fraction: float = 0.001, edge_enhancement: float = 2.0, edge_width: float = 0.1, include_peak_truncation: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L985).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_stray_light.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L733)
+**R (source-verified):** [`n4m_stray_light(stray_light_fraction = 0.001, edge_enhancement = 2.0, edge_width = 0.1, include_peak_truncation = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L733).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_stray_light.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_stray_light()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.edge_artifacts.stray_light', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1540).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.StrayLight().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.edge_artifacts.stray_light";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

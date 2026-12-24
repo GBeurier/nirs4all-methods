@@ -6,18 +6,63 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_local_contrast`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L179) · [`n4m_preflight_nearest_neighbors`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L151) · [`n4m_preflight_pairs_within_tolerance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L395) · [`n4m_preflight_pca_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L94) · [`n4m_preflight_summary_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L137). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.preflight import pca`
+**Python (source-verified):** [`pca(x: ArrayLike, n_components: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L110).
 
-**Signature:** [`pca(x: ArrayLike, n_components: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L110)
+```python
+from n4m.metrics.preflight import pca
+
+result = pca(X, 2)
+```
+
+For the PCA check, put one spectrum in each row of X. This example keeps two components.
 
 **R (source-verified):** [`preflight_pca(x, components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_preflight_qualification.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_pca.m)
+```r
+library(n4m)
+result <- preflight_pca(X, 2)
+```
+
+For the PCA check, use one row per spectrum and one column per wavelength.
+
+**MATLAB / Octave (source-verified):** [`n4m.preflight_pca(x, components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_pca.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.preflight_pca(X, 2);
+```
+
+For the PCA check, use one row per spectrum and one column per wavelength.
+
+**JavaScript / WASM (source-verified):** [`preflightPca(X, 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/preflightDiagnostics.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = n4m.preflightPca(X, 2);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. For the PCA check, put one spectrum in each row of X. This example keeps two components.
+
+**Rust (source-verified):** [`n4m::preflight::pca`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/preflight.rs).
+
+```rust
+use n4m::preflight::pca;
+use n4m::Context;
+
+let ctx = Context::new()?;
+let result = pca(&ctx, x, 2)?;
+```
+
+For a two-component PCA check, use a MatrixRef with one row per spectrum and one column per wavelength.
 
 ### Parameters
 
+This table gives the parameters of the Python function `pca`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `x` | `ArrayLike` | `required` |
 | `n_components` | `int` | `required` |
 

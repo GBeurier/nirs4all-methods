@@ -6,21 +6,69 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI (ABI 2):** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.transform.signal_conversion import signal_type_detector`
+**Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9148).
 
-**Signature:** [`signal_type_detector(X, wavelengths = None, confidence_threshold: float = 0.7)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10783)
+```python
+from n4m.roles import SignalTypeDetector
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_signal_type_detector.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2155)
+result = SignalTypeDetector().run(X)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_signal_type_detector.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row.
+
+**R (source-verified):** [`n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2155).
+
+```r
+library(n4m)
+spec <- n4m_signal_type_detector()
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('utilities.signal_type_detector', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`SignalTypeDetector.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9951).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.SignalTypeDetector().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "utilities.signal_type_detector";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let signal_type = result.scalar("signal_type")?;
+let confidence = result.scalar("confidence")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `X` | `—` | `required` |
-| `wavelengths` | `—` | `None` |
-| `confidence_threshold` | `float` | `0.7` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `confidence_threshold` | `double` | `0.7` | Minimal confidence required to assign an inferred signal type. Minimum `0.0`. Maximum `1.0`. |
+| `wavelength_unit` | `enum` | `"nm"` | Coordinate unit of the supplied axis. Water-band locations use vacuum wavelengths in nanometres. Values are `nm`, `um`, `cm-1`. |
+| `include_reason` | `bool` | `false` | Include the detector explanation in the reason string vector. |
 
 ## Explanations
 

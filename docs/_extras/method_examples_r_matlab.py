@@ -71,7 +71,7 @@ _INPUTS = {
     "diagnostics.holm_adjust": ("p_values", "Use a single column of p-values."),
     "diagnostics.correlation_test": (
         "values",
-        "Use two paired columns of measurements.",
+        "Put one measurement in the single column of values and the paired one in y.",
     ),
     "diagnostics.classification_metrics": (
         "predicted",
@@ -385,7 +385,7 @@ def examples(method: dict) -> list[dict[str, str]]:
     r_source = r_entry.source
     if rsym in lines:
         r_source += f"#L{lines[rsym]}"
-    r_signature = r_entry.signature
+    r_signature = r_declaration = r_entry.signature
     m_signature = m_entry.signature
     if msym == "RolePipeline":
         m_signature = "(steps, featureNames, options)"
@@ -399,6 +399,7 @@ def examples(method: dict) -> list[dict[str, str]]:
             "inputs": inputs,
             "source": r_source,
             "signature": f"{rsym}{r_signature}",
+            "declaration": f"{rsym}{r_declaration}",
         },
         {
             "language": "MATLAB / Octave",
@@ -407,5 +408,6 @@ def examples(method: dict) -> list[dict[str, str]]:
             "inputs": inputs,
             "source": m_entry.source,
             "signature": f"n4m.{msym}{m_signature}",
+            "declaration": f"n4m.{msym}{m_signature}",
         },
     ]

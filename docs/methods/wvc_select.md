@@ -9,11 +9,11 @@ WVC weighted-variable-component top-k
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `top_k` | `int` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `normalize` | `bool` | `True` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `top_k` | `int` (required) | `—` | Number of features to retain. Minimum `1`. |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `normalize` | `bool` | `true` | Divide each cumulative component-score column by its maximum when the maximum is appreciably positive. |
 
 ## Explanations
 
@@ -61,22 +61,79 @@ The native witness checks the stated analytic or limiting prediction through the
 
 **C ABI (ABI 2):** [`n4m_feature_selection_wvc_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L372). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`WVC(*, top_k=None, n_components=2, normalize=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8691).
 
 ```python
-from n4m.feature_selection.wrapper import WVC
+from n4m.roles import WVC
+
+model = WVC(top_k=4)
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `WVC(top_k: int, *, n_components: int = 2, normalize: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L708)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`wvc_select(X, Y, n_components = 2L, top_k, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2059).
 
-**MATLAB / Octave (source-verified):** [`wvc_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_select.m).
+```r
+library(n4m)
+spec <- n4m_wvc(top_k = 5)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.wvc_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.wvc');
+step.params = struct('top_k', 5);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`WVC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9436).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.WVC({ top_k: 4 });
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "selection.wvc";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("top_k", 4)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

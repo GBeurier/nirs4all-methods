@@ -54,6 +54,12 @@ def default_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _unset_in_signatures(param: dict) -> bool:
+    """The bindings show no value for optional parameters and for a NaN default."""
+    default = param.get("default")
+    return default is not None and (bool(param.get("optional")) or default_text(default) == "NaN")
+
+
 def _cell(value: str) -> str:
     return " ".join(value.splitlines()).replace("|", r"\|")
 
@@ -62,7 +68,10 @@ def parameter_table(method: dict, meanings: dict[str, str]) -> str:
     rows = ["| Parameter | Type | Default | Scientific meaning |", "|---|---|---|---|"]
     for param in parameters(method):
         name = param["name"]
-        default = default_text(param["default"]) if "default" in param else "—"
+        default = param.get("default", "—")
+        # The catalogue writes some arrays as text. Only enumerations are strings.
+        if "default" in param and not (isinstance(default, str) and param["type"] != "enum"):
+            default = default_text(default)
         optional = " (optional)" if param.get("optional") else ""
         if "default" not in param and not optional:
             optional = " (required)"
@@ -81,6 +90,11 @@ def parameter_table(method: dict, meanings: dict[str, str]) -> str:
         )
     if len(rows) == 2:
         return "This operation has no declared tuning parameters."
+    if any(_unset_in_signatures(param) for param in parameters(method)):
+        rows.extend([
+            "",
+            "A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.",
+        ])
     return "\n".join(rows)
 
 

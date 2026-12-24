@@ -8,31 +8,89 @@ Improved asymmetric least-squares baseline correction.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `lam` | `float` | `1000000.0` |
-| `p` | `float` | `0.01` |
-| `lam_1` | `float` | `0.0001` |
-| `polyorder` | `int` | `2` |
-| `diff_order` | `int` | `2` |
-| `max_iter` | `int` | `50` |
-| `tol` | `float` | `0.001` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `lam` | `double` | `1000000.0` | Strength of second-difference smoothing of the baseline. Minimum `0.0`. |
+| `p` | `double` | `0.01` | Weight for intensities above the baseline. Values below the fit receive the complementary weight. Minimum `0.0`. Maximum `1.0`. |
+| `lam_1` | `double` | `0.0001` | Penalty on first differences of the residual spectrum. Minimum `0.0`. |
+| `polyorder` | `int` | `2` | Highest degree of the polynomial used to describe the spectral background. Minimum `0`. |
+| `diff_order` | `int` | `2` | Order of the baseline smoothness difference penalty. Minimum `1`. |
+| `max_iter` | `int` | `50` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `tol` | `double` | `0.001` | Relative L2 weight-change threshold for iterative baseline fitting. Minimum `0.0`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_iasls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L170) · [`n4m_transform_iasls_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L174) · [`n4m_transform_iasls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L180) · [`n4m_transform_iasls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L181). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IAsLS(*, lam=1000000, p=0.01, lam_1=0.0001, polyorder=2, diff_order=2, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5636).
 
 ```python
-from n4m.transform.baseline import IAsLS
+from n4m.roles import IAsLS
+
+model = IAsLS()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`IAsLS(lam: float = 1000000.0, p: float = 0.01, lam_1: float = 0.0001, polyorder: int = 2, diff_order: int = 2, max_iter: int = 50, tol: float = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L258).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_iasls.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1525)
+**R (source-verified):** [`n4m_iasls(lam = 1000000.0, p = 0.01, lam_1 = 0.0001, polyorder = 2L, diff_order = 2L, max_iter = 50L, tol = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1525).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_iasls.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_iasls()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.baselines.iasls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`IAsLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6154).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IAsLS();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.baselines.iasls";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

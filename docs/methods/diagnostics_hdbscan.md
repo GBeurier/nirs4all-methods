@@ -6,23 +6,75 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.hdbscan` · _C
 
 **C ABI (ABI 2):** [`n4m_cluster_hdbscan`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import hdbscan`
+**Python (source-verified):** [`Hdbscan(*, min_cluster_size=5, min_samples=None, selection_method='eom', allow_single_cluster=False, count_self=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2768).
 
-**Signature:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L752)
+```python
+from n4m.roles import Hdbscan
 
-**R (source-verified):** [`hdbscan(x, min_cluster_size, min_samples, selection = c("eom", "leaf"), allow_single_cluster = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = Hdbscan().run(X)
+```
 
-**MATLAB / Octave (source-verified):** [`hdbscan(values, min_cluster_size, min_samples, selection, allow_single_cluster)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/hdbscan.m).
+Use one sample per row.
+
+**R (source-verified):** [`n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L985).
+
+```r
+library(n4m)
+spec <- n4m_hdbscan()
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.hdbscan', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`Hdbscan.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2973).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.Hdbscan().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.hdbscan";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let labels = result.int64_vector("labels")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
+
+**Python function:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L752). Import it with `from n4m.metrics.diagnostics import hdbscan`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `min_cluster_size` | `int` | `required` |
-| `min_samples` | `int` | `required` |
-| `selection` | `str` | `'eom'` |
-| `allow_single_cluster` | `bool` | `False` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `min_cluster_size` | `int` | `5` | Smallest number of spectra accepted as a cluster. Minimum `2`. |
+| `min_samples` | `int` (optional) | `5` | Number of neighbours used to estimate local density. Minimum `1`. |
+| `selection_method` | `enum` | `"eom"` | Select clusters by excess of mass or by extracting leaves of the density hierarchy. Values are `eom`, `leaf`. |
+| `allow_single_cluster` | `bool` | `false` | Allow the hierarchy to return one cluster for the entire population. |
+| `count_self` | `bool` | `true` | Include the observation itself in the density count by default. Disable this to count only other rows. |
+| `preset` | `enum` | `"none"` | The hdbscan_generic preset counts other rows. Supply the runtime tie permutation separately. Values are `none`, `hdbscan_generic`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ### Presets
 

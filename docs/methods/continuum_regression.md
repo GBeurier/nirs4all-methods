@@ -11,13 +11,12 @@ Stone-Brooks continuum regression (OLS, PLS and PCR)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `alpha` | `double` | `0.5` |  |
-| `root_stop` | `enum` | `roundoff` | Choices: roundoff, tolerance |
-| `X` | `—` | `required` | current public binding signature |
-| `y` | `—` | `required` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `alpha` | `double` | `0.5` | Controls the balance between response covariance and predictor score variance in component extraction. Minimum `0.0`. |
+| `root_stop` | `enum` | `"roundoff"` | Use roundoff for the default refinement or tolerance for the reference Newton stopping convention. Values are `roundoff`, `tolerance`. |
+| `preset` | `enum` | `"none"` | jico_0_1 uses the package Newton branch and stopping rule. Values are `none`, `jico_0_1`. |
 
 ### Presets
 
@@ -104,18 +103,77 @@ The native witness checks the stated analytic or limiting prediction through the
 
 **C ABI (ABI 2):** [`n4m_estimators_continuum_regression_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L127) · [`n4m_estimators_continuum_regression_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L124). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`ContinuumRegression(*, n_components=2, alpha=0.5, root_stop='roundoff', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4796).
 
 ```python
-from n4m.estimators.regression.latent import continuum_regression
-result = continuum_regression(X, y)
+from n4m.roles import ContinuumRegression
+
+model = ContinuumRegression()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `continuum_regression(X, y, *, alpha: float = 0.5, n_components: int = 2)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8857)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`continuum_regression(formula, data, ncomp = 2L, alpha = 0.5, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`n4m_continuum_regression(n_components = 2L, alpha = 0.5, root_stop = "roundoff", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1363).
 
-**MATLAB / Octave (source-verified):** [`continuum_regression(X, Y, n_components, alpha)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/continuum_regression.m).
+```r
+library(n4m)
+spec <- n4m_continuum_regression()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.regularized.continuum_regression');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`ContinuumRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5210).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.ContinuumRegression();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.regularized.continuum_regression";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+**Python function:** [`continuum_regression(X, y, *, alpha: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8857). Import it with `from n4m.estimators.regression.latent import continuum_regression`. It has the parameters of this signature and not those of the table.
 
 **Registry parity references** 📐
 

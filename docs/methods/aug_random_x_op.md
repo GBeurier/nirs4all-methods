@@ -8,29 +8,74 @@ Random element-wise multiply/add/subtract operation.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `op_kind` | `str \| int` | `'multiply'` |
-| `operator_range_min` | `float` | `0.97` |
-| `operator_range_max` | `float` | `1.03` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `op_kind` | `enum` | `"multiply"` | Add, subtract, or multiply intensities by the sampled operand. Values are `multiply`, `add`, `subtract`. |
+| `operator_range_min` | `double` | `0.97` | Lower bound on amplitudes or gains drawn for the perturbation. |
+| `operator_range_max` | `double` | `1.03` | Upper bound on amplitudes or gains drawn for the perturbation. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `arithmetic` | `enum` | `"float64"` | The float64 profile retains double precision. The float32 profile rounds both operands and the clipped output to binary32. Values are `float64`, `float32`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_random_x_op_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L54) · [`n4m_augmentation_random_x_op_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L48) · [`n4m_augmentation_random_x_op_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`RandomXOp(*, op_kind='multiply', operator_range_min=0.97, operator_range_max=1.03, seed=None, arithmetic='float64')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1887).
 
 ```python
-from n4m.augmentation.mixup import RandomXOperation
+from n4m.roles import RandomXOp
+
+X_aug = RandomXOp().augment(X_train)
 ```
 
-Source signature: [`RandomXOperation(op_kind: str | int = 'multiply', operator_range_min: float = 0.97, operator_range_max: float = 1.03, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1181).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_random_x_op.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L793)
+**R (source-verified):** [`n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L793).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_random_x_op.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_random_x_op()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.random.random_x_op', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`RandomXOp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1927).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.RandomXOp().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.random.random_x_op";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

@@ -6,19 +6,64 @@ _Namespace_: **`n4m.metrics.multiple_testing`** · _Fully-qualified_: `n4m.metri
 
 **C ABI (ABI 2):** [`n4m_stats_bh_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L524). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import bh_adjust`
+**Python (source-verified):** [`BhAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2619).
 
-**Signature:** [`bh_adjust(p_values: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L249)
+```python
+from n4m.roles import BhAdjust
 
-**R (source-verified):** [`bh_adjust(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = BhAdjust().run(p_values)
+```
 
-**MATLAB / Octave (source-verified):** [`bh_adjust(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bh_adjust.m).
+Supply one column of p-values from the same family of tests.
+
+**R (source-verified):** [`n4m_bh_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L943).
+
+```r
+library(n4m)
+spec <- n4m_bh_adjust()
+result <- n4m_run(spec, p_values)
+```
+
+Use a single column of p-values.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.bh_adjust', p_values);
+```
+
+Use a single column of p-values.
+
+**JavaScript / WASM (source-verified):** [`BhAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2781).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.BhAdjust().run(p_values);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Supply one column of p-values from the same family of tests.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.bh_adjust";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let adjusted = result.double_matrix("adjusted")?;
+```
+
+Represent matrices with n4m::MatrixRef. x is a single column of p-values from one family of tests.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `p_values` | `ArrayLike` | `required` |
+This operation has no declared tuning parameters.
 
 ## Explanations
 

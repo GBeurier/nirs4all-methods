@@ -6,27 +6,88 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.aom_operator
 
 **C ABI (ABI 2):** [`n4m_ensemble_aom_operator_pls_stack_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.ensemble import aom_operator_pls_stack`
+**Python (source-verified):** [`AOMOperatorPLSStack(*, profile='compact', cv=5, components=(2, 4, 8), alphas=(0.001, 0.01, 0.1, 1, 10, 100), std_penalty=0, gap_penalty=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L949).
 
-**Signature:** [`aom_operator_pls_stack(X, y, *, profile: str | int = 'compact', cv: int = 5, fold_ids = None, components = (2, 4, 8), alphas = (0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty: float = 0.0, gap_penalty: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8424)
+```python
+from n4m.roles import AOMOperatorPLSStack
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aom_operator_pls_stack.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L649)
+model = AOMOperatorPLSStack()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_operator_pls_stack.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_operator_pls_stack(profile = "compact", cv = 5L, components = c(2L, 4L, 8L), alphas = c(0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty = 0.0, gap_penalty = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L649).
+
+```r
+library(n4m)
+spec <- n4m_operator_pls_stack()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'aom_pop.operator_pls_stack');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`AOMOperatorPLSStack.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L945).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.AOMOperatorPLSStack();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "aom_pop.operator_pls_stack";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+**Python function:** [`aom_operator_pls_stack(X, y, *, profile: str | int = 'compact', cv: int = 5, fold_ids=None, components=(2, 4, 8), alphas=(0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty: float = 0.0, gap_penalty: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8424). Import it with `from n4m.ensemble import aom_operator_pls_stack`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `X` | `—` | `required` |
-| `y` | `—` | `required` |
-| `profile` | `str \| int` | `'compact'` |
-| `cv` | `int` | `5` |
-| `fold_ids` | `—` | `None` |
-| `components` | `—` | `(2, 4, 8)` |
-| `alphas` | `—` | `(0.001, 0.01, 0.1, 1.0, 10.0, 100.0)` |
-| `std_penalty` | `float` | `0.0` |
-| `gap_penalty` | `float` | `0.0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `profile` | `enum` | `"compact"` | Preset governing which preprocessing chains are included in the search. Values are `compact`, `wide`. |
+| `cv` | `int` | `5` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
+| `components` | `int_array` | `[2, 4, 8]` | Candidate numbers of latent scores contributed by each view. Minimum `1`. |
+| `alphas` | `double_array` | `[0.001, 0.01, 0.1, 1.0, 10.0, 100.0]` | Candidate strengths of squared-coefficient shrinkage. Minimum `0.0`. |
+| `std_penalty` | `double` | `0.0` | Weight on the variability of validation loss across folds. Minimum `0.0`. |
+| `gap_penalty` | `double` | `0.0` | Weight on the gap between validation and calibration loss. Minimum `0.0`. |
 
 ## Explanations
 

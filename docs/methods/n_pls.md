@@ -11,11 +11,11 @@ N-PLS — supervised 3-way tensor partial least squares
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `5` | registry benchmark cell value |
-| `mode_j` | `int` | `6` | registry benchmark cell value |
-| `mode_k` | `int` | `8` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `mode_j` | `int` (required) | `—` | Length of the second mode (J) of the 3-way input tensor. Minimum `1`. |
+| `mode_k` | `int` (required) | `—` | Length of the third mode (K) of the 3-way input tensor. Minimum `1`. |
 
 ## Explanations
 
@@ -80,9 +80,79 @@ Current implementation: [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurie
 
 **C ABI (ABI 2):** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L197). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`n_pls_fit(X_flat, Y, n_components, mode_j, mode_k)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`NPLS(*, n_components=2, mode_j=None, mode_k=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5260).
 
-**MATLAB / Octave (source-verified):** [`n_pls(X_flat, Y, n_components, mode_j, mode_k)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/n_pls.m).
+```python
+from n4m.roles import NPLS
+
+model = NPLS(mode_j=mode_j, mode_k=mode_k)
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Each row is a flattened sample of dimensions mode_j by mode_k. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1447).
+
+```r
+library(n4m)
+spec <- n4m_tensor_pls(mode_j = mode_j, mode_k = mode_k)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. The two mode sizes must multiply to the number of columns.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.specialized.tensor_pls');
+step.params = struct('mode_j', mode_j, 'mode_k', mode_k);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. The two mode sizes must multiply to the number of columns.
+
+**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5723).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.NPLS({ mode_j, mode_k });
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Each row is a flattened sample of dimensions mode_j by mode_k. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "models.specialized.tensor_pls";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("mode_j", mode_j)?;
+params.set_int("mode_k", mode_k)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. Each row of x is a flattened sample of dimensions mode_j by mode_k. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

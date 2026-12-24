@@ -6,22 +6,73 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permdisp` · _Cata
 
 **C ABI (ABI 2):** [`n4m_stats_permdisp`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L544). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import permdisp`
+**Python (source-verified):** [`Permdisp(*, n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2969).
 
-**Signature:** [`permdisp(x: ArrayLike, groups: ArrayLike, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L546)
+```python
+from n4m.roles import Permdisp
 
-**R (source-verified):** [`permdisp(x, groups, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = Permdisp().run(X, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`permdisp(x, groups, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/permdisp.m).
+Use one sample per row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_permdisp(n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1033).
+
+```r
+library(n4m)
+spec <- n4m_permdisp()
+result <- n4m_run(spec, X, groups = groups)
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('diagnostics.permdisp', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3196).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.Permdisp().run(X, undefined, { groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.permdisp";
+let inputs = FitInputs::new(x).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let f = result.scalar("f")?;
+let p_value = result.scalar("p_value")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
+
+**Python function:** [`permdisp(x: ArrayLike, groups: ArrayLike, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L546). Import it with `from n4m.metrics.diagnostics import permdisp`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `permutations` | `int` | `0` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_permutations` | `int` | `999` | Number of permutations of the centroid-distance ANOVA residuals. Minimum `0`. Maximum `1000000`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

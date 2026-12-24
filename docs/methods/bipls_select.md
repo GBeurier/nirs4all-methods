@@ -9,19 +9,19 @@ biPLS backward interval elimination
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `10` | Number of latent components extracted (k). |
-| `n_intervals` | `int` | `10` |  |
-| `min_intervals` | `int` | `1` | Minimum number of intervals retained by biPLS backward elimination. |
-| `cv` | `int` | `3` |  |
-| `procedure` | `enum` | `nipals_segments` | Choices: nipals_segments, simpls_stepwise |
-| `component_selection` | `enum` | `minimum` | Choices: minimum, wold, fixed |
-| `max_steps` | `int` | `30` |  |
-| `full_path` | `bool` | `False` |  |
-| `scoring` | `enum` | `rmse` | Choices: rmse, r2 |
-| `combination_method` | `enum` | `union` | Choices: union, best |
-| `n_folds` | `int` | `3` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Maximum number of PLS components tried per subset, 10 by default as in mdatools. Each fit lowers it to its number of columns and to the rows of the smallest calibration segment minus one. Minimum `1`. |
+| `n_intervals` | `int` | `10` | Number of wavelength intervals into which the predictor matrix is partitioned. Minimum `1`. |
+| `min_intervals` | `int` | `1` | Minimum number of intervals retained by biPLS backward elimination. Minimum `1`. |
+| `cv` | `int` | `3` | Number of cross-validation folds used for comparing candidate calibrations. Minimum `2`. |
+| `procedure` | `enum` | `"nipals_segments"` | Use segmented NIPALS or backward stepwise SIMPLS. Values are `nipals_segments`, `simpls_stepwise`. |
+| `component_selection` | `enum` | `"minimum"` | In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule. Values are `minimum`, `wold`, `fixed`. |
+| `max_steps` | `int` | `30` | Maximum number of `mdatools` removal steps, also bounded by `min_intervals`. Minimum `1`. |
+| `full_path` | `bool` | `false` | In `mdatools` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step. |
+| `scoring` | `enum` | `"rmse"` | Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate. Values are `rmse`, `r2`. |
+| `combination_method` | `enum` | `"union"` | Retain the selected union or the most predictive individual member under the same inner validation plan. Values are `union`, `best`. |
+| `preset` | `enum` | `"none"` | mdatools removes intervals stepwise with SIMPLS validation. Values are `none`, `mdatools`. |
 
 ### Presets
 
@@ -87,27 +87,78 @@ Selected variables, interval path and CV outputs.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_bipls_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L443) · [`n4m_feature_selection_bipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L604). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`BiPLS(*, n_components=10, n_intervals=10, min_intervals=1, cv=3, procedure='nipals_segments', component_selection='minimum', max_steps=30, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7425).
 
 ```python
-from n4m.feature_selection.wrapper import BiPLS
+from n4m.roles import BiPLS
+
+model = BiPLS()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `BiPLS(*, n_components: int = 10, n_intervals: int = 10, min_intervals: int = 1, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L619)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`bipls_select(X, Y, n_components = 10L, n_intervals = 10L, min_intervals = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1897).
 
 ```r
 library(n4m)
-result <- bipls_select(X, Y)
+spec <- n4m_bipls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`bipls_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bipls_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.bipls_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.bipls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`BiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8109).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.BiPLS();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "selection.bipls";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("n_intervals", 4)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

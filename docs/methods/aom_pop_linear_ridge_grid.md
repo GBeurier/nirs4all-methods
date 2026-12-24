@@ -6,13 +6,64 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_ridge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import LinearRidgeGrid`
+**Python (source-verified):** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L917).
 
-**Signature:** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L917)
+```python
+from n4m.roles import LinearRidgeGrid
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_linear_ridge_grid.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L637)
+result = LinearRidgeGrid().run(X)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_linear_ridge_grid.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row.
+
+**R (source-verified):** [`n4m_linear_ridge_grid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L637).
+
+```r
+library(n4m)
+spec <- n4m_linear_ridge_grid()
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('aom_pop.linear_ridge_grid', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`LinearRidgeGrid.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L882).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.LinearRidgeGrid().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "aom_pop.linear_ridge_grid";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let alphas = result.double_matrix("alphas")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
+
+### Parameters
+
+This operation has no declared tuning parameters.
 
 ## Explanations
 

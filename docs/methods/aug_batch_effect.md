@@ -8,31 +8,74 @@ Random offset, slope and gain batch effects.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `offset_std` | `float` | `0.0` |
-| `slope_std` | `float` | `0.0` |
-| `gain_std` | `float` | `0.0` |
-| `variation_scope` | `int` | `0` |
-| `wavelengths` | `—` | `None` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `offset_std` | `double` | `0.0` | Standard deviation of the acquisition-level additive offset. Minimum `0.0`. |
+| `slope_std` | `double` | `0.0` | Standard deviation of the additive tilt over the normalized wavelength span. Minimum `0.0`. |
+| `gain_std` | `double` | `0.0` | Standard deviation of the spectrum-wide gain around one. Minimum `0.0`. |
+| `variation_scope` | `enum` | `"sample"` | Draw perturbations independently by sample or share them across the batch. Values are `sample`, `batch`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_batch_effect_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L72) · [`n4m_augmentation_batch_effect_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L66) · [`n4m_augmentation_batch_effect_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L75). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`BatchEffect(*, offset_std=0, slope_std=0, gain_std=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1948).
 
 ```python
-from n4m.augmentation.scattering import BatchEffectAugmenter
+from n4m.roles import BatchEffect
+
+X_aug = BatchEffect().augment(X_train)
 ```
 
-Source signature: [`BatchEffectAugmenter(offset_std: float = 0.0, slope_std: float = 0.0, gain_std: float = 0.0, variation_scope: int = 0, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L809).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_batch_effect.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L805)
+**R (source-verified):** [`n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L805).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_batch_effect.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_batch_effect()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.scattering.batch_effect', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1993).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.BatchEffect().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.scattering.batch_effect";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

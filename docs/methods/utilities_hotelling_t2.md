@@ -6,21 +6,67 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_hotelling_t2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L138) · [`n4m_outlier_detection_hotelling_t2_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.outlier_detection import hotelling_t2`
+**Python (source-verified):** [`HotellingT2(*, n_components=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9042).
 
-**Signature:** [`hotelling_t2(X, n_components: int = 5, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10724)
+```python
+from n4m.roles import HotellingT2
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_hotelling_t2.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2131)
+result = HotellingT2().run(X)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_hotelling_t2.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row.
+
+**R (source-verified):** [`n4m_hotelling_t2(n_components = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2131).
+
+```r
+library(n4m)
+spec <- n4m_hotelling_t2()
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('utilities.hotelling_t2', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`HotellingT2.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9820).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.HotellingT2().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "utilities.hotelling_t2";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let t2 = result.double_matrix("t2")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `X` | `—` | `required` |
-| `n_components` | `int` | `5` |
-| `alpha` | `float` | `0.05` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `5` | Number of latent components extracted (k). Minimum `1`. |
+| `alpha` | `double` | `0.05` | Upper-tail probability for a new observation's Phase II score-space limit. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
 

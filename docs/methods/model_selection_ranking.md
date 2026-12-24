@@ -6,24 +6,80 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.rank` · _Cata
 
 **C ABI (ABI 2):** [`n4m_ranking_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L37) · [`n4m_ranking_compute_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.ranking import rank`
+**Python (source-verified):** [`Ranking(*, method='average_rank', higher_is_better=False, tie_tolerance=0, initial_mean=25, k_factor=32, elo_scale=400, prior_sigma=8.333333333333334, beta=4.166666666666667, dynamics=0, draw_margin=0.740466587452148, regularization=1, convergence_tolerance=1e-08, max_iterations=10000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3755).
 
-**Signature:** [`rank(scores: ArrayLike, *, method: str = 'average_rank', present: ArrayLike | None = None, higher_is_better: bool = False, tie_tolerance: float = 0.0, **method_options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L65)
+```python
+from n4m.roles import Ranking
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/model_selection_ranking.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1171)
+result = Ranking().run(scores)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/model_selection_ranking.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one row per comparison block and one column per candidate.
+
+**R (source-verified):** [`n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1171).
+
+```r
+library(n4m)
+spec <- n4m_ranking()
+result <- n4m_run(spec, scores)
+```
+
+Use one row per comparison block and one column per candidate.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('model_selection.ranking', scores);
+```
+
+Use one row per comparison block and one column per candidate.
+
+**JavaScript / WASM (source-verified):** [`Ranking.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4048).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.Ranking().run(scores);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one row per comparison block and one column per candidate.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "model_selection.ranking";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let candidates = result.double_matrix("candidates")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains scores with comparison blocks as rows and candidates as columns.
+
+**Python function:** [`rank(scores: ArrayLike, *, method: str = 'average_rank', present: ArrayLike | None = None, higher_is_better: bool = False, tie_tolerance: float = 0.0, **method_options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L65). Import it with `from n4m.ranking import rank`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `scores` | `ArrayLike` | `required` |
-| `method` | `str` | `'average_rank'` |
-| `present` | `ArrayLike \| None` | `None` |
-| `higher_is_better` | `bool` | `False` |
-| `tie_tolerance` | `float` | `0.0` |
-| `method_options` | `Any` | `required` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `method` | `enum` | `"average_rank"` | Choose between descriptive ranks, paired rating updates and a fitted paired likelihood. Values are `average_rank`, `elo`, `bradley_terry`, `trueskill_1v1`, `weng_lin_bradley_terry`. |
+| `higher_is_better` | `bool` | `false` | Set whether large or small reported scores win comparisons. |
+| `tie_tolerance` | `double` | `0.0` | Maximum absolute score difference treated as a tied outcome. Minimum `0.0`. |
+| `initial_mean` | `double` | `25.0` | Starting online skill rating before observing comparisons. |
+| `k_factor` | `double` | `32.0` | Elo update magnitude. |
+| `elo_scale` | `double` | `400.0` | Elo rating difference corresponding to a tenfold win-odds change. |
+| `prior_sigma` | `double` | `8.333333333333334` | Initial uncertainty of a candidate skill rating. |
+| `beta` | `double` | `4.166666666666667` | Scale of variation in individual outcomes around a latent skill. |
+| `dynamics` | `double` | `0.0` | Additional skill standard deviation allowed per pairwise update. |
+| `draw_margin` | `double` | `0.740466587452148` | Width control for the outcome interval interpreted as a draw. |
+| `regularization` | `double` | `1.0` | Quadratic penalty on latent ratings in the Bradley–Terry likelihood. |
+| `convergence_tolerance` | `double` | `1e-08` | Maximum absolute likelihood gradient at which to stop Bradley–Terry fitting. |
+| `max_iterations` | `int` | `10000` | Cap on optimization steps for the paired likelihood. Minimum `1`. Maximum `1000000`. |
 
 ## Explanations
 

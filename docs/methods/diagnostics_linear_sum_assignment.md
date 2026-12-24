@@ -6,20 +6,67 @@ _Namespace_: **`n4m.optimize`** · _Fully-qualified_: `n4m.optimize.linear_sum_a
 
 **C ABI (ABI 2):** [`n4m_linear_sum_assignment`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import linear_sum_assignment`
+**Python (source-verified):** [`LinearSumAssignment(*, maximize=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2819).
 
-**Signature:** [`linear_sum_assignment(cost: ArrayLike, *, maximize: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L210)
+```python
+from n4m.roles import LinearSumAssignment
 
-**R (source-verified):** [`linear_sum_assignment(cost, maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = LinearSumAssignment().run(costs)
+```
 
-**MATLAB / Octave (source-verified):** [`linear_sum_assignment(cost, maximize)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_sum_assignment.m).
+Each cell gives the cost of pairing its row and column.
+
+**R (source-verified):** [`n4m_linear_sum_assignment(maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L997).
+
+```r
+library(n4m)
+spec <- n4m_linear_sum_assignment()
+result <- n4m_run(spec, costs)
+```
+
+Use the cost of each possible pairing as a matrix entry.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.linear_sum_assignment', costs);
+```
+
+Use the cost of each possible pairing as a matrix entry.
+
+**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3023).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.LinearSumAssignment().run(costs);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Each cell gives the cost of pairing its row and column.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.linear_sum_assignment";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let row_ind = result.int64_vector("row_ind")?;
+let col_ind = result.int64_vector("col_ind")?;
+```
+
+Represent matrices with n4m::MatrixRef. x is the rectangular matrix of pairing costs.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `cost` | `ArrayLike` | `required` |
-| `maximize` | `bool` | `False` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `maximize` | `bool` | `false` | Select the maximum-scoring instead of minimum-cost set of pairs. |
 
 ## Explanations
 

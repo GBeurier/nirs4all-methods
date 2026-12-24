@@ -6,22 +6,67 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.paired_relativ
 
 **C ABI (ABI 2):** [`n4m_ranking_relative_gain_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L73). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.ranking import paired_relative_gain`
+**Python (source-verified):** [`RelativeGain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3816).
 
-**Signature:** [`paired_relative_gain(baseline: ArrayLike, candidate: ArrayLike, *, present: ArrayLike | None = None, variances: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L214)
+```python
+from n4m.roles import RelativeGain
 
-**R (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/ranking.R).
+result = RelativeGain().run(losses)
+```
 
-**MATLAB / Octave (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/paired_relative_gain.m).
+Supply two columns of positive losses, baseline first and candidate second.
+
+**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1177).
+
+```r
+library(n4m)
+spec <- n4m_relative_gain()
+result <- n4m_run(spec, loss_pairs)
+```
+
+Use two columns of positive losses, baseline first and candidate second.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('model_selection.relative_gain', loss_pairs);
+```
+
+Use two columns of positive losses, baseline first and candidate second.
+
+**JavaScript / WASM (source-verified):** [`RelativeGain.run(losses)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4082).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.RelativeGain().run(losses);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Supply two columns of positive losses, baseline first and candidate second.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "model_selection.relative_gain";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let mean_gain = result.scalar("mean_gain")?;
+let pooled_gain = result.scalar("pooled_gain")?;
+```
+
+Represent matrices with n4m::MatrixRef. The two columns of x are positive baseline and candidate losses for matching scenarios.
+
+**Python function:** [`paired_relative_gain(baseline: ArrayLike, candidate: ArrayLike, *, present: ArrayLike | None = None, variances: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L214). Import it with `from n4m.ranking import paired_relative_gain`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `baseline` | `ArrayLike` | `required` |
-| `candidate` | `ArrayLike` | `required` |
-| `present` | `ArrayLike \| None` | `None` |
-| `variances` | `ArrayLike \| None` | `None` |
+This operation has no declared tuning parameters.
 
 ## Explanations
 

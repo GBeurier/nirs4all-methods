@@ -198,16 +198,15 @@ def _classes() -> dict[str, tuple[str, int]]:
     }
 
 
-def _python(
-    import_line: str, source: str, line: int, signature: str, body: str, hint: str
-) -> dict[str, str]:
+def _python(binding: dict, signature: str, body: str, hint: str) -> dict[str, str]:
     return {
         "language": "Python",
         "lexer": "python",
-        "code": f"{import_line}\n\n{body}",
+        "code": f"{binding['import']}\n\n{body}",
         "inputs": hint,
         "signature": signature,
-        "source": f"{_PY}{source}#L{line}",
+        "declaration": f"{binding['symbol']}{binding['signature']}",
+        "source": f"{_PY}{binding['source']}#L{binding['source_line']}",
     }
 
 
@@ -218,20 +217,19 @@ def _javascript(source: str, signature: str, body: str, hint: str) -> dict[str, 
         "code": _JS_IMPORT + body,
         "inputs": _JS_MATRIX + hint,
         "signature": signature,
+        "declaration": signature,
         "source": _JS + source,
     }
 
 
-def _direct(method: dict) -> list[dict[str, str]]:
+def _direct(method: dict, binding: dict) -> list[dict[str, str]]:
     key = method["method_id"]
-    binding = binding_for_catalog(method, _api())
     name = binding["symbol"]
-    source = (binding["import"], binding["source"], binding["source_line"])
     if key in {"aom_pop.linear_ridge_stack", "models.ensembles.moment_stack"}:
         fit = f"{name}().fit" if key == "aom_pop.linear_ridge_stack" else name
         code = f"model = {fit}(X_train, y_train)\npredictions = model.predict(X_new)"
         hint = "Pair calibration spectra with measured responses. Keep the same columns for new samples."
-        return [_python(*source, f"{fit}(X_train, y_train)", code, hint)]
+        return [_python(binding, f"{fit}(X_train, y_train)", code, hint)]
 
     call, file, js_call, hint = _DIRECT[key]
     if not call.startswith(name + "("):
@@ -245,7 +243,7 @@ def _direct(method: dict) -> list[dict[str, str]]:
         "model_selection.mixed_effects": " Use a BigInt64Array for the data in the groups matrix.",
     }
     return [
-        _python(*source, call, "result = " + call, hint),
+        _python(binding, call, "result = " + call, hint),
         _javascript(
             file,
             js_call,
@@ -283,10 +281,10 @@ def examples(method: dict) -> list[dict[str, str]]:
     """Build usage examples without importing a native package during the docs build."""
     key = method["method_id"]
     role = method.get("estimator")
+    binding = binding_for_catalog(method, _api())
     if not role:
-        return _direct(method)
+        return _direct(method, binding)
     name, line = _classes()[key]
-    symbol = _api().get("n4m.roles", name)
     task = role["roles"].strip("[]").split(", ")[0]
     train = role["kind"] == "estimator" or task == "augmenter"
     x, y = ("X_train", "y_train") if train else ("X", "y")
@@ -415,13 +413,6 @@ def examples(method: dict) -> list[dict[str, str]]:
         js_body = f"const {js_out} = {js_init}.{js_call};"
     hint = " ".join(hints)
     return [
-        _python(
-            symbol.import_statement,
-            symbol.source,
-            symbol.source_line,
-            f"{name}.{py_call}",
-            py_body,
-            hint,
-        ),
+        _python(binding, f"{name}.{py_call}", py_body, hint),
         _javascript(f"{_ROLES}#L{line}", f"{name}.{js_call}", js_body, hint),
     ]

@@ -42,15 +42,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from public_api_docs import (
-    binding_for_catalog,
-    cross_bindings_for_catalog,
-    scan_matlab_public_api,
-    scan_public_api,
-    scan_r_public_api,
-)
 from method_article import article, parameter_table
-from method_param_docs import lookup as _param_doc_lookup
+from method_examples import SOURCE, article_examples
+from public_api_docs import binding_for_catalog, scan_public_api
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PY = ROOT / "benchmarks" / "parity_timing" / "registry.py"
@@ -71,8 +65,6 @@ TRUTH_SOURCES_LOCK_JSON = ROOT / "benchmarks" / "parity_timing" / "truth_sources
 # pages apparently valid while advertising imports that no longer exist.
 N4M_PYTHON_DIR = ROOT / "bindings" / "python" / "src" / "n4m"
 N4M_IMPL_DIR = N4M_PYTHON_DIR / "_impl"
-R_DIR = ROOT / "bindings" / "r" / "n4m" / "R"
-MATLAB_DIR = ROOT / "bindings" / "matlab" / "+n4m"
 
 # ---------------------------------------------------------------------------
 # Per-method bibliographic / math metadata.
@@ -134,6 +126,9 @@ _DETERMINISTIC_SELECTOR_PAGES = {
 
 
 # Legacy Markdown uses the maintained articles for these methods.
+# Registry articles about one output or one option of a shared catalogue method.
+_PLS_DIAGNOSTIC_PAGES = {"pls_diagnostic_dmodx", "pls_diagnostic_q", "pls_diagnostic_t2"}
+_RANK_METHOD_PAGES = {"variable_select_coef": "coefficient", "variable_select_sr": "selectivity_ratio"}
 _METHOD_ARTICLE_PAGES = {
     "di_pls": "models.transfer.di_pls",
     "mb_pls": "models.multiblock.mb_pls",
@@ -480,206 +475,6 @@ def canonical_truth_source_cid(cid: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Python sklearn docstring + signature scanner
-# ---------------------------------------------------------------------------
-
-def parse_python_sklearn(directory: Path) -> dict[str, dict]:
-    """Return public n4m implementation classes and their constructor data.
-
-    The historical function name is retained while the migration is in
-    progress, but it now parses the private implementation modules re-exported
-    by the public ``n4m.<role>`` packages.  It never reads the retired
-    ``pls4all.sklearn`` tree.
-    """
-    out: dict[str, dict] = {}
-    if not directory.exists():
-        return out
-    for py in sorted(directory.glob("*.py")):
-        try:
-            tree = ast.parse(py.read_text())
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.ClassDef):
-                continue
-            if node.name.startswith("_"):
-                continue
-            doc = ast.get_docstring(node) or ""
-            params: list[dict] = []
-            for child in node.body:
-                if (isinstance(child, ast.FunctionDef)
-                        and child.name == "__init__"):
-                    args = child.args
-                    defaults = args.defaults
-                    kwonly = args.kwonlyargs
-                    kwonly_defaults = args.kw_defaults
-                    # Skip `self`
-                    arg_names = [a.arg for a in args.args[1:]]
-                    arg_annots = [
-                        ast.unparse(a.annotation) if a.annotation else ""
-                        for a in args.args[1:]]
-                    # Positional defaults align to the tail of args.args
-                    pos_defaults = [None] * (len(arg_names) - len(defaults)) \
-                        + [_repr_default(d) for d in defaults]
-                    for n, t, d in zip(arg_names, arg_annots, pos_defaults):
-                        params.append({"name": n, "type": t, "default": d})
-                    for a, d in zip(kwonly, kwonly_defaults):
-                        params.append({
-                            "name": a.arg,
-                            "type": ast.unparse(a.annotation) if a.annotation
-                                else "",
-                            "default": _repr_default(d) if d is not None
-                                else "",
-                        })
-                    break
-            out[node.name] = {"docstring": doc, "init_params": params}
-    return out
-
-
-def parse_n4m_public_imports(directory: Path) -> dict[str, tuple[str, str]]:
-    """Map implementation class names to current public import locations.
-
-    The public role modules explicitly re-export their implementation classes
-    using ``from n4m._impl import Class [as PublicName]``.  AST parsing keeps
-    the documentation generator independent of libn4m availability and makes
-    stale catalog binding metadata detectable in tests.
-    """
-    imports: dict[str, tuple[str, str]] = {}
-    for py in sorted(directory.rglob("*.py")):
-        if "_impl" in py.parts:
-            continue
-        rel = py.relative_to(directory).with_suffix("")
-        module_parts = ["n4m", *rel.parts]
-        if module_parts[-1] == "__init__":
-            module_parts.pop()
-        module = ".".join(module_parts)
-        try:
-            tree = ast.parse(py.read_text(encoding="utf-8"))
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.ImportFrom):
-                continue
-            if node.module not in {"n4m._impl", "n4m._impl.native"}:
-                continue
-            for alias in node.names:
-                if alias.name == "*":
-                    continue
-                imports.setdefault(alias.name, (module, alias.asname or alias.name))
-    return imports
-
-
-def _repr_default(node: ast.AST | None) -> str:
-    if node is None:
-        return ""
-    try:
-        if isinstance(node, ast.Constant):
-            return repr(node.value)
-        return ast.unparse(node)
-    except Exception:
-        return ""
-
-
-# ---------------------------------------------------------------------------
-# R roxygen / signature scanner
-# ---------------------------------------------------------------------------
-
-R_DOCSTRING_RE = re.compile(
-    r"((?:^#'[^\n]*\n)+)\s*([a-zA-Z_.][a-zA-Z0-9_.]*) <- function\(([^)]*)\)",
-    re.MULTILINE,
-)
-
-
-def parse_r_signatures(directory: Path) -> dict[str, dict]:
-    """Return {fn_name: {roxygen, signature}} per R file."""
-    out: dict[str, dict] = {}
-    if not directory.exists():
-        return out
-    for r_file in sorted(directory.glob("*.R")):
-        text = r_file.read_text()
-        for m in R_DOCSTRING_RE.finditer(text):
-            roxy, name, args = m.group(1, 2, 3)
-            if name.startswith("."):
-                continue
-            roxy_lines = [
-                line[3:].rstrip() if line.startswith("#' ")
-                else line[2:].rstrip()
-                for line in roxy.strip().splitlines()
-            ]
-            out[name] = {
-                "roxygen": "\n".join(roxy_lines),
-                "signature": f"{name}({args.strip()})",
-                "file": r_file.name,
-            }
-    return out
-
-
-# ---------------------------------------------------------------------------
-# MATLAB classdef / function scanner
-# ---------------------------------------------------------------------------
-
-M_HEADER_RE = re.compile(
-    r"^(?:classdef\s+([A-Za-z]\w*)|function\s+(?:[^=]+=\s*)?([a-zA-Z_]\w*)"
-    r"\s*\(([^)]*)\))",
-    re.MULTILINE,
-)
-
-
-def parse_matlab(directory: Path) -> dict[str, dict]:
-    """Return {entity_name: {header_doc, signature}} for every classdef or
-    top-level function in `bindings/matlab/+pls4all/`."""
-    out: dict[str, dict] = {}
-    if not directory.exists():
-        return out
-    for m_file in sorted(directory.glob("*.m")):
-        text = m_file.read_text()
-        # Pull the header doc — block of leading `%` lines after the
-        # classdef/function declaration.
-        lines = text.splitlines()
-        sig_idx = None
-        header = []
-        kind = None
-        name = None
-        signature = ""
-        for i, line in enumerate(lines):
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if stripped.startswith("classdef "):
-                kind = "classdef"
-                name = stripped.split()[1]
-                signature = stripped
-                sig_idx = i
-                break
-            if stripped.startswith("function "):
-                kind = "function"
-                # function out = name(args)
-                m = re.match(
-                    r"function\s+(?:[^=]+=\s*)?([a-zA-Z_]\w*)"
-                    r"\s*\(([^)]*)\)", stripped)
-                if m:
-                    name = m.group(1)
-                    signature = stripped
-                sig_idx = i
-                break
-        if sig_idx is None or name is None:
-            continue
-        for line in lines[sig_idx + 1:]:
-            stripped = line.lstrip()
-            if stripped.startswith("%"):
-                header.append(stripped[1:].rstrip())
-            else:
-                break
-        out[name] = {
-            "kind": kind,
-            "signature": signature,
-            "header": "\n".join(header).strip(),
-            "file": m_file.name,
-        }
-    return out
-
-
-# ---------------------------------------------------------------------------
 # Legacy language-specific mapping tables were retired with the ABI-2
 # bindings.  Current Python, R, and MATLAB surfaces are scanned from their
 # public sources by dedicated helpers instead of being inferred from these
@@ -766,12 +561,6 @@ def _truth_source_label(meta: dict) -> str:
                                 float(meta.get("tolerance") or 0.0))
 
 
-def _current_python_binding(cat: dict | None, public_api: Any,
-                            registry_name: str | None = None) -> dict[str, Any] | None:
-    """Return a source-verified binding and signature, never a guessed name."""
-    return binding_for_catalog(cat or {}, public_api, registry_name)
-
-
 def catalog_c_symbols(method: dict | None) -> list[str]:
     """Normalize a catalog C surface without treating ``\"none\"`` as letters."""
     raw = (method or {}).get("c_surface") or []
@@ -830,29 +619,21 @@ def render_c_abi_surface(symbols: list[str]) -> str:
             "Use the linked public header for the exact signature, configuration, and result handles.")
 
 
-def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]], method: dict | None, page: str) -> str:
-    """Show direct functions when present and generated role examples otherwise."""
-    from method_examples_r_matlab import examples
-
-    role_examples = examples(method) if method and len(cross_bindings) < 2 else []
-    labels = (("r", "R", "r"), ("matlab", "MATLAB / Octave", "matlab"))
-    parts: list[str] = []
-    for key, label, language in labels:
-        binding = cross_bindings.get(key)
-        if not binding:
-            for example in role_examples:
-                if key != example["lexer"]:
-                    continue
-                source = "https://github.com/GBeurier/nirs4all-methods/blob/main/" + example["source"]
-                url = f"https://methods.nirs4all.org/methods/{page}.html#panel-{key}"
-                parts.append(f"**{label}** · [Usage example]({url}) · [Binding source]({source})\n")
-            continue
-        source_url = "https://github.com/GBeurier/nirs4all-methods/blob/main/" + binding["source"]
-        signature = f"{binding['symbol']}{binding['signature']}"
-        parts.append(f"**{label} (source-verified):** [`{signature}`]({source_url}).\n")
-        if binding.get("call"):
-            parts.append(f"```{language}\n{binding['snippet']}\n```\n")
-
+def render_binding_examples(method: dict, binding: dict[str, Any]) -> str:
+    """Show the entry point and a call in every language that offers the method."""
+    parts = []
+    for example in article_examples(method):
+        language, declaration = example["language"], example["declaration"]
+        parts.append(f"**{language} (source-verified):** [`{declaration}`]({SOURCE}{example['source']}).\n")
+        parts.append(f"```{example['lexer']}\n{example['code']}\n```\n")
+        parts.append(f"{example['inputs']}\n")
+    if function := binding.get("function"):
+        source = f"{SOURCE}bindings/python/src/{function['source']}#L{function['source_line']}"
+        parts.append(
+            f"**Python function:** [`{function['symbol']}{function['signature']}`]({source}). "
+            f"Import it with `{function['import']}`. It has the parameters of this signature "
+            "and not those of the table.\n"
+        )
     return "\n".join(parts)
 
 
@@ -1037,17 +818,10 @@ def catalog_qualification(cat: dict | None) -> list[str]:
 
 
 def usage_section(method: str, spec: dict, cat: dict | None,
-                  public_api: Any,
-                  cross_bindings: dict[str, dict[str, Any]],
+                  binding: dict[str, Any] | None,
                   truth_sources: dict[str, dict] | None = None,
                   old_to_new: dict[str, str] | None = None) -> str:
-    """Render only current, source-verified ABI-2 access paths.
-
-    The former documentation generated nominal ``pls4all``/``n4m.sklearn``
-    examples from retired trees.  An import statement is useful only when it
-    is executable in the current package; complex multi-binding calls are not
-    fabricated here.  Detailed parameters remain in ``parameters_section``.
-    """
+    """Render the C surface, one call for each binding and the parity references."""
     truth_sources = truth_sources or {}
     old_to_new = old_to_new or {}
     parts = ["### API and bindings\n"]
@@ -1059,25 +833,9 @@ def usage_section(method: str, spec: dict, cat: dict | None,
             c_symbols = [symbol]
     parts.append(render_c_abi_surface(c_symbols) + "\n")
 
-    binding = _current_python_binding(cat, public_api, method)
-    if binding:
-        snippet = binding["import"]
-        if binding.get("call"):
-            snippet += "\nresult = " + binding["call"]
-        parts.append("**Python (verified public re-export):**\n\n"
-                     "```python\n"
-                     f"{snippet}\n"
-                     "```\n")
-        source_url = ("https://github.com/GBeurier/nirs4all-methods/blob/main/"
-                      "bindings/python/src/" + binding["source"])
-        if binding.get("source_line"):
-            source_url += f"#L{binding['source_line']}"
-        parts.append(f"Source signature: `{binding['symbol']}{binding['signature'] or '(...)'}` "
-                     f"([`{binding['source']}`]({source_url})).\n")
-
-    if method == "di_pls" and binding:
+    if method == "di_pls":
         parts.append(
-            "The scikit-learn-compatible `n4m.domain_adaptation.invariant.DIPLS` "
+            "The scikit-learn-compatible `n4m.roles.DIPLS` "
             "estimator accepts `fit(X_source, y_source, X_target=X_target)` and "
             "predicts fresh spectra from native input-space coefficients. The "
             "unlabeled target cohort contributes to training and must be chosen "
@@ -1086,13 +844,13 @@ def usage_section(method: str, spec: dict, cat: dict | None,
             "the original target cohort.\n"
         )
 
-    # Five registry articles describe individual outputs of a shared catalogue method.
-    if method in {"pls_diagnostic_dmodx", "pls_diagnostic_q", "pls_diagnostic_t2"}:
+    if method in _RANK_METHOD_PAGES:
+        parts.append(f"Set `rank_method` to `{_RANK_METHOD_PAGES[method]}` to get this ranking. "
+                     "The calls below use the default, `vip`.\n")
+    if method in _PLS_DIAGNOSTIC_PAGES:
         parts.append("[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).\n")
     else:
-        page = "variable_select_vip" if method in {"variable_select_sr", "variable_select_coef"} else method
-        parts.append(render_cross_binding_surfaces(cross_bindings, cat, page))
-
+        parts.append(render_binding_examples(cat, binding))
 
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
@@ -1127,71 +885,22 @@ def markdown_table_cell(value: object) -> str:
     return str(value).replace("\n", " ").replace("|", r"\|")
 
 
-def parameters_section(method: str, spec: dict, cat: dict | None,
-                       py_docs: dict,
-                       binding: dict[str, Any] | None = None) -> str:
-    """Render current public, catalog, and benchmark parameter evidence."""
-    rows: list[tuple[str, str, str, str]] = []
-    seen: set[str] = set()
-
-    def add(n: str, t: str, d: str, note: str) -> None:
-        if n and n not in seen:
-            seen.add(n)
-            rows.append((n, t, d, note))
-
-    for p in (cat or {}).get("estimator", {}).get("params", []) if (
-            _catalog_presets(cat)) else ():
-        choices = str(p.get("choices", "")).strip("[]")
-        add(p["name"], p["type"], str(p.get("default", "required")),
-            f"Choices: {choices}" if choices else _param_doc_lookup(method, p["name"]))
-
-    # 0) Current public n4m callable signature, AST-traced through re-exports.
-    if binding:
-        for p in binding.get("parameters", []):
-            default = p.get("default")
-            add(str(p.get("name") or ""),
-                str(p.get("annotation") or "—"),
-                str(default) if default is not None else "required",
-                "current public binding signature")
-
-    # 1) Catalog-declared C/API parameters.
-    for p in (cat or {}).get("params", []) or []:
-        if isinstance(p, dict):
-            add(p.get("name", ""), str(p.get("type", "")) or "—",
-                str(p.get("default", "")) or "—",
-                p.get("notes", "") or "")
-    for e in (cat or {}).get("extras", []) or []:
-        if isinstance(e, dict):
-            req = "required" if e.get("required") else "optional"
-            add(e.get("name", ""),
-                f"{e.get('type', '')} ({req})", "",
-                "fit-time extra (not part of `__init__`)")
-
-    # 2) Registry cell_params — values used by the benchmark.
-    for k, v in (spec.get("cell_params") or {}).items():
-        if k in ("n_samples", "n_features"):
-            continue
-        add(k, type(v).__name__, str(v), "registry benchmark cell value")
-
-    if not rows:
-        return "_No tunable parameters declared at the binding level._"
-
-    # Backfill the Notes column from the central parameter catalog
-    # (docs/_extras/method_param_docs.py). Anything already populated by
-    # the YAML catalog or registry-cell fallback is preserved.
-    enriched: list[tuple[str, str, str, str]] = []
-    for (n, t, d, nt) in rows:
-        if not nt:
-            nt = _param_doc_lookup(method, n)
-        enriched.append((n, t, d, nt))
-
-    lines = ["### Parameters\n",
-              "| Name | Type | Default | Notes |",
-              "|------|------|---------|-------|"]
-    for (n, t, d, nt) in enriched:
-        lines.append("| `{}` | `{}` | `{}` | {} |".format(
-            markdown_table_cell(n), markdown_table_cell(t),
-            markdown_table_cell(d), markdown_table_cell(nt or "")))
+def parameters_section(cat: dict, binding: dict[str, Any]) -> str:
+    """Render the parameters of the entry point that the page imports."""
+    if cat.get("estimator"):
+        return parameter_table(cat, article(cat["method_id"])["parameters"])
+    lines = [
+        f"This table gives the parameters of the Python function `{binding['symbol']}`.",
+        "", "| Name | Type | Default |", "|------|------|---------|",
+    ]
+    lines.extend(
+        "| `{}` | `{}` | `{}` |".format(
+            {"vararg": "*", "varkw": "**"}.get(parameter["kind"], "") + parameter["name"],
+            markdown_table_cell(parameter["annotation"] or "—"),
+            markdown_table_cell("required" if parameter["required"] else parameter["default"] or "—"),
+        )
+        for parameter in binding["parameters"]
+    )
     return "\n".join(lines)
 
 
@@ -1227,11 +936,7 @@ def _legacy_science_record(name: str) -> dict[str, str]:
     return dict(_LEGACY_SCIENCE.get(name) or _REMAINING_SCIENCE.get(name) or {})
 
 
-def render_method_page(spec: dict, cat: dict | None,
-                       py_docs: dict, r_docs: dict, m_docs: dict,
-                       public_api: Any,
-                       r_public_api: Any,
-                       matlab_public_api: Any,
+def render_method_page(spec: dict, cat: dict | None, public_api: Any,
                        truth_sources: dict[str, dict] | None = None,
                        old_to_new: dict[str, str] | None = None,
                        rename_pattern: re.Pattern[str] | None = None,
@@ -1278,10 +983,14 @@ def render_method_page(spec: dict, cat: dict | None,
         parts.append("> **Registry note** — " + registry_note.replace("\n", " ")
                       + "\n")
 
-    binding = _current_python_binding(cat, public_api, name)
-    cross_bindings = cross_bindings_for_catalog(
-        cat or {}, r_public_api, matlab_public_api)
-    parts.append(parameters_section(name, spec, cat, py_docs, binding) + "\n")
+    parts.append("### Parameters\n")
+    if name in _PLS_DIAGNOSTIC_PAGES:
+        binding = None
+        parts.append("This value is one output of the [PLS diagnostics](diagnostics_pls_diagnostics.md), "
+                     "which lists the parameters.\n")
+    else:
+        binding = binding_for_catalog(cat, public_api)
+        parts.append(parameters_section(cat, binding) + "\n")
     if presets_section(cat):
         parts.append(presets_section(cat))
 
@@ -1298,13 +1007,9 @@ def render_method_page(spec: dict, cat: dict | None,
     _append_scientific_sections(parts, bib)
     parts.extend(catalog_qualification(cat))
 
-    # R and MATLAB role pages remain linked from the verified API section.
-    # We deliberately do not promote their historical wrapper docstrings into
-    # this page: several use a pre-ABI-2 method name and are not a source of
-    # executable examples until their own public export is AST-validated.
     parts.append("")
 
-    parts.append(usage_section(name, spec, cat, public_api, cross_bindings,
+    parts.append(usage_section(name, spec, cat, binding,
                                 truth_sources=truth_sources,
                                 old_to_new=old_to_new))
 
@@ -1554,13 +1259,19 @@ def _compile_symbol_rename(old_to_new: dict[str, str]) -> re.Pattern[str] | None
     return re.compile(r"\b(" + "|".join(re.escape(o) for o in olds) + r")\b")
 
 
+# An R function can carry the name of a retired C symbol (``n4m_split``).
+_R_SURFACE = r"(?ms:^```r\n.*?^```)|(?m:^\*\*R \(source-verified\):.*$)"
+
+
 def rename_symbols_in_text(text: str, old_to_new: dict[str, str],
                            pattern: re.Pattern[str] | None = None) -> str:
-    """Rewrite every ABI-1 C symbol in `text` to its ABI-2 name."""
+    """Rewrite every ABI-1 C symbol in `text`, except R calls, to its ABI-2 name."""
     pattern = pattern or _compile_symbol_rename(old_to_new)
     if pattern is None:
         return text
-    return pattern.sub(lambda m: old_to_new[m.group(0)], text)
+    return re.sub(
+        f"{_R_SURFACE}|{pattern.pattern}",
+        lambda m: old_to_new.get(m.group(0), m.group(0)), text)
 
 
 def method_c_symbol(name: str, old_to_new: dict[str, str]) -> str | None:
@@ -1646,8 +1357,7 @@ def render_coverage_report(catalog: list[dict], page_for: dict[str, str],
 
 
 def render_catalog_stub_page(method: dict, science: dict[str, str],
-                             public_api: Any, r_public_api: Any,
-                             matlab_public_api: Any, page: str) -> str:
+                             public_api: Any) -> str:
     """Render a full catalog page when no legacy registry page exists."""
     leaf = method["leaf"]
     fq = method["fq_name"]
@@ -1661,66 +1371,16 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
     ]
     parts.append("## API surface\n")
     parts.append(render_c_abi_surface(syms) + "\n")
-    binding = _current_python_binding(method, public_api)
-    if binding:
-        parts.append("**Python (verified public re-export):** "
-                     f"`{binding['import']}`\n")
-        source_url = ("https://github.com/GBeurier/nirs4all-methods/blob/main/"
-                      "bindings/python/src/" + binding["source"])
-        if binding.get("source_line"):
-            source_url += f"#L{binding['source_line']}"
-        parts.append(f"**Signature:** [`{binding['symbol']}{binding['signature'] or '(...)'}`]({source_url})\n")
-
-    if method["method_id"] == "utilities.ragged_summary":
-        parts.append("### Generated generic procedure bindings\n")
-        parts.append(
-            "The legacy API scanner above excludes generated role bindings. "
-            "This procedure is available through the following native transports; "
-            "their coverage is tracked separately in "
-            "[generic role coverage](../parity/estimator_roles_coverage.md).\n"
-        )
-        parts.append(
-            "- **Python:** `from n4m.roles import RaggedSummary`; "
-            "`RaggedSummary(offsets=...).run(packed)[\"features\"]` "
-            "([generated source](https://github.com/GBeurier/nirs4all-methods/blob/main/"
-            "bindings/python/src/n4m/roles/_generated.py)).\n"
-            "- **R:** `n4m::n4m_ragged_summary(offsets=...)`, then "
-            "`n4m::n4m_run(object, packed)$features` "
-            "([generated source](https://github.com/GBeurier/nirs4all-methods/blob/main/"
-            "bindings/r/n4m/R/estimator_roles_generated.R)).\n"
-            "- **JS/WASM:** `new RaggedSummary({offsets: [...]})`, then "
-            "`object.run(packed).features` "
-            "([generated source](https://github.com/GBeurier/nirs4all-methods/blob/main/"
-            "bindings/js/src/estimatorRolesGenerated.ts)).\n"
-            "- **C ABI / Rust:** generic `n4m_procedure_run` in "
-            "[`estimator.h`](https://github.com/GBeurier/nirs4all-methods/blob/main/"
-            "cpp/include/n4m/estimator.h); Rust uses `Procedure::run`.\n"
-        )
-    elif method["method_id"] in {
+    binding = binding_for_catalog(method, public_api)
+    parts.append(render_binding_examples(method, binding))
+    parts.append("### Parameters\n")
+    parts.append(parameters_section(method, binding) + "\n")
+    if method["method_id"] in {
         "preprocessing.scatter.vsn", "preprocessing.scatter.correlation_weighted_snv",
         "models.ensembles.componentwise_boosting",
-    }:
-        authored = article(method["method_id"])
-        parts.append("### Parameters\n")
-        parts.append(parameter_table(method, authored["parameters"]) + "\n")
-        if authored.get("interface_notes"):
-            parts.append("### Generic estimator API\n")
-            parts.append(authored["interface_notes"] + "\n")
-    else:
-        parts.append(render_cross_binding_surfaces(
-            cross_bindings_for_catalog(method, r_public_api, matlab_public_api), method, page))
-    if binding and binding.get("parameters"):
-        parts.append("### Parameters\n")
-        parts.append("| Name | Type | Default |")
-        parts.append("|---|---|---|")
-        for parameter in binding["parameters"]:
-            default = parameter.get("default")
-            rendered_default = str(default) if default is not None else "required"
-            parts.append("| `{}` | `{}` | `{}` |".format(
-                markdown_table_cell(parameter["name"]),
-                markdown_table_cell(parameter.get("annotation") or "—"),
-                markdown_table_cell(rendered_default)))
-        parts.append("")
+    } and (notes_text := article(method["method_id"]).get("interface_notes")):
+        parts.append("### Generic estimator API\n")
+        parts.append(notes_text + "\n")
     if presets_section(method):
         parts.append(presets_section(method))
     _append_scientific_sections(parts, science)
@@ -2114,37 +1774,6 @@ OPERATOR_BIB: dict[str, dict] = {
 }
 
 
-def _operator_init_params(cls_node: ast.ClassDef,
-                          classes_by_name: dict[str, ast.ClassDef]) -> list[dict]:
-    """Constructor params for an operator class, resolving a single level of
-    in-module base-class inheritance when the class has no own __init__."""
-    init = next((n for n in cls_node.body
-                 if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
-    if init is None:
-        for base in cls_node.bases:
-            bname = base.id if isinstance(base, ast.Name) else None
-            if bname and bname in classes_by_name:
-                return _operator_init_params(classes_by_name[bname], classes_by_name)
-        return []
-    out: list[dict] = []
-    pos = init.args.args[1:]  # skip self
-    defaults = init.args.defaults
-    offset = len(pos) - len(defaults)
-    for i, arg in enumerate(pos):
-        if arg.arg in ("self",):
-            continue
-        default = "—"
-        if i >= offset:
-            node = defaults[i - offset]
-            try:
-                default = repr(ast.literal_eval(node))
-            except (ValueError, SyntaxError):
-                default = ast.unparse(node)
-        ann = ast.unparse(arg.annotation) if arg.annotation else "—"
-        out.append({"name": arg.arg, "type": ann, "default": default})
-    return out
-
-
 # C ABI operation suffixes stripped when deriving a method prefix from
 # `lib.n4m_<prefix>_<op>(...)` calls inside a binding class.
 _C_OP_SUFFIXES = (
@@ -2204,18 +1833,14 @@ def _class_c_prefix(node: ast.ClassDef,
     return None
 
 
-def parse_operator_bindings(
-        src_dir: Path,
-        public_imports: dict[str, tuple[str, str]] | None = None) -> list[dict]:
+def parse_operator_bindings(src_dir: Path) -> list[dict]:
     """AST-parse current n4m implementation operators into spec dictionaries.
 
     One spec per operator class (prefix resolved by `_class_c_prefix`).  The
     implementation layer is deliberately scanned because it owns the C ABI
-    calls; ``public_imports`` supplies the stable role-package import that is
-    rendered to readers.  Deduplication keeps the richest docstring.
+    calls. Deduplication keeps the richest docstring.
     """
     specs: dict[str, dict] = {}
-    public_imports = public_imports or {}
     if not src_dir.exists():
         return []
     for py in sorted(src_dir.glob("*.py")):
@@ -2243,24 +1868,15 @@ def parse_operator_bindings(
             spec = {
                 "name": name, "class": node.name, "module": py.stem,
                 "group": group, "doc": doc, "c_prefix": cprefix,
-                "params": _operator_init_params(node, classes_by_name),
             }
-            public = public_imports.get(node.name)
-            if public:
-                spec["public_module"], spec["public_class"] = public
             prev = specs.get(name)
             if prev is None or len(doc) > len(prev["doc"]):
                 specs[name] = spec
     return sorted(specs.values(), key=lambda s: s["name"])
 
 
-def _operator_param_example(spec: dict) -> str:
-    return ""  # default-constructed in the usage snippet
-
-
 def render_operator_page(spec: dict, science: dict[str, str],
-                         cat: dict | None, public_api: Any,
-                         r_public_api: Any, matlab_public_api: Any,
+                         cat: dict, public_api: Any,
                          prefix_old_to_new: dict[str, str] | None = None) -> str:
     """Render a current n4m operator page from a curated scientific record."""
     name = spec["name"]
@@ -2271,53 +1887,25 @@ def render_operator_page(spec: dict, science: dict[str, str],
     summary = _docstring_summary(spec["doc"]) or science.get("principle", "")
     prefix_old_to_new = prefix_old_to_new or {}
     c_prefix = prefix_old_to_new.get(spec["c_prefix"], spec["c_prefix"])
-    binding = _current_python_binding(cat, public_api, name)
-    cross_bindings = cross_bindings_for_catalog(
-        cat or {}, r_public_api, matlab_public_api)
+    binding = binding_for_catalog(cat, public_api)
 
     p: list[str] = []
     p.append(f"# `{name}` — {title}\n")
     p.append(f"_Group_: **{grp_label}** · _C ABI_: `{c_prefix}_*`\n")
     p.append("## Description\n")
     p.append(summary + "\n")
-    if spec["doc"] and len(spec["doc"].strip()) > len(summary) + 24:
-        p.append("<details>\n<summary>Full binding docstring</summary>\n\n"
-                 "```text\n" + spec["doc"].strip() + "\n```\n</details>\n")
-
     p.append("## Parameters\n")
-    if spec["params"]:
-        p.append("| Name | Type | Default |")
-        p.append("|------|------|---------|")
-        for prm in spec["params"]:
-            p.append("| `{}` | `{}` | `{}` |".format(
-                markdown_table_cell(prm["name"]),
-                markdown_table_cell(prm["type"]),
-                markdown_table_cell(prm["default"])))
-    else:
-        p.append("_No constructor parameters._")
-    p.append("")
+    p.append(parameters_section(cat, binding) + "\n")
+    if presets_section(cat):
+        p.append(presets_section(cat))
 
-    # The implementation scan supplies detailed constructor parameters while
-    # the catalog / public API scans prove the import and cross-language
-    # surfaces.  Keep both: a public re-export alone must not erase the
-    # operator's constructor documentation.
     p.append("## API and bindings\n")
     symbols = catalog_c_symbols(cat)
     if not symbols:
         p.append(f"**C ABI (family):** `{c_prefix}_*`. No catalogued exact entry point was found.\n")
     else:
         p.append(render_c_abi_surface(symbols) + "\n")
-    if binding:
-        snippet = binding["import"]
-        p.append("**Python (verified public re-export):**\n\n"
-                 f"```python\n{snippet}\n```\n")
-        source_url = ("https://github.com/GBeurier/nirs4all-methods/blob/main/"
-                      "bindings/python/src/" + binding["source"])
-        if binding.get("source_line"):
-            source_url += f"#L{binding['source_line']}"
-        p.append(f"Source signature: [`{binding['symbol']}{binding['signature'] or '(...)'}`]({source_url}).\n")
-
-    p.append(render_cross_binding_surfaces(cross_bindings, cat, name))
+    p.append(render_binding_examples(cat, binding))
 
     record = dict(science)
     record["implementation"] = (
@@ -2425,8 +2013,8 @@ def lint_generated_pages(out_dir: Path,
 
     `*_t` / `*_result_t` struct type names are allow-listed — they keep their
     ABI-1 spelling in the ABI-2 headers and are types, not function symbols.
-    A source-linked R constructor can share a retired C prefix. Exact ABI-1
-    symbol names still fail the lint.
+    The R declaration and the R example of a page name R functions, which can
+    share a retired C name; test_method_page_bindings.py checks them.
     """
     sym_pattern = _compile_symbol_rename(old_to_new)
     old_prefixes = build_old_prefix_set(old_to_new)
@@ -2437,18 +2025,13 @@ def lint_generated_pages(out_dir: Path,
     for md in sorted(out_dir.glob("*.md")):
         if md.stem == "index":
             continue
-        text = md.read_text(encoding="utf-8")
+        text = re.sub(_R_SURFACE, "", md.read_text(encoding="utf-8"))
         hits: set[str] = set()
         if sym_pattern is not None:
             hits.update(sym_pattern.findall(text))
         if pref_pattern is not None:
-            r_constructors = set(re.findall(
-                r"\*\*R \(source-verified\):\*\* \[`(n4m_\w+)\([^`\n]*\)`\]"
-                r"\(https://github\.com/GBeurier/nirs4all-methods/blob/main/bindings/r/[^)]+\)",
-                text,
-            ))
             for token, wildcard in pref_pattern.findall(text):
-                if (wildcard or token not in r_constructors) and _token_is_abi1_prefix(token, old_prefixes):
+                if _token_is_abi1_prefix(token, old_prefixes):
                     hits.add(token + (wildcard or ""))
         if hits:
             findings[md.name] = sorted(hits)
@@ -2492,15 +2075,7 @@ def main() -> None:
         RENAME_MAP_TSV, catalog_methods)
     prefix_pattern = _compile_prefix_rename(prefix_old_to_new)
     new_to_old_prefix = inverse_prefix_map(prefix_old_to_new)
-    py_docs = parse_python_sklearn(N4M_IMPL_DIR)
-    public_imports = parse_n4m_public_imports(N4M_PYTHON_DIR)
     public_api = scan_public_api(N4M_PYTHON_DIR)
-    r_public_api = scan_r_public_api()
-    matlab_public_api = scan_matlab_public_api()
-    # Retained solely for the generation summary while R/MATLAB rendering uses
-    # the source-verified public indexes above.
-    r_docs = parse_r_signatures(R_DIR)
-    m_docs = parse_matlab(MATLAB_DIR)
     truth_sources = load_truth_source_metadata(strict=args.strict)
 
     # Match registry methods to the current catalog, never the retired
@@ -2551,9 +2126,7 @@ def main() -> None:
         if selected and (not cat or cat["method_id"] not in selected):
             continue
         page = render_method_page(
-            m, cat,
-            py_docs, r_docs, m_docs, public_api,
-            r_public_api, matlab_public_api,
+            m, cat, public_api,
             truth_sources=truth_sources.get(m["name"], {}),
             old_to_new=old_to_new, rename_pattern=rename_pattern,
             scientific_record=science[m["name"]] if m["name"] in _METHOD_ARTICLE_PAGES else None)
@@ -2563,7 +2136,7 @@ def main() -> None:
     # Render C++ operator pages from the current ABI-2 implementation layer.
     # The rename map retains the historical file stem so existing public URLs
     # remain stable while the displayed C ABI is current.
-    operators = parse_operator_bindings(N4M_IMPL_DIR, public_imports)
+    operators = parse_operator_bindings(N4M_IMPL_DIR)
     for op in operators:
         op["name"] = documentation_page_for_operator(op, new_to_old_prefix)
     operators = [op for op in operators if op["name"] not in method_names]
@@ -2601,7 +2174,7 @@ def main() -> None:
                 f"{op['name']} -> {[m['method_id'] for m in matching_catalog]}")
         page = render_operator_page(op, record,
                                     matching_catalog[0] if matching_catalog else None,
-                                    public_api, r_public_api, matlab_public_api,
+                                    public_api,
                                     prefix_old_to_new=prefix_old_to_new)
         (out_dir / f"{op['name']}.md").write_text(page, encoding="utf-8")
         written.add(op["name"])
@@ -2646,8 +2219,7 @@ def main() -> None:
                         f"{m['method_id']} ({page}.md)")
                 continue
             (out_dir / f"{page}.md").write_text(
-                render_catalog_stub_page(
-                    m, record, public_api, r_public_api, matlab_public_api, page),
+                render_catalog_stub_page(m, record, public_api),
                 encoding="utf-8")
             existing_pages.add(page)
             written.add(page)
@@ -2687,9 +2259,7 @@ def main() -> None:
 
     print(f"wrote {len(methods)} registry + {len(operators)} operator pages, "
           f"{catalog_pages} catalog pages, "
-          f"+ catalog index ({len(catalog_methods)} methods) in {out_dir} "
-          f"(py docstrings: {len(py_docs)}, R sigs: {len(r_docs)}, "
-          f"MATLAB sigs: {len(m_docs)})")
+          f"+ catalog index ({len(catalog_methods)} methods) in {out_dir}")
 
     # In-place ABI-2 pass over every method page. The operator pages
     # (`pp_*` / `aug_* `/ `split_*` / `filter_*` …) were generated before the

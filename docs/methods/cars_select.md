@@ -9,24 +9,25 @@ CARS competitive adaptive reweighted sampling
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. |
-| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
-| `n_runs` | `int` | `50` |  |
-| `lv_rule` | `enum` | `one_sd` | Choices: one_sd, minimum |
-| `cv_order` | `enum` | `sorted` | Choices: sorted, random, original |
-| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `procedure` | `enum` | `single_chain` | Choices: single_chain, independent_fixed_size_chains, replicate_path |
-| `top_k` | `int` | `0` | Number of features to retain. |
-| `n_sample_runs` | `int` | `100` |  |
-| `n_cars_runs` | `int` | `20` |  |
-| `fit_samples_ratio` | `double` | `0.9` |  |
-| `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
-| `n_monte_carlo` | `int` | `50` |  |
-| `n_variables_ratio_start` | `double` | `1.0` |  |
-| `n_variables_ratio_end` | `double` | `0.0` |  |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
+| `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
+| `n_runs` | `int` | `50` | Number of repeated randomized models or searches used to estimate the final ranking. Minimum `2`. |
+| `lv_rule` | `enum` | `"one_sd"` | Criterion used to choose the number of latent variables from the cross-validation trace. Values are `one_sd`, `minimum`. |
+| `cv_order` | `enum` | `"sorted"` | Ordering of calibration observations before assigning cross-validation segments. Values are `sorted`, `random`, `original`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `procedure` | `enum` | `"single_chain"` | Run a single shrinking chain, independent fixed-size chains, or a replicate path with fixed centering. Values are `single_chain`, `independent_fixed_size_chains`, `replicate_path`. |
+| `top_k` | `int` | `0` | Target number of wavelengths in the auswahl preset. Zero takes half. Minimum `0`. |
+| `n_sample_runs` | `int` | `100` | Maximum weighted elimination steps per auswahl run. Minimum `2`. |
+| `n_cars_runs` | `int` | `20` | Number of independent auswahl elimination paths. Minimum `1`. |
+| `fit_samples_ratio` | `double` | `0.9` | Fraction of training rows sampled for each single-chain or independent-chain coefficient fit. Minimum `0`. Maximum `1`. |
+| `max_iter` | `int` | `100` | Maximum number of outer elimination iterations in carsAlgo. Minimum `1`. |
+| `n_monte_carlo` | `int` | `50` | Calibration subsamples per elimination iteration in carsAlgo. Minimum `1`. |
+| `n_variables_ratio_start` | `double` | `1.0` | Initial fraction for a geometric schedule. Set the end fraction to request both endpoints. Minimum `0`. Maximum `1`. |
+| `n_variables_ratio_end` | `double` | `0.0` | Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start. Minimum `0`. Maximum `1`. |
+| `preset` | `enum` | `"none"` | auswahl_0_9 uses independent fixed-size chains with autoscaling. carsalgo_0_5 selects the centered replicate path. Values are `none`, `auswahl_0_9`, `carsalgo_0_5`, `carsalgo_0_5_no_plot`. |
 
 ### Presets
 
@@ -69,27 +70,76 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 
 **C ABI (ABI 2):** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7519).
 
 ```python
-from n4m.feature_selection.wrapper import CARS
+from n4m.roles import CARS
+
+model = CARS()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `CARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_runs: int = 50, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L255)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`cars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1909).
 
 ```r
 library(n4m)
-result <- cars_select(X, Y)
+spec <- n4m_cars()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`cars_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cars_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.cars_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.cars');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8216).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.CARS();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.cars";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

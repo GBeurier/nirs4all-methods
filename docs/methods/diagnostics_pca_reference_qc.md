@@ -6,25 +6,68 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.pca_re
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import PCAReferenceQc`
+**Python (source-verified):** [`PCAReferenceQc(*, valid_mask=(), n_components=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2915).
 
-**Signature:** [`PCAReferenceQc(*, valid_mask = (), n_components = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2915)
+```python
+from n4m.roles import PCAReferenceQc
 
-**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+result = PCAReferenceQc().run(X, X_target=X_target)
+```
+
+Use one sample per row. Use query spectra in X and frozen calibration spectra in X_target.
+
+**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1021).
 
 ```r
 library(n4m)
-result <- n4m_pca_reference_qc()
+spec <- n4m_pca_reference_qc()
+result <- n4m_run(spec, X, X_target = X_target)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_pca_reference_qc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one row per sample and one column per feature. Put test spectra in X and the reference spectra in X_target.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.pca_reference_qc', X, struct(), X_target);
+```
+
+Use one row per sample and one column per feature. Put test spectra in X and the reference spectra in X_target.
+
+**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3139).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PCAReferenceQc().run(X, undefined, { XTarget: X_target });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use query spectra in X and frozen calibration spectra in X_target.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.pca_reference_qc";
+let inputs = FitInputs::new(x).x_target(x_target);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let pca_t2_values = result.double_matrix("pca_t2_values")?;
+let pca_q_values = result.double_matrix("pca_q_values")?;
+```
+
+Represent matrices with n4m::MatrixRef. Use query spectra in x and frozen calibration spectra in x_target.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `valid_mask` | `—` | `()` |
-| `n_components` | `—` | `5` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Eligibility mask marking values that contribute to spectral statistics. Minimum `0`. Maximum `1`. |
+| `n_components` | `int` | `5` | Number of latent components extracted (k). Minimum `1`. Maximum `2147483647`. |
 
 ## Explanations
 

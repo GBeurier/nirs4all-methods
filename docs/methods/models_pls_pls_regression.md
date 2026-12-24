@@ -6,9 +6,93 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/models_pls_pls_regression.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1357)
+**Python (source-verified):** [`PLSRegression(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, kernel_variant='standard', max_iter=500, tol=1e-06, sparse_alpha=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4736).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_pls_pls_regression.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```python
+from n4m.roles import PLSRegression
+
+model = PLSRegression()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard", max_iter = 500L, tol = 1e-06, sparse_alpha = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1357).
+
+```r
+library(n4m)
+spec <- n4m_pls_regression()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.pls.pls_regression');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`PLSRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5167).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.PLSRegression();
+let predictions, transformed;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.pls.pls_regression";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `solver` | `enum` | `"nipals"` | Component extraction and deflation algorithm. SIMPLS deflates the cross-product, NIPALS and orthogonal scores work with scores and residual blocks, and the kernel, wide-kernel and decomposition variants use their respective matrix formulations. Values are `nipals`, `simpls`, `orthogonal_scores`, `kernel_algorithm`, `wide_kernel`, `svd`, `power`, `randomized_svd`. |
+| `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `kernel_variant` | `enum` | `"standard"` | Dayal and MacGregor improved kernel algorithms use score vectors (1) or predictor cross-products (2). The standard kernel solver remains the default. Values are `standard`, `ikpls1`, `ikpls2`. |
+| `max_iter` | `int` | `500` | Maximum NIPALS iterations per latent component. Minimum `1`. |
+| `tol` | `double` | `1e-06` | Positive threshold on the squared distance between successive normalized weights. Minimum `0`. |
+| `sparse_alpha` | `double` | `0.0` | Absolute soft threshold on both sides of the residual cross-product. Zero selects unpenalized NIPALS. The alternating penalized iteration requires resolved weights. Minimum `0`. |
 
 ## Explanations
 

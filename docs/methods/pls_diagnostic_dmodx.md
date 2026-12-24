@@ -10,9 +10,7 @@ PLS Distance-to-Model X (§9)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
+This value is one output of the [PLS diagnostics](diagnostics_pls_diagnostics.md), which lists the parameters.
 
 ## Explanations
 

@@ -11,10 +11,16 @@ PLS process monitoring (T²/Q thresholds + alarms) (§19)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `alpha` | `float` | `0.05` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `alpha` | `double` | `0.05` | Upper-tail probability of each of the two limits. With empirical limits it is the share of the reference rows above the limit, not the false alarm rate for new rows. Minimum `0.0`. Maximum `1.0`. |
+| `score_scale` | `enum` | `"centered_variance"` | Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$. Values are `centered_variance`, `uncentered_second_moment`. |
+| `limit_type` | `enum` | `"empirical"` | Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit. Values are `empirical`, `ddmoments`, `chisq`, `ddrobust`, `jm`. |
 
 ## Explanations
 
@@ -96,9 +102,60 @@ atol 1e-12 + rtol 1e-10 for distances and limits; exact alarms.
 
 **C ABI (ABI 2):** [`n4m_metrics_pls_monitoring_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L924). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`pls_monitoring(model, X_reference, X_monitor, alpha = 0.95)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostics.R).
+**Python (source-verified):** [`PLSMonitoring(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, alpha=0.05, score_scale='centered_variance', limit_type='empirical')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3035).
 
-**MATLAB / Octave (source-verified):** [`pls_monitoring(X_reference, Y_reference, X_monitor, ... n_components, alpha)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_monitoring.m).
+```python
+from n4m.roles import PLSMonitoring
+
+result = PLSMonitoring().run(X, y, X_target=X_target)
+```
+
+Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
+
+**R (source-verified):** [`n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1045).
+
+```r
+library(n4m)
+spec <- n4m_pls_monitoring()
+result <- n4m_run(spec, X, y = y, X_target = X_target)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Put reference spectra in X and new spectra in X_target.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.pls_monitoring', X, struct(), X_target, y);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Put reference spectra in X and new spectra in X_target.
+
+**JavaScript / WASM (source-verified):** [`PLSMonitoring.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3277).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PLSMonitoring().run(X, y, { XTarget: X_target });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.pls_monitoring";
+let inputs = FitInputs::new(x).y(y).x_target(x_target);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let any_alarms = result.int_vector("any_alarms")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use reference samples in x and samples to monitor in x_target.
 
 **Registry parity references** 📐
 

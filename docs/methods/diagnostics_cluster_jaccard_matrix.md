@@ -6,22 +6,75 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.jaccard_matrix
 
 **C ABI (ABI 2):** [`n4m_cluster_jaccard_matrix`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L258). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import cluster_jaccard_matrix`
+**Python (source-verified):** [`ClusterJaccardMatrix(*, n_clusters_a=None, n_clusters_b=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2652).
 
-**Signature:** [`cluster_jaccard_matrix(labels_a: ArrayLike, labels_b: ArrayLike, n_clusters_a: int, n_clusters_b: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L132)
+```python
+from n4m.roles import ClusterJaccardMatrix
 
-**R (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = ClusterJaccardMatrix(n_clusters_a=n_clusters_a, n_clusters_b=n_clusters_b).run(X, labels=labels, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cluster_jaccard_matrix.m).
+Use one sample per row. Give the cluster counts of the two partitions. Assign an integer label to each row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L955).
+
+```r
+library(n4m)
+spec <- n4m_cluster_jaccard_matrix(
+  n_clusters_a = n_clusters_a,
+  n_clusters_b = n_clusters_b
+)
+result <- n4m_run(spec, X, labels = labels, groups = groups)
+```
+
+Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row. Give both cluster counts and number clusters from zero.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+params = struct('n_clusters_a', n_clusters_a, 'n_clusters_b', n_clusters_b);
+aux = struct('labels', labels, 'groups', groups);
+result = n4m.procedure('diagnostics.cluster_jaccard_matrix', X, params, [], [], aux);
+```
+
+Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row. Give both cluster counts and number clusters from zero.
+
+**JavaScript / WASM (source-verified):** [`ClusterJaccardMatrix.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2830).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.ClusterJaccardMatrix({ n_clusters_a, n_clusters_b }).run(X, undefined, { labels, groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give the cluster counts of the two partitions. Assign an integer label to each row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, Params, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.cluster_jaccard_matrix";
+let inputs = FitInputs::new(x).labels(&labels).groups(&groups);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("n_clusters_a", n_clusters_a)?;
+params.set_int("n_clusters_b", n_clusters_b)?;
+let result = run_procedure(&ctx, id, Some(&params), &inputs)?;
+let jaccard = result.double_matrix("jaccard")?;
+```
+
+Represent matrices with n4m::MatrixRef. Use zero-based cluster labels and groups aligned with x. Give the cluster count for each partition.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `labels_a` | `ArrayLike` | `required` |
-| `labels_b` | `ArrayLike` | `required` |
-| `n_clusters_a` | `int` | `required` |
-| `n_clusters_b` | `int` | `required` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_clusters_a` | `int` (required) | `—` | Declared number of clusters in the first partition. Minimum `0`. |
+| `n_clusters_b` | `int` (required) | `—` | Declared number of clusters in the second partition. Minimum `0`. |
 
 ## Explanations
 

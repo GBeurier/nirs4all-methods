@@ -6,28 +6,71 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import SpectralPopulationEventsQc`
+**Python (source-verified):** [`SpectralPopulationEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, min_spectra=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3282).
 
-**Signature:** [`SpectralPopulationEventsQc(*, valid_mask = (), axis_basis = 'index', axis_values = (), outlier_threshold = 8, min_spectra = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3282)
+```python
+from n4m.roles import SpectralPopulationEventsQc
 
-**R (source-verified):** [`n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+result = SpectralPopulationEventsQc().run(X)
+```
+
+Use one sample per row.
+
+**R (source-verified):** [`n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1105).
 
 ```r
 library(n4m)
-result <- n4m_spectral_population_events_qc()
+spec <- n4m_spectral_population_events_qc()
+result <- n4m_run(spec, X)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_spectral_population_events_qc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.spectral_population_events_qc', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`SpectralPopulationEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3559).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.SpectralPopulationEventsQc().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.spectral_population_events_qc";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let jump_band_counts = result.int_vector("jump_band_counts")?;
+let spike_band_counts = result.int_vector("spike_band_counts")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `valid_mask` | `—` | `()` |
-| `axis_basis` | `—` | `'index'` |
-| `axis_values` | `—` | `()` |
-| `outlier_threshold` | `—` | `8` |
-| `min_spectra` | `—` | `5` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Eligibility mask marking values that contribute to spectral statistics. Minimum `0`. Maximum `1`. |
+| `axis_basis` | `enum` | `"index"` | Use channel index or physical wavelength spacing in the event statistics. Values are `index`, `physical`. |
+| `axis_values` | `double_array` | `[]` | Physical channel positions used with the wavelength-based derivative convention. |
+| `outlier_threshold` | `double` | `8.0` | Cutoff in robust standardized derivative units for flagging an event. Minimum `0`. |
+| `min_spectra` | `int` | `5` | Smallest reference population needed to estimate a bandwise event statistic. Minimum `3`. Maximum `2147483647`. |
 
 ## Explanations
 

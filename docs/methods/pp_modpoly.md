@@ -6,44 +6,89 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_modpoly_*`
 
 Modified polynomial baseline correction.
 
-<details>
-<summary>Full binding docstring</summary>
-
-```text
-Modified polynomial baseline correction.
-
-``reference_spectrum="original"`` clips every iteration against the original spectrum (Lieber and
-Mahadevan-Jansen 2003); ``"previous"`` clips against the previous working spectrum (Gan, Ruan and Mo 2006).
-``stop_rule="paper"`` applies the stop rule of that paper; ``"spectrum_change"`` and ``"baseline_change"``
-reproduce R ``baseline::modpolyfit`` and pybaselines ``modpoly``.
-```
-</details>
-
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `polyorder` | `int` | `2` |
-| `max_iter` | `int` | `250` |
-| `tol` | `float` | `0.001` |
-| `reference_spectrum` | `str` | `'original'` |
-| `stop_rule` | `str` | `'paper'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `polyorder` | `int` | `2` | Polynomial degree used for the smooth background. Minimum `0`. |
+| `max_iter` | `int` | `250` | Maximum number of clipping and refitting steps after the initial fit. Minimum `1`. |
+| `tol` | `double` | `0.001` | Threshold for the selected spectrum-change or baseline-change stop, or the previous-spectrum paper rule. Original-spectrum paper stopping uses only the count and ignores this tolerance. Minimum `0.0`. |
+| `reference_spectrum` | `enum` | `"original"` | Clip against the original intensities or the preceding clipped spectrum. Values are `original`, `previous`. |
+| `stop_rule` | `enum` | `"paper"` | Compare peak counts in the original-spectrum paper profile, compare fitted baselines in the previous-spectrum paper profile, or use one of the explicit change rules. Values are `paper`, `spectrum_change`, `baseline_change`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_modpoly_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L82) · [`n4m_transform_modpoly_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L95) · [`n4m_transform_modpoly_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L100) · [`n4m_transform_modpoly_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`ModPoly(*, polyorder=2, max_iter=250, tol=0.001, reference_spectrum='original', stop_rule='paper')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5704).
 
 ```python
-from n4m.transform.baseline import ModPoly
+from n4m.roles import ModPoly
+
+model = ModPoly()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`ModPoly(polyorder: int = 2, max_iter: int = 250, tol: float = 0.001, reference_spectrum: str = 'original', stop_rule: str = 'paper')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L123).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_modpoly.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1537)
+**R (source-verified):** [`n4m_modpoly(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original", stop_rule = "paper")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1537).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_modpoly.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_modpoly()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.baselines.modpoly');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`ModPoly.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6228).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.ModPoly();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.baselines.modpoly";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

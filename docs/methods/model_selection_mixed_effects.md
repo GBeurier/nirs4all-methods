@@ -6,22 +6,67 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 **C ABI (ABI 2):** [`n4m_mixed_effects_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L63) · [`n4m_mixed_effects_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L64) · [`n4m_mixed_effects_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.component_analysis import mixed_effects`
+**Python (source-verified):** [`mixed_effects(X: ArrayLike, y: ArrayLike, groups: ArrayLike, **options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L115).
 
-**Signature:** [`mixed_effects(X: ArrayLike, y: ArrayLike, groups: ArrayLike, **options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L115)
+```python
+from n4m.component_analysis import mixed_effects
+
+result = mixed_effects(X, y, groups)
+```
+
+Enable the mixed-effects backend. Include any intercept in the design matrix X. Give each row a response y and a group code.
 
 **R (source-verified):** [`mixed_effects(x, y, groups, reml = NULL, max_evaluations = NULL, tolerance = NULL, rank_tolerance = NULL, boundary_tolerance = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/mixed_effects.R).
 
-**MATLAB / Octave (source-verified):** [`mixed_effects(x, y, groups, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/mixed_effects.m).
+```r
+library(n4m)
+result <- mixed_effects(design, observations, groups)
+```
+
+Use a build with mixed effects enabled. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.mixed_effects(x, y, groups, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/mixed_effects.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.mixed_effects(design, observations, groups);
+```
+
+Use a build with mixed effects enabled. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
+
+**JavaScript / WASM (source-verified):** [`mixedEffects(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/componentAnalysis.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = n4m.mixedEffects(X, y, groups);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Enable the mixed-effects backend. Include any intercept in the design matrix X. Give each row a response y and a group code. Use a BigInt64Array for the data in the groups matrix.
+
+**Rust (source-verified):** [`n4m::component_analysis::mixed_effects`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/component_analysis.rs).
+
+```rust
+use n4m::component_analysis::mixed_effects;
+let result = mixed_effects(
+    x, y, &groups, 1,
+    &n4m::component_analysis::MixedEffectsOptions::new()?,
+)?;
+```
+
+Enable the mixed-effects backend. Use MatrixRef views for the design x including any intercept and the response y. Supply one integer group code per row for a random intercept.
 
 ### Parameters
 
+This table gives the parameters of the Python function `mixed_effects`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `X` | `ArrayLike` | `required` |
 | `y` | `ArrayLike` | `required` |
 | `groups` | `ArrayLike` | `required` |
-| `options` | `Any` | `required` |
+| `**options` | `Any` | `—` |
 
 ## Explanations
 

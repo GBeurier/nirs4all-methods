@@ -6,20 +6,67 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.regression_scores`
 
 **C ABI (ABI 2):** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L858). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import regression_scores`
+**Python (source-verified):** [`RegressionScores(*, constant_target='finite')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3203).
 
-**Signature:** [`regression_scores(y_true: ArrayLike, y_pred: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L193)
+```python
+from n4m.roles import RegressionScores
 
-**R (source-verified):** [`regression_scores(actual, forecast)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = RegressionScores().run(predictions, observed)
+```
 
-**MATLAB / Octave (source-verified):** [`regression_scores(actual, forecast)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/regression_scores.m).
+Align one column of held-out predictions with measured values in sample order.
+
+**R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1087).
+
+```r
+library(n4m)
+spec <- n4m_regression_scores()
+result <- n4m_run(spec, predicted, y = observed)
+```
+
+Pair a column of predictions with observed values.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.regression_scores', predicted, struct(), [], observed);
+```
+
+Pair a column of predictions with observed values.
+
+**JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3461).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.RegressionScores().run(predictions, observed);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Align one column of held-out predictions with measured values in sample order.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.regression_scores";
+let inputs = FitInputs::new(x).y(y);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let rmse = result.scalar("rmse")?;
+let mae = result.scalar("mae")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one column of held-out predictions in sample order. y holds the corresponding measured responses.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `y_true` | `ArrayLike` | `required` |
-| `y_pred` | `ArrayLike` | `required` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `constant_target` | `enum` | `"finite"` | Define the reported coefficient of determination when the target has zero variance. Values are `finite`, `ieee`, `undefined`. |
 
 ## Explanations
 

@@ -8,33 +8,78 @@ Random band-local gain and offset perturbations.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `n_bands` | `int` | `3` |
-| `bw_lo` | `int` | `5` |
-| `bw_hi` | `int` | `15` |
-| `gain_lo` | `float` | `0.9` |
-| `gain_hi` | `float` | `1.1` |
-| `offset_lo` | `float` | `-0.01` |
-| `offset_hi` | `float` | `0.01` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_bands` | `int` | `3` | Number of contiguous wavelength regions eligible for the spectral perturbation. Minimum `0`. |
+| `bw_lo` | `int` | `5` | Minimum sampled perturbation width in channels. Minimum `1`. |
+| `bw_hi` | `int` | `15` | Upper width bound in channels for the perturbed band. Minimum `1`. |
+| `gain_lo` | `double` | `0.9` | Lower edge of the range of multiplicative gains. |
+| `gain_hi` | `double` | `1.1` | Upper edge of the range of multiplicative gains. |
+| `offset_lo` | `double` | `-0.01` | Lower edge of the range of additive offsets. |
+| `offset_hi` | `double` | `0.01` | Upper bound on the additive intensity shift of a selected band. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `variation_scope` | `enum` | `"sample"` | Draw independently per spectrum or share one random realization across the batch. Values are `sample`, `batch`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_band_perturb_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L26) · [`n4m_augmentation_band_perturb_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L19) · [`n4m_augmentation_band_perturb_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`BandPerturb(*, n_bands=3, bw_lo=5, bw_hi=15, gain_lo=0.9, gain_hi=1.1, offset_lo=-0.01, offset_hi=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2216).
 
 ```python
-from n4m.augmentation.spectral import BandPerturbationAugmenter
+from n4m.roles import BandPerturb
+
+X_aug = BandPerturb().augment(X_train)
 ```
 
-Source signature: [`BandPerturbationAugmenter(n_bands: int = 3, bw_lo: int = 5, bw_hi: int = 15, gain_lo: float = 0.9, gain_hi: float = 1.1, offset_lo: float = -0.01, offset_hi: float = 0.01, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L537).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_band_perturb.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L847)
+**R (source-verified):** [`n4m_band_perturb(n_bands = 3L, bw_lo = 5L, bw_hi = 15L, gain_lo = 0.9, gain_hi = 1.1, offset_lo = -0.01, offset_hi = 0.01, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L847).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_band_perturb.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_band_perturb()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.spectral.band_perturb', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`BandPerturb.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2295).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.BandPerturb().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.spectral.band_perturb";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

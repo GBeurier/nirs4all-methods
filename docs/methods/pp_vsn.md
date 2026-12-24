@@ -6,6 +6,76 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 **C ABI (ABI 2):** [`n4m_transform_vsn_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L256) · [`n4m_transform_vsn_destroy_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L258) · [`n4m_transform_vsn_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L262) · [`n4m_transform_vsn_get_fitted_params_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L274) · [`n4m_transform_vsn_get_weights_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L271) · [`n4m_transform_vsn_is_fitted_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L267) · [`n4m_transform_vsn_transform_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L264). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (source-verified):** [`VariableSortingNormalization(*, n_parameters=2, n_pairs=0, n_iterations=0, tolerance=0, weight_power=1, correction='auto', consensus_threshold='strict', empty_consensus='refuse', polynomial_correction='weighted_emsc', seed=0, reference=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6744).
+
+```python
+from n4m.roles import VariableSortingNormalization
+
+model = VariableSortingNormalization()
+model.fit(X_train)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1765).
+
+```r
+library(n4m)
+spec <- n4m_vsn()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.scatter.vsn');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`VariableSortingNormalization.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7412).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.VariableSortingNormalization();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.scatter.vsn";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
+
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
@@ -20,7 +90,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 | `empty_consensus` | `enum` | `"refuse"` | Refuse empty pairs by default. MBA-GUI gives every variable a vote. Values are `refuse`, `all_variables`. |
 | `polynomial_correction` | `enum` | `"weighted_emsc"` | Use weighted EMSC by default (Rabatel et al., section 3.4) or weighted detrending followed by standardization for MBA-GUI. Values are `weighted_emsc`, `weighted_detrend_snv`. |
 | `seed` | `int` | `0` | SplitMix64 seed for fitting. A recorded draw stream overrides it. Minimum `0`. |
-| `reference` | `double_array` | `"[]"` | Optional EMSC reference with one value per wavelength. The calibration mean is used by default. |
+| `reference` | `double_array` | `[]` | Optional EMSC reference with one value per wavelength. The calibration mean is used by default. |
 | `preset` | `enum` | `"none"` | `preset="matlab"` sets `consensus_threshold=inclusive`, `empty_consensus=all_variables` and `polynomial_correction=weighted_detrend_snv` (MBA-GUI 17e04f07). For fully automatic search also set `weight_power=2`. Values are `none`, `matlab`, `matlab_prompt`, `nirapi_1_0`, `nirapi_1_0_integer`. |
 
 ### Presets

@@ -6,22 +6,72 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_noise_proxy_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L349). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.preflight import noise_proxy`
+**Python (source-verified):** [`PreflightNoiseProxy(*, valid_mask=(), window_length=None, polyorder=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3113).
 
-**Signature:** [`noise_proxy(x: ArrayLike, window_length: int, polyorder: int, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L253)
+```python
+from n4m.roles import PreflightNoiseProxy
 
-**R (source-verified):** [`preflight_noise_proxy(x, window_length, polyorder, valid_mask = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
+result = PreflightNoiseProxy(window_length=7, polyorder=2).run(X)
+```
 
-**MATLAB / Octave (source-verified):** [`preflight_noise_proxy(x, window_length, polyorder, valid_mask)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_noise_proxy.m).
+Use one sample per row.
+
+**R (source-verified):** [`n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1057).
+
+```r
+library(n4m)
+spec <- n4m_preflight_noise_proxy(window_length = 5, polyorder = 2)
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+params = struct('window_length', 5, 'polyorder', 2);
+result = n4m.procedure('diagnostics.preflight_noise_proxy', X, params);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`PreflightNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3342).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PreflightNoiseProxy({ window_length: 7, polyorder: 2 }).run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, Params, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.preflight_noise_proxy";
+let inputs = FitInputs::new(x);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("window_length", 7)?;
+params.set_int("polyorder", 2)?;
+let result = run_procedure(&ctx, id, Some(&params), &inputs)?;
+let band_noise = result.double_matrix("band_noise")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `window_length` | `int` | `required` |
-| `polyorder` | `int` | `required` |
-| `valid_mask` | `ArrayLike \| None` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Cell indicators defining which windows contain usable values. Minimum `0`. Maximum `1`. |
+| `window_length` | `int` (required) | `—` | Odd number of bands in each local smoothing window. Minimum `3`. Maximum `1001`. |
+| `polyorder` | `int` (required) | `—` | Degree of the polynomial used to smooth each window. Minimum `0`. Maximum `10`. |
 
 ## Explanations
 

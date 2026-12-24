@@ -6,28 +6,88 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import ReflectanceFromReferences`
+**Python (source-verified):** [`ReflectanceFromReferences(*, white_reference=None, dark_reference=(), as_percent=False, clip='none', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6913).
 
-**Signature:** [`ReflectanceFromReferences(*, white_reference = None, dark_reference = (), as_percent = False, clip = 'none', preset = 'none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6913)
+```python
+from n4m.roles import ReflectanceFromReferences
 
-**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+model = ReflectanceFromReferences(white_reference=white_reference)
+model.fit(X_train)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Supply a white reference value for each channel. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1807).
 
 ```r
 library(n4m)
-result <- n4m_reflectance_from_references()
+spec <- n4m_reflectance_from_references(white_reference = white_reference)
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_signal_conversion_reflectance_from_references.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Supply a white reference value for each channel.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.signal_conversion.reflectance_from_references');
+step.params = struct('white_reference', white_reference);
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Supply a white reference value for each channel.
+
+**JavaScript / WASM (source-verified):** [`ReflectanceFromReferences.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7602).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.ReflectanceFromReferences({ white_reference });
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Supply a white reference value for each channel. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "preprocessing.signal_conversion.reflectance_from_references";
+let inputs = FitInputs::new(x);
+let mut params = Params::new(&ctx, id)?;
+params.set_double_array("white_reference", &white_reference)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x holds raw readings. Supply one white reference per channel. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `white_reference` | `—` | `None` |
-| `dark_reference` | `—` | `()` |
-| `as_percent` | `—` | `False` |
-| `clip` | `—` | `'none'` |
-| `preset` | `—` | `'none'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `white_reference` | `double_array` (required) | `—` | Detector signal for the white standard at the measured wavelengths. |
+| `dark_reference` | `double_array` | `[]` | Detector signal at the measured wavelengths in the absence of incident light. |
+| `as_percent` | `bool` | `false` | Return reflectance on a 0 to 100 scale instead of as a fraction. |
+| `clip` | `enum` | `"none"` | `none` (default) returns the unclipped ratio of Milton et al. (2009); `unit_interval` clips the fractional result to [0, 1] before the unit conversion, as PlantCV 4.7 `calibrate` does. Values are `none`, `unit_interval`. |
+| `preset` | `enum` | `"none"` | `preset="plantcv"` sets clip=unit_interval (PlantCV 4.7). Values are `none`, `plantcv`. |
 
 ### Presets
 

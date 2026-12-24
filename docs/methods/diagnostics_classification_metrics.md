@@ -6,9 +6,67 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L949)
+**Python (source-verified):** [`ClassificationMetrics(*, prediction_kind='labels')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2629).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```python
+from n4m.roles import ClassificationMetrics
+
+result = ClassificationMetrics().run(predicted_codes, observed_codes)
+```
+
+Use one column of held-out integer predictions with observed codes in the same row order.
+
+**R (source-verified):** [`n4m_classification_metrics(prediction_kind = "labels")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L949).
+
+```r
+library(n4m)
+spec <- n4m_classification_metrics()
+result <- n4m_run(spec, predicted, y = observed)
+```
+
+Pair a column of held-out integer codes with observed codes in the same row order.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.classification_metrics', predicted, struct(), [], observed);
+```
+
+Pair a column of held-out integer codes with observed codes in the same row order.
+
+**JavaScript / WASM (source-verified):** [`ClassificationMetrics.run(predicted_codes, observed_codes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2804).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.ClassificationMetrics().run(predicted_codes, observed_codes);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one column of held-out integer predictions with observed codes in the same row order.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.classification_metrics";
+let inputs = FitInputs::new(x).y(y);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let accuracy = result.scalar("accuracy")?;
+let f1_macro = result.scalar("f1_macro")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one column of held-out class codes aligned with the observed codes in y. y holds the corresponding measured responses.
+
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `prediction_kind` | `enum` | `"labels"` | Select labels for hard class codes, binary_scores for one raw ranking column, or probabilities for one binary probability column or multiple ordered class columns. Values are `labels`, `binary_scores`, `probabilities`. |
 
 ## Explanations
 

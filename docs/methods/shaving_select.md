@@ -9,15 +9,15 @@ Repeated shaving of variables
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `10` | current public binding signature |
-| `method` | `str` | `'SR'` | current public binding signature |
-| `prop` | `float` | `0.2` | current public binding signature |
-| `min_left` | `float` | `2.0` | current public binding signature |
-| `comp_type` | `str` | `'CV'` | current public binding signature |
-| `n_segments` | `int` | `10` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
+| `method` | `enum` | `"SR"` | Statistics used to rank active wavelengths before removing a fraction. Values are `SR`, `VIP`, `sMC`, `LW`, `RC`. |
+| `prop` | `double` | `0.2` | Proportion of active variables proposed for elimination at a shaving step. Minimum `0.0`. Maximum `1.0`. |
+| `min_left` | `double` | `2.0` | Smallest number of wavelengths allowed to remain after shaving. Minimum `0.0`. |
+| `comp_type` | `enum` | `"CV"` | Rule for choosing the number of latent components during shaving. Values are `CV`, `max`. |
+| `n_segments` | `int` | `10` | Number of cross-validation segments used to compare PLS calibrations. Minimum `2`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 ## Explanations
 
@@ -54,27 +54,76 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 
 **C ABI (ABI 2):** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L324) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L768). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`Shaving(*, n_components=10, method='SR', prop=0.2, min_left=2, comp_type='CV', n_segments=10, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8214).
 
 ```python
-from n4m.feature_selection.wrapper import Shaving
+from n4m.roles import Shaving
+
+model = Shaving()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L466)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_shaving(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1993).
 
 ```r
 library(n4m)
-result <- shaving_select(X, Y)
+spec <- n4m_shaving()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`shaving_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/shaving_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.shaving_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.shaving');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`Shaving.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8920).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.Shaving();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.shaving";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

@@ -11,18 +11,16 @@ Sample-weighted PLS (sqrt(w)-prescaled NIPALS)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `center_x` | `bool` | `True` | Subtract the column mean of X before fitting. |
-| `scale_x` | `bool` | `True` | Standardize X columns to unit variance before fitting. |
-| `center_y` | `bool` | `True` | Subtract the column mean of y before fitting. |
-| `scale_y` | `bool` | `True` | Standardize y columns to unit variance before fitting. |
-| `ddof` | `int` | `1` |  |
-| `uncentered_scale` | `enum` | `origin` | Choices: origin, weighted_mean |
-| `X` | `—` | `required` | current public binding signature |
-| `y` | `—` | `required` | current public binding signature |
-| `sample_weights` | `—` | `None` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `ddof` | `int` | `1` | Subtract this many degrees of freedom from the positive-weight count when estimating variance. Minimum `0`. |
+| `uncentered_scale` | `enum` | `"origin"` | When scaling without centering, measure spread around zero or around the weighted mean. Values are `origin`, `weighted_mean`. |
+| `preset` | `enum` | `"none"` | ikpls measures uncentered spread about the weighted mean. Values are `none`, `ikpls`. |
 
 ### Presets
 
@@ -78,18 +76,77 @@ Held-out predictions for centered and uncentered regressions.
 
 **C ABI (ABI 2):** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`WeightedPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, ddof=1, uncentered_scale='origin', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4949).
 
 ```python
-from n4m.estimators.regression.robust import weighted_pls
-result = weighted_pls(X, y)
+from n4m.roles import WeightedPLS
+
+model = WeightedPLS()
+model.fit(X_train, y_train, sample_weight=sample_weight)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `weighted_pls(X, y, *, sample_weights = None, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8751)).
+Use one sample per row. Put the corresponding measured responses in y_train. Supply one positive weight per calibration sample. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`weighted_pls(formula, data, ncomp = 2L, weights, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
+**R (source-verified):** [`n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1387).
 
-**MATLAB / Octave (source-verified):** [`weighted_pls(X, Y, n_components, sample_weights)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/weighted_pls.m).
+```r
+library(n4m)
+spec <- n4m_weighted_pls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, sample_weight = weights)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Supply a positive weight for each training sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.regularized.weighted_pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('sample_weight', weights));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Supply a positive weight for each training sample.
+
+**JavaScript / WASM (source-verified):** [`WeightedPLS.fit(X_train, y_train, { sampleWeight: sample_weight })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5377).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.WeightedPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train, { sampleWeight: sample_weight });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Supply one positive weight per calibration sample. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.regularized.weighted_pls";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+**Python function:** [`weighted_pls(X, y, *, sample_weights=None, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8751). Import it with `from n4m.estimators.regression.robust import weighted_pls`. It has the parameters of this signature and not those of the table.
 
 **Registry parity references** 📐
 

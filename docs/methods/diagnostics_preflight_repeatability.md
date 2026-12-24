@@ -6,21 +6,67 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_repeatability_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.preflight import repeatability`
+**Python (source-verified):** [`PreflightRepeatability(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3151).
 
-**Signature:** [`repeatability(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L143)
+```python
+from n4m.roles import PreflightRepeatability
 
-**R (source-verified):** [`preflight_repeatability(x, groups, valid_mask = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
+result = PreflightRepeatability().run(X, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`preflight_repeatability(x, groups, valid_mask)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_repeatability.m).
+Use one sample per row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_preflight_repeatability(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1069).
+
+```r
+library(n4m)
+spec <- n4m_preflight_repeatability()
+result <- n4m_run(spec, X, groups = groups)
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('diagnostics.preflight_repeatability', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**JavaScript / WASM (source-verified):** [`PreflightRepeatability.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3392).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PreflightRepeatability().run(X, undefined, { groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.preflight_repeatability";
+let inputs = FitInputs::new(x).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let icc = result.double_matrix("icc")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `valid_mask` | `ArrayLike \| None` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Row-major cell indicators selecting usable measurements. Minimum `0`. Maximum `1`. |
 
 ## Explanations
 

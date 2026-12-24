@@ -9,21 +9,22 @@ Interval Random Frog
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `10` | Number of latent components extracted (k). |
-| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
-| `n_iterations` | `int` | `1000` | Number of selection iterations or Monte-Carlo passes. |
-| `window_size` | `int` | `10` | Length of the moving window for recursive / interval-random-frog models. |
-| `initial_intervals` | `int` | `20` | Number of seed intervals for the interval-random-frog walk. |
-| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `procedure` | `enum` | `rmsecv_chain` | Choices: rmsecv_chain, mse_chain |
-| `variance_factor` | `double` | `0.3` |  |
-| `subset_expansion_factor` | `int` | `3` |  |
-| `acceptance_factor` | `double` | `0.1` |  |
-| `cv` | `int` | `10` |  |
-| `interval_output` | `enum` | `best_prefix_union` | Choices: best_prefix_union, greedy_disjoint |
-| `n_intervals_to_select` | `int` | `1` |  |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
+| `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
+| `n_iterations` | `int` | `1000` | Number of selection iterations or Monte-Carlo passes. Minimum `1`. |
+| `window_size` | `int` | `10` | Length of the moving window for recursive / interval-random-frog models. Minimum `1`. |
+| `initial_intervals` | `int` | `20` | Number of seed intervals for the interval-random-frog walk. Minimum `1`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `procedure` | `enum` | `"rmsecv_chain"` | Use the RMSECV chain with a prefix union or the mean-fold-MSE chain with disjoint windows. Values are `rmsecv_chain`, `mse_chain`. |
+| `variance_factor` | `double` | `0.3` | Gaussian proposal standard deviation divided by the current subset size. Minimum `0`. |
+| `subset_expansion_factor` | `int` | `3` | Scale the increase in candidate size before ranking the expanded set. Minimum `1`. |
+| `acceptance_factor` | `double` | `0.1` | Multiplier applied to the error ratio when the proposal scores worse. Minimum `0`. Maximum `1`. |
+| `cv` | `int` | `10` | Fold count for response-sorted RMSECV or contiguous mean fold MSE. Minimum `2`. |
+| `interval_output` | `enum` | `"best_prefix_union"` | Match best_prefix_union to rmsecv_chain and greedy_disjoint to mse_chain. Values are `best_prefix_union`, `greedy_disjoint`. |
+| `n_intervals_to_select` | `int` | `1` | Number of disjoint windows requested in the auswahl preset. Minimum `1`. |
+| `preset` | `enum` | `"none"` | auswahl_0_9 selects disjoint windows after a mean-fold-MSE chain with autoscaling and five folds. Values are `none`, `auswahl_0_9`, `auswahl_0_9_center`. |
 
 ### Presets
 
@@ -65,27 +66,81 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L550). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`IRF(*, n_components=10, pretreatment='center', n_iterations=1000, window_size=10, initial_intervals=20, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=10, interval_output='best_prefix_union', n_intervals_to_select=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7890).
 
 ```python
-from n4m.feature_selection.wrapper import IRF
+from n4m.roles import IRF
+
+model = IRF()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L855)).
+Use one sample per row. Allow at least 29 channels for the 20 initial windows of width 10. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 10L, interval_output = "best_prefix_union", n_intervals_to_select = 1L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1951).
 
 ```r
 library(n4m)
-result <- irf_select(X, Y)
+spec <- n4m_irf(window_size = 3, initial_intervals = 4, n_iterations = 20)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`irf_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/irf_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.irf_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.irf');
+step.params = struct('window_size', 3, 'initial_intervals', 4, 'n_iterations', 20);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`IRF.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8585).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IRF();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Allow at least 29 channels for the 20 initial windows of width 10. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "selection.irf";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("n_iterations", 20)?;
+params.set_int("window_size", 3)?;
+params.set_int("initial_intervals", 4)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

@@ -10,11 +10,12 @@ PLS-GLM (§5) — softmax/Poisson IRLS on PLS scores
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `n_targets` | `int` | `3` | registry benchmark cell value |
-| `poisson` | `int` | `0` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `family` | `enum` | `"gaussian"` | Selects the response distribution and its identity, log or logit link. Values are `gaussian`, `poisson`, `binomial`. |
+| `max_iter` | `int` | `25` | Maximum number of IRLS updates. Minimum `1`. |
+| `tol` | `double` | `1e-08` | Tolerance on relative change in the GLM deviance between IRLS iterations. Minimum `0.0`. |
 
 ## Explanations
 
@@ -47,9 +48,75 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_glm_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L361). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`pls_glm(formula, data, ncomp = 2L, family = "gaussian", na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
+**Python (source-verified):** [`PLSGLM(*, n_components=2, family='gaussian', max_iter=25, tol=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4110).
 
-**MATLAB / Octave (source-verified):** [`pls_glm(X, Y, n_components, family)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_glm.m).
+```python
+from n4m.roles import PLSGLM
+
+model = PLSGLM()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1243).
+
+```r
+library(n4m)
+spec <- n4m_pls_glm()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.heads.pls_glm');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`PLSGLM.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4479).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.PLSGLM();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.heads.pls_glm";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

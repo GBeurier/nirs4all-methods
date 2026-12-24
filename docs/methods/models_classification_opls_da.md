@@ -6,27 +6,84 @@ _Namespace_: **`n4m.estimators.classification`** · _Fully-qualified_: `n4m.esti
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import OPLSDA`
+**Python (source-verified):** [`OPLSDA(*, n_components=2, pls_components=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3826).
 
-**Signature:** [`OPLSDA(*, n_components = 2, pls_components = 1, scale_x = True, scale_y = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3826)
+```python
+from n4m.roles import OPLSDA
 
-**R (source-verified):** [`n4m_opls_da(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+model = OPLSDA()
+model.fit(X_train, class_ids)
+classes = model.predict(X_new)
+```
+
+Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_opls_da(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1183).
 
 ```r
 library(n4m)
-result <- n4m_opls_da()
+spec <- n4m_opls_da()
+fit <- n4m_estimator_fit(spec, X_train, y = labels)
+predictions <- predict(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_classification_opls_da.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.classification.opls_da');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('labels', labels));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`OPLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4111).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.OPLSDA();
+let classes;
+try {
+  model.fit(X_train, class_ids);
+  classes = model.predictLabels(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.classification.opls_da";
+let inputs = FitInputs::new(x).labels(&labels);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predicted_labels = model.predict_labels(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `n_components` | `—` | `2` |
-| `pls_components` | `—` | `1` |
-| `scale_x` | `—` | `True` |
-| `scale_y` | `—` | `True` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Total number of latent components fitted to the calibration rows. Minimum `1`. |
+| `pls_components` | `int` | `1` | Predictive count within the total. The remaining components filter orthogonal variation. Minimum `1`. |
+| `scale_x` | `bool` | `true` | Divide training predictors by their sample standard deviations. |
+| `scale_y` | `bool` | `true` | Divide centered class indicators by their sample standard deviations. |
 
 ## Explanations
 

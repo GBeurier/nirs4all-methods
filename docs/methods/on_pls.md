@@ -9,7 +9,12 @@ OnPLS — Orthogonal multi-block decomposition (§18)
 
 > **Registry note** — Untouched upstream OnPLS block-zero reconstruction on common centered calibration inputs.
 
-_No tunable parameters declared at the binding level._
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_joint` | `int` | `1` | Requested joint score count for each centred block. Minimum `1`. |
+| `n_unique_per_block` | `int_array` (required) | `—` | Maximum number of unique components to remove in each block. Minimum `0`. |
 
 ## Explanations
 
@@ -59,9 +64,78 @@ Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11. Elementwise a
 
 **C ABI (ABI 2):** [`n4m_estimators_on_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`on_pls_fit(X, Y, n_joint, n_unique_per_block, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`OnPLS(*, n_joint=1, n_unique_per_block=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4325).
 
-**MATLAB / Octave (source-verified):** [`on_pls(X, Y, n_joint, n_unique_per_block, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/on_pls.m).
+```python
+from n4m.roles import OnPLS
+
+model = OnPLS(n_unique_per_block=[1] * len(blocks))
+model.fit(X_train, blocks=blocks)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1285).
+
+```r
+library(n4m)
+spec <- n4m_on_pls(n_unique_per_block = n_unique_per_block)
+fit <- n4m_estimator_fit(spec, X_train, blocks = block_sizes)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Give the number of columns in each block. Specify a unique component count for each block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.on_pls');
+step.params = struct('n_unique_per_block', n_unique_per_block);
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('block_sizes', block_sizes));
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Give the number of columns in each block. Specify a unique component count for each block.
+
+**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4700).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.OnPLS({ n_unique_per_block: blocks.map(() => 1) });
+let transformed;
+try {
+  model.fit(X_train, undefined, { blocks });
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.on_pls";
+let inputs = FitInputs::new(x).blocks(&block_sizes);
+let mut params = Params::new(&ctx, id)?;
+params.set_int_array("n_unique_per_block", &vec![1; block_sizes.len()])?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

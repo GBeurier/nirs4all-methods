@@ -174,8 +174,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Channels are mapped to $t_j\\in[-1,1]$. For every order "
             "$k=0,\\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between "
             "`coeff_min[k]` and `coeff_max[k]`, and "
-            "$X'_{ij}=X_{ij}+\\sum_{k=0}^{d}c_{ik}t_j^k$. `degree` sets curvature order; "
-            "the coefficient arrays must contain `degree + 1` bounds."
+            "$X'_{ij}=X_{ij}+\\sum_{k=0}^{d}c_{ik}t_j^k$. The two arrays have the "
+            "same length $d+1$, which sets the degree $d$."
         ),
         "use_cases": "Generating smooth, low-frequency baseline shapes beyond an affine tilt.",
         "limitations": (
@@ -825,7 +825,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "truncated peaks, curvature, stray light, and detector roll-off."
         ),
         "principle": (
-            "`enabled_flags` selects four suboperators. Each receives a deterministic child PCG64 stream "
+            "`truncated_peaks`, `edge_curvature`, `stray_light` and `detector_roll_off` enable the "
+            "four suboperators. Each receives a deterministic child PCG64 stream "
             "and source-defined defaults scaled by `overall_strength`. Enabled stages run in this exact "
             "order: truncated peaks, edge curvature, stray light, detector roll-off, with every stage "
             "consuming the previous stage's output."

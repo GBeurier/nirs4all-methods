@@ -8,29 +8,87 @@ Baseline estimation and denoising with sparsity.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `lam_0` | `float` | `100.0` |
-| `lam_1` | `float` | `0.5` |
-| `lam_2` | `float` | `0.5` |
-| `max_iter` | `int` | `50` |
-| `tol` | `float` | `0.001` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `lam_0` | `double` | `100.0` | Strictly positive penalty on the amplitude of the recovered peak signal. Minimum `0.0`. |
+| `lam_1` | `double` | `0.5` | Strictly positive penalty on first differences of the recovered peak signal. Minimum `0.0`. |
+| `lam_2` | `double` | `0.5` | Strictly positive penalty on second differences of the recovered peak signal. Minimum `0.0`. |
+| `max_iter` | `int` | `50` | Last update index, counted from zero. With zero tolerance the solver performs max_iter + 1 updates. Minimum `1`. |
+| `tol` | `double` | `0.001` | Relative change in the BEADS objective used to stop iteration. Zero disables early stopping. Minimum `0.0`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_beads_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L196) · [`n4m_transform_beads_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L200) · [`n4m_transform_beads_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L201). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`BEADS(*, lam_0=100, lam_1=0.5, lam_2=0.5, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5589).
 
 ```python
-from n4m.transform.baseline import BEADS
+from n4m.roles import BEADS
+
+model = BEADS()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`BEADS(lam_0: float = 100.0, lam_1: float = 0.5, lam_2: float = 0.5, max_iter: int = 50, tol: float = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L300).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_beads.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1513)
+**R (source-verified):** [`n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1513).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_beads.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_beads()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.baselines.beads');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`BEADS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6087).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.BEADS();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.baselines.beads";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

@@ -6,20 +6,67 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **C ABI (ABI 2):** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L874) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L871) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L889) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L886) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L868) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L880) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L883) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L877). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.scoring import nirs_metrics`
+**Python (source-verified):** [`RegressionMetrics(*, conventions='standard')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3180).
 
-**Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10776)
+```python
+from n4m.roles import RegressionMetrics
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1081)
+result = RegressionMetrics().run(predictions, observed)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Align held-out predictions with measured values in sample order.
+
+**R (source-verified):** [`n4m_regression_metrics(conventions = "standard")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1081).
+
+```r
+library(n4m)
+spec <- n4m_regression_metrics()
+result <- n4m_run(spec, predicted, y = observed)
+```
+
+Pair a column of predictions with observed values.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.regression_metrics', predicted, struct(), [], observed);
+```
+
+Pair a column of predictions with observed values.
+
+**JavaScript / WASM (source-verified):** [`RegressionMetrics.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3437).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.RegressionMetrics().run(predictions, observed);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Align held-out predictions with measured values in sample order.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.regression_metrics";
+let inputs = FitInputs::new(x).y(y);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let rmse = result.scalar("rmse")?;
+let r2 = result.scalar("r2")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains held-out predictions in sample order. y holds the corresponding measured responses.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `y_true` | `—` | `required` |
-| `y_pred` | `—` | `required` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `conventions` | `enum` | `"standard"` | Include only the standard error outputs, add alternative dispersion and normalization conventions (extended), or add descriptive errors, scaled errors and signed correlations to the extended outputs (descriptive). Values are `standard`, `extended`, `descriptive`. |
 
 ## Explanations
 

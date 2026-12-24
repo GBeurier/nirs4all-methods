@@ -6,22 +6,68 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 **C ABI (ABI 2):** [`n4m_stats_factor_association_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L510). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import factor_association_exact`
+**Python (source-verified):** [`FactorAssociationExact(*, categorical=False, max_arrangements=1000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2733).
 
-**Signature:** [`factor_association_exact(factor_codes: ArrayLike, target: ArrayLike, *, categorical: bool = False, max_arrangements: int = 10000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L300)
+```python
+from n4m.roles import FactorAssociationExact
 
-**R (source-verified):** [`factor_association_exact(factor_codes, target, categorical = FALSE, max_arrangements = 10000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = FactorAssociationExact().run(X, y, labels=labels)
+```
 
-**MATLAB / Octave (source-verified):** [`factor_association_exact(factor_codes, target, categorical, max_arrangements)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/factor_association_exact.m).
+Use one sample per row. Use a small sample so all distinct permutations can be enumerated. Put the corresponding measured responses in y. Assign an integer label to each row.
+
+**R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L973).
+
+```r
+library(n4m)
+spec <- n4m_factor_association_exact()
+result <- n4m_run(spec, X, y = y, labels = labels)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample. Use a small sample for exact enumeration.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('labels', labels);
+result = n4m.procedure('diagnostics.factor_association_exact', X, struct(), [], y, aux);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample. Use a small sample for exact enumeration.
+
+**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2917).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.FactorAssociationExact().run(X, y, { labels });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use a small sample so all distinct permutations can be enumerated. Put the corresponding measured responses in y. Assign an integer label to each row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.factor_association_exact";
+let inputs = FitInputs::new(x).y(y).labels(&labels);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let p_value = result.scalar("p_value")?;
+```
+
+Represent matrices with n4m::MatrixRef. Use a small set of matched observations whose distinct permutations fit the enumeration budget. y holds the corresponding measured responses. Use one integer label per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `factor_codes` | `ArrayLike` | `required` |
-| `target` | `ArrayLike` | `required` |
-| `categorical` | `bool` | `False` |
-| `max_arrangements` | `int` | `10000000` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `categorical` | `bool` | `false` | Treat the target as categorical and use Cramér’s $V^2$. A numerical target uses $\eta^2$. |
+| `max_arrangements` | `int` | `1000000` | Maximum number of permutations considered feasible for exact enumeration. Minimum `1`. Maximum `10000000`. |
 
 ## Explanations
 

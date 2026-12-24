@@ -7,15 +7,15 @@ listed in a module's ``__all__`` (or, for a module without ``__all__``, when it
 is a non-private top-level definition or import).
 
 ``scan_public_api`` returns exports with their implementation kind and stable
-source signature.  ``resolve_catalog_binding`` then validates the Python
-binding declared by a catalog record, falling back only to an unambiguous,
-same-name public symbol.  It deliberately returns an unresolved result rather
-than inventing a convenient example.
+source signature.  ``binding_for_catalog`` then joins a catalog record to its
+Python entry point: the generated ``n4m.roles`` class that carries the same
+method ID, or the function the record declares when it has no estimator role.
+Nothing is matched by name, because several methods share a short name (the
+SNV transform and the SNV measure of ``n4m.metrics.preflight``).
 """
 from __future__ import annotations
 
 import ast
-from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -61,44 +61,11 @@ class PublicSymbol:
     source: str
     parameters: tuple[PublicParameter, ...] = ()
     source_line: int | None = None
-    abi_symbols: tuple[str, ...] = ()
+    method_id: str | None = None
 
     @property
     def import_statement(self) -> str:
         return f"from {self.module} import {self.name}"
-
-    @property
-    def display_signature(self) -> str:
-        return f"{self.name}{self.signature or '(...)'}"
-
-
-@dataclass(frozen=True)
-class BindingResolution:
-    """Result of resolving a catalog/registry method to a public export."""
-
-    status: str
-    symbol: PublicSymbol | None = None
-    requested_module: str | None = None
-    requested_name: str | None = None
-    detail: str = ""
-
-    @property
-    def verified(self) -> bool:
-        return self.status == "verified" and self.symbol is not None
-
-    @property
-    def import_statement(self) -> str | None:
-        return self.symbol.import_statement if self.symbol else None
-
-    @property
-    def snippet(self) -> str | None:
-        """An executable import-only snippet.
-
-        Calling a function or constructing an estimator would require method-
-        specific data and mandatory arguments.  Returning only the verified
-        import avoids documentation examples that look runnable but are not.
-        """
-        return self.import_statement
 
 
 @dataclass(frozen=True)
@@ -137,25 +104,11 @@ class PublicApiIndex:
         ordered = sorted(symbols, key=lambda item: (item.module, item.name))
         self._symbols = tuple(ordered)
         self._by_key = {(item.module, item.name): item for item in ordered}
-        by_name: dict[str, list[PublicSymbol]] = defaultdict(list)
-        by_normalized_name: dict[str, list[PublicSymbol]] = defaultdict(list)
-        by_abi: dict[str, list[PublicSymbol]] = defaultdict(list)
-        for item in ordered:
-            # Generated role classes are source-verified by exact module/name
-            # declarations. They must not make an undeclared legacy facade
-            # ambiguous or win an inferred same-name migration.
-            if item.module == "n4m.roles":
-                continue
-            by_name[item.name].append(item)
-            if item.kind in {"class", "function"}:
-                by_normalized_name[_normalized_name(item.name)].append(item)
-                for abi_symbol in item.abi_symbols:
-                    by_abi[abi_symbol].append(item)
-        self._by_name = {name: tuple(items) for name, items in by_name.items()}
-        self._by_normalized_name = {
-            name: tuple(items) for name, items in by_normalized_name.items()
+        self._roles = {
+            item.method_id: item
+            for item in ordered
+            if item.module == "n4m.roles" and item.method_id
         }
-        self._by_abi = {name: tuple(items) for name, items in by_abi.items()}
 
     @property
     def symbols(self) -> tuple[PublicSymbol, ...]:
@@ -164,20 +117,9 @@ class PublicApiIndex:
     def get(self, module: str, name: str) -> PublicSymbol | None:
         return self._by_key.get((module, name))
 
-    def named(self, name: str) -> tuple[PublicSymbol, ...]:
-        return self._by_name.get(name, ())
-
-    def normalized_named(self, name: str) -> tuple[PublicSymbol, ...]:
-        """Return public callables whose name differs only by case/punctuation."""
-        return self._by_normalized_name.get(_normalized_name(name), ())
-
-    def abi_bound(self, abi_symbols: Iterable[str]) -> tuple[PublicSymbol, ...]:
-        """Return public callables that reference one exact catalog C-ABI symbol."""
-        found: dict[tuple[str, str], PublicSymbol] = {}
-        for abi_symbol in abi_symbols:
-            for item in self._by_abi.get(abi_symbol, ()):
-                found[(item.module, item.name)] = item
-        return tuple(found.values())
+    def role(self, method_id: str) -> PublicSymbol | None:
+        """Return the generated ``n4m.roles`` class of one catalog method ID."""
+        return self._roles.get(method_id)
 
 
 @dataclass(frozen=True)
@@ -353,16 +295,16 @@ def _default_text(node: ast.AST) -> str:
         return "..."
 
 
-def _normalized_name(name: str) -> str:
-    """Compare public spellings without guessing word substitutions."""
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
-def _abi_symbols(node: ast.AST) -> tuple[str, ...]:
-    """Extract literal C-ABI references from one resolved implementation AST."""
-    return tuple(sorted(set(re.findall(
-        r"\bn4m_[A-Za-z0-9_]+\b", ast.unparse(node)
-    ))))
+def _method_id(node: ast.ClassDef) -> str | None:
+    """Read the catalog ID that a generated role class carries."""
+    for item in node.body:
+        if (
+            isinstance(item, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "_method_id" for t in item.targets)
+            and isinstance(item.value, ast.Constant)
+        ):
+            return item.value.value
+    return None
 
 
 def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> str | None:
@@ -383,7 +325,8 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> s
         if arg.annotation is not None:
             text += f": {_default_text(arg.annotation)}"
         if default is not None:
-            text += f" = {_default_text(default)}"
+            equals = " = " if arg.annotation is not None else "="
+            text += f"{equals}{_default_text(default)}"
         return text
 
     parts: list[str] = []
@@ -410,16 +353,6 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> s
     if args.kwarg is not None:
         parts.append(render(args.kwarg, None, "**"))
     return "(" + ", ".join(parts) + ")"
-
-
-def _parameter_text(parameter: PublicParameter) -> str:
-    prefix = "*" if parameter.kind == "vararg" else "**" if parameter.kind == "varkw" else ""
-    text = prefix + parameter.name
-    if parameter.annotation:
-        text += f": {parameter.annotation}"
-    if parameter.default is not None:
-        text += f" = {parameter.default}"
-    return text
 
 
 def _parameters(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> tuple[PublicParameter, ...]:
@@ -492,7 +425,7 @@ def scan_public_api(source_dir: Path = DEFAULT_N4M_SOURCE) -> PublicApiIndex:
             signature = None
             parameters: tuple[PublicParameter, ...] = ()
             source_line: int | None = None
-            abi_symbols: tuple[str, ...] = ()
+            method_id: str | None = None
             source = path.relative_to(source_dir.parent).as_posix()
             if resolved is not None:
                 node, origin = resolved
@@ -502,15 +435,14 @@ def scan_public_api(source_dir: Path = DEFAULT_N4M_SOURCE) -> PublicApiIndex:
                     kind = "class"
                     signature = _signature(node)
                     parameters = _parameters(node)
-                    abi_symbols = _abi_symbols(node)
+                    method_id = _method_id(node)
                 elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     kind = "function"
                     signature = _signature(node)
                     parameters = _parameters(node)
-                    abi_symbols = _abi_symbols(node)
             symbol_rows.append(PublicSymbol(
                 module_name, name, kind, signature, source, parameters,
-                source_line, abi_symbols,
+                source_line, method_id,
             ))
     return PublicApiIndex(symbol_rows)
 
@@ -652,468 +584,67 @@ def scan_matlab_public_api(source_dir: Path = DEFAULT_MATLAB_SOURCE) -> CrossBin
     return CrossBindingIndex("matlab", symbols)
 
 
-CROSS_BINDING_OVERRIDES: dict[str, dict[str, str]] = {
-    "models.pls.pls_fit_simple": {"r": "pls", "matlab": "pls_fit"},
-    "preprocessing.feature_selection.spectral_encoding": {"r": "lvse_fit", "matlab": "LVSE"},
-    "preprocessing.derivatives.savitzky_golay": {"r": "savgol_transform", "matlab": "savgol_transform"},
-    "preprocessing.scatter.snv": {"r": "snv_transform", "matlab": "snv_transform"},
-    "splitters.kennard_stone": {"r": "kennard_stone_split", "matlab": "kennard_stone_split"},
-}
+def _declared_binding(catalog_record: Mapping[str, Any]) -> tuple[str, str] | None:
+    python = (catalog_record.get("bindings") or {}).get("python") or {}
+    # The catalog calls this field ``class`` even for functions.
+    module, name = python.get("module"), python.get("class")
+    return (module, name) if module and name else None
 
 
-def _cross_binding_candidates(method: Mapping[str, Any]) -> tuple[str, ...]:
-    values: list[str] = []
-    for value in (method.get("leaf"), method.get("registry_name")):
-        if isinstance(value, str) and value:
-            values.append(value)
-    for legacy in method.get("legacy_ids", []) or []:
-        if isinstance(legacy, str) and legacy:
-            values.append(legacy.rsplit(".", 1)[-1])
-    expanded: list[str] = []
-    for value in values:
-        expanded.extend((value, f"{value}_fit", f"{value}_select", f"{value}_transform"))
-    return tuple(dict.fromkeys(expanded))
-
-
-_CROSS_SAFE_ARGUMENTS = {
-    "x": "X",
-    "x_new": "X",
-    "x_source": "X_source",
-    "x_target": "X_target",
-    "y": "Y",
-    "y_source": "Y_source",
-    "y_target": "Y_target",
-}
-
-
-def _cross_minimal_call(symbol: CrossBindingSymbol) -> str | None:
-    arguments: list[str] = []
-    for parameter in symbol.parameters:
-        if not parameter.required:
-            continue
-        value = _CROSS_SAFE_ARGUMENTS.get(parameter.name.lower())
-        if value is None:
-            return None
-        arguments.append(value)
-    return f"{symbol.name}({', '.join(arguments)})"
-
-
-def cross_bindings_for_catalog(
-        method: Mapping[str, Any], r_public: CrossBindingIndex,
-        matlab_public: CrossBindingIndex) -> dict[str, dict[str, Any]]:
-    """Return source-verified R/MATLAB metadata for one catalog record.
-
-    A call is emitted only when every required source argument is a conventional
-    documented variable.  Otherwise callers receive the actual signature and
-    package entry point rather than a made-up invocation.
-    """
-    method_id = str(method.get("method_id") or "")
-    overrides = CROSS_BINDING_OVERRIDES.get(method_id, {})
-    result: dict[str, dict[str, Any]] = {}
-    for language, index in (("r", r_public), ("matlab", matlab_public)):
-        declared = method.get("bindings", {}).get(language, {})
-        declared_name = declared.get("function") if isinstance(declared, Mapping) else None
-        candidate_names = [declared_name] if isinstance(declared_name, str) else (
-            [overrides[language]] if language in overrides
-            else list(_cross_binding_candidates(method))
-        )
-        symbol = next((index.get(name) for name in candidate_names if index.get(name)), None)
-        if symbol is None:
-            continue
-        call = _cross_minimal_call(symbol)
-        if language == "r":
-            snippet = "library(n4m)"
-            if call:
-                snippet += f"\nresult <- {call}"
-        else:
-            snippet = "addpath('bindings/matlab')"
-            if call:
-                snippet += f"\nresult = n4m.{call};"
-        result[language] = {
-            "symbol": symbol.name,
-            "kind": symbol.kind,
-            "signature": symbol.signature,
-            "parameters": [
-                {
-                    "name": parameter.name,
-                    "default": parameter.default,
-                    "required": parameter.required,
-                }
-                for parameter in symbol.parameters
-            ],
-            "source": symbol.source,
-            "snippet": snippet,
-            "call": call,
-        }
-    return result
-
-
-def _python_binding_fields(catalog_record: Mapping[str, Any] | None) -> tuple[str, str] | None:
-    if not catalog_record:
-        return None
-    bindings = catalog_record.get("bindings")
-    if not isinstance(bindings, Mapping):
-        return None
-    python = bindings.get("python")
-    if not isinstance(python, Mapping):
-        return None
-    module = python.get("module")
-    # The catalog historically calls this field ``class`` even for functions.
-    name = python.get("class") or python.get("function") or python.get("symbol")
-    if isinstance(module, str) and isinstance(name, str) and module and name:
-        return module, name
-    return None
-
-
-def _conservative_candidates(catalog_record: Mapping[str, Any] | None,
-                             registry_name: str | None) -> tuple[str, ...]:
-    candidates: list[str] = []
-    if catalog_record:
-        leaf = catalog_record.get("leaf")
-        if isinstance(leaf, str) and leaf:
-            candidates.append(leaf)
-        legacy = catalog_record.get("legacy_ids")
-        if isinstance(legacy, list):
-            for item in legacy:
-                if isinstance(item, str) and item:
-                    candidates.append(item.rsplit(".", 1)[-1])
-    if registry_name:
-        candidates.append(registry_name)
-    return tuple(dict.fromkeys(candidates))
-
-
-DOCUMENTED_PUBLIC_BINDINGS: dict[str, tuple[str, str]] = {
-    # These spellings come from the scientific overlay's implementation
-    # evidence.  They are catalog-name migrations only; every target still
-    # has to resolve to a current AST public export below.
-    "augmentation.drift.linear_drift": (
-        "n4m.augmentation.drift", "LinearBaselineDrift"
-    ),
-    "augmentation.drift.path_length": (
-        "n4m.augmentation.drift", "PathLengthAugmenter"
-    ),
-    "augmentation.drift.poly_drift": (
-        "n4m.augmentation.drift", "PolynomialBaselineDrift"
-    ),
-    "augmentation.edge_artifacts.detector_rolloff": (
-        "n4m.augmentation.instrument", "DetectorRollOffAugmenter"
-    ),
-    "augmentation.edge_artifacts.edge_artifacts": (
-        "n4m.augmentation.instrument", "EdgeArtifactsAugmenter"
-    ),
-    "augmentation.edge_artifacts.edge_curvature": (
-        "n4m.augmentation.instrument", "EdgeCurvatureAugmenter"
-    ),
-    "augmentation.edge_artifacts.stray_light": (
-        "n4m.augmentation.instrument", "StrayLightAugmenter"
-    ),
-    "augmentation.edge_artifacts.truncated_peak": (
-        "n4m.augmentation.instrument", "TruncatedPeakAugmenter"
-    ),
-    "augmentation.environmental.moisture": (
-        "n4m.augmentation.instrument", "MoistureAugmenter"
-    ),
-    "augmentation.environmental.temperature": (
-        "n4m.augmentation.instrument", "TemperatureAugmenter"
-    ),
-    "augmentation.mixup.local_mixup": (
-        "n4m.augmentation.mixup", "LocalMixupAugmenter"
-    ),
-    "augmentation.mixup.mixup": (
-        "n4m.augmentation.mixup", "MixupAugmenter"
-    ),
-    "augmentation.noise.gaussian_noise": (
-        "n4m.augmentation.noise", "GaussianAdditiveNoise"
-    ),
-    "augmentation.noise.hetero_noise": (
-        "n4m.augmentation.noise", "HeteroscedasticNoiseAugmenter"
-    ),
-    "augmentation.random.random_x_op": (
-        "n4m.augmentation.mixup", "RandomXOperation"
-    ),
-    "augmentation.random.rotate_translate": (
-        "n4m.augmentation.mixup", "RotateTranslateAugmenter"
-    ),
-    "augmentation.scattering.batch_effect": (
-        "n4m.augmentation.scattering", "BatchEffectAugmenter"
-    ),
-    "augmentation.scattering.dead_band": (
-        "n4m.augmentation.scattering", "DeadBandAugmenter"
-    ),
-    "augmentation.scattering.emsc_distort": (
-        "n4m.augmentation.scattering", "EMSCDistortionAugmenter"
-    ),
-    "augmentation.scattering.instrument_broaden": (
-        "n4m.augmentation.scattering", "InstrumentalBroadeningAugmenter"
-    ),
-    "augmentation.scattering.particle_size": (
-        "n4m.augmentation.scattering", "ParticleSizeAugmenter"
-    ),
-    "augmentation.scattering.scatter_sim_msc": (
-        "n4m.augmentation.scattering", "ScatterSimulationMSC"
-    ),
-    "augmentation.spectral.band_mask": (
-        "n4m.augmentation.spectral", "BandMasking"
-    ),
-    "augmentation.spectral.band_perturb": (
-        "n4m.augmentation.spectral", "BandPerturbationAugmenter"
-    ),
-    "augmentation.spectral.gauss_jitter": (
-        "n4m.augmentation.spectral", "GaussianJitter"
-    ),
-    "augmentation.splines.spline_curve_simplification": (
-        "n4m.augmentation.splines", "SplineCurveSimplificationAugmenter"
-    ),
-    "augmentation.splines.spline_smoothing": (
-        "n4m.augmentation.splines", "SplineSmoothingAugmenter"
-    ),
-    "augmentation.splines.spline_x_perturbations": (
-        "n4m.augmentation.splines", "SplineXPerturbationAugmenter"
-    ),
-    "augmentation.splines.spline_x_simplification": (
-        "n4m.augmentation.splines", "SplineXSimplificationAugmenter"
-    ),
-    "augmentation.splines.spline_y_perturbations": (
-        "n4m.augmentation.splines", "SplineYPerturbationAugmenter"
-    ),
-    "augmentation.wavelength.local_warp": (
-        "n4m.augmentation.wavelength", "LocalWarpAugmenter"
-    ),
-    "preprocessing.alignment.cow_align": (
-        "n4m.transform.alignment", "CorrelationOptimizedWarping"
-    ),
-    "preprocessing.alignment.dtw_align": (
-        "n4m.transform.alignment", "DynamicTimeWarpingAlignment"
-    ),
-    "preprocessing.alignment.icoshift_align": (
-        "n4m.transform.alignment", "IcoshiftAlignment"
-    ),
-    "preprocessing.alignment.xcorr_align": (
-        "n4m.transform.alignment", "CrossCorrelationAlignment"
-    ),
-    "preprocessing.baselines.saps": (
-        "n4m.domain_adaptation.standardization",
-        "ScoreAugmentedProjectionStandardization",
-    ),
-    "preprocessing.transfer.slope_bias": (
-        "n4m.domain_adaptation.standardization", "SlopeBiasCorrection"
-    ),
-    "selection.interval": (
-        "n4m.feature_selection.interval", "IntervalGenerator"
-    ),
-    "selection.wvc_threshold": (
-        "n4m.feature_selection.wrapper", "WVCThreshold"
-    ),
-    "splitters.split_splitter": (
-        "n4m.model_selection.splitters", "DataTwinning"
-    ),
-    "diagnostics.regression_metrics": (
-        "n4m.metrics.scoring", "nirs_metrics"
-    ),
-}
-
-
-def _distinct_symbols(symbols: Iterable[PublicSymbol]) -> tuple[PublicSymbol, ...]:
-    unique = {(symbol.module, symbol.name): symbol for symbol in symbols}
-    return tuple(unique.values())
-
-
-def _preferred_symbol(symbols: Iterable[PublicSymbol],
-                      catalog_record: Mapping[str, Any] | None) -> PublicSymbol:
-    """Choose a canonical spelling among public aliases of one implementation."""
-    leaf = str(catalog_record.get("leaf") or "") if catalog_record else ""
-    normalized_leaf = _normalized_name(leaf)
-    return min(
-        symbols,
-        key=lambda symbol: (
-            _normalized_name(symbol.name) != normalized_leaf,
-            symbol.kind != "class",
-            len(symbol.name),
-            symbol.module,
-            symbol.name,
-        ),
-    )
-
-
-def resolve_catalog_binding(index: PublicApiIndex,
-                            catalog_record: Mapping[str, Any] | None,
-                            registry_name: str | None = None) -> BindingResolution:
-    """Resolve one catalog/registry method to a validated public Python name.
-
-    A declared catalog module/name wins and must be a callable public export.
-    For older records with no declaration, it accepts only three source-backed
-    migrations: a documented role-package spelling, an unambiguous difference
-    in case/punctuation, or a public wrapper linked to the exact C-ABI symbol.
-    It never derives a class name from a broad fuzzy match.
-    """
-    declared = _python_binding_fields(catalog_record)
-    if declared:
-        module, name = declared
-        symbol = index.get(module, name)
-        if symbol is not None and symbol.kind in {"class", "function"}:
-            return BindingResolution("verified", symbol, module, name)
-        if symbol is not None:
-            return BindingResolution(
-                "declared_but_not_callable", symbol, module, name,
-                "catalog Python binding resolves to a public module/value, not a function or class",
-            )
-        return BindingResolution(
-            "declared_but_not_public", None, module, name,
-            "catalog Python binding is absent from the current public n4m AST surface",
-        )
-
-    method_id = str(catalog_record.get("method_id") or "") if catalog_record else ""
-    documented = DOCUMENTED_PUBLIC_BINDINGS.get(method_id)
-    if documented:
-        module, name = documented
-        symbol = index.get(module, name)
-        if symbol is not None and symbol.kind in {"class", "function"}:
-            return BindingResolution("verified", symbol, module, name)
-        return BindingResolution(
-            "documented_binding_not_public", None, module, name,
-            "scientific-overlay binding is absent from the current public n4m AST surface",
-        )
-
-    candidates = _conservative_candidates(catalog_record, registry_name)
-    exact = _distinct_symbols(
-        symbol for candidate in candidates for symbol in index.named(candidate)
-        if symbol.kind in {"class", "function"}
-    )
-    if len(exact) == 1:
-        symbol = exact[0]
-        return BindingResolution("verified", symbol, symbol.module, symbol.name)
-    if len(exact) > 1:
-        return BindingResolution(
-            "ambiguous", detail="multiple public exact-name exports; catalog binding is required"
-        )
-
-    normalized = _distinct_symbols(
-        symbol for candidate in candidates for symbol in index.normalized_named(candidate)
-    )
-    if len(normalized) == 1:
-        symbol = normalized[0]
-        return BindingResolution("verified", symbol, symbol.module, symbol.name)
-    if len(normalized) > 1:
-        return BindingResolution(
-            "ambiguous", detail="multiple public normalized-name exports; catalog binding is required"
-        )
-
-    abi_symbols = (
-        catalog_record.get("c_surface", catalog_record.get("abi_symbols", ()))
-        if catalog_record else ()
-    )
-    if isinstance(abi_symbols, str):
-        abi_symbols = () if abi_symbols == "none" else (abi_symbols,)
-    if isinstance(abi_symbols, (list, tuple)):
-        abi_candidates = index.abi_bound(
-            item for item in abi_symbols if isinstance(item, str)
-        )
-    else:
-        abi_candidates = ()
-    by_origin: dict[tuple[str, int | None], list[PublicSymbol]] = defaultdict(list)
-    for symbol in abi_candidates:
-        by_origin[(symbol.source, symbol.source_line)].append(symbol)
-    if len(by_origin) == 1:
-        symbol = _preferred_symbol(next(iter(by_origin.values())), catalog_record)
-        return BindingResolution("verified", symbol, symbol.module, symbol.name)
-    if len(by_origin) > 1:
-        return BindingResolution(
-            "ambiguous", detail="multiple public wrappers reference catalog C-ABI symbols"
-        )
-
-    return BindingResolution(
-        "not_declared",
-        detail="no current public Python binding is declared or proven by source",
-    )
-
-
-_SAFE_EXAMPLE_ARGUMENTS = {
-    "x": "X",
-    "x_train": "X_train",
-    "xtrain": "X_train",
-    "y": "y",
-    "y_train": "y_train",
-    "ytrain": "y_train",
-}
-
-
-def _minimal_function_call(symbol: PublicSymbol) -> str | None:
-    """Return a safe call using conventional ``X``/``y`` variables, if exact.
-
-    Required values such as a context, folds, target-domain matrix, or tuning
-    grid cannot be safely fabricated.  In those cases callers receive the
-    verified import and the full signature but no pseudo-runnable call.
-    """
-    if symbol.kind != "function":
-        return None
-    arguments: list[str] = []
-    for parameter in symbol.parameters:
-        if not parameter.required:
-            continue
-        value = _SAFE_EXAMPLE_ARGUMENTS.get(parameter.name.lower())
-        if value is None:
-            return None
-        if parameter.kind == "keyword_only":
-            arguments.append(f"{parameter.name}={value}")
-        else:
-            arguments.append(value)
-    return f"{symbol.name}({', '.join(arguments)})"
-
-
-def binding_for_catalog(method: Mapping[str, Any], public: PublicApiIndex,
-                        registry_name: str | None = None) -> dict[str, Any] | None:
-    """Return verified documentation metadata for one catalog method.
-
-    The result is intentionally plain data so the Markdown generator can use
-    it without importing a binding package.  ``call`` is present only for a
-    function whose every required input is one of the conventional example
-    variables ``X``, ``X_train``, ``y`` or ``y_train``; otherwise the caller
-    should render the import and signature alone.
-    """
-    registry_name = registry_name or str(method.get("registry_name") or "") or None
-    resolution = resolve_catalog_binding(public, method, registry_name)
-    if not resolution.verified or resolution.symbol is None:
-        return None
-    symbol = resolution.symbol
-    params = [
-        {
-            "name": parameter.name,
-            "annotation": parameter.annotation,
-            "default": parameter.default,
-            "kind": parameter.kind,
-            "required": parameter.required,
-        }
-        for parameter in symbol.parameters
-    ]
+def _fields(symbol: PublicSymbol) -> dict[str, Any]:
     return {
         "module": symbol.module,
         "symbol": symbol.name,
         "kind": symbol.kind,
         "signature": symbol.signature,
-        "parameters": params,
+        "parameters": [
+            {
+                "name": parameter.name,
+                "annotation": parameter.annotation,
+                "default": parameter.default,
+                "kind": parameter.kind,
+                "required": parameter.required,
+            }
+            for parameter in symbol.parameters
+        ],
         "source": symbol.source,
         "source_line": symbol.source_line,
-        "abi_symbols": list(symbol.abi_symbols),
         "import": symbol.import_statement,
-        "call": _minimal_function_call(symbol),
     }
 
 
+def binding_for_catalog(method: Mapping[str, Any], public: PublicApiIndex) -> dict[str, Any]:
+    """Return the Python entry point of one catalog method.
+
+    A method with an ``estimator`` block is the role class with its method ID, so
+    the import accepts the parameters and presets of the catalog. A function that
+    the record declares beside its role has its own parameters and is returned
+    under ``function``. A method without a role uses the declared function.
+    """
+    method_id = method["method_id"]
+    names = _declared_binding(method)
+    declared = public.get(*names) if names else None
+    if names and (declared is None or declared.kind not in {"class", "function"}):
+        raise ValueError(f"{method_id}: catalog binding {'.'.join(names)} is not a public callable")
+    symbol = public.role(method_id) if method.get("estimator") else declared
+    if symbol is None:
+        raise ValueError(f"{method_id}: no Python entry point carries this method ID")
+    binding = _fields(symbol)
+    if declared and (declared.source, declared.source_line) != (symbol.source, symbol.source_line):
+        binding["function"] = _fields(declared)
+    return binding
+
+
 __all__ = [
-    "BindingResolution",
     "binding_for_catalog",
     "CrossBindingIndex",
     "CrossBindingSymbol",
-    "cross_bindings_for_catalog",
-    "CROSS_BINDING_OVERRIDES",
     "DEFAULT_N4M_SOURCE",
     "DEFAULT_MATLAB_SOURCE",
     "DEFAULT_R_SOURCE",
-    "DOCUMENTED_PUBLIC_BINDINGS",
     "PublicApiIndex",
     "PublicParameter",
     "PublicSymbol",
-    "resolve_catalog_binding",
     "scan_matlab_public_api",
     "scan_public_api",
     "scan_r_public_api",

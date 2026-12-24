@@ -5665,14 +5665,14 @@
     "catalog/methods/selection.vip_spa.yaml": "8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901",
     "catalog/methods/selection.wvc.yaml": "cc7d3f02ed6bae0756d9333e66fa07140bb66d6aa5939b024e134000a70c7b75",
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
-    "docs/_extras/method_articles/diagnostics.yaml": "a44ef3e0e10c53530cc5569a3e931c7727d95ceadba38a668ed404b8d0d41ac1",
+    "docs/_extras/method_articles/diagnostics.yaml": "94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
     "docs/_extras/method_articles/models.yaml": "9cfd1e94634beb8a881feea3c2d156476fbd294793e861227bccf820fb765e7c",
     "docs/_extras/method_articles/preprocessing.yaml": "aa90b1d5883301f11799feef8aaf7931eefdb5d1f80ab4f63c1838c6f9dd2826",
     "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
     "docs/_extras/methods_bibliography.py": "f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
-    "docs/_extras/scientific_augmentation_filter_split.py": "838580376bcf240c3758847da1a1b1ab2927af64a4300a6068604fc25a49d8f4",
+    "docs/_extras/scientific_augmentation_filter_split.py": "89587e1a10f50d5fccb917c85e1f665709db9d5dc024d0515522af50220a2ba2",
     "docs/_extras/scientific_legacy.py": "1b553e621797d2284bde07afa206188883968322d4505e6fd024b6b5bf5200f6",
     "docs/_extras/scientific_remaining.py": "19c258ac6bff968bf7e099ae320fe5cbb05f19813713af6e41e132263ddbb42c"
   }

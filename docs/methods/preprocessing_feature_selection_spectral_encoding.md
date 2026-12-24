@@ -6,28 +6,90 @@ _Namespace_: **`n4m.decomposition`** · _Fully-qualified_: `n4m.decomposition.sp
 
 **C ABI (ABI 2):** [`n4m_decomposition_spectral_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L19) · [`n4m_decomposition_spectral_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L23) · [`n4m_decomposition_spectral_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L24) · [`n4m_decomposition_spectral_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L26) · [`n4m_decomposition_spectral_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L28) · [`n4m_decomposition_spectral_export_affine`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.decomposition import LVSE`
+**Python (source-verified):** [`SpectralEncoding(*, kind='lvse', width=64, rank=4, overlap=0, standardize=True, snv=False, max_iter=60, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6051).
 
-**Signature:** [`LVSE(width = 64, rank = 4, overlap = 0.0, standardize = True, snv = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_spectral_encoding.py#L98)
+```python
+from n4m.roles import SpectralEncoding
 
-**R (source-verified):** [`lvse_fit(X, width = 64L, rank = 4L, overlap = 0, standardize = TRUE, snv = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/spectral_encoding.R).
+model = SpectralEncoding()
+model.fit(X_train)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1603).
 
 ```r
 library(n4m)
-result <- lvse_fit(X)
+spec <- n4m_spectral_encoding()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`LVSE(width, rank, overlap, standardize, snv)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/LVSE.m).
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.feature_selection.spectral_encoding');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`SpectralEncoding.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6600).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SpectralEncoding();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.feature_selection.spectral_encoding";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
+
+**Python function:** [`LVSE(width=64, rank=4, overlap=0.0, standardize=True, snv=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_spectral_encoding.py#L98). Import it with `from n4m.decomposition import LVSE`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `width` | `—` | `64` |
-| `rank` | `—` | `4` |
-| `overlap` | `—` | `0.0` |
-| `standardize` | `—` | `True` |
-| `snv` | `—` | `False` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `kind` | `enum` | `"lvse"` | Choose local SVD features (LVSE) or global nonnegative matrix factorization (GCU). Values are `lvse`, `gcu`. |
+| `width` | `int` | `64` | Nominal number of wavelengths in each local window. Minimum `1`. |
+| `rank` | `int` | `4` | Number of latent scores or factors retained by the chosen representation. Minimum `1`. |
+| `overlap` | `double` | `0.0` | Overlap between adjacent windows used to build the local features. Minimum `0.0`. Maximum `1.0`. |
+| `standardize` | `bool` | `true` | Scale wavelength columns by their calibration standard deviations before local encoding. |
+| `snv` | `bool` | `false` | Apply rowwise scatter normalization before extracting local features. |
+| `max_iter` | `int` | `60` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `tol` | `double` | `0.001` | Relative projected-gradient violation used to stop GCU coordinate descent. Local SVD uses its own decomposition. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
 

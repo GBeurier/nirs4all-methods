@@ -8,30 +8,91 @@ Stateless row-level spectrum quality filter.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `max_nan_ratio` | `float` | `0.1` |
-| `max_zero_ratio` | `float` | `0.5` |
-| `min_variance` | `float` | `1e-08` |
-| `max_value` | `float \| None` | `None` |
-| `min_value` | `float \| None` | `None` |
-| `check_inf` | `bool` | `True` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `max_nan_ratio` | `double` | `0.1` | Largest allowable fraction of missing bands in a row. Minimum `0.0`. Maximum `1.0`. |
+| `max_zero_ratio` | `double` | `0.5` | Largest allowable fraction of exactly zero intensities. Minimum `0.0`. Maximum `1.0`. |
+| `min_variance` | `double` | `1e-08` | Smallest allowable within-row population variance in squared intensity units. Minimum `0.0`. |
+| `max_value` | `double` | `NaN` | Optional upper bound on the intensities of an accepted spectrum. |
+| `min_value` | `double` | `NaN` | Optional lower bound on the intensities of an accepted spectrum. |
+| `check_inf` | `bool` | `true` | Does not change which rows pass. A row with an infinite intensity has no defined variance, so the variance check rejects it in every case. |
+| `diagnostics` | `bool` | `false` | Return row-wise pass indicators for missing values, infinity, zeros, variance and both limits. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_spectral_quality_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L93) · [`n4m_outlier_detection_spectral_quality_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L84) · [`n4m_outlier_detection_spectral_quality_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SpectralQualityFilter(*, max_nan_ratio=0.1, max_zero_ratio=0.5, min_variance=1e-08, max_value=None, min_value=None, check_inf=True, diagnostics=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3484).
 
 ```python
-from n4m.outlier_detection import SpectralQualityFilter
+from n4m.roles import SpectralQualityFilter
+
+model = SpectralQualityFilter()
+model.fit(X_train)
+keep = model.get_mask(X_train)
 ```
 
-Source signature: [`SpectralQualityFilter(max_nan_ratio: float = 0.1, max_zero_ratio: float = 0.5, min_variance: float = 1e-08, max_value: float | None = None, min_value: float | None = None, check_inf: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L285).
+Use one sample per row. A true value keeps that training row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/filter_quality.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1141)
+**R (source-verified):** [`n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE, diagnostics = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1141).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_quality.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_spectral_quality()
+fit <- n4m_estimator_fit(spec, X_train)
+keep <- n4m_sample_mask(fit, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'filters.spectral_quality');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+keep = model.fitKeepMask();
+model.close();
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`SpectralQualityFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3786).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SpectralQualityFilter();
+let keep;
+try {
+  model.fit(X_train);
+  keep = model.getMask(X_train);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. A true value keeps that training row.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "filters.spectral_quality";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let keep = model.apply_mask(&ctx, x, None)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

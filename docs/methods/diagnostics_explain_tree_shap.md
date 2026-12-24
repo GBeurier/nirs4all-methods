@@ -6,18 +6,63 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.tree_shap` · 
 
 **C ABI (ABI 2):** [`n4m_explain_tree_path_dependent_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L287). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.explain import tree_shap`
+**Python (source-verified):** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L600).
 
-**Signature:** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L600)
+```python
+from n4m.explain import tree_shap
+
+result = tree_shap(X, ensemble)
+```
+
+Use spectra X with the same feature order as the fitted tree ensemble.
 
 **R (source-verified):** [`tree_shap(x, ensemble, feature_group = NULL, n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/tree_shap.R).
 
-**MATLAB / Octave (source-verified):** [`tree_shap(x, ensemble, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/tree_shap.m).
+```r
+library(n4m)
+result <- tree_shap(X, ensemble)
+```
+
+Supply spectra and the fitted tree ensemble in the n4m node format with zero-based indices.
+
+**MATLAB / Octave (source-verified):** [`n4m.tree_shap(x, ensemble, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/tree_shap.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.tree_shap(X, ensemble);
+```
+
+Supply spectra and the fitted tree ensemble in the n4m node format with zero-based indices.
+
+**JavaScript / WASM (source-verified):** [`treeShap({ X, trees })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/explain.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = n4m.treeShap({ X, trees });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use spectra X with the same feature order as the fitted tree ensemble. Supply a FlatTreeEnsemble as trees.
+
+**Rust (source-verified):** [`n4m::explain::tree_shap`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/explain.rs).
+
+```rust
+use n4m::explain::tree_shap;
+use n4m::Context;
+
+let ctx = Context::new()?;
+let result = tree_shap(&ctx, x, ensemble, None)?;
+```
+
+Use a MatrixRef of spectra and a fitted n4m::explain::TreeEnsemble with the same feature order.
 
 ### Parameters
 
+This table gives the parameters of the Python function `tree_shap`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `X` | `ArrayLike` | `required` |
 | `ensemble` | `TreeEnsemble` | `required` |
 | `feature_group` | `ArrayLike \| None` | `None` |

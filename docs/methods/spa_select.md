@@ -9,18 +9,19 @@ SPA Successive Projections
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `validation_fold` | `int` | `-1` |  |
-| `m_min` | `int` | `1` |  |
-| `m_max` | `int` | `0` |  |
-| `autoscaling` | `bool` | `False` |  |
-| `elimination` | `bool` | `True` |  |
-| `procedure` | `enum` | `qr_prefix_mlr` | Choices: qr_prefix_mlr, fixed_length_pls |
-| `top_k` | `int` | `0` | Number of features to retain. |
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `cv` | `int` | `5` |  |
-| `scale` | `bool` | `True` |  |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `validation_fold` | `int` | `-1` | Fold used as the independent validation subset for comparing projection subsets. Minimum `-1`. |
+| `m_min` | `int` | `1` | Smallest permitted number of selected wavelengths. Minimum `1`. |
+| `m_max` | `int` | `0` | Largest permitted number of selected wavelengths. Minimum `0`. |
+| `autoscaling` | `bool` | `false` | Standardize wavelength columns using their calibration variability. |
+| `elimination` | `bool` | `true` | Apply the final backward deletion step after the projection search. |
+| `procedure` | `enum` | `"qr_prefix_mlr"` | Compare QR prefixes by MLR or fit a fixed-length PLS chain. Values are `qr_prefix_mlr`, `fixed_length_pls`. |
+| `top_k` | `int` | `0` | Fixed number of wavelengths in the auswahl preset. Zero takes half. Minimum `0`. |
+| `n_components` | `int` | `2` | Maximum components in the auswahl PLS validation fits. Minimum `1`. |
+| `cv` | `int` | `5` | Number of contiguous cross-validation folds in the auswahl preset. Minimum `2`. |
+| `scale` | `bool` | `true` | Sample-standardize X and y for the auswahl PLS fit. |
+| `preset` | `enum` | `"none"` | auswahl_0_9 compares fixed-length projection chains by PLS cross-validation. Values are `none`, `auswahl_0_9`. |
 
 ### Presets
 
@@ -69,27 +70,76 @@ Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L151) · [`n4m_feature_selection_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L737). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SPA(*, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, n_components=2, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8286).
 
 ```python
-from n4m.feature_selection.wrapper import SPA
+from n4m.roles import SPA
+
+model = SPA()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `SPA(*, m_min: int = 1, m_max: int = 0, autoscaling: bool = False, elimination: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L129)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`spa_select(X, Y, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2005).
 
 ```r
 library(n4m)
-result <- spa_select(X, Y)
+spec <- n4m_spa()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`spa_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/spa_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.spa_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.spa');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`SPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9011).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SPA();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.spa";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

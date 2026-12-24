@@ -8,28 +8,72 @@ Randomly drop individual wavelength channels.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `dropout_prob` | `float` | `0.05` |
-| `mode` | `str \| int` | `'zero'` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `dropout_prob` | `double` | `0.05` | Probability that an individual channel is replaced. Minimum `0.0`. Maximum `1.0`. |
+| `mode` | `enum` | `"zero"` | Replace dropped channels by zero or by interpolation between retained neighbours. Values are `zero`, `interp`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_channel_dropout_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L47) · [`n4m_augmentation_channel_dropout_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L42) · [`n4m_augmentation_channel_dropout_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L50). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`ChannelDropout(*, dropout_prob=0.05, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2262).
 
 ```python
-from n4m.augmentation.spectral import ChannelDropout
+from n4m.roles import ChannelDropout
+
+X_aug = ChannelDropout().augment(X_train)
 ```
 
-Source signature: [`ChannelDropout(dropout_prob: float = 0.05, mode: str | int = 'zero', rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L590).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_channel_dropout.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L853)
+**R (source-verified):** [`n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L853).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_channel_dropout.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_channel_dropout()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.spectral.channel_dropout', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`ChannelDropout.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2331).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.ChannelDropout().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.spectral.channel_dropout";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

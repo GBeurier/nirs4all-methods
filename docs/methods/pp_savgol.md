@@ -8,35 +8,88 @@ scipy.signal.savgol_filter parity.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `window_length` | `int` | `5` |
-| `polyorder` | `int` | `2` |
-| `deriv` | `int` | `0` |
-| `delta` | `float` | `1.0` |
-| `mode` | `str` | `'mirror'` |
-| `cval` | `float` | `0.0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `window_length` | `int` | `5` | Number of channels in each local polynomial fit. Minimum `1`. |
+| `polyorder` | `int` | `2` | Degree of the polynomial fitted within each moving window. Minimum `0`. |
+| `deriv` | `int` | `0` | Derivative order of the fitted polynomial, with zero returning the smoothed intensity. Minimum `0`. |
+| `delta` | `double` | `1.0` | Spacing between adjacent spectral channels in axis units. |
+| `mode` | `enum` | `"mirror"` | Boundary extension or edge-fit convention for incomplete windows. Values are `mirror`, `constant`, `nearest`, `wrap`, `interp`. |
+| `cval` | `double` | `0.0` | Intensity substituted outside the spectrum in constant-padding mode. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_transform_savitzky_golay_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L76) · [`n4m_transform_savitzky_golay_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L83) · [`n4m_transform_savitzky_golay_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L84). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SavitzkyGolay(*, window_length=5, polyorder=2, deriv=0, delta=1, mode='mirror', cval=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5925).
 
 ```python
-from n4m.transform.smoothing import SavitzkyGolay
+from n4m.roles import SavitzkyGolay
+
+model = SavitzkyGolay()
+model.fit(X_train)
+transformed = model.transform(X_new)
 ```
 
-Source signature: [`SavitzkyGolay(window_length: int = 5, polyorder: int = 2, deriv: int = 0, delta: float = 1.0, mode: str = 'mirror', cval: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L441).
+Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`savgol_transform(X, window_length, polyorder = 3L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
+**R (source-verified):** [`n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1579).
 
-**MATLAB / Octave (source-verified):** [`savgol_transform(X, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/savgol_transform.m).
+```r
+library(n4m)
+spec <- n4m_savitzky_golay()
+fit <- n4m_estimator_fit(spec, X_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.savgol_transform(X);
+addpath('bindings/matlab');
+step = struct('method_id', 'preprocessing.derivatives.savitzky_golay');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order.
+
+**JavaScript / WASM (source-verified):** [`SavitzkyGolay.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6464).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SavitzkyGolay();
+let transformed;
+try {
+  model.fit(X_train);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "preprocessing.derivatives.savitzky_golay";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
 ## Explanations
 

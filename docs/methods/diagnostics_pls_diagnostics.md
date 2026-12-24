@@ -6,9 +6,73 @@ _Namespace_: **`n4m.metrics.diagnostics`** · _Fully-qualified_: `n4m.metrics.di
 
 **C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`pls_diagnostics(model, X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostics.R).
+**Python (source-verified):** [`PLSDiagnostics(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, score_scale='centered_variance', residual_scale='calibration')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2991).
 
-**MATLAB / Octave (source-verified):** [`pls_diagnostics(X, Y, n_components, X_reference)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_diagnostics.m).
+```python
+from n4m.roles import PLSDiagnostics
+
+result = PLSDiagnostics().run(X, y)
+```
+
+Use one sample per row. Put the corresponding measured responses in y.
+
+**R (source-verified):** [`n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1039).
+
+```r
+library(n4m)
+spec <- n4m_pls_diagnostics()
+result <- n4m_run(spec, X, y = y)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.pls_diagnostics', X, struct(), [], y);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`PLSDiagnostics.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3233).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PLSDiagnostics().run(X, y);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.pls_diagnostics";
+let inputs = FitInputs::new(x).y(y);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let t2 = result.double_matrix("t2")?;
+let q = result.double_matrix("q")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses.
+
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `score_scale` | `enum` | `"centered_variance"` | Normalize each squared score by the centred calibration variance or by its uncentred second moment. Values are `centered_variance`, `uncentered_second_moment`. |
+| `residual_scale` | `enum` | `"calibration"` | Report DModX normalized by calibration residuals or the Euclidean reconstruction distance $\sqrt Q$. Values are `calibration`, `orthogonal_distance`. |
 
 ## Explanations
 

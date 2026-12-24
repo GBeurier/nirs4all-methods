@@ -11,17 +11,17 @@ Non-linear kernel PLS (RBF kernel)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `kernel` | `enum` | `rbf` | Choices: linear, rbf, polynomial, sigmoid |
-| `gamma` | `double` | `0.0` | RBF kernel bandwidth γ (with K(x, x') = exp(-γ‖x − x'‖²)). |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `kernel` | `enum` | `"rbf"` | Similarity function used to build the predictor Gram matrix. Values are `linear`, `rbf`, `polynomial`, `sigmoid`. |
+| `gamma` | `double` | `0.0` | Kernel coefficient used by the nonlinear kernels. A zero value uses the reciprocal predictor count. Minimum `0.0`. |
 | `coef0` | `double` | `1.0` | Independent term in polynomial / sigmoid kernels. |
-| `degree` | `int` | `3` | Degree of the polynomial kernel (ignored otherwise). |
-| `gram_centering` | `enum` | `double` | Choices: double, column |
-| `solver` | `enum` | `simpls` | Choices: simpls, pls2 |
-| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
-| `kernel_type` | `int` | `1` | registry benchmark cell value |
+| `degree` | `int` | `3` | Degree of the polynomial kernel (ignored otherwise). Minimum `1`. |
+| `gram_centering` | `enum` | `"double"` | Center the Gram matrix on both sides or only down each column. Values are `double`, `column`. |
+| `solver` | `enum` | `"simpls"` | Use SIMPLS or, with column centering, SVD PLS2. Values are `simpls`, `pls2`. |
+| `scale_y` | `bool` | `false` | Divide each centered target by its training sample standard deviation and return predictions in original units. |
+| `preset` | `enum` | `"none"` | rchemo fits SVD PLS2 to the column-centered Gram matrix. Values are `none`, `rchemo`. |
 
 ### Presets
 
@@ -84,9 +84,75 @@ The original campaign measured 22/24 direct agreements. After the sigmoid center
 
 **C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`kernel_pls_fit(X, Y, n_components, kernel_type = 1L, gamma = 0.0, coef0 = 1.0, degree = 3L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`KernelPLS(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, gram_centering='double', solver='simpls', scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4518).
 
-**MATLAB / Octave (source-verified):** [`kernel_pls(X, Y, n_components, kernel_type, gamma, coef0, degree)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/kernel_pls.m).
+```python
+from n4m.roles import KernelPLS
+
+model = KernelPLS()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1321).
+
+```r
+library(n4m)
+spec <- n4m_kernel()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.pls.kernel');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`KernelPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4925).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.KernelPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.pls.kernel";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

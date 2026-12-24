@@ -6,24 +6,74 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permanova` · _Cat
 
 **C ABI (ABI 2):** [`n4m_stats_permanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L600) · [`n4m_stats_permanova_freedman_lane`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L543). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import permanova`
+**Python (source-verified):** [`Permanova(*, scheme='unrestricted', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2937).
 
-**Signature:** [`permanova(x: ArrayLike, groups: ArrayLike, *, strata: ArrayLike | None = None, conditions: ArrayLike | None = None, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L483)
+```python
+from n4m.roles import Permanova
 
-**R (source-verified):** [`permanova(x, groups, strata = NULL, conditions = NULL, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = Permanova().run(X, labels=labels)
+```
 
-**MATLAB / Octave (source-verified):** [`permanova(x, groups, strata, conditions, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/permanova.m).
+Use one sample per row. Assign an integer label to each row.
+
+**R (source-verified):** [`n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1027).
+
+```r
+library(n4m)
+spec <- n4m_permanova()
+result <- n4m_run(spec, X, labels = labels)
+```
+
+Use one row per sample and one column per feature. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('labels', labels);
+result = n4m.procedure('diagnostics.permanova', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`Permanova.run(X, undefined, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3168).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.Permanova().run(X, undefined, { labels });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Assign an integer label to each row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.permanova";
+let inputs = FitInputs::new(x).labels(&labels);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let pseudo_f = result.scalar("pseudo_f")?;
+let p_value = result.scalar("p_value")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row.
+
+**Python function:** [`permanova(x: ArrayLike, groups: ArrayLike, *, strata: ArrayLike | None = None, conditions: ArrayLike | None = None, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L483). Import it with `from n4m.metrics.diagnostics import permanova`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `strata` | `ArrayLike \| None` | `None` |
-| `conditions` | `ArrayLike \| None` | `None` |
-| `permutations` | `int` | `0` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `scheme` | `enum` | `"unrestricted"` | Permutation design for the term test, including unrestricted, stratified and reduced-model residual permutations. Values are `unrestricted`, `stratified`, `freedman_lane`. |
+| `n_permutations` | `int` | `999` | Number of random permutations under the selected exchangeability design. With strata, rows are permuted only within their strata. Minimum `0`. Maximum `1000000`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

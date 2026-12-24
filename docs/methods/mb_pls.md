@@ -11,18 +11,16 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `block_weighting` | `enum` | `sqrt_width` | Choices: sqrt_width, none, sum_squares, uniform_inertia |
-| `solver` | `enum` | `nipals` | Choices: nipals, simpls |
-| `max_iter` | `int` | `500` | Maximum iterations for iterative solvers. |
-| `tol` | `double` | `1e-06` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
-| `standardize` | `bool` | `False` |  |
-| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
-| `preset` | `—` | `'none'` | current public binding signature |
-| `n_blocks` | `int` | `3` | registry benchmark cell value |
-| `standardized` | `bool` | `False` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `block_weighting` | `enum` | `"sqrt_width"` | Choose how width or calibration inertia determines the magnitude of each centred feature block. Values are `sqrt_width`, `none`, `sum_squares`, `uniform_inertia`. |
+| `solver` | `enum` | `"nipals"` | Select the inner PLS algorithm, using NIPALS or SIMPLS on the concatenated calibrated blocks. Values are `nipals`, `simpls`. |
+| `max_iter` | `int` | `500` | Maximum NIPALS iterations per latent component. Minimum `1`. |
+| `tol` | `double` | `1e-06` | Positive threshold on the squared distance between successive normalized weights. Minimum `0`. |
+| `standardize` | `bool` | `false` | Apply calibration sample standard deviations to X columns and responses before block weighting, restoring prediction units. |
+| `scale_y` | `bool` | `false` | Divide each centred response by its calibration sample standard deviation (denominator n-1, one for a constant response) before the fit, and give coefficients and predictions in the original units. It changes only fits with several responses. |
+| `preset` | `enum` | `"none"` | mbanalysis_2_1_1 disables block weighting. multiblock_0_8_10 centers each query batch independently. Values are `none`, `multiblock_0_8_10`, `mbanalysis_2_1_1`. |
 
 ### Presets
 
@@ -101,17 +99,75 @@ Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 
 
 **C ABI (ABI 2):** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`MBPLS(*, n_components=2, block_weighting='sqrt_width', solver='nipals', max_iter=500, tol=1e-06, standardize=False, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4198).
 
 ```python
 from n4m.roles import MBPLS
+
+model = MBPLS()
+model.fit(X_train, y_train, blocks=blocks)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals', max_iter = 500, tol = 1e-06, standardize = False, scale_y = False, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4198)).
+Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit, scale_y = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
+**R (source-verified):** [`n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1261).
 
-**MATLAB / Octave (source-verified):** [`mb_pls(X, Y, n_components, block_sizes, scale_y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/mb_pls.m).
+```r
+library(n4m)
+spec <- n4m_mb_pls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, blocks = block_sizes)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.mb_pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('block_sizes', block_sizes));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**JavaScript / WASM (source-verified):** [`MBPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4583).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.MBPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train, { blocks });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.mb_pls";
+let inputs = FitInputs::new(x).y(y).blocks(&block_sizes);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

@@ -8,32 +8,76 @@ Simulate dead spectral detector bands.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `n_bands` | `int` | `1` |
-| `width_low` | `int` | `5` |
-| `width_high` | `int` | `10` |
-| `noise_std` | `float` | `0.05` |
-| `probability` | `float` | `0.0` |
-| `variation_scope` | `int` | `0` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_bands` | `int` | `1` | Number of contiguous wavelength regions eligible for the spectral perturbation. Minimum `0`. |
+| `width_low` | `int` | `5` | Low end of the range of defective band widths in channels. Minimum `1`. |
+| `width_high` | `int` | `10` | Upper width bound in channels for a faulty band. Minimum `1`. |
+| `noise_std` | `double` | `0.05` | Standard deviation of intensities sampled inside a failed band. Minimum `0.0`. |
+| `probability` | `double` | `0.0` | Probability of generating the dead-band perturbation. Minimum `0.0`. Maximum `1.0`. |
+| `variation_scope` | `enum` | `"sample"` | Draw a separate perturbation for each spectrum or share it across the batch. Values are `sample`, `batch`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_dead_band_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L105) · [`n4m_augmentation_dead_band_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L98) · [`n4m_augmentation_dead_band_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L108). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`DeadBand(*, n_bands=1, width_low=5, width_high=10, noise_std=0.05, probability=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1982).
 
 ```python
-from n4m.augmentation.scattering import DeadBandAugmenter
+from n4m.roles import DeadBand
+
+X_aug = DeadBand().augment(X_train)
 ```
 
-Source signature: [`DeadBandAugmenter(n_bands: int = 1, width_low: int = 5, width_high: int = 10, noise_std: float = 0.05, probability: float = 0.0, variation_scope: int = 0, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L859).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_dead_band.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L811)
+**R (source-verified):** [`n4m_dead_band(n_bands = 1L, width_low = 5L, width_high = 10L, noise_std = 0.05, probability = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L811).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_dead_band.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_dead_band()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.scattering.dead_band', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`DeadBand.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2033).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.DeadBand().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.scattering.dead_band";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

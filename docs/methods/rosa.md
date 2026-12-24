@@ -11,12 +11,11 @@ ROSA — Response-Oriented Sequential Alternation (§19)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `weight_rule` | `enum` | `canonical` | Choices: canonical, pls2 |
-| `n_targets` | `int` | `1` | registry benchmark cell value |
-| `n_blocks` | `int` | `3` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `weight_rule` | `enum` | `"canonical"` | Rule for constructing a candidate component direction within each block. Values are `canonical`, `pls2`. |
+| `preset` | `enum` | `"none"` | The multiblock_0_8_10 preset recycles the response means in column-major order during calibration. Values are `none`, `multiblock_0_8_10`. |
 
 ### Presets
 
@@ -78,9 +77,75 @@ Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs w
 
 **C ABI (ABI 2):** [`n4m_estimators_rosa_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L92) · [`n4m_estimators_rosa_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L109). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`rosa_fit(X, Y, n_components, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`ROSA(*, n_components=2, weight_rule='canonical', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4347).
 
-**MATLAB / Octave (source-verified):** [`rosa(X, Y, n_components, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/rosa.m).
+```python
+from n4m.roles import ROSA
+
+model = ROSA()
+model.fit(X_train, y_train, blocks=blocks)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_rosa(n_components = 2L, weight_rule = "canonical", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1291).
+
+```r
+library(n4m)
+spec <- n4m_rosa()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, blocks = block_sizes)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.rosa');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('block_sizes', block_sizes));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**JavaScript / WASM (source-verified):** [`ROSA.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4729).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.ROSA();
+let predictions;
+try {
+  model.fit(X_train, y_train, { blocks });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.rosa";
+let inputs = FitInputs::new(x).y(y).blocks(&block_sizes);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

@@ -6,32 +6,89 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import AOMPLSDA`
+**Python (source-verified):** [`AOMPLSDA(*, selection='global', n_components=0, max_components=15, op_kinds=(0, 8, 8, 9, 9, 9, 7, 7, 15), param_offsets=(0, 0, 2, 4, 7, 10, 13, 14, 15, 16), op_params=(11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1), cv=5, C=1, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L450).
 
-**Signature:** [`AOMPLSDA(*, selection = 'global', n_components = 0, max_components = 15, op_kinds = (0, 8, 8, 9, 9, 9, 7, 7, 15), param_offsets = (0, 0, 2, 4, 7, 10, 13, 14, 15, 16), op_params = (11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1), cv = 5, C = 1, max_iter = 500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L450)
+```python
+from n4m.roles import AOMPLSDA
 
-**R (source-verified):** [`n4m_aom_pls_da(selection = "global", n_components = 0L, max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, C = 1.0, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+model = AOMPLSDA()
+model.fit(X_train, class_ids)
+classes = model.predict(X_new)
+```
+
+Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_aom_pls_da(selection = "global", n_components = 0L, max_components = 15L, op_kinds = c(0L, 8L, 8L, 9L, 9L, 9L, 7L, 7L, 15L), param_offsets = c(0L, 0L, 2L, 4L, 7L, 10L, 13L, 14L, 15L, 16L), op_params = c(11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0), cv = 5L, C = 1.0, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L589).
 
 ```r
 library(n4m)
-result <- n4m_aom_pls_da()
+spec <- n4m_aom_pls_da()
+fit <- n4m_estimator_fit(spec, X_train, y = labels)
+predictions <- predict(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_aom_pls_da.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'aom_pop.aom_pls_da');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('labels', labels));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`AOMPLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L439).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.AOMPLSDA();
+let classes;
+try {
+  model.fit(X_train, class_ids);
+  classes = model.predictLabels(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "aom_pop.aom_pls_da";
+let inputs = FitInputs::new(x).labels(&labels);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predicted_labels = model.predict_labels(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `selection` | `—` | `'global'` |
-| `n_components` | `—` | `0` |
-| `max_components` | `—` | `15` |
-| `op_kinds` | `—` | `(0, 8, 8, 9, 9, 9, 7, 7, 15)` |
-| `param_offsets` | `—` | `(0, 0, 2, 4, 7, 10, 13, 14, 15, 16)` |
-| `op_params` | `—` | `(11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1)` |
-| `cv` | `—` | `5` |
-| `C` | `—` | `1` |
-| `max_iter` | `—` | `500` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `selection` | `enum` | `"global"` | One operator for all components, or one operator for each component. Values are `global`, `per_component`. |
+| `n_components` | `int` | `0` | PLS component count. With 0 it is chosen with the operator. A fixed count that the smallest training fold cannot support is refused. Minimum `0`. |
+| `max_components` | `int` | `15` | Upper bound of the search when `n_components` is 0. The bound is reduced to the rows of the smallest training fold minus one, and to the number of wavelengths. Minimum `1`. |
+| `op_kinds` | `int_array` | `[0, 8, 8, 9, 9, 9, 7, 7, 15]` | Linear preprocessing operations compared by the selection. Minimum `0`. Maximum `18`. |
+| `param_offsets` | `int_array` | `[0, 0, 2, 4, 7, 10, 13, 14, 15, 16]` | Boundaries separating the settings of successive operations. Minimum `0`. |
+| `op_params` | `double_array` | `[11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0]` | Ordered settings of the operations. |
+| `cv` | `int` | `5` | Number of folds, used when no fold numbers are given. The folds are stratified, without shuffling, so they need no seed. Minimum `2`. |
+| `C` | `double` | `1.0` | Inverse strength of the penalty on the head. The same value does not weigh the same with two classes and with three or more. Minimum `1e-300`. |
+| `max_iter` | `int` | `500` | Largest number of Newton steps of the head. Without convergence the fit is refused. Minimum `1`. |
 
 ## Explanations
 

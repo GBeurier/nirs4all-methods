@@ -6,18 +6,63 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 **C ABI (ABI 2):** [`n4m_fanova_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L44) · [`n4m_fanova_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L45) · [`n4m_fanova_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L73). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.component_analysis import fanova`
+**Python (source-verified):** [`fanova(X: ArrayLike, y: ArrayLike, feature_types: ArrayLike, bounds: ArrayLike, *, n_trees: int = 32, max_depth: int | None = None, min_samples_leaf: int = 2, max_features: int = 0, seed: int | None = None, max_order: int = 2, max_marginal_evaluations: int = 1000000, X_valid: ArrayLike | None = None, y_valid: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L229).
 
-**Signature:** [`fanova(X: ArrayLike, y: ArrayLike, feature_types: ArrayLike, bounds: ArrayLike, *, n_trees: int = 32, max_depth: int | None = None, min_samples_leaf: int = 2, max_features: int = 0, seed: int | None = None, max_order: int = 2, max_marginal_evaluations: int = 1000000, X_valid: ArrayLike | None = None, y_valid: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L229)
+```python
+from n4m.component_analysis import fanova
+
+result = fanova(X, y, feature_types, bounds)
+```
+
+Enable the fANOVA backend. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count.
 
 **R (source-verified):** [`fanova(x, y, feature_types, bounds, x_validation = NULL, y_validation = NULL, num_trees = NULL, max_depth = NULL, min_samples_leaf = NULL, max_features = NULL, seed = NULL, max_order = NULL, max_marginal_evaluations = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/fanova.R).
 
-**MATLAB / Octave (source-verified):** [`fanova(x, y, feature_types, bounds, x_validation, y_validation, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/fanova.m).
+```r
+library(n4m)
+result <- fanova(settings, losses, feature_types, bounds)
+```
+
+Use a build with fANOVA enabled. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
+
+**MATLAB / Octave (source-verified):** [`n4m.fanova(x, y, feature_types, bounds, x_validation, y_validation, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/fanova.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.fanova(settings, losses, feature_types, bounds);
+```
+
+Use a build with fANOVA enabled. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
+
+**JavaScript / WASM (source-verified):** [`fanova(X, y, featureTypes, bounds)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/componentAnalysis.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = n4m.fanova(X, y, featureTypes, bounds);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Enable the fANOVA backend. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count. Supply featureTypes as a Uint32Array.
+
+**Rust (source-verified):** [`n4m::component_analysis::fanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/component_analysis.rs).
+
+```rust
+use n4m::component_analysis::fanova;
+let result = fanova(
+    x, y, &feature_types, bounds, None,
+    &n4m::component_analysis::FanovaOptions::new()?,
+)?;
+```
+
+Enable the fANOVA backend. Use MatrixRef views for trial settings x, one score per trial y and two bounds per parameter. Set each feature type to zero for a continuous parameter or to its category count.
 
 ### Parameters
 
+This table gives the parameters of the Python function `fanova`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `X` | `ArrayLike` | `required` |
 | `y` | `ArrayLike` | `required` |
 | `feature_types` | `ArrayLike` | `required` |

@@ -6,18 +6,63 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.linear_shap` �
 
 **C ABI (ABI 2):** [`n4m_estimator_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L251) · [`n4m_role_pipeline_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L261) · [`n4m_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L233). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.explain import linear_shap`
+**Python (source-verified):** [`linear_shap(X: ArrayLike, coefficients: ArrayLike, *, reference: ArrayLike, intercept: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L492).
 
-**Signature:** [`linear_shap(X: ArrayLike, coefficients: ArrayLike, *, reference: ArrayLike, intercept: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L492)
+```python
+from n4m.explain import linear_shap
+
+result = linear_shap(X, coefficients, reference=reference, intercept=intercept)
+```
+
+Use spectra X, the fitted feature-by-output coefficient matrix, a reference spectrum and one intercept per output.
 
 **R (source-verified):** [`linear_shap(x, coefficients, reference, intercept = NULL, feature_group = NULL, n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave (source-verified):** [`linear_shap(x, coefficients, reference, intercept, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_shap.m).
+```r
+library(n4m)
+result <- linear_shap(X, coefficients, reference, intercept)
+```
+
+Use one row per spectrum, a coefficient matrix with one row per feature, a reference spectrum and one intercept per output.
+
+**MATLAB / Octave (source-verified):** [`n4m.linear_shap(x, coefficients, reference, intercept, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_shap.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.linear_shap(X, coefficients, reference, intercept);
+```
+
+Use one row per spectrum, a coefficient matrix with one row per feature, a reference spectrum and one intercept per output.
+
+**JavaScript / WASM (source-verified):** [`linearShap({ X, coefficients, reference, intercept })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/explain.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = n4m.linearShap({ X, coefficients, reference, intercept });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use spectra X, the fitted feature-by-output coefficient matrix, a reference spectrum and one intercept per output. Supply reference and intercept as Float64Array vectors.
+
+**Rust (source-verified):** [`n4m::explain::linear_shap`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/explain.rs).
+
+```rust
+use n4m::explain::linear_shap;
+use n4m::Context;
+
+let ctx = Context::new()?;
+let result = linear_shap(&ctx, x, coefficients, &reference, Some(&intercept), None)?;
+```
+
+Use MatrixRef views for x and the feature-by-output coefficients. Supply one reference value per feature and one intercept per output.
 
 ### Parameters
 
+This table gives the parameters of the Python function `linear_shap`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `X` | `ArrayLike` | `required` |
 | `coefficients` | `ArrayLike` | `required` |
 | `reference` | `ArrayLike` | `required` |

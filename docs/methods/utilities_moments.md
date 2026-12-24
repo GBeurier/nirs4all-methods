@@ -6,21 +6,67 @@ _Namespace_: **`n4m.lowlevel.moments`** · _Fully-qualified_: `n4m.lowlevel.mome
 
 **C ABI (ABI 2):** [`n4m_lowlevel_moments_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subset_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subtract`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L14). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.lowlevel.moments import moments`
+**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9061).
 
-**Signature:** [`moments(X, y, *, row_indices = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L788)
+```python
+from n4m.roles import Moments
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_moments.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2137)
+result = Moments().run(X, y)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_moments.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row. Put the corresponding measured responses in y.
+
+**R (source-verified):** [`n4m_moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2137).
+
+```r
+library(n4m)
+spec <- n4m_moments()
+result <- n4m_run(spec, X, y = y)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('utilities.moments', X, struct(), [], y);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9843).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.Moments().run(X, y);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "utilities.moments";
+let inputs = FitInputs::new(x).y(y);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let cxx = result.double_matrix("cxx")?;
+let cxy = result.double_matrix("cxy")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses.
+
+**Python function:** [`moments(X, y, *, row_indices=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L788). Import it with `from n4m.lowlevel.moments import moments`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `X` | `—` | `required` |
-| `y` | `—` | `required` |
-| `row_indices` | `—` | `None` |
+This operation has no declared tuning parameters.
 
 ## Explanations
 

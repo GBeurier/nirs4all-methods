@@ -6,18 +6,66 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.model_agnostic
 
 **C ABI (ABI 2):** [`n4m_explain_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L123) · [`n4m_explain_session_create_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L128) · [`n4m_explain_session_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L136) · [`n4m_explain_session_info_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L141) · [`n4m_explain_session_next_batch_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L152) · [`n4m_explain_session_submit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L160) · [`n4m_explain_session_result_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L168) · [`n4m_explain_groups_fixed_width_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L317) · [`n4m_explain_groups_from_ranges_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L331) · [`n4m_explain_summarize_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L342) · [`n4m_explain_session_set_gradient_step_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L83) · [`n4m_explain_session_gradients_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L84) · [`n4m_explain_perturb_rows_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L209) · [`n4m_explain_summarize_std_error_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L354) · [`n4m_explain_aggregate_profile_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L378) · [`n4m_explain_compare_profiles_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L395). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.explain import explain`
+**Python (source-verified):** [`explain(predict_batch: Callable[[np.ndarray], ArrayLike], X: ArrayLike, *, background: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None, method: str = 'permutation_shap', baseline: str = 'background', n_outputs: int | None = None, n_permutations: int = 10, n_coalitions: int = 0, lime_kernel_width: float = 0.0, lime_ridge: float = 1.0, max_batch_rows: int = 4096, seed: int = 0, progress: Callable[[int, int], None] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L271).
 
-**Signature:** [`explain(predict_batch: Callable[[np.ndarray], ArrayLike], X: ArrayLike, *, background: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None, method: str = 'permutation_shap', baseline: str = 'background', n_outputs: int | None = None, n_permutations: int = 10, n_coalitions: int = 0, lime_kernel_width: float = 0.0, lime_ridge: float = 1.0, max_batch_rows: int = 4096, seed: int = 0, progress: Callable[[int, int], None] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L271)
+```python
+from n4m.explain import explain
+
+result = explain(predict_batch, X, background=background)
+```
+
+Choose representative calibration spectra for background. Supply a function that predicts one response per spectrum.
 
 **R (source-verified):** [`model_agnostic_shap(x, background, predict_batch, method = c("permutation_shap", "exact_shap", "kernel_shap"), baseline = c("background", "mean", "interpolate"), feature_group = NULL, n_outputs = 1L, n_permutations = 10L, n_coalitions = 0L, max_batch_rows = 4096L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/model_agnostic_shap.R).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_explain_model_agnostic.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/model_agnostic_shap.m)
+```r
+library(n4m)
+result <- model_agnostic_shap(X, background, predict_batch)
+```
+
+Use training spectra as the background and a prediction function that returns one value per row.
+
+**MATLAB / Octave (source-verified):** [`n4m.model_agnostic_shap(x, background, predict_batch, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/model_agnostic_shap.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.model_agnostic_shap(X, background, predict_batch);
+```
+
+Use training spectra as the background and a prediction function that returns one value per row.
+
+**JavaScript / WASM (source-verified):** [`explainModel({ X, background, predictBatch })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/explain.ts).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = await n4m.explainModel({ X, background, predictBatch });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Choose representative calibration spectra for background. Supply a function that predicts one response per spectrum. predictBatch receives the flattened rows, row count and feature count.
+
+**Rust (source-verified):** [`n4m::explain::model_agnostic_shap`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/explain.rs).
+
+```rust
+use n4m::explain::model_agnostic_shap;
+use n4m::Context;
+
+let ctx = Context::new()?;
+let result = model_agnostic_shap(
+    &ctx, x, background, None, Default::default(),
+    |batch| model.predict(&ctx, batch.as_ref()),
+)?;
+```
+
+Use MatrixRef views for x and a representative calibration background, and a fitted single-output regressor.
 
 ### Parameters
 
+This table gives the parameters of the Python function `explain`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `predict_batch` | `Callable[[np.ndarray], ArrayLike]` | `required` |
 | `X` | `ArrayLike` | `required` |
 | `background` | `ArrayLike \| None` | `None` |

@@ -6,26 +6,68 @@ _Namespace_: **`n4m.estimators.regression.local`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import LocalRidge`
+**Python (source-verified):** [`LocalRidge(*, k=50, alpha=1, local_weight_beta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4142).
 
-**Signature:** [`LocalRidge(*, k = 50, alpha = 1, local_weight_beta = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4142)
+```python
+from n4m.roles import LocalRidge
 
-**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+result = LocalRidge().run(X, y, X_target=X_target)
+```
+
+Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
+
+**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1249).
 
 ```r
 library(n4m)
-result <- n4m_local_ridge()
+spec <- n4m_local_ridge()
+result <- n4m_run(spec, X_train, y = y_train, X_target = X_target)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_local_local_ridge.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use training spectra and their measured responses. Supply target spectra on the same grid.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('models.local.local_ridge', X_train, struct(), X_target, y_train);
+```
+
+Use training spectra and their measured responses. Supply target spectra on the same grid.
+
+**JavaScript / WASM (source-verified):** [`LocalRidge.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4510).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.LocalRidge().run(X, y, { XTarget: X_target });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "models.local.local_ridge";
+let inputs = FitInputs::new(x).y(y).x_target(x_target);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let predictions = result.double_matrix("predictions")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use new samples with the same columns in x_target.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `k` | `—` | `50` |
-| `alpha` | `—` | `1` |
-| `local_weight_beta` | `—` | `1` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `k` | `int` | `50` | Number of nearest calibration rows, clipped at the training count. Minimum `1`. |
+| `alpha` | `double` | `1.0` | Nonnegative ridge penalty shared by local and global fits. Minimum `0.0`. |
+| `local_weight_beta` | `double` | `1.0` | Local fraction between zero for global ridge and one for the local model. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
 

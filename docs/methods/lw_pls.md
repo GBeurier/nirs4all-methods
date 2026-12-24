@@ -10,10 +10,12 @@ LW-PLS — Locally-weighted PLS
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `3` | registry benchmark cell value |
-| `n_neighbors` | `int` | `30` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `n_neighbors` | `int` (required) | `—` | In `knn` mode, the number of training rows used for each sample, all with the same weight. In `weighted` mode, all rows are used and it acts only when `lambda_in_similarity` is 0. Minimum `2`. |
+| `mode` | `enum` | `"weighted"` | Fit all rows with distance-dependent weights or fit only the nearest rows. Values are `weighted`, `knn`. |
+| `lambda_in_similarity` | `double` | `1.0` | Localization in the weight exp(−distance / sample SD / lambda). A smaller value gives a more local model. The default 1 is the one of R `lwpls`; 0 takes max(1, n_neighbors / 2). Minimum `0`. |
 
 ## Explanations
 
@@ -56,9 +58,78 @@ Current implementation: [cpp/src/core/lw_pls.cpp](https://github.com/GBeurier/ni
 
 **C ABI (ABI 2):** [`n4m_estimators_lw_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L394). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`lw_pls_fit(X, Y, n_components, n_neighbors = 30L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`LWPLS(*, n_components=2, n_neighbors=None, mode='weighted', lambda_in_similarity=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4167).
 
-**MATLAB / Octave (source-verified):** [`lw_pls(X, Y, n_components, n_neighbors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/lw_pls.m).
+```python
+from n4m.roles import LWPLS
+
+model = LWPLS(n_neighbors=10)
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1255).
+
+```r
+library(n4m)
+spec <- n4m_lw_pls(n_neighbors = 10)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.local.lw_pls');
+step.params = struct('n_neighbors', 10);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`LWPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4542).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.LWPLS({ n_neighbors: 10 });
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "models.local.lw_pls";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("n_neighbors", 10)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

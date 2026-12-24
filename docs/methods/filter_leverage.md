@@ -8,29 +8,89 @@ Hat-matrix or PCA score-space leverage filter.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `method` | `str \| int` | `'hat'` |
-| `threshold_multiplier` | `float` | `2.0` |
-| `absolute_threshold` | `float \| None` | `None` |
-| `n_components` | `int` | `0` |
-| `center` | `bool` | `True` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `method` | `enum` | `"hat"` | Measure leverage with the hat matrix or from retained principal component scores. Values are `hat`, `pca`. |
+| `threshold_multiplier` | `double` | `2.0` | Multiplier on the mean leverage reference level. |
+| `absolute_threshold` | `double` | `NaN` | Use a fixed leverage cutoff instead of scaling a calibration reference level. |
+| `n_components` | `int` | `0` | Number of latent components extracted (k). Minimum `0`. |
+| `center` | `bool` | `true` | Centre spectra on the calibration means before assessing leverage. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_high_leverage_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L75) · [`n4m_outlier_detection_high_leverage_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L61) · [`n4m_outlier_detection_high_leverage_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L69) · [`n4m_outlier_detection_high_leverage_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L71) · [`n4m_outlier_detection_high_leverage_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L73) · [`n4m_outlier_detection_high_leverage_threshold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L79). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`HighLeverageFilter(*, method='hat', threshold_multiplier=2, absolute_threshold=None, n_components=0, center=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3450).
 
 ```python
-from n4m.outlier_detection import HighLeverageFilter
+from n4m.roles import HighLeverageFilter
+
+model = HighLeverageFilter()
+model.fit(X_train)
+keep = model.get_mask(X_train)
 ```
 
-Source signature: [`HighLeverageFilter(method: str | int = 'hat', threshold_multiplier: float = 2.0, absolute_threshold: float | None = None, n_components: int = 0, center: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L206).
+Use one sample per row. A true value keeps that training row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/filter_leverage.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1135)
+**R (source-verified):** [`n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1135).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_leverage.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```r
+library(n4m)
+spec <- n4m_high_leverage()
+fit <- n4m_estimator_fit(spec, X_train)
+keep <- n4m_sample_mask(fit, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'filters.high_leverage');
+model = n4m.RolePipeline({step});
+model.fit(X_train, []);
+keep = model.fitKeepMask();
+model.close();
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`HighLeverageFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3746).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.HighLeverageFilter();
+let keep;
+try {
+  model.fit(X_train);
+  keep = model.getMask(X_train);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. A true value keeps that training row.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "filters.high_leverage";
+let inputs = FitInputs::new(x);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let keep = model.apply_mask(&ctx, x, None)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

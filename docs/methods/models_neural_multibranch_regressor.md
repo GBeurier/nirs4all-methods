@@ -6,35 +6,97 @@ _Namespace_: **`n4m.estimators.neural`** · _Fully-qualified_: `n4m.estimators.n
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import MultibranchRegressor`
+**Python (source-verified):** [`MultibranchRegressor(*, branch_kinds=(), branch_shapes=(), filters=4, kernel_size=5, pool_size=2, embedding_dim=8, head_hidden=8, epochs=100, batch_size=16, learning_rate=0.01, weight_decay=0.0001, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4410).
 
-**Signature:** [`MultibranchRegressor(*, branch_kinds = (), branch_shapes = (), filters = 4, kernel_size = 5, pool_size = 2, embedding_dim = 8, head_hidden = 8, epochs = 100, batch_size = 16, learning_rate = 0.01, weight_decay = 0.0001, seed = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4410)
+```python
+from n4m.roles import MultibranchRegressor
 
-**R (source-verified):** [`n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+model = MultibranchRegressor()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1303).
 
 ```r
 library(n4m)
-result <- n4m_multibranch_regressor()
+spec <- n4m_multibranch_regressor()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/models_neural_multibranch_regressor.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.neural.multibranch_regressor');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`MultibranchRegressor.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4804).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.MultibranchRegressor();
+let predictions, transformed;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.neural.multibranch_regressor";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `branch_kinds` | `—` | `()` |
-| `branch_shapes` | `—` | `()` |
-| `filters` | `—` | `4` |
-| `kernel_size` | `—` | `5` |
-| `pool_size` | `—` | `2` |
-| `embedding_dim` | `—` | `8` |
-| `head_hidden` | `—` | `8` |
-| `epochs` | `—` | `100` |
-| `batch_size` | `—` | `16` |
-| `learning_rate` | `—` | `0.01` |
-| `weight_decay` | `—` | `0.0001` |
-| `seed` | `—` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `branch_kinds` | `int_array` | `[]` | Dense or convolutional processing used for each feature block. Minimum `0`. Maximum `2`. |
+| `branch_shapes` | `int_array` | `[]` | Spatial and channel dimensions defining the structure of each convolutional block. Minimum `1`. |
+| `filters` | `int` | `4` | Number of learnable filters per convolutional branch. Minimum `1`. Maximum `64`. |
+| `kernel_size` | `int` | `5` | Width of each convolutional kernel along its spatial axes. Minimum `1`. Maximum `31`. |
+| `pool_size` | `int` | `2` | Width of the nonoverlapping average pooling regions. Minimum `1`. Maximum `16`. |
+| `embedding_dim` | `int` | `8` | Number of features contributed by each branch to the common regression head. Minimum `1`. Maximum `256`. |
+| `head_hidden` | `int` | `8` | Width of the optional hidden layer after concatenating branch features. Minimum `0`. Maximum `256`. |
+| `epochs` | `int` | `100` | Number of training passes through the calibration set. Minimum `0`. Maximum `100000`. |
+| `batch_size` | `int` | `16` | Number of calibration rows used for one stochastic optimizer update. Minimum `1`. Maximum `1048576`. |
+| `learning_rate` | `double` | `0.01` | Step size used by Adam to update the neural network weights. Minimum `0.0`. Maximum `10.0`. |
+| `weight_decay` | `double` | `0.0001` | Strength of the weight penalty during optimization. Minimum `0.0`. Maximum `10.0`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

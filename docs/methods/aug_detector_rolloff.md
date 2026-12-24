@@ -8,31 +8,75 @@ Detector edge roll-off artifact.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `detector_model` | `int` | `4` |
-| `effect_strength` | `float` | `1.0` |
-| `noise_amplification` | `float` | `0.02` |
-| `include_baseline_distortion` | `bool` | `True` |
-| `wavelengths` | `—` | `None` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `detector_model` | `enum` | `"generic_nir"` | Illustrative detector sensitivity curve and wavelength coverage. Values are `ingaas_standard`, `ingaas_extended`, `pbs`, `silicon_ccd`, `generic_nir`. |
+| `effect_strength` | `double` | `1.0` | Scales the detector response falloff and baseline artifact. |
+| `noise_amplification` | `double` | `0.02` | Scale of the extra noise as detector sensitivity falls. |
+| `include_baseline_distortion` | `bool` | `true` | Add a smooth baseline distortion where detector sensitivity falls. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_detector_rolloff_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L56) · [`n4m_augmentation_detector_rolloff_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L49) · [`n4m_augmentation_detector_rolloff_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L61). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`DetectorRolloff(*, detector_model='generic_nir', effect_strength=1, noise_amplification=0.02, include_baseline_distortion=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1422).
 
 ```python
-from n4m.augmentation.instrument import DetectorRollOffAugmenter
+from n4m.roles import DetectorRolloff
+
+X_aug = DetectorRolloff().augment(X_train, axis=axis)
 ```
 
-Source signature: [`DetectorRollOffAugmenter(detector_model: int = 4, effect_strength: float = 1.0, noise_amplification: float = 0.02, include_baseline_distortion: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L961).
+Use one sample per row. List wavelengths in column order.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_detector_rolloff.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L715)
+**R (source-verified):** [`n4m_detector_rolloff(detector_model = "generic_nir", effect_strength = 1.0, noise_amplification = 0.02, include_baseline_distortion = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L715).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_detector_rolloff.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_detector_rolloff()
+augmented <- n4m_augment(spec, X_train, axis = wavelengths)
+```
+
+Use training spectra only. Supply increasing wavelengths in nm.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('axis', wavelengths);
+result = n4m.procedure('augmentation.edge_artifacts.detector_rolloff', X_train, struct(), [], [], aux);
+```
+
+Use training spectra only. Supply increasing wavelengths in nm.
+
+**JavaScript / WASM (source-verified):** [`DetectorRolloff.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1426).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.DetectorRolloff().augment(X_train, axis);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. List wavelengths in column order.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.edge_artifacts.detector_rolloff";
+let inputs = FitInputs::new(x).axis(&wavelengths);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Give wavelengths in nm in column order.
 
 ## Explanations
 

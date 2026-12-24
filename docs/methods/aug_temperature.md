@@ -8,35 +8,80 @@ Temperature-induced shift, intensity and broadening perturbations.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `temperature_delta` | `float` | `0.0` |
-| `use_temp_range` | `bool` | `False` |
-| `temp_low` | `float` | `-5.0` |
-| `temp_high` | `float` | `5.0` |
-| `enable_shift` | `bool` | `True` |
-| `enable_intensity` | `bool` | `True` |
-| `enable_broadening` | `bool` | `True` |
-| `region_specific` | `bool` | `True` |
-| `wavelengths` | `—` | `None` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `temperature_delta` | `double` | `0.0` | Fixed temperature change in degrees Celsius. The default of zero leaves spectra unchanged. |
+| `use_temp_range` | `bool` | `false` | Draw the change in temperature separately for each spectrum. |
+| `temp_low` | `double` | `-5.0` | Lower bound on sampled temperature change in degrees Celsius. |
+| `temp_high` | `double` | `5.0` | Upper bound on sampled temperature change in degrees Celsius. |
+| `enable_shift` | `bool` | `true` | Include displacement of the spectral bands. |
+| `enable_intensity` | `bool` | `true` | Include changes to band intensities. |
+| `enable_broadening` | `bool` | `true` | Apply extra Gaussian broadening when the temperature change calls for it. |
+| `region_specific` | `bool` | `true` | Use separate coefficients for known band regions instead of a uniform average. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_temperature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L21) · [`n4m_augmentation_temperature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L13) · [`n4m_augmentation_temperature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1664).
 
 ```python
-from n4m.augmentation.instrument import TemperatureAugmenter
+from n4m.roles import Temperature
+
+X_aug = Temperature().augment(X_train, axis=axis)
 ```
 
-Source signature: [`TemperatureAugmenter(temperature_delta: float = 0.0, use_temp_range: bool = False, temp_low: float = -5.0, temp_high: float = 5.0, enable_shift: bool = True, enable_intensity: bool = True, enable_broadening: bool = True, region_specific: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L884).
+Use one sample per row. List wavelengths in column order.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_temperature.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L751)
+**R (source-verified):** [`n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L751).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_temperature.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_temperature(temperature_delta = 3)
+augmented <- n4m_augment(spec, X_train, axis = wavelengths)
+```
+
+Use training spectra only. Supply increasing wavelengths in nm.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+params = struct('temperature_delta', 3);
+aux = struct('axis', wavelengths);
+result = n4m.procedure('augmentation.environmental.temperature', X_train, params, [], [], aux);
+```
+
+Use training spectra only. Supply increasing wavelengths in nm.
+
+**JavaScript / WASM (source-verified):** [`Temperature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1683).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.Temperature().augment(X_train, axis);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. List wavelengths in column order.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.environmental.temperature";
+let inputs = FitInputs::new(x).axis(&wavelengths);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Give wavelengths in nm in column order.
 
 ## Explanations
 

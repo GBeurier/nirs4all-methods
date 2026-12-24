@@ -9,18 +9,19 @@ Interval/iPLS forward selection
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `interval_width` | `int` | `10` | Width (in variables) of each contiguous spectral interval. |
-| `interval_step` | `int` | `1` |  |
-| `cv` | `int` | `3` |  |
-| `search` | `enum` | `single_window` | Choices: single_window, forward_stepwise |
-| `component_selection` | `enum` | `minimum` | Choices: minimum, wold, fixed |
-| `max_steps` | `int` | `1` |  |
-| `full_path` | `bool` | `False` |  |
-| `scoring` | `enum` | `rmse` | Choices: rmse, r2 |
-| `combination_method` | `enum` | `union` | Choices: union, best |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Fixed PLS component count for `itoolbox` and upper bound for `mdatools` component selection. Minimum `1`. |
+| `interval_width` | `int` | `10` | Width (in variables) of each contiguous spectral interval. Minimum `1`. |
+| `interval_step` | `int` | `1` | Distance in channels between successive candidate window starts. Minimum `1`. |
+| `cv` | `int` | `3` | Number of cross-validation folds used for comparing candidate calibrations. Minimum `2`. |
+| `search` | `enum` | `"single_window"` | Scan single windows or combine intervals by forward stepwise SIMPLS. Values are `single_window`, `forward_stepwise`. |
+| `component_selection` | `enum` | `"minimum"` | In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule. Values are `minimum`, `wold`, `fixed`. |
+| `max_steps` | `int` | `1` | Maximum number of windows added in `mdatools` mode, bounded by the number of candidate windows. Minimum `1`. |
+| `full_path` | `bool` | `false` | In `mdatools` mode, continue to the addition limit even when error rises. Otherwise stop before recording the first worse step. |
+| `scoring` | `enum` | `"rmse"` | Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate. Values are `rmse`, `r2`. |
+| `combination_method` | `enum` | `"union"` | Retain the selected union or the most predictive individual member under the same inner validation plan. Values are `union`, `best`. |
+| `preset` | `enum` | `"none"` | mdatools adds intervals stepwise with SIMPLS validation. Values are `none`, `mdatools`. |
 
 ### Presets
 
@@ -84,19 +85,76 @@ Selected variables, interval path and CV outputs.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L90). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`interval_select(X, Y, n_components = 2L, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**Python (source-verified):** [`IntervalSelect(*, n_components=2, interval_width=10, interval_step=1, cv=3, search='single_window', component_selection='minimum', max_steps=1, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7793).
+
+```python
+from n4m.roles import IntervalSelect
+
+model = IntervalSelect()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1939).
 
 ```r
 library(n4m)
-result <- interval_select(X, Y)
+spec <- n4m_interval_select()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`interval_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/interval_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.interval_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.interval_select');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`IntervalSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8481).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.IntervalSelect();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.interval_select";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

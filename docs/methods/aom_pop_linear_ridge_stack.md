@@ -6,15 +6,23 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_ridge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.ensemble import LinearRidgeStackRegressor`
+**Python (source-verified):** [`LinearRidgeStackRegressor(*, operators=None, alphas=None, meta_alphas=None, cv=3, fold_ids=None, inner_cv=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py#L97).
 
-**Signature:** [`LinearRidgeStackRegressor(*, operators = None, alphas = None, meta_alphas = None, cv = 3, fold_ids = None, inner_cv = 3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py#L97)
+```python
+from n4m.ensemble import LinearRidgeStackRegressor
 
+model = LinearRidgeStackRegressor().fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Pair calibration spectra with measured responses. Keep the same columns for new samples.
 
 ### Parameters
 
+This table gives the parameters of the Python function `LinearRidgeStackRegressor`.
+
 | Name | Type | Default |
-|---|---|---|
+|------|------|---------|
 | `operators` | `—` | `None` |
 | `alphas` | `—` | `None` |
 | `meta_alphas` | `—` | `None` |

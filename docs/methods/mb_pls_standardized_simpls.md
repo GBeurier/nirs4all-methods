@@ -11,13 +11,11 @@ MB-PLS with standardized SIMPLS
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
-| `preset` | `—` | `'none'` | current public binding signature |
-| `n_blocks` | `int` | `3` | registry benchmark cell value |
-| `standardized` | `bool` | `True` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `scale_y` | `bool` | `false` | Divide each centred response by its calibration sample standard deviation (denominator n-1, one for a constant response) before the fit, and give coefficients and predictions in the original units. It changes only fits with several responses. |
+| `preset` | `enum` | `"none"` | mbanalysis_2_1_1 uses NIPALS deflation. multiblock_0_8_10 centers and scales each query batch using its own sample statistics. Values are `none`, `multiblock_0_8_10`, `mbanalysis_2_1_1`. |
 
 ### Presets
 
@@ -79,22 +77,75 @@ Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four 
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`MBPLSStandardizedSIMPLS(*, n_components=2, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4255).
 
 ```python
 from n4m.roles import MBPLSStandardizedSIMPLS
+
+model = MBPLSStandardizedSIMPLS()
+model.fit(X_train, y_train, blocks=blocks)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2, scale_y = False, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4255)).
+Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1267).
 
 ```r
 library(n4m)
-result <- n4m_mb_pls_standardized_simpls()
+spec <- n4m_mb_pls_standardized_simpls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, blocks = block_sizes)
+predictions <- predict(fit, X_new)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/mb_pls_standardized_simpls.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.mb_pls_standardized_simpls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('block_sizes', block_sizes));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
+
+**JavaScript / WASM (source-verified):** [`MBPLSStandardizedSIMPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4618).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.MBPLSStandardizedSIMPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train, { blocks });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.mb_pls_standardized_simpls";
+let inputs = FitInputs::new(x).y(y).blocks(&block_sizes);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

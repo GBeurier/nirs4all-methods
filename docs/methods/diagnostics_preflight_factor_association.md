@@ -6,23 +6,70 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_factor_association`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L449). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.preflight import factor_association`
+**Python (source-verified):** [`PreflightFactorAssociation(*, categorical=False, n_permutations=0, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3088).
 
-**Signature:** [`factor_association(target: ArrayLike, groups: ArrayLike, *, categorical: bool = False, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L373)
+```python
+from n4m.roles import PreflightFactorAssociation
 
-**R (source-verified):** [`preflight_factor_association(codes, targets, categorical = FALSE, permutations = 0L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
+result = PreflightFactorAssociation().run(X, y, labels=labels)
+```
 
-**MATLAB / Octave (source-verified):** [`preflight_factor_association(codes, targets, categorical, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_factor_association.m).
+Use one sample per row. Put the corresponding measured responses in y. Assign an integer label to each row.
+
+**R (source-verified):** [`n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1051).
+
+```r
+library(n4m)
+spec <- n4m_preflight_factor_association()
+result <- n4m_run(spec, X, y = y, labels = labels)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('labels', labels);
+result = n4m.procedure('diagnostics.preflight_factor_association', X, struct(), [], y, aux);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`PreflightFactorAssociation.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3312).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PreflightFactorAssociation().run(X, y, { labels });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y. Assign an integer label to each row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.preflight_factor_association";
+let inputs = FitInputs::new(x).y(y).labels(&labels);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let effect = result.scalar("effect")?;
+let p_value = result.scalar("p_value")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use one integer label per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `target` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `categorical` | `bool` | `False` |
-| `permutations` | `int` | `0` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `categorical` | `bool` | `false` | Use the contingency table statistic for categorical targets. |
+| `n_permutations` | `int` | `0` | Number of target permutations for the randomization test. Minimum `0`. |
+| `seed` | `int` | `0` | Seed for the target permutation sequence. Minimum `0`. |
 
 ## Explanations
 

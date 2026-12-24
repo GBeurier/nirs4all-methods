@@ -6,48 +6,77 @@ _Group_: **Splitters** · _C ABI_: `n4m_model_selection_kennard_stone_*`
 
 Kennard-Stone train/test split.
 
-<details>
-<summary>Full binding docstring</summary>
-
-```text
-Kennard-Stone train/test split.
-
-Picks the most diverse samples for the training set, in descending order
-of pairwise Euclidean distance.
-```
-</details>
-
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `test_size` | `float` | `0.25` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `test_size` | `double` (optional) | `0.25` | Fraction of observations assigned to the test set when the training count is unspecified. Minimum `0.0`. Maximum `1.0`. |
+| `n_train` | `int` (optional) | `0` | Explicit number of calibration rows. Supply this or an explicit test fraction. The default test fraction is 0.25. Minimum `0`. |
+| `metric` | `enum` | `"euclidean"` | Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity. Values are `euclidean`, `manhattan`, `cosine`. |
+| `pca_components` | `int` | `0` | Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_model_selection_kennard_stone_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L77) · [`n4m_model_selection_kennard_stone_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L79) · [`n4m_model_selection_kennard_stone_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L80). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8805).
 
 ```python
-from n4m.model_selection.splitters import KennardStone
+from n4m.roles import KennardStone
+
+folds = list(KennardStone().split(X))
 ```
 
-Source signature: [`KennardStone(test_size: float = 0.25)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L84).
+Use one sample per row.
 
-**R (source-verified):** [`kennard_stone_split(X, test_size = 0.25, zero_based = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
+**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2083).
 
 ```r
 library(n4m)
-result <- kennard_stone_split(X)
+spec <- n4m_kennard_stone(test_size = 0.25)
+folds <- n4m_split(spec, X)
 ```
 
-**MATLAB / Octave (source-verified):** [`kennard_stone_split(X, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/kennard_stone_split.m).
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.kennard_stone_split(X);
+addpath('bindings/matlab');
+params = struct('test_size', 0.25);
+result = n4m.procedure('splitters.kennard_stone', X, params);
+folds = result.folds;  % Add 1 to train and test indices before indexing X.
 ```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9575).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const folds = new n4m.KennardStone().split(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "splitters.kennard_stone";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let folds = result.folds()?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

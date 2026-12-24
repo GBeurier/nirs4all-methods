@@ -11,13 +11,14 @@ Missing-aware NIPALS PLS (§13)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `tol` | `double` | `1e-26` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
-| `max_iter` | `int` | `10000` | Maximum iterations for iterative solvers. |
-| `on_exhaustion` | `enum` | `error` | Choices: error, keep_last |
-| `missing_response` | `enum` | `drop_rows` | Choices: drop_rows, observed_entries |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `tol` | `double` | `1e-26` | Must be strictly positive. Stop when both squared changes in the normalized X and Y directions fall below it. Minimum `0.0`. |
+| `max_iter` | `int` | `10000` | Per-component sweep budget. Minimum `1`. |
+| `on_exhaustion` | `enum` | `"error"` | Use error to fail on exhaustion, or keep_last to retain the last iterate after max_iter sweeps. Values are `error`, `keep_last`. |
+| `missing_response` | `enum` | `"drop_rows"` | Use drop_rows for complete response rows or observed_entries for cellwise response updates. Values are `drop_rows`, `observed_entries`. |
+| `preset` | `enum` | `"none"` | mixomics keeps the last iterate with tolerance 1e-6 and a budget of 101 sweeps. Values are `none`, `mixomics`. |
 
 ### Presets
 
@@ -81,9 +82,75 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L376). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`missing_aware_nipals(formula, data, ncomp = 2L, na.action = stats::na.pass)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**Python (source-verified):** [`MissingAwareNIPALS(*, n_components=2, tol=1e-26, max_iter=10000, on_exhaustion='error', missing_response='drop_rows', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5190).
 
-**MATLAB / Octave (source-verified):** [`missing_aware_nipals(X, Y, n_components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/missing_aware_nipals.m).
+```python
+from n4m.roles import MissingAwareNIPALS
+
+model = MissingAwareNIPALS()
+model.fit(X_train, y_train)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1435).
+
+```r
+library(n4m)
+spec <- n4m_missing_aware_nipals()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.specialized.missing_aware_nipals');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`MissingAwareNIPALS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5653).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.MissingAwareNIPALS();
+let predictions;
+try {
+  model.fit(X_train, y_train);
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.specialized.missing_aware_nipals";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

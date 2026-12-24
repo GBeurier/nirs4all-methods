@@ -6,19 +6,69 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.finite_col
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import FiniteColumnQuantiles`
+**Python (source-verified):** [`FiniteColumnQuantiles(*, probabilities=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9026).
 
-**Signature:** [`FiniteColumnQuantiles(*, probabilities = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9026)
+```python
+from n4m.roles import FiniteColumnQuantiles
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_finite_column_quantiles.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2125)
+result = FiniteColumnQuantiles(probabilities=[0.25, 0.5, 0.75]).run(X)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_finite_column_quantiles.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row.
+
+**R (source-verified):** [`n4m_finite_column_quantiles(probabilities = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2125).
+
+```r
+library(n4m)
+spec <- n4m_finite_column_quantiles(probabilities = c(0.5))
+result <- n4m_run(spec, X)
+```
+
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+params = struct('probabilities', [0.5]);
+result = n4m.procedure('utilities.finite_column_quantiles', X, params);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`FiniteColumnQuantiles.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9794).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.FiniteColumnQuantiles({ probabilities: [0.25, 0.5, 0.75] }).run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, Params, run_procedure};
+
+let ctx = Context::new()?;
+let id = "utilities.finite_column_quantiles";
+let inputs = FitInputs::new(x);
+let mut params = Params::new(&ctx, id)?;
+params.set_double_array("probabilities", &[0.25, 0.5, 0.75])?;
+let result = run_procedure(&ctx, id, Some(&params), &inputs)?;
+let quantiles = result.double_matrix("quantiles")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `probabilities` | `—` | `None` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `probabilities` | `double_array` (required) | `—` | Quantile probabilities requested independently for each wavelength. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
 

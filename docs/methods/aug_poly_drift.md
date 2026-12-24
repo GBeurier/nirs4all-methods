@@ -8,29 +8,72 @@ Add random polynomial baseline drift.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `degree` | `int` | `2` |
-| `coeff_min` | `—` | `None` |
-| `coeff_max` | `—` | `None` |
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `coeff_min` | `double_array` | `[-0.01, -0.01, -0.01]` | Lower coefficient bound for each term in ascending power order. |
+| `coeff_max` | `double_array` | `[0.01, 0.01, 0.01]` | Upper coefficient bound for each term in ascending power order. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_poly_drift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L31) · [`n4m_augmentation_poly_drift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L25) · [`n4m_augmentation_poly_drift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`PolyDrift(*, coeff_min=(-0.01, -0.01, -0.01), coeff_max=(0.01, 0.01, 0.01), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1400).
 
 ```python
-from n4m.augmentation.drift import PolynomialBaselineDrift
+from n4m.roles import PolyDrift
+
+X_aug = PolyDrift().augment(X_train)
 ```
 
-Source signature: [`PolynomialBaselineDrift(degree: int = 2, coeff_min = None, coeff_max = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L445).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_poly_drift.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L709)
+**R (source-verified):** [`n4m_poly_drift(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L709).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_poly_drift.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_poly_drift()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.drift.poly_drift', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`PolyDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1392).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.PolyDrift().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.drift.poly_drift";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 
@@ -40,7 +83,7 @@ No canonical publication specifies these random coefficient ranges. The method i
 
 ### Mathematical principle
 
-Channels are mapped to $t_j\in[-1,1]$. For every order $k=0,\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between `coeff_min[k]` and `coeff_max[k]`, and $X'_{ij}=X_{ij}+\sum_{k=0}^{d}c_{ik}t_j^k$. `degree` sets curvature order; the coefficient arrays must contain `degree + 1` bounds.
+Channels are mapped to $t_j\in[-1,1]$. For every order $k=0,\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between `coeff_min[k]` and `coeff_max[k]`, and $X'_{ij}=X_{ij}+\sum_{k=0}^{d}c_{ik}t_j^k$. The two arrays have the same length $d+1$, which sets the degree $d$.
 
 ### Appropriate uses
 

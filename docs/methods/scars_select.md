@@ -9,17 +9,17 @@ SCARS stability + CARS
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_folds` | `int` | `5` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `n_loops` | `int` | `50` | current public binding signature |
-| `n_monte_carlo` | `int` | `100` | current public binding signature |
-| `sample_ratio` | `float` | `0.7` | current public binding signature |
-| `lv_rule` | `str` | `'one_sd'` | current public binding signature |
-| `cv_order` | `str` | `'sorted'` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
+| `pretreatment` | `enum` | `"center"` | Use raw, centred or autoscaled calibration intensities as available for the selector. Values are `center`, `autoscaling`. |
+| `n_loops` | `int` | `50` | Number of outer rounds of competitive variable reduction. Minimum `2`. |
+| `n_monte_carlo` | `int` | `100` | Number of resampled fits estimating coefficient variation in an outer round. Minimum `2`. |
+| `sample_ratio` | `double` | `0.7` | Fraction of the calibration set used in each coefficient resample. Minimum `0.0`. Maximum `1.0`. |
+| `lv_rule` | `enum` | `"one_sd"` | Criterion used to choose the number of latent variables from the cross-validation trace. Values are `one_sd`, `minimum`. |
+| `cv_order` | `enum` | `"sorted"` | Ordering of calibration observations before assigning cross-validation segments. Values are `sorted`, `random`, `original`. |
+| `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 ## Explanations
 
@@ -52,27 +52,76 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 
 **C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L700). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SCARS(*, n_components=2, n_folds=5, pretreatment='center', n_loops=50, n_monte_carlo=100, sample_ratio=0.7, lv_rule='one_sd', cv_order='sorted', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8159).
 
 ```python
-from n4m.feature_selection.wrapper import SCARS
+from n4m.roles import SCARS
+
+model = SCARS()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `SCARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_loops: int = 50, n_monte_carlo: int = 100, sample_ratio: float = 0.7, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L317)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1987).
 
 ```r
 library(n4m)
-result <- scars_select(X, Y)
+spec <- n4m_scars()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`scars_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/scars_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.scars_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.scars');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`SCARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8872).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SCARS();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.scars";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

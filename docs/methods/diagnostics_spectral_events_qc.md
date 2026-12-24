@@ -6,30 +6,75 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import SpectralEventsQc`
+**Python (source-verified):** [`SpectralEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, clip_lower=None, clip_upper=None, clip_tolerance=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3226).
 
-**Signature:** [`SpectralEventsQc(*, valid_mask = (), axis_basis = 'index', axis_values = (), outlier_threshold = 8, clip_lower = None, clip_upper = None, clip_tolerance = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3226)
+```python
+from n4m.roles import SpectralEventsQc
 
-**R (source-verified):** [`n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+result = SpectralEventsQc().run(X)
+```
+
+Use one sample per row.
+
+**R (source-verified):** [`n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1093).
 
 ```r
 library(n4m)
-result <- n4m_spectral_events_qc()
+spec <- n4m_spectral_events_qc()
+result <- n4m_run(spec, X)
 ```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_spectral_events_qc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one row per sample and one column per feature.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.spectral_events_qc', X);
+```
+
+Use one row per sample and one column per feature.
+
+**JavaScript / WASM (source-verified):** [`SpectralEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3497).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.SpectralEventsQc().run(X);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.spectral_events_qc";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let global_spike_count = result.scalar("global_spike_count")?;
+let global_jump_count = result.scalar("global_jump_count")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `valid_mask` | `—` | `()` |
-| `axis_basis` | `—` | `'index'` |
-| `axis_values` | `—` | `()` |
-| `outlier_threshold` | `—` | `8` |
-| `clip_lower` | `—` | `None` |
-| `clip_upper` | `—` | `None` |
-| `clip_tolerance` | `—` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `valid_mask` | `int_array` | `[]` | Eligibility mask marking values that contribute to spectral statistics. Minimum `0`. Maximum `1`. |
+| `axis_basis` | `enum` | `"index"` | Use channel index or physical wavelength spacing in the event statistics. Values are `index`, `physical`. |
+| `axis_values` | `double_array` | `[]` | Physical channel positions used with the wavelength-based derivative convention. |
+| `outlier_threshold` | `double` | `8.0` | Robust standardized deviation required to report a local spectral event. Minimum `0`. |
+| `clip_lower` | `double` (optional) | `NaN` | Lower detector clipping level used to count affected channels. |
+| `clip_upper` | `double` (optional) | `NaN` | Upper detector clipping level used to count affected channels. |
+| `clip_tolerance` | `double` | `0.0` | Intensity difference within which a channel counts as reaching a declared clipping level. Minimum `0`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

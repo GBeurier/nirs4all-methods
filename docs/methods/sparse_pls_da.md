@@ -11,12 +11,12 @@ Sparse PLS-DA (§7)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `sparsity_lambda` | `float` | `0.05` | registry benchmark cell value |
-| `n_classes` | `int` | `3` | registry benchmark cell value |
-| `classifier` | `str` | `lda` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `sparsity_lambda` | `double` | `0.05` | Fraction of the maximum absolute current direction used for relative thresholding. Minimum `0.0`. |
+| `select` | `enum` | `"simpls"` | Choose predictor deflation (simpls) or response deflation (pls2). Values are `simpls`, `pls2`. |
+| `classifier` | `enum` | `"lda"` | Fit LDA on the sparse PLS scores (`lda`, the default, as in R `spls::splsda`) or take the largest fitted class indicator (`indicator`). Values are `indicator`, `lda`. |
 
 ## Explanations
 
@@ -72,9 +72,75 @@ Selected-variable support and held-out class labels, including prediction after 
 
 **C ABI (ABI 2):** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L22). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`SparsePLSDA(*, n_components=2, sparsity_lambda=0.05, select='simpls', classifier='lda')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5058).
 
-**MATLAB / Octave (source-verified):** [`sparse_pls_da(X, y_labels, n_components, sparsity_lambda)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/sparse_pls_da.m).
+```python
+from n4m.roles import SparsePLSDA
+
+model = SparsePLSDA()
+model.fit(X_train, class_ids)
+classes = model.predict(X_new)
+```
+
+Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "lda")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1405).
+
+```r
+library(n4m)
+spec <- n4m_sparse_pls_da()
+fit <- n4m_estimator_fit(spec, X_train, y = labels)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.sparse.sparse_pls_da');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('labels', labels));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`SparsePLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5483).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SparsePLSDA();
+let classes;
+try {
+  model.fit(X_train, class_ids);
+  classes = model.predictLabels(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.sparse.sparse_pls_da";
+let inputs = FitInputs::new(x).labels(&labels);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predicted_labels = model.predict_labels(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

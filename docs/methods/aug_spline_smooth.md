@@ -8,26 +8,79 @@ Spline smoothing augmenter.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `rng` | `Optional[PCG64]` | `None` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `seed` | `int` (optional) | `0` | Retained for interface compatibility. The fit is deterministic and does not use the seed. Minimum `0`. |
+| `preset` | `enum` | `"none"` | The scipy_1_18_1 preset retries the knot search with the full workspace. Values are `none`, `scipy_1_18_1`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `scipy_1_18_1` | SciPy 1.18.1 UnivariateSpline restarts with a fresh workspace when the initial knot budget fills | `knot_workspace=full_search` | — |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_augmentation_spline_smoothing_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L17) · [`n4m_augmentation_spline_smoothing_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L14) · [`n4m_augmentation_spline_smoothing_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SplineSmoothing(*, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2415).
 
 ```python
-from n4m.augmentation.splines import SplineSmoothingAugmenter
+from n4m.roles import SplineSmoothing
+
+X_aug = SplineSmoothing().augment(X_train)
 ```
 
-Source signature: [`SplineSmoothingAugmenter(rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1091).
+Use one sample per row.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_smooth.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L889)
+**R (source-verified):** [`n4m_spline_smoothing(seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L889).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_smooth.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_spline_smoothing()
+augmented <- n4m_augment(spec, X_train)
+```
+
+Use training spectra only.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('augmentation.splines.spline_smoothing', X_train);
+```
+
+Use training spectra only.
+
+**JavaScript / WASM (source-verified):** [`SplineSmoothing.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2524).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const X_aug = new n4m.SplineSmoothing().augment(X_train);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "augmentation.splines.spline_smoothing";
+let inputs = FitInputs::new(x);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let augmented = result.double_matrix("X")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ## Explanations
 

@@ -6,23 +6,71 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 **C ABI (ABI 2):** [`n4m_stats_pca_monitor`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L750). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import pca_monitor`
+**Python (source-verified):** [`PCAMonitor(*, max_components=5, n_folds=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2890).
 
-**Signature:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L594)
+```python
+from n4m.roles import PCAMonitor
 
-**R (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = PCAMonitor().run(X, X_target=X_target)
+```
 
-**MATLAB / Octave (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pca_monitor.m).
+Use one sample per row. Use calibration spectra in X and new spectra in X_target.
+
+**R (source-verified):** [`n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1015).
+
+```r
+library(n4m)
+spec <- n4m_pca_monitor()
+result <- n4m_run(spec, X, X_target = X_target)
+```
+
+Use one row per sample and one column per feature. Put reference spectra in X and new spectra in X_target.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('diagnostics.pca_monitor', X, struct(), X_target);
+```
+
+Use one row per sample and one column per feature. Put reference spectra in X and new spectra in X_target.
+
+**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3111).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.PCAMonitor().run(X, undefined, { XTarget: X_target });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use calibration spectra in X and new spectra in X_target.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.pca_monitor";
+let inputs = FitInputs::new(x).x_target(x_target);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let monitored_t2 = result.double_matrix("monitored_t2")?;
+let monitored_q = result.double_matrix("monitored_q")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use reference samples in x and samples to monitor in x_target.
+
+**Python function:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L594). Import it with `from n4m.metrics.diagnostics import pca_monitor`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `reference` | `ArrayLike` | `required` |
-| `monitored` | `ArrayLike` | `required` |
-| `max_components` | `int` | `required` |
-| `n_folds` | `int` | `required` |
-| `alpha` | `float` | `0.05` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `max_components` | `int` | `5` | Highest component count considered in the diagnostic fit. Minimum `1`. |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
+| `alpha` | `double` | `0.05` | Upper-tail probability for each fitted monitoring limit. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
 

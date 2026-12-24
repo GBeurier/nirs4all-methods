@@ -11,11 +11,12 @@ DS — Direct Standardization (§13)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `fit_intercept` | `bool` | `False` |  |
-| `n_components` | `int` | `0` | Number of latent components extracted (k). |
-| `tol` | `double` | `0.0` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `fit_intercept` | `bool` | `false` | Center both blocks and restore the target mean after mapping. |
+| `n_components` | `int` | `0` | Cap retained singular directions. Zero retains all resolved directions. Minimum `0`. |
+| `tol` | `double` | `0.0` | Relative cutoff. Zero uses machine epsilon times the larger source dimension. Minimum `0.0`. |
+| `preset` | `enum` | `"none"` | specproc centers both blocks and truncates singular values at a relative tolerance of 1e-8. Values are `none`, `specproc`. |
 
 ### Presets
 
@@ -78,19 +79,75 @@ Full held-out spectra transferred to the primary instrument.
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L220). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`ds_fit(X_source, X_target)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5313).
+
+```python
+from n4m.roles import DS
+
+model = DS()
+model.fit(X_train, X_target=X_target)
+transformed = model.transform(X_new)
+```
+
+Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1459).
 
 ```r
 library(n4m)
-result <- ds_fit(X_source, X_target)
+spec <- n4m_ds()
+fit <- n4m_estimator_fit(spec, X_train, X_target = X_target)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`ds(X_source, X_target)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ds.m).
+Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.ds(X_source, X_target);
+addpath('bindings/matlab');
+step = struct('method_id', 'models.transfer.ds');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('X_target', X_target));
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
+
+**JavaScript / WASM (source-verified):** [`DS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5785).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.DS();
+let transformed;
+try {
+  model.fit(X_train, undefined, { XTarget: X_target });
+  transformed = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.transfer.ds";
+let inputs = FitInputs::new(x).x_target(x_target);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each row of x_target with the same sample in x. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

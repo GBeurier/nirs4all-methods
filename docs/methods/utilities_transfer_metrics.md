@@ -6,24 +6,73 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L85) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.domain_adaptation.metrics import transfer_metrics`
+**Python (source-verified):** [`TransferMetrics(*, n_components=10, k_neighbors=10, seed=None, paired=False, compute_trust=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9224).
 
-**Signature:** [`transfer_metrics(X_source, X_target, n_components: int = 10, k_neighbors: int = 10, seed: int = 0, *, paired: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/metrics.py#L111)
+```python
+from n4m.roles import TransferMetrics
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_transfer_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2167)
+result = TransferMetrics().run(X, X_target=X_target)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_transfer_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row. The default ten neighbours need more than 20 spectra in X and in X_target. Use X and X_target for the two populations with the same columns.
+
+**R (source-verified):** [`n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2167).
+
+```r
+library(n4m)
+spec <- n4m_transfer_metrics()
+result <- n4m_run(spec, X, X_target = X_target)
+```
+
+Use one row per sample and one column per feature. Supply target spectra on the same grid. The default ten neighbours need more than 20 spectra in X and in X_target.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+result = n4m.procedure('utilities.transfer_metrics', X, struct(), X_target);
+```
+
+Use one row per sample and one column per feature. Supply target spectra on the same grid. The default ten neighbours need more than 20 spectra in X and in X_target.
+
+**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10033).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.TransferMetrics().run(X, undefined, { XTarget: X_target });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The default ten neighbours need more than 20 spectra in X and in X_target. Use X and X_target for the two populations with the same columns.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "utilities.transfer_metrics";
+let inputs = FitInputs::new(x).x_target(x_target);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let cka_similarity = result.scalar("cka_similarity")?;
+let centroid_distance = result.scalar("centroid_distance")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each row of x_target with the same sample in x.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `X_source` | `—` | `required` |
-| `X_target` | `—` | `required` |
-| `n_components` | `int` | `10` |
-| `k_neighbors` | `int` | `10` |
-| `seed` | `int` | `0` |
-| `paired` | `bool` | `False` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `10` | Number of retained latent dimensions used for representation comparison. Minimum `1`. |
+| `k_neighbors` | `int` | `10` | Number of neighbours defining locality for neighbourhood preservation. Minimum `1`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `paired` | `bool` | `false` | Indicate whether the two representations share observations in corresponding row order. |
+| `compute_trust` | `bool` | `true` | Compute the neighbourhood rank statistic. False skips its neighbour bound and omits trustworthiness from the result. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## Explanations
 

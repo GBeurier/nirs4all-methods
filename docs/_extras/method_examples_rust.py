@@ -202,6 +202,7 @@ def _example(
         "inputs": inputs,
         "source": f"{_SRC}{module}.rs",
         "signature": f"n4m::{module}::{signature}",
+        "declaration": f"n4m::{module}::{signature}",
     }
 
 

@@ -9,21 +9,23 @@ UVE noise-thresholded selection
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `noise_features` | `int` | `0` | Number of artificial noise variables appended to X for the UVE threshold. |
-| `noise_scale` | `double` | `1e-10` |  |
-| `noise_seed` | `int` | `0` | Seed for the appended noise variables. |
-| `min_features` | `int` | `0` | Minimum retained count. Zero disables completion. Minus one requests `n_components`. |
-| `cv` | `int` | `0` |  |
-| `resampling` | `enum` | `plan` | Choices: plan, monte_carlo |
-| `n_runs` | `int` | `3` |  |
-| `ratio` | `double` | `0.75` |  |
-| `stability_threshold` | `double` | `-1.0` |  |
-| `small_support_fallback` | `bool` | `False` |  |
-| `threshold_percentile` | `double` | `-1.0` |  |
-| `n_folds` | `int` | `0` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). With `resampling=monte_carlo` it is the largest number tried by cross-validation. Minimum `1`. |
+| `noise_features` | `int` | `0` | Number of artificial predictors in `plan`. Zero uses one per wavelength, as `plsvarsel` always does. Minimum `0`. |
+| `noise_scale` | `double` | `1e-10` | Upper bound on uniform artificial variables. Use 1 for stock Monte Carlo replay. Minimum `0.0`. |
+| `noise_seed` | `int` (optional) | `0` | Seed for the appended noise variables. Minimum `0`. |
+| `min_features` | `int` | `0` | Minimum retained wavelength count. Minus one uses the requested component count. Zero disables completion and the `plsvarsel` replacement. Minimum `-1`. |
+| `cv` | `int` | `0` | Number of folds in `plan`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero. Minimum `0`. |
+| `resampling` | `enum` | `"plan"` | Use the supplied validation plan or sample calibration subsets with an inner leave-one-out component search. Values are `plan`, `monte_carlo`. |
+| `n_runs` | `int` | `3` | Number of calibration resamples in the Monte Carlo procedure. Minimum `2`. |
+| `ratio` | `double` | `0.75` | Fraction of rows drawn without replacement per plsVarSel replicate. Minimum `0.0`. Maximum `1.0`. |
+| `stability_threshold` | `double` | `-1.0` | In the Monte Carlo procedure, a nonnegative reliability cutoff or minus one for the maximum artificial stability. Minimum `-1.0`. |
+| `small_support_fallback` | `bool` | `false` | Replace at most A+1 raw picks by the top A stability scores when completion is enabled. |
+| `threshold_percentile` | `double` | `-1.0` | Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold. Minimum `-1`. Maximum `100`. |
+| `preset` | `enum` | `"none"` | plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled. Values are `none`, `plsvarsel`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ### Presets
 
@@ -78,27 +80,76 @@ Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_uve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L123) · [`n4m_feature_selection_uve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L712). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`UVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, min_features=0, cv=0, resampling='plan', n_runs=3, ratio=0.75, stability_threshold=-1, small_support_fallback=False, threshold_percentile=-1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8483).
 
 ```python
-from n4m.feature_selection.wrapper import UVE
+from n4m.roles import UVE
+
+model = UVE()
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
 ```
 
-Source signature: `UVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, min_features: int | None = None, n_folds: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L204)).
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
+**R (source-verified):** [`n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2035).
 
 ```r
 library(n4m)
-result <- uve_select(X, Y)
+spec <- n4m_uve()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
 ```
 
-**MATLAB / Octave (source-verified):** [`uve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/uve_select.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
 
 ```matlab
-addpath('bindings/matlab')
-result = n4m.uve_select(X, Y);
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.uve');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
 ```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`UVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9242).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.UVE();
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "selection.uve";
+let inputs = FitInputs::new(x).y(y);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

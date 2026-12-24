@@ -11,11 +11,11 @@ PLS-LDA — LDA on PLS scores
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `solver` | `enum` | `simpls` | Choices: simpls, pls2 |
-| `n_classes` | `int` | `3` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `solver` | `enum` | `"simpls"` | Fit SIMPLS scores or use SVD PLS2 with the rchemo preset. Values are `simpls`, `pls2`. |
+| `preset` | `enum` | `"none"` | rchemo uses SVD PLS2 scores before linear discriminant analysis. Values are `none`, `rchemo`. |
 
 ### Presets
 
@@ -75,9 +75,75 @@ Held-out class labels in the sorted label encoding.
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_lda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`pls_lda_fit(X, y_labels, n_components, n_classes = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`PLSLDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3879).
 
-**MATLAB / Octave (source-verified):** [`pls_lda(X, y_labels, n_components, n_classes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_lda.m).
+```python
+from n4m.roles import PLSLDA
+
+model = PLSLDA()
+model.fit(X_train, class_ids)
+classes = model.predict(X_new)
+```
+
+Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_pls_lda(n_components = 2L, solver = "simpls", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1195).
+
+```r
+library(n4m)
+spec <- n4m_pls_lda()
+fit <- n4m_estimator_fit(spec, X_train, y = labels)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.classification.pls_lda');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('labels', labels));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`PLSLDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4190).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.PLSLDA();
+let classes;
+try {
+  model.fit(X_train, class_ids);
+  classes = model.predictLabels(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.classification.pls_lda";
+let inputs = FitInputs::new(x).labels(&labels);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predicted_labels = model.predict_labels(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

@@ -6,9 +6,91 @@ _Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feat
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/selection_enpls_fs.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1921)
+**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7655).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/selection_enpls_fs.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
+```python
+from n4m.roles import EnplsFs
+
+model = EnplsFs(top_k=4)
+model.fit(X_train, y_train)
+selected = model.transform(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1921).
+
+```r
+library(n4m)
+spec <- n4m_enpls_fs(top_k = 5)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train)
+transformed <- n4m_estimator_transform(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'selection.enpls_fs');
+step.params = struct('top_k', 5);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train);
+transformed = model.transform(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
+
+**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8324).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.EnplsFs({ top_k: 4 });
+let selected;
+try {
+  model.fit(X_train, y_train);
+  selected = model.transform(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "selection.enpls_fs";
+let inputs = FitInputs::new(x).y(y);
+let mut params = Params::new(&ctx, id)?;
+params.set_int("top_k", 4)?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let selected = model.selected_indices()?;
+let transformed = model.transform(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
+
+### Parameters
+
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `top_k` | `int` (required) | `—` | Number of predictors retained in descending importance, with ties in input order. Minimum `1`. |
+| `max_components` | `int` | `0` | Maximum candidate rank. Zero uses the dimension and CV-fold limit. Minimum `0`. |
+| `cv_folds` | `int` | `5` | Number of randomly assigned cross-validation folds within each replicate. Minimum `2`. |
+| `n_runs` | `int` | `500` | Number of replicate coefficient vectors aggregated into the importance scores. Minimum `2`. |
+| `ratio` | `double` | `0.8` | Row fraction for Monte Carlo sampling. The row count rounds to even at exact ties. Minimum `0.0`. Maximum `1.0`. |
+| `resampling` | `enum` | `"mc"` | Monte Carlo samples distinct rows. Bootstrap draws the original row count with replacement. Values are `mc`, `boot`. |
+| `seed` | `int` | `0` | Seed for native row samples and CV segments. Minimum `0`. |
 
 ## Explanations
 

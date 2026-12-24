@@ -8,27 +8,75 @@ Group-aware SPXY k-fold splitter.
 
 ## Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `n_splits` | `int` | `5` |
-| `y_metric` | `str \| int` | `'mahalanobis'` |
-| `aggregation` | `str \| int` | `'mean'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_splits` | `int` | `5` | Number of validation folds to construct. Minimum `2`. |
+| `y_metric` | `enum` | `"euclidean"` | Determines whether response distances contribute to fold construction and how they are measured. Values are `x_only`, `euclidean`, `hamming`. |
+| `aggregation` | `enum` | `"mean"` | Coordinatewise mean or median for the group representatives used to compute distances. Values are `mean`, `median`. |
+| `metric` | `enum` | `"euclidean"` | Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity. Values are `euclidean`, `manhattan`, `cosine`. |
+| `pca_components` | `int` | `0` | Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns. Minimum `0`. |
+| `test_size` | `double` | `0.0` | A positive fraction requests one holdout of that fraction of groups rounded up. Zero generates all folds. Minimum `0`. |
 
 ## API and bindings
 
 **C ABI (ABI 2):** [`n4m_model_selection_spxy_g_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L109) · [`n4m_model_selection_spxy_g_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L113) · [`n4m_model_selection_spxy_g_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L114) · [`n4m_model_selection_spxy_g_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+**Python (source-verified):** [`SPXYGroupFold(*, n_splits=5, y_metric='euclidean', aggregation='mean', metric='euclidean', pca_components=0, test_size=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8957).
 
 ```python
-from n4m.model_selection.splitters import SPXYGroupFold
+from n4m.roles import SPXYGroupFold
+
+folds = list(SPXYGroupFold().split(X, y, groups=groups))
 ```
 
-Source signature: [`SPXYGroupFold(n_splits: int = 5, y_metric: str | int = 'mahalanobis', aggregation: str | int = 'mean')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L205).
+Use one sample per row. The default five folds need at least five groups. Put the corresponding measured responses in y. Give each row an integer group code.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2113)
+**R (source-verified):** [`n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2113).
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+```r
+library(n4m)
+spec <- n4m_spxy_g_fold()
+folds <- n4m_split(spec, X, y = y, groups = groups)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('splitters.spxy_g_fold', X, struct(), [], y, aux);
+folds = result.folds;  % Add 1 to train and test indices before indexing X.
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
+
+**JavaScript / WASM (source-verified):** [`SPXYGroupFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9738).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const folds = new n4m.SPXYGroupFold().split(X, y, groups);
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The default five folds need at least five groups. Put the corresponding measured responses in y. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "splitters.spxy_g_fold";
+let inputs = FitInputs::new(x).y(y).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let folds = result.folds()?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use one integer group code per row.
 
 ## Explanations
 

@@ -11,10 +11,10 @@ PLS-Logistic — Logistic regression on PLS scores
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `3` | registry benchmark cell value |
-| `n_classes` | `int` | `3` | registry benchmark cell value |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `max_iter` | `int` | `500` | Maximum iterations for iterative solvers. Minimum `1`. |
 
 ## Explanations
 
@@ -58,9 +58,75 @@ Compare to the stated analytic result within the tolerance asserted by the witne
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`pls_logistic_fit(X, y_labels, n_components, n_classes = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`PLSLogistic(*, n_components=2, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3914).
 
-**MATLAB / Octave (source-verified):** [`pls_logistic(X, y_labels, n_components, n_classes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_logistic.m).
+```python
+from n4m.roles import PLSLogistic
+
+model = PLSLogistic()
+model.fit(X_train, class_ids)
+classes = model.predict(X_new)
+```
+
+Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_pls_logistic(n_components = 2L, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1201).
+
+```r
+library(n4m)
+spec <- n4m_pls_logistic()
+fit <- n4m_estimator_fit(spec, X_train, y = labels)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.classification.pls_logistic');
+model = n4m.RolePipeline({step});
+model.fit(X_train, [], struct('labels', labels));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
+
+**JavaScript / WASM (source-verified):** [`PLSLogistic.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4227).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.PLSLogistic();
+let classes;
+try {
+  model.fit(X_train, class_ids);
+  classes = model.predictLabels(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.classification.pls_logistic";
+let inputs = FitInputs::new(x).labels(&labels);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predicted_labels = model.predict_labels(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

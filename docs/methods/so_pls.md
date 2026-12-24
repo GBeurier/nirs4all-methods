@@ -11,9 +11,10 @@ SO-PLS — Sequential & Orthogonalized multi-block PLS (§17)
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components_per_block` | `int_array` | `required` | Per-block latent-component budget (one int per block). |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components_per_block` | `int_array` (required) | `—` | Per-block latent-component budget (one int per block). Minimum `0`. |
+| `preset` | `enum` | `"none"` | The multiblock_0_8_10 preset projects the pooled active blocks during prediction. Values are `none`, `multiblock_0_8_10`. |
 
 ### Presets
 
@@ -56,9 +57,78 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_estimators_so_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`so_pls_fit(X, Y, block_sizes, n_components_per_block)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**Python (source-verified):** [`SOPLS(*, n_components_per_block=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4382).
 
-**MATLAB / Octave (source-verified):** [`so_pls(X, Y, n_components_per_block, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/so_pls.m).
+```python
+from n4m.roles import SOPLS
+
+model = SOPLS(n_components_per_block=[1] * len(blocks))
+model.fit(X_train, y_train, blocks=blocks)
+predictions = model.predict(X_new)
+```
+
+Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**R (source-verified):** [`n4m_so_pls(n_components_per_block = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1297).
+
+```r
+library(n4m)
+spec <- n4m_so_pls(n_components_per_block = n_components_per_block)
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, blocks = block_sizes)
+predictions <- predict(fit, X_new)
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block. Specify the number of components for each block.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.multiblock.so_pls');
+step.params = struct('n_components_per_block', n_components_per_block);
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('block_sizes', block_sizes));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block. Specify the number of components for each block.
+
+**JavaScript / WASM (source-verified):** [`SOPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4757).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.SOPLS({ n_components_per_block: blocks.map(() => 1) });
+let predictions;
+try {
+  model.fit(X_train, y_train, { blocks });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs, Params};
+
+let ctx = Context::new()?;
+let id = "models.multiblock.so_pls";
+let inputs = FitInputs::new(x).y(y).blocks(&block_sizes);
+let mut params = Params::new(&ctx, id)?;
+params.set_int_array("n_components_per_block", &vec![1; block_sizes.len()])?;
+let mut model = Estimator::new(&ctx, id, Some(&params))?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

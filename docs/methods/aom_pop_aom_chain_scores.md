@@ -6,32 +6,105 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (verified public re-export):** `from n4m.roles import AomChainScores`
+**Python (source-verified):** [`AomChainScores(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', pls_score_mode='cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L149).
 
-**Signature:** [`AomChainScores(*, chain_offsets = None, op_kinds = None, param_offsets = None, chain_params = (), cv = 5, ridge_lambdas = (0.01, 0.1, 1, 10), pls_components = (), heads = 'ridge', center_x = True, scale_x = True, center_y = True, scale_y = True, moment_policy = 'auto', pls_score_mode = 'cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L149)
+```python
+from n4m.roles import AomChainScores
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_aom_chain_scores.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L565)
+result = AomChainScores(
+    chain_offsets=[0, 1, 2],
+    op_kinds=[0, 7],
+    param_offsets=[0, 0, 1],
+    chain_params=[1.0],
+).run(X, y, fold_ids=fold_ids)
+```
 
-**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_aom_chain_scores.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+Use one sample per row. The two operators are identity and first-degree detrending. Put the corresponding measured responses in y. Assign calibration samples to folds using codes 0 to 4.
+
+**R (source-verified):** [`n4m_aom_chain_scores(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L565).
+
+```r
+library(n4m)
+spec <- n4m_aom_chain_scores(
+  chain_offsets = c(0, 1, 2),
+  op_kinds = c(0, 7),
+  param_offsets = c(0, 0, 1),
+  chain_params = c(1)
+)
+result <- n4m_run(spec, X, y = y, fold_ids = fold_ids)
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Assign each row to a fold from 0 to 4. This example compares unmodified spectra and linear detrending.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+params = struct( ...
+    'chain_offsets', [0 1 2], ...
+    'op_kinds', [0 7], ...
+    'param_offsets', [0 0 1], ...
+    'chain_params', [1]);
+aux = struct('fold_ids', fold_ids);
+result = n4m.procedure('aom_pop.aom_chain_scores', X, params, [], y, aux);
+```
+
+Use one row per sample and one column per feature. Match the response to the sample rows. Assign each row to a fold from 0 to 4. This example compares unmodified spectra and linear detrending.
+
+**JavaScript / WASM (source-verified):** [`AomChainScores.run(X, y, { foldIds: fold_ids })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L182).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.AomChainScores({
+  chain_offsets: [0, 1, 2],
+  op_kinds: [0, 7],
+  param_offsets: [0, 0, 1],
+  chain_params: [1.0],
+}).run(X, y, { foldIds: fold_ids });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The two operators are identity and first-degree detrending. Put the corresponding measured responses in y. Assign calibration samples to folds using codes 0 to 4.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, Params, run_procedure};
+
+let ctx = Context::new()?;
+let id = "aom_pop.aom_chain_scores";
+let inputs = FitInputs::new(x).y(y).fold_ids(&fold_ids);
+let mut params = Params::new(&ctx, id)?;
+params.set_int_array("chain_offsets", &[0, 1, 2])?;
+params.set_int_array("op_kinds", &[0, 7])?;
+params.set_int_array("param_offsets", &[0, 0, 1])?;
+params.set_double_array("chain_params", &[1.0])?;
+let result = run_procedure(&ctx, id, Some(&params), &inputs)?;
+let candidate_scores = result.double_matrix("candidate_scores")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Assign calibration rows to five folds using integers 0 to 4. The two operators are identity and first-degree detrending.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `chain_offsets` | `—` | `None` |
-| `op_kinds` | `—` | `None` |
-| `param_offsets` | `—` | `None` |
-| `chain_params` | `—` | `()` |
-| `cv` | `—` | `5` |
-| `ridge_lambdas` | `—` | `(0.01, 0.1, 1, 10)` |
-| `pls_components` | `—` | `()` |
-| `heads` | `—` | `'ridge'` |
-| `center_x` | `—` | `True` |
-| `scale_x` | `—` | `True` |
-| `center_y` | `—` | `True` |
-| `scale_y` | `—` | `True` |
-| `moment_policy` | `—` | `'auto'` |
-| `pls_score_mode` | `—` | `'cv'` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `chain_offsets` | `int_array` (required) | `—` | Boundaries separating complete preprocessing chains in the candidate bank. Minimum `0`. |
+| `op_kinds` | `int_array` (required) | `—` | Linear preprocessing operations available to the calibration search or applied by the selected chain. Minimum `0`. Maximum `18`. |
+| `param_offsets` | `int_array` (required) | `—` | Boundaries separating the controls for successive preprocessing operations. Minimum `0`. |
+| `chain_params` | `double_array` | `[]` | Ordered settings for the preprocessing operations in the chain or bank. |
+| `cv` | `int` | `5` | Does not change the result. The folds always come from the required `fold_ids` input. Minimum `2`. |
+| `ridge_lambdas` | `double_array` | `[0.01, 0.1, 1.0, 10.0]` | Candidate strengths of squared-coefficient shrinkage. Minimum `0.0`. |
+| `pls_components` | `int_array` | `[]` | Candidate numbers of PLS components to evaluate. Minimum `1`. |
+| `heads` | `enum` | `"ridge"` | Regression head or family of regression heads to evaluate. Values are `ridge`, `pls`, `ridge_pls`. |
+| `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
+| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
+| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
+| `pls_score_mode` | `enum` | `"cv"` | Select exact fold-wise cross-validation or approximate generalized cross-validation for screening. Values are `cv`, `gcv_proxy`. |
 
 ## Explanations
 

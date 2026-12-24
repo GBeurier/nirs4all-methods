@@ -11,13 +11,11 @@ Domain-invariant PLS
 
 ### Parameters
 
-| Name | Type | Default | Notes |
-|------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). |
-| `di_lambda` | `double` | `1.0` | Domain-invariance penalty weight balancing covariance alignment vs response fit. |
-| `X_source` | `—` | `required` | current public binding signature |
-| `y_source` | `—` | `required` | current public binding signature |
-| `X_target` | `—` | `required` | current public binding signature |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `di_lambda` | `double` | `1.0` | Domain-invariance penalty weight balancing covariance alignment vs response fit. Minimum `0.0`. |
+| `preset` | `enum` | `"none"` | The diplslib_2_5 preset selects the sum guard. Values are `none`, `diplslib_2_5`. |
 
 ### Presets
 
@@ -85,19 +83,77 @@ Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L188). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
+The scikit-learn-compatible `n4m.roles.DIPLS` estimator accepts `fit(X_source, y_source, X_target=X_target)` and predicts fresh spectra from native input-space coefficients. The unlabeled target cohort contributes to training and must be chosen within each validation fold; it is not stored in the fitted estimator. Cross-language retraining therefore still requires the original target cohort.
+
+**Python (source-verified):** [`DIPLS(*, n_components=2, di_lambda=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5282).
 
 ```python
-from n4m.domain_adaptation.invariant import di_pls
+from n4m.roles import DIPLS
+
+model = DIPLS()
+model.fit(X_train, y_train, X_target=X_target)
+predictions = model.predict(X_new)
 ```
 
-Source signature: `di_pls(X_source, y_source, *, X_target, n_components: int = 2, di_lambda: float = 1.0)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8679)).
+Use one sample per row. Put the corresponding measured responses in y_train. Use unlabelled target-domain calibration spectra in X_target. Keep the same columns for new samples in X_new.
 
-The scikit-learn-compatible `n4m.domain_adaptation.invariant.DIPLS` estimator accepts `fit(X_source, y_source, X_target=X_target)` and predicts fresh spectra from native input-space coefficients. The unlabeled target cohort contributes to training and must be chosen within each validation fold; it is not stored in the fitted estimator. Cross-language retraining therefore still requires the original target cohort.
+**R (source-verified):** [`n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1453).
 
-**R (source-verified):** [`di_pls(formula, data, ncomp = 2L, X_target, di_lambda = 1.0, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
+```r
+library(n4m)
+spec <- n4m_di_pls()
+fit <- n4m_estimator_fit(spec, X_train, y = y_train, X_target = X_target)
+predictions <- predict(fit, X_new)
+```
 
-**MATLAB / Octave (source-verified):** [`di_pls(X_source, Y_source, n_components, X_target, di_lambda)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/di_pls.m).
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Use unlabelled target-domain calibration spectra in X_target.
+
+**MATLAB / Octave (source-verified):** [`n4m.RolePipeline(steps, featureNames, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m).
+
+```matlab
+addpath('bindings/matlab');
+step = struct('method_id', 'models.transfer.di_pls');
+model = n4m.RolePipeline({step});
+model.fit(X_train, y_train, struct('X_target', X_target));
+predictions = model.predict(X_new);
+model.close();
+```
+
+Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Use unlabelled target-domain calibration spectra in X_target.
+
+**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5753).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const model = new n4m.DIPLS();
+let predictions;
+try {
+  model.fit(X_train, y_train, { XTarget: X_target });
+  predictions = model.predict(X_new);
+} finally {
+  model.dispose();
+}
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Use unlabelled target-domain calibration spectra in X_target. Keep the same columns for new samples in X_new.
+
+**Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{Estimator, FitInputs};
+
+let ctx = Context::new()?;
+let id = "models.transfer.di_pls";
+let inputs = FitInputs::new(x).y(y).x_target(x_target);
+let mut model = Estimator::new(&ctx, id, None)?;
+model.fit(&ctx, &inputs)?;
+let predictions = model.predict(&ctx, x_new)?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Supply the second matrix as x_target. Keep the same column order for new samples in x_new.
 
 **Registry parity references** 📐
 

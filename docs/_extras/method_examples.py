@@ -4,10 +4,6 @@ from __future__ import annotations
 
 from html import escape
 
-from pygments import highlight
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import get_lexer_by_name
-
 SOURCE = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
 ICONS = {
     "Python": ("python",),
@@ -42,7 +38,10 @@ def language_label(language: str) -> str:
 
 
 def article_examples(method: dict) -> list[dict[str, str]]:
-    """Collect calls for the public entry points available to this method."""
+    """Collect calls for the public entry points available to this method.
+
+    ``signature`` is the call shown, ``declaration`` the full source signature.
+    """
     from method_examples_python_js import examples as python_js
     from method_examples_r_matlab import examples as r_matlab
     from method_examples_rust import examples as rust
@@ -53,6 +52,10 @@ def article_examples(method: dict) -> list[dict[str, str]]:
 
 def example_frame(examples: list[dict[str, str]]) -> str:
     """Render readable panels even without JavaScript. The browser enhances them into tabs."""
+    from pygments import highlight
+    from pygments.formatters import HtmlFormatter
+    from pygments.lexers import get_lexer_by_name
+
     tabs, panels = [], []
     for example in examples:
         language = example["language"]

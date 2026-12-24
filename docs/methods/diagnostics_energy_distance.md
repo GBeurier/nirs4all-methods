@@ -6,23 +6,73 @@ _Namespace_: **`n4m.stats`** Â· _Fully-qualified_: `n4m.stats.energy_distance` Â
 
 **C ABI (ABI 2):** [`n4m_stats_energy_distance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L749). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):** `from n4m.metrics.diagnostics import energy_distance`
+**Python (source-verified):** [`EnergyDistance(*, n_permutations=999, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2702).
 
-**Signature:** [`energy_distance(x: ArrayLike, groups: ArrayLike, n_groups: int, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L442)
+```python
+from n4m.roles import EnergyDistance
 
-**R (source-verified):** [`energy_distance(x, groups, n_groups, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+result = EnergyDistance().run(X, groups=groups)
+```
 
-**MATLAB / Octave (source-verified):** [`energy_distance(x, groups, n_groups, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/energy_distance.m).
+Use one sample per row. Give each row an integer group code.
+
+**R (source-verified):** [`n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L967).
+
+```r
+library(n4m)
+spec <- n4m_energy_distance()
+result <- n4m_run(spec, X, groups = groups)
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
+
+```matlab
+addpath('bindings/matlab');
+aux = struct('groups', groups);
+result = n4m.procedure('diagnostics.energy_distance', X, struct(), [], [], aux);
+```
+
+Use one row per sample and one column per feature. Give a group ID for each row.
+
+**JavaScript / WASM (source-verified):** [`EnergyDistance.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2889).
+
+```javascript
+import * as n4m from "@nirs4all/methods";
+
+await n4m.loadModule();
+const result = new n4m.EnergyDistance().run(X, undefined, { groups });
+```
+
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give each row an integer group code.
+
+**Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
+
+```rust
+use n4m::Context;
+use n4m::roles::{FitInputs, run_procedure};
+
+let ctx = Context::new()?;
+let id = "diagnostics.energy_distance";
+let inputs = FitInputs::new(x).groups(&groups);
+let result = run_procedure(&ctx, id, None, &inputs)?;
+let energy = result.double_matrix("energy")?;
+```
+
+Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
+
+**Python function:** [`energy_distance(x: ArrayLike, groups: ArrayLike, n_groups: int, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L442). Import it with `from n4m.metrics.diagnostics import energy_distance`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
-| Name | Type | Default |
-|---|---|---|
-| `x` | `ArrayLike` | `required` |
-| `groups` | `ArrayLike` | `required` |
-| `n_groups` | `int` | `required` |
-| `permutations` | `int` | `0` |
-| `seed` | `int` | `0` |
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_permutations` | `int` | `999` | Number of random group membership permutations under the equal-distribution null. Minimum `0`. Maximum `1000000`. |
+| `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `preset` | `enum` | `"none"` | The energy preset counts only permutation statistics strictly above the observation. Values are `none`, `energy`. |
+
+A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ### Presets
 
