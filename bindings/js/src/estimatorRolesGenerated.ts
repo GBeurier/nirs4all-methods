@@ -4534,7 +4534,7 @@ export interface LWPLSParams {
     n_neighbors?: number;
     /** Default "weighted". */
     mode?: "weighted" | "knn";
-    /** Default 0. */
+    /** Default 1. */
     lambda_in_similarity?: number;
 }
 

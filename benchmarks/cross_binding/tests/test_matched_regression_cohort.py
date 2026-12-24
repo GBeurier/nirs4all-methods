@@ -82,7 +82,8 @@ def test_matched_recipes_share_structure_and_parameters(scenario, operator, refe
         assert binding["pipeline"][1]["params"]["alpha"] == 0.75
         assert independent["pipeline"][1]["params"] == {"alpha": 0.75, "solver": "svd"}
     if operator == "n4m.roles.LWPLS":
-        assert binding["pipeline"][1]["params"] == independent["pipeline"][1]["params"]
+        assert binding["pipeline"][1]["params"] == {
+            **independent["pipeline"][1]["params"], "lambda_in_similarity": 0.0}
 
 
 def test_direct_endpoint_is_limited_to_served_methods():

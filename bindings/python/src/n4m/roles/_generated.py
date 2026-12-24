@@ -4187,7 +4187,7 @@ class LWPLS(NativeRegressor):
         n_components=2,
         n_neighbors=None,
         mode="weighted",
-        lambda_in_similarity=0,
+        lambda_in_similarity=1,
     ) -> None:
         self.n_components = n_components
         self.n_neighbors = n_neighbors

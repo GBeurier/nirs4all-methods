@@ -1252,7 +1252,7 @@ n4m_local_ridge <- function(k = 50L, alpha = 1.0, local_weight_beta = 1.0) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_lw_pls <- function(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 0.0) {
+n4m_lw_pls <- function(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0) {
   .n4m_estimator("models.local.lw_pls", c("regressor"), list(n_components = n_components, n_neighbors = n_neighbors, mode = mode, lambda_in_similarity = lambda_in_similarity))
 }
 

@@ -1081,6 +1081,7 @@ n4m_status_t fit_so_pls(Context& ctx,
     // score_maps[b] (p_total × k_b): the scores of block b as a linear map of
     // the centered concatenated row, T_b = (x - x_mean) score_maps[b].
     std::vector<std::vector<double>> score_maps;
+    std::vector<double> block_errors;  // Rounding error of the scores of each block.
     block_scores.reserve(X_blocks.size());
     score_maps.reserve(X_blocks.size());
     std::vector<double> active_x, response_scores, loadings, scores;
@@ -1104,11 +1105,9 @@ n4m_status_t fit_so_pls(Context& ctx,
         }
         const std::size_t k_b =
             static_cast<std::size_t>(n_components_per_block[block]);
-        // Rounding error of X'Y, before the earlier blocks are taken out of X.
         const std::size_t steps = n + std::min(k_b, n);
-        const double floor =
-            rounding_error(X_buf, x_mean, {}, steps) * std::sqrt(squared_norm(Y_buf)) +
-            rounding_error(Y_buf, out.y_mean, {}, steps) * std::sqrt(squared_norm(X_buf));
+        const double x_norm = std::sqrt(squared_norm(X_buf));
+        double x_error = rounding_error(X_buf, x_mean, {}, steps);
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
@@ -1122,12 +1121,14 @@ n4m_status_t fit_so_pls(Context& ctx,
                     t_prev[i] = prev_scores[i * k_prev + kp];
                 const double tt = squared_norm(t_prev);
                 if (!(tt > 0.0)) continue;
+                double removed = 0.0;
                 for (std::size_t f = 0; f < p; ++f) {
                     double dot_val = 0.0;
                     for (std::size_t i = 0; i < n; ++i) {
                         dot_val += t_prev[i] * X_buf[i * p + f];
                     }
                     dot_val /= tt;
+                    removed += dot_val * dot_val;
                     for (std::size_t i = 0; i < n; ++i) {
                         X_buf[i * p + f] -= dot_val * t_prev[i];
                     }
@@ -1135,9 +1136,16 @@ n4m_status_t fit_so_pls(Context& ctx,
                         M[r * p + f] -= dot_val * score_maps[prev][r * k_prev + kp];
                     }
                 }
+                // A weak score of an earlier block leaves its own error in X.
+                x_error += block_errors[prev] * std::sqrt(removed);
             }
         }
         offset += p;
+        block_errors.push_back(x_error);
+        // Rounding error of X'Y.
+        const double floor =
+            x_error * std::sqrt(squared_norm(Y_buf)) +
+            rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm;
 
         if (k_b == 0) {
             block_scores.emplace_back();

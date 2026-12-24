@@ -112,6 +112,12 @@ value keeps its results, and saved models keep their predictions.
   wavelengths, as in Ho (1998). It was 10 for every number of wavelengths. On simulated
   spectra of 200 wavelengths the median error on new rows is 0.14 in place of 0.27 of the
   standard deviation of the target. For the old results, set `features_per_subspace=10`.
+- `models.local.lw_pls` (role `LWPLS`, `mode="weighted"`): `lambda_in_similarity` is 1, as
+  `localization` in R `lwpls`. It was 0, which means `n_neighbors / 2` and gives almost an
+  ordinary PLS. On simulated spectra with a curved response the median error on new rows is
+  0.32 in place of 0.38 of the standard deviation of the target; with a linear response it
+  is the same (0.15). For the old results, set `lambda_in_similarity=0`. A model saved by
+  1.10 keeps its value. `n_neighbors` now acts only with 0 or with `mode="knn"`.
 - `selection.rep`: `vip_threshold` is 0.5, as in R `plsVarSel::rep_pls`. It was 1. On
   simulated spectra the median error of a PLS on the selected wavelengths is 0.18 in
   place of 0.40 of the standard deviation of the target. For the old results, set

@@ -80,7 +80,7 @@ def test_rosa_keeps_component_count_unequal_blocks_and_single_response():
 def test_lwpls_uses_the_archived_bandwidth_without_limiting_calibration_rows():
     params = {"n_components": 2, "n_neighbors": 13}
     oracle = reference("sklearn_reference.WeightedLocalPLS", params)
-    native = reference("n4m.roles.LWPLS", params)
+    native = reference("n4m.roles.LWPLS", {**params, "lambda_in_similarity": 0.0})
     assert r_learner(LWPLS_METHOD, oracle, 1, LWPLS, native) == (
         "lwpls::lwpls_fit", {"num_comp": 2, "localization": 6.5, "neighbors": None,
                             "similarity": "euclidean", "sparsity": 0.0, "scale": False, "robust": False})

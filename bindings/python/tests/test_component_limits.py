@@ -85,6 +85,18 @@ def test_multiblock_pls_keeps_a_small_true_component(name):
     np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
 
 
+def test_so_pls_adds_no_component_of_rounding_errors():
+    # The last score of the first block is weak: its error must not become a component of
+    # the next blocks.
+    rng = np.random.default_rng(0)
+    u = rng.normal(size=(80, 6)) * 10.0 ** -np.arange(6)
+    x = u @ np.cumsum(rng.normal(size=(6, 90)), axis=1) + 1.0
+    y = u @ [1.0, 5.0, 20.0, 1e2, 1e3, 1e4]
+    model = roles.SOPLS(n_components_per_block=[6, 6, 6])
+    model.fit(x[:60], y[:60], blocks=np.array([30, 30, 30]))
+    np.testing.assert_allclose(np.ravel(model.predict(x[60:])), y[60:], atol=1e-3)
+
+
 @pytest.mark.parametrize("unit", [1e-6, 1e-3, 1e3])
 def test_on_pls_does_not_depend_on_the_unit(unit):
     rng = np.random.default_rng(3)

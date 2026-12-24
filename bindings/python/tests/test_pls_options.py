@@ -89,18 +89,20 @@ def test_residual_reweighting(weighting, constant):
         )
 
 
-def test_local_decay():
+@pytest.mark.parametrize("given, decay", [({"lambda_in_similarity": 0.4}, 0.4), ({}, 1.0),
+                                          ({"lambda_in_similarity": 0.0}, 2.0)])
+def test_local_decay(given, decay):
     x = np.arange(12.0)
     y = np.sin(x)
     z = np.array([3.2, 9.5])
-    model = roles.LWPLS(n_components=1, n_neighbors=4, lambda_in_similarity=0.4).fit(
+    model = roles.LWPLS(n_components=1, n_neighbors=4, **given).fit(
         x[:, None], y
     )
     expected = []
     for query in z:
         d = np.abs(query - x)
         expected.append(
-            weighted_line(x, y, np.exp(-d / np.std(d, ddof=1) / 0.4), query)
+            weighted_line(x, y, np.exp(-d / np.std(d, ddof=1) / decay), query)
         )
     np.testing.assert_allclose(
         predict_restored(model, z[:, None]).ravel(), expected, atol=1e-12

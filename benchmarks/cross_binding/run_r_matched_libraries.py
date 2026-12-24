@@ -176,7 +176,8 @@ def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
     if method == LWPLS_METHOD and library is LWPLS:
         binding = native["pipeline"][-1] if native else {}
         if (operator != "sklearn_reference.WeightedLocalPLS" or binding.get("operator") != "n4m.roles.LWPLS"
-                or set(params) != {"n_components", "n_neighbors"} or params != binding.get("params")
+                or set(params) != {"n_components", "n_neighbors"}
+                or {**params, "lambda_in_similarity": 0.0} != binding.get("params")
                 or not all(type(value) is int and value > 0 for value in params.values()) or responses != 1):
             raise ValueError("lwpls::lwpls_fit qualification requires matching local PLS parameters and one response")
         # n4m uses n_neighbors as the bandwidth control; its local model includes all calibration rows.

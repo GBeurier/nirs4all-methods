@@ -249,10 +249,10 @@ def lwpls_data(seed: int, rows: int = 50, test: int = 15, features: int = 12):
     return X[:rows], y[:rows], X[rows:]
 
 
-def native_lwpls(X, y, Xt, ncomp, neighbors, mode="weighted"):
+def native_lwpls(X, y, Xt, ncomp, neighbors):
     from n4m import roles
 
-    model = roles.LWPLS(n_components=ncomp, n_neighbors=neighbors, mode=mode).fit(X, y)
+    model = roles.LWPLS(n_components=ncomp, n_neighbors=neighbors, lambda_in_similarity=0.0).fit(X, y)
     return {"predictions": np.asarray(model.predict(Xt), dtype=float).ravel()}
 
 
@@ -282,7 +282,8 @@ def lw_pls_cases():
                     X, y, Xt, k, n
                 ),
                 {"predictions": "predictions"},
-                {"n_components": ncomp, "n_neighbors": neighbors, "mode": "weighted"},
+                {"n_components": ncomp, "n_neighbors": neighbors, "mode": "weighted",
+                 "lambda_in_similarity": 0.0},
                 "num_comp=n_components; localization=max(1, n_neighbors / 2) (the native kernel "
                 "bandwidth lambda); neighbors=NULL (every calibration row, the weighted mode); "
                 "similarity='euclidean'; scale=FALSE; robust=FALSE; sparsity=0",

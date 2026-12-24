@@ -14,7 +14,8 @@
 // an optional enum or a parameter declared elided at its default
 // (Params::elided), which is omitted. Only such a parameter may be missing at
 // import, where it takes that default: a payload written before the method
-// declared it imports unchanged and keeps its bytes on re-export.
+// declared it imports unchanged and keeps its bytes on re-export. When such a
+// default changes, `formerly_zero` keeps the meaning of the omission.
 
 #include <algorithm>
 #include <cstring>
@@ -156,6 +157,18 @@ bool retired_param(const std::string& method_id, const std::string& name) {
            (scale || name == "center_x" || name == "center_y");
 }
 
+// Omitted in a state when it is 0, the default up to release 1.10.
+bool formerly_zero(const Params& params, std::int32_t i) {
+    const std::string method_id = params.spec().method_id, name = params.spec().params[i].name;
+    return method_id == "models.local.lw_pls" && name == "lambda_in_similarity" &&
+           params.get_int("mode") == 0;
+}
+
+bool omitted(const Params& params, std::int32_t i) {
+    return formerly_zero(params, i) ? params.get_double(params.spec().params[i].name) == 0.0
+                                    : params.elided(i);
+}
+
 std::string resolve_former_id(const Reader& r, const std::string& method_id) {
     const MethodSpec* named = method_at(method_index(method_id.c_str()));
     std::vector<std::string> names;
@@ -187,13 +200,13 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     w.u32(N4M_ABI_VERSION_PATCH);
     w.str(spec.method_id);
     std::uint32_t n_written = 0;
-    for (std::int32_t i = 0; i < spec.n_params; ++i) n_written += est.params.elided(i) ? 0u : 1u;
+    for (std::int32_t i = 0; i < spec.n_params; ++i) n_written += omitted(est.params, i) ? 0u : 1u;
     w.u32(n_written);
     std::vector<std::int64_t> ints;
     std::vector<double> doubles;
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         const ParamSpec& p = spec.params[i];
-        if (est.params.elided(i)) continue;
+        if (omitted(est.params, i)) continue;
         if (!est.params.resolved(i, &ints, &doubles)) {
             set_error_named(ctx, "estimator has no value for required parameter", p.name);
             return N4M_ERR_INVALID_ARGUMENT;
@@ -311,6 +324,11 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     // Only an elided parameter may be missing (it then takes its default);
     // every other parameter must be stored resolved.
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
+        const double zero = 0.0;
+        if (!params.raw(i).set && formerly_zero(params, i)) {
+            const auto st = params.set_doubles(spec.params[i].name, spec.params[i].type, &zero, 1);
+            if (st != N4M_OK) return st;
+        }
         if (i >= spec.public_count()) {
             const auto expected = params.elided(i) ? -1 : params.get_int(spec.params[i].name);
             if (internal[static_cast<std::size_t>(i - spec.public_count())] != expected)

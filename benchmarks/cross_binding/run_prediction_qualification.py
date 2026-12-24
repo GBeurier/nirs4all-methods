@@ -634,6 +634,8 @@ def prediction_recipes(
             binding["params"].update(
                 huber_k=4.0, max_irls_iter=30, preset="chemometrics_1_4_4"
             )
+        if method == "lw_pls":  # the reference takes its bandwidth from n_neighbors
+            binding["params"].update(lambda_in_similarity=0.0)
         if method == "ridge_pls":
             binding["params"].update(scale_x=False, scale_y=False)
         if method == "opls":

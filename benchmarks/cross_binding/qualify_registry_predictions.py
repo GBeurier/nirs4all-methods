@@ -195,7 +195,7 @@ def latent_regression_cases():
         definitions = [
             (
                 "models.local.lw_pls",
-                {"n_neighbors": 9},
+                {"n_neighbors": 9, "lambda_in_similarity": 0.0},
                 LwPlsSklearnReference,
                 {"n_neighbors": 9},
                 "query-local weighted sklearn PLSRegression",

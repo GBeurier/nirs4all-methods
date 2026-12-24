@@ -1678,7 +1678,7 @@ const AlignmentRule kAlign_models_local_local_ridge[] = {
 const std::int64_t kDefault_models_local_lw_pls_n_components[] = {2};
 const std::int64_t kDefault_models_local_lw_pls_mode[] = {0};
 const char* const kChoices_models_local_lw_pls_mode[] = {"weighted", "knn"};
-const double kDefault_models_local_lw_pls_lambda_in_similarity[] = {0.0};
+const double kDefault_models_local_lw_pls_lambda_in_similarity[] = {1.0};
 const ParamSpec kParams_models_local_lw_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_local_lw_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_neighbors", N4M_METHOD_PARAM_INT, false, nullptr, nullptr, 0, 2.0, kNaN, nullptr, 0, false, false},
