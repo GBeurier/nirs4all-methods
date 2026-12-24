@@ -415,6 +415,8 @@ def test_cross_language_fixture_states_replay():
         # AOM-PLS-DA postdates the fixture. test_aom_pls_da.py compares it with
         # an independent enumeration and replays its N4ME state.
         "aom_pop.aom_pls_da",
+        # So does the AOM-Ridge classifier: test_aom_ridge_classifier.py.
+        "aom_pop.aom_ridge_classifier",
         "models.specialized.exponential_pls",
         "models.pls.kopls",
         "models.pls.kernel_rosipal_trejo",

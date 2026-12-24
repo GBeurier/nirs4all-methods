@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 from contextlib import ExitStack
+from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,10 +36,17 @@ INDICATORS = {"pls_da", "opls_da"}
 ONE_OPERATOR = {"op_kinds": [0], "param_offsets": [0, 0], "op_params": []}
 # Seed: class shares and parameters. The enumeration covers the selection per
 # component when one operator is given.
-AOM_PLS_DA = {
-    91: ((0.36, 0.32, 0.32), {}),
-    92: ((0.5, 0.3, 0.2), {"selection": "per_component", **ONE_OPERATOR}),
-    93: ((0.6, 0.4), {"n_components": 6}),
+ENUMERATED = {
+    "aom_pls_da": {
+        91: ((0.36, 0.32, 0.32), {}),
+        92: ((0.5, 0.3, 0.2), {"selection": "per_component", **ONE_OPERATOR}),
+        93: ((0.6, 0.4), {"n_components": 6}),
+    },
+    "aom_ridge_classifier": {
+        94: ((0.36, 0.32, 0.32), {}),
+        95: ((0.5, 0.3, 0.2), ONE_OPERATOR),
+        96: ((0.6, 0.4), {"alpha_grid_low": -3.0, "alpha_grid_high": 3.0, "C": 0.2}),
+    },
 }
 
 
@@ -66,9 +74,9 @@ def design(name, package, seed):
             y,
             query,
         )
-    if name == "aom_pls_da":
-        shares, params = AOM_PLS_DA[seed]
-        x, y = aom_pls_da_reference().spectra(seed, 80, shares)
+    if name in ENUMERATED:
+        shares, params = ENUMERATED[name][seed]
+        x, y = enumeration(name).spectra(seed, 80, shares)
         return classify(x[:60]), params, "predict_proba", x[:60], y[:60], x[60:]
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 120)
@@ -128,12 +136,10 @@ def design(name, package, seed):
     return domain, params, role, x, y, None
 
 
-def aom_pls_da_reference():
-    """The enumeration by NumPy, R pls and scikit-learn that wrote the fixture."""
+def enumeration(name):
+    """The enumeration by stock packages that wrote the fixture of the method."""
     sys.path.insert(0, str(HERE.parents[1] / "parity"))
-    import aom_pls_da_reference
-
-    return aom_pls_da_reference
+    return import_module(f"{name}_reference")
 
 
 def initial_centers(x, seed):
@@ -149,17 +155,21 @@ def initial_centers(x, seed):
 
 
 def python_stock(name, package, x, y, query, params):
-    if name == "aom_pls_da":
-        reference = aom_pls_da_reference()
+    if name in ENUMERATED:
+        reference = enumeration(name)
         operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
-        return reference.fit_predict(
-            x,
-            y,
-            query,
-            reference.stratified_folds(y),
-            operators,
-            n_components=params.get("n_components", 0),
-        )["probabilities"]
+        if name == "aom_pls_da":
+            options = {"n_components": params.get("n_components", 0)}
+        else:
+            ends = [
+                params.get(f"alpha_grid_{k}", v)
+                for k, v in (("low", -6.0), ("high", 6.0))
+            ]
+            options = {"grid": (*ends, 50), "c": params.get("C", 1.0)}
+        folds = reference.stratified_folds(y)
+        return reference.fit_predict(x, y, query, folds, operators, **options)[
+            "probabilities"
+        ]
     if name == "ridge":
         design = np.vstack((x - x.mean(0), np.eye(x.shape[1])))
         target = np.vstack((y - y.mean(0), np.zeros((x.shape[1], 1))))
@@ -440,8 +450,9 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
 def designs(spec):
     if spec.get("package") == "fastPLS":
         return (121, 122, 123, 721, 722, 723)
-    if spec["id"] == "python-aom-pls-da-enumeration":
-        return tuple(AOM_PLS_DA)
+    for name, seeds in ENUMERATED.items():
+        if spec["id"] == f"python-{name.replace('_', '-')}-enumeration":
+            return tuple(seeds)
     return (403, 819)
 
 

@@ -110,6 +110,22 @@
    "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
    "secondaries": []
   },
+  "aom_pop.aom_ridge_classifier": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-aom-ridge-classifier-enumeration",
+    "language": "Python",
+    "implementation": "NumPy operators, scikit-learn Ridge for every penalty and fold, scikit-learn LogisticRegression",
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Operators as NumPy matrices, the lowest mean fold error of the balanced class columns, then the balanced logistic regression on the standardized held-out ridge outputs.",
+    "provenance": "parity/aom_ridge_classifier_reference.py. Stored cases in parity/fixtures/aom_ridge_classifier_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "aom_pop.aom_ridge_pls_superblock": {
    "stochastic": false,
    "primary": null,

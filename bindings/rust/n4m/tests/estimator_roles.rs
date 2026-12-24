@@ -1084,6 +1084,61 @@ fn aom_pls_da_gives_the_enumerated_selection_and_probabilities() {
     }
 }
 
+/// The AOM-Ridge classifier postdates the frozen fixture. Its stored reference is an
+/// enumeration by scikit-learn.
+#[test]
+fn aom_ridge_classifier_gives_the_enumerated_penalty_and_probabilities() {
+    let ctx = Context::new().unwrap();
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/aom_ridge_classifier_v1.json"
+    ))
+    .unwrap();
+    let ints = |value: &Value| -> Vec<i64> { serde_json::from_value(value.clone()).unwrap() };
+    for (name, case) in doc["cases"].as_object().unwrap() {
+        let data = &doc["data"][case["data"].as_str().unwrap()];
+        let (x, held) = (Dense::new(&data["X"]), Dense::new(&data["X_new"]));
+        let mut params = Params::new(&ctx, "aom_pop.aom_ridge_classifier").unwrap();
+        let mut set = |key: &str, value: ParamValue| {
+            params.set(key, &value).unwrap();
+        };
+        for (i, key) in ["alpha_grid_low", "alpha_grid_high"].iter().enumerate() {
+            set(key, ParamValue::Double(case["grid"][i].as_f64().unwrap()));
+        }
+        let size = case["grid"][2].as_i64().unwrap();
+        set("alpha_grid_size", ParamValue::Int(size));
+        set("C", ParamValue::Double(case["C"].as_f64().unwrap()));
+        if case["n_operators"] == 1 {
+            set("op_kinds", ParamValue::IntArray(vec![0]));
+            set("param_offsets", ParamValue::IntArray(vec![0, 0]));
+            set("op_params", ParamValue::DoubleArray(vec![]));
+        }
+        let mut model =
+            Estimator::new(&ctx, "aom_pop.aom_ridge_classifier", Some(&params)).unwrap();
+        let (labels, folds) = (ints(&data["y"]), ints(&case["fold_ids"]));
+        let mut inputs = FitInputs::new(x.view()).labels(&labels);
+        if case["default_folds"] == false {
+            inputs = inputs.fold_ids(&folds);
+        }
+        model.fit(&ctx, &inputs).unwrap();
+        let probabilities = model.predict_proba(&ctx, held.view()).unwrap();
+        let expected = Dense::new(&case["probabilities"]);
+        for (actual, expected) in probabilities.data.iter().zip(&expected.data) {
+            assert!((actual - expected).abs() < 1e-9, "{name}");
+        }
+        assert_eq!(
+            model.predict_labels(&ctx, held.view()).unwrap(),
+            ints(&case["labels"]),
+            "{name}"
+        );
+        let state = model.to_n4me(&ctx, false).unwrap();
+        let replay = Estimator::from_n4me(&ctx, &state).unwrap();
+        assert_eq!(
+            replay.predict_proba(&ctx, held.view()).unwrap(),
+            probabilities
+        );
+    }
+}
+
 /// OPLS (`models.pls.opls`) postdates the frozen fixture. Same contract as the accepted JS and C++
 /// checks: surface and effective flags, native N4ME replay of predictions, scores and bytes. Its
 /// kernel fixture oracle stays in the native `models_pls` suite (not duplicated here).

@@ -83,6 +83,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
     "models.classification.pls_da", "models.classification.opls_da",
     "aom_pop.aom_pls_da",
+    "aom_pop.aom_ridge_classifier",
     "models.specialized.exponential_pls",
     "models.pls.kopls",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
@@ -208,6 +209,25 @@ for (const [name, c] of Object.entries(enumerated.cases)) {
         assert.deepEqual(Array.from(model.fitResult().selected_operator_indices, Number),
             Array(c.selected_n_components).fill(c.selected_operator), name);
         close(model.predictProba(matrix(held)).data, c.probabilities.flat(), 2e-8, name);
+        assert.deepEqual(model.predictLabels(matrix(held)), c.labels, name);
+    } finally {
+        model.dispose();
+    }
+}
+
+// The AOM-Ridge classifier: the stored reference is an enumeration by scikit-learn.
+const ridged = JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/aom_ridge_classifier_v1.json", import.meta.url), "utf-8"));
+for (const [name, c] of Object.entries(ridged.cases)) {
+    const { X, y, X_new: held } = ridged.data[c.data];
+    const [low, high, size] = c.grid;
+    const model = new n4m.AOMRidgeClassifier({ alpha_grid_low: low, alpha_grid_high: high,
+        alpha_grid_size: size, C: c.C,
+        ...(c.n_operators === 1 ? { op_kinds: [0], param_offsets: [0, 0], op_params: [] } : {}) });
+    try {
+        model.fit(matrix(X), y, c.default_folds ? {} : { foldIds: c.fold_ids });
+        assert.equal(model.fitResult().selected_candidate_id, c.selected_candidate, name);
+        close(model.predictProba(matrix(held)).data, c.probabilities.flat(), 1e-9, name);
         assert.deepEqual(model.predictLabels(matrix(held)), c.labels, name);
     } finally {
         model.dispose();
