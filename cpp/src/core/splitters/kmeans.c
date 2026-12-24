@@ -191,9 +191,8 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
                         new_centroids, counts)) break;
     }
 
-    /* For each centroid, pick the closest sample, then deduplicate (np.unique
-     * returns sorted). The two samples of a cluster of two are equally far
-     * from its centroid: take the first, not the one that rounding favours. */
+    /* For each centroid, pick the closest sample (argmin, first on ties).
+     * Then deduplicate (np.unique returns sorted). */
     int64_t* picked = (int64_t*)malloc((size_t)k * sizeof(int64_t));
     if (picked == NULL) {
         free(centroids); free(closest_sq); free(assignments);
@@ -207,7 +206,7 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
         for (int64_t i = 1; i < rows; ++i) {
             const double d = state->metric == 0 ? sq_dist(X, i, cols, centroids + c * cols)
                 : n4m_split_pair_distance(X + i * cols, centroids + c * cols, cols, state->metric);
-            if (d < best_d * (1.0 - 1e-12)) { best_d = d; best_i = i; }
+            if (d < best_d) { best_d = d; best_i = i; }
         }
         picked[c] = best_i;
     }
