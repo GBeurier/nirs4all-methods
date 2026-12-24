@@ -281,6 +281,7 @@ n4m_status_t vissa_round(Context& ctx, const SortedData& d, const std::vector<In
             rm[sz(r)] = plscvfold_rmsecv(d, cols, params.n_components, params.n_folds,
                                          params.pretreatment);
         }
+        selpls::which_min(rm);  // refuses a step without any valid RMSECV
         std::iota(order.begin(), order.end(), Index{0});
         std::stable_sort(order.begin(), order.end(), [&](Index a, Index b) {
             const double x = rm[sz(a)], y = rm[sz(b)];

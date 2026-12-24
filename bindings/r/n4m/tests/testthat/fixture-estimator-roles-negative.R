@@ -50,6 +50,12 @@ estimator_roles_negative <- list(
     fold_ids = c(0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0),
     mentions = "fold_ids"),
    list(
+    id = "selector_constant_inner_fold",
+    step = "fit",
+    method_id = "selection.cars",
+    y = c(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+    mentions = "constant within an inner training fold"),
+   list(
     id = "n4me_recorded_param_mutated",
     step = "import",
     method_id = "models.pls.pls_regression",

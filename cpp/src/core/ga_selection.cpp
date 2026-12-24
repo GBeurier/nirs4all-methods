@@ -302,6 +302,7 @@ class HybridGaCv {
                     const auto js = static_cast<std::size_t>(j);
                     wes += std::abs(w[js] - w1[js]);
                 }
+                if (std::isnan(wes)) throw selpls::NoValidScore();  // would never converge
                 w1 = w;
                 for (Index i = 0; i < rx; ++i) {
                     double s = 0.0;

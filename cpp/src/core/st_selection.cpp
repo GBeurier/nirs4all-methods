@@ -246,8 +246,8 @@ n4m_status_t select_by_st(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_m
                 if (!in_seg[static_cast<std::size_t>(i)]) train.push_back(i);
             }
             StFit fit;
-            if (!stpls_fit(selpls::select_rows(X, train), selpls::select_rows(Y, train), ncomp,
-                           params.shrink, fit)) {
+            if (!stpls_fit(selpls::select_rows(X, train), selpls::training_response(Y, train),
+                           ncomp, params.shrink, fit)) {
                 ctx.set_error("ST-PLS: the multi-response score iteration did not converge");
                 return N4M_ERR_NUMERICAL_FAILURE;
             }

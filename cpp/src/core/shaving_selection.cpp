@@ -232,6 +232,7 @@ n4m_status_t select_by_shaving(Context& ctx, const n4m_matrix_view_t& Xv,
         }
         st = draws.finish(ctx);
         if (st != N4M_OK) return st;
+        selpls::which_min(error);  // refuses when no error is a number
         // min.red: the last minimum of the error path.
         std::int64_t best = 0;
         for (std::int64_t i = 1; i < nrep; ++i) {

@@ -389,6 +389,7 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
             ri[j] = mean[j] / sd[j];
             magnitude[j] = std::fabs(ri[j]);
         }
+        selpls::which_min(magnitude);  // refuses when no score is a number
         const std::vector<Index> sorted = order_desc_nan_last(ri);
         const std::vector<Index> rank = order_desc_nan_last(magnitude);
         std::vector<std::int64_t> selected(rank.begin(), rank.begin() + params.top_k);

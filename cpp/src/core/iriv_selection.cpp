@@ -126,6 +126,7 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
 
         const selpls::RmsecvCv cv0 = selpls::rmsecv_cv(X, y, params.max_components, K,
                                                        params.pretreatment, 0, {});
+        selpls::which_min(cv0.rmsecv);  // refuses when no RMSECV is a number
         const Index A = cv0.opt_lv;
 
         std::vector<Index> varnumber(sz(p));
@@ -176,7 +177,10 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                     const bool on = (B[sz(i * nx + n)] != 0) != (n == flip);
                     if (on) cols.push_back(n);
                 }
-                return rmsecv_min(selpls::select_columns(Xr, cols), y, A, K, selpls::Pretreat::center);
+                const double error =
+                    rmsecv_min(selpls::select_columns(Xr, cols), y, A, K, selpls::Pretreat::center);
+                selpls::which_min({error});  // the rank-sum test cannot order NaN
+                return error;
             };
             std::vector<double> origin(sz(row));
             for (Index i = 0; i < row; ++i) origin[sz(i)] = row_rmsecv(i, -1);

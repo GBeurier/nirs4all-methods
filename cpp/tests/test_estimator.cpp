@@ -1511,6 +1511,55 @@ void test_input_views(n4m_context_t* ctx, Inputs& in) {
     n4m_estimator_destroy(est);
 }
 
+// One row alone holds the second target value: the inner fold that leaves it
+// out has a constant target and every error is NaN. No selector may index with
+// "no best candidate", loop, or return a selection.
+void test_selectors_refuse_constant_inner_fold(n4m_context_t* ctx, const Inputs& in) {
+    std::vector<double> rare(static_cast<size_t>(kTrain), 0.0);
+    rare.back() = 1.0;
+    auto Y = view(rare.data(), kTrain, 1);
+    n4m_fit_inputs_v1_t inputs{};
+    inputs.struct_size = sizeof(inputs);
+    inputs.X = &in.X;
+    inputs.Y = &Y;
+    auto check_refusal = [&](n4m_status_t st) {
+        CHECK(st == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(std::string(n4m_context_last_error(ctx)).find("constant within an inner training") !=
+              std::string::npos);
+    };
+    for (const char* id :
+         {"selection.bve", "selection.cars", "selection.ga", "selection.ipw", "selection.irf",
+          "selection.iriv", "selection.random_frog", "selection.rep", "selection.shaving",
+          "selection.sipls", "selection.st", "selection.stability", "selection.t2",
+          "selection.vissa"}) {
+        current_ = std::string(id) + " constant inner fold";
+        int32_t index = -1;
+        CHECK(n4m_method_find(id, &index) == N4M_OK);
+        n4m_params_t* raw = nullptr;
+        CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+        std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw,
+                                                                            n4m_params_destroy);
+        fill_required(index, raw);
+        // With autoscaling GA has its own refusal; centering used to loop.
+        if (std::strcmp(id, "selection.ga") == 0) {
+            CHECK(n4m_params_set_enum(raw, "autoscaling", "center") == N4M_OK);
+        }
+        n4m_estimator_t* est = nullptr;
+        CHECK(n4m_estimator_create(ctx, id, raw, &est) == N4M_OK);
+        const n4m_status_t st = n4m_estimator_fit(ctx, est, &inputs);
+        int32_t fitted = 1;
+        CHECK(n4m_estimator_is_fitted(est, &fitted) == N4M_OK);
+        n4m_estimator_destroy(est);
+        CHECK(fitted == 0);
+        check_refusal(st);
+    }
+    current_ = "n4m_feature_selection_cars_select_v2 constant inner fold";
+    n4m_method_result_t* result = nullptr;
+    check_refusal(n4m_feature_selection_cars_select_v2(ctx, &in.X, &Y, 2, 5, 0, 10, 0, 0, 0,
+                                                       &result));
+    CHECK(result == nullptr);
+}
+
 // Parameters a kernel may legitimately reduce bound the effective value the
 // state holds: import refuses a request below it (and a changed reference or
 // absolute threshold), with the parameter named.
@@ -3206,6 +3255,7 @@ int main() {
     run([&] { test_null_context_refused(ctx, in); });
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });
+    run([&] { test_selectors_refuse_constant_inner_fold(ctx, in); });
     run([&] { test_param_descriptors(); });
     run([&] { test_procedure_activity(ctx, in); });
     run([&] { test_resolved_params_round_trip(ctx, in); });

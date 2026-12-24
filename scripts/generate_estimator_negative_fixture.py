@@ -146,6 +146,15 @@ def main() -> None:
             "mentions": "fold_ids",
         },
         {
+            # One row alone holds the second value: the fold that leaves it
+            # out has a constant target, so every inner error is NaN.
+            "id": "selector_constant_inner_fold",
+            "step": "fit",
+            "method_id": "selection.cars",
+            "y": [0.0] * (ROWS - 1) + [1.0],
+            "mentions": "constant within an inner training fold",
+        },
+        {
             # PLS fitted with two components; the header claims one.
             "id": "n4me_recorded_param_mutated",
             "step": "import",

@@ -153,6 +153,18 @@ negative infinity, put every row in the first bin. Quantile bins with positive
 infinity were usually right and are now refused. `transform` still puts infinite
 values in the first or last bin. Finite data keep their bins.
 
+Variable selectors refuse data where an inner training fold has a constant
+target, in every language. This happens when one training row alone holds a
+class or a target value. CARS, BVE, IPW, IRIV, REP, ST and shaving stopped the
+process. Random Frog, IRF, siPLS, coefficient stability, shaving with
+`comp_type="max"` and CARS with `lv_rule="minimum"` returned a selection without
+any valid score, so the wavelengths could be wrong. VISSA ran for minutes and
+GA with `autoscaling="raw"` or `"center"` never ended. The error now names the
+cause. REP and BVE can also refuse data with a few such rows, when their random
+split leaves one of them in the calibration rows. IPW, ST, shaving, BVE, REP and
+T2 treat a fold of equal values such as 0.1 as constant, as the R packages do:
+the rounding of its mean was fitted before. Other selections keep their results.
+
 `diagnostics.classification_metrics` accepts probabilities of 32-bit classifiers.
 The sum of a row can differ from 1 by 3.45e-4, before 1e-6. Rows that were
 accepted keep their results.

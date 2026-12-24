@@ -157,7 +157,13 @@ class SelectorAdapter final : public Adapter {
         selected_.clear();
         n_features_ = 0;
         n4m_method_result_t* raw = nullptr;
-        n4m_status_t st = fit_fn_(ctx, params, in, &raw);
+        n4m_status_t st = N4M_OK;
+        try {
+            st = fit_fn_(ctx, params, in, &raw);
+        } catch (const core::selpls::NoValidScore& e) {
+            set_error(ctx, e.what());
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         ResultPtr result(raw);
         if (st != N4M_OK) return st;
         const std::int64_t* idx = nullptr;

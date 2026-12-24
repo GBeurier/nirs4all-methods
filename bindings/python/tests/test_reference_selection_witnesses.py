@@ -83,3 +83,42 @@ def test_mcuve_recorded_row_permutations_follow_sample_order():
     np.testing.assert_array_equal(
         scores(np.arange(len(x)), rows), scores(reverse, [reverse[row] for row in rows])
     )
+
+
+@pytest.mark.parametrize(
+    ("selector", "options"),
+    [
+        ("BVE", {}),
+        ("CARS", {"n_runs": 10}),
+        ("CARS", {"n_runs": 10, "lv_rule": "minimum"}),
+        ("GA", {"autoscaling": "raw"}),
+        ("GA", {"autoscaling": "center"}),
+        ("IPW", {}),
+        ("IRF", {"n_components": 2, "window_size": 3, "initial_intervals": 3, "n_iterations": 20}),
+        ("IRIV", {}),
+        ("REP", {}),
+        ("RandomFrog", {"n_components": 2, "n_iterations": 20, "top_k": 3}),
+        ("ST", {}),
+        ("Shaving", {"comp_type": "CV"}),
+        ("Shaving", {"comp_type": "max"}),
+        ("SiPLS", {}),
+        ("Stability", {"top_k": 3}),
+        ("T2", {}),
+        ("VISSA", {"n_submodels": 60}),
+    ],
+)
+def test_one_row_with_another_target_value_is_refused(selector, options):
+    """An inner fold without that row has a constant target: every error is NaN."""
+    x = np.random.default_rng(0).normal(size=(20, 12))
+    y = np.r_[np.zeros(19), 1.0]
+    with pytest.raises(N4MError, match="constant within an inner training fold"):
+        getattr(roles, selector)(**options).fit(x, y)
+
+
+@pytest.mark.parametrize("selector", ["BVE", "IPW", "REP", "ST", "Shaving", "T2"])
+def test_rounding_of_a_constant_fold_mean_is_not_fitted(selector):
+    """The mean of rows equal to 0.1 is not exactly 0.1; pls and plsVarSel give NaN."""
+    x = np.random.default_rng(0).normal(size=(20, 12))
+    y = np.r_[np.full(19, 0.1), 0.3]
+    with pytest.raises(N4MError, match="constant within an inner training fold"):
+        getattr(roles, selector)().fit(x, y)

@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 #include "n4m/n4m.h"
@@ -63,6 +64,11 @@ KernelPls kernelpls_fit(const Matrix& X, const Matrix& Y, std::int64_t ncomp);
 // Predictions (rows x q) of a fit with `a` components (1-based).
 Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a);
 
+// The training rows of Y in an R cross-validation. R centers a constant single
+// response to exact zeros, so its fit is NaN: the values are NaN here, because
+// the rounding of our mean could leave a small residual that would be fitted.
+Matrix training_response(const Matrix& Y, const std::vector<std::int64_t>& rows);
+
 // pls mvrCv over explicit 0-based segments: ncomp is reduced to
 // min(ncomp, n - max segment length - 1); press is q x ncomp_used.
 struct MvrCv {
@@ -84,7 +90,18 @@ std::vector<std::vector<std::int64_t>> loo_segments(std::int64_t n);
 // plsVarSel::VIP(fit, opt.comp) (Wold VIP on the loading weights).
 std::vector<double> vip_scores(const KernelPls& fit, std::int64_t opt_comp);
 
-// Index of the first minimum (0-based); -1 for an empty vector.
+inline constexpr const char* kNoValidScore =
+    "no candidate has a score that is a number: the response or the selected variables are "
+    "constant within an inner training fold (for example, a single training row holds a class "
+    "or a target value)";
+
+// Reported as N4M_ERR_INVALID_ARGUMENT by the selector entry points.
+struct NoValidScore : std::domain_error {
+    NoValidScore() : std::domain_error(kNoValidScore) {}
+};
+
+// Index of the first minimum (0-based), NaN ignored; throws NoValidScore when
+// no value is a number.
 std::int64_t which_min(const std::vector<double>& values);
 
 // ---- libPLS 1.95 ---------------------------------------------------------
@@ -101,7 +118,8 @@ RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int
 
 // libPLS plscv(X, y, A, K, method, 0, order) for order 0 (rows sorted by
 // y) or 2 (original order); order 1 passes the randperm(n) permutation
-// (0-based) in `perm`.
+// (0-based) in `perm`. When no error is a number, opt_lv is 1 and the errors
+// are NaN, as min() of libPLS does.
 struct RmsecvCv {
     std::int64_t ncomp{0};
     std::vector<double> rmsecv;  // per number of components 1..ncomp

@@ -659,6 +659,9 @@ n4m_status_t run_draw_selector(n4m_context_t* ctx, const n4m_matrix_view_t* X,
         if (status != N4M_OK) return status;
         *out_result = handle.release();
         return N4M_OK;
+    } catch (const ::n4m::core::selpls::NoValidScore& e) {
+        set_error(ctx, e.what());
+        return N4M_ERR_INVALID_ARGUMENT;
     } catch (const std::bad_alloc&) {
         set_error(ctx, (std::string("out of memory in ") + name).c_str());
         return N4M_ERR_OUT_OF_MEMORY;

@@ -280,6 +280,14 @@ Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) 
     return out;
 }
 
+Matrix training_response(const Matrix& Y, const std::vector<std::int64_t>& rows) {
+    Matrix out = select_rows(Y, rows);
+    if (Y.cols == 1 && std::count(out.v.begin(), out.v.end(), out.v[0]) == out.rows) {
+        out.v.assign(out.v.size(), std::numeric_limits<double>::quiet_NaN());
+    }
+    return out;
+}
+
 MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
              const std::vector<std::vector<std::int64_t>>& segments, bool adjust) {
     const Index n = X.rows, q = Y.cols;
@@ -297,7 +305,8 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
         for (Index i = 0; i < n; ++i) {
             if (!in_seg[sz(i)]) train.push_back(i);
         }
-        const KernelPls fit = kernelpls_fit(select_rows(X, train), select_rows(Y, train), out.ncomp);
+        const KernelPls fit =
+            kernelpls_fit(select_rows(X, train), training_response(Y, train), out.ncomp);
         const Matrix Xtest = adjust ? Matrix{} : select_rows(X, seg);
         for (Index a = 1; a <= out.ncomp; ++a) {
             const Matrix pr = kernelpls_predict(fit, adjust ? X : Xtest, a);
@@ -408,6 +417,7 @@ std::int64_t which_min(const std::vector<double>& values) {
         if (std::isnan(values[i])) continue;
         if (best < 0 || values[i] < values[sz(best)]) best = static_cast<Index>(i);
     }
+    if (best < 0) throw NoValidScore();
     return best;
 }
 
@@ -623,7 +633,8 @@ RmsecvCv rmsecv_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64
     }
     out.rmsecv.resize(sz(ncomp));
     for (Index j = 0; j < ncomp; ++j) out.rmsecv[sz(j)] = std::sqrt(mean_e2[sz(j)]);
-    const Index idx = which_min(out.rmsecv);
+    // An error that is NaN with one component is NaN with every count.
+    const Index idx = std::isnan(out.rmsecv[0]) ? 0 : which_min(out.rmsecv);
     out.opt_lv = idx + 1;
     out.rmsecv_min = out.rmsecv[sz(idx)];
     const double emin = *std::min_element(mean_e2.begin(), mean_e2.end());

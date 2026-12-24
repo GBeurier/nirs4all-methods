@@ -120,6 +120,7 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
             }
             const double r0 = selpls::rmsecv_cv(selpls::select_columns(X, v0), y, A, params.cv,
                                                 params.pretreatment, 0, no_perm).rmsecv_min;
+            selpls::which_min({r0});  // a NaN here would reject every later proposal
             const double rs = selpls::rmsecv_cv(selpls::select_columns(X, vstar), y, A, params.cv,
                                                 params.pretreatment, 0, no_perm).rmsecv_min;
             const double accept = rs < r0 ? 1.0 : params.acceptance_factor * r0 / rs;

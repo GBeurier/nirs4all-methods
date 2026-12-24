@@ -224,6 +224,11 @@ n4m_status_t select_by_sipls(Context& ctx,
             ++combination_index;
         }
 
+        if (out.best_combination_index < 0) {
+            ctx.set_error(selpls::kNoValidScore);
+            out = SiplsSelectionResult{};
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         out.intervals = std::move(intervals);
         out.selected_interval_indices = best_combination;
         out.selected_feature_indices = segment_pls::interval_columns(out.intervals, best_combination);
