@@ -32,7 +32,7 @@ parity:
       reference: "The nine operators as NumPy and SciPy matrices, R pls::simpls.fit for every operator and fold, the pair with the lowest mean fold error, then the scikit-learn logistic regression."
       scenario: "Synthetic spectra of 48 channels and 48 to 88 rows: two classes, three classes, shares 0.72/0.19/0.09, a fixed count of 12, C = 1/n, one operator, sorted rows with the default folds, and selection per component where it equals the global one."
       output: "Fold error of every operator and component count, the selected pair, held-out class probabilities, logits and labels."
-      metric: "Exact selection and labels. Absolute 1e-9 on logits and probabilities, 2e-8 with 12 components and on the fold errors, where the reference moves by 1.1e-8 when X changes in its last bit. 1e-5 on the greedy scores of the selection per component."
+      metric: "Exact selection and labels. Absolute 1e-9 on logits and probabilities, 2e-8 with 12 components and on the fold errors, where the reference moves by 1.1e-8 when X changes in its last bit. 1e-9 on the greedy scores of the selection per component, with a NumPy enumeration for several operators."
       test: "bindings/python/tests/test_aom_pls_da.py:test_reference"
     - id: "live_enumerated_selection_v1"
       operation: "fit_predict"

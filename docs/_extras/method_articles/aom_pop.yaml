@@ -295,27 +295,37 @@ aom_pop.aom_pls_da:
 
     With the folds and the component limit of the package, operators and component counts were the same in 32
     of 32 fits, for both selections and for two and three classes.
+
+    **The head learns from the scores of the training rows.** On 16 sets of real spectra, each split ten times,
+    a head on held-out PLS outputs lowered the log loss by 0.015 on average (95 % bootstrap interval over the
+    sets: -0.001 to +0.032) and did not change the balanced accuracy. For the ridge the same change is 0.027
+    (+0.001 to +0.058), so `aom_ridge_classifier` learns its head from held-out outputs.
+
+    **`selection=per_component` is slow and was less accurate.** With 400 rows, 700 channels and three classes
+    a fit took 17.5 s, against 0.7 s for `global`. On 12 of 13 data sets its balanced accuracy was lower than
+    that of PLS-DA without operators; the median difference was -0.085.
   validation: |-
     The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
     matrices, fits R `pls` 2.8.5 for every operator and fold, takes the lowest fold error, and fits the
-    scikit-learn head. In nine stored cases the operator, the component count and the labels are the same.
+    scikit-learn head. In ten stored cases the operator, the component count and the labels are the same.
 
     | Case | Fold errors | Log odds | Probabilities |
     |---|---:|---:|---:|
     | Two classes | 3.2e-9 | 1.6e-11 | 3.2e-12 |
     | Three classes | 5.6e-10 | 5.6e-14 | 9.0e-15 |
     | Shares near 0.75, 0.17 and 0.08 | 7.2e-10 | 3.5e-11 | 2.9e-12 |
+    | Five classes | 9.2e-11 | 3.4e-13 | 5.2e-14 |
     | One operator | 4.5e-13 | 7.5e-15 | 1.1e-15 |
     | Twelve fixed components | 5.7e-11 | 5.9e-9 | 1.5e-9 |
     | `C` of one over the rows | 5.6e-10 | 8.9e-15 | 1.7e-15 |
     | Default folds, rows sorted by class | 3.5e-9 | 1.4e-13 | 1.3e-14 |
-    | One operator per component, one operator offered | 5.3e-13 | 3.1e-14 | 5.2e-15 |
-    | One operator per component, one component | 5.3e-6 | 2.4e-12 | 4.1e-13 |
+    | One operator per component, one operator offered | 5.4e-13 | 6.7e-15 | 1.3e-15 |
+    | One operator per component, one component | 5.6e-16 | 2.4e-14 | 3.6e-15 |
 
     Values are the largest absolute differences. The reference itself moves by up to 1.1e-8 when the spectra
     change in their last bit. The selection per component has this reference only where it equals the global
-    selection. Its scores use 200 power steps for the leading direction of several columns, as in `pop_pls`:
-    this explains the 5.3e-6.
+    selection. With nine operators and up to six components a NumPy enumeration makes the same choices on four
+    of these data sets. Its fold errors differ by at most 1.2e-11, its probabilities by at most 1.2e-14.
 
 aom_pop.aom_pls_superblock:
   purpose: Build a PLS calibration from several preprocessed views of the same spectra.
@@ -375,7 +385,7 @@ aom_pop.aom_ridge_classifier:
   purpose: >-
     Classify spectra with one ridge on several preprocessings at once, and return class probabilities.
   when_to_use: |-
-    Use for two or more classes when no single preprocessing is expected to be enough. `aom_pls_da` chooses one
+    Use for two or more classes when all the operators should enter one model. `aom_pls_da` chooses one
     operator instead. Estimate the quality of the whole fit on outer folds or on independent samples: the fold
     errors of the selection are optimistic.
 
@@ -446,10 +456,13 @@ aom_pop.aom_ridge_classifier:
     are the same. That method chooses its penalty by the error over all held-out rows, on a grid given in
     absolute values. This one takes the mean of the fold errors, like `aom_pls_da` and `nirs4all-aom`.
 
-    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
+    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.** The class `AOMRidgeClassifier` of
+    `nirs4all` 1.10 is a copy of the one of this package.
 
     | Subject | `nirs4all-aom` 0.10.4 | Runs of the paper | Here | Setting that gives it back |
     |---|---|---|---|---|
+    | Operators in the ridge | All together by default | One operator in the published row (`selection=global`) | All together | Give one operator. The choice of that operator is not offered |
+    | Calibration by a temperature | On request, and without a message when the logistic head fails | The same | Not offered. A head that does not converge is refused | None |
     | Rows of the head | The outputs of the rows that fitted the ridge | The same | Held-out outputs of the folds | None |
     | Scale of the outputs under the penalty of the head | As they are | The same | Standardized | None |
     | Folds | Five shuffled folds, not stratified | Three shuffled folds, not stratified | Five stratified folds | Give the fold numbers |
@@ -457,14 +470,17 @@ aom_pop.aom_ridge_classifier:
     | Scale of the operators | Mean square of one | Not scaled | Mean square of one | None for the runs of the paper |
     | Class with rows in one fold only | Accepted | The same | Refused | None |
     | Solver of the head | Stops early | The same | Solved to rounding | None. Probabilities differ by at most 4.8e-4 in 16 fits |
-    | Other selections (one operator, active set, kernel weights, scatter corrections) | Offered | Compared | Not offered | None |
+    | Other selections (active set, kernel weights, scatter corrections) | Offered | Compared | Not offered | None |
 
     With the folds of the package, the penalty was the same in 16 of 16 fits, and the ridge outputs for new
     spectra differed by at most 1.8e-11.
+
+    A selected penalty at the end of the grid is not reported: compare `selected_candidate_id` with 0 and with
+    `alpha_grid_size - 1`.
   validation: |-
     The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
     matrices, fits the scikit-learn `Ridge` for every penalty and fold, takes the lowest mean fold error, and
-    fits the scikit-learn head on the held-out outputs. In seven stored cases the penalty and the labels are
+    fits the scikit-learn head on the held-out outputs. In eight stored cases the penalty and the labels are
     the same.
 
     | Case | Fold errors | Held-out ridge outputs | Log odds | Probabilities |
@@ -472,7 +488,8 @@ aom_pop.aom_ridge_classifier:
     | Two classes | 8.0e-13 | 6.2e-15 | 8.0e-15 | 1.8e-15 |
     | Three classes | 1.8e-10 | 5.7e-14 | 7.0e-14 | 1.2e-14 |
     | Shares near 0.75, 0.17 and 0.08 | 6.2e-10 | 2.2e-15 | 7.9e-15 | 1.8e-15 |
-    | One operator, more rows than channels | 2.6e-10 | 1.6e-12 | 1.3e-12 | 1.4e-13 |
+    | Five classes | 2.1e-11 | 3.3e-14 | 5.9e-14 | 6.4e-15 |
+    | One operator, more rows than channels | 1.5e-14 | 3.7e-14 | 5.6e-14 | 7.9e-15 |
     | One penalty | 5.8e-15 | 8.5e-13 | 3.6e-13 | 8.2e-14 |
     | `C` of 0.05 | 1.8e-10 | 5.7e-14 | 3.2e-14 | 7.3e-15 |
     | Default folds, rows sorted by class | 6.5e-12 | 1.8e-14 | 3.2e-14 | 6.0e-15 |
