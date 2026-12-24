@@ -12,8 +12,8 @@ predictions_of = @(result) result.predictions;
 
 % Random subspaces: each option alone, against the function with the same setting.
 defaults = n4m.fit("random_subspace_pls", X, y, "NumComponents", 3);
-assert(isequal(defaults.Output, predictions_of(n4m.random_subspace_pls(X, y, 3, 50, 10, 0))));
-settings = {"NEstimators", 7, [7 10 0]; "FeaturesPerSubspace", 4, [50 4 0]; "Seed", 9, [50 10 9]};
+assert(isequal(defaults.Output, predictions_of(n4m.random_subspace_pls(X, y, 3, 50, 0, 0))));
+settings = {"NEstimators", 7, [7 0 0]; "FeaturesPerSubspace", 4, [50 4 0]; "Seed", 9, [50 0 9]};
 for i = 1:3
     model = n4m.fit("random_subspace_pls", X, y, "NumComponents", 3, settings{i, 1}, settings{i, 2});
     v = settings{i, 3};
