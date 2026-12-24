@@ -21,7 +21,7 @@ Implementation-specific inverse-regression construction; no canonical paper is c
 
 ### Mathematical principle
 
-This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf G+10^{-6}\operatorname{diag}\mathbf G)^{-1}$ with $\mathbf G=\mathbf A\mathbf A^T$. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
+This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the Moore-Penrose pseudoinverse $\mathbf A^+$ of its coefficients $\mathbf A$. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
 
 ### Appropriate uses
 
@@ -29,11 +29,11 @@ Experimental inverse-regression calibration in which a SIMPLS map from Y to X is
 
 ### Limits and validation
 
-This is an implementation-specific regularized pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
+This is an implementation-specific pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
 
 ### Implementation
 
-The regularizer is $10^{-6}$ of each diagonal term, so the unit of the spectra or of a target has no effect. With fewer components than targets it is $10^{-6}$ of the mean diagonal, and the relative units of the targets count. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
+The unit of the spectra has no effect. With fewer components than targets, the relative units of the targets count. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
 
 ### Sources and provenance
 
@@ -41,13 +41,13 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 * (1 + 1e-6)) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization.
+original (no external reference). No published implementation of this reverse PLS with a pseudoinverse was verified. The one-component calibration checks the slope 1 / 2 on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration.
 
 Four scalar training pairs and separate evaluation inputs, with one component.
-Closed-form regularized inverse slope 2/(4*(1+1e-6)) around the calibration means.
+Closed-form inverse slope 1/2 around the calibration means.
 
 The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization`
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration`
 
 
 ### API and bindings

@@ -3957,9 +3957,8 @@ n4m_status_t fit_mir_pls(Context& ctx,
                           MirPlsResult& out) {
     out = MirPlsResult{};
     // MIR-PLS: invert the X-Y relationship to obtain X = f(Y) regression
-    // coefficients, then invert to predict Y from X. Minimal viable
-    // implementation: run SIMPLS on the swapped (Y, X) pair and invert
-    // the resulting coefficients.
+    // coefficients, then invert to predict Y from X: SIMPLS on the swapped
+    // (Y, X) pair, and the pseudoinverse of the resulting coefficients.
     std::vector<double> X_buf, Y_buf;
     n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
     if (status != N4M_OK) return status;
@@ -3979,67 +3978,20 @@ n4m_status_t fit_mir_pls(Context& ctx,
     std::vector<double> coefs_yx;
     status = simple_simpls(ctx, Y_buf, X_buf, n, q, p, a, coefs_yx, nullptr);
     if (status != N4M_OK) return status;
-    // Invert (q × p) to (p × q) by least-squares pseudoinverse.
-    // Build A = coefs_yx (q × p). We want B (p × q) such that B coefs_yx
-    // approximates identity in some sense. For a minimum viable behaviour,
-    // compute B = coefs_yx^T (coefs_yx coefs_yx^T + eps D)^{-1}, D its
-    // diagonal. With fewer components than targets the product is singular:
-    // only the same term for each target then gives the pseudoinverse.
-    std::vector<double> AAT(q * q, 0.0);
-    for (std::size_t i = 0; i < q; ++i) {
-        for (std::size_t j = 0; j < q; ++j) {
-            double s = 0.0;
-            for (std::size_t f = 0; f < p; ++f) {
-                s += coefs_yx[i * p + f] * coefs_yx[j * p + f];
-            }
-            AAT[i * q + j] = s;
-        }
-    }
-    double mean = 0.0;
-    for (std::size_t i = 0; i < q; ++i) mean += AAT[i * q + i] / static_cast<double>(q);
-    // Relative terms: the unit of the spectra has no effect.
-    for (std::size_t i = 0; i < q; ++i) AAT[i * q + i] += 1e-6 * (a < q ? mean : AAT[i * q + i]);
-    // Invert AAT.
-    std::vector<double> inv(q * q, 0.0);
-    for (std::size_t i = 0; i < q; ++i) inv[i * q + i] = 1.0;
-    std::vector<double> A_mat = AAT;
-    for (std::size_t col = 0; col < q; ++col) {
-        std::size_t pivot = col;
-        double pivot_val = std::fabs(A_mat[col * q + col]);
-        for (std::size_t r = col + 1; r < q; ++r) {
-            const double v = std::fabs(A_mat[r * q + col]);
-            if (v > pivot_val) { pivot = r; pivot_val = v; }
-        }
-        if (pivot_val < kEps) continue;
-        if (pivot != col) {
-            for (std::size_t c = 0; c < q; ++c) {
-                std::swap(A_mat[col * q + c], A_mat[pivot * q + c]);
-                std::swap(inv[col * q + c], inv[pivot * q + c]);
-            }
-        }
-        const double diag = A_mat[col * q + col];
-        for (std::size_t c = 0; c < q; ++c) {
-            A_mat[col * q + c] /= diag;
-            inv[col * q + c] /= diag;
-        }
-        for (std::size_t r = 0; r < q; ++r) {
-            if (r == col) continue;
-            const double factor = A_mat[r * q + col];
-            if (std::fabs(factor) < kEps) continue;
-            for (std::size_t c = 0; c < q; ++c) {
-                A_mat[r * q + c] -= factor * A_mat[col * q + c];
-                inv[r * q + c] -= factor * inv[col * q + c];
-            }
-        }
-    }
+    // B is the Moore-Penrose pseudoinverse of the (q × p) coefficients. Their
+    // rank is below q with fewer components than targets, or when the centred
+    // targets depend on each other, as fractions that sum to 100 do.
+    const std::size_t rank = std::min(q, p);
+    std::vector<double> u(q * rank), s(rank), vt(rank * p);
+    status = n4m_svd_compact(coefs_yx.data(), Y.cols, X.cols, u.data(), s.data(), vt.data());
+    if (status != N4M_OK) return status;
+    const double tolerance = static_cast<double>(std::max(q, p)) * std::numeric_limits<double>::epsilon() * s[0];
     out.coefficients.assign(p * q, 0.0);
-    for (std::size_t f = 0; f < p; ++f) {
-        for (std::size_t target = 0; target < q; ++target) {
-            double s = 0.0;
-            for (std::size_t k = 0; k < q; ++k) {
-                s += coefs_yx[k * p + f] * inv[k * q + target];
+    for (std::size_t h = 0; h < rank && s[h] > tolerance; ++h) {
+        for (std::size_t f = 0; f < p; ++f) {
+            for (std::size_t target = 0; target < q; ++target) {
+                out.coefficients[f * q + target] += vt[h * p + f] * u[target * rank + h] / s[h];
             }
-            out.coefficients[f * q + target] = s;
         }
     }
     ctx.clear_error();

@@ -160,18 +160,22 @@ def test_mir_pls_does_not_depend_on_units(spectra, targets):
     expected = roles.MIRPLS(n_components=2).fit(x, y).predict(new) * targets
     model = roles.MIRPLS(n_components=2).fit(spectra * x, y * targets)
     np.testing.assert_allclose(model.predict(spectra * new) / targets, expected / targets, rtol=0, atol=1e-10)
-    # Without noise the inverse gives the targets back, up to the relative term of 1e-6.
+    # Without noise the inverse gives the targets back.
     clean = spectra * (y @ rng.normal(size=(2, 25)))
     fitted = roles.MIRPLS(n_components=2).fit(clean, y * targets).predict(clean)
-    np.testing.assert_allclose(fitted / targets, y, rtol=0, atol=1e-5)
+    np.testing.assert_allclose(fitted / targets, y, rtol=0, atol=1e-10)
 
 
-@pytest.mark.parametrize("scale", [1.0, 1000.0])
-def test_mir_pls_with_fewer_components_than_targets_is_the_pseudoinverse(scale):
+@pytest.mark.parametrize("scale", [1e-3, 1.0, 1000.0])
+@pytest.mark.parametrize("fractions", [False, True])
+def test_mir_pls_with_a_rank_below_the_targets_is_the_pseudoinverse(scale, fractions):
+    # The rank is 2: two components, or three components on fractions that sum to 100.
     rng = np.random.default_rng(1)
     scores = rng.normal(size=(40, 3))
     x = scale * (0.5 + 0.03 * scores @ rng.normal(size=(3, 20)) + 0.002 * rng.normal(size=(40, 20)))
     y = scores @ np.array([[1, 0.2, 0.1], [0.1, 1, 0.1], [0.1, 0.1, 0.2]]) + 5
+    if fractions:
+        y = 100 * np.exp(y) / np.exp(y).sum(axis=1, keepdims=True)
     # SIMPLS (de Jong, 1993) from the targets to the spectra, with two components.
     centred, spectra = y - y.mean(0), x - x.mean(0)
     cross, basis, reverse = centred.T @ spectra, [], np.zeros((3, 20))
@@ -186,5 +190,5 @@ def test_mir_pls_with_fewer_components_than_targets_is_the_pseudoinverse(scale):
         cross = cross - np.outer(basis[-1], basis[-1] @ cross)
         reverse += np.outer(weight, score @ spectra)
     expected = y.mean(0) + spectra @ np.linalg.pinv(reverse, rcond=1e-9)
-    fitted = roles.MIRPLS(n_components=2).fit(x, y).predict(x)
-    np.testing.assert_allclose(fitted, expected, rtol=0, atol=2e-5)
+    fitted = roles.MIRPLS(n_components=3 if fractions else 2).fit(x, y).predict(x)
+    np.testing.assert_allclose(fitted, expected, rtol=0, atol=1e-8)

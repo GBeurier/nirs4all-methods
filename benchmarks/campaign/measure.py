@@ -518,7 +518,7 @@ ORIGINAL_CONTROLS = {
     "splitters.systematic_circular": "tests.test_catalog_splitter_references::test_systematic_circular_uses_pcg64_offset_and_even_spacing",
     "utilities.signal_type_detector": "tests.test_catalog_preprocessing_references::test_signal_detector_scoring_contract",
     "models.ensembles.moment_stack": "tests.test_catalog_aom_profiles::test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit",
-    "models.multiblock.mir_pls": "tests.test_catalog_analytic_profiles::test_mir_pls_inverts_one_dimensional_calibration_with_regularization",
+    "models.multiblock.mir_pls": "tests.test_catalog_analytic_profiles::test_mir_pls_inverts_one_dimensional_calibration",
     "models.sparse.fused_sparse_pls": "tests.test_catalog_analytic_profiles::test_fused_sparse_pls_three_feature_fusion_has_closed_form",
     "selection.scars": "tests.test_catalog_analytic_profiles::test_scars_stability_and_fold_error_with_recorded_draws",
 }

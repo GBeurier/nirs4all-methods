@@ -203,7 +203,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "mir_pls": (
         "Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.",
-        "This is an implementation-specific regularized pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.",
+        "This is an implementation-specific pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "so_pls": (
@@ -1117,18 +1117,15 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'coefficients on the original scale, the intercept, the column '
                                'means and scales, the block weights, in-sample predictions and '
                                'the RMSE.')},
- 'mir_pls': {'implementation': 'The regularizer is $10^{-6}$ of each diagonal term, so the unit of '
-                               'the spectra or of a target has no effect. With fewer components '
-                               'than targets it is $10^{-6}$ of the mean diagonal, and the relative '
-                               'units of the targets count. Treat this as '
+ 'mir_pls': {'implementation': 'The unit of the spectra has no effect. With fewer components than '
+                               'targets, the relative units of the targets count. Treat this as '
                                'a compact library-specific variant and validate it directly rather '
                                'than attributing properties of unrelated MIR or OSC algorithms.',
              'paper': 'Implementation-specific inverse-regression construction; no canonical paper '
                       'is claimed.',
              'principle': 'This routine fits a SIMPLS mapping from Y to X and then converts that '
-                          'map into a predictor from X to Y with the regularized right '
-                          'pseudoinverse $\\mathbf A^T(\\mathbf G+10^{-6}\\operatorname{diag}\\mathbf '
-                          'G)^{-1}$ with $\\mathbf G=\\mathbf A\\mathbf A^T$. The name does not denote a fixed mid-infrared absorbance '
+                          'map into a predictor from X to Y with the Moore-Penrose '
+                          'pseudoinverse $\\mathbf A^+$ of its coefficients $\\mathbf A$. The name does not denote a fixed mid-infrared absorbance '
                           'transform or OSC procedure.',
              'title': 'MIR-PLS inverse-regression variant'},
  'missing_aware_nipals': {

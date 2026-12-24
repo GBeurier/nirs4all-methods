@@ -5667,13 +5667,13 @@
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
     "docs/_extras/method_articles/diagnostics.yaml": "94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
-    "docs/_extras/method_articles/models.yaml": "ec78db75b0d48ef4b8e883ab4f607aafdb1b63c4800bae1319c764313c03098c",
+    "docs/_extras/method_articles/models.yaml": "9f364f6ba2c7cc3f23d24eb49fd5c7a74167e2d34c9bbf0d539c59b3d17a5bca",
     "docs/_extras/method_articles/preprocessing.yaml": "5c815e0e33de8198fb61fcf09495245d71a25ea3f14de8ddb9e030c2b0f0c0c0",
     "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
     "docs/_extras/methods_bibliography.py": "f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "89587e1a10f50d5fccb917c85e1f665709db9d5dc024d0515522af50220a2ba2",
-    "docs/_extras/scientific_legacy.py": "b76ffd37bc57ffec1eb4387fb0f145d5c60d942ac4513e6591af1e32fdf9d8d3",
+    "docs/_extras/scientific_legacy.py": "2bba2eadc1c42fdbebda21b4b55a92ef7ed46a90858c525c9e870854a382fa93",
     "docs/_extras/scientific_remaining.py": "19c258ac6bff968bf7e099ae320fe5cbb05f19813713af6e41e132263ddbb42c"
   }
 }

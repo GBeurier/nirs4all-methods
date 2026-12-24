@@ -5521,17 +5521,17 @@ write.table(prediction, file='{pred_path}', sep=',', row.names=FALSE, col.names=
 class _MirPlsRReference(_AffineRPlsReference):
     """Invert the independently fitted reverse SIMPLS coefficients."""
 
-    notes = ("R pls::simpls.fit fits X on Y; a linear solve evaluates the "
-             "regularized pseudoinverse used to predict Y from X.")
+    notes = ("R pls::simpls.fit fits X on Y; a singular value decomposition gives the "
+             "pseudoinverse used to predict Y from X.")
 
     def _r_coefficients(self) -> str:
         return f"""
 components <- min({self._k}, nrow(Y) - 1L, ncol(Y))
 fit <- pls::simpls.fit(Y, X, ncomp=components, center=TRUE, stripped=TRUE)
 reverse <- matrix(fit$coefficients[, , components], nrow=ncol(Y))
-gram <- tcrossprod(reverse)
-diag(gram) <- diag(gram) + 1e-6 * (if (components < ncol(Y)) mean(diag(gram)) else diag(gram))
-B <- t(solve(gram, reverse))
+parts <- svd(reverse)
+kept <- parts$d > max(dim(reverse)) * .Machine$double.eps * parts$d[1L]
+B <- parts$v[, kept, drop=FALSE] %*% (t(parts$u[, kept, drop=FALSE]) / parts$d[kept])
 Xmean <- fit$Ymeans
 Ymean <- fit$Xmeans
 """

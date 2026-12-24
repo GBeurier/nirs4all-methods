@@ -27,11 +27,11 @@ parity:
     - id: "audited_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"
-      reference: "No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter."
+      reference: "No published implementation verified. The former reference fits a reverse PLS model and constructs the pseudoinverse in the adapter."
       scenario: "Four scalar training pairs and separate evaluation inputs, with one component."
-      output: "Closed-form regularized inverse slope 2/(4*(1+1e-6)) around the calibration means."
+      output: "Closed-form inverse slope 1/2 around the calibration means."
       metric: "The native witness checks the stated analytic or limiting prediction through the public binding."
-      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization"
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration"
 bench:
   bench_id: "models.multiblock.mir_pls"
   registry_entry: null

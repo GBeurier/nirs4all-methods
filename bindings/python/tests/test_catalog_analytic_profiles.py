@@ -189,13 +189,13 @@ def test_fused_sparse_pls_three_feature_fusion_has_closed_form():
     )
 
 
-def test_mir_pls_inverts_one_dimensional_calibration_with_regularization():
+def test_mir_pls_inverts_one_dimensional_calibration():
     target = np.arange(4.0)
     source = (2 * target + 4)[:, None]
     heldout = np.array([[11.0], [1.0]])
-    # The reverse one-component fit has exact slope two. Its regularized
-    # inverse is 2 / (4 * (1 + 1e-6)) around the training feature and target means.
-    expect = 1.5 + (heldout[:, 0] - 7) * 2 / (4 * (1 + 1e-6))
+    # The reverse one-component fit has exact slope two. Its inverse is 1 / 2
+    # around the training feature and target means.
+    expect = 1.5 + (heldout[:, 0] - 7) / 2
     model = roles.MIRPLS(n_components=1).fit(source, target)
     np.testing.assert_allclose(model.predict(heldout), expect, rtol=1e-14, atol=1e-14)
 
