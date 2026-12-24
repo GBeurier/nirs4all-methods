@@ -39,10 +39,8 @@ def check(model, expected, x_new):
     if model.selection == "global":
         np.testing.assert_allclose(result["rmse_curves"], errors, rtol=0, atol=LAST_BIT)
     else:
-        # As in pop_pls, 200 power steps give the leading direction. Close
-        # singular values (ratio 0.975 in one fold) leave 5.3e-6 on one operator.
         scores = result["component_scores"].reshape(errors.T.shape)
-        np.testing.assert_allclose(scores, errors.T, rtol=0, atol=1e-5)
+        np.testing.assert_allclose(scores, errors.T, rtol=0, atol=TOL)
     probabilities = np.asarray(expected["probabilities"])
     tol = LAST_BIT if k == 12 else TOL
     np.testing.assert_allclose(

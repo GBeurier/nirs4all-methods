@@ -671,54 +671,24 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
     }
 }
 
-void dominant_left_direction(const std::vector<double>& covariance,
-                             std::size_t p,
-                             std::size_t q,
-                             std::vector<double>& direction) {
-    direction.assign(p, 0.0);
+// Leading left singular vector of the covariance, zero when it has vanished.
+// One target keeps the covariance itself: its caller divides by the norm.
+[[nodiscard]] n4m_status_t dominant_left_direction(::n4m::core::Context& ctx,
+                                                   const std::vector<double>& covariance,
+                                                   std::size_t p,
+                                                   std::size_t q,
+                                                   std::size_t component,
+                                                   double vanished,
+                                                   std::vector<double>& direction) {
     if (q == 1U) {
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            direction[feature] = covariance[idx(feature, q, 0)];
-        }
-        return;
+        direction = covariance;
+        return N4M_OK;
     }
-
-    std::vector<double> gram(p * p, 0.0);
-    for (std::size_t row = 0; row < p; ++row) {
-        for (std::size_t col = 0; col < p; ++col) {
-            double sum = 0.0;
-            for (std::size_t target = 0; target < q; ++target) {
-                sum += covariance[idx(row, q, target)] * covariance[idx(col, q, target)];
-            }
-            gram[idx(row, p, col)] = sum;
-        }
+    direction.assign(p, 0.0);
+    if (std::sqrt(squared_norm(covariance)) < vanished) {
+        return N4M_OK;
     }
-    direction[0] = 1.0;
-    std::vector<double> next(p, 0.0);
-    for (int iter = 0; iter < 200; ++iter) {
-        std::fill(next.begin(), next.end(), 0.0);
-        for (std::size_t row = 0; row < p; ++row) {
-            for (std::size_t col = 0; col < p; ++col) {
-                next[row] += gram[idx(row, p, col)] * direction[col];
-            }
-        }
-        const double norm = std::sqrt(squared_norm(next));
-        if (norm <= std::numeric_limits<double>::epsilon()) {
-            return;
-        }
-        for (double& value : next) {
-            value /= norm;
-        }
-        double delta = 0.0;
-        for (std::size_t i = 0; i < p; ++i) {
-            const double diff = next[i] - direction[i];
-            delta += diff * diff;
-        }
-        direction = next;
-        if (delta < 1e-24) {
-            break;
-        }
-    }
+    return ::n4m::core::simpls_leading_direction(ctx, covariance, p, q, component, direction);
 }
 
 [[nodiscard]] n4m_status_t fit_pop_sequence(::n4m::core::Context& ctx,
@@ -751,7 +721,11 @@ void dominant_left_direction(const std::vector<double>& covariance,
         std::vector<double> transformed_covariance;
         apply_covariance(matrices[op_index], covariance, p, q, transformed_covariance);
         std::vector<double> direction;
-        dominant_left_direction(transformed_covariance, p, q, direction);
+        const n4m_status_t status = dominant_left_direction(
+            ctx, transformed_covariance, p, q, comp, kEps, direction);
+        if (status != N4M_OK) {
+            return status;
+        }
         const double direction_norm = std::sqrt(squared_norm(direction));
         if (direction_norm < kEps) {
             continue;

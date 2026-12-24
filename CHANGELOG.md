@@ -64,6 +64,12 @@ R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.
 Their predictions change when the threshold drops a feature.
 
+Every language: `pop_pls` with several targets uses the exact leading singular
+direction, as SIMPLS does. It stopped after 200 power steps. The error depended
+on the ratio of the two leading singular values of X'Y: relative to the largest
+coefficient, about 1e-12 at 0.7, 5e-4 at 0.975, and another direction at 0.999.
+The fit is also faster. One target keeps its results to the last bit.
+
 Python: every `n4m` transform, sample filter and splitter uses its present
 parameters in the next `fit`. After `set_params` or an assignment, 67 classes
 kept the parameters of their first `fit`. `CompositeFilter` also kept the rows

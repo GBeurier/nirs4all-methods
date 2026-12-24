@@ -71,6 +71,21 @@ def test_one_identity_operator_is_plain_pls(cls, multioutput, data):
     np.testing.assert_allclose(predictions.reshape(9, -1), expected, rtol=0, atol=1e-10)
 
 
+@pytest.mark.parametrize("ratio", [0.7, 0.975, 0.999])
+def test_close_singular_values_give_the_leading_direction(ratio):
+    """X'Y has the singular values 1, ratio and 0.5."""
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(60, 40))
+    x -= x.mean(axis=0)
+    left = np.linalg.qr(rng.normal(size=(40, 3)))[0]
+    right = np.linalg.qr(rng.normal(size=(3, 3)))[0]
+    y = np.linalg.pinv(x.T) @ (left * [1, ratio, 0.5]) @ right.T
+    folds = np.arange(60) % 4
+    model = roles.POPPLS(max_components=1, **IDENTITY).fit(x, y, fold_ids=folds)
+    expected = simpls(x, y, 1)(x)
+    np.testing.assert_allclose(model.predict(x), expected, rtol=0, atol=1e-11 * np.abs(y).max())
+
+
 @BOTH
 def test_input_coefficients_reproduce_the_training_fit(cls, data):
     x, y, folds, _ = data
