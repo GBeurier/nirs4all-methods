@@ -38,7 +38,7 @@ Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, S
 
 ### Mathematical principle
 
-Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd iterations up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those indices, and use the sorted complement as test.
+Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd iterations up to `max_iter`. Select the nearest observed sample to each centroid (the first of equally near ones), deduplicate those indices, and use the sorted complement as test.
 
 ### Appropriate uses
 

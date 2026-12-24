@@ -1290,8 +1290,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "principle": (
             "Set k to the requested training count, initialize k centroids with seeded k-means++, and run "
-            "Lloyd iterations up to `max_iter`. Select the nearest observed sample to each centroid, "
-            "deduplicate those indices, and use the sorted complement as test."
+            "Lloyd iterations up to `max_iter`. Select the nearest observed sample to each centroid "
+            "(the first of equally near ones), deduplicate those indices, and use the sorted complement as test."
         ),
         "use_cases": "Selecting observed spectra near cluster centers as a representative training subset.",
         "limitations": (

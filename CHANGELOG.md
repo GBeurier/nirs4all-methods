@@ -93,6 +93,10 @@ Breaking, every language: `selection.ipw`, and `selection.interval_select` and
 targets: select for each target. They judged only the first one and did not say so.
 `scoring="r2"` averages over the targets and still accepts them.
 
+Breaking, every language: the `kmeans` splitter takes the first row of a cluster of two
+rows. Both are equally far from the centre and rounding decided, so the folds could
+differ between machines. Most splits change by such exchanges.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

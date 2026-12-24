@@ -149,3 +149,14 @@ def test_stepwise_r2_judges_all_targets(role, options):
         for target in (y, y[:, ::-1])
     ]
     np.testing.assert_array_equal(*fit)
+
+
+def test_kmeans_splitter_takes_the_first_row_of_a_pair():
+    rng = np.random.default_rng(0)
+    centres = 100 * rng.normal(size=(8, 5))
+    x = np.repeat(centres, 2, axis=0) + rng.normal(size=(16, 5))
+    for seed in range(5):
+        moved = x * (1 + 1e-15 * rng.normal(size=x.shape))
+        train, test = next(iter(roles.KMeans(test_size=0.5, seed=seed).split(moved)))
+        np.testing.assert_array_equal(train, np.arange(0, 16, 2))
+        np.testing.assert_array_equal(test, np.arange(1, 16, 2))
