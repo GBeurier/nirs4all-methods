@@ -43,10 +43,10 @@ n4m_status_t draw_nonempty(Context& ctx, DrawSource& draws, std::size_t width,
 }
 
 n4m_status_t evaluate(Context& ctx, const Matrix& x, const Matrix& y, DrawSource& draws,
-                      Chromosome& chromosome) {
+                      double small_support_fitness, Chromosome& chromosome) {
     const auto columns = chromosome.support();
     if (columns.size() < 2) {
-        chromosome.fitness = 100.0;
+        chromosome.fitness = small_support_fitness;
         return N4M_OK;
     }
     std::vector<Index> permutation;
@@ -155,7 +155,7 @@ n4m_status_t select_by_binary_ga(Context& ctx, const n4m_matrix_view_t& X,
         for (Index i = 0; i < params.population_size; ++i) {
             auto& chromosome = population[size(i)];
             if (std::isnan(chromosome.fitness)) {
-                status = evaluate(ctx, x, y, draws, chromosome);
+                status = evaluate(ctx, x, y, draws, params.small_support_fitness, chromosome);
                 if (status != N4M_OK) return status;
             }
             fitness.at(g, i) = chromosome.fitness;

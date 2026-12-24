@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #pragma once
 
+#include <limits>
+
 #include "core/common/draws.hpp"
 #include "core/method_result.hpp"
 
@@ -12,6 +14,9 @@ struct BinaryGaParams {
     std::int64_t zero_to_one_ratio;
     bool use_parent_fitness;
     bool first_widest = false;
+    // Fitness of a support of 0 or 1 wavelength. PRESS has the unit of the
+    // squared target, so a finite value makes the selection depend on it.
+    double small_support_fitness = std::numeric_limits<double>::infinity();
 };
 
 // Draws: initialization/retries use binary draws; each evaluated support of

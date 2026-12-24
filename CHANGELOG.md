@@ -83,6 +83,11 @@ is added to the target. Its weights came from a search that started far from the
 solution when the target has a large mean, so target + 100 moved the predictions by 5 %
 of the range. All its weights change; the cross-validated error of the blend is lower.
 
+Breaking, every language: `selection.ga` with `procedure="elitist_binary"` does not
+depend on the unit of the target. A subset of one wavelength had the fixed error 100,
+so a target in g/kg could keep one wavelength in place of five. It now loses against
+every larger subset. `preset="plsvarsel"` keeps the 100 of the package.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

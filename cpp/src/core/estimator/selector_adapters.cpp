@@ -912,7 +912,9 @@ std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
             const auto population = p.get_int("binary_population_size");
             const core::BinaryGaParams params{population, p.get_int("generations"),
                 p.get_int("zero_to_one_ratio"), p.get_int("mutation_fitness") == 1,
-                p.get_int("terminal_rule") == 1};
+                p.get_int("terminal_rule") == 1,
+                // plsVarSel ga_pls returns 100 there.
+                p.get_int("preset") == 1 ? 100.0 : std::numeric_limits<double>::infinity()};
             return core::select_by_binary_ga(ctx, *in.X, *in.Y, params, draws, out);
         }
         core::GaParams gp;

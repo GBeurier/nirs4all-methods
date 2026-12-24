@@ -100,3 +100,28 @@ def test_blender_adds_a_constant_of_the_target_to_the_predictions():
     first = roles.AOMRidgeBlender().fit(x, y).predict(x)
     second = roles.AOMRidgeBlender().fit(x, y + 100).predict(x)
     np.testing.assert_allclose(second - 100, first, atol=1e-9)
+
+
+def test_genetic_selection_ignores_the_unit_of_the_target():
+    x, rng = _spectra(48, 24, noise=0.05)
+    y = 10 + 3 * x[:, 4] - 2 * x[:, 15] + 0.05 * rng.normal(size=48)
+    options = {"binary_population_size": 20, "generations": 4}
+
+    def fit(target, **more):
+        return roles.GA(**options, **more).fit(x, target)
+
+    percent = fit(y, procedure="elitist_binary")
+    grams = fit(1000 * y, procedure="elitist_binary")
+    assert list(percent.selected_indices_) == list(grams.selected_indices_)
+
+    for more, expected in (
+        ({"procedure": "elitist_binary"}, np.inf),
+        ({"preset": "plsvarsel"}, 100.0),
+    ):
+        result = fit(y, zero_to_one_ratio=20, **more).fit_result_
+        # The first generation, before the preset keeps a parent's fitness.
+        sizes = result["population_by_generation"][:20].sum(1)
+        fitness = result["fitness_by_generation"][0]
+        assert (sizes == 1).any()
+        assert (fitness[sizes == 1] == expected).all()
+        assert (fitness[sizes > 1] != expected).all()
