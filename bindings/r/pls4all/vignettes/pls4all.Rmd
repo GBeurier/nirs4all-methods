@@ -59,8 +59,8 @@ n4m_abi_version()
 
 ## Supported algorithms
 
-`n4m_fit()` selects the solver via the `algo` argument. Recognised
-values include `"pls_nipals"` (default), `"pls_simpls"`, `"pls_svd"`,
+`n4m_fit()` selects the solver via the `algo` argument, which has no
+default. Recognised values include `"pls_nipals"`, `"pls_simpls"`, `"pls_svd"`,
 `"pls_kernel_algorithm"`, `"pls_wide_kernel"`,
 `"pls_orthogonal_scores"`, `"pls_power"`, `"pls_randomized_svd"`, and
 `"pcr_svd"`. The full algorithm taxonomy is documented in the package
@@ -82,12 +82,14 @@ all.equal(n4m_predict(fit_simpls, X[1:5, ]),
   (sparse SIMPLS, CPPLS, weighted, robust, ridge, continuum,
   multi-block, GLM, MIR, PDS, DS, and others) with a unified
   parameter-list interface.
-* Variable-selection wrappers (`spa_select`, `cars_select`,
-  `variable_select_rank`) return a ranked feature index suitable for
-  downstream model retraining.
-* Diagnostics (`pls_diagnostics_compute`, `approximate_press_compute`,
-  `pls_monitoring_run`) implement Hotelling T-squared, Q residuals,
+* Variable-selection wrappers (`spa_select`, `cars_select`, `vip_select`,
+  `coefficient_select`) return the selected feature indices, ready for
+  training a model on these columns.
+* Diagnostics (`pls_diagnostics`, `approximate_press`,
+  `pls_monitoring`) implement Hotelling T-squared, Q residuals,
   DModX, and process-monitoring alarms.
+* `vip_select`, `pls_diagnostics` and `pls_monitoring` need the training
+  scores: fit the model with `n4m_fit(..., store_scores = TRUE)`.
 
 See the project [repository](https://github.com/GBeurier/nirs4all-methods) and the
 cross-binding parity reports at

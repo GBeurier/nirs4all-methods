@@ -59,7 +59,8 @@ cd bindings/matlab
 build_mex
 ```
 
-`build_mex.m` installs these compiled shims into `bindings/matlab/+n4m`:
+`build_mex.m` compiles every file of `bindings/matlab/mex` into
+`bindings/matlab/+n4m`. The main shims are:
 
 - `n4m_preprocess_mex`
 - `n4m_split_mex`

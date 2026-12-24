@@ -149,8 +149,8 @@ performs no numerical preprocessing or orchestration. Its native contract,
 strides, train-only scaler statistics, unknown categories, complete state and
 refusals are exercised in `tests/multimodal.rs`.
 
-This crate is binding work only: crate version 0.1.4 tracks the additive ABI-2.5
-inspection surface and is not an independent numerical-engine release. It
+This crate is binding work only and is not an independent numerical-engine
+release: crate version 0.8 follows Methods 1.11 (ABI 2.32). It
 requires a prebuilt `libn4m`. The default
 `linked` feature validates every Rust extern declaration against the installed
 public headers at build time; it is the development and CI mode.
@@ -160,7 +160,7 @@ public headers at build time; it is the development and CI mode.
 The crates.io identity is [`n4m`](https://crates.io/crates/n4m), versioned
 independently from the Methods engine. Maintainers publish only through
 `.github/workflows/release-n4m-crate.yml` with an exact component tag matching
-the manifest, for example `n4m-v0.1.4`. A manual workflow dispatch is always a
+the manifest, for example `n4m-v0.8.0`. A manual workflow dispatch is always a
 dry run: it builds `libn4m`, runs `cargo package --locked`, uploads the `.crate`
 and file inventory as GitHub Actions artifacts, and records build provenance,
 but it has no publication path.

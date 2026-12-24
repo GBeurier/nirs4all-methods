@@ -141,7 +141,7 @@ implementation.
 | `pcr` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | `scikit-learn` | `pls` | — |
 | `opls` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `ropls` | — |
 | `sparse_simpls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | — | `mixOmics`<br>`spls` | — |
-| `di_pls` | ✓ | — | — | `diPLSlib` | — | — |
+| `di_pls` | ✓ | `di_pls()` | `n4m.di_pls` | `diPLSlib` | — | — |
 | `recursive_pls` | ✓ | `dispatcher` | `MEX/dispatcher`<br>`classdef/factory` | `scikit-learn` | `pls` | — |
 | `cppls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | — | `pls` | — |
 | `weighted_pls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | `scikit-learn` | — | — |
@@ -149,15 +149,15 @@ implementation.
 | `ridge_pls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | `scikit-learn` | — | — |
 | `continuum_regression` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | — | `JICO` | — |
 | `n_pls` | ✓ | `dispatcher` | `MEX/dispatcher`<br>`classdef/factory` | `tensorly` | — | — |
-| `kernel_pls_rbf` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `kernlab+pls` | — |
+| `kernel_pls_rbf` | ✓ | `n4m_method("kernel_pls", ...)` | `n4m.kernel_pls` | — | `kernlab+pls` | — |
 | `o2pls` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `OmicsPLS` | — |
-| `approximate_press` | ✓ | — | — | — | `pls` | — |
+| `approximate_press` | ✓ | `approximate_press()` | `n4m.approximate_press` | — | `pls` | — |
 | `pls_diagnostic_t2` | ✓ | — | — | — | `mdatools` | — |
 | `pls_diagnostic_q` | ✓ | — | — | — | `mdatools` | — |
-| `pls_monitoring` | ✓ | — | — | — | `mdatools` | — |
-| `one_se_rule` | ✓ | — | — | — | `pls` | — |
+| `pls_monitoring` | ✓ | `pls_monitoring()` | `n4m.pls_monitoring` | — | `mdatools` | — |
+| `one_se_rule` | ✓ | `one_se_rule()` | `n4m.one_se_rule` | — | `pls` | — |
 | `so_pls` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `multiblock` | — |
-| `on_pls` | ✓ | — | — | `OnPLS` | — | — |
+| `on_pls` | ✓ | `on_pls_fit()` | `n4m.on_pls` | `OnPLS` | — | — |
 | `rosa` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `multiblock` | — |
 | `vissa_select` | ✓ | `dispatcher` | `MEX/dispatcher` | `auswahl` | — | — |
 | `pso_select` | ✓ | `dispatcher` | `MEX/dispatcher` | `pyswarms` | — | — |
@@ -167,9 +167,9 @@ implementation.
 | `random_subspace_pls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher` | `scikit-learn` | — | — |
 | `pls_glm` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `plsRglm` | — |
 | `pls_qda` | ✓ | `dispatcher` | `MEX/dispatcher` | `scikit-learn` | — | — |
-| `pls_cox` | ✓ | — | — | — | `plsRcox` | — |
-| `pds` | ✓ | — | — | — | `base` | — |
-| `ds` | ✓ | — | — | — | `base` | — |
+| `pls_cox` | ✓ | `pls_cox_fit()` | `n4m.pls_cox` | — | `plsRcox` | — |
+| `pds` | ✓ | `pds_fit()` | `n4m.pds` | — | `base` | — |
+| `ds` | ✓ | `ds_fit()` | `n4m.ds` | — | `base` | — |
 | `mir_pls` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | — | — | — |
 | `missing_aware_nipals` | ✓ | `dispatcher`<br>`formula/S3` | `MEX/dispatcher`<br>`classdef/factory` | — | `softImpute` | — |
 | `sparse_pls_da` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `mixOmics`<br>`spls` | — |
@@ -183,7 +183,7 @@ implementation.
 | `aom_preprocess` | ✓ | `dispatcher` | `MEX/dispatcher` | `nirs4all` | — | — |
 | `aom_pls` / `aompls` | ✓ | `dispatcher` | `MEX/dispatcher` | `nirs4all` `AOMPLSRegressor` | — | — |
 | `pop_pls` / `poppls` | ✓ | `dispatcher` | `MEX/dispatcher` | `nirs4all` `POPPLSRegressor` | — | — |
-| `variable_select_vip` | ✓ | — | — | — | `plsVarSel` | — |
+| `variable_select_vip` | ✓ | `vip_select()` | `n4m.vip_select` | — | `plsVarSel` | — |
 | `variable_select_coef` | ✓ | — | — | — | `pls` | — |
 | `variable_select_sr` | ✓ | — | — | — | `plsVarSel` | — |
 | `interval_select` | ✓ | `dispatcher` | `MEX/dispatcher` | — | `mdatools` | — |
@@ -244,8 +244,8 @@ implementation.
 - **Validation** — k-fold · LOO · holdout · external-fold · repeated k-fold · Monte-Carlo · Kennard-Stone · SPXY.
 - **Metrics** — regression (RMSE/MAE/bias/R²/Q²/slope/intercept/RPD/RPIQ) · binary classification (sensitivity/specificity/balanced accuracy/precision/F1/MCC/AUC) · multiclass (macro/micro AUC) · calibration.
 
-Full list at [`Overview.md`](Overview.md) ; canonical spec at
-[`Direction_Technique.md`](Direction_Technique.md).
+The [method catalogue](https://methods.nirs4all.org/methods/index.html) gives the full list.
+The [architecture](docs/ARCHITECTURE.md) describes the design.
 
 ---
 

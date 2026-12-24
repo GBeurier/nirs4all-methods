@@ -60,8 +60,8 @@ n4m_abi_version()
 # c(2, 32, 0)
 
 set.seed(42)
-X <- matrix(rnorm(2000), nrow = 200)
-y <- X %*% rnorm(10) + 0.1 * rnorm(200)
+X <- matrix(rnorm(200 * 50), nrow = 200)  # 200 samples, 50 wavelengths
+y <- X[, 1:10] %*% rnorm(10) + 0.1 * rnorm(200)
 
 model <- n4m_fit(X, y, algo = "pls_simpls", n_components = 5)
 preds <- n4m_predict(model, X)
@@ -69,7 +69,8 @@ sqrt(mean((preds - y) ^ 2))
 ```
 
 Preprocessing and splitters are exposed as thin wrappers over the same
-libn4m C ABI:
+libn4m C ABI. The window of a filter must not be wider than the spectra (here 50
+columns):
 
 ```R
 X_snv <- snv_transform(X)

@@ -73,7 +73,7 @@ status codes, zero-on-error rule and fingerprint algorithm.
 | Truncated, checksum-invalid or trailing data is rejected. | Run the inspector before allocating downstream model state. | `N4M_ERR_CORRUPT_BUFFER`; reacquire the artifact. |
 | The writer ABI triple is provenance, not a strict load gate. | Read `writer_abi` and apply the release manifest's compatibility policy. | An ABI difference currently records a context warning; never claim that it guarantees rejection. |
 | N4MM is neither a full Core Archive V2 nor a `.n4a` bundle and has no canonical standalone extension. | Resolve it through the owning archive manifest, then inspect its bytes. | Keep archive metadata, dataset/pipeline contracts and scientific evidence outside N4MM. |
-| Python imports fitted N4MM state; JS currently inspects it; R and MATLAB/Octave have no N4MM import/export wrappers. | Check the selected binding's documented surface before artifact transfer. | Do not infer cross-binding artifact support from method-fit parity. Use C/Python import where supported. |
+| Python, R (`n4m_model_import()`, `n4m_model_export()`) and JS (`NativeModel.fromN4mm()`, `toN4mm()`) import and export fitted N4MM state; MATLAB/Octave has no N4MM import/export wrapper. | Check the selected binding's documented surface before artifact transfer. | Do not infer cross-binding artifact support from method-fit parity. Use the import of C, Python, R or JS. |
 
 ## Scientific contract
 
