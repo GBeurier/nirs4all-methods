@@ -20,7 +20,7 @@ filters.composite:
     quality_min_variance: Smallest allowable within-row population variance in squared intensity units.
     leverage_absolute_threshold: Override the calibrated leverage reference cutoff with a fixed cutoff.
     quality_max_nan_ratio: Largest allowable fraction of missing bands in a row.
-    quality_check_inf: Reject any row containing an infinite intensity.
+    quality_check_inf: Does not change which rows pass. A row with an infinite intensity has no defined variance, so the variance check rejects it in every case.
     mode: Require every enabled detector to pass a spectrum, or accept a spectrum passing at least one.
     leverage_n_components: Number of scores used for leverage when using a PCA representation.
     quality_max_value: Optional upper bound on the intensities of an accepted spectrum.
@@ -97,7 +97,7 @@ filters.spectral_quality:
     diagnostics: Return row-wise pass indicators for missing values, infinity, zeros, variance and both limits.
     min_value: Optional lower bound on the intensities of an accepted spectrum.
     min_variance: Smallest allowable within-row population variance in squared intensity units.
-    check_inf: Reject any row containing an infinite intensity.
+    check_inf: Does not change which rows pass. A row with an infinite intensity has no defined variance, so the variance check rejects it in every case.
     max_nan_ratio: Largest allowable fraction of missing bands in a row.
     max_value: Optional upper bound on the intensities of an accepted spectrum.
     max_zero_ratio: Largest allowable fraction of exactly zero intensities.
@@ -142,7 +142,7 @@ filters.x_outlier:
   quantitative: true
   parameters:
     diagnostics: Include per-row scores in cutoff units and the fitted threshold. Robust fits also report support and ordinary distances.
-    mcd_schedule: Use the paper schedule, the partitioned MinCovDet schedule above 500 rows, or refine every supplied initial support.
+    mcd_schedule: Use the paper schedule, the partitioned MinCovDet schedule above 500 rows, or refine every supplied initial support. Read only with method="robust_mahalanobis".
     lof_neighbourhood: Include all observations at the k-distance or exactly k nearest neighbours.
     lof_n_neighbors: Number of neighbours before including ties, capped at the training size minus one.
     lof_density_offset: Nonnegative offset added to the mean reachability distance before inversion.
@@ -152,28 +152,28 @@ filters.x_outlier:
     contamination: Expected outlying fraction used to establish a score cutoff where supported.
     seed: Seed that makes random draws reproducible.
     n_estimators: Number of trees in the isolation forest.
-    mcd_start: Construct the initial support from an elemental set or a random h-subset.
-    mcd_h_rounding: Round support down using alpha or up at alpha 0.5.
-    mcd_raw_ddof: Subtract from the raw support size for the covariance divisor.
-    mcd_exact_fit_support: Include every point on a singular fitted subspace or keep the fitted subset.
-    mcd_correct_trivial_fits: Apply correction and reweighting to univariate and full-support fits.
-    mcd_raw_consistency: Use the median squared distance or the normal support-fraction correction.
-    mcd_cutoff: Include or exclude equality at the automatic reweighting and mask cutoffs.
-    mcd_reweight_ddof: Subtract from the reweighted support size for the refit covariance divisor.
-    mcd_reweight_consistency: Skip normal correction, always apply it, or apply only after trimming with no constant column.
-    mcd_kmini: Maximum number of initial screening subsets in a large-population search.
+    mcd_start: Construct the initial support from an elemental set or a random h-subset. Read only with method="robust_mahalanobis".
+    mcd_h_rounding: Round support down using alpha or up at alpha 0.5. Read only with method="robust_mahalanobis".
+    mcd_raw_ddof: Subtract from the raw support size for the covariance divisor. Read only with method="robust_mahalanobis".
+    mcd_exact_fit_support: Include every point on a singular fitted subspace or keep the fitted subset. Read only with method="robust_mahalanobis".
+    mcd_correct_trivial_fits: Apply correction and reweighting to univariate and full-support fits. Read only with method="robust_mahalanobis".
+    mcd_raw_consistency: Use the median squared distance or the normal support-fraction correction. Read only with method="robust_mahalanobis".
+    mcd_cutoff: Include or exclude equality at the automatic reweighting and mask cutoffs. Read only with method="robust_mahalanobis".
+    mcd_reweight_ddof: Subtract from the reweighted support size for the refit covariance divisor. Read only with method="robust_mahalanobis".
+    mcd_reweight_consistency: Skip normal correction, always apply it, or apply only after trimming with no constant column. Read only with method="robust_mahalanobis".
+    mcd_kmini: Maximum number of initial screening subsets in a large-population search. Read only with method="robust_mahalanobis".
     mcd_support_fraction: Fraction of rows in the raw robust covariance support when no exact count is
-      specified.
-    mcd_nmini: Number of rows used to define a screening subset for large populations.
-    mcd_h: Raw support size, greater than the dimension. Below the paper default, breakdown protection decreases.
+      specified. Read only with method="robust_mahalanobis".
+    mcd_nmini: Number of rows used to define a screening subset for large populations. Read only with method="robust_mahalanobis".
+    mcd_h: Raw support size, greater than the dimension. Below the paper default, breakdown protection decreases. Read only with method="robust_mahalanobis".
     method: Select the global or local measure of spectral outlyingness.
-    mcd_max_c_steps: Maximum concentration steps in final refinement. Zero means to convergence.
-    mcd_finite_sample_correction: Adjust the robust covariance scale for the calibration sample size.
+    mcd_max_c_steps: Maximum concentration steps in final refinement. Zero means to convergence. Read only with method="robust_mahalanobis".
+    mcd_finite_sample_correction: Adjust the robust covariance scale for the calibration sample size. Read only with method="robust_mahalanobis".
     max_samples: Number of training spectra sampled for each isolation tree.
-    mcd_input: Type of supplied MCD initialization data (permutations, initial supports, raw support, or initial estimates).
-    mcd_assume_centered: Use a fixed zero centre in the final raw and reweighted fits.
-    mcd_alpha: Set the floor support and finite-sample corrections. Ceiling rounding requires 0.5.
-    mcd_nsamp: Number of random starting subsets considered by the robust covariance search.
+    mcd_input: Type of supplied MCD initialization data (permutations, initial supports, raw support, or initial estimates). Read only with method="robust_mahalanobis".
+    mcd_assume_centered: Use a fixed zero centre in the final raw and reweighted fits. Read only with method="robust_mahalanobis".
+    mcd_alpha: Set the floor support and finite-sample corrections. Ceiling rounding requires 0.5. Read only with method="robust_mahalanobis".
+    mcd_nsamp: Number of random starting subsets considered by the robust covariance search. Read only with method="robust_mahalanobis".
   reference_notes: |-
     The secondary FAST-MCD reference is scikit-learn 1.9.1 `MinCovDet`. `sklearn_1_9` uses ceiling support, strict reweighting, population scatter at both stages and both normal-consistency factors.
 

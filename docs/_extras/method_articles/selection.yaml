@@ -407,7 +407,7 @@ selection.iriv:
     3. Continue until a round retains every candidate. A new round needs at least five candidate wavelengths for viable mask sampling. In the final backward check, remove a wavelength only if the resulting validation RMSE does not increase.
   quantitative: true
   parameters:
-    preset: The libpls_1_95 preset reports an impossible sampling loop if at most three active variables remain.
+    preset: Does not change the result. The fit is refused when at most three active variables remain, and libpls_1_95 only changes the text of that error.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.
