@@ -540,31 +540,44 @@ void predict_rows(const Vec& Z, std::size_t cols, const Head& h, std::size_t q,
 }
 
 // Held-out rows (`rows_out` of each oof) of every Ridge candidate from one
-// eigendecomposition V diag(s) V' of the training kernel Ztr Ztr':
-// Zva Ztr' V diag(1 / (s + lambda)) V' (Y - mean) + mean.
+// eigendecomposition V diag(s) V' of the smaller Gram matrix of the training rows:
+// wide block: Zva Ztr' V diag(1 / (s + lambda)) V' (Y - mean) + mean, from Ztr Ztr',
+// otherwise:  Zva V diag(1 / (s + lambda)) V' Ztr' (Y - mean) + mean, from Ztr' Ztr.
 n4m_status_t ridge_path(const std::vector<HeadSpec>& grid, const Vec& Ztr, const Vec& Zva,
                         std::size_t cols, const Vec& Y, std::size_t q, const Index& rows_out,
                         std::vector<Vec>& oof) {
-    const std::size_t n = Y.size() / q, m = rows_out.size();
-    Vec s(n), V(n * n), cross(m * n), left(m * n), right(n * q);
-    const n4m_status_t st = n4m_symmetric_eigh(
-        gram(Ztr, n, cols).data(), static_cast<std::int64_t>(n), s.data(), V.data());
+    const std::size_t n = Y.size() / q, m = rows_out.size(), k = std::min(n, cols);
+    const bool wide = cols > n;
+    Vec G(k * k), s(k), V(k * k), left(m * k), right(k * q);
+    linalg::gemm(wide ? linalg::Trans_No : linalg::Trans_Yes,
+                 wide ? linalg::Trans_Yes : linalg::Trans_No, k, k, wide ? cols : n, 1.0,
+                 Ztr.data(), cols, Ztr.data(), cols, 0.0, G.data(), k);
+    const n4m_status_t st =
+        n4m_symmetric_eigh(G.data(), static_cast<std::int64_t>(k), s.data(), V.data());
     if (st != N4M_OK) return st;
     const Vec mean = grid.front().center_y ? column_means(Y, n, q) : Vec(q, 0.0);
     Vec Yc(Y);
     subtract_mean(Yc, n, mean);
-    linalg::gemm(linalg::Trans_No, linalg::Trans_Yes, m, n, cols, 1.0, Zva.data(), cols,
-                 Ztr.data(), cols, 0.0, cross.data(), n);
-    linalg::gemm(linalg::Trans_No, linalg::Trans_No, m, n, n, 1.0, cross.data(), n, V.data(), n,
-                 0.0, left.data(), n);
-    linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, n, q, n, 1.0, V.data(), n, Yc.data(), q,
-                 0.0, right.data(), q);
+    Vec valid, target;  // Zva and Y - mean in the coordinates of the Gram matrix
+    if (wide) {
+        valid.resize(m * k);
+        linalg::gemm(linalg::Trans_No, linalg::Trans_Yes, m, k, cols, 1.0, Zva.data(), cols,
+                     Ztr.data(), cols, 0.0, valid.data(), k);
+    } else {
+        target.resize(k * q);
+        linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, k, q, n, 1.0, Ztr.data(), cols,
+                     Yc.data(), q, 0.0, target.data(), q);
+    }
+    linalg::gemm(linalg::Trans_No, linalg::Trans_No, m, k, k, 1.0, (wide ? valid : Zva).data(), k,
+                 V.data(), k, 0.0, left.data(), k);
+    linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, k, q, k, 1.0, V.data(), k,
+                 (wide ? Yc : target).data(), q, 0.0, right.data(), q);
     for (std::size_t c = 0; c < grid.size(); ++c) {
         for (std::size_t i = 0; i < m; ++i) {
             for (std::size_t t = 0; t < q; ++t) {
                 double acc = 0.0;
-                for (std::size_t a = 0; a < n; ++a) {
-                    acc += left[i * n + a] * right[a * q + t] /
+                for (std::size_t a = 0; a < k; ++a) {
+                    acc += left[i * k + a] * right[a * q + t] /
                            (std::max(s[a], 0.0) + grid[c].lambda);
                 }
                 oof[c][rows_out[i] * q + t] = acc + mean[t];
@@ -903,7 +916,7 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
         if (st == N4M_OK) st = apply_design(ctx, operators, Xva, fold.valid.size(), p, d, Zva);
         if (st != N4M_OK) return st;
         const std::size_t width = d.ops.size() * p;
-        if (options.ridge_path && width > fold.train.size()) {
+        if (options.ridge_path) {
             st = ridge_path(grid, Ztr, Zva, width, Ytr, q, fold.valid, oof);
             if (st != N4M_OK) return st;
             continue;
