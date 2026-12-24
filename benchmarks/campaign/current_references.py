@@ -1911,7 +1911,7 @@ def original_cases(args):
         (x, y, query),
         params,
         lambda: {"prediction": predict(method, params, x, y, query).ravel()},
-        {"prediction": 1.5 + (query[:, 0] - 7) * 2 / (4 + 1e-6)},
+        {"prediction": 1.5 + (query[:, 0] - 7) * 2 / (4 * (1 + 1e-6))},
     )
 
     x = np.array(list(product((-1.0, 1.0), repeat=3)))

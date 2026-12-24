@@ -21,7 +21,7 @@ Implementation-specific inverse-regression construction; no canonical paper is c
 
 ### Mathematical principle
 
-This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf A\mathbf A^T+10^{-6}\mathbf I)^{-1}$. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
+This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf G+10^{-6}\operatorname{diag}\mathbf G)^{-1}$ with $\mathbf G=\mathbf A\mathbf A^T$. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
 
 ### Appropriate uses
 
@@ -33,7 +33,7 @@ This is an implementation-specific regularized pseudoinverse, not a standard mid
 
 ### Implementation
 
-The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
+The regularizer is $10^{-6}$ of each diagonal term, so the unit of the spectra or of a target has no effect. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
 
 ### Sources and provenance
 
@@ -41,10 +41,10 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 + 1e-6) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization.
+original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 * (1 + 1e-6)) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization.
 
 Four scalar training pairs and separate evaluation inputs, with one component.
-Closed-form regularized inverse slope 2/(4+1e-6) around the calibration means.
+Closed-form regularized inverse slope 2/(4*(1+1e-6)) around the calibration means.
 
 The native witness checks the stated analytic or limiting prediction through the public binding.
 `bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization`

@@ -3979,7 +3979,8 @@ n4m_status_t fit_mir_pls(Context& ctx,
     // Invert (q × p) to (p × q) by least-squares pseudoinverse.
     // Build A = coefs_yx (q × p). We want B (p × q) such that B coefs_yx
     // approximates identity in some sense. For a minimum viable behaviour,
-    // compute B = coefs_yx^T (coefs_yx coefs_yx^T + eps I)^{-1}.
+    // compute B = coefs_yx^T (coefs_yx coefs_yx^T + eps D)^{-1}, D its
+    // diagonal.
     std::vector<double> AAT(q * q, 0.0);
     for (std::size_t i = 0; i < q; ++i) {
         for (std::size_t j = 0; j < q; ++j) {
@@ -3989,7 +3990,7 @@ n4m_status_t fit_mir_pls(Context& ctx,
             }
             AAT[i * q + j] = s;
         }
-        AAT[i * q + i] += 1e-6;
+        AAT[i * q + i] *= 1.0 + 1e-6;  // relative: no unit has an effect
     }
     // Invert AAT.
     std::vector<double> inv(q * q, 0.0);

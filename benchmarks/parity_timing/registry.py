@@ -5557,7 +5557,9 @@ class _MirPlsRReference(_AffineRPlsReference):
 components <- min({self._k}, nrow(Y) - 1L, ncol(Y))
 fit <- pls::simpls.fit(Y, X, ncomp=components, center=TRUE, stripped=TRUE)
 reverse <- matrix(fit$coefficients[, , components], nrow=ncol(Y))
-B <- t(solve(tcrossprod(reverse) + diag(1e-6, ncol(Y)), reverse))
+gram <- tcrossprod(reverse)
+diag(gram) <- diag(gram) * (1 + 1e-6)
+B <- t(solve(gram, reverse))
 Xmean <- fit$Ymeans
 Ymean <- fit$Xmeans
 """

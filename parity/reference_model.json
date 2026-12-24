@@ -2304,7 +2304,7 @@
    "retired_composed_references": [
     "R pls::simpls.fit and regularized inverse regression"
    ],
-   "no_reference": "original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 + 1e-6) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization."
+   "no_reference": "original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 * (1 + 1e-6)) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization."
   },
   "models.multiblock.o2pls": {
    "stochastic": false,

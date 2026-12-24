@@ -124,6 +124,11 @@ is added to the target. Its weights came from a search that started far from the
 solution when the target has a large mean, so target + 100 moved the predictions by 5 %
 of the range. All its weights change; the cross-validated error of the blend is lower.
 
+Every language: the predictions of `models.multiblock.mir_pls` do not depend on the unit of
+the spectra or of a target. The inverse added a fixed 1e-6; it now adds 1e-6 of each
+diagonal term. Spectra around 1 change little, but a target multiplied by 1000 gave
+predictions at 2 % of the right range.
+
 Breaking, every language: `selection.ga` with `procedure="elitist_binary"` does not
 depend on the unit of the target. A subset of one wavelength had the fixed error 100,
 so a target in g/kg could keep one wavelength in place of five. It now loses against

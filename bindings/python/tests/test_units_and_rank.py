@@ -149,3 +149,18 @@ def test_stepwise_r2_judges_all_targets(role, options):
         for target in (y, y[:, ::-1])
     ]
     np.testing.assert_array_equal(*fit)
+
+
+@pytest.mark.parametrize("spectra, targets", [(1e-3, (1.0, 1.0)), (1.0, (1000.0, 1.0)), (20.0, (0.01, 300.0))])
+def test_mir_pls_does_not_depend_on_units(spectra, targets):
+    rng = np.random.default_rng(3)
+    y = rng.normal(size=(40, 2))
+    x = 0.3 * y @ rng.normal(size=(2, 25)) + 0.02 * rng.normal(size=(40, 25))
+    new = x[:7] + 0.01
+    expected = roles.MIRPLS(n_components=2).fit(x, y).predict(new) * targets
+    model = roles.MIRPLS(n_components=2).fit(spectra * x, y * targets)
+    np.testing.assert_allclose(model.predict(spectra * new) / targets, expected / targets, rtol=0, atol=1e-10)
+    # Without noise the inverse gives the targets back, up to the relative term of 1e-6.
+    clean = spectra * (y @ rng.normal(size=(2, 25)))
+    fitted = roles.MIRPLS(n_components=2).fit(clean, y * targets).predict(clean)
+    np.testing.assert_allclose(fitted / targets, y, rtol=0, atol=1e-5)

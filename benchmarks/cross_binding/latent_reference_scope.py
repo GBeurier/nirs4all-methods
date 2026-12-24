@@ -118,7 +118,7 @@ SCOPES = {
     "models.multiblock.mir_pls": LatentScope(
         "models.multiblock.mir_pls", "r_reference.MIRPLS",
         "pls::simpls.fit is the fit primitive inside the Methods qualification policy r_reference.MIRPLS: it fits X on Y, "
-        "and the regularized right pseudoinverse (ridge 1e-6) that turns that map into a predictor of Y is R code of the "
+        "and the regularized right pseudoinverse (relative ridge 1e-6) that turns that map into a predictor of Y is R code of the "
         "harness. This row is an adapted primitive, not a raw R implementation of MIR-PLS, and no independent "
         "implementation of the operation is installed in the qualification runtimes."),
     "models.sparse.fused_sparse_pls": LatentScope(

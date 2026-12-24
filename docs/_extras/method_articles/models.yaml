@@ -523,7 +523,7 @@ models.multiblock.mir_pls:
   principle: Invert a latent calibration learned from responses to predictors using a regularized map.
   mathematics: >-
     This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X
-    to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf A\mathbf A^T+10^{-6}\mathbf I)^{-1}$.
+    to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf G+10^{-6}\operatorname{diag}\mathbf G)^{-1}$ with $\mathbf G=\mathbf A\mathbf A^T$.
     The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
   quantitative: true
   parameters:

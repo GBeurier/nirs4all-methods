@@ -1115,7 +1115,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'coefficients on the original scale, the intercept, the column '
                                'means and scales, the block weights, in-sample predictions and '
                                'the RMSE.')},
- 'mir_pls': {'implementation': 'The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as '
+ 'mir_pls': {'implementation': 'The regularizer is $10^{-6}$ of each diagonal term, so the unit of '
+                               'the spectra or of a target has no effect. Treat this as '
                                'a compact library-specific variant and validate it directly rather '
                                'than attributing properties of unrelated MIR or OSC algorithms.',
              'paper': 'Implementation-specific inverse-regression construction; no canonical paper '
