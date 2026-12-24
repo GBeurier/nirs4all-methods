@@ -823,7 +823,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         }
     } else if (strcmp(algo, "random_subspace_pls") == 0) {
         int ne = get_int_field(params, "n_estimators", 50);
-        int fps = get_int_field(params, "features_per_subspace", 10);
+        int fps = get_int_field(params, "features_per_subspace", 0);
         uint64_t seed = get_u64_field(params, "seed", 0);
         st = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &Xv, &Yv, ne, fps, seed, &mr);
         if (st == N4M_OK) {

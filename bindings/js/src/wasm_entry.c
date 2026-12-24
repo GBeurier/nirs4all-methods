@@ -489,7 +489,7 @@ static int n4m_wasm_model_fit_tier_b(
         }
         case MK_RANDOM_SUBSPACE_PLS: {
             int n_estimators = n_params >= 1 ? (int)params[0] : 50;
-            int feats = n_params >= 2 ? (int)params[1] : 10;
+            int feats = n_params >= 2 ? (int)params[1] : 0;
             uint64_t seed = n_params >= 3 ? (uint64_t)params[2] : 0;
             s = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &xv, &yv, n_estimators,
                                             feats, seed, &res);

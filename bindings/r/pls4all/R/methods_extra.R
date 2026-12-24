@@ -256,14 +256,14 @@ boosting_pls_fit <- function(X, Y, n_components,
 #' Random-subspace PLS (Ho 1998).
 #' @param n_components Integer. Number of latent components.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
-#' @param features_per_subspace Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param features_per_subspace Integer >= 0. Columns drawn for each estimator; 0 takes half of them.
 #' @param seed Integer. Random seed for reproducibility.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 random_subspace_pls_fit <- function(X, Y, n_components,
                                      n_estimators = 50L,
-                                     features_per_subspace = 10L,
+                                     features_per_subspace = 0L,
                                      seed = 0L) {
     n4m_method("random_subspace_pls", X, Y, n_components,
                    params = list(n_estimators = as.integer(n_estimators),

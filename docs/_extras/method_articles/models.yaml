@@ -284,7 +284,7 @@ models.ensembles.random_subspace_pls:
   parameters:
     n_components: Number of latent components extracted (k).
     n_estimators: Number of base PLS sub-models in the ensemble.
-    features_per_subspace: Number of features randomly drawn per random-subspace base learner.
+    features_per_subspace: Number of features randomly drawn per random-subspace base learner. 0 takes half of them (at least 1), as published by Ho (1998).
     seed: Seed that makes random draws reproducible.
   reference_notes: |-
     BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1. Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.

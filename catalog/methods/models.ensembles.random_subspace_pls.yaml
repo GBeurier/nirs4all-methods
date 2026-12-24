@@ -63,8 +63,8 @@ estimator:
       min: 1
     - name: "features_per_subspace"
       type: "int"
-      default: 10
-      min: 1
+      default: 0
+      min: 0
     - name: "seed"
       type: "int"
       default: 0

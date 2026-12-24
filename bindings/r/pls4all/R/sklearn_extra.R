@@ -200,12 +200,12 @@ boosting_pls <- function(formula, data, ncomp = 2L,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
-#' @param features_per_subspace Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param features_per_subspace Integer >= 0. Columns drawn for each estimator; 0 takes half of them.
 #' @param seed Integer. Random seed for reproducibility.
 #' @export
 random_subspace_pls <- function(formula, data, ncomp = 2L,
                                   n_estimators = 50L,
-                                  features_per_subspace = 10L,
+                                  features_per_subspace = 0L,
                                   seed = 0L,
                                   na.action = stats::na.omit) {
     cl <- match.call()

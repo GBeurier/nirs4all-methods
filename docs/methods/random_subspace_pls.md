@@ -60,9 +60,9 @@ Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14. Elementwise ato
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L144). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`random_subspace_pls(formula, data, ncomp = 2L, n_estimators = 50L, features_per_subspace = 10L, seed = 0L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`random_subspace_pls(formula, data, ncomp = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = 0L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
 **MATLAB / Octave (source-verified):** [`random_subspace_pls(X, Y, n_components, n_estimators, ... features_per_subspace, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_subspace_pls.m).
 

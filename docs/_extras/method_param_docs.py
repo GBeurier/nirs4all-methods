@@ -40,7 +40,7 @@ PARAM_DOCS: dict[str, str] = {
     # ---- Ensembles ----
     "n_estimators": "Number of base PLS sub-models in the ensemble.",
     "learning_rate": "Boosting shrinkage applied to each successive base learner.",
-    "features_per_subspace": "Number of features randomly drawn per random-subspace base learner.",
+    "features_per_subspace": "Number of features randomly drawn per random-subspace base learner; 0 takes half of them (at least 1), as published.",
 
     # ---- Multi-block / 3-way ----
     "block_sizes": "Sequence of contiguous block widths defining the X-block partition (columns of X).",

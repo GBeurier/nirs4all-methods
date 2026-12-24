@@ -2793,6 +2793,10 @@ n4m_status_t ensemble_random_subspace_pls_fit(
         set_error(ctx, "null pointer in n4m_ensemble_random_subspace_pls_fit");
         return N4M_ERR_NULL_POINTER;
     }
+    // 0 is half of the columns, as published (Ho 1998).
+    if (features_per_subspace == 0) {
+        features_per_subspace = static_cast<std::int32_t>(std::max<std::int64_t>(X->cols / 2, 1));
+    }
     try {
         ::n4m::core::EnsemblePlsResult res;
         const n4m_status_t status =

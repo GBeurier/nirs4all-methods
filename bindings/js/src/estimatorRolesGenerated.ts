@@ -4406,7 +4406,7 @@ export interface RandomSubspacePLSParams {
     n_components?: number;
     /** Default 50. */
     n_estimators?: number;
-    /** Default 10. */
+    /** Default 0. */
     features_per_subspace?: number;
     /** Optional: unset by default. */
     seed?: number;

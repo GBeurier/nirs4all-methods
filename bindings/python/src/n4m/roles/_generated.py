@@ -4076,7 +4076,7 @@ class RandomSubspacePLS(NativeRegressor):
         *,
         n_components=2,
         n_estimators=50,
-        features_per_subspace=10,
+        features_per_subspace=0,
         seed=None,
     ) -> None:
         self.n_components = n_components

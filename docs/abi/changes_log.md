@@ -31,6 +31,9 @@ The manifest adds the elided parameter `centring` and two presets to
 `models.regularized.robust_pls`. States saved before keep their predictions, and a
 new fit uses the default `l1_median`.
 
+`n4m_ensemble_random_subspace_pls_fit` accepts 0 for `features_per_subspace`: half of
+the columns. It was refused before.
+
 N4MM buffers accept a sparse PLS model of the SIMPLS solver. Its layout is that
 of the other latent models, so the format version does not change. A library
 before ABI 2.32 refuses such a buffer as unsupported.

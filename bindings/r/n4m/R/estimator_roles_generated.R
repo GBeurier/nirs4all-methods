@@ -1228,7 +1228,7 @@ n4m_componentwise_boosting <- function(constant_feature = "center", zero_scale =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_subspace_pls <- function(n_components = 2L, n_estimators = 50L, features_per_subspace = 10L, seed = NULL) {
+n4m_random_subspace_pls <- function(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL) {
   .n4m_estimator("models.ensembles.random_subspace_pls", c("regressor"), list(n_components = n_components, n_estimators = n_estimators, features_per_subspace = features_per_subspace, seed = seed))
 }
 

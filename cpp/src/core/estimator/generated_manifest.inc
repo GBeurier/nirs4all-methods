@@ -1637,12 +1637,12 @@ const PresetValue kPresetValues_models_ensembles_componentwise_boosting_0[] = {{
 const PresetSpec kPresets_models_ensembles_componentwise_boosting[] = {{"mboost", "mboost 2.9-11 glmboost (bols). With center=false pass only zero_scale=unit.", kPresetValues_models_ensembles_componentwise_boosting_0, 2}};
 const std::int64_t kDefault_models_ensembles_random_subspace_pls_n_components[] = {2};
 const std::int64_t kDefault_models_ensembles_random_subspace_pls_n_estimators[] = {50};
-const std::int64_t kDefault_models_ensembles_random_subspace_pls_features_per_subspace[] = {10};
+const std::int64_t kDefault_models_ensembles_random_subspace_pls_features_per_subspace[] = {0};
 const std::int64_t kDefault_models_ensembles_random_subspace_pls_seed[] = {0};
 const ParamSpec kParams_models_ensembles_random_subspace_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_estimators", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_n_estimators, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
-    {"features_per_subspace", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_features_per_subspace, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"features_per_subspace", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_features_per_subspace, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
 };
 const std::int64_t kDefault_models_heads_pls_cox_n_components[] = {2};

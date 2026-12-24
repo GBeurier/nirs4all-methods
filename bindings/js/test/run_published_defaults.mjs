@@ -23,7 +23,7 @@ const same = (actual, expected, label, tolerance = 0) => {
 const PUBLISHED = {
     Ridge: [1], RidgePLS: [1], RobustPLS: [4, 30], CPPLS: [0.5], SparseSIMPLS: [0.05], ECR: [0.5],
     ContinuumRegression: [0.5], FusedSparsePLS: [0.05, 0.05], BaggingPLS: [50, 0], BoostingPLS: [50, 0.1],
-    RandomSubspacePLS: [50, 10, 0],
+    RandomSubspacePLS: [50, COLS / 2, 0],
 };
 for (const [token, params] of Object.entries(PUBLISHED)) {
     same(n4m.fitModel(token, X, y, 2).coefficients, n4m.fitModel(token, X, y, 2, params).coefficients, token);

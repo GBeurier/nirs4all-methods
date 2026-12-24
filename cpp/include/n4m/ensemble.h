@@ -136,7 +136,8 @@ N4M_API n4m_status_t n4m_ensemble_boosting_pls_fit(
     n4m_method_result_t** out_result);
 
 /* Random-subspace PLS (§20). Each of `n_estimators` PLS regressors is
- * fit on a random subset of `features_per_subspace` columns. The
+ * fit on a random subset of `features_per_subspace` columns; 0 takes
+ * half of the columns (at least 1), as published by Ho (1998). The
  * result averages predictions over the missing columns by zero-padding
  * coefficients; output shape identical to bagging_pls_fit plus a
  * scalar `features_per_subspace`.

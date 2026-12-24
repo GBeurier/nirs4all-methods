@@ -9,7 +9,7 @@ random_subspace_pls(
   data,
   ncomp = 2L,
   n_estimators = 50L,
-  features_per_subspace = 10L,
+  features_per_subspace = 0L,
   seed = 0L,
   na.action = stats::na.omit
 )
@@ -26,7 +26,7 @@ containing the response and predictor columns referenced by
 
 \item{n_estimators}{Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.}
 
-\item{features_per_subspace}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{features_per_subspace}{Integer >= 0. Columns drawn for each estimator; 0 takes half of them.}
 
 \item{seed}{Integer. Random seed for reproducibility.}
 

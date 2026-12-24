@@ -465,7 +465,7 @@ class RandomSubspacePLSRegression(_MethodResultRegressor):
         n_components: int = 2,
         *,
         n_estimators: int = 50,
-        features_per_subspace: int = 10,
+        features_per_subspace: int = 0,
         seed: int = 0,
     ) -> None:
         self.n_components = n_components

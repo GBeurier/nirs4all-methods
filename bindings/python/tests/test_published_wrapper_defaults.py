@@ -28,6 +28,7 @@ PUBLISHED = {
     wrappers.RecursivePLSRegression: {"window_size": 50},
     wrappers.LWPLSRegression: {"n_neighbors": 30},
     wrappers.PDSTransformer: {"window_half_width": 5},
+    wrappers.RandomSubspacePLSRegression: {"features_per_subspace": 0},
     wrappers.REPSelector: {"vip_threshold": 0.5},
     splitters.SPXYFold: {"n_splits": 5, "y_metric": "mahalanobis"},
     splitters.SPXYGroupFold: {"n_splits": 5, "y_metric": "mahalanobis", "aggregation": "mean"},
@@ -60,6 +61,15 @@ def test_default_fits_do_not_scale(spectra, wrapper, role) -> None:
     expected = role.fit(X, y).predict(X)
     np.testing.assert_allclose(wrapper().fit(X, y).predict(X).ravel(), expected.ravel(),
                                rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize("columns, half", [(24, 12), (7, 3), (1, 1)])
+def test_random_subspaces_take_half_of_the_columns(spectra, columns, half) -> None:
+    X, y = spectra[0][:, :columns], spectra[1]
+    expected = roles.RandomSubspacePLS(n_components=1, features_per_subspace=half).fit(X, y).predict(X)
+    np.testing.assert_array_equal(roles.RandomSubspacePLS(n_components=1).fit(X, y).predict(X), expected)
+    wrapper = wrappers.RandomSubspacePLSRegression(n_components=1).fit(X, y)
+    np.testing.assert_allclose(wrapper.predict(X).ravel(), expected.ravel(), rtol=0, atol=1e-12)
 
 
 def test_rep_has_one_default_threshold(spectra) -> None:
