@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/centring.hpp"
 #include "core/common/column_stats.hpp"
 #include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
@@ -85,6 +86,16 @@ double squared_norm(const std::vector<double>& v) {
     double s = 0.0;
     for (double x : v) s += x * x;
     return s;
+}
+
+// Rounding error of X'Y for centred (and scaled) x and y after `steps` operations. A
+// component taken from a smaller X'Y is noise, and can spoil the coefficients.
+double covariance_rounding(const std::vector<double>& x, const std::vector<double>& x_mean,
+                           const std::vector<double>& x_scale, const std::vector<double>& y,
+                           const std::vector<double>& y_mean, const std::vector<double>& y_scale,
+                           std::size_t steps) {
+    return rounding_error(x, x_mean, x_scale, steps) * std::sqrt(squared_norm(y)) +
+           rounding_error(y, y_mean, y_scale, steps) * std::sqrt(squared_norm(x));
 }
 
 void column_means(const std::vector<double>& mat, std::size_t rows,
@@ -1402,6 +1413,7 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
                        const std::vector<double>& yk_orig,
                        const std::vector<double>& y_canonical,
                        const std::vector<double>& x_mean,
+                       const std::vector<double>& y_mean,
                        double gamma,
                        std::size_t n, std::size_t p, std::size_t q,
                        std::size_t a,
@@ -1430,6 +1442,11 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
         spent[f] = std::max(1e-12 * absolute_sum(f), rounding * std::fabs(x_mean[f]));
     }
 
+    // The powered weights have no unit.
+    const double floor =
+        powered ? kEps : covariance_rounding(xk, x_mean, {}, yk_orig, y_mean, {}, n + a);
+    const double score_floor = rounding_error(xk, x_mean, {}, n + a);
+
     for (std::size_t comp = 0; comp < a; ++comp) {
         // w = (deflated X)^T Y, then normalise.
         std::vector<double> w(p, 0.0);
@@ -1451,7 +1468,7 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
             }
         }
         const double w_norm = std::sqrt(squared_norm(w));
-        if (w_norm < kEps) break;
+        if (!(w_norm > floor)) break;
         for (double& v : w) v /= w_norm;
 
         // t = X w
@@ -1462,7 +1479,7 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
             t[r] = s;
         }
         const double tsq = squared_norm(t);
-        if (tsq < kEps) break;
+        if (!(std::sqrt(tsq) > score_floor)) break;
 
         // p_a = X^T t / (t' t); q_a = Yprim^T t / (t' t)
         std::vector<double> p_a(p, 0.0);
@@ -1619,7 +1636,7 @@ n4m_status_t fit_cppls(Context& ctx,
         }
     } else {
         status = cppls_nipals_pls1(X_buf, Y_buf, cfg.cppls_responses_as_given ? Y_raw : Y_buf,
-                                   out.x_mean, gamma, n, p, q, a, coefs);
+                                   out.x_mean, out.y_mean, gamma, n, p, q, a, coefs);
         if (status != N4M_OK) {
             ctx.set_error("CPPLS: the canonical correlation step failed");
             return status;
@@ -1740,7 +1757,7 @@ void prm_pls1(std::vector<double>& x,
               std::size_t n, std::size_t p, std::size_t a,
               std::vector<double>& coef,
               std::vector<double>& scores,
-              std::vector<double>& gamma) {
+              std::vector<double>& gamma, double covariance_floor) {
     coef.assign(p, 0.0);
     scores.assign(n * a, 0.0);
     gamma.assign(a, 0.0);
@@ -1750,6 +1767,7 @@ void prm_pls1(std::vector<double>& x,
         for (std::size_t i = 0; i < n; ++i)
             for (std::size_t f = 0; f < p; ++f)
                 w[f] += x[i * p + f] * y[i];
+        if (!(std::sqrt(squared_norm(w)) > covariance_floor)) break;
         double norm2 = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
             double t = 0.0;
@@ -1916,7 +1934,8 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     std::int32_t loops = 1;
     while (diff > 0.01 && loops < cap_iter) {
         const double ngammaold = ngamma;
-        prm_pls1(Xw, yw, n, p, a, coef, U, gamma);
+        prm_pls1(Xw, yw, n, p, a, coef, U, gamma,
+                 covariance_rounding(Xw, mx, sx, yw, {my}, {sy}, n + a));
         // T := U / sqw[:, None]  (row-wise scaling)
         for (std::size_t r = 0; r < n; ++r) {
             const double inv_sqw = sqw[r] > 0.0 ? (1.0 / sqw[r]) : 0.0;
@@ -2896,44 +2915,48 @@ bool glm_fit(GlmFamily family, const std::vector<double>& design, std::size_t n,
 
 // Weights of component k (after the scores T[0..k)) for the Gaussian family:
 // the coefficient of each deflated column in the OLS of y on (1, T, X_j),
-// by partial regression on an orthonormal basis of (1, T).
+// by partial regression on an orthonormal basis of (1, T). A column in the span of
+// (1, T), up to the rounding errors `floor` of X and `t_error` of T, has weight 0.
 void gaussian_weights(const std::vector<double>& resid, std::size_t n, std::size_t p,
                       const std::vector<double>& T, std::size_t k, const std::vector<double>& y,
+                      const std::vector<double>& floor, const std::vector<double>& t_error,
                       std::vector<double>& ww) {
     std::vector<std::vector<double>> basis;
+    std::vector<double> basis_error;
+    // Removes the basis from v and returns the rounding error of what is left.
+    auto project_out = [&](std::vector<double>& v, double error) {
+        for (std::size_t c = 0; c < basis.size(); ++c) {
+            const std::vector<double>& q = basis[c];
+            double d = 0.0;
+            for (std::size_t i = 0; i < n; ++i) d += q[i] * v[i];
+            for (std::size_t i = 0; i < n; ++i) v[i] -= d * q[i];
+            error = std::hypot(error, d * basis_error[c]);
+        }
+        return error;
+    };
     for (std::size_t c = 0; c <= k; ++c) {
         std::vector<double> b(n, 1.0);
         if (c > 0) b.assign(T.begin() + static_cast<std::ptrdiff_t>((c - 1) * n),
                             T.begin() + static_cast<std::ptrdiff_t>(c * n));
-        for (const auto& q : basis) {
-            double d = 0.0;
-            for (std::size_t i = 0; i < n; ++i) d += q[i] * b[i];
-            for (std::size_t i = 0; i < n; ++i) b[i] -= d * q[i];
-        }
+        const double error = project_out(b, c > 0 ? t_error[c - 1] : 0.0);
         const double norm = std::sqrt(squared_norm(b));
         if (norm <= 0.0) continue;
         for (double& v : b) v /= norm;
         basis.push_back(std::move(b));
+        basis_error.push_back(error / norm);
     }
-    auto project_out = [&](std::vector<double>& v) {
-        for (const auto& q : basis) {
-            double d = 0.0;
-            for (std::size_t i = 0; i < n; ++i) d += q[i] * v[i];
-            for (std::size_t i = 0; i < n; ++i) v[i] -= d * q[i];
-        }
-    };
     std::vector<double> y_perp = y;
-    project_out(y_perp);
+    project_out(y_perp, 0.0);
     std::vector<double> x(n);
     for (std::size_t j = 0; j < p; ++j) {
         for (std::size_t i = 0; i < n; ++i) x[i] = resid[i * p + j];
-        project_out(x);
+        const double error = project_out(x, floor[j]);
         double numer = 0.0, denom = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
             numer += x[i] * y_perp[i];
             denom += x[i] * x[i];
         }
-        ww[j] = numer / (denom > 1e-30 ? denom : 1.0);
+        ww[j] = std::sqrt(denom) > error ? numer / denom : 0.0;
     }
 }
 
@@ -2945,25 +2968,29 @@ n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::s
                               std::vector<double>& coef, double& intercept) {
     std::vector<double> resid = X;
     std::vector<double> W, P, T;  // component-major: W[k * p + f], T[k * n + i]
-    std::vector<double> ww(p), design, beta, t(n), pl(p);
+    std::vector<double> ww(p), design, beta, t(n), pl(p), floor(p, 0.0), t_error;
+    for (std::size_t c = 0; c < n * p; ++c) floor[c % p] += X[c] * X[c];
+    for (double& v : floor) {
+        v = std::sqrt(v) * static_cast<double>(n + nt) * std::numeric_limits<double>::epsilon();
+    }
     std::size_t k = 0;
     for (; k < nt; ++k) {
-        if (family == GlmFamily::Gaussian) {
-            gaussian_weights(resid, n, p, T, k, y, ww);
-        } else {
+        gaussian_weights(resid, n, p, T, k, y, floor, t_error, ww);
+        if (family != GlmFamily::Gaussian) {
             const std::size_t m = k + 2;
             design.assign(n * m, 1.0);
             for (std::size_t i = 0; i < n; ++i) {
                 for (std::size_t c = 0; c < k; ++c) design[i * m + 1 + c] = T[c * n + i];
             }
             for (std::size_t j = 0; j < p; ++j) {
+                if (ww[j] == 0.0) continue;
                 for (std::size_t i = 0; i < n; ++i) design[i * m + k + 1] = resid[i * p + j];
                 ww[j] = glm_fit(family, design, n, m, y.data(), max_iter, tol, beta) ? beta[k + 1]
                                                                                        : 0.0;
             }
         }
         const double norm = std::sqrt(squared_norm(ww));
-        if (norm < 1e-12) break;
+        if (!(norm > 0.0)) break;
         for (double& v : ww) v /= norm;
         double tt = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
@@ -2972,7 +2999,7 @@ n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::s
             t[i] = s;
             tt += s * s;
         }
-        if (tt < 1e-30) break;
+        if (!(tt > 0.0)) break;
         std::fill(pl.begin(), pl.end(), 0.0);
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t f = 0; f < p; ++f) pl[f] += resid[i * p + f] * t[i];
@@ -2981,6 +3008,9 @@ n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::s
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t f = 0; f < p; ++f) resid[i * p + f] -= t[i] * pl[f];
         }
+        t_error.push_back(0.0);
+        for (std::size_t f = 0; f < p; ++f) t_error[k] = std::hypot(t_error[k], ww[f] * floor[f]);
+        for (std::size_t f = 0; f < p; ++f) floor[f] = std::hypot(floor[f], pl[f] * t_error[k]);
         W.insert(W.end(), ww.begin(), ww.end());
         P.insert(P.end(), pl.begin(), pl.end());
         T.insert(T.end(), t.begin(), t.end());
@@ -4065,6 +4095,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     };
     const auto iteration_limit =
         options.max_iterations;
+    const double floor = covariance_rounding(X0, out.x_mean, {}, Y0, out.y_mean, {}, n + a);
     std::size_t resolved = 0;
     for (std::size_t comp = 0; comp < a; ++comp) {
         for (std::size_t c = 0; c < n * p; ++c) {
@@ -4082,7 +4113,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
                 covariance[f * q + k] = s;
             }
         }
-        if (!(squared_norm(covariance) > 0.0)) break;
+        if (!(std::sqrt(squared_norm(covariance)) > floor)) break;
         status = simpls_leading_direction(ctx, covariance, p, q, comp, ax);
         if (status != N4M_OK) return status;
         normalize(ax);
@@ -4686,7 +4717,7 @@ n4m_status_t fit_gpls(Context& ctx,
     std::vector<std::size_t> sizes(G);
     for (std::size_t g = 0; g < G; ++g) sizes[g] = members[g].size();
 
-    const std::size_t a = std::min<std::size_t>(
+    std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(std::max(cfg.n_components, 0)), std::min(n - 1, p));
     // keep_groups: one value for every component, or one per requested
     // component; 0 keeps every group.
@@ -4712,26 +4743,33 @@ n4m_status_t fit_gpls(Context& ctx,
     subtract_means(Y_buf, n, q, out.y_mean);
     std::vector<double> sx(p, 1.0), sy(q, 1.0);
     if (scale) {
+        // A constant X column is set to zero, its rounding error included.
         const auto standardise = [&](std::vector<double>& M, std::size_t cols,
-                                     std::vector<double>& sd, const char* message) {
+                                     const std::vector<double>& mean, std::vector<double>& sd) {
+            bool varies = true;
             for (std::size_t c = 0; c < cols; ++c) {
                 double ss = 0.0;
                 for (std::size_t r = 0; r < n; ++r) ss += M[r * cols + c] * M[r * cols + c];
                 sd[c] = std::sqrt(ss / static_cast<double>(n - 1));
-                if (!(sd[c] > 0.0)) {
-                    ctx.set_error(message);
-                    return false;
+                if (!(sd[c] > static_cast<double>(n) * std::numeric_limits<double>::epsilon() *
+                                  std::fabs(mean[c]))) {
+                    varies = false;
+                    sd[c] = 1.0;
+                    for (std::size_t r = 0; r < n; ++r) M[r * cols + c] = 0.0;
                 }
                 for (std::size_t r = 0; r < n; ++r) M[r * cols + c] /= sd[c];
             }
-            return true;
+            return varies;
         };
-        if (!standardise(X_buf, p, sx, "gPLS: constant X column cannot be scaled") ||
-            !standardise(Y_buf, q, sy, "gPLS: constant Y column cannot be scaled")) {
+        standardise(X_buf, p, out.x_mean, sx);
+        if (!standardise(Y_buf, q, out.y_mean, sy)) {
+            ctx.set_error("gPLS: constant Y column cannot be scaled");
             return N4M_ERR_NUMERICAL_FAILURE;
         }
     }
     const std::vector<double> Ys = Y_buf;
+    const double floor =
+        covariance_rounding(X_buf, out.x_mean, sx, Y_buf, out.y_mean, sy, n + a);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
     out.n_groups = static_cast<std::int32_t>(G);
@@ -4760,6 +4798,13 @@ n4m_status_t fit_gpls(Context& ctx,
         if (status != N4M_OK) {
             ctx.set_error("gPLS: SVD of X'Y failed");
             return status;
+        }
+        if (!(sv[0] > floor)) {  // X or Y is used up: keep the h components found
+            for (std::size_t r = 0; r < n; ++r) std::copy_n(&T[r * a], h, &T[r * h]);
+            for (std::size_t f = 0; f < p; ++f) std::copy_n(&A[f * a], h, &A[f * h]);
+            for (std::size_t f = 0; f < p; ++f) std::copy_n(&C[f * a], h, &C[f * h]);
+            a = h;
+            break;
         }
         const std::size_t kz = std::min(p, q);
         std::vector<double> u_old(p), v_old(q), u_new(p, 0.0), v_new(q, 0.0), zv(p), zu(q);

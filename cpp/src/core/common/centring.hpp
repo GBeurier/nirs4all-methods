@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace n4m::core {
@@ -40,6 +41,25 @@ inline void center_in_place(std::vector<double>& v) noexcept {
     }
     residual /= static_cast<double>(v.size());
     for (double& x : v) x -= residual;
+}
+
+// Frobenius norm of the rounding error in the columns e = (x - mean) / scale (no
+// scale: 1) after `steps` operations. The stored x carry eps |x|, which centring
+// uncovers when the mean is much larger than the spread. A column that varies by less
+// than sqrt(eps) of its mean counts for that share: it must not hide the others.
+inline double rounding_error(const std::vector<double>& e, const std::vector<double>& mean,
+                             const std::vector<double>& scale, std::size_t steps) noexcept {
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    const std::size_t cols = mean.size(), rows = cols > 0 ? e.size() / cols : 0;
+    double total = 0.0, raw = 0.0;
+    for (std::size_t c = 0; c < cols; ++c) {
+        double ss = 0.0;
+        for (std::size_t r = 0; r < rows; ++r) ss += e[r * cols + c] * e[r * cols + c];
+        const double m = scale.empty() ? mean[c] : mean[c] / scale[c];
+        total += ss;
+        raw += std::min(static_cast<double>(rows) * m * m, ss / eps);
+    }
+    return eps * (static_cast<double>(steps) * std::sqrt(total) + 2.0 * std::sqrt(raw));
 }
 
 }  // namespace n4m::core

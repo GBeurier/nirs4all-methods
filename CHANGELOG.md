@@ -40,6 +40,17 @@ step, so its fit changes when a constant is added to a target. The default
 centres them, as published; `preset="pls_2_8_5"` gives the result of R. Saved
 models keep their predictions until they are fitted again.
 
+Every language: `models.regularized.robust_pls`,
+`models.specialized.missing_aware_nipals`, `models.heads.pls_glm` and
+`models.sparse.group_sparse_pls` stop when the spectra hold no further component.
+With more components than the rank of the spectra they took components from
+rounding errors, and predictions could be 1e8 times the range of the target. One
+constant wavelength was enough for `pls_glm`; `group_sparse_pls` now counts a
+constant wavelength as zero, also when it refused it before. In canonical mode
+`group_sparse_pls` stops after as many components as targets. `models.pls.cppls`
+gives the same model in every unit: it stopped too early on spectra or targets
+with small values. Components within the rank keep their bytes.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

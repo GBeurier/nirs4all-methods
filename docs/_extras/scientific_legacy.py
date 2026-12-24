@@ -76,7 +76,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Group selection with predefined wavelength or variable groups, where whole groups enter or leave each latent component.",
         r"`keep_groups` fixes the number of X groups kept in each component, so it is a model-selection parameter: choose it, with `n_components`, inside the training folds. "
         r"By default X and Y are centred and divided by their column standard deviation (divisor $n-1$), as in `sgPLS::gPLS`; with `scale = false` they are centred only and the selection depends on the units of the columns. "
-        r"A constant column cannot be scaled and is refused. Groups whose score ties with the threshold are all removed, so fewer than `keep_groups` groups can remain; if every group is removed the fit is refused. "
+        r"A constant X column counts as zero and a constant Y column is refused. The fit keeps fewer components than requested when X or Y is used up, which happens in canonical mode after as many components as responses. Groups whose score ties with the threshold are all removed, so fewer than `keep_groups` groups can remain; if every group is removed the fit is refused. "
         r"The groups of Y (`keepY`, `ind.block.y` of gPLS) are not exposed: every response is kept. "
         r"`keep_groups` equal to the number of groups (or 0) gives NIPALS PLS2 on the scaled data, which equals SIMPLS for one response only." "\n\n"
         "Direct held-out prediction with sgPLS 1.8.1 requires the scaled fit. The native role also accepts centered unscaled inputs.",
