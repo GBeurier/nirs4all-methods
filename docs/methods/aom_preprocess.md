@@ -71,7 +71,7 @@ from n4m.model_selection.aom_search import aom_preprocess
 result = aom_preprocess(X)
 ```
 
-Source signature: `aom_preprocess(X, y = None, *, operators = None, gating_mode: str | int = 'soft')` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L5792)).
+Source signature: `aom_preprocess(X, y = None, *, operators = None, gating_mode: str | int = 'soft')` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L5805)).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/aom_preprocess.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L601)
 

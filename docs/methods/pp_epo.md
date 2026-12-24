@@ -39,7 +39,7 @@ single regression direction of X on the measured parameter ``d``
 from n4m.domain_adaptation.orthogonalization import epo
 ```
 
-Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_components: int = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9685).
+Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_components: int = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9688).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_epo.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1609)
 

@@ -1092,7 +1092,7 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     } else if (strcmp(algo, "aom_pls") == 0 ||
                strcmp(algo, "pop_pls") == 0) {
         int n_ops = get_int(params, "n_operators", 9);
-        int cv = get_int(params, "cv", 3);
+        int cv = get_int(params, "cv", 5);
         int max_components = get_int(params, "max_components", n_components);
         if (max_components < 1) max_components = 1;
         if (max_components > p) max_components = p;

@@ -202,13 +202,15 @@ namespace {
     return N4M_OK;
 }
 
+// `max_components` is an upper limit: it is reduced to the columns and to the
+// rows of the smallest training fold, the most that a fold can compute.
 [[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
                                             const ::n4m::core::Config& cfg,
                                             const ::n4m::core::OperatorBank& bank,
                                             const n4m_matrix_view_t& X,
                                             const n4m_matrix_view_t& Y,
                                             const ::n4m::core::ValidationPlan& plan,
-                                            std::int32_t max_components) {
+                                            std::int32_t& max_components) {
     n4m_status_t status = validate_float_view(ctx, X, "X");
     if (status != N4M_OK) {
         return status;
@@ -234,17 +236,23 @@ namespace {
         ctx.set_error("max_components must be >= 1");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (max_components > X.cols || max_components >= X.rows) {
-        ctx.set_error("max_components must be <= X cols and < X rows");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
     if (cfg.algorithm != N4M_ALGO_PLS_REGRESSION ||
         cfg.solver != N4M_SOLVER_SIMPLS ||
         cfg.deflation != N4M_DEFLATION_REGRESSION) {
         ctx.set_error("AOM selection currently supports SIMPLS regression only");
         return N4M_ERR_UNSUPPORTED;
     }
-    return validate_plan(ctx, plan, X.rows);
+    status = validate_plan(ctx, plan, X.rows);
+    if (status != N4M_OK) {
+        return status;
+    }
+    std::int64_t limit = X.cols;
+    for (const auto& fold : plan.folds) {
+        limit = std::min(limit, static_cast<std::int64_t>(fold.train_indices.size()));
+    }
+    max_components = static_cast<std::int32_t>(
+        std::min<std::int64_t>(max_components, std::max<std::int64_t>(limit, 1)));
+    return N4M_OK;
 }
 
 [[nodiscard]] n4m_status_t transform_with_operator(::n4m::core::Context& ctx,

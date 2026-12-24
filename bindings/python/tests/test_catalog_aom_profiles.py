@@ -327,8 +327,6 @@ def test_global_aom_selects_the_minimum_of_independent_validation_grid(rows, fea
         max_components=2,
         cv=4,
         fold_ids=folds,
-        scale_x=False,
-        scale_y=False,
     )
     transformed = [x, _zero_padded_difference(x)]
     expected = np.array(
@@ -366,8 +364,6 @@ def test_pop_pls_uses_paired_validation_predictions_for_single_target(
         max_components=1,
         cv=4,
         fold_ids=folds,
-        scale_x=False,
-        scale_y=False,
     )
     transformed = [x, _zero_padded_difference(x)]
     scores = np.array([_mean_fold_rmse(design, y, folds, 1) for design in transformed])

@@ -94,9 +94,9 @@ export interface AOMChainRidgePLSParams {
     center_x?: boolean;
     /** Default true. */
     center_y?: boolean;
-    /** Default "grid". */
+    /** Default "single". */
     policy?: "grid" | "single" | "hard" | "soft";
-    /** Default 0. */
+    /** Default 200. */
     screen_rank?: number;
     /** Default 0. */
     screen_top_k?: number;
@@ -375,11 +375,11 @@ NativeMethod.register("aom_pop.aom_chain_sweep", AOMChainSweep);
 export interface AOMPLSParams {
     /** Default 15. */
     max_components?: number;
-    /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */
+    /** Default [0, 8, 8, 9, 9, 9, 7, 7, 15]. */
     op_kinds?: number[];
-    /** Default [0, 0, 1, 2, 4, 6, 9, 12, 15, 16]. */
+    /** Default [0, 0, 2, 4, 7, 10, 13, 14, 15, 16]. */
     param_offsets?: number[];
-    /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
+    /** Default [11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1]. */
     op_params?: number[];
     /** Default 5. */
     cv?: number;
@@ -980,11 +980,11 @@ NativeMethod.register("aom_pop.operator_pls_stack", AOMOperatorPLSStack);
 export interface POPPLSParams {
     /** Default 15. */
     max_components?: number;
-    /** Default [0, 7, 7, 8, 8, 9, 9, 10, 15]. */
+    /** Default [0, 8, 8, 9, 9, 9, 7, 7, 15]. */
     op_kinds?: number[];
-    /** Default [0, 0, 1, 2, 4, 6, 9, 12, 15, 16]. */
+    /** Default [0, 0, 2, 4, 7, 10, 13, 14, 15, 16]. */
     param_offsets?: number[];
-    /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
+    /** Default [11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1]. */
     op_params?: number[];
     /** Default 5. */
     cv?: number;

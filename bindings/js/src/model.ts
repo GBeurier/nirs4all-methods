@@ -367,10 +367,10 @@ export function fitAomChain(
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export function fitAom(X: Matrix, Y: Matrix, maxComponents: number,
+export function fitAom(X: Matrix, Y: Matrix, maxComponents = 15,
                         nFolds = 5, seed = 0,
                         operatorKinds: number[] = []): AomModel {
     if (X.rows !== Y.rows) {
@@ -451,10 +451,10 @@ export interface PopModel extends FittedModel {
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export function fitPop(X: Matrix, Y: Matrix, maxComponents: number,
+export function fitPop(X: Matrix, Y: Matrix, maxComponents = 15,
                         nFolds = 5, seed = 0,
                         operatorKinds: number[] = []): PopModel {
     if (X.rows !== Y.rows) {

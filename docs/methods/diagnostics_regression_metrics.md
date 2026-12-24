@@ -8,7 +8,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **Python (verified public re-export):** `from n4m.metrics.scoring import nirs_metrics`
 
-**Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10788)
+**Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10791)
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1081)
 

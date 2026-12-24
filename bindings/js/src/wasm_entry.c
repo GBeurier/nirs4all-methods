@@ -755,11 +755,8 @@ int n4m_wasm_model_predict_from_coeffs(const double* coefficients,
  * stay 100% in libn4m (n4m_model_selection_aom_pls_select / n4m_model_selection_pop_pls_select);
  * this is only bank/plan construction + marshalling.
  *
- * Default bank (when operator_kinds == NULL): a small set of STRICT-linear
- * operators that all accept default (empty) params —
- *   IDENTITY, DETREND_POLY, SAVGOL_SMOOTH, SAVGOL_DERIVATIVE, FINITE_DIFFERENCE.
- * Non-strict operators (e.g. SNV/MSC) are rejected by the selector, so they are
- * intentionally NOT in the default set. A caller-supplied operator_kinds array
+ * Default bank (when operator_kinds == NULL): the nine strict-linear operators
+ * of the compact bank of the AOM paper, as in the aom_pls and pop_pls roles. A caller-supplied operator_kinds array
  * (n4m_operator_kind_t values) overrides the default bank; every kind is added
  * with default params.
  *
@@ -829,16 +826,25 @@ static int n4m_wasm_aom_setup(int n, int p, int q,
                 bank, (n4m_operator_kind_t)operator_kinds[i], NULL, 0);
         }
     } else {
-        static const n4m_operator_kind_t kDefault[] = {
-            N4M_OP_IDENTITY,
-            N4M_OP_DETREND_POLY,
-            N4M_OP_SAVGOL_SMOOTH,
-            N4M_OP_SAVGOL_DERIVATIVE,
-            N4M_OP_FINITE_DIFFERENCE,
+        static const struct {
+            n4m_operator_kind_t kind;
+            int n_params;
+            double params[3];
+        } kDefault[] = {
+            {N4M_OP_IDENTITY, 0, {0.0}},
+            {N4M_OP_SAVGOL_SMOOTH, 2, {11.0, 2.0}},
+            {N4M_OP_SAVGOL_SMOOTH, 2, {21.0, 3.0}},
+            {N4M_OP_SAVGOL_DERIVATIVE, 3, {11.0, 2.0, 1.0}},
+            {N4M_OP_SAVGOL_DERIVATIVE, 3, {21.0, 3.0, 1.0}},
+            {N4M_OP_SAVGOL_DERIVATIVE, 3, {11.0, 2.0, 2.0}},
+            {N4M_OP_DETREND_POLY, 1, {1.0}},
+            {N4M_OP_DETREND_POLY, 1, {2.0}},
+            {N4M_OP_FINITE_DIFFERENCE, 1, {1.0}},
         };
         const int n_default = (int)(sizeof(kDefault) / sizeof(kDefault[0]));
         for (int i = 0; i < n_default && s == N4M_OK; ++i) {
-            s = n4m_operator_bank_add(bank, kDefault[i], NULL, 0);
+            s = n4m_operator_bank_add(bank, kDefault[i].kind, kDefault[i].params,
+                                      kDefault[i].n_params);
         }
     }
     if (s != N4M_OK) {

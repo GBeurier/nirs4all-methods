@@ -263,7 +263,6 @@ _AOM_SELECTOR_OPTIONS = (
     "max_components",
     "cv",
     "fold_ids",
-    "scale_x",
 )
 _AOM_MOMENT_SCREEN_REFIT_OPTIONS = (
     "chains",

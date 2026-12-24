@@ -82,7 +82,6 @@ def run_function(fn, X, y, folds, cv, max_components):
         max_components=max_components,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     )
 
 
@@ -91,7 +90,6 @@ def run_estimator(cls, X, y, folds, cv, max_components):
         max_components=max_components,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     ).fit(X, y)
     predictions = np.asarray(model.predict(X), dtype=np.float64).reshape(-1, 1)
     np.testing.assert_allclose(

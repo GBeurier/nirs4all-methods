@@ -1,4 +1,8 @@
 {
+  "aom_pop.aom_chain_ridge_pls": {
+    "reference": "The defaults of release 1.10, given as parameters, return the outputs of the archived state.",
+    "params": {"chain_offsets": [0, 1, 2], "op_kinds": [0, 7], "param_offsets": [0, 0, 1], "chain_params": [1.0], "pls_components": [2], "policy": "grid"}
+  },
   "aom_pop.aom_pls": {
     "reference": "The defaults of release 1.10, given as parameters, return the outputs of the archived state.",
     "params": {"op_kinds": [0, 7], "param_offsets": [0, 0, 1], "op_params": [1.0], "max_components": 3, "cv": 3}

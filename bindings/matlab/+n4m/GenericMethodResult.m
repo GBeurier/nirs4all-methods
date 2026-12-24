@@ -210,7 +210,7 @@ classdef GenericMethodResult
                 offsets = [0 0 2 4 7 10 13 14 15 16];
                 op_params = [11 2, 21 3, 11 2 1, 21 3 1, 11 2 2, 1, 2, 1];
                 n = size(X, 1);
-                cv = max(2, min(max(2, setting('cv', 3)), floor(n / 2)));
+                cv = max(2, min(max(2, setting('cv', 5)), floor(n / 2)));
                 settings = struct('max_components', res.max_components, 'cv', cv, ...
                     'op_kinds', op_kinds(1:n_ops), 'param_offsets', offsets(1:n_ops + 1), ...
                     'op_params', op_params(1:offsets(n_ops + 1)));

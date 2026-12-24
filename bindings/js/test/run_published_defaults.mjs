@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 // Defaults that the JavaScript wrappers have published since 1.10.0. Some differ
 // from the defaults of the role classes. Both are valid settings, so a change of
-// either is a change of published results.
+// either is a change of published results. AOM-PLS and POP-PLS are the exception:
+// every form has the defaults of the AOM paper.
 
 import assert from "node:assert/strict";
 import * as n4m from "../dist/index.js";
@@ -35,9 +36,12 @@ for (const [token, id, params] of [["RidgePLS", "models.regularized.ridge_pls", 
     same(n4m.predictModel(n4m.fitModel(token, X, y, 2), X).data, role.fit(X, y).predict(X).data, token, 1e-8);
 }
 
-// Five folds and the bank identity, detrend, smoothing, derivative, difference.
-for (const fit of [n4m.fitAom, n4m.fitPop]) {
-    same(fit(X, y, 3).coefficients, fit(X, y, 3, 5, 0, [0, 7, 8, 9, 15]).coefficients, fit.name);
+// AOM-PLS and POP-PLS: 15 components, five folds and the bank of the paper, as in the roles.
+for (const [fit, id] of [[n4m.fitAom, "aom_pop.aom_pls"], [n4m.fitPop, "aom_pop.pop_pls"]]) {
+    const model = fit(X, y);
+    same(model.coefficients, fit(X, y, 15, 5).coefficients, fit.name);
+    const role = new (n4m.methodClass(id))();
+    same(n4m.predictModel(model, X).data, role.fit(X, y).predict(X).data, id, 1e-8);
 }
 
 // Omitted preprocessing parameters; a surplus one is ignored.

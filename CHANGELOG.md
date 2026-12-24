@@ -64,8 +64,35 @@ Breaking, every language: five AOM roles have the defaults of the AOM paper
 (arXiv 2605.13587), at most 15 PLS components and five folds. They stopped at two
 or three components, which is too few for most spectra.
 
-- `aom_pop.aom_pls` and `aom_pop.pop_pls`: `max_components` is 15 and `cv` is 5.
-  Both were 3. Set `max_components=3, cv=3` for the old results.
+- `aom_pop.aom_pls` and `aom_pop.pop_pls`: the default operators are the compact
+  bank of the paper, as in `aom_pop.aom_pls_da`. `max_components` is 15 and `cv`
+  is 5; both were 3. For the old results, set all of this:
+
+  ```python
+  op_kinds=[0, 7, 7, 8, 8, 9, 9, 10, 15],
+  param_offsets=[0, 0, 1, 2, 4, 6, 9, 12, 15, 16],
+  op_params=[1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1],
+  max_components=3, cv=3
+  ```
+- The other forms of these two methods have the same defaults: Python
+  `aom_global_select`, `aom_per_component_select`, `aom_pls`, `pop_pls`,
+  `AOMPLSRegressor` and `POPPLSRegressor`, R, Octave and MATLAB `aom_pls` and
+  `pop_pls`, JavaScript `fitAom` and `fitPop`. For the old results:
+  - Python: `max_components=3, cv=3, operators=["identity", ("detrend_poly", [1]),
+    ("detrend_poly", [2]), ("savgol_smooth", [5, 2]), ("savgol_smooth", [7, 2]),
+    ("savgol_derivative", [7, 2, 1]), ("savgol_derivative", [11, 2, 2]),
+    ("norris_williams", [5, 5, 1]), ("finite_difference", [1])]`.
+  - R: `aom_pls(X, Y, max_components = 3, cv = 3)`. Octave and MATLAB:
+    `n4m.aom_pls(X, Y, 3, 9, 3)`. Their bank was already the one of the paper.
+  - JavaScript: `fitAom(X, Y, k, 5, 0, [0, 7, 8, 9, 15])`, and the same for
+    `fitPop`. The third argument may now be left out.
+- `aom_pop.aom_chain_ridge_pls`: `policy` is `single` and `screen_rank` is 200. The
+  error is that of the grid of all chains (ratio 0.998, interval 0.963 to 1.033,
+  on eight data sets) in 0.9 s in place of 40 s. Set `policy="grid"` for the old
+  choice, without `screen_rank`, which the grid does not use. The grid is also
+  needed with several targets or without centring. A model saved by 1.10 without
+  a policy keeps the grid in its next fit. `hard` and `soft` also screen with rank
+  200: set `screen_rank=0` for their old results.
 - `aom_pop.aom_chain_ridge_pls`, `aom_pop.aom_pls_superblock` and
   `aom_pop.aom_ridge_pls_superblock`: `pls_components` is 1 to 15. It was 2. Set
   `pls_components=[2]` for the old results. Both superblock fits take longer in
@@ -75,12 +102,10 @@ or three components, which is too few for most spectra.
   A `max_components` that was too large was refused before, except when it was
   equal to the rows of that fold. A list that you give is used as it is.
 - `pop_pls` stops when the spectra hold no further component. It was an error.
-- `scale_x` and `scale_y` of `aom_pls` and `pop_pls` are removed: they had no
-  effect. A model saved by 1.10 still loads and predicts. Remove both names from
-  your code, which is refused otherwise.
-
-The functions `aom_pls()`, `pop_pls()`, `aom_global_select` and the classes
-`AOMPLSRegressor` and `POPPLSRegressor` keep their defaults.
+- `scale_x` and `scale_y` of `aom_pls` and `pop_pls` are removed, also from the
+  Python functions and classes: they had no effect. A model saved by 1.10 still
+  loads and predicts. Remove both names from your code, which is refused
+  otherwise.
 
 R (`n4m` and `pls4all`), Octave and MATLAB: `sparse_pls_da_fit()` and
 `n4m.sparse_pls_da` pass `sparsity_lambda` to the native fit in the same way.

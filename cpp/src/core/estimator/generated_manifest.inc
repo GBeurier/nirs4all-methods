@@ -32,9 +32,9 @@ const double kDefault_aom_pop_aom_chain_ridge_pls_ridge_lambdas[] = {0.0, 0.1, 1
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_center_x[] = {1};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_center_y[] = {1};
-const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_policy[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_policy[] = {1};
 const char* const kChoices_aom_pop_aom_chain_ridge_pls_policy[] = {"grid", "single", "hard", "soft"};
-const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_screen_rank[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_screen_rank[] = {200};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_screen_top_k[] = {0};
 const double kDefault_aom_pop_aom_chain_ridge_pls_component_shrinkage_gamma[] = {0.0};
 const std::int64_t kDefault_aom_pop_aom_chain_ridge_pls_early_stop_patience[] = {0};
@@ -177,9 +177,9 @@ const ParamSpec kParams_aom_pop_aom_chain_sweep[] = {
     {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_sweep_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_sweep_moment_policy, 3, false, false},
 };
 const std::int64_t kDefault_aom_pop_aom_pls_max_components[] = {15};
-const std::int64_t kDefault_aom_pop_aom_pls_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
-const std::int64_t kDefault_aom_pop_aom_pls_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
-const double kDefault_aom_pop_aom_pls_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
+const std::int64_t kDefault_aom_pop_aom_pls_op_kinds[] = {0, 8, 8, 9, 9, 9, 7, 7, 15};
+const std::int64_t kDefault_aom_pop_aom_pls_param_offsets[] = {0, 0, 2, 4, 7, 10, 13, 14, 15, 16};
+const double kDefault_aom_pop_aom_pls_op_params[] = {11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0};
 const std::int64_t kDefault_aom_pop_aom_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_aom_pls_center_x[] = {1};
 const std::int64_t kDefault_aom_pop_aom_pls_center_y[] = {1};
@@ -427,9 +427,9 @@ const ParamSpec kParams_aom_pop_operator_pls_stack[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_operator_pls_stack_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_aom_pop_pop_pls_max_components[] = {15};
-const std::int64_t kDefault_aom_pop_pop_pls_op_kinds[] = {0, 7, 7, 8, 8, 9, 9, 10, 15};
-const std::int64_t kDefault_aom_pop_pop_pls_param_offsets[] = {0, 0, 1, 2, 4, 6, 9, 12, 15, 16};
-const double kDefault_aom_pop_pop_pls_op_params[] = {1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0};
+const std::int64_t kDefault_aom_pop_pop_pls_op_kinds[] = {0, 8, 8, 9, 9, 9, 7, 7, 15};
+const std::int64_t kDefault_aom_pop_pop_pls_param_offsets[] = {0, 0, 2, 4, 7, 10, 13, 14, 15, 16};
+const double kDefault_aom_pop_pop_pls_op_params[] = {11.0, 2.0, 21.0, 3.0, 11.0, 2.0, 1.0, 21.0, 3.0, 1.0, 11.0, 2.0, 2.0, 1.0, 2.0, 1.0};
 const std::int64_t kDefault_aom_pop_pop_pls_cv[] = {5};
 const std::int64_t kDefault_aom_pop_pop_pls_center_x[] = {1};
 const std::int64_t kDefault_aom_pop_pop_pls_center_y[] = {1};

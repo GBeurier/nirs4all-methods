@@ -89,7 +89,7 @@ def test_close_singular_values_give_the_leading_direction(ratio):
 @BOTH
 def test_input_coefficients_reproduce_the_training_fit(cls, data):
     x, y, folds, _ = data
-    model = cls(max_components=4, operators=OPERATORS, cv=4, fold_ids=folds, scale_x=False)
+    model = cls(max_components=4, operators=OPERATORS, cv=4, fold_ids=folds)
     assert model.fit(x, y) is model
     np.testing.assert_allclose(
         model.predict(x), np.ravel(model.result_["predictions"]), rtol=1e-10, atol=1e-10
@@ -118,7 +118,7 @@ def test_two_fits_are_identical(cls, data):
 
 @BOTH
 def test_scikit_learn_contract(cls):
-    model = cls(max_components=4, operators=OPERATORS, cv=4, scale_x=False)
+    model = cls(max_components=4, operators=OPERATORS, cv=4)
     assert is_regressor(model)
     copy = clone(model)
     assert copy is not model

@@ -189,6 +189,19 @@ _AOM_SELECTOR_DEFAULT_OPERATORS = (
     ("norris_williams", [5, 5, 1]),
     ("finite_difference", [1]),
 )
+# The compact bank of the AOM paper (arXiv 2605.13587): the default of AOM-PLS
+# and POP-PLS, here and in their estimator roles.
+_AOM_COMPACT_OPERATORS = (
+    "identity",
+    ("savgol_smooth", [11, 2]),
+    ("savgol_smooth", [21, 3]),
+    ("savgol_derivative", [11, 2, 1]),
+    ("savgol_derivative", [21, 3, 1]),
+    ("savgol_derivative", [11, 2, 2]),
+    ("detrend_poly", [1]),
+    ("detrend_poly", [2]),
+    ("finite_difference", [1]),
+)
 _AOM_PREPROCESS_MATRICES = (
     "transformed",
     "operator_outputs",
@@ -6051,14 +6064,12 @@ def _run_aom_selector(
     symbol: str,
     destroy_symbol: str,
     result_reader,
-    max_components: int = 3,
+    max_components: int = 15,
     operators=None,
-    cv: int = 3,
+    cv: int = 5,
     fold_ids=None,
     center_x: bool | None = None,
-    scale_x: bool | None = None,
     center_y: bool | None = None,
-    scale_y: bool | None = None,
 ) -> dict[str, np.ndarray | float]:
     X_arr = as_f64_2d(X)
     y_arr = _as_y_matrix(y, X_arr.shape[0])
@@ -6088,11 +6099,11 @@ def _run_aom_selector(
         _set_model_config(
             cfg,
             center_x=center_x,
-            scale_x=scale_x,
             center_y=center_y,
-            scale_y=scale_y,
         )
-        bank = _create_aom_operator_bank(operators)
+        bank = _create_aom_operator_bank(
+            _AOM_COMPACT_OPERATORS if operators is None else operators
+        )
         plan = _create_validation_plan_from_fold_ids(fold_arr, actual_cv)
         Xv = numpy_to_view(X_arr)
         Yv = numpy_to_view(y_arr)
@@ -6133,14 +6144,12 @@ def aom_global_select(
     X,
     y,
     *,
-    max_components: int = 3,
+    max_components: int = 15,
     operators=None,
-    cv: int = 3,
+    cv: int = 5,
     fold_ids=None,
     center_x: bool | None = None,
-    scale_x: bool | None = None,
     center_y: bool | None = None,
-    scale_y: bool | None = None,
 ) -> dict[str, np.ndarray | float]:
     """Run the native global AOM-PLS operator selector."""
     return _run_aom_selector(
@@ -6154,9 +6163,7 @@ def aom_global_select(
         cv=cv,
         fold_ids=fold_ids,
         center_x=center_x,
-        scale_x=scale_x,
         center_y=center_y,
-        scale_y=scale_y,
     )
 
 
@@ -6164,14 +6171,12 @@ def aom_per_component_select(
     X,
     y,
     *,
-    max_components: int = 3,
+    max_components: int = 15,
     operators=None,
-    cv: int = 3,
+    cv: int = 5,
     fold_ids=None,
     center_x: bool | None = None,
-    scale_x: bool | None = None,
     center_y: bool | None = None,
-    scale_y: bool | None = None,
 ) -> dict[str, np.ndarray | float]:
     """Run the native POP-PLS per-component AOM operator selector."""
     return _run_aom_selector(
@@ -6185,9 +6190,7 @@ def aom_per_component_select(
         cv=cv,
         fold_ids=fold_ids,
         center_x=center_x,
-        scale_x=scale_x,
         center_y=center_y,
-        scale_y=scale_y,
     )
 
 

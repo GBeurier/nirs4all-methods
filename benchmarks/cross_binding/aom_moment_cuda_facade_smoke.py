@@ -175,7 +175,6 @@ def main():
         operators=selector_operators,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     )
     pop_pls_res = aom.pop_pls(
         X,
@@ -184,21 +183,18 @@ def main():
         operators=selector_operators,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     )
     aom_pls_model = aom.NativeAOMPLSRegressor(
         max_components=1,
         operators=selector_operators,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     ).fit(X, y)
     pop_pls_model = aom.NativePOPPLSRegressor(
         max_components=1,
         operators=selector_operators,
         cv=cv,
         fold_ids=folds,
-        scale_x=False,
     ).fit(X, y)
     aom_pls_replay_error = float(
         np.max(

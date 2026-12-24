@@ -1415,7 +1415,8 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
 
     if (options.policy != Policy::grid) {
         if (q != 1 || !options.center_x || !options.center_y) {
-            ctx.set_error("adaptive policies require a single response and centering");
+            ctx.set_error("policies single, hard and soft require a single response and centering; "
+                          "use policy=grid otherwise");
             return N4M_ERR_INVALID_ARGUMENT;
         }
         st = adaptive_fit(ctx, chains, Xd, Yd, p, folds, options, out);

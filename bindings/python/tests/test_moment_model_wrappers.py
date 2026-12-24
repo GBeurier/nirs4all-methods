@@ -1173,7 +1173,6 @@ def test_native_aom_pls_and_pop_pls_selector_wrappers_smoke():
         operators=operators,
         cv=4,
         fold_ids=folds,
-        scale_x=False,
     )
 
     assert aom["predictions"].shape == (X.shape[0], 1)
@@ -1201,7 +1200,6 @@ def test_native_aom_pls_and_pop_pls_selector_wrappers_smoke():
         operators=operators,
         cv=4,
         fold_ids=folds,
-        scale_x=False,
     )
 
     assert pop["predictions"].shape == (X.shape[0], 1)
@@ -1229,7 +1227,6 @@ def test_native_aom_pls_and_pop_pls_selector_wrappers_smoke():
         operators=["identity"],
         cv=4,
         fold_ids=folds,
-        scale_x=False,
     )
     assert alias["component_scores"].shape == (1, 1)
 
@@ -6060,14 +6057,12 @@ def test_native_aom_pls_and_pop_pls_sklearn_regressors_replay_coefficients():
             operators=operators,
             cv=4,
             fold_ids=folds,
-            scale_x=False,
         ),
         NativePOPPLSRegressor(
             max_components=2,
             operators=operators,
             cv=4,
             fold_ids=folds,
-            scale_x=False,
         ),
     ):
         assert is_regressor(model)

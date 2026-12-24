@@ -1107,12 +1107,12 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
         AomFit fit;
         fit_aom(ctx, in, "aom_pop.aom_pls", [](n4m_params_t*) {}, fit);
         const auto kinds = fit.ints("operator_kinds");
-        CHECK((kinds == std::vector<int32_t>{0, 7, 7, 8, 8, 9, 9, 10, 15}));
+        CHECK((kinds == std::vector<int32_t>{0, 8, 8, 9, 9, 9, 7, 7, 15}));
         CHECK(fit.ints("operator_param_offsets").size() == kinds.size() + 1);
         CHECK((fit.strings("operator_names") ==
-              std::vector<std::string>{"identity", "detrend d1", "detrend d2", "SG smooth w5 p2",
-                                       "SG smooth w7 p2", "SG d1 w7 p2", "SG d2 w11 p2",
-                                       "NW d1 s5 g5", "diff d1"}));
+              std::vector<std::string>{"identity", "SG smooth w11 p2", "SG smooth w21 p3",
+                                       "SG d1 w11 p2", "SG d1 w21 p3", "SG d2 w11 p2",
+                                       "detrend d1", "detrend d2", "diff d1"}));
         int64_t rows = 0, cols = 0;
         const auto scores = fit.matrix("operator_scores", rows, cols);
         CHECK(rows == static_cast<int64_t>(kinds.size()) && cols == 1);

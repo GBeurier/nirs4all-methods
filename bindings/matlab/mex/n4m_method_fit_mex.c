@@ -1037,7 +1037,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
     } else if (strcmp(algo, "aom_pls") == 0 ||
                strcmp(algo, "pop_pls") == 0) {
         int n_ops = get_int_field(params, "n_operators", 9);
-        int cv = get_int_field(params, "cv", 3);
+        int cv = get_int_field(params, "cv", 5);
         int max_components = get_int_field(params, "max_components", n_components);
         if (max_components < 1) max_components = 1;
         if (max_components > p) max_components = p;

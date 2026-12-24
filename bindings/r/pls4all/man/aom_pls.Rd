@@ -5,19 +5,23 @@
 \alias{poppls}
 \title{AOM-PLS and POP-PLS adaptive operator selection}
 \usage{
-aom_pls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
+aom_pls(X, Y, max_components = 15L, n_operators = 9L, cv = 5L)
 
-aompls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
+aompls(X, Y, max_components = 15L, n_operators = 9L, cv = 5L)
 
-pop_pls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
+pop_pls(X, Y, max_components = 15L, n_operators = 9L, cv = 5L)
 
-poppls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
+poppls(X, Y, max_components = 15L, n_operators = 9L, cv = 5L)
 }
 \arguments{
 \item{X}{Numeric matrix of spectra, with rows as samples and columns as wavelengths.}
 \item{Y}{Numeric vector or matrix of responses, with one row per sample.}
-\item{max_components}{Maximum number of latent PLS components.}
-\item{n_operators}{Number of compact AOM bank operators to expose.}
+\item{max_components}{Maximum number of latent PLS components. It is reduced
+to what the smallest training fold and the wavelengths allow.}
+\item{n_operators}{Number of operators taken from the compact AOM bank, in its
+order: identity, two Savitzky-Golay smoothings, three Savitzky-Golay
+derivatives, linear and quadratic detrending, finite difference. The
+defaults are the settings of the AOM paper (arXiv 2605.13587).}
 \item{cv}{Number of contiguous cross-validation folds.}
 }
 \value{

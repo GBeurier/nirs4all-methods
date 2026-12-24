@@ -426,8 +426,12 @@ aom_preprocess <- function(X, Y = NULL, n_operators = 1L, gating_mode = 0L) {
 #'
 #' @param X numeric matrix of spectra (rows = samples, cols = wavelengths).
 #' @param Y numeric vector or matrix of responses.
-#' @param max_components maximum number of latent PLS components.
-#' @param n_operators number of compact AOM bank operators to expose.
+#' @param max_components maximum number of latent PLS components. It is reduced
+#'   to what the smallest training fold and the wavelengths allow.
+#' @param n_operators number of operators taken from the compact AOM bank, in its
+#'   order: identity, two Savitzky-Golay smoothings, three Savitzky-Golay
+#'   derivatives, linear and quadratic detrending, finite difference. The
+#'   defaults are the settings of the AOM paper (arXiv 2605.13587).
 #' @param cv number of contiguous cross-validation folds.
 #'
 #' @return A named list containing `predictions`, operator diagnostics,
@@ -441,7 +445,7 @@ aom_preprocess <- function(X, Y = NULL, n_operators = 1L, gating_mode = 0L) {
 #' dim(fit$predictions)
 #'
 #' @export
-aom_pls <- function(X, Y, max_components = 3L, n_operators = 9L, cv = 3L) {
+aom_pls <- function(X, Y, max_components = 15L, n_operators = 9L, cv = 5L) {
     n4m_method("aom_pls", X, Y, as.integer(max_components),
                    params = list(max_components = as.integer(max_components),
                                   n_operators = as.integer(n_operators),
@@ -471,7 +475,7 @@ aompls <- aom_pls
 #' dim(fit$predictions)
 #'
 #' @export
-pop_pls <- function(X, Y, max_components = 3L, n_operators = 9L, cv = 3L) {
+pop_pls <- function(X, Y, max_components = 15L, n_operators = 9L, cv = 5L) {
     n4m_method("pop_pls", X, Y, as.integer(max_components),
                    params = list(max_components = as.integer(max_components),
                                   n_operators = as.integer(n_operators),

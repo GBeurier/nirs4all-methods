@@ -4342,23 +4342,19 @@ class NativeAOMPLSRegressor(_NativeAOMSelectorRegressor):
     def __init__(
         self,
         *,
-        max_components: int = 3,
+        max_components: int = 15,
         operators=None,
-        cv: int = 3,
+        cv: int = 5,
         fold_ids=None,
         center_x: bool | None = None,
-        scale_x: bool | None = None,
         center_y: bool | None = None,
-        scale_y: bool | None = None,
     ) -> None:
         self.max_components = int(max_components)
         self.operators = operators
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.center_x = center_x
-        self.scale_x = scale_x
         self.center_y = center_y
-        self.scale_y = scale_y
 
     def _fit_native_result(self, X: np.ndarray, y: np.ndarray) -> dict:
         return _native.aom_pls(
@@ -4369,9 +4365,7 @@ class NativeAOMPLSRegressor(_NativeAOMSelectorRegressor):
             cv=self.cv,
             fold_ids=self.fold_ids,
             center_x=self.center_x,
-            scale_x=self.scale_x,
             center_y=self.center_y,
-            scale_y=self.scale_y,
         )
 
     def get_diagnostics(self) -> dict[str, object]:
@@ -4386,23 +4380,19 @@ class NativePOPPLSRegressor(_NativeAOMSelectorRegressor):
     def __init__(
         self,
         *,
-        max_components: int = 3,
+        max_components: int = 15,
         operators=None,
-        cv: int = 3,
+        cv: int = 5,
         fold_ids=None,
         center_x: bool | None = None,
-        scale_x: bool | None = None,
         center_y: bool | None = None,
-        scale_y: bool | None = None,
     ) -> None:
         self.max_components = int(max_components)
         self.operators = operators
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.center_x = center_x
-        self.scale_x = scale_x
         self.center_y = center_y
-        self.scale_y = scale_y
 
     def _fit_native_result(self, X: np.ndarray, y: np.ndarray) -> dict:
         return _native.pop_pls(
@@ -4413,9 +4403,7 @@ class NativePOPPLSRegressor(_NativeAOMSelectorRegressor):
             cv=self.cv,
             fold_ids=self.fold_ids,
             center_x=self.center_x,
-            scale_x=self.scale_x,
             center_y=self.center_y,
-            scale_y=self.scale_y,
         )
 
     def get_diagnostics(self) -> dict[str, object]:

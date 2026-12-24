@@ -56,8 +56,14 @@ aom_pop.aom_chain_ridge_pls:
     early_stop_patience: Stop after this many consecutive training residual losses without improvement. Zero disables patience.
     component_shrinkage_gamma: Multiply the score ridge penalty for component h by h raised to this power.
     screen_top_k: Maximum screened chains per training partition. Zero retains all.
-    screen_rank: Truncated training SVD rank for chain energy in the covariance screen. Zero uses full energy. The numerator always uses the exact cross-product.
-    policy: Full chain CV, highest covariance chain with score ridge, greedy per-score choice, or positive sparse per-score mixture. Adaptive policies require one target and centered inputs.
+    screen_rank: >-
+      Truncated training SVD rank for chain energy in the covariance screen. The default is 200. Zero uses full
+      energy. The numerator always uses the exact cross-product. The policy `grid` does not use it.
+    policy: >-
+      `single`, the default, takes the chain with the highest covariance and fits ridge on its PLS scores.
+      `grid` cross-validates every chain; it was the default up to release 1.10. `hard` chooses one chain per
+      score and `soft` a positive sparse mixture. All but `grid` require one target and centred inputs: with
+      several targets, set `policy="grid"`.
     ridge_lambdas: Candidate strengths of ridge shrinkage in the latent calibration.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
@@ -212,13 +218,24 @@ aom_pop.aom_pls:
       wavelengths.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
-      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+      Linear preprocessing operations available to the calibration search or applied by the selected chain. The
+      default is the compact list of the AOM paper: identity, Savitzky-Golay smoothing (window 11 degree 2,
+      window 21 degree 3), first derivatives of the same two filters, a second derivative (window 11 degree 2),
+      linear and quadratic detrending, and a finite difference.
     op_params: Ordered settings for the preprocessing operations in the bank.
   reference_notes: |-
-    **Defaults.** At most 15 components, five folds, centred and never scaled spectra, and the pair with the
-    lowest fold error: these are the settings of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). Up to
-    release 1.10 the defaults were three components and three folds; `max_components=3, cv=3` gives the old
-    results. The operators are not those of the paper: its compact list is the default of `aom_pls_da`.
+    **Defaults.** The compact list of nine operators, at most 15 components, five folds, centred and never
+    scaled spectra, and the pair with the lowest fold error: these are the settings of the AOM paper (Beurier
+    et al. 2026, arXiv 2605.13587). The Python, R, Octave, MATLAB and JavaScript functions have the same
+    defaults. Up to release 1.10 the defaults were another bank, three components and three folds. These
+    settings give the old results:
+
+    ```python
+    op_kinds=[0, 7, 7, 8, 8, 9, 9, 10, 15],
+    param_offsets=[0, 0, 1, 2, 4, 6, 9, 12, 15, 16],
+    op_params=[1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1],
+    max_components=3, cv=3
+    ```
 
 aom_pop.aom_pls_da:
   purpose: >-
@@ -288,8 +305,8 @@ aom_pop.aom_pls_da:
       with three or more.
     max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
   reference_notes: |-
-    **Defaults that differ from `aom_pls`.** `aom_pls` uses contiguous folds and another operator list
-    (windows 5 and 7, and a Norris-Williams derivative).
+    **Default that differs from `aom_pls`.** `aom_pls` uses contiguous folds. The operators, the component
+    limit and the number of folds are the same.
 
     **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
 
@@ -775,13 +792,23 @@ aom_pop.pop_pls:
       path ends earlier when the spectra hold no further component.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
-      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+      Linear preprocessing operations available to the calibration search or applied by the selected chain. The
+      default is the compact list of the AOM paper: identity, Savitzky-Golay smoothing (window 11 degree 2,
+      window 21 degree 3), first derivatives of the same two filters, a second derivative (window 11 degree 2),
+      linear and quadratic detrending, and a finite difference.
     op_params: Ordered settings for the preprocessing operations in the bank.
   reference_notes: |-
-    **Defaults.** At most 15 components, five folds, centred and never scaled spectra: these are the settings
-    of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). Up to release 1.10 the defaults were three
-    components and three folds; `max_components=3, cv=3` gives the old results. The operators are not those of
-    the paper: its compact list is the default of `aom_pls_da`.
+    **Defaults.** The compact list of nine operators, at most 15 components, five folds, centred and never
+    scaled spectra: these are the settings of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). The
+    Python, R, Octave, MATLAB and JavaScript functions have the same defaults. Up to release 1.10 the
+    defaults were another bank, three components and three folds. These settings give the old results:
+
+    ```python
+    op_kinds=[0, 7, 7, 8, 8, 9, 9, 10, 15],
+    param_offsets=[0, 0, 1, 2, 4, 6, 9, 12, 15, 16],
+    op_params=[1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1],
+    max_components=3, cv=3
+    ```
 
 aom_pop.ridge_active_superblock:
   purpose: Select useful and nonredundant spectral views before fitting a combined ridge calibration.

@@ -27,3 +27,15 @@ test_that("AOM-PLS and POP-PLS return prediction matrices", {
                             n_operators = 4L, cv = 3L)$predictions),
                  c(nrow(X), 1L))
 })
+
+test_that("AOM-PLS and POP-PLS have the defaults of the AOM paper", {
+    set.seed(7)
+    X <- matrix(rnorm(40 * 24), nrow = 40)
+    Y <- as.numeric(X[, 1] - 0.5 * X[, 3] + rnorm(40, sd = 0.05))
+    expect_identical(aom_pls(X, Y), aom_pls(X, Y, 15L, 9L, 5L))
+    expect_identical(pop_pls(X, Y), pop_pls(X, Y, 15L, 9L, 5L))
+    expect_equal(as.numeric(aom_pls(X, Y)$predictions),
+                 as.numeric(predict(n4m_estimator_fit(n4m_aom_pls(), X, Y), X)), tolerance = 1e-10)
+    expect_equal(as.numeric(pop_pls(X, Y)$predictions),
+                 as.numeric(predict(n4m_estimator_fit(n4m_pop_pls(), X, Y), X)), tolerance = 1e-10)
+})

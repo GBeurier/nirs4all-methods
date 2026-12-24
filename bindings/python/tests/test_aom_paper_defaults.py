@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Defaults of the AOM roles: the settings of the AOM paper (arXiv 2605.13587).
 
-At most 15 components, five folds, centred and never scaled spectra.
+The compact bank of nine operators, at most 15 components, five folds, centred
+and never scaled spectra. AOMChainRidgePLS screens one chain instead of the grid.
 """
 
 import base64
@@ -11,13 +12,24 @@ from pathlib import Path
 import numpy as np
 import pytest
 from n4m import roles
+from n4m.model_selection import aom_search
 from sklearn.cross_decomposition import PLSRegression
 
 UP_TO_15 = tuple(range(1, 16))
+COMPACT = {
+    "op_kinds": (0, 8, 8, 9, 9, 9, 7, 7, 15),
+    "param_offsets": (0, 0, 2, 4, 7, 10, 13, 14, 15, 16),
+    "op_params": (11, 2, 21, 3, 11, 2, 1, 21, 3, 1, 11, 2, 2, 1, 2, 1),
+}
 PAPER = {
-    "AOMPLS": {"max_components": 15, "cv": 5},
-    "POPPLS": {"max_components": 15, "cv": 5},
-    "AOMChainRidgePLS": {"pls_components": UP_TO_15, "cv": 5},
+    "AOMPLS": {**COMPACT, "max_components": 15, "cv": 5},
+    "POPPLS": {**COMPACT, "max_components": 15, "cv": 5},
+    "AOMChainRidgePLS": {
+        "pls_components": UP_TO_15,
+        "cv": 5,
+        "policy": "single",
+        "screen_rank": 200,
+    },
     "AOMPLSSuperblock": {"pls_components": UP_TO_15, "cv": 5},
     "AOMRidgePLSSuperblock": {"pls_components": UP_TO_15, "cv": 5},
 }
@@ -47,6 +59,24 @@ def test_default_is_the_paper_setting(name):
     assert not {"scale_x", "scale_y"} & set(params)
     explicit = getattr(roles, name)(**PAPER[name]).fit(x, y)
     np.testing.assert_array_equal(default.fit(x, y).predict(x), explicit.predict(x))
+
+
+@pytest.mark.parametrize("name", SELECTORS)
+@pytest.mark.parametrize("rows", [45, 17, 6])
+def test_class_function_and_role_have_the_same_defaults(name, rows):
+    x, y = spectra(rows)
+    role = getattr(roles, name)().fit(x, y)
+    expected = role.predict(x)
+    model = getattr(aom_search, name + "Regressor")().fit(x, y)
+    np.testing.assert_allclose(model.predict(x), expected, rtol=1e-12, atol=1e-12)
+    function = {"AOMPLS": aom_search.aom_global_select, "POPPLS": aom_search.pop_pls}
+    result = function[name](x, y)
+    np.testing.assert_allclose(
+        np.ravel(result["predictions"]), expected, rtol=1e-10, atol=1e-10
+    )
+    assert tuple(result["operator_kinds"]) == COMPACT["op_kinds"]
+    with pytest.raises(TypeError):
+        getattr(aom_search, name + "Regressor")(scale_x=False)
 
 
 def operator_matrix(kind, params, columns):
@@ -127,6 +157,25 @@ def test_a_chosen_list_with_an_impossible_count_is_refused(name):
     x, y = spectra(6)
     with pytest.raises(Exception, match="PLS components must be in"):
         getattr(roles, name)(pls_components=(1, 5)).fit(x, y)
+
+
+def test_chain_state_of_release_1_10_keeps_the_grid():
+    """Those states omit the policy, whose default was then the grid."""
+    doc = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    method_id = "aom_pop.aom_chain_ridge_pls"
+    case = next(c for c in doc["cases"] if c["method_id"] == method_id)
+    payload = base64.b64decode(case["n4me_base64"])
+    assert b"policy" not in payload
+    model = roles.NativeEstimator.from_n4me(payload)
+    assert model.get_params()["policy"] == "grid"
+    assert b"policy" not in model.to_n4me()
+    x, y = spectra(30, 24)
+    for options in ({}, {"screen_rank": 0}, {"policy": "hard"}, {"policy": "grid"}):
+        fitted = roles.AOMChainRidgePLS(**options).fit(x, y)
+        back = roles.NativeEstimator.from_n4me(fitted.to_n4me())
+        for key in ("policy", "screen_rank"):
+            assert back.get_params()[key] == fitted.get_params()[key]
+        np.testing.assert_array_equal(back.predict(x), fitted.predict(x))
 
 
 @pytest.mark.parametrize("name", SELECTORS)
