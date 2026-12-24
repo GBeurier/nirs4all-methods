@@ -410,7 +410,7 @@ def probe_host(sdk, case, workers):
 
 
 def python_predict(case):
-    from catalog_runner import cell, nirs4all
+    from catalog_runner import N4mRolePipeline, cell, nirs4all
 
     probe = case.pop("probe")
 
@@ -418,6 +418,24 @@ def python_predict(case):
         fitted = nirs4all.run(engine="native", **case)
         if fitted.execution_lane != "native_methods":
             raise ValueError("wrong engine")
+        if "blocks" in fitted.record:
+            # Named predictions and probabilities: apply the stored refit, as
+            # catalog_probe.R and catalog_probe.m do.
+            refit = fitted.record["blocks"][-1]
+            if refit["prediction_names"] != case["prediction_names"]:
+                raise ValueError("prediction names changed")
+            model = N4mRolePipeline.from_json(json.dumps(refit["fitted"]))
+            x = np.asarray(probe["x"])
+            cold = dict(
+                sample_ids=probe["sample_ids"],
+                values=model.predict(x).reshape(len(x), -1).tolist(),
+            )
+            if "probabilities" in refit:
+                cold.update(
+                    classes=model.pipeline.classes_.tolist(),
+                    probabilities=model.pipeline.predict_proba(x).tolist(),
+                )
+            return [cold]
         cold = fitted.predict(probe["x"], sample_ids=probe["sample_ids"])
         return [cold["outputs"][0]["predictions"][0]]
 
