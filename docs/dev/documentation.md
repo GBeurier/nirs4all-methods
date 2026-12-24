@@ -32,8 +32,19 @@ and [release process](release_process.md).
 
 ### Campaign pages
 
-The normal Sphinx build uses the 1.7.0 inputs under `docs/benchmarks/mf1`.
-Verify them with `(cd docs/benchmarks/mf1 && sha256sum -c SHA256SUMS)`.
+The normal Sphinx build uses the campaign results under `docs/benchmarks/mf1`.
+Verify them with `(cd docs/benchmarks/mf1 && sha256sum -c SHA256SUMS)`. The
+build refuses them when `parity/reference_model.json` or
+`parity/discrepancy_register.json` changed after the campaign.
+
+One command imports the results of a new campaign, regenerates the pages, builds
+the site in `docs/_build/html` and checks it:
+
+```bash
+scripts/refresh_docs.sh path/to/campaign/out
+```
+
+The numbers in the protocol pages come from these files.
 For a historical preview set `N4M_ANCHORED_CAMPAIGN` to an absolute campaign
 path and keep its companion files beside it. Preview and release evidence
 have their own revision checks.

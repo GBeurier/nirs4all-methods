@@ -48,9 +48,10 @@ selections and sample partitions must match exactly.
   one stage alone cannot establish equivalence of the full method.
 
 The engine has two further statuses, for a difference that this evidence does
-not explain and for a failed comparison; no method has either in the
-Methods 1.10.0 campaign. The 275 methods are 191 Pass, 9 Pass · reference
-variant, 16 Pass · faulty reference and 59 Original.
+not explain and for a failed comparison; no method has either in this
+campaign. The {{ campaign_methods }} methods are {{ campaign_pass }} Pass,
+{{ campaign_deviates }} Pass · reference variant, {{ campaign_faulty }} Pass · faulty reference
+and {{ campaign_original }} Original.
 
 The [Methods verdict engine](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
 assigns these statuses after checking qualification coverage. The site reads
@@ -70,8 +71,8 @@ fractions count disagreeing entries, so 0.01 means 1 percent.
 
 Each card and method page gives the number of comparisons in each mode. The
 in-language mode is a subset of the native-library mode: some requests cannot be
-expressed through a language's SDK (54 in this campaign, such as unsupported
-shapes, metadata or ordering), and the stress cases where packages fail mostly
+expressed through a language's SDK (unsupported shapes, metadata or
+ordering), and the stress cases where packages fail mostly
 run in the native library only. Native-library differences can therefore look
 larger than in-language ones.
 
@@ -85,11 +86,10 @@ click it to open the run details.
 
 ### Campaign scope
 
-The Methods 1.10.0 campaign (ABI 2.31.0) covers 275 methods and 358 references
-on Linux x86-64, in 5,056 comparisons, 3,003 of them in the native library. The
-measured owner revision is `f9368c0dd`; the transfer-distance and EMSC
-corrections were replayed at `7c23958ae`. Each comparison records one design
-and can cover several output fields.
+This campaign covers {{ campaign_methods }} methods and {{ campaign_references }} references
+on Linux x86-64, in {{ campaign_comparisons }} comparisons, {{ campaign_native_comparisons }} of them in the
+native library. The measured source revisions are {{ campaign_revisions }}.
+Each comparison records one design and can cover several output fields.
 
 ### Direct and in-language comparisons
 
@@ -98,6 +98,15 @@ comparison: a test program runs n4m's C++ core and the reference on the same
 input files. **n4a** names a run inside an SDK pipeline: n4m runs inside the
 reference's own language, and the pipeline is saved in the `.n4a` format of
 nirs4all.
+
+The column **Where it ran** of the run details tells how each function was
+called:
+
+- **Called directly**: the function received the data itself, as in your own
+  script. The published packages normally run this way.
+- **In a nirs4all pipeline**: the function ran as one step of a nirs4all
+  analysis, with its data handling and its sample splits.
+- **Not recorded**: an older campaign did not keep this information.
 
 **Direct comparison.** The harness records the portable native output and the
 stock implementation on matched inputs, then compares bindings and build variants
@@ -110,7 +119,7 @@ language. Both arms receive the ordered inputs. The n4m arm receives no expected
 outputs. Comparisons cover shared public fields. The authors’ MATLAB VSN code ran
 under Octave.
 
-The five host catalogues cover all 275 methods. The JavaScript comparisons
+The five host catalogues cover all {{ campaign_methods }} methods. The JavaScript comparisons
 execute the pinned stock function and the WebAssembly SDK in the same Chromium
 page. The Pascal Kneen–Annegarn control runs in the CLI only. MATLAB `wden`
 requires the unavailable Wavelet Toolbox and remains an unmeasured secondary.
@@ -120,7 +129,7 @@ a full matrix on every fixture.
 
 ### Main and secondary references
 
-There are 216 methods with a primary reference. Wavelet denoising has separate scikit-image and PyWavelets
+There are {{ campaign_primaries }} methods with a primary reference. Wavelet denoising has separate scikit-image and PyWavelets
 primary profiles. The latter uses symmetric db4, level two, and soft universal
 thresholding with finest-detail MAD divided by 0.6745. Each result applies to
 the recorded version, options, inputs and outputs. Defaults follow the paper
@@ -134,7 +143,7 @@ predictions do not establish parity for the fast or deeper search modes.
 A package used only to fit an inner PLS model cannot validate a locally
 written outer search such as particle swarm selection.
 
-**Original (no external reference)** describes the 59 profiles without a qualified
+**Original (no external reference)** describes the {{ campaign_original }} profiles without a qualified
 primary. Their checks use native results, analytic controls, invariants and host
 evidence. The profile may have a published paper. For example, SCARS checks
 stability, folds and elimination with recorded draws. Moment stacking checks

@@ -43,7 +43,9 @@ compared number by number.
 
 Where possible, each comparison is made twice: once directly, and once with
 n4m running inside the reference's own language (R, Python or Octave), so that
-the reference and n4m read exactly the same data in the same environment.
+the reference and n4m read exactly the same data in the same environment. The
+column **Where it ran** of the run details tells whether each function was
+called directly, as in your own script, or as a step of a nirs4all pipeline.
 
 ## Package presets
 
@@ -75,8 +77,8 @@ selections and sample partitions must match exactly.
 
 The engine has two further statuses, for a difference that the evidence does not
 explain and for a failed comparison. No method has either in the current
-campaign: 191 methods pass, 9 pass with a reference variant, 16 pass with a
-faulty reference, and 59 are original.
+campaign: {{ campaign_pass }} methods pass, {{ campaign_deviates }} pass with a reference variant,
+{{ campaign_faulty }} pass with a faulty reference, and {{ campaign_original }} are original.
 
 ## The same result in every language
 

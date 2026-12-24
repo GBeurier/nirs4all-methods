@@ -3,7 +3,7 @@
 import gzip
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 SDK_NAMES = {
@@ -91,3 +91,25 @@ def sdk_clocks(cases: list, comparators: list) -> list:
             }
         )
     return pairs
+
+
+def campaign_totals(campaign: Path) -> dict[str, str]:
+    """Numbers of the published campaign, for the text of the protocol pages."""
+    data = json.loads(gzip.decompress(campaign.read_bytes()))
+    problems = json.loads(gzip.decompress(campaign.with_name("reference-problems.json.gz").read_bytes()))
+    status = Counter(method["status"] for method in problems["methods"].values())
+    revisions = Counter(scope["revision"] for scope in data["scopes"]).most_common()
+    values = {
+        "methods": len(problems["methods"]),
+        "references": len(problems["references"]),
+        "primaries": len({ref["method"] for ref in problems["references"] if ref["role"] == "primary"}),
+        "comparisons": len(data["scopes"]),
+        "native_comparisons": sum(not scope.get("sdk") for scope in data["scopes"]),
+        **{key: status[key] for key in ("pass", "deviates", "faulty", "original")},
+    }
+    return {
+        **{f"campaign_{key}": f"{value:,}" for key, value in values.items()},
+        "campaign_revisions": " and ".join(
+            f"`{revision[:9]}` ({count:,} comparisons)" for revision, count in revisions
+        ),
+    }

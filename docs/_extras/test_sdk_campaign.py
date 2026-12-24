@@ -1,11 +1,16 @@
 """Regression tests for the five-host catalogue and same-language comparisons."""
 
+import gzip
+import hashlib
+import json
 from pathlib import Path
 
 import pytest
+from anchored_campaign import reference_place
 from build_methods import parse_methods_catalog
+from import_campaign import CAMPAIGN, FILES, problems
 from method_page_layout import layout_method
-from sdk_campaign import SDK_NAMES, load_companions, sdk_clocks
+from sdk_campaign import SDK_NAMES, campaign_totals, load_companions, sdk_clocks
 
 DOCS = Path(__file__).resolve().parents[1]
 
@@ -62,3 +67,56 @@ def test_preset_rules_render_from_the_catalogue():
                 assert preset["reference"] in page
                 for field in ("fixed", "defaults"):
                     assert preset[field].strip("[]") in page
+
+
+def test_the_page_says_where_the_references_ran():
+    def rows(*places):
+        return [
+            {
+                "mode": "sdk",
+                "fixture_sha256": str(index),
+                "left": {"id": "sdk-python", "role": "native", "executed_in": "sdk"},
+                "right": {"id": "sdk-reference", "role": "reference", **place},
+            }
+            for index, place in enumerate(places)
+        ]
+
+    direct, pipeline = {"executed_in": "direct"}, {"executed_in": "sdk"}
+    assert reference_place(rows({}, {})) is None
+    assert "called directly, as in your own script" in reference_place(rows(direct, direct))
+    assert "inside a nirs4all pipeline, as n4m did" in reference_place(rows(pipeline))
+    mixed = reference_place(rows(direct, direct, pipeline))
+    assert "directly in 2 runs and inside a nirs4all pipeline in 1" in mixed
+
+
+def test_protocol_numbers_come_from_the_campaign():
+    totals = campaign_totals(DOCS / "benchmarks/mf1/anchored-campaign.json.gz")
+    count = {key: int(value.replace(",", "")) for key, value in totals.items() if key != "campaign_revisions"}
+    verdicts = ("pass", "deviates", "faulty", "original")
+    assert count["campaign_methods"] == sum(count[f"campaign_{key}"] for key in verdicts)
+    assert 0 < count["campaign_native_comparisons"] < count["campaign_comparisons"]
+
+
+def test_import_refuses_results_of_another_reference_model(tmp_path):
+    parity, out = tmp_path / "parity", tmp_path / "out"
+    parity.mkdir()
+    out.mkdir()
+    digest = {}
+    for key, name in (("reference_model_sha256", "reference_model.json"), ("register_sha256", "discrepancy_register.json")):
+        (parity / name).write_text("{}")
+        digest[key] = hashlib.sha256(b"{}").hexdigest()
+
+    def write(**fields):
+        for name in FILES:
+            data = {**digest, "complete": True, "scopes": [], **fields} if name == CAMPAIGN else {}
+            (out / name).write_bytes(gzip.compress(json.dumps(data).encode()))
+        sums = [f"{hashlib.sha256((out / name).read_bytes()).hexdigest()}  {name}\n" for name in FILES]
+        (out / "SHA256SUMS").write_text("".join(sums))
+        return problems(out, tmp_path)
+
+    assert write() == []
+    assert "not complete" in write(complete=False)[0]
+    (parity / "reference_model.json").write_text("[]")
+    assert "reference_model.json changed" in write()[0]
+    (out / FILES[1]).write_bytes(b"")
+    assert "differ from SHA256SUMS" in problems(out, tmp_path)[0]

@@ -23,6 +23,7 @@ _sys.path.insert(0, str(_Path(__file__).parent / "_extras"))
 _sys.path.insert(0, str(_Path(__file__).parent.parent / "catalog" / "scripts"))
 
 from render_api import abi_version
+from sdk_campaign import campaign_totals
 
 # ---- project --------------------------------------------------------
 
@@ -68,7 +69,10 @@ myst_enable_extensions = [
     "dollarmath",           # $...$ inline and $$...$$ block math
     "amsmath",              # \begin{align}...\end{align} environments
 ]
-myst_substitutions = {"n4m_abi_version": abi_version()}
+myst_substitutions = {
+    "n4m_abi_version": abi_version(),
+    **campaign_totals(_Path(__file__).parent / "benchmarks/mf1/anchored-campaign.json.gz"),
+}
 myst_heading_anchors = 3
 # Some long titles in benchmarks; allow.
 suppress_warnings = ["myst.header"]
