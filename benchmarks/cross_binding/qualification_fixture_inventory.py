@@ -16,7 +16,13 @@ def read_record(root: Path, entry: dict) -> dict:
     data = (root / entry["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
         raise ValueError(f"{entry['path']}: fixture changed after inventory")
-    return json.loads(data)
+    record = json.loads(data)
+    # Two roles lost these parameters after 1.10. They had no effect on the results.
+    for node in record.get("pipeline", ()):
+        if node.get("method") in {"aom_pop.aom_pls", "aom_pop.pop_pls"}:
+            for name in ("scale_x", "scale_y"):
+                node["params"].pop(name, None)
+    return record
 
 
 def store(root: Path, folder: str, data: bytes) -> dict[str, str]:

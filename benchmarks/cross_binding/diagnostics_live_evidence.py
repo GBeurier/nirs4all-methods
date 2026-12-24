@@ -586,7 +586,7 @@ def mixed_convergence(inputs, params, actual, expected):
         evaluate = mixed_equations(inputs["X"], inputs["Y"], inputs["group_matrix"], params["reml"])
         evidence = {}
         for arm, fit in (("native", actual), ("reference", expected)):
-            score, _, _ = evaluate(fit["variances"].ravel().tolist(), mp.matrix(fit["beta"].ravel().tolist()))
+            score, _, _ = evaluate(np.ravel(fit["variances"]).tolist(), mp.matrix(np.ravel(fit["beta"]).tolist()))
             evidence[arm] = {
                 "variance_score": list(map(float, score)),
                 "log_likelihood": float(np.asarray(fit["log_likelihood"]).item()),
