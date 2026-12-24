@@ -234,9 +234,9 @@ def test_pipeline_malformed_cleanup(last, calls, monkeypatch):
     assert calls.count("n4m_params_create") == calls.count("n4m_params_destroy"), calls
     assert calls.count("n4m_role_pipeline_create") == 0
     assert calls.count("n4m_role_pipeline_fit") == 0
-    # Only the valid StandardScale prefix forwards its default ddof=0.
-    assert calls.count("n4m_params_set_int") == int(last)
-    assert integer_params == ([(b"ddof", 0)] if last else [])
+    # A step sends only the parameters that the recipe gives: the valid
+    # StandardScale prefix gives none, and ddof=-1 is refused before it is sent.
+    assert integer_params == []
 
 
 def test_valid_pipeline_and_nondefault_forwarding(calls):
