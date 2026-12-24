@@ -45,7 +45,7 @@ export interface ProbabilisticClassifier extends Classifier {
  */
 export interface SampleFilter {
     /** Keep mask of the rows of X (true keeps the row). */
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[];
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[];
 }
 
 /** Transformer role: Data[n, p] (+ Target) -> Data[n, k]. */
@@ -683,14 +683,13 @@ export abstract class NativeEstimator extends NativeMethod {
         }
     }
 
-    protected maskArray(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    protected maskArray(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         const m = getModule();
         const handle = this.handle();
         checkMatrix("X", X);
-        if (y !== undefined) checkLength("y", y, X.rows, "one per row of X");
+        const target = y === undefined ? undefined : targetMatrix(y, X.rows);
         const xv = makeMatrixView(X.data, X.rows, X.cols);
-        const yv = y === undefined ? undefined
-            : makeMatrixView(Float64Array.from(y as ArrayLike<number>), X.rows, 1);
+        const yv = target && makeMatrixView(target.data, target.rows, target.cols);
         const buf = m._malloc(Math.max(1, X.rows));
         try {
             withContext((ctx) => checkStatus(m.ccall("n4m_estimator_apply_mask", "number",

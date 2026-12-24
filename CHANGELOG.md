@@ -165,6 +165,9 @@ split leaves one of them in the calibration rows. IPW, ST, shaving, BVE, REP and
 T2 treat a fold of equal values such as 0.1 as constant, as the R packages do:
 the rounding of its mean was fitted before. Other selections keep their results.
 
+JavaScript: `getMask` of the sample filters accepts a target matrix, as `fit`
+does. A filter with two or more targets was refused; the other languages ran it.
+
 `diagnostics.classification_metrics` accepts probabilities of 32-bit classifiers.
 The sum of a row can differ from 1 by 3.45e-4, before 1e-6. Rows that were
 accepted keep their results.

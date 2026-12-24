@@ -156,6 +156,16 @@ checkFiniteColumnQuantiles();
     assert.deepEqual(run({ preset: "plantcv" }), clipped);
 }
 
+{
+    // getMask takes the target as fit does: a vector or a rows x targets matrix.
+    const Y = { data: Float64Array.from(Array.from(yTrain).flatMap((v) => [v, -v])), rows: xTrain.rows, cols: 2 };
+    const est = new n4m.XOutlierFilter().fit(xTrain, Y);
+    assert.deepEqual(est.getMask(xTrain, Y), est.getMask(xTrain, yTrain));
+    assert.throws(() => est.getMask(xTrain, { data: Y.data.slice(2), rows: xTrain.rows - 1, cols: 2 }),
+        /y must have \d+ rows/);
+    est.dispose();
+}
+
 const yTest = Float64Array.from(fixture.y_test);
 const checkMask = (est, c, label) => {
     if (c.mask) close(est.getMask(xTest, yTest).map(Number), c.mask, 0, `${label} mask`);

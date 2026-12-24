@@ -3721,7 +3721,7 @@ export class Composite extends NativeEstimator implements SampleFilter {
         this.params = { ...params };
     }
 
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         return this.maskArray(X, y);
     }
 }
@@ -3788,7 +3788,7 @@ export class HighLeverageFilter extends NativeEstimator implements SampleFilter 
         this.params = { ...params };
     }
 
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         return this.maskArray(X, y);
     }
 }
@@ -3830,7 +3830,7 @@ export class SpectralQualityFilter extends NativeEstimator implements SampleFilt
         this.params = { ...params };
     }
 
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         return this.maskArray(X, y);
     }
 }
@@ -3978,7 +3978,7 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         this.params = { ...params };
     }
 
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         return this.maskArray(X, y);
     }
 }
@@ -4017,7 +4017,7 @@ export class YOutlierFilter extends NativeEstimator implements SampleFilter {
         this.params = { ...params };
     }
 
-    getMask(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {
+    getMask(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {
         return this.maskArray(X, y);
     }
 }

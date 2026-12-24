@@ -158,7 +158,7 @@ def render(manifest: dict) -> str:
             if iface == "SampleFilter":
                 out += [
                     "",
-                    f"    {method}(X: Matrix, y?: Float64Array | ArrayLike<number>): boolean[] {{",
+                    f"    {method}(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>): boolean[] {{",
                     f"        return this.{helper}(X, y);",
                     "    }",
                 ]
