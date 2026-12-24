@@ -298,8 +298,10 @@ aom_pop.aom_pls_da:
 
     **The head learns from the scores of the training rows.** On 16 sets of real spectra, each split ten times,
     a head on held-out PLS outputs lowered the log loss by 0.015 on average (95 % bootstrap interval over the
-    sets: -0.001 to +0.032) and did not change the balanced accuracy. For the ridge the same change is 0.027
-    (+0.001 to +0.058), so `aom_ridge_classifier` learns its head from held-out outputs.
+    sets: -0.001 to +0.032) and did not change the balanced accuracy. For the ridge, with
+    three splits, the same change is 0.027 (+0.001 to +0.058) when the training outputs are not standardized
+    and 0.029 (-0.013 to +0.074) when they are. The second interval contains zero. `aom_ridge_classifier`
+    learns its head from held-out outputs.
 
     **`selection=per_component` is slow and was less accurate.** With 400 rows, 700 channels and three classes
     a fit took 17.5 s, against 0.7 s for `global`. On 12 of 13 data sets its balanced accuracy was lower than
@@ -489,7 +491,7 @@ aom_pop.aom_ridge_classifier:
     | Three classes | 1.8e-10 | 5.7e-14 | 7.0e-14 | 1.2e-14 |
     | Shares near 0.75, 0.17 and 0.08 | 6.2e-10 | 2.2e-15 | 7.9e-15 | 1.8e-15 |
     | Five classes | 2.1e-11 | 3.3e-14 | 5.9e-14 | 6.4e-15 |
-    | One operator, more rows than channels | 1.5e-14 | 3.7e-14 | 5.6e-14 | 7.9e-15 |
+    | One operator, more rows than channels | 3.4e-11 | 3.8e-14 | 4.2e-14 | 6.6e-15 |
     | One penalty | 5.8e-15 | 8.5e-13 | 3.6e-13 | 8.2e-14 |
     | `C` of 0.05 | 1.8e-10 | 5.7e-14 | 3.2e-14 | 7.3e-15 |
     | Default folds, rows sorted by class | 6.5e-12 | 1.8e-14 | 3.2e-14 | 6.0e-15 |
