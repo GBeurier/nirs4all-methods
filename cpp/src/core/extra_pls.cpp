@@ -1810,9 +1810,9 @@ void prm_pls1(std::vector<double>& x,
 
 // Partial Robust M-regression (Serneels et al. 2005, Chemom. Intell. Lab.
 // Syst. 79:55-64) matching R `chemometrics::prm(..., opt='median',
-// usesvd=FALSE)`, including the R broadcast quirk in
-// `dt <- T - mt` (mt is recycled element-wise in column-major order
-// rather than per-column). Univariate y only.
+// usesvd=FALSE)`. In `dt <- T - mt` R repeats the medians mt in column-major
+// order instead of one per column, so its fit depends on the row order;
+// cfg.prm_recycled_medians copies it. Univariate y only.
 n4m_status_t fit_partial_robust_m(Context& ctx,
                                    const Config& cfg,
                                    const n4m_matrix_view_t& X,
@@ -1965,15 +1965,13 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
             for (std::size_t r = 0; r < n; ++r) column[r] = T_scores[r * a + k];
             mt[k] = r_median(column);
         }
-        // dt := T - mt with R's column-major recycling broadcast bug:
-        //   dt[i, j] = T[i, j] - mt[((i + j*n) mod a)]
+        // dt := T - mt; the recycling of R is dt[i, j] = T[i, j] - mt[(i + j*n) mod a].
         // Then wt = sqrt(sum(dt^2, axis=1)).
         for (std::size_t r = 0; r < n; ++r) {
             double s = 0.0;
             for (std::size_t k = 0; k < a; ++k) {
-                const std::size_t flat = r + k * n;
-                const double mt_recycled = mt[flat % a];
-                const double d = T_scores[r * a + k] - mt_recycled;
+                const double median = mt[cfg.prm_recycled_medians ? (r + k * n) % a : k];
+                const double d = T_scores[r * a + k] - median;
                 s += d * d;
             }
             wt[r] = std::sqrt(s);
@@ -2106,7 +2104,7 @@ n4m_status_t fit_robust_pls(Context& ctx,
                              std::int32_t max_irls_iter,
                              WeightedPlsResult& out) {
     // Default: Partial Robust M-regression (Serneels et al. 2005) matching
-    // R `chemometrics::prm(..., opt='median', usesvd=FALSE)` bit-for-bit.
+    // R `chemometrics::prm(..., opt='median', usesvd=FALSE)`.
     // The `huber_k` parameter is reinterpreted as PRM's Fair-weight tuning
     // constant (chemometrics default fairct=4); pass any positive scale.
     // Set `cfg.robust_pls_legacy = 1` to opt back into the pre-0.97.4

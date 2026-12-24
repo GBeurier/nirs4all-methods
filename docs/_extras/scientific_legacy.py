@@ -130,7 +130,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "robust_pls": (
         "Calibration containing moderate response or leverage contamination where robust residual weighting is justified.",
-        "The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode.",
+        "The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode. "
+        "`chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts from each score its own median, as published; `preset=chemometrics_1_4_4` agrees with the package.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "ridge_pls": (

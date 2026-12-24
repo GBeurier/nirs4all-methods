@@ -51,6 +51,15 @@ constant wavelength as zero, also when it refused it before. In canonical mode
 gives the same model in every unit: it stopped too early on spectra or targets
 with small values. Components within the rank keep their bytes.
 
+Breaking, every language: `models.regularized.robust_pls` does not depend on the
+order of the rows. With two or more components it subtracted the medians of the
+scores in the wrong order, as R chemometrics 1.4.4 `prm` does. It now subtracts
+from each score its own median, as published, so its predictions change by about
+1 % of the range of the target (median of 200 fits; 70 % at worst). For the
+result of R, use `preset="chemometrics_1_4_4"`. The direct functions
+(`robust_pls` in Python, `n4m_estimators_robust_pls_fit` in C) have no preset.
+One component keeps its bytes.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

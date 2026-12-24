@@ -203,17 +203,20 @@ def sparse_simpls_cases():
 
 def robust_pls_cases():
     """Compare PRM's returned coefficient vector on unscaled calibration inputs."""
-    from n4m._impl import native
+    from n4m.roles import RobustPLS
 
     for seed in (8111, 8112, 8113):
         X, y, _ = spectra(seed, 50, 10, k=3, noise=0.25)
         y[::11] += 3
         for ncomp in (1, 2):
-            params = {"n_components": ncomp, "huber_k": 4.0, "max_irls_iter": 30}
+            params = {
+                "n_components": ncomp, "huber_k": 4.0, "max_irls_iter": 30,
+                "preset": "chemometrics_1_4_4",
+            }
 
             def fit(X=X, y=y, p=params):
-                result = native.robust_pls(X, y, **p)
-                return {"coefficients": np.asarray(result["coefficients"]).ravel()}
+                result = RobustPLS(**p).fit(X, y).fit_result_
+                return {"coefficients": result["coefficients"].ravel()}
 
             yield Case(
                 "models.regularized.robust_pls", "r-chemometrics-prm-coefficients", "primary",

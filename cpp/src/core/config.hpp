@@ -100,6 +100,7 @@ class Config {
     bool cppls_responses_as_given{false};
 
     // Resolved package conventions used only by the estimator role.
+    bool prm_recycled_medians{false};
     bool recycle_response_means{false};
     bool pooled_prediction{false};
     bool query_centering{false};
@@ -117,9 +118,10 @@ class Config {
     // Switch `fit_robust_pls` to the pre-0.97.4 Huber-IRLS algorithm
     // (NIPALS/SIMPLS on sqrt(w)-prescaled centered data with Huber weights on
     // Y-residuals and MAD-based scale). 0 (default) uses Partial Robust
-    // M-regression (Serneels et al. 2005) matching R `chemometrics::prm`
-    // bit-for-bit (median centering, leverage-and-residual Fair weights with
-    // fairct=4, IRLS up to 30 outer iterations on a univariate SIMPLS kernel,
+    // M-regression (Serneels et al. 2005) as R `chemometrics::prm`, whose
+    // recycled medians need prm_recycled_medians (median centering,
+    // leverage-and-residual Fair weights with fairct=4, IRLS up to 30 outer
+    // iterations on a univariate SIMPLS kernel,
     // intercept = median(y - X@b)).
     std::int32_t robust_pls_legacy{0};
     // Estimator-role fit controls. Defaults preserve the direct C functions.

@@ -68,7 +68,7 @@ Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L417). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L419). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

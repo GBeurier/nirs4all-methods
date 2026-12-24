@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from n4m._impl import native
+from n4m.roles import RobustPLS
 
 from benchmarks.cross_binding.model_references.prm_control import _solve
 from benchmarks.cross_binding.qualification_scenarios import generate
@@ -19,7 +19,10 @@ def test_prm_residual_deflation(shape):
         ctx.prec = 50
         matrix = np.vectorize(Decimal.from_float)(np.column_stack((x, y)))
         expected, _ = _solve(matrix, 4)
-    actual = native.robust_pls(x, y, n_components=4, huber_k=4.0, max_irls_iter=30)
+    model = RobustPLS(
+        n_components=4, huber_k=4.0, max_irls_iter=30, preset="chemometrics_1_4_4"
+    )
+    actual = model.fit(x, y).fit_result_
     np.testing.assert_allclose(
         actual["coefficients"].ravel(), expected.astype(float), rtol=0, atol=1e-12
     )

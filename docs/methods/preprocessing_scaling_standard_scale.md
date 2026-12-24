@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.scaling`** · _Fully-qualified_: `n4m.transform.sc
 
 **Python (verified public re-export):** `from n4m.roles import StandardScale`
 
-**Signature:** [`StandardScale(*, with_mean = True, with_std = True, ddof = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6402)
+**Signature:** [`StandardScale(*, with_mean = True, with_std = True, ddof = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6409)
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_scaling_standard_scale.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1693)
 

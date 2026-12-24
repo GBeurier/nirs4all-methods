@@ -78,3 +78,59 @@ def test_cppls_does_not_depend_on_the_unit(unit):
     expected = roles.CPPLS(n_components=3).fit(x, y).predict(x)
     got = roles.CPPLS(n_components=3).fit(unit * x, unit * y).predict(unit * x) / unit
     np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
+def partial_robust_m(x, y, components, tuning, iterations, recycled):
+    """Partial robust M-regression, Serneels et al. (2005); `recycled` as R chemometrics."""
+
+    def fair(z):
+        return 1 / (1 + np.abs(z / (tuning * np.median(np.abs(z))))) ** 2
+
+    x0, y0 = x - np.median(x, axis=0), y - np.median(y)
+    weight, before = fair(np.linalg.norm(x0, axis=1)) * fair(y0), 1e5
+    for _ in range(iterations - 1):
+        root = np.sqrt(weight)
+        e, f = x0 * root[:, None], y0 * root
+        basis = np.empty((x.shape[1], 0))
+        for _ in range(components):  # Krylov space of (X'X, X'y)
+            w = e.T @ (f if basis.shape[1] == 0 else e @ basis[:, -1])
+            for _ in range(2):
+                w = w - basis @ (basis.T @ w)
+            basis = np.column_stack((basis, w / np.linalg.norm(w)))
+        t, r = np.linalg.qr(e @ basis)
+        t, loadings = t * np.sign(np.diag(r)), t.T @ f * np.sign(np.diag(r))
+        # The PLS scores are the QR columns with the signs of c_k > 0.
+        t, loadings = t * np.sign(loadings), np.abs(loadings)
+        coefficients = basis @ np.linalg.lstsq(e @ basis, f, rcond=None)[0]
+        scores = t / root[:, None]
+        residual = y0 - scores @ loadings
+        median = np.median(scores, axis=0)
+        centre = np.resize(median, scores.T.shape).T if recycled else median
+        weight = fair(residual - np.median(residual))
+        weight = weight * fair(np.linalg.norm(scores - centre, axis=1))
+        size = np.linalg.norm(loadings)
+        if abs(size - before) / size <= 0.01:
+            break
+        before = size
+    return coefficients, np.median(y - x @ coefficients)
+
+
+@pytest.mark.parametrize("preset", ["none", "chemometrics_1_4_4"])
+@pytest.mark.parametrize("components", [1, 2, 3])
+def test_robust_pls_is_the_published_method(preset, components):
+    rng = np.random.default_rng(4)
+    x = rng.normal(size=(41, 8)) @ np.diag(np.linspace(2, 0.5, 8))
+    y = x[:, 0] - x[:, 3] + 0.2 * rng.normal(size=41)
+    y[::9] += 4
+    options = {"huber_k": 4.0, "max_irls_iter": 30}
+    got = roles.RobustPLS(n_components=components, preset=preset, **options).fit(x, y)
+    b, offset = partial_robust_m(x, y, components, 4.0, 30, recycled=preset != "none")
+    np.testing.assert_allclose(np.ravel(got.predict(x)), x @ b + offset, atol=1e-10)
+
+
+def test_robust_pls_does_not_depend_on_the_order_of_the_rows():
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=(30, 8))
+    y, order = x[:, 0] + 0.3 * rng.normal(size=30), rng.permutation(30)
+    fits = [roles.RobustPLS(n_components=3).fit(x[i], y[i]) for i in (slice(None), order)]
+    np.testing.assert_allclose(fits[0].predict(x), fits[1].predict(x), atol=1e-12)

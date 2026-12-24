@@ -631,7 +631,9 @@ def prediction_recipes(
             template["fit_influence"] = WEIGHT_POLICY
             binding["params"].update(scale_x=False, scale_y=False)
         if method == "robust_pls":
-            binding["params"].update(huber_k=4.0, max_irls_iter=30)
+            binding["params"].update(
+                huber_k=4.0, max_irls_iter=30, preset="chemometrics_1_4_4"
+            )
         if method == "ridge_pls":
             binding["params"].update(scale_x=False, scale_y=False)
         if method == "opls":

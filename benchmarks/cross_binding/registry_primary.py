@@ -104,7 +104,6 @@ def paired(reference, native, run, **settings):
 
 def measure(method, x, y, p, default):
     from n4m import roles
-    from n4m._impl import native
 
     if method in RECORDED:
         case = recorded_case(method, x.shape, p)
@@ -130,12 +129,15 @@ def measure(method, x, y, p, default):
             {"X": x, "Xt": x, "y": y},
             {"kind": "prm", "ncomp": k, "fairct": p["huber_k"]},
         )
-        fit = native.robust_pls(
-            x, y, n_components=k, huber_k=p["huber_k"], max_irls_iter=p["max_irls_iter"]
-        )
+        fit = roles.RobustPLS(
+            n_components=k,
+            huber_k=p["huber_k"],
+            max_irls_iter=p["max_irls_iter"],
+            preset="chemometrics_1_4_4",
+        ).fit(x, y).fit_result_
         return paired(
             {key: run["outputs"][key] for key in FIELDS[method]},
-            {"coefficients": fit["coefficients"], "calibration": default},
+            {"coefficients": fit["coefficients"], "calibration": fit["predictions"]},
             run,
         )
     if method == "continuum_regression":

@@ -205,6 +205,8 @@ def measure_standard(row, x, y, p, default, revision):
             },
             "inputs": {"X": mat(x), "Y": mat(y)},
         }
+        if m == "robust_pls":
+            request["params"]["preset"] = "chemometrics_1_4_4"
     else:
         # Capture resolved manifest parameters, partitions and the actual
         # draw stream, before the binding disposes of the fitted handle.

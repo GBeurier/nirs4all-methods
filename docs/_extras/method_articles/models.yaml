@@ -1194,7 +1194,7 @@ models.regularized.robust_pls:
     center_y: Subtract the response’s calibration median in the PRM profile. Residual IRLS uses means.
     scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations.
   reference_notes: |-
-    chemometrics::prm (returned coefficients) 1.4.4. PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+    chemometrics::prm (returned coefficients) 1.4.4. PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
   validation: |-
     Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14.
 

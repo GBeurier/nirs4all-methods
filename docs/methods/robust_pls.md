@@ -11,15 +11,25 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `huber_k` | `double` | `1.345` | Huber threshold (in residual-stdev units) controlling IRLS reweighting; smaller = more robust. |
+| `max_irls_iter` | `int` | `5` | Maximum IRLS reweighting iterations. |
+| `center_x` | `bool` | `True` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `False` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `True` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
+| `weighting` | `enum` | `prm` | Choices: prm, huber, tukey |
+| `tol` | `double` | `0.0` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
 | `X` | `—` | `required` | current public binding signature |
 | `y` | `—` | `required` | current public binding signature |
-| `huber_k` | `float` | `1.345` | current public binding signature |
-| `max_irls_iter` | `int` | `5` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `center_x` | `bool \| None` | `None` | current public binding signature |
-| `scale_x` | `bool \| None` | `False` | current public binding signature |
-| `center_y` | `bool \| None` | `None` | current public binding signature |
-| `scale_y` | `bool \| None` | `False` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `chemometrics_1_4_4` | chemometrics 1.4.4 prm (score medians repeated in column-major order; the fit depends on the row order) | `score_centring=recycled_medians` | `huber_k=4.0`, `max_irls_iter=30` |
 
 ## Explanations
 
@@ -37,7 +47,7 @@ Calibration containing moderate response or leverage contamination where robust 
 
 ### Limits and validation
 
-The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode.
+The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode. `chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts from each score its own median, as published; `preset=chemometrics_1_4_4` agrees with the package.
 
 ### Implementation
 
@@ -50,11 +60,11 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 ## Qualification
 
 Primary reference: chemometrics::prm (returned coefficients) 1.4.4.
-PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
 
 [Package source or manual](https://rdrr.io/cran/chemometrics/man/prm.html)
 
-PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
 The returned coefficient vector.
 
 Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10.
@@ -63,7 +73,7 @@ Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise ato
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L99). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

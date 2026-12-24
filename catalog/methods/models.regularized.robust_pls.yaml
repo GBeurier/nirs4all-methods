@@ -29,7 +29,7 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "chemometrics::prm (returned coefficients)"
-      scenario: "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE."
+      scenario: "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE."
       output: "The returned coefficient vector."
       metric: "Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
@@ -46,7 +46,7 @@ bindings:
 publications:
   - "Holland, P. and Welsch, R. (1977). Robust regression using iteratively reweighted least-squares. https://doi.org/10.1080/03610927708827533"
   - "Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). Partial robust M-regression. Chemometrics and Intelligent Laboratory Systems 79(1–2), 55–64. https://doi.org/10.1016/j.chemolab.2005.04.007"
-notes: "Partial robust M-regression (Serneels et al. 2005). The preprocessing defaults match chemometrics::prm(opt='median') with median centring and no scaling. When scale_* is set, each training column is divided by its MAD as defined by R mad(). The legacy option runs Huber IRLS over weighted PLS."
+notes: "Partial robust M-regression (Serneels et al. 2005). The preprocessing defaults match chemometrics::prm(opt='median') with median centring and no scaling. When scale_* is set, each training column is divided by its MAD as defined by R mad(). chemometrics subtracts the score medians in column-major order, so its fit changes with the order of the rows: preset chemometrics_1_4_4 does the same. The legacy option runs Huber IRLS over weighted PLS."
 c_surface:
   - "n4m_estimators_robust_pls_fit"
 estimator:
@@ -94,6 +94,16 @@ estimator:
       type: "double"
       default: 0.0
       min: 0
+  internal:
+    - name: "score_centring"
+      type: "enum"
+      choices: "[column_median, recycled_medians]"
+      default: "column_median"
+  presets:
+    - id: "chemometrics_1_4_4"
+      reference: "chemometrics 1.4.4 prm (score medians repeated in column-major order; the fit depends on the row order)"
+      fixed: "[score_centring=recycled_medians]"
+      defaults: "[huber_k=4.0, max_irls_iter=30]"
 fq_name: "n4m.estimators.regression.robust.robust_pls"
 leaf: "robust_pls"
 legacy_ids:

@@ -2895,7 +2895,7 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "1.4.4",
-    "domain": "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.",
+    "domain": "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.",
     "provenance": "Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14."
    },
    "secondaries": [],
