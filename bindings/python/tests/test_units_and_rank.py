@@ -164,3 +164,27 @@ def test_mir_pls_does_not_depend_on_units(spectra, targets):
     clean = spectra * (y @ rng.normal(size=(2, 25)))
     fitted = roles.MIRPLS(n_components=2).fit(clean, y * targets).predict(clean)
     np.testing.assert_allclose(fitted / targets, y, rtol=0, atol=1e-5)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1000.0])
+def test_mir_pls_with_fewer_components_than_targets_is_the_pseudoinverse(scale):
+    rng = np.random.default_rng(1)
+    scores = rng.normal(size=(40, 3))
+    x = scale * (0.5 + 0.03 * scores @ rng.normal(size=(3, 20)) + 0.002 * rng.normal(size=(40, 20)))
+    y = scores @ np.array([[1, 0.2, 0.1], [0.1, 1, 0.1], [0.1, 0.1, 0.2]]) + 5
+    # SIMPLS (de Jong, 1993) from the targets to the spectra, with two components.
+    centred, spectra = y - y.mean(0), x - x.mean(0)
+    cross, basis, reverse = centred.T @ spectra, [], np.zeros((3, 20))
+    for _ in range(2):
+        weight = np.linalg.svd(cross)[0][:, 0]
+        weight /= np.linalg.norm(centred @ weight)
+        score = centred @ weight
+        loading = centred.T @ score
+        for v in basis:
+            loading = loading - v * (v @ loading)
+        basis.append(loading / np.linalg.norm(loading))
+        cross = cross - np.outer(basis[-1], basis[-1] @ cross)
+        reverse += np.outer(weight, score @ spectra)
+    expected = y.mean(0) + spectra @ np.linalg.pinv(reverse, rcond=1e-9)
+    fitted = roles.MIRPLS(n_components=2).fit(x, y).predict(x)
+    np.testing.assert_allclose(fitted, expected, rtol=0, atol=2e-5)

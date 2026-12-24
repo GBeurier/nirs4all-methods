@@ -5530,7 +5530,7 @@ components <- min({self._k}, nrow(Y) - 1L, ncol(Y))
 fit <- pls::simpls.fit(Y, X, ncomp=components, center=TRUE, stripped=TRUE)
 reverse <- matrix(fit$coefficients[, , components], nrow=ncol(Y))
 gram <- tcrossprod(reverse)
-diag(gram) <- diag(gram) * (1 + 1e-6)
+diag(gram) <- diag(gram) + 1e-6 * (if (components < ncol(Y)) mean(diag(gram)) else diag(gram))
 B <- t(solve(gram, reverse))
 Xmean <- fit$Ymeans
 Ymean <- fit$Xmeans

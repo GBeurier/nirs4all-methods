@@ -33,7 +33,7 @@ This is an implementation-specific regularized pseudoinverse, not a standard mid
 
 ### Implementation
 
-The regularizer is $10^{-6}$ of each diagonal term, so the unit of the spectra or of a target has no effect. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
+The regularizer is $10^{-6}$ of each diagonal term, so the unit of the spectra or of a target has no effect. With fewer components than targets it is $10^{-6}$ of the mean diagonal, and the relative units of the targets count. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
 
 ### Sources and provenance
 

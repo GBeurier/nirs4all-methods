@@ -3983,7 +3983,8 @@ n4m_status_t fit_mir_pls(Context& ctx,
     // Build A = coefs_yx (q × p). We want B (p × q) such that B coefs_yx
     // approximates identity in some sense. For a minimum viable behaviour,
     // compute B = coefs_yx^T (coefs_yx coefs_yx^T + eps D)^{-1}, D its
-    // diagonal.
+    // diagonal. With fewer components than targets the product is singular:
+    // only the same term for each target then gives the pseudoinverse.
     std::vector<double> AAT(q * q, 0.0);
     for (std::size_t i = 0; i < q; ++i) {
         for (std::size_t j = 0; j < q; ++j) {
@@ -3993,8 +3994,11 @@ n4m_status_t fit_mir_pls(Context& ctx,
             }
             AAT[i * q + j] = s;
         }
-        AAT[i * q + i] *= 1.0 + 1e-6;  // relative: no unit has an effect
     }
+    double mean = 0.0;
+    for (std::size_t i = 0; i < q; ++i) mean += AAT[i * q + i] / static_cast<double>(q);
+    // Relative terms: the unit of the spectra has no effect.
+    for (std::size_t i = 0; i < q; ++i) AAT[i * q + i] += 1e-6 * (a < q ? mean : AAT[i * q + i]);
     // Invert AAT.
     std::vector<double> inv(q * q, 0.0);
     for (std::size_t i = 0; i < q; ++i) inv[i * q + i] = 1.0;

@@ -198,7 +198,10 @@ an imported state.
 Every language: the predictions of `models.multiblock.mir_pls` do not depend on the unit of
 the spectra or of a target. The inverse added a fixed 1e-6; it now adds 1e-6 of each
 diagonal term. Spectra around 1 change little, but a target multiplied by 1000 gave
-predictions at 2 % of the right range.
+predictions at 2 % of the right range. With fewer components than targets, which is the
+default from three targets on, the added term is 1e-6 of the mean diagonal and the result
+is the pseudoinverse, as in 1.10: the unit of all targets together has no effect, but the
+relative units of the targets count.
 
 Breaking, every language: `selection.ga` with `procedure="elitist_binary"` does not
 depend on the unit of the target. A subset of one wavelength had the fixed error 100,
