@@ -25,7 +25,7 @@ from n4m.transform.alignment import CrossCorrelationAlignment
 
 Source signature: [`CrossCorrelationAlignment(reference = None, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L381).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_xcorr_align.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1473)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_xcorr_align.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1481)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_xcorr_align.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

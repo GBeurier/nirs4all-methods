@@ -30,7 +30,7 @@ from n4m.augmentation.splines import SplineCurveSimplificationAugmenter
 
 Source signature: [`SplineCurveSimplificationAugmenter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1157).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_curve_simplify.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L867)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_curve_simplify.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L875)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_curve_simplify.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

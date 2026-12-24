@@ -27,7 +27,7 @@ from n4m.augmentation.mixup import LocalMixupAugmenter
 
 Source signature: [`LocalMixupAugmenter(alpha: float = 0.2, k_neighbors: int = 5, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L699).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_local_mixup.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L741)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_local_mixup.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L749)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_local_mixup.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

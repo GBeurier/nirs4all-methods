@@ -36,6 +36,12 @@
     "name": "AOM-PLS (global adaptive operator selection)"
   },
   {
+    "id": "aom_pop.aom_pls_da",
+    "family": "aom_pop",
+    "page": "aom_pop_aom_pls_da",
+    "name": "aom pls da"
+  },
+  {
     "id": "aom_pop.aom_pls_superblock",
     "family": "aom_pop",
     "page": "aom_pls_superblock",

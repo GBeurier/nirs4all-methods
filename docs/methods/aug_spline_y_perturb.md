@@ -27,7 +27,7 @@ from n4m.augmentation.splines import SplineYPerturbationAugmenter
 
 Source signature: [`SplineYPerturbationAugmenter(spline_points: int = -1, perturbation_intensity: float = 0.005, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1122).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_y_perturb.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L891)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_y_perturb.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L899)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_spline_y_perturb.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L933)
+**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L941)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

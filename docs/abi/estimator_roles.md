@@ -254,6 +254,22 @@ an N4MM calibration and the sorted labels. Binary scores have a live
 reference against ropls 1.34.0 for one predictive component and zero
 or one orthogonal component.
 
+### AOM-PLS-DA
+
+`aom_pop.aom_pls_da` takes labels and optional `fold_ids`. Without
+them it makes `cv` stratified folds, without shuffling and without a
+seed. The decision function gives one column of log odds per sorted
+label, with the first label as reference, and the probabilities are
+their softmax. The state embeds one N4MM model from X to the log odds.
+
+The fit result holds the operators (`operator_names`, `operator_kinds`,
+`operator_param_offsets`, `operator_params`), the operator of every
+component (`selected_operator_indices`), `selected_n_components` and
+`best_score`. The fold errors are `rmse_curves` (operators in rows,
+component counts in columns) with `selection=global`, and
+`component_scores` (components in rows, operators in columns) with
+`selection=per_component`.
+
 ### Dynamic-inner PLS
 
 `models.pls.dynamic_pls` is a procedure. Pass training X and y and

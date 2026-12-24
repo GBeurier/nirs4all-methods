@@ -10,7 +10,7 @@ _Namespace_: **`n4m.model_selection.aom_calibration`** · _Fully-qualified_: `n4
 
 **Signature:** [`AOMPLSRegressor()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_calibration.py#L297)
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_calibration.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L615)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_calibration.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L623)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_calibration.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

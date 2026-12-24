@@ -27,7 +27,7 @@ from n4m.transform.wavelet import WaveletPCA
 
 Source signature: [`WaveletPCA(family: str = 'haar', mode: str = 'periodization', max_level: int = 2, n_components: float = 5.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L220).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_wavelet_pca.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1869)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_wavelet_pca.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1877)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_wavelet_pca.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

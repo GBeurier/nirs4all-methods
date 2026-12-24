@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **276**. Additional Python reference
+_Total catalogued native methods_: **277**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -20,6 +20,7 @@ aom_pls_superblock
 aom_pop_aom_chain_fixed_fit
 aom_pop_aom_chain_scores
 aom_pop_aom_chain_screen_refit
+aom_pop_aom_pls_da
 aom_pop_calibration
 aom_pop_linear_ridge_grid
 aom_pop_linear_ridge_stack
@@ -528,6 +529,7 @@ wvc_threshold_select
 | [`aom_chain_scores`](aom_pop_aom_chain_scores.md) | `n4m.model_selection.aom_search.aom_chain_scores` | `n4m.model_selection.aom_search` | Py |
 | [`aom_chain_sweep`](aom_chain_sweep_run.md) | `n4m.model_selection.aom_search.aom_chain_sweep` | `n4m.model_selection.aom_search` | C, Py |
 | [`aom_pls`](aom_pls.md) | `n4m.model_selection.aom_search.aom_pls` | `n4m.model_selection.aom_search` | C, Py |
+| [`aom_pls_da`](aom_pop_aom_pls_da.md) | `n4m.model_selection.aom_search.aom_pls_da` | `n4m.model_selection.aom_search` | Py, ref |
 | [`aom_preprocessing`](aom_preprocess.md) | `n4m.model_selection.aom_search.aom_preprocessing` | `n4m.model_selection.aom_search` | C, Py |
 | [`aom_sweep`](aom_sweep_run.md) | `n4m.model_selection.aom_search.aom_sweep` | `n4m.model_selection.aom_search` | C, Py |
 | [`pop_pls`](pop_pls.md) | `n4m.model_selection.aom_search.pop_pls` | `n4m.model_selection.aom_search` | C, Py |

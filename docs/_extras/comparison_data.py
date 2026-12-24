@@ -163,7 +163,9 @@ def _display_family(method: dict) -> str:
     estimator = method["estimator"]
     if estimator["kind"] == "procedure":
         return "utilities"
-    return {"[transformer]": "preprocessing", "[regressor]": "models"}[estimator["roles"]]
+    return {
+        "[transformer]": "preprocessing", "[regressor]": "models", "[classifier]": "models",
+    }[estimator["roles"]]
 
 
 def comparison_index(docs: Path) -> list[dict]:

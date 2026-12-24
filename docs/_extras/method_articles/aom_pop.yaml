@@ -210,6 +210,113 @@ aom_pop.aom_pls:
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     op_params: Ordered settings for the preprocessing operations in the bank.
 
+aom_pop.aom_pls_da:
+  purpose: >-
+    Classify spectra with preprocessing and PLS size chosen inside the calibration, and return class
+    probabilities.
+  when_to_use: |-
+    Use for two or more classes when the best preprocessing is not known. Estimate the quality of the whole
+    search on outer folds or on independent samples: the fold errors of the selection are optimistic.
+
+    To know what the choice of operators brings, compare with the same method and the identity operator only
+    (`op_kinds=[0]`, `param_offsets=[0, 0]`, `op_params=[]`), on the same folds. Another PLS-DA also differs
+    in its encoding, its penalty or its component count.
+  principle: |-
+    1. Each class becomes one column, equal to one over the square root of the class share for its rows and
+       zero for the others. The spectra and the columns are centred and never scaled.
+    2. SIMPLS is fitted for every operator and fold. The operator and the component count with the lowest mean
+       fold error are fitted again on all training rows. With `selection=per_component`, each component gets
+       its own operator, chosen in sequence.
+    3. The PLS scores are standardized. A logistic regression where every class has the same total weight
+       gives the probabilities.
+
+    The encoding reduces the weight of large classes but does not make the classes equal: a class weighs in
+    the PLS directions in proportion to its share. Plain 0/1 columns give the square of the share.
+
+    The default operators are the compact list of the AOM paper: identity, Savitzky-Golay smoothing (window
+    11 with degree 2, window 21 with degree 3), first derivative (the same two), second derivative (window 11,
+    degree 2), detrending of degree 1 and 2, and the central difference.
+  mathematics: |-
+    Let $\pi_c$ be the share of class $c$ in the training rows and $Y_{ic}=\pi_c^{-1/2}$ if row $i$ has class
+    $c$, else zero. For operator $b$ and $a$ components, let $\hat Y_{-f}(b,a)$ be the prediction by the PLS
+    fitted without fold $f$. The method selects the pair that minimizes
+
+    $$
+    \frac1F\sum_{f=1}^{F}\sqrt{\frac{1}{n_fK}\sum_{i\in f}\sum_{c=1}^{K}\bigl(Y_{ic}-\hat Y_{ic,-f}(b,a)\bigr)^2}.
+    $$
+
+    Let $z_i$ be the scores of the final PLS, standardized with their mean and population deviation, $n$ the
+    number of rows and $n_c$ the rows of class $c$. The head minimizes
+
+    $$
+    -\sum_{i=1}^{n}\frac{n}{K\,n_{y_i}}\log p_{y_i}(z_i)+\frac{1}{2C}\,P(\beta),
+    $$
+
+    with free intercepts. For three classes or more, $p$ is the softmax and $P(\beta)=\sum_c\|\beta_c\|^2$
+    over all classes. For two classes, one coefficient vector separates the second class from the first, and
+    $P(\beta)=\|\beta\|^2$. These are the conventions of scikit-learn. The same `C` therefore does not weigh
+    the same with two classes and with three: written with one vector per class, the two-class penalty is
+    twice as strong. The log odds of the classes are linear in the spectrum, and the first class is their
+    reference.
+  quantitative: true
+  parameters:
+    selection: One operator for all components, or one operator for each component.
+    n_components: >-
+      PLS component count. With 0 it is chosen with the operator. A fixed count that the smallest training
+      fold cannot support is refused.
+    max_components: >-
+      Upper bound of the search when `n_components` is 0. The bound is reduced to the rows of the smallest
+      training fold minus one, and to the number of wavelengths.
+    op_kinds: Linear preprocessing operations compared by the selection.
+    param_offsets: Boundaries separating the settings of successive operations.
+    op_params: Ordered settings of the operations.
+    cv: >-
+      Number of folds, used when no fold numbers are given. The folds are stratified, without shuffling, so
+      they need no seed.
+    C: >-
+      Inverse strength of the penalty on the head. The same value does not weigh the same with two classes and
+      with three or more.
+    max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
+  reference_notes: |-
+    **Defaults that differ from `aom_pls`.** `aom_pls` uses three contiguous folds, at most three components
+    and another operator list (windows 5 and 7, and a Norris-Williams derivative). Its scaling options do not
+    exist here: the spectra are never scaled.
+
+    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
+
+    | Subject | `nirs4all-aom` 0.10.4 | Runs of the paper | Here | Setting that gives it back |
+    |---|---|---|---|---|
+    | Folds | Five shuffled folds, not stratified | One split, 20 % of the rows held out | Five stratified folds | Package: give its fold numbers. Paper: none, a single split is not offered |
+    | Largest component count | 25 | 15 | 15 | `max_components=25` |
+    | Penalty | On scores of norm one: it does not fade when rows are added | The same with SIMPLS. NIPALS scores keep their own scale | On standardized scores | `C` equal to one over the number of training rows, for SIMPLS |
+    | Solver of the head | Stops early | The same | Solved to rounding | None. Probabilities differ by at most 3.8e-4 in 32 fits |
+    | Fixed count that is too large | Reduced without a message | Not used | Refused | Give the smaller count |
+    | PLS algorithm | SIMPLS by default, NIPALS on request | Both | SIMPLS | None for NIPALS |
+
+    With the folds and the component limit of the package, operators and component counts were the same in 32
+    of 32 fits, for both selections and for two and three classes.
+  validation: |-
+    The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
+    matrices, fits R `pls` 2.8.5 for every operator and fold, takes the lowest fold error, and fits the
+    scikit-learn head. In nine stored cases the operator, the component count and the labels are the same.
+
+    | Case | Fold errors | Log odds | Probabilities |
+    |---|---:|---:|---:|
+    | Two classes | 3.2e-9 | 1.6e-11 | 3.2e-12 |
+    | Three classes | 5.6e-10 | 5.6e-14 | 9.0e-15 |
+    | Shares near 0.75, 0.17 and 0.08 | 7.2e-10 | 3.5e-11 | 2.9e-12 |
+    | One operator | 4.5e-13 | 7.5e-15 | 1.1e-15 |
+    | Twelve fixed components | 5.7e-11 | 5.9e-9 | 1.5e-9 |
+    | `C` of one over the rows | 5.6e-10 | 8.9e-15 | 1.7e-15 |
+    | Default folds, rows sorted by class | 3.5e-9 | 1.4e-13 | 1.3e-14 |
+    | One operator per component, one operator offered | 5.3e-13 | 3.1e-14 | 5.2e-15 |
+    | One operator per component, one component | 5.3e-6 | 2.4e-12 | 4.1e-13 |
+
+    Values are the largest absolute differences. The reference itself moves by up to 1.1e-8 when the spectra
+    change in their last bit. The selection per component has this reference only where it equals the global
+    selection. Its scores use 200 power steps for the leading direction of several columns, as in `pop_pls`:
+    this explains the 5.3e-6.
+
 aom_pop.aom_pls_superblock:
   purpose: Build a PLS calibration from several preprocessed views of the same spectra.
   when_to_use: |-

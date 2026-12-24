@@ -26,7 +26,7 @@ from n4m.model_selection.splitters import SPXYGroupFold
 
 Source signature: [`SPXYGroupFold(n_splits: int = 5, y_metric: str | int = 'mahalanobis', aggregation: str | int = 'mean')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L205).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2097)
+**R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2105)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

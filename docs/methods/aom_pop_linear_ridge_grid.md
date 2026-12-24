@@ -8,9 +8,9 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_ridge
 
 **Python (verified public re-export):** `from n4m.roles import LinearRidgeGrid`
 
-**Signature:** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L831)
+**Signature:** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L880)
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_linear_ridge_grid.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L621)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_linear_ridge_grid.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L629)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aom_pop_linear_ridge_grid.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

@@ -28,7 +28,7 @@ from n4m.augmentation.wavelength import WavelengthShift
 
 Source signature: [`WavelengthShift(shift_lo: float = -1.0, shift_hi: float = 1.0, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L486).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_wavelength_shift.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L903)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_wavelength_shift.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L911)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_wavelength_shift.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

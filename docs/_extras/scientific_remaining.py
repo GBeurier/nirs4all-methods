@@ -96,6 +96,22 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
         + _REPO + "cpp/include/n4m/estimator.h",
     ),
+    "aom_pop_aom_pls_da": _entry(
+        "AOM-PLS discriminant analysis",
+        "Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in "
+        "near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). The paper reports the "
+        "method but does not define its encoding, its selection criterion or its logistic head. "
+        "PLS-DA: Barker, M. and Rayens, W. (2003). [DOI](https://doi.org/10.1002/cem.785).",
+        "Choose strict-linear operators and the PLS component count by the fold error on balanced class "
+        "columns, then fit a class-weighted logistic regression on the standardized scores.",
+        "Classification of spectra when the best preprocessing is not known.",
+        "The selection needs an outer assessment. Large classes keep more weight in the PLS directions.",
+        "The state is one affine model from the spectra to the log odds. The reference enumerates every "
+        "operator, component count and fold with NumPy, R pls 2.8.5 and scikit-learn 1.9.1.",
+        _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
+        + _REPO + "cpp/src/core/aom_selection.cpp; "
+        + _REPO + "parity/aom_pls_da_reference.py",
+    ),
     "models_classification_opls_da": _entry(
         "Orthogonal partial least squares discriminant analysis",
         "Bylesjö et al. (2006). OPLS discriminant analysis. "

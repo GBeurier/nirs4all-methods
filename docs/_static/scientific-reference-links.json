@@ -128,6 +128,35 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.1002/cem.785"
+        },
+        {
+          "kind": "url",
+          "value": "https://arxiv.org/abs/2605.13587"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.785"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/aom_pls_da_reference.py"
+        }
+      ],
+      "page": "aom_pop_aom_pls_da"
+    },
+    {
+      "links": [
+        {
           "kind": "url",
           "value": "https://arxiv.org/abs/2605.13587"
         },
@@ -5616,6 +5645,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec",
     "docs/_extras/scientific_legacy.py": "1e8b3a56b77452ad4bc9fb8f1353accef17bb1294106d8703622e2e2d3e5c14a",
-    "docs/_extras/scientific_remaining.py": "29c2f6e4a595c0378101975e34947f6ce8f22238e51269f200487a56e82c8fa2"
+    "docs/_extras/scientific_remaining.py": "560d5109c49ba05c3011f0891861561fff8fa6a423189a38bfb167889d15f881"
   }
 }

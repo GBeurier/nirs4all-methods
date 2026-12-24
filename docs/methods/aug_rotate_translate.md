@@ -27,7 +27,7 @@ from n4m.augmentation.mixup import RotateTranslateAugmenter
 
 Source signature: [`RotateTranslateAugmenter(p_range: float = 2.0, y_factor: float = 3.0, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1166).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/aug_rotate_translate.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L783)
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_rotate_translate.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L791)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_rotate_translate.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

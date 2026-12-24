@@ -8,11 +8,11 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**268 of 276 catalog entries covered.**
+**269 of 277 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
-| aom_pop | 22 | 23 |
+| aom_pop | 23 | 24 |
 | augmentation | 39 | 39 |
 | diagnostics | 26 | 30 |
 | filters | 7 | 7 |
@@ -30,6 +30,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `aom_pop.aom_chain_screen_refit` | estimator | regressor | manifest only |
 | `aom_pop.aom_chain_sweep` | estimator | regressor | Python, R, JS/WASM |
 | `aom_pop.aom_pls` | estimator | regressor | Python, R, JS/WASM |
+| `aom_pop.aom_pls_da` | estimator | classifier | manifest only |
 | `aom_pop.aom_pls_superblock` | estimator | regressor | Python, R, JS/WASM |
 | `aom_pop.aom_preprocessing` | estimator | transformer | Python, R, JS/WASM |
 | `aom_pop.aom_ridge_pls_superblock` | estimator | regressor | Python, R, JS/WASM |

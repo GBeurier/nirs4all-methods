@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+New classifier in every language: AOM-PLS-DA (`aom_pop.aom_pls_da`, in Python
+`n4m.roles.AOMPLSDA`). It chooses preprocessing operators and the PLS component
+count by cross-validation on balanced class columns, then fits a class-weighted
+logistic regression on the standardized scores. Two or more classes are
+accepted, and the model gives probabilities. The published `nirs4all-aom` 0.10.4
+makes the same choices when it has the same folds and component limit, but its
+probabilities differ: its penalty applies to scores of another scale. The page
+of the method lists the differences and the settings that remove them. The
+other models keep their results.
+
 The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.
