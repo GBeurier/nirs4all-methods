@@ -11,6 +11,7 @@ import numpy as np
 # One direct comparison per method, in addition to the complete owning suite.
 # The terminal field specifies the external observable, including its coordinates.
 PRIMARY = {
+    "aom_pop.aom_pls_da": ("NumPy, R pls and scikit-learn", "decision_function"),
     "diagnostics.classification_metrics": ("sklearn.metrics.roc_auc_score", "roc_auc"),
     "models.classification.pls_da": ("ropls", "decision_function"),
     "models.classification.opls_da": ("ropls", "decision_function"),

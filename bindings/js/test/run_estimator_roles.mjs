@@ -82,6 +82,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.scatter.vsn",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
     "models.classification.pls_da", "models.classification.opls_da",
+    "aom_pop.aom_pls_da",
     "models.specialized.exponential_pls",
     "models.pls.kopls",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
@@ -191,6 +192,25 @@ for (const Cls of [n4m.PLSDA, n4m.OPLSDA]) {
         assert.equal(typeof fitted.predictProba, "undefined");
     } finally {
         fitted.dispose();
+    }
+}
+
+// AOM-PLS-DA: the stored reference is an enumeration by pls::simpls.fit and scikit-learn.
+const enumerated = JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/aom_pls_da_v1.json", import.meta.url), "utf-8"));
+for (const [name, c] of Object.entries(enumerated.cases)) {
+    const { X, y, X_new: held } = enumerated.data[c.data];
+    const model = new n4m.AOMPLSDA({ selection: c.selection, n_components: c.n_components,
+        max_components: c.max_components, C: c.C,
+        ...(c.n_operators === 1 ? { op_kinds: [0], param_offsets: [0, 0], op_params: [] } : {}) });
+    try {
+        model.fit(matrix(X), y, c.default_folds ? {} : { foldIds: c.fold_ids });
+        assert.deepEqual(Array.from(model.fitResult().selected_operator_indices, Number),
+            Array(c.selected_n_components).fill(c.selected_operator), name);
+        close(model.predictProba(matrix(held)).data, c.probabilities.flat(), 2e-8, name);
+        assert.deepEqual(model.predictLabels(matrix(held)), c.labels, name);
+    } finally {
+        model.dispose();
     }
 }
 

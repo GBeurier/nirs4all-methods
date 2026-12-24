@@ -1030,6 +1030,60 @@ fn ragged_summary_matches_independent_population_statistics() {
     );
 }
 
+/// AOM-PLS-DA postdates the frozen fixture. Its stored reference is an enumeration by
+/// `pls::simpls.fit` and scikit-learn.
+#[test]
+fn aom_pls_da_gives_the_enumerated_selection_and_probabilities() {
+    let ctx = Context::new().unwrap();
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/aom_pls_da_v1.json"
+    ))
+    .unwrap();
+    let ints = |value: &Value| -> Vec<i64> { serde_json::from_value(value.clone()).unwrap() };
+    for (name, case) in doc["cases"].as_object().unwrap() {
+        let data = &doc["data"][case["data"].as_str().unwrap()];
+        let (x, held) = (Dense::new(&data["X"]), Dense::new(&data["X_new"]));
+        let mut params = Params::new(&ctx, "aom_pop.aom_pls_da").unwrap();
+        let selection = case["selection"].as_str().unwrap().to_owned();
+        let mut set = |key: &str, value: ParamValue| {
+            params.set(key, &value).unwrap();
+        };
+        set("selection", ParamValue::Enum(selection));
+        for key in ["n_components", "max_components"] {
+            set(key, ParamValue::Int(case[key].as_i64().unwrap()));
+        }
+        set("C", ParamValue::Double(case["C"].as_f64().unwrap()));
+        if case["n_operators"] == 1 {
+            set("op_kinds", ParamValue::IntArray(vec![0]));
+            set("param_offsets", ParamValue::IntArray(vec![0, 0]));
+            set("op_params", ParamValue::DoubleArray(vec![]));
+        }
+        let mut model = Estimator::new(&ctx, "aom_pop.aom_pls_da", Some(&params)).unwrap();
+        let (labels, folds) = (ints(&data["y"]), ints(&case["fold_ids"]));
+        let mut inputs = FitInputs::new(x.view()).labels(&labels);
+        if case["default_folds"] == false {
+            inputs = inputs.fold_ids(&folds);
+        }
+        model.fit(&ctx, &inputs).unwrap();
+        let probabilities = model.predict_proba(&ctx, held.view()).unwrap();
+        let expected = Dense::new(&case["probabilities"]);
+        for (actual, expected) in probabilities.data.iter().zip(&expected.data) {
+            assert!((actual - expected).abs() < 2e-8, "{name}");
+        }
+        assert_eq!(
+            model.predict_labels(&ctx, held.view()).unwrap(),
+            ints(&case["labels"]),
+            "{name}"
+        );
+        let state = model.to_n4me(&ctx, false).unwrap();
+        let replay = Estimator::from_n4me(&ctx, &state).unwrap();
+        assert_eq!(
+            replay.predict_proba(&ctx, held.view()).unwrap(),
+            probabilities
+        );
+    }
+}
+
 /// OPLS (`models.pls.opls`) postdates the frozen fixture. Same contract as the accepted JS and C++
 /// checks: surface and effective flags, native N4ME replay of predictions, scores and bytes. Its
 /// kernel fixture oracle stays in the native `models_pls` suite (not duplicated here).

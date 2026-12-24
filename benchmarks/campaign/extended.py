@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 from contextlib import ExitStack
 from importlib.metadata import version
 from pathlib import Path
@@ -31,6 +32,14 @@ HERE = Path(__file__).parent
 JS = HERE / "javascript"
 SCORES = {"flexible_pca", "flexible_svd"}
 INDICATORS = {"pls_da", "opls_da"}
+ONE_OPERATOR = {"op_kinds": [0], "param_offsets": [0, 0], "op_params": []}
+# Seed: class shares and parameters. The enumeration covers the selection per
+# component when one operator is given.
+AOM_PLS_DA = {
+    91: ((0.36, 0.32, 0.32), {}),
+    92: ((0.5, 0.3, 0.2), {"selection": "per_component", **ONE_OPERATOR}),
+    93: ((0.6, 0.4), {"n_components": 6}),
+}
 
 
 def design(name, package, seed):
@@ -57,6 +66,10 @@ def design(name, package, seed):
             y,
             query,
         )
+    if name == "aom_pls_da":
+        shares, params = AOM_PLS_DA[seed]
+        x, y = aom_pls_da_reference().spectra(seed, 80, shares)
+        return classify(x[:60]), params, "predict_proba", x[:60], y[:60], x[60:]
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 120)
     spectra = 0.1 + rng.uniform(0.03, 0.28, (60, 4)) @ np.exp(
@@ -115,6 +128,14 @@ def design(name, package, seed):
     return domain, params, role, x, y, None
 
 
+def aom_pls_da_reference():
+    """The enumeration by NumPy, R pls and scikit-learn that wrote the fixture."""
+    sys.path.insert(0, str(HERE.parents[1] / "parity"))
+    import aom_pls_da_reference
+
+    return aom_pls_da_reference
+
+
 def initial_centers(x, seed):
     """Supply the same PCG64 k-means++ starts to all three Lloyd controls."""
     from scipy.spatial.distance import cdist
@@ -128,6 +149,17 @@ def initial_centers(x, seed):
 
 
 def python_stock(name, package, x, y, query, params):
+    if name == "aom_pls_da":
+        reference = aom_pls_da_reference()
+        operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
+        return reference.fit_predict(
+            x,
+            y,
+            query,
+            reference.stratified_folds(y),
+            operators,
+            n_components=params.get("n_components", 0),
+        )["probabilities"]
     if name == "ridge":
         design = np.vstack((x - x.mean(0), np.eye(x.shape[1])))
         target = np.vstack((y - y.mean(0), np.zeros((x.shape[1], 1))))
@@ -327,6 +359,8 @@ def native(method, role, params, x, y, query):
     if role == "procedure":
         return model.run(x, y, X_target=query)["predictions"]
     model.fit(x, y)
+    if role == "predict_proba":
+        return model.predict_proba(query)
     return (
         model.transform(x)
         if role == "transform"
@@ -353,6 +387,7 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
     metric = {
         "splitter": "test_membership",
         "predict_labels": "labels",
+        "predict_proba": "probabilities",
         "procedure": "predictions",
         "predict": "predictions",
         "transform": "spectra",
@@ -405,6 +440,8 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
 def designs(spec):
     if spec.get("package") == "fastPLS":
         return (121, 122, 123, 721, 722, 723)
+    if spec["id"] == "python-aom-pls-da-enumeration":
+        return tuple(AOM_PLS_DA)
     return (403, 819)
 
 
@@ -466,13 +503,13 @@ def executor(sdk, stack, bundle):
 
     def execute(method, role, params, x, y, query):
         inputs = {"X": mat(x)}
-        if role == "predict_labels":
+        if role in {"predict_labels", "predict_proba"}:
             inputs["labels"] = y.tolist()
         elif y is not None:
             inputs["Y"] = mat(y)
         request = dict(inputs=inputs, params=params, roles=[role])
         if query is not None:
-            if role == "predict":
+            if role in {"predict", "predict_proba"}:
                 request["eval"] = {"X": mat(query)}
             else:
                 inputs["X_target"] = mat(query)

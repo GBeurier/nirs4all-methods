@@ -34,6 +34,14 @@ parity:
       output: "Fold error of every operator and component count, the selected pair, held-out class probabilities, logits and labels."
       metric: "Exact selection and labels. Absolute 1e-9 on logits and probabilities, 2e-8 with 12 components and on the fold errors, where the reference moves by 1.1e-8 when X changes in its last bit. 1e-5 on the greedy scores of the selection per component."
       test: "bindings/python/tests/test_aom_pls_da.py:test_reference"
+    - id: "live_enumerated_selection_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "The same enumeration, run during the test with R pls."
+      scenario: "Four unbalanced classes, 65 training and 15 held-out rows, four folds, C = 3."
+      output: "Fold errors, the selected pair, held-out class probabilities, logits and labels."
+      metric: "Exact selection and labels. Absolute 1e-9 on logits and probabilities, 2e-8 on the fold errors."
+      test: "bindings/python/tests/test_aom_pls_da.py:test_live_reference"
 bench:
   bench_id: "aom_pop.aom_pls_da"
   registry_entry: null

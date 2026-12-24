@@ -412,6 +412,9 @@ def test_cross_language_fixture_states_replay():
         # and test_indicator_heads.py check their replay and held-out scores.
         "models.classification.pls_da",
         "models.classification.opls_da",
+        # AOM-PLS-DA postdates the fixture. test_aom_pls_da.py compares it with
+        # an independent enumeration and replays its N4ME state.
+        "aom_pop.aom_pls_da",
         "models.specialized.exponential_pls",
         "models.pls.kopls",
         "models.pls.kernel_rosipal_trejo",
