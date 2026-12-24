@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Timing smoke benchmark for ``n4m.aom_staged_chain_campaign``.
+"""Timing smoke benchmark for ``aom_staged_chain_campaign``.
 
 This measures the *orchestration* cost of the staged strict-chain
 screen/refit campaign: several score-only strict-linear screens (the
@@ -26,6 +26,8 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.model_selection.aom_campaign import aom_staged_chain_campaign
+from n4m.model_selection.aom_search import aom_candidate_route_summary
 
 
 def make_dataset(n_samples: int, n_features: int, seed: int):
@@ -107,7 +109,7 @@ def run_campaign(
     cuda_pls_many_batched: bool,
     backend_min_cuda_product: int | None,
 ):
-    return n4m.aom_staged_chain_campaign(
+    return aom_staged_chain_campaign(
         X,
         y,
         plan=plan,
@@ -300,7 +302,7 @@ def main() -> int:
                 route_row["score_route_id"] = route_row["screen_score_route_id"]
             route_rows.append(route_row)
         try:
-            route = n4m.aom_candidate_route_summary(route_rows)
+            route = aom_candidate_route_summary(route_rows)
         except (ValueError, KeyError):
             route = {}
 

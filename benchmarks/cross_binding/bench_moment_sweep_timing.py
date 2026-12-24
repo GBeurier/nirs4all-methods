@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Timing smoke benchmark for the native moment Ridge sweep.
 
-This compares ``n4m.sweep_run`` against the intentionally simple materialized
-baseline that fits ``n4m.ridge`` for every (fold, lambda) pair and scores held
+This compares ``sweep_run`` against the intentionally simple materialized
+baseline that fits ``ridge`` for every (fold, lambda) pair and scores held
 out rows in Python. It is a product smoke timing, not an oracle campaign.
 """
 
@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.estimators.regression.regularized import ridge
+from n4m.model_selection.sweep import sweep_run
 
 
 def make_dataset(n_samples: int, n_features: int, seed: int):
@@ -50,7 +52,7 @@ def rmse(y_hat: np.ndarray, y: np.ndarray) -> float:
 
 
 def run_sweep_ridge(X, y, folds, lambdas, cv, *, score_only=False):
-    return n4m.sweep_run(
+    return sweep_run(
         X,
         y,
         cv=cv,
@@ -73,7 +75,7 @@ def run_sweep_pls(
     cuda_pls_min_device_features=None,
     cuda_pls_many_batched=False,
 ):
-    return n4m.sweep_run(
+    return sweep_run(
         X,
         y,
         cv=cv,
@@ -100,7 +102,7 @@ def run_materialized_cv(X, y, folds, lambdas, cv):
         for fold in range(cv):
             valid = folds == fold
             train = ~valid
-            fit = n4m.ridge(X[train], y[train], alpha=float(alpha), scale_x=False)
+            fit = ridge(X[train], y[train], alpha=float(alpha), scale_x=False)
             beta = fit["coefficients"]
             intercept = fit["intercept"]
             oof[valid] = X[valid] @ beta + intercept
@@ -111,7 +113,7 @@ def run_materialized_cv(X, y, folds, lambdas, cv):
             best_lambda = float(alpha)
             best_oof = oof
 
-    final = n4m.ridge(X, y, alpha=float(best_lambda), scale_x=False)
+    final = ridge(X, y, alpha=float(best_lambda), scale_x=False)
     return {
         "candidate_scores": candidate_scores,
         "oof_predictions": best_oof,
@@ -244,7 +246,7 @@ def main() -> int:
     parser.add_argument(
         "--native-only",
         action="store_true",
-        help="Only time n4m.sweep_run; useful for alternate CUDA builds.",
+        help="Only time sweep_run; useful for alternate CUDA builds.",
     )
     parser.add_argument(
         "--cuda-pls-parallel-folds",

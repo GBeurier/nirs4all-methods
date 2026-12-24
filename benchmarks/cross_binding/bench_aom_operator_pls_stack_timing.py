@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.ensemble import aom_operator_pls_stack
 from n4m._impl import NativeAOMOperatorPLSStackRegressor
 
 
@@ -42,7 +43,7 @@ def median_ms(fn, repeats: int) -> tuple[float, object]:
 
 
 def run_stack(X, y, folds, cv, profile, components, alphas, std_penalty, gap_penalty):
-    return n4m.aom_operator_pls_stack(
+    return aom_operator_pls_stack(
         X,
         y,
         profile=profile,

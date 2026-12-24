@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Timing smoke for the PLS cross-validation reference ABI.
 
-``n4m.pls_cross_validate`` is the stable public hook reserved for the future
+``pls_cross_validate`` is the stable public hook reserved for the future
 grouped/fused PLS grinder. The current implementation delegates to the PLS
-branch of ``n4m.sweep_run``; this benchmark keeps that reference surface
+branch of ``sweep_run``; this benchmark keeps that reference surface
 measurable and records route counters for CPU/CUDA smokes.
 """
 
@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.model_selection.sweep import pls_cross_validate, sweep_run
 
 
 PLS_ROUTE_FIELDS = (
@@ -103,7 +104,7 @@ def run_cross_validate(
     cuda_pls_min_device_features,
     cuda_pls_many_batched,
 ):
-    return n4m.pls_cross_validate(
+    return pls_cross_validate(
         X,
         y,
         cv=cv,
@@ -129,7 +130,7 @@ def run_sweep_reference(
     cuda_pls_min_device_features,
     cuda_pls_many_batched,
 ):
-    return n4m.sweep_run(
+    return sweep_run(
         X,
         y,
         cv=cv,

@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.model_selection.aom_search import aom_pls, pop_pls
 from n4m._impl import NativeAOMPLSRegressor, NativePOPPLSRegressor
 
 
@@ -119,14 +120,14 @@ def main() -> int:
             "aom_pls",
             "function",
             lambda X, y, f: run_function(
-                n4m.aom_pls, X, y, f, args.cv, args.max_components
+                aom_pls, X, y, f, args.cv, args.max_components
             ),
         ),
         (
             "pop_pls",
             "function",
             lambda X, y, f: run_function(
-                n4m.pop_pls, X, y, f, args.cv, args.max_components
+                pop_pls, X, y, f, args.cv, args.max_components
             ),
         ),
         (

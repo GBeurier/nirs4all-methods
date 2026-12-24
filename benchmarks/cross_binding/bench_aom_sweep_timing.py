@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.model_selection.aom_campaign import aom_chain_screen_refit_campaign
+from n4m.model_selection.aom_search import aom_chain_fixed_fit_run, aom_chain_sweep_run, aom_sweep_run
 
 
 def make_dataset(n_samples: int, n_features: int, seed: int):
@@ -70,7 +72,7 @@ def run_aom_sweep(
     cuda_pls_min_device_features=None,
     cuda_pls_many_batched=False,
 ):
-    return n4m.aom_sweep_run(
+    return aom_sweep_run(
         X,
         y,
         profile=profile,
@@ -102,7 +104,7 @@ def run_aom_sweep_ridge(
     cuda_pls_min_device_features=None,
     cuda_pls_many_batched=False,
 ):
-    return n4m.aom_sweep_run(
+    return aom_sweep_run(
         X,
         y,
         profile=profile,
@@ -135,7 +137,7 @@ def run_aom_sweep_pls(
     cuda_pls_min_device_features=None,
     cuda_pls_many_batched=False,
 ):
-    return n4m.aom_sweep_run(
+    return aom_sweep_run(
         X,
         y,
         profile=profile,
@@ -175,7 +177,7 @@ def run_aom_chain_sweep(
         [("detrend", [1]), ("savgol_derivative", [7, 2, 1])],
         [("savgol_smooth", [5, 2]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,
@@ -211,7 +213,7 @@ def run_aom_chain_sweep_whittaker(
         [("whittaker", [100.0])],
         [("whittaker", [1000.0]), ("savgol_derivative", [7, 2, 1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,
@@ -247,7 +249,7 @@ def run_aom_chain_sweep_fck(
         [("fck", [1.0])],
         [("fck", [1.0]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,
@@ -283,7 +285,7 @@ def run_aom_chain_sweep_gaussian(
         [("gaussian", [2.0])],
         [("gaussian", [1.0]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,
@@ -323,7 +325,7 @@ def run_aom_chain_sweep_pls(
         [("detrend", [1]), ("savgol_derivative", [7, 2, 1])],
         [("savgol_smooth", [5, 2]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,
@@ -365,7 +367,7 @@ def run_aom_chain_screen_refit_pls(
         [("detrend", [1]), ("savgol_derivative", [7, 2, 1])],
         [("savgol_smooth", [5, 2]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_screen_refit_campaign(
+    return aom_chain_screen_refit_campaign(
         X,
         y,
         chains=chains,
@@ -389,7 +391,7 @@ def run_aom_chain_screen_refit_pls(
 
 def run_aom_chain_fixed_fit(X, y, head, param, moment_policy):
     chain = [("savgol_smooth", [5, 2])]
-    return n4m.aom_chain_fixed_fit_run(
+    return aom_chain_fixed_fit_run(
         X,
         y,
         chain,
@@ -420,7 +422,7 @@ def run_aom_chain_sweep_ridge(
         [("detrend", [1]), ("savgol_derivative", [7, 2, 1])],
         [("savgol_smooth", [5, 2]), ("finite_difference", [1])],
     ]
-    return n4m.aom_chain_sweep_run(
+    return aom_chain_sweep_run(
         X,
         y,
         chains,

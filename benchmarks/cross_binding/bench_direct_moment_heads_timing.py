@@ -18,6 +18,9 @@ from pathlib import Path
 import numpy as np
 
 import n4m
+from n4m.estimators.regression.latent import continuum_regression, cppls, ecr, pcr, pls
+from n4m.estimators.regression.regularized import ridge, ridge_pls
+from n4m.estimators.regression.robust import robust_pls, weighted_pls
 from n4m._impl import (
     NativeContinuumRegressionRegressor,
     NativeCPPLSRegressor,
@@ -81,42 +84,42 @@ def direct_specs(args):
     return (
         (
             "ridge",
-            n4m.ridge,
+            ridge,
             NativeRidgeRegressor,
             {"alpha": 0.1, "scale_x": False},
             True,
         ),
         (
             "pls",
-            n4m.pls,
+            pls,
             NativePLSRegressor,
             pls_kwargs,
             True,
         ),
         (
             "pcr",
-            n4m.pcr,
+            pcr,
             NativePCRRegressor,
             {"n_components": 3, "scale_x": False},
             True,
         ),
         (
             "cppls",
-            n4m.cppls,
+            cppls,
             NativeCPPLSRegressor,
             {"gamma": 0.5, "n_components": 3},
             True,
         ),
         (
             "weighted_pls",
-            n4m.weighted_pls,
+            weighted_pls,
             NativeWeightedPLSRegressor,
             {"sample_weights": None, "n_components": 3, "scale_x": False},
             True,
         ),
         (
             "robust_pls",
-            n4m.robust_pls,
+            robust_pls,
             NativeRobustPLSRegressor,
             {
                 "huber_k": 1.345,
@@ -128,21 +131,21 @@ def direct_specs(args):
         ),
         (
             "ridge_pls",
-            n4m.ridge_pls,
+            ridge_pls,
             NativeRidgePLSRegressor,
             {"ridge_lambda": 0.1, "n_components": 3, "scale_x": False},
             True,
         ),
         (
             "continuum_regression",
-            n4m.continuum_regression,
+            continuum_regression,
             NativeContinuumRegressionRegressor,
             {"alpha": 0.5, "n_components": 3},
             True,
         ),
         (
             "ecr",
-            n4m.ecr,
+            ecr,
             NativeECRRegressor,
             {"alpha": 0.5, "n_components": 3},
             True,
