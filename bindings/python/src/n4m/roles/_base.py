@@ -12,6 +12,7 @@ objects to ``n4m_estimator_*`` / ``n4m_procedure_run`` calls.
 from __future__ import annotations
 
 import ctypes
+import inspect
 import math
 import numbers
 import operator
@@ -805,8 +806,14 @@ class NativeEstimator(NativeMethod):
         payload = state.pop("_n4me_", None)
         self.__dict__.update(state)
         self._handle_ = None
-        if payload is not None:
-            restored = NativeEstimator.from_n4me(payload)
+        restored = None if payload is None else NativeEstimator.from_n4me(payload)
+        # A pickle of 1.10 lacks the parameters added since: they keep the results of that release.
+        former = {"preset": "chemometrics_1_4_4"} if self._method_id == "models.regularized.robust_pls" else {}
+        declared = inspect.signature(type(self).__init__).parameters
+        for name in self._param_types:
+            if name not in state and name in declared:
+                setattr(self, name, getattr(restored, name, former.get(name, declared[name].default)))
+        if restored is not None:
             handle, restored._handle_ = restored._handle_, None
             self._set_handle(handle)
 

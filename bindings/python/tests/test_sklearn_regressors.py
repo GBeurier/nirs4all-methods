@@ -291,6 +291,14 @@ def test_npls_rejects_invalid_tensor_shape(regression_data, mode_j, mode_k):
         NPLSRegression(mode_j=mode_j, mode_k=mode_k).fit(X, y)
 
 
+def test_sparse_pls_without_centring_is_plain_pls_when_it_keeps_every_column():
+    x = np.random.default_rng(0).normal(size=(20, 4))
+    y = x @ [1, 0.5, 0, 0] + 2
+    plain, sparse = (SparsePLSRegression(n_components=2, sparsity_lambda=threshold, center_x=False, scale_x=False).fit(x + 5, y)
+                     for threshold in (0.0, 0.07))
+    np.testing.assert_allclose(sparse.predict(x + 5), plain.predict(x + 5), rtol=1e-10)
+
+
 def test_sparse_simpls_wrapper_bitexact(regression_data):
     """The native model agrees with the legacy coefficient formula to roundoff."""
     import pls4all

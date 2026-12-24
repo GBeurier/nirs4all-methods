@@ -214,6 +214,8 @@ n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexce
         // so is the same value sent back explicitly.
         if (param.active_parameter < 0 || at_default(i)) continue;
         if (preset != nullptr && equals_preset(i, *preset)) continue;
+        // The default of this parameter up to release 1.10: recipes and settings of that release name it.
+        if (std::strcmp(param.name, "lambda_in_similarity") == 0 && get_double(param.name) == 0.0) continue;
         const auto control = static_cast<std::size_t>(param.active_parameter);
         const ParamSpec& controller = spec_->params[control];
         const std::int64_t choice = resolved_int(param.active_parameter);

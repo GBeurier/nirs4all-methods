@@ -6356,12 +6356,11 @@ void slice_columns(const std::vector<double>& src,
         inner.solver = N4M_SOLVER_SIMPLS;
         inner.deflation = N4M_DEFLATION_REGRESSION;
         inner.n_components = ncomp;
-        // R `plsr(scale=FALSE)` does NOT scale, but `plsr` always centers
-        // (intercept). Both inputs are already centered so re-centering is
-        // idempotent; keep it on for symmetry with `plsr`.
-        inner.center_x = 1;
+        // Both inputs are preprocessed: centring them again changes nothing, and
+        // without centring the fit must keep the origin that `predict` uses.
+        inner.center_x = cfg.center_x;
         inner.scale_x = 0;
-        inner.center_y = 1;
+        inner.center_y = cfg.center_y;
         inner.scale_y = 0;
         inner.store_scores = cfg.store_scores;
         inner.store_diagnostics = 0;

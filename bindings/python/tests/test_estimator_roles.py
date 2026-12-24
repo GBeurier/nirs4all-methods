@@ -1820,3 +1820,33 @@ def test_pls_qda_refuses_a_new_row_with_a_missing_value():
     x[3, 0] = np.nan
     with pytest.raises(Exception, match="contains NaN or Inf"):
         model.predict(x)
+
+
+@pytest.mark.parametrize("fitted", [False, True])
+@pytest.mark.parametrize(
+    "former, missing",
+    [
+        (roles.CPPLS(), ["preset"]),
+        (roles.RobustPLS(huber_k=1.345, preset="chemometrics_1_4_4"), ["centring", "preset"]),
+    ],
+)
+def test_a_pickle_without_the_parameters_added_since_keeps_its_results(former, missing, fitted):
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(30, 12))
+    y = x[:, 0] - x[:, 3] + rng.normal(0, 0.1, 30)
+    expected = clone(former).fit(x, y).predict(x)
+    state = (clone(former).fit(x, y) if fitted else clone(former)).__getstate__()
+    model = type(former).__new__(type(former))
+    model.__setstate__({name: value for name, value in state.items() if name not in missing})
+    assert repr(model)
+    np.testing.assert_array_equal(clone(model).fit(x, y).predict(x), expected)
+
+
+def test_lwpls_accepts_its_former_default_with_nearest_rows():
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(30, 12))
+    expected = roles.LWPLS(mode="knn", n_neighbors=15).fit(x, x[:, 0]).predict(x)
+    model = roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=0).fit(x, x[:, 0])
+    np.testing.assert_array_equal(model.predict(x), expected)
+    with pytest.raises(N4MError, match="inactive"):
+        roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=0.5).fit(x, x[:, 0])

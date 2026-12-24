@@ -47,7 +47,8 @@ the canonical direction of the method. `models.pls.pls_regression` with the NIPA
 without scaling still gives PLS2. R does not centre the targets in the canonical
 step, so its fit changes when a constant is added to a target. The default
 centres them, as published; `preset="pls_2_8_5"` gives the result of R. Saved
-models keep their predictions until they are fitted again.
+models keep their predictions until they are fitted again. `MomentStack` and `moment_stack`
+contain a CPPLS and change with it.
 
 Every language: `models.regularized.robust_pls`,
 `models.specialized.missing_aware_nipals`, `models.heads.pls_glm` and
@@ -98,7 +99,9 @@ of one spectrum with other offsets it counted 102 jumps, for differences of 9e-1
 
 Every language: `bagging_pls`, `boosting_pls`, `fused_sparse_pls`, `mir_pls`,
 `random_subspace_pls` and `robust_pls` refuse a missing value in the target. They gave the same
-prediction for every row, or a wrong model. `pls_qda` refuses a new row with a missing value; it
+prediction for every row, or a wrong model. The Python classes `CPPLS`, `RidgePLS` and
+`WeightedPLS` refuse a missing value too, in the spectra or the target: they predicted NaN.
+`pls_qda` refuses a new row with a missing value; it
 gave the first class. `kubelka_munk` keeps a missing value; it gave 5e9 in some columns.
 
 Every language: `models.pls.pls_regression` and `models.pls.pcr` do not scale a column that
@@ -155,7 +158,8 @@ value keeps its results, and saved models keep their predictions.
   R `spls::splsda`. It was `indicator`, the class with the largest fitted indicator. On
   simulated spectra the error rate is 0.14 in place of 0.27. The direct functions change in
   the same way: their `coefficients` and `y_mean` are now those of the discriminant. LDA
-  refuses a class without rows and fewer selected wavelengths than components. For the old
+  refuses a class without rows, fewer selected wavelengths than components, and fewer rows
+than classes and components together. For the old
   results, use the role with `classifier="indicator"`. A model saved by 1.10 keeps its head.
 - `selection.rep`: `vip_threshold` is 0.5, as in R `plsVarSel::rep_pls`. It was 1. On
   simulated spectra the median error of a PLS on the selected wavelengths is 0.18 in
@@ -232,6 +236,12 @@ and `SparsePLSDAClassifier` was plain PLS-DA. Published results that change:
 - Both classes change at higher thresholds, for example by up to 12 % of that
   standard deviation at 0.3.
 - A threshold outside [0, 1) is refused.
+- `SparsePLSRegression` with a threshold above 0 has no `component_resolution_` and no
+  `unresolved_components_`. They described the plain PLS that it was.
+
+Every language: sparse SIMPLS (`sparse_simpls_fit`) without centring predicts from the origin
+that it was fitted with. It centred the selected wavelengths again and added no mean, so the
+predictions were far off: a root mean square error of 7.53 in one example, now 0.66.
 
 Breaking, every language: local ridge (`models.local.local_ridge`) uses the `k`
 training rows nearest to the query, by kernel distance. It took the rows with
@@ -330,7 +340,9 @@ The fit is also faster. One target keeps its results to the last bit.
 Python: every `n4m` transform, sample filter and splitter uses its present
 parameters in the next `fit`. After `set_params` or an assignment, 67 classes
 kept the parameters of their first `fit`. `CompositeFilter` also kept the rows
-of its first `fit`. New objects, `clone` and `GridSearchCV` keep their results.
+of its first `fit`. New objects, `clone` and `GridSearchCV` keep their results, except a
+search over `family`, `mode` or `entropy` of `Wavelet`, `WaveletDenoise`, `WaveletFeatures`,
+`WaveletPCA` or `WaveletSVD`: 1.10 gave every value the same score.
 
 Python: `scores_` of the selectors holds a score or NaN. For 13 selectors of
 `n4m` and `pls4all` it was memory that nobody had filled. IPW gives its
