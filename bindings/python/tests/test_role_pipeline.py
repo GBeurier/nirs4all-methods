@@ -236,7 +236,13 @@ def test_a_state_of_1_10_loads_in_a_recipe_that_left_the_defaults_unset():
     expected = [1.084330853443128, 0.9295756533001746]  # from 1.10.0
     np.testing.assert_allclose(pipeline.predict(X), expected, rtol=REPLAY_TOL)
     # The steps name the values in use, and the recipe of the caller is not changed.
-    former = {"n_components": 2, "huber_k": 1.345, "max_irls_iter": 5}
+    former = {
+        "n_components": 2,
+        "huber_k": 1.345,
+        "max_irls_iter": 5,
+        "preset": "chemometrics_1_4_4",
+        "centring": "column_median",
+    }
     assert pipeline.steps == [{"class": f"n4m:{robust}", "params": former}]
     assert given[0]["params"] == {"n_components": 2}
     assert pickle.loads(pickle.dumps(pipeline)).steps == pipeline.steps

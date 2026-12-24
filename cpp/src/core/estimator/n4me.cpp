@@ -383,6 +383,12 @@ static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t wri
             return N4M_ERR_CORRUPT_BUFFER;
         }
     }
+    // Up to release 1.10 robust PLS centred as this preset does, and its states do not say it.
+    if (writer_minor < 32 && method_id == "models.regularized.robust_pls" &&
+        params.get_int("weighting") == 0) {
+        const n4m_status_t st = params.set_enum("preset", "chemometrics_1_4_4");
+        if (st != N4M_OK) return st;
+    }
     if (corrected_since(params, writer_minor)) {
         set_error_named(ctx, "release 1.10 corrected the calculation of", spec.method_id);
         return N4M_ERR_VERSION_INCOMPATIBLE;

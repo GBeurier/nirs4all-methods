@@ -92,6 +92,11 @@ export function assertN4meReexportEquivalent(api, original, current, label, writ
         before.state.parameters = parameters.filter(
             ([name]) => !retired.includes(name.toString("utf8")));
     }
+    // The import names the centring of 1.10, which its states did not say.
+    if (methodId.toString("utf8") === "models.regularized.robust_pls") {
+        after.state.parameters = after.state.parameters.filter(
+            ([name]) => !["centring", "preset", "score_centring"].includes(name.toString("utf8")));
+    }
     const oldNative = api.NativeEstimator.fromN4me(original);
     const newNative = api.NativeEstimator.fromN4me(current);
     try {

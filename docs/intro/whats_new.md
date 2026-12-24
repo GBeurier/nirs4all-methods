@@ -3,8 +3,8 @@
 Version 1.11 adds two classifiers, corrects several methods and gives more
 methods the default settings of their paper. If you update from version 1.10,
 read the two tables below: some results change when you leave a setting at its
-default. A model that you saved with 1.10 keeps its predictions until you fit
-it again.
+default. A model that you saved with 1.10 keeps its predictions, and also its
+settings when you load it and fit it again.
 
 The [changelog](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md)
 lists every change, with its size on measured or simulated data.

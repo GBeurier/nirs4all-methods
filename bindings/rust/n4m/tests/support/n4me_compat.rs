@@ -62,7 +62,8 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
     let parameter_count = reader.u32();
     let mut historical_vsn = false;
     // Up to 1.10 three AOM methods stored centering and scaling options that
-    // changed no result. They are read and dropped.
+    // changed no result. They are read and dropped. The import of robust PLS names
+    // the centring of 1.10, which its states did not say.
     let mut retired = Vec::new();
     for _ in 0..parameter_count {
         let start = reader.position;
@@ -81,6 +82,10 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
                 | (
                     "aom_pop.pop_pls" | "aom_pop.operator_pls_stack",
                     "center_x" | "center_y" | "scale_x" | "scale_y"
+                )
+                | (
+                    "models.regularized.robust_pls",
+                    "centring" | "preset" | "score_centring"
                 )
         ) {
             retired.push(start..reader.position);

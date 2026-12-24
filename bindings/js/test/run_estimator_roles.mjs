@@ -418,6 +418,23 @@ assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
     opls.dispose();
 }
 
+// getParams: the value in use of each parameter, of a new estimator and of an imported state.
+{
+    const robust = new n4m.RobustPLS({ n_components: 2 });
+    const used = robust.getParams();
+    assert.deepEqual([used.n_components, used.max_irls_iter, used.preset, used.center_x],
+        [2, 30, "none", true]);
+    // The fixture was written up to ABI 2.31: its state holds the former defaults.
+    const item = fixture.cases.find((c) => c.method_id === "models.regularized.robust_pls");
+    const stored = n4m.NativeEstimator.fromN4me(Buffer.from(item.n4me_base64, "base64"));
+    const held = stored.getParams();
+    assert.deepEqual([held.max_irls_iter, held.huber_k, held.preset], [5, 1.345, "chemometrics_1_4_4"]);
+    assert.deepEqual(new n4m.RobustPLS(held).getParams(), held);
+    const lists = new n4m.AOMChainRidgePLS({ pls_components: [1, 2], ridge_lambdas: [0.1, 1.5] }).getParams();
+    assert.deepEqual([lists.pls_components, lists.ridge_lambdas], [[1, 2], [0.1, 1.5]]);
+    stored.dispose();
+}
+
 console.log(`estimator roles: ${fixture.cases.length} unchanged fixture estimators and ${fixture.procedures.length} procedures reproduced in JS/WASM; independent population StandardScale oracle/replay PASS`);
 
 // Independent two-sequence population statistics, with physical time spans.

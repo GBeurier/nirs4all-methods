@@ -333,7 +333,7 @@ Params with_former_defaults(Params recipe, const Params& state) {
         {"aom_pop.pop_pls", kBank},
         {"models.ensembles.random_subspace_pls", {"features_per_subspace"}},
         {"models.local.lw_pls", {"lambda_in_similarity"}},
-        {"models.regularized.robust_pls", {"huber_k", "max_irls_iter"}},
+        {"models.regularized.robust_pls", {"huber_k", "max_irls_iter", "preset"}},
         {"models.sparse.sparse_pls_da", {"classifier"}},
         {"selection.bipls", {"n_components"}},
         {"selection.rep", {"vip_threshold"}},

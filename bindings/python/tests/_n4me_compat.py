@@ -117,6 +117,10 @@ def assert_n4me_reexport_equivalent(
     old_state["parameters"] = [
         record for record in old_state["parameters"] if record[0] not in retired
     ]
+    # The import names the centring of 1.10, which its states did not say.
+    if old_state["method_id"] == "models.regularized.robust_pls":
+        named = {"centring", "preset", "score_centring"}
+        new_state["parameters"] = [r for r in new_state["parameters"] if r[0] not in named]
     assert old_state == new_state
     assert original[:8] == current[:8]
     # The decoded equality covers every outer body field and every learned

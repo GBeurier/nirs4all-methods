@@ -445,6 +445,38 @@ export abstract class NativeEstimator extends NativeMethod {
         return this;
     }
 
+    /** The value in use of every parameter: of the fitted state, also after fromN4me, else of `params`. */
+    getParams(): Record<string, ParamValue> {
+        const m = getModule(), cell = allocI64([0]);
+        const specs = manifest().methods.find((item) => item.method_id === this.methodId)!.params as
+            Array<{ name: string; type: ParamType; choices: string[] }>;
+        return withContext((ctx) => {
+            if (this.fitted) {
+                checkStatus(m.ccall("n4m_estimator_get_params", "number", ["number", "number", "number"],
+                    [ctx, this.ptr, cell.ptr]) as number, ctx);
+            }
+            const params = this.fitted ? m.getValue(cell.ptr, "i32") : nativeParams(ctx, this);
+            const entries = specs.map(({ name, type, choices }): [string, ParamValue] => {
+                const real = type.startsWith("double"), key = cString(name);
+                const read = (out: number, size: number) => m.ccall(
+                    real ? "n4m_params_get_double" : "n4m_params_get_int", "number",
+                    ["number", "number", "number", "i64", "number"], [params, key.ptr, out, BigInt(size), cell.ptr]);
+                read(0, 0);
+                const count = readI64(cell.ptr), out = allocF64(new Float64Array(count));
+                read(out.ptr, count);
+                const values = Array.from({ length: count }, (_, i) =>
+                    real ? m.HEAPF64[out.ptr / 8 + i]! : readI64(out.ptr + 8 * i));
+                out.free();
+                key.free();
+                if (type.endsWith("_array")) return [name, values];
+                return [name, type === "enum" ? choices[values[0]!]! : type === "bool" ? values[0] === 1 : values[0]!];
+            });
+            m.ccall("n4m_params_destroy", null, ["number"], [params]);
+            cell.free();
+            return Object.fromEntries(entries);
+        });
+    }
+
     /** True when the fitted state embeds training rows (kernel PLS, GPR-PLS, LW-PLS, ...). */
     containsTrainingRows(): boolean {
         const m = getModule();

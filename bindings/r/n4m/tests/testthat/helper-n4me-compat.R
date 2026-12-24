@@ -101,6 +101,12 @@ assert_n4me_reexport_equivalent <- function(original, current, writer = c(2L, 15
   if (!is.null(retired)) {
     before$state[[2L]] <- Filter(function(p) !(rawToChar(p[[1L]]) %in% retired), parameters)
   }
+  # The import names the centring of 1.10, which its states did not say.
+  if (identical(rawToChar(before$state[[1L]]), "models.regularized.robust_pls")) {
+    after$state[[2L]] <- Filter(
+      function(p) !(rawToChar(p[[1L]]) %in% c("centring", "preset", "score_centring")),
+      after$state[[2L]])
+  }
   stopifnot(identical(before$writer, writer),
             identical(after$writer, as.integer(n4m_abi_version())),
             identical(before$framing, after$framing), identical(before$state, after$state))
