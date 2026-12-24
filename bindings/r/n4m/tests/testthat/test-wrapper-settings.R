@@ -16,6 +16,7 @@ test_that("sparse_pls_da_fit uses its threshold", {
   expect_gt(max(abs(fits[[2]] - fits[[1]])), 1e-3)
   expect_error(sparse_pls_da_fit(data$X, data$labels, 2L, sparsity_lambda = -1),
                "sparsity_lambda")
+  expect_error(sparse_pls_da_fit(data$X, data$labels + 1L, 2L), "class 0 has no labels")
 })
 
 test_that("sparse_pls_da_fit gives the discriminant of the spls package", {

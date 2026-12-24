@@ -1063,9 +1063,14 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         if (status != N4M_OK) return status;
 
         if (lda && k == K) {
-            if (m < K || n < classes + K ||
-                std::any_of(out.class_priors.begin(), out.class_priors.end(),
-                            [](double prior) { return prior == 0.0; })) {
+            for (std::size_t cls = 0; cls < classes; ++cls) {
+                if (out.class_priors[cls] == 0.0) {
+                    ctx.set_errorf("sparse PLS-DA LDA: class %llu has no labels",
+                                   static_cast<unsigned long long>(cls));
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+            }
+            if (m < K || n < classes + K) {
                 ctx.set_error("sparse PLS-DA LDA requires K active columns and at least K "
                               "residual degrees of freedom");
                 return N4M_ERR_INVALID_ARGUMENT;

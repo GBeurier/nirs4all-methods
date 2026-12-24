@@ -435,6 +435,36 @@ assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
     stored.dispose();
 }
 
+// A new fit keeps the settings of an imported model, and the former defaults that the states of
+// an earlier release hold. A pipeline of the present version keeps its steps.
+if (!freshFixture) {
+    for (const id of ["aom_pop.aom_pls", "aom_pop.aom_pls_superblock", "models.local.lw_pls",
+        "models.ensembles.random_subspace_pls"]) {
+        const c = fixture.cases.find((item) => item.method_id === id);
+        const state = Uint8Array.from(Buffer.from(c.n4me_base64, "base64"));
+        const given = [{ methodId: id, params: c.params }];
+        const pipeline = n4m.RolePipeline.fromStates(given, [state]);
+        for (const model of [n4m.NativeEstimator.fromN4me(state), pipeline]) {
+            close(model.fit(xTrain, yTrain).predict(xTest).data, c.predict, 1e-9, `${id} fitted again`);
+            model.dispose();
+        }
+    }
+    const id = "models.regularized.robust_pls";
+    const robust = fixture.cases.find((item) => item.method_id === id);
+    // This state is older than 1.10, which did not scale and changed the fit: compare with the explicit values.
+    const given = { scale_x: true, scale_y: true };
+    const former = { huber_k: 1.345, max_irls_iter: 5, preset: "chemometrics_1_4_4" };
+    const imported = n4m.RolePipeline.fromStates([[id, given]], [Uint8Array.from(Buffer.from(robust.n4me_base64, "base64"))]);
+    assert.deepEqual(imported.steps, [{ methodId: id, params: { ...given, ...former, centring: "column_median" } }]);
+    assert.deepEqual(imported.fit(xTrain, yTrain).predict(xTest),
+        new n4m.RobustPLS({ ...given, ...former }).fit(xTrain, yTrain).predict(xTest));
+    for (const step of [id, "aom_pop.aom_pls", { methodId: id, params: { preset: "chemometrics_1_4_4_l1m" } }]) {
+        const fitted = n4m.RolePipeline.fromSteps([step]).fit(xTrain, yTrain);
+        assert.deepEqual(n4m.RolePipeline.fromStates([step], fitted.exportStates()).steps, [step]);
+        fitted.dispose();
+    }
+}
+
 console.log(`estimator roles: ${fixture.cases.length} unchanged fixture estimators and ${fixture.procedures.length} procedures reproduced in JS/WASM; independent population StandardScale oracle/replay PASS`);
 
 // Independent two-sequence population statistics, with physical time spans.

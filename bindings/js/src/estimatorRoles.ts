@@ -394,6 +394,8 @@ export function manifest(): { abi: string; methods: Array<Record<string, unknown
     }
 }
 
+let manifestMethods: Array<Record<string, unknown>> | undefined;  // read once: every import needs it
+
 /** The generated class of a catalog method id. */
 export function methodClass(methodId: string): new () => NativeMethod {
     const cls = registry.get(methodId);
@@ -448,7 +450,8 @@ export abstract class NativeEstimator extends NativeMethod {
     /** The value in use of every parameter: of the fitted state, also after fromN4me, else of `params`. */
     getParams(): Record<string, ParamValue> {
         const m = getModule(), cell = allocI64([0]);
-        const specs = manifest().methods.find((item) => item.method_id === this.methodId)!.params as
+        manifestMethods ??= manifest().methods;
+        const specs = manifestMethods.find((item) => item.method_id === this.methodId)!.params as
             Array<{ name: string; type: ParamType; choices: string[] }>;
         return withContext((ctx) => {
             if (this.fitted) {
@@ -561,6 +564,7 @@ export abstract class NativeEstimator extends NativeMethod {
             }
             const est = new cls() as NativeEstimator;
             est.ptr = handle;
+            est.params = est.getParams();  // a new fit keeps the settings
             return est;
         } finally {
             m._free(data);

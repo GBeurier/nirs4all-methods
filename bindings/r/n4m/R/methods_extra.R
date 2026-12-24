@@ -153,7 +153,7 @@ o2pls_fit <- function(X, Y, n_predictive = 2L,
 }
 
 #' Sparse PLS-DA classifier (`y_labels` is an integer vector of class IDs).
-#' @param y_labels Integer vector. Class labels.
+#' @param y_labels Integer vector. Class numbers from 0.
 #' @param n_components Integer. Number of latent components.
 #' @param sparsity_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).

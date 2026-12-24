@@ -12,6 +12,7 @@ import {
     type AffineCoefficients,
     type Alloc,
     type FitInputs,
+    NativeEstimator,
     type NativeMethod,
     type ParamValue,
     cString,
@@ -241,7 +242,25 @@ export class RolePipeline {
             allocs.forEach((a) => a.free());
         }
         pipeline.publish(handle, options.featureNames, classNames);
+        pipeline.writeFormerDefaults(payloads);
         return pipeline;
+    }
+
+    /** Writes in `steps` the former defaults that states of release 1.10 hold for unset parameters. */
+    private writeFormerDefaults(payloads: readonly Uint8Array[]): void {
+        this.stepsInfo().forEach(({ stateIndex }, i) => {
+            if (stateIndex < 0) return;
+            const { methodId, params } = parseStep(this.steps[i]!);
+            const method = new (methodClass(methodId))() as NativeEstimator;
+            method.params = params;
+            const defaults = method.getParams();
+            const state = NativeEstimator.fromN4me(payloads[stateIndex]!);
+            const former = Object.entries(state.params).filter(([name, value]) =>
+                params[name] === undefined && JSON.stringify(value) !== JSON.stringify(defaults[name]));
+            state.dispose();
+            if (former.length === 0) return;
+            (this.steps as RoleStep[])[i] = { methodId, params: { ...params, ...Object.fromEntries(former) } as Record<string, ParamValue> };
+        });
     }
 
     get fitted(): boolean {

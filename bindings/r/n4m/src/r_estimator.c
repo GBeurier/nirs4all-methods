@@ -801,25 +801,24 @@ SEXP r_n4m_estimator_alive(SEXP ptr) {
 }
 
 /* list(method_id, capabilities, n_features_in, n_outputs, params) for a fitted
- * estimator; params are the resolved native values (names -> R values). */
-SEXP r_n4m_estimator_info(SEXP ptr) {
-    n4m_estimator_t* est = r_est_get(ptr);
-    int32_t index = -1;
+ * estimator; params are the resolved native values (names -> R values).
+ * Without `est`: for method `index` with `params`, which are destroyed. */
+static SEXP r_est_info(n4m_estimator_t* est, int32_t index, n4m_params_t* params) {
     uint64_t caps = 0;
     int64_t n_in = 0, n_out = 0;
-    n4m_estimator_info(est, &index, &caps);
-    n4m_estimator_n_features_in(est, &n_in);
-    n4m_estimator_n_outputs(est, &n_out);
+    if (est != NULL) {
+        n4m_estimator_info(est, &index, &caps);
+        n4m_estimator_n_features_in(est, &n_in);
+        n4m_estimator_n_outputs(est, &n_out);
+        n4m_context_t* ctx = r_est_context();
+        n4m_status_t st = n4m_estimator_get_params(ctx, est, &params);
+        if (st != N4M_OK) r_est_fail("n4m_estimator_get_params", st, ctx, NULL, NULL);
+        n4m_context_destroy(ctx);
+    }
     n4m_method_info_v1_t info;
     memset(&info, 0, sizeof(info));
     info.struct_size = sizeof(info);
     n4m_method_info_v1(index, &info);
-
-    n4m_context_t* ctx = r_est_context();
-    n4m_params_t* params = NULL;
-    n4m_status_t st = n4m_estimator_get_params(ctx, est, &params);
-    if (st != N4M_OK) r_est_fail("n4m_estimator_get_params", st, ctx, NULL, NULL);
-    n4m_context_destroy(ctx);
     SEXP values = PROTECT(Rf_allocVector(VECSXP, info.n_params));
     SEXP value_names = PROTECT(Rf_allocVector(STRSXP, info.n_params));
     for (int32_t p = 0; p < info.n_params; ++p) {
@@ -867,6 +866,18 @@ SEXP r_n4m_estimator_info(SEXP ptr) {
     Rf_setAttrib(out, R_NamesSymbol, out_names);
     UNPROTECT(4);
     return out;
+}
+
+SEXP r_n4m_estimator_info(SEXP ptr) { return r_est_info(r_est_get(ptr), -1, NULL); }
+
+/* The same list for an unfitted method given `values`: its params are those in use. */
+SEXP r_n4m_method_info(SEXP method_id, SEXP values) {
+    const char* id = NULL;
+    const int32_t index = r_est_find(method_id, &id);
+    n4m_context_t* ctx = r_est_context();
+    n4m_params_t* params = r_est_params(ctx, index, values, id, 0);
+    n4m_context_destroy(ctx);
+    return r_est_info(NULL, index, params);
 }
 
 /* ---- Role pipelines (ABI 2.14) ---------------------------------------- */

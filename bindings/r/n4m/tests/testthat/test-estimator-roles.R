@@ -246,6 +246,56 @@ for (case in fx$cases) {
   })
 }
 
+# These states of an earlier release hold defaults that changed in 1.11.
+testthat::test_that("a pipeline of an earlier release keeps its former defaults in a new fit", {
+  testthat::skip_if(nzchar(fresh_fixture), "states of the present version")
+  for (id in c("aom_pop.aom_pls", "aom_pop.aom_pls_superblock", "models.local.lw_pls",
+               "models.ensembles.random_subspace_pls")) {
+    case <- Filter(function(case) case$method_id == id, fx$cases)[[1L]]
+    steps <- list(list(method_id = id, params = case$params))
+    check <- function(object) {
+      fitted <- n4m_estimator_fit(object, fx$x_train, fx$y_train)
+      testthat::expect_equal(predict(fitted, fx$x_test), case[["predict"]], tolerance = 1e-9)
+      fitted
+    }
+    imported <- n4m_role_pipeline_import(steps, list(hex_to_raw(case$n4me)))
+    again <- check(imported)
+    testthat::expect_identical(again$steps, imported$steps)
+    # As readRDS() gives an object of 1.10: the steps of the user and no mark of the release.
+    saved <- imported
+    saved$steps <- n4m_role_pipeline(steps)$steps
+    saved$state <- list2env(as.list(imported$state))
+    saved$state$release <- NULL
+    path <- tempfile(fileext = ".rds")
+    saveRDS(saved, path)
+    testthat::expect_identical(check(readRDS(path))$steps, imported$steps)
+  }
+  robust <- Filter(function(case) case$method_id == "models.regularized.robust_pls", fx$cases)[[1L]]
+  # This state is older than 1.10, which did not scale and changed the fit: compare with the explicit values.
+  given <- list(scale_x = TRUE, scale_y = TRUE)
+  former <- list(huber_k = 1.345, max_irls_iter = 5, preset = "chemometrics_1_4_4")
+  fit <- function(object) predict(n4m_estimator_fit(object, fx$x_train, fx$y_train), fx$x_test)
+  expected <- fit(do.call(n4m_robust_pls, c(given, former)))
+  imported <- n4m_role_pipeline_import(list(list(method_id = robust$method_id, params = given)),
+                                       list(hex_to_raw(robust$n4me)))
+  testthat::expect_identical(imported$steps[[1L]]$params[names(former)], former)
+  testthat::expect_identical(fit(imported), expected)
+  # A single model of 1.10 has its former defaults, but not the parameters added since.
+  model <- n4m_robust_pls(huber_k = 1.345, max_irls_iter = 5L, scale_x = TRUE, scale_y = TRUE)
+  model$params[c("centring", "preset")] <- NULL
+  testthat::expect_identical(fit(model), expected)
+})
+
+testthat::test_that("a pipeline of the present release keeps its steps", {
+  for (step in list("models.regularized.robust_pls", "aom_pop.aom_pls",
+                    list(method_id = "models.regularized.robust_pls",
+                         params = list(preset = "chemometrics_1_4_4_l1m")))) {
+    fitted <- n4m_estimator_fit(n4m_role_pipeline(list(step)), fx$x_train, fx$y_train)
+    back <- n4m_role_pipeline_import(list(step), n4m_role_pipeline_export(fitted))
+    testthat::expect_identical(back$steps, fitted$steps)
+  }
+})
+
 testthat::test_that("roles and inputs are enforced natively", {
   est <- n4m_estimator_fit(n4m_cppls(), fx$x_train, fx$y_train)
   testthat::expect_error(n4m_estimator_transform(est, fx$x_test))

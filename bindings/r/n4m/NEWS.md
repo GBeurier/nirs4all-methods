@@ -21,6 +21,12 @@ values, write them:
 - `n4m_bipls()` and `n4m_swpa_pls()`: `n_components = 2`.
 - `n4m_rep()`: `vip_threshold = 1`.
 
+`n4m_mb_pls()` and `n4m_mb_pls_standardized_simpls()` have the new argument `scale_y`
+before `preset`: give `preset` by name.
+
+`sparse_pls_da_fit()` needs class numbers from 0. The role `n4m_sparse_pls_da()` accepts
+any numbers.
+
 # n4m 1.0.21.9006
 
 - Added native dispatch for nine sample splitters and 22 seeded, train-only

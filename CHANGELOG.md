@@ -101,6 +101,8 @@ Every language: `bagging_pls`, `boosting_pls`, `fused_sparse_pls`, `mir_pls`,
 `random_subspace_pls` and `robust_pls` refuse a missing value in the target. They gave the same
 prediction for every row, or a wrong model. The Python classes `CPPLS`, `RidgePLS` and
 `WeightedPLS` refuse a missing value too, in the spectra or the target: they predicted NaN.
+The direct functions of these methods, of `sparse_pls_da` and of `approximate_press` also
+refuse one in the spectra. They gave NaN or the same prediction for every row.
 `pls_qda` refuses a new row with a missing value; it
 gave the first class. `kubelka_munk` keeps a missing value; it gave 5e9 in some columns.
 
@@ -159,7 +161,9 @@ value keeps its results, and saved models keep their predictions.
   simulated spectra the error rate is 0.14 in place of 0.27. The direct functions change in
   the same way: their `coefficients` and `y_mean` are now those of the discriminant. LDA
   refuses a class without rows, fewer selected wavelengths than components, and fewer rows
-than classes and components together. For the old
+  than classes and components together. The direct functions number the classes from 0: with
+  the labels 1, 2, 3, class 0 has no rows, and the message says so. The roles accept any
+  numbers. For the old
   results, use the role with `classifier="indicator"`. A model saved by 1.10 keeps its head.
 - `selection.rep`: `vip_threshold` is 0.5, as in R `plsVarSel::rep_pls`. It was 1. On
   simulated spectra the median error of a PLS on the selected wavelengths is 0.18 in
@@ -174,7 +178,8 @@ rows and 100 wavelengths the robust form was wrong by up to 8 standard deviation
 0.02. With so few rows the robust form cannot drop a pair and gives the same map as
 `direct_standardization`. `direct_standardization` itself is corrected for spectra
 whose mean is hundreds of times their spread. Full-rank
-problems keep their bytes.
+problems keep their bytes. The robust and the piecewise form stop on a missing value in the
+spectra; they returned NaN.
 
 Every language: a wavelength that is constant except for its last bits is not scaled
 any more, by the rule of scikit-learn `StandardScaler` (spread at most rows x 2.2e-16 x
@@ -196,14 +201,18 @@ Every language: a role pipeline saved up to release 1.10 names in its recipe the
 defaults that its states hold, so a new fit keeps them. For robust PLS this includes
 `preset="chemometrics_1_4_4"`, the centring of 1.10. A value that the recipe writes must
 still equal the one of the state. One exception: `YOutlierFilter` keeps no state, so write
-`threshold=1.5`. JavaScript: `getParams()` of an estimator gives the values in use, also of
-an imported state.
+`threshold=1.5`. In R, `n4m_estimator_fit()` does it for a pipeline read with `readRDS()`, and
+a single `n4m_robust_pls()` object saved by 1.10 keeps the same preset. JavaScript: `getParams()`
+of an estimator gives the values in use, also of an imported state, and
+`NativeEstimator.fromN4me(bytes).fit()` keeps the settings of the model. It took the defaults:
+a PLS with 5 components was fitted again with 2.
 
 Every language: `models.multiblock.mir_pls` inverts its calibration with the pseudoinverse.
 A fixed 1e-6 was added before, so the result depended on the unit of the spectra and of the
 targets. Spectra around 1 change little, but a target multiplied by 1000 gave predictions at
-2 % of the right range. With fewer components than targets, which is the default from three
-targets on, the relative units of the targets still count.
+2 % of the right range. Fractions that sum to 100 move too, by up to 3.9 % of the range in one
+example: the fixed value acted as a penalty there. With fewer components than targets, which is
+the default from three targets on, the relative units of the targets still count.
 
 Breaking, every language: `selection.ga` with `procedure="elitist_binary"` does not
 depend on the unit of the target. A subset of one wavelength had the fixed error 100,
@@ -412,7 +421,8 @@ The default is now `False` and keeps the predictions. With an explicit
 `scale_y=True`, fits with several responses change. A `MBPLSRegression` saved by
 1.10 keeps its predictions but holds `scale_y=True`: set it to `False` before
 you fit it again. In R, `n4m_method("mb_pls", scale_y = TRUE)` ignored the
-option too.
+option too. In `n4m_mb_pls()` and `n4m_mb_pls_standardized_simpls()` of R, `scale_y` comes before
+`preset`: give `preset` by name.
 
 `IntegerKBinsDiscretizer` (`preprocessing.resampling.kbins_discretizer`) refuses
 NaN in `fit` and `transform`, in every language. A NaN went into bin 0, and it
@@ -432,7 +442,12 @@ GA with `autoscaling="raw"` or `"center"` never ended. The error now names the
 cause. REP and BVE can also refuse data with a few such rows, when their random
 split leaves one of them in the calibration rows. IPW, ST, shaving, BVE, REP and
 T2 treat a fold of equal values such as 0.1 as constant, as the R packages do:
-the rounding of its mean was fitted before. Other selections keep their results.
+the rounding of its mean was fitted before. BiPLS, CARS, IRF, Random Frog, SCARS, siPLS,
+stability and VISSA refuse it only for a value without rounding, such as 0 or 1: with 0.1
+they still select from rounding errors, as in 1.10. Random Frog drops a subset without a valid error,
+for example a single constant wavelength. It read a number outside its table there and could
+select that wavelength: with a probability of 0.82 in one example, now 0.009. Other selections
+keep their results.
 
 JavaScript: `getMask` of the sample filters accepts a target matrix, as `fit`
 does. A filter with two or more targets was refused; the other languages ran it.

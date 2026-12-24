@@ -9,7 +9,7 @@ sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = 0.05)
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
-\item{y_labels}{Integer vector. Class labels.}
+\item{y_labels}{Integer vector. Class numbers from 0.}
 
 \item{n_components}{Integer. Number of latent components.}
 
