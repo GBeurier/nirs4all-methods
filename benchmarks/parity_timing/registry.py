@@ -5979,7 +5979,7 @@ METHODS: list[MethodSpec] = [
         # bench got the global --n-components (5) vs n4m's 4, causing a spurious
         # 2.5e-2; fixed by passing the adapted nc in argv (orchestrator.py).
         rmse_rel_tol=1e-8,
-        notes=("R `pls::cppls 2.9.0` Canonical Powered PLS (lower=upper=0.5"
+        notes=("R `pls::cppls 2.8.5` Canonical Powered PLS (lower=upper=0.5"
                " default reduces to NIPALS PLS1 with X-only deflation for"
                " q=1). pls4all matches at ~8e-16. SIMPLS column-σ^γ variant"
                " via cfg.solver = SIMPLS."),

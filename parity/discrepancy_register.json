@@ -60,7 +60,7 @@
     "scale_y": false
    },
    "compatibility_status": "reproducible-on-domain",
-   "compatibility_requirement": "Use the explicit SIMPLS solver and keep Y centered for the fastPLS linear branch with scaling=none. Set center_x=True for scaling=centering. For fastPLS nonlinear scaling=none use Kernel PLS with profile=native, matching gamma, degree and offset.",
+   "compatibility_requirement": "Use the explicit SIMPLS solver and keep Y centered for the fastPLS linear branch with scaling=none. Set center_x=True for scaling=centering. For fastPLS nonlinear scaling=none use Kernel PLS with preset=none, matching gamma, degree and offset.",
    "magnitude": "Six linear held-out cells on two 27 × 8 designs differ by up to 0.542815782269259 with Gram SIMPLS. Direct SIMPLS agrees within 3.78e-15 for scaling=none and within 2.84e-15 for scaling=centering. Twelve nonlinear cells agree within 4.67e-15.",
    "reproduction": "campaign-v2/run_cli.sh --full --lane current-stock --samples 5 --jobs 6 with the isolated fastPLS 0.1.0 interpreter and OpenBLAS C headers",
    "reassignment": {
@@ -2133,7 +2133,8 @@
    "paper_rule": "De Jong derives SIMPLS and establishes its equivalence with PLS1 for a univariate response.",
    "implemented_rule": "Native ensemble members use SIMPLS. The scikit-learn reference members use regression deflation with NIPALS, for which the single-response equivalence need not extend to multiple responses.",
    "native_compatibility": {
-    "profile": "default SIMPLS, one response and matched package draws"
+    "profile": "default SIMPLS, one response and matched package draws",
+    "features_per_subspace": "max_features"
    },
    "magnitude": "The fixed default reproduces scikit-learn on 2 matched single-response cells (S6). Max absolute 1.72085e-15.",
    "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn",
@@ -4735,7 +4736,7 @@
    "implemented_rule": "Apply fold to raw MAD divided by 0.67449.",
    "native_compatibility": {
     "method": "mad",
-    "package_fold": "threshold * 1.4826 * 0.67449"
+    "threshold": "fold / (1.4826 * 0.67449)"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Exact keep masks on both seeded target fixtures.",
@@ -6507,7 +6508,8 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "All six direct unscaled coefficient cells pass. The previous scaled predictions used extra preprocessing and affine reconstruction.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.regularized.robust_pls"
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.regularized.robust_pls",
+   "compatibility_requirement": "The preset takes the median of each column, as opt='median'. The default takes the L1 median of the paper."
   },
   {
    "id": "sgpls-unscaled-predict",
@@ -8738,6 +8740,56 @@
     }
    },
    "compatibility_requirement": "Review the paired controls at the same resolved parameters."
+  },
+  {
+   "id": "cppls-pls-uncentred-canonical-responses",
+   "method_id": "models.pls.cppls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pls",
+    "version": "2.8.5",
+    "function": "cppls",
+    "language": "R"
+   },
+   "reference_id": "r-r-pls-cppls-with-lower-upper-gamma",
+   "cited_paper": "https://doi.org/10.1002/cem.1243",
+   "aspect": "responses of the canonical step",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The help states that center=TRUE centers the X and Y matrices. It does not say that the canonical step takes the responses as given. https://search.r-project.org/CRAN/refmans/pls/html/cppls.fit.html",
+   "paper_rule": "The canonical correlation between the candidate scores and the responses uses centred variables.",
+   "implemented_rule": "cppls.fit centres X and records the response means, then gives the uncentred responses to the canonical correlation. With several responses the direction, and so the fit, changes when a constant is added to a response.",
+   "native_compatibility": {
+    "preset": "pls_2_8_5"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Three designs with two or three responses, against R on the responses as given. The default differs by up to 3.25, or 2.1 standard deviations of the response, for gamma from 0.1 to 0.8. The preset agrees within 1e-12 for gamma from 0.3 to 1 and within 3.7e-9 at gamma 0.1. With one response, or with gamma 0 or 1, the default already agrees within 1.3e-14.",
+   "reproduction": "Rscript parity/cppls_reference.R parity/fixtures/cppls_gamma_v1.json"
+  },
+  {
+   "id": "robust-pls-prm-recycled-score-medians",
+   "method_id": "models.regularized.robust_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemometrics",
+    "version": "1.4.4",
+    "function": "prm(opt = 'l1m')",
+    "language": "R"
+   },
+   "reference_id": "r-chemometrics-prm-l1m",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2005.04.007",
+   "aspect": "centre of the scores",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The help describes opt='l1m' as centring by the L1 median. It does not mention the recycled medians or the refusal of one component. https://rdrr.io/cran/chemometrics/man/prm.html",
+   "paper_rule": "Subtract the L1 median of the scores, one value for each component, before the leverage weights.",
+   "implemented_rule": "dt <- T - mt repeats the medians in column-major order, so with two or more components many scores lose the median of another component and the fit depends on the order of the rows. With one component pcaPP::l1median stops with an error.",
+   "native_compatibility": {
+    "preset": "chemometrics_1_4_4_l1m"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "One simulated design of 30 rows with 12 predictors: the predictions of the default and of the preset differ by up to 0.0094 with two components and 0.0028 with three, for a response with standard deviation 2.0.",
+   "reproduction": "benchmarks/cross_binding/model_references/prm_l1m.R"
   }
  ]
 }

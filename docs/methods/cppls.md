@@ -1,13 +1,13 @@
 # `cppls` — Canonical Powered PLS (CPPLS)
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (R pls::cppls at default gamma)
+ · _Parity reference_: **published reference, recorded draws** (R pls::cppls with lower = upper = gamma)
 
 ## Description
 
 CPPLS (Canonical Powered PLS, Indahl Liland & Næs 2009)
 
-> **Registry note** — R `pls::cppls 2.9.0` Canonical Powered PLS (lower=upper=0.5 default reduces to NIPALS PLS1 with X-only deflation for q=1). pls4all matches at ~8e-16. SIMPLS column-σ^γ variant via cfg.solver = SIMPLS.
+> **Registry note** — R `pls::cppls 2.8.5` Canonical Powered PLS (lower=upper=0.5 default reduces to NIPALS PLS1 with X-only deflation for q=1). pls4all matches at ~8e-16. SIMPLS column-σ^γ variant via cfg.solver = SIMPLS.
 
 ### Parameters
 
@@ -75,7 +75,7 @@ Source signature: `cppls(X, y, *, gamma: float = 0.5, n_components: int = 2)` ([
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — R pls::cppls at default gamma (R, authors-code): R pls::cppls (Indahl, Liland & Næs; pls maintainers). The native and published calls use the same calibration matrix.
+- 📐 **Primary** — R pls::cppls with lower = upper = gamma (R, authors-code): R pls::cppls (Indahl, Liland & Næs; pls maintainers). The native and published calls use the same calibration matrix.
 
 - 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — R `pls::cppls` Canonical Powered PLS (Indahl, Liland & Næs 2009); default lower=upper=0.5 reduces to NIPALS PLS1 with X-only deflation for q=1.
 

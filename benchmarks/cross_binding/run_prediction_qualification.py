@@ -183,7 +183,7 @@ R_LATENT_MODELS = {
         "id": "models.pls.cppls",
         "binding": "CPPLS",
         "reference": "r_reference.CPPLS",
-        "reference_label": "R pls::cppls at default gamma",
+        "reference_label": "R pls::cppls with lower = upper = gamma",
         "settings": ({}, {}),
     },
     "sparse_simpls": {

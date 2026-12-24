@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 ## Qualification
 
 Primary reference: BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1.
-Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.
+Unscaled single-response PLS with per-member centering, identical component count, features_per_subspace equal to max_features (the native default is half of the features) and replayed stock sampled feature columns.
 
 [Package source or manual](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html)
 

@@ -30,9 +30,9 @@ class Comparison:
 REGISTRY_REFERENCES = {
     "models.heads.pls_glm": ("r-plsrglm-plsrglm", "plsRglm", "plsRglm::plsRglm"),
     "models.pls.cppls": (
-        "r-r-pls-cppls-at-default-gamma",
+        "r-r-pls-cppls-with-lower-upper-gamma",
         "pls",
-        "R pls::cppls at default gamma",
+        "R pls::cppls with lower = upper = gamma",
     ),
     "models.sparse.sparse_simpls": (
         "r-r-spls-spls-with-simpls",

@@ -78,7 +78,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/y_ou
 ## Qualification
 
 Primary reference: feature_engine OutlierTrimmer 1.9.4.
-Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.
+Use one target column, both tails and an explicit native threshold (0, the default, takes 1.5 for iqr, 3 for zscore and 3.5 for mad). Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.
 
 [Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)
 

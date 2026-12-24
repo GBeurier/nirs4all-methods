@@ -714,8 +714,18 @@
     "simple-pls-mixomics-deflation": {
       "summary": "mixOmics deliberately uses NIPALS-style deflation instead of standardized SIMPLS."
     },
+    "cppls-pls-uncentred-canonical-responses": {
+      "summary": "With several responses, R cppls does not centre them in its canonical step, so its predictions change when a constant is added to a response.",
+      "effect": "continuous",
+      "difference": "max abs 3.25 (2.1 standard deviations of the response)"
+    },
+    "robust-pls-prm-recycled-score-medians": {
+      "summary": "chemometrics with its default L1 median subtracts the median of another component from many scores, so its fit depends on the order of the rows.",
+      "effect": "continuous",
+      "difference": "max abs 0.0094 (0.5 % of the standard deviation of the response)"
+    },
     "robust-pls-prm-preprocessing": {
-      "summary": "chemometrics deliberately uses its own robust PRM controls without MAD scaling instead of calibration MAD scaling."
+      "summary": "chemometrics deliberately uses its own robust PRM controls without MAD scaling, and opt = 'median' centres each column at its median instead of the L1 median."
     },
     "sgpls-unscaled-predict": {
       "summary": "sgPLS prediction fails after a fit without scaling.",

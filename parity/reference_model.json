@@ -1745,7 +1745,7 @@
     "basis": "established-package",
     "version": "1.9.4",
     "draws": "deterministic",
-    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
+    "domain": "Use one target column, both tails and an explicit native threshold (0, the default, takes 1.5 for iqr, 3 for zscore and 3.5 for mad). Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
     "provenance": "8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)."
    },
    "secondaries": [],
@@ -2132,7 +2132,7 @@
     "basis": "established-package",
     "draws": "injection-required",
     "version": "1.9.1",
-    "domain": "Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.",
+    "domain": "Unscaled single-response PLS with per-member centering, identical component count, features_per_subspace equal to max_features (the native default is half of the features) and replayed stock sampled feature columns.",
     "provenance": "Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14."
    },
    "secondaries": [],
@@ -2212,7 +2212,7 @@
     "implementation": "lwpls::lwpls_fit",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "CRAN lwpls 0.3.0 lwpls_fit (Kim et al. 2011), weighted mode: localization = max(1, n_neighbors / 2), every calibration row, Euclidean similarity, scale = FALSE, robust = FALSE, sparsity = 0. 6 cells (two seeds, 50 x 12, 1 to 3 components): max abs 8.9e-15, max rel 4.8e-13, within atol 1e-12 + rtol 1e-10. No code of Kim et al. was found; lwpls is an independent published implementation that cites the paper. The nearest-neighbour mode has no counterpart."
+    "provenance": "CRAN lwpls 0.3.0 lwpls_fit (Kim et al. 2011), weighted mode with lambda_in_similarity = 0, for which localization = max(1, n_neighbors / 2). The default lambda_in_similarity = 1 is the localization itself, the default of lwpls_fit. Every calibration row, Euclidean similarity, scale = FALSE, robust = FALSE, sparsity = 0. 6 cells (two seeds, 50 x 12, 1 to 3 components): max abs 8.9e-15, max rel 4.8e-13, within atol 1e-12 + rtol 1e-10. No code of Kim et al. was found; lwpls is an independent published implementation that cites the paper. The nearest-neighbour mode has no counterpart."
    },
    "secondaries": [
     {
@@ -2435,11 +2435,15 @@
   "models.pls.cppls": {
    "stochastic": false,
    "primary": {
-    "id": "r-r-pls-cppls-at-default-gamma",
+    "id": "r-r-pls-cppls-with-lower-upper-gamma",
     "language": "R",
-    "implementation": "R pls::cppls at default gamma",
+    "implementation": "R pls::cppls with lower = upper = gamma",
+    "match": [
+     "R pls::cppls at default gamma"
+    ],
     "basis": "authors-code",
     "draws": "deterministic",
+    "domain": "gamma from 0 to 1. The default equals R on responses centred beforehand, and preset pls_2_8_5 equals R on the responses as given. With one response, or with gamma 0 or 1, both give the same model.",
     "provenance": "R pls::cppls (Indahl, Liland & Næs; pls maintainers)"
    },
    "secondaries": []
@@ -2980,7 +2984,7 @@
     "draws": "deterministic",
     "version": "2.3.2",
     "domain": "Native classifier=lda and select=simpls, centered unit-variance calibration predictors, at least K selected variables, full-rank within-class score covariance and no prediction ties. The package uses K=n_components, eta=sparsity_lambda, kappa=0.5, eps=1e-4 and maxstep=100.",
-    "provenance": "Nine strict passes with exact selected-variable support and held-out labels for two, three and four classes. The default indicator head has no independently qualified primary."
+    "provenance": "Nine strict passes with exact selected-variable support and held-out labels for two, three and four classes. classifier=lda is the default. The indicator head has no independently qualified primary."
    },
    "secondaries": [],
    "retired_composed_references": [
