@@ -16,15 +16,19 @@ namespace n4m::core::detail {
 // MinMaxScaler, MaxAbsScaler, RobustScaler). Such a column is constant up to
 // rounding (for example the exactly-zero edge column of a mirror-mode
 // Savitzky-Golay derivative, computed as +-1e-17): dividing by its spread
-// would turn rounding noise into a unit-variance variable. The rule is
-// absolute, as in scikit-learn, so a genuine variable whose spread is below
-// 2.2e-15 in its own units is left unscaled. (scikit-learn's PLS and
-// StandardScaler only map an exactly zero spread, or a spread small
-// relative to the column mean, to 1; Methods applies the stronger rule.)
+// would turn rounding noise into a unit-variance variable. A genuine variable
+// whose spread is below 2.2e-15 in its own units is left unscaled too.
+// The rounding of a column grows with its mean, so the absolute rule misses
+// it for means above 1. A spread up to rows * DBL_EPSILON * |mean| is
+// therefore also replaced, as in scikit-learn's StandardScaler
+// (_is_constant_feature; its other term, rows * DBL_EPSILON * variance, only
+// matters above 1e15 rows). Pass the mean that was subtracted, 0 if none.
 constexpr double kMinAutoscale = 10.0 * std::numeric_limits<double>::epsilon();
 
-inline double guarded_scale(double scale) noexcept {
-    return (std::isfinite(scale) && scale >= kMinAutoscale) ? scale : 1.0;
+inline double guarded_scale(double scale, double mean = 0.0, std::size_t rows = 0) noexcept {
+    const double rounding = static_cast<double>(rows) *
+                            std::numeric_limits<double>::epsilon() * std::fabs(mean);
+    return (std::isfinite(scale) && scale >= kMinAutoscale && scale > rounding) ? scale : 1.0;
 }
 
 // Shared native statistics; existing callers retain population scaling (ddof=0).
@@ -41,7 +45,8 @@ inline void column_means(const std::vector<double>& mat, std::size_t rows,
 
 // Nonzero ddof is admitted by the fitted scaler boundary: ddof < rows.
 inline void column_scales(const std::vector<double>& centered, std::size_t rows,
-                          std::size_t cols, std::vector<double>& scales, std::size_t ddof = 0) {
+                          std::size_t cols, const std::vector<double>& means,
+                          std::vector<double>& scales, std::size_t ddof = 0) {
     scales.assign(cols, 1.0);
     if (rows == 0) return;
     for (std::size_t c = 0; c < cols; ++c) {
@@ -51,7 +56,7 @@ inline void column_scales(const std::vector<double>& centered, std::size_t rows,
             ss += v * v;
         }
         const double std_dev = std::sqrt(ss / static_cast<double>(rows - ddof));
-        scales[c] = guarded_scale(std_dev);
+        scales[c] = guarded_scale(std_dev, means[c], rows);
     }
 }
 

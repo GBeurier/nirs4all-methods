@@ -174,7 +174,7 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
             for (std::size_t c = 0; c < q; ++c) Yc[r * q + c] -= out.y_mean[c];
     }
     if (cfg.scale_x != 0) {
-        column_scales(Xc, n, p, out.x_scale);
+        column_scales(Xc, n, p, out.x_mean, out.x_scale);
         apply_column_scale(Xc, n, p, out.x_scale);
     }
 

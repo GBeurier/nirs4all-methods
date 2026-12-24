@@ -202,7 +202,7 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
             }
             const double scale =
                 standardize ? ::n4m::core::detail::guarded_scale(
-                                  std::sqrt(sumsq / static_cast<double>(rows - 1U)))
+                                  std::sqrt(sumsq / static_cast<double>(rows - 1U)), mean, rows)
                             : 1.0;
             x_scale[col] = scale;
             block_sumsq += sumsq / (scale * scale);

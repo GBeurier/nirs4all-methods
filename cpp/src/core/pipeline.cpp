@@ -165,7 +165,8 @@ void fit_column_scale(const std::vector<double>& values,
             const double centered = values[idx(row, cols, col)] - mean[col];
             sumsq += centered * centered;
         }
-        const double stddev = ::n4m::core::detail::guarded_scale(std::sqrt(sumsq / denom));
+        const double stddev =
+            ::n4m::core::detail::guarded_scale(std::sqrt(sumsq / denom), mean[col], rows);
         scale[col] = pareto ? std::sqrt(stddev) : stddev;
     }
 }

@@ -403,7 +403,7 @@ void column_means(const std::vector<double>& mat,
                 ss += v * v;
             }
             const double scale = std::sqrt(ss / static_cast<double>(rows));
-            out.x_scale[c] = ::n4m::core::detail::guarded_scale(scale);
+            out.x_scale[c] = ::n4m::core::detail::guarded_scale(scale, out.x_mean[c], rows);
         }
         for (std::size_t r = 0; r < rows; ++r) {
             for (std::size_t c = 0; c < p; ++c) {

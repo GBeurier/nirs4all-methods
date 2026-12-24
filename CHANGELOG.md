@@ -70,6 +70,14 @@ rows and 100 wavelengths the robust form was wrong by up to 8 standard deviation
 whose mean is hundreds of times their spread. Full-rank
 problems keep their bytes.
 
+Every language: a wavelength that is constant except for its last bits is not scaled
+any more, by the rule of scikit-learn `StandardScaler` (spread at most rows x 2.2e-16 x
+mean). `standard_scale`, `ridge`, the standardized forms of MB-PLS, the AOM ridge
+blender, the AOM sweeps and the autoscale and Pareto steps of the native pipelines
+divided by rounding there, so a small change of that wavelength in new rows
+could change a prediction by 1e8 times the target. The AOM sweeps did it for some
+exactly constant wavelengths too. Other columns keep their bytes.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

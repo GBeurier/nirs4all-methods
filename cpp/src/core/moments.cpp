@@ -283,6 +283,11 @@ n4m_status_t recompute_centered_moments(Context& ctx, MomentStats& stats) {
             stats.cxx[i * p + j] =
                 stats.xtx[i * p + j] - stats.x_sum[i] * stats.x_sum[j] * inv_n;
         }
+        // The difference is known to rows * DBL_EPSILON * xtx: below that the
+        // column is constant, and a scale must not divide by the rounding.
+        const double rounding = static_cast<double>(stats.n_samples) *
+                                std::numeric_limits<double>::epsilon() * stats.xtx[i * p + i];
+        if (stats.cxx[i * p + i] <= rounding) stats.cxx[i * p + i] = 0.0;
     }
 
     stats.cxy.assign(p * q, 0.0);

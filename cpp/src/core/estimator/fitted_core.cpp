@@ -70,15 +70,13 @@ n4m_status_t standard_scale_fit(StandardScaleState* state, const double* values,
                 state->mean[static_cast<std::size_t>(col)];
         }
     }
-    n4m::core::detail::column_scales(centered, static_cast<std::size_t>(rows),
-                                    static_cast<std::size_t>(cols), state->scale,
-                                    static_cast<std::size_t>(state->ddof));
     for (std::size_t col = 0; col < state->mean.size(); ++col) {
         state->mean[col] += anchor[col];
-        if (!std::isfinite(state->mean[col]) || !std::isfinite(state->scale[col])) {
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        if (!std::isfinite(state->mean[col])) return N4M_ERR_INVALID_ARGUMENT;
     }
+    n4m::core::detail::column_scales(centered, static_cast<std::size_t>(rows),
+                                    static_cast<std::size_t>(cols), state->mean, state->scale,
+                                    static_cast<std::size_t>(state->ddof));
     return N4M_OK;
 }
 

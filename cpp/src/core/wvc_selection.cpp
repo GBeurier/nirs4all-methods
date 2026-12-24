@@ -153,7 +153,7 @@ void center_scale_columns(std::vector<double>& values,
         }
         const double scale =
             rows > 1U ? ::n4m::core::detail::guarded_scale(
-                            std::sqrt(sumsq / static_cast<double>(rows - 1U)))
+                            std::sqrt(sumsq / static_cast<double>(rows - 1U)), mean, rows)
                       : 1.0;
         for (std::size_t row = 0; row < rows; ++row) {
             values[idx(row, cols, col)] /= scale;

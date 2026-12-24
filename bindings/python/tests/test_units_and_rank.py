@@ -50,3 +50,45 @@ def test_piecewise_direct_standardization_without_full_rank(rows, rank, noise, m
         window = slice(max(0, j - 2), j + 3)
         expected = _minimum_norm(x[:, window], target[:, [j]], new[:, window])
         np.testing.assert_allclose(got[:, [j]], expected, rtol=1e-9)
+
+
+def _nearly_constant(value):
+    x, rng = _spectra(48, 10, noise=0.05)
+    x[:, 5] = value
+    x[::3, 5] = np.nextafter(value, np.inf)
+    return x, 3 * x[:, 0] - 2 * x[:, 3] + 0.05 * rng.normal(size=48)
+
+
+def test_standard_scale_follows_scikit_learn_on_a_nearly_constant_column():
+    preprocessing = pytest.importorskip("sklearn.preprocessing")
+    x, _ = _nearly_constant(123.456)
+    new = x + 0.05
+    expected = preprocessing.StandardScaler().fit(x).transform(new)
+    np.testing.assert_allclose(
+        roles.StandardScale().fit(x).transform(new), expected, rtol=1e-10
+    )
+
+
+@pytest.mark.parametrize("value", [0.1, 123.456])
+@pytest.mark.parametrize(
+    ("name", "options"),
+    [
+        ("Ridge", {}),
+        ("MBPLSStandardizedSIMPLS", {}),
+        ("AOMChainSweep", {"heads": "pls", "pls_components": [8], "scale_y": False}),
+    ],
+)
+def test_a_nearly_constant_wavelength_has_no_weight(name, options, value):
+    x, y = _nearly_constant(value)
+    inputs = {"blocks": np.array([5, 5])} if name.startswith("MB") else {}
+    if name == "AOMChainSweep":
+        options = {
+            "op_kinds": [0],
+            "param_offsets": [0, 0],
+            "chain_offsets": [0, 1],
+            **options,
+        }
+    model = getattr(roles, name)(**options).fit(x, y, **inputs)
+    moved = x.copy()
+    moved[:, 5] += 0.05
+    np.testing.assert_allclose(model.predict(moved), model.predict(x), atol=1e-6)
