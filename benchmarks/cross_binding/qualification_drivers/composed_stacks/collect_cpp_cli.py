@@ -5,10 +5,15 @@ import json
 import sys
 from pathlib import Path
 
-base, target = map(Path, sys.argv[1:])
+from benchmarks.cross_binding.collect_portable_aom import measured_versions
+
+base, release, dag_library, target = map(Path, sys.argv[1:])
 manifest = json.loads((base / "complete-fixtures/manifest.json").read_bytes())
 rows = []
 builds = ["dev-release", "blas-on", "omp-on", "blas-omp", "cuda-on"]
+_, host_version = measured_versions(
+    [release / f"build/{build}/cpp/src/libn4m.so.2" for build in builds], dag_library
+)
 campaign_methods = {
     "aom_pop.aom_chain_screen_refit",
     "aom_pop.aom_staged_chain_campaign",
@@ -64,7 +69,7 @@ for scope in manifest["scenarios"]:
                 "implementation": "C++ Methods roles with DAG-ML scheduling",
                 "language": "C++",
                 "build": build,
-                "version": "Methods 1.6.1 / DAG-ML 0.8.3",
+                "version": host_version,
                 "elapsed_ms": result["elapsed_ms"],
                 "timing_scope": timing,
                 "output": output,

@@ -8,11 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding.collect_portable_aom import observed_linkage
+from benchmarks.cross_binding.collect_portable_aom import (
+    measured_versions,
+    observed_linkage,
+)
 from benchmarks.cross_binding.run_archived_stack_dag import compare_stack_outputs
 
-base, source, release, target = map(Path, sys.argv[1:5])
-strict = "--strict" in sys.argv[5:]
+base, source, release, dag_library, target = map(Path, sys.argv[1:6])
+strict = "--strict" in sys.argv[6:]
 probe = base / "nested-stack-sdk-probe"
 rows = json.loads(source.read_bytes())
 stack_methods = {"aom_pop.linear_ridge_stack", "models.ensembles.moment_stack"}
@@ -29,6 +32,7 @@ identities = {
     build: (release / f"build/{build}/cpp/src/libn4m.so.2").resolve(strict=True)
     for build in builds
 }
+methods_version, host_version = measured_versions(identities.values(), dag_library)
 counts = Counter()
 
 
@@ -151,7 +155,7 @@ for row in rows:
                     "implementation": "C++ Methods roles with DAG-ML scheduling"
                     if native
                     else f"n4m · {host}",
-                    "version": "Methods 1.6.1 / DAG-ML 0.8.3",
+                    "version": host_version,
                     "output": output,
                     "elapsed_ms": sum(r["elapsed_ms"] for r in observations),
                     "timing_scope": "Selection, refit and prediction across the declared nested stack partitions",
@@ -184,7 +188,7 @@ for row in rows:
                 "binding_route": "python",
                 "implementation": "n4m · Python",
                 "build": build,
-                "version": "Methods 1.6.1",
+                "version": methods_version,
                 "elapsed_ms": observed["elapsed_ms"],
                 "output": observed["outputs"],
                 "timing_scope": "Declared calibration folds, full refit and prediction",

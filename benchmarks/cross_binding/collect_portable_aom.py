@@ -92,6 +92,23 @@ def native_identity(library):
     return identity
 
 
+class DagVersion(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("major", "minor", "patch")]
+
+
+def measured_versions(libraries, dag_library):
+    """Name the Methods and DAG-ML releases that the measured libraries report."""
+    [methods] = {
+        native_identity(library)["version"].split("+")[0] for library in libraries
+    }
+    function = ctypes.CDLL(str(dag_library.resolve(strict=True))).dagml_version
+    function.argtypes = []
+    function.restype = DagVersion
+    dag = function()
+    methods = f"Methods {methods}"
+    return methods, f"{methods} / DAG-ML {dag.major}.{dag.minor}.{dag.patch}"
+
+
 def observed_linkage(logfile, libraries):
     """Read actual loader initializations rather than infer them from link flags."""
     paths = {

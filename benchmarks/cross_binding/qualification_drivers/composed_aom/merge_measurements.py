@@ -7,9 +7,12 @@ from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
 
-from benchmarks.cross_binding.collect_portable_aom import observed_linkage
+from benchmarks.cross_binding.collect_portable_aom import (
+    measured_versions,
+    observed_linkage,
+)
 
-base, source, release, target = map(Path, sys.argv[1:])
+base, source, release, dag_library, target = map(Path, sys.argv[1:])
 probe = base / "staged-aom-sdk-probe"
 rows = json.loads(source.read_bytes())
 py_methods = {"aom_pop.aom_chain_screen_refit", "aom_pop.aom_staged_chain_campaign"}
@@ -27,6 +30,7 @@ identities = {
     build: (release / f"build/{build}/cpp/src/libn4m.so.2").resolve(strict=True)
     for build in builds
 }
+methods_version, host_version = measured_versions(identities.values(), dag_library)
 for linkage in ("linked", "dynamic"):
     for mode in ("cli", "sdk"):
         for build, library in identities.items():
@@ -74,7 +78,7 @@ for host in ("r", "octave", "rust-linked", "rust-dynamic", "wasm", "native"):
                     "implementation": "C++ Methods roles with DAG-ML scheduling"
                     if host == "native"
                     else f"n4m · {host}",
-                    "version": "Methods 1.6.1 / DAG-ML 0.8.3",
+                    "version": host_version,
                     "elapsed_ms": sum(part["elapsed_ms"] for part in parts.values()),
                     "timing_scope": "Selection, exact refit and prediction across the declared partitions",
                 }
@@ -122,7 +126,7 @@ for row in rows:
                 "binding_route": "python",
                 "implementation": "n4m · Python",
                 "build": build,
-                "version": "Methods 1.6.1",
+                "version": methods_version,
                 "elapsed_ms": observed["elapsed_ms"],
                 "output": observed["outputs"],
                 "timing_scope": "Declared calibration folds, full refit and prediction",
