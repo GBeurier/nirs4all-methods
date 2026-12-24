@@ -280,6 +280,27 @@ def latent_regression_cases():
                 tolerance,
             )
 
+        for gamma in (0.0, 0.3, 0.8, 1.0):
+
+            def powered(gamma=gamma, x=x, y=y, query=query):
+                model = _CpplsRReference(n_components=2, gamma=gamma)
+                model.fit(x, y)
+                return model.predict(query)
+
+            yield Case(
+                "models.pls.cppls",
+                f"latent_pls1_gamma{gamma:g}_held_out_v1/{rows}x{features}",
+                seed,
+                {"n_components": 2, "gamma": gamma},
+                x,
+                query,
+                y,
+                powered,
+                f"pls::cppls(lower=upper={gamma:g})",
+                "pls",
+                1e-8,
+            )
+
         def opls(x=x, y=y, query=query):
             model = _OplsRoplsReference(n_components=1, n_orthogonal=1)
             model.fit(x, y)

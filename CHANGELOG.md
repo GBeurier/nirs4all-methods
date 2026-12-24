@@ -29,6 +29,13 @@ The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.
 
+CPPLS (`models.pls.cppls`) uses `gamma`. The parameter was recorded and never
+used, so every value gave the result of 0.5. The model now equals R pls 2.8.5
+`cppls(lower = gamma, upper = gamma)`. Results with another `gamma` than 0.5
+change; the default 0.5 keeps its bytes, and saved models keep their
+predictions until they are fitted again. With several targets, 0.5 is still the
+PLS2 direction and differs from R.
+
 Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
 statistics of the rows given to `fit`. They were computed again on the rows
 passed to `transform`, so the result for a sample depended on the other samples

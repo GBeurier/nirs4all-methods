@@ -32,10 +32,13 @@ bindings:
     legacy_aliases: []
 publications: []
 notes: |
-  Centre X and Y, then fit the default NIPALS PLS1 path with predictor-only deflation.
-  The fit records gamma without applying it. The direct legacy SIMPLS path divides centred
-  predictor columns with non-negligible spread by their population standard deviation raised
-  to gamma and maps the coefficients back to the original predictor scale.
+  Centre X and Y, extract powered loading weights and deflate the predictors only, as R
+  `pls::cppls` with `lower = upper = gamma`. gamma=0 keeps the predictor with the largest
+  standard deviation, gamma=1 the one with the largest correlation, and gamma=0.5 weights by
+  the covariance. With several targets gamma=0.5 takes the PLS2 direction, not the canonical
+  direction of R. The direct legacy SIMPLS path divides centred predictor columns with
+  non-negligible spread by their population standard deviation raised to gamma and maps the
+  coefficients back to the original predictor scale.
 c_surface:
   - "n4m_estimators_cppls_fit"
 estimator:

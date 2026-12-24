@@ -1145,9 +1145,8 @@ def _recursive_pls_pls4all(ctx, cfg, X, Y, *, n_components, window_size,
 def _cppls_pls4all(ctx, cfg, X, Y, *, n_components, gamma, **_):
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    # Default matches R `pls::cppls` (Indahl, Liland & Næs 2009): NIPALS
-    # PLS1 with X-only deflation, no column rescaling (gamma is recorded
-    # but unused in this path). Set `cfg.solver = pls4all.Solver.SIMPLS`
+    # Default matches R `pls::cppls(lower=gamma, upper=gamma)` (Indahl, Liland
+    # & Næs 2009). Set `cfg.solver = pls4all.Solver.SIMPLS`
     # to opt into the legacy column-σ^γ-rescaled SIMPLS recipe.
     cfg.solver = pls4all.Solver.NIPALS
     cfg.deflation = pls4all.Deflation.REGRESSION
@@ -5119,9 +5118,10 @@ class _CpplsRReference(RAdapter):
              "Næs 2009); default lower=upper=0.5 reduces to NIPALS PLS1 "
              "with X-only deflation for q=1.")
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(self, n_components: int, gamma: float = 0.5) -> None:
         super().__init__()
         self._k = int(n_components)
+        self._gamma = float(gamma)
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
         return f"""
@@ -5131,7 +5131,8 @@ X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 df <- data.frame(Y=Y, X=I(X))
-fit <- cppls(Y ~ X, ncomp={self._k}, data=df, scale=FALSE)
+fit <- cppls(Y ~ X, ncomp={self._k}, data=df, scale=FALSE,
+             lower={self._gamma!r}, upper={self._gamma!r})
 preds <- as.numeric(predict(fit, ncomp={self._k},
                               newdata=data.frame(X=I(Xn))))
 write.table(matrix(preds, ncol=1), file='{pred_path}',
@@ -5997,10 +5998,9 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "gamma": 0.5},
         python_reference=None,
         r_reference=lambda **kw: _CpplsRReference(
-            n_components=kw["n_components"]),
+            n_components=kw["n_components"], gamma=kw["gamma"]),
         # pls4all default matches R `pls::cppls` (Indahl, Liland & Næs 2009)
-        # exactly: NIPALS PLS1 with X-only deflation (gamma=0.5 recorded but
-        # unused). Matches the R reference at ~8e-16 once the R bench is fit with
+        # with lower=upper=gamma. Matches the R reference at ~8e-16 once the R bench is fit with
         # the same (registry-adapted) n_components as n4m — previously the R
         # bench got the global --n-components (5) vs n4m's 4, causing a spurious
         # 2.5e-2; fixed by passing the adapted nc in argv (orchestrator.py).

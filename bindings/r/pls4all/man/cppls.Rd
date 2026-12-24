@@ -16,7 +16,7 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{gamma}{Numeric. CPPLS / kernel band parameter.}
+\item{gamma}{Numeric in [0, 1]. Weight of the correlation against the standard deviation.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

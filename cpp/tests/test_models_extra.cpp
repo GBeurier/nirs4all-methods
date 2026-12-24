@@ -400,6 +400,59 @@ void test_fused_sparse_spectral_reversal() {
     n4m_context_destroy(ctx);
 }
 
+// R pls 2.8.5 cppls(lower = gamma, upper = gamma), two components: the `small`
+// design of parity/fixtures/cppls_gamma_v1.json (parity/cppls_reference.R).
+void test_cppls_gamma() {
+    double x[] = {1, 0, 2, 3, 2, 1, 0, 2, 3, 2, 1, 0, 4, 1, 3, 1,
+                  5, 3, 2, 4, 6, 2, 4, 2, 7, 4, 1, 5, 8, 3, 5, 3};
+    double y[2][16] = {{3, 4, 5, 2, 5, 5, 9, 9}, {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3}};
+    struct Case {
+        double gamma;
+        std::vector<double> coefficients;
+    };
+    const Case cases[] = {
+        {0, {0.715686274509804, 0, 0, 0.4117647058823528}},
+        {0.3, {0.6627344833891953, 0.2354197682543464, -0.2064566403231548, 0.4618950103006084}},
+        {0.5, {0.5801736666617333, 0.49396154613945564, -0.21182418286157115, 0.3676261250501728}},
+        {0.9, {0.43432960010729893, 0.847601373460824, -0.12318731151161946, 0.22824310704402717}},
+        {1, {0.2797202797202799, 1.2237762237762235, 0, 0}},
+        {0, {0.715686274509804, 0.7941176470588235, 0, 0,
+              0, 0, 0.4117647058823528, -1.196078431372549}},
+        {0.3, {0.829319947184003, 1.0350414077241419, 0.29201449745577723, 0.3592055838553183,
+              -0.6574329472353302, -0.7439272128337987, 0.1950883854817033, -1.5154919710391337}},
+        {0.9, {0.18443910700704724, 0.15693794267985273, 1.242399130194437, 1.6654522265327918,
+              -5.928338243119132e-06, -7.2156692588574255e-06, 0.21666539485641134, -1.514443602799287}},
+        {1, {0, 0, 1.5263157894736843, 1.9342105263157894,
+              0, 0, 0.2105263157894737, -1.526315789473684}},
+    };
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
+    n4m_matrix_view_t X{}, Y{};
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&X, x, 8, 4, N4M_DTYPE_F64) == N4M_OK);
+    for (const auto& expected : cases) {
+        const auto q = static_cast<std::int64_t>(expected.coefficients.size() / 4);
+        N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&Y, y[q - 1], 8, q, N4M_DTYPE_F64) ==
+                         N4M_OK);
+        n4m_method_result_t* result = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimators_cppls_fit(ctx, cfg, &X, &Y, expected.gamma, &result) ==
+                         N4M_OK);
+        const double* got = nullptr;
+        std::int64_t rows = 0, cols = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(result, "coefficients", &got, &rows,
+                                                             &cols) == N4M_OK);
+        N4M_TEST_REQUIRE(rows == 4 && cols == q);
+        for (std::size_t i = 0; i < expected.coefficients.size(); ++i) {
+            N4M_TEST_REQUIRE(std::fabs(got[i] - expected.coefficients[i]) <= 1e-12);
+        }
+        n4m_method_result_destroy(result);
+    }
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
 void test_fused_sparse_penalty() {
     // Two targets exercise the fused sparse C ABI
     // output, including prediction from the penalized coefficient matrix.
@@ -722,6 +775,7 @@ void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/pls_logistic", test_pls_logistic);
     r.run("models_extra/lw_pls",       test_lw_pls);
     r.run("models_extra/fused_sparse_spectral_reversal", test_fused_sparse_spectral_reversal);
+    r.run("models_extra/cppls_gamma", test_cppls_gamma);
     r.run("models_extra/fused_sparse_penalty", test_fused_sparse_penalty);
     r.run("models_extra/continuum_maximum", test_continuum_maximum);
     r.run("models_extra/superseded_regression_symbols_refuse", test_superseded_regression_symbols_refuse);

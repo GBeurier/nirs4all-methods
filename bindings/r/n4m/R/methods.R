@@ -47,8 +47,9 @@ sparse_simpls_fit <- function(X, Y, n_components, sparsity_lambda = 0.05) {
 
 #' Canonical Powered PLS fit (Indahl 2005).
 #'
-#' @param gamma Power exponent in [0, 1]. 0 recovers SIMPLS, 1 is fully
-#'   power-rescaled.
+#' @param gamma Power exponent in [0, 1]. 0 keeps the largest
+#'   standard deviation only, 0.5 weights by the covariance (PLS), 1 keeps the
+#'   largest correlation only.
 #' @inheritParams sparse_simpls_fit
 #' @return A list with `coefficients`, `predictions`, `x_mean`, `y_mean`, `rmse`.
 #' @param n_components Integer. Number of latent components.

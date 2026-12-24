@@ -147,9 +147,9 @@ PARAM_DOCS: dict[str, str] = {
 
 # Method-specific overrides for parameters whose meaning is context-dependent.
 METHOD_PARAM_OVERRIDES: dict[tuple[str, str], str] = {
-    # CPPLS: γ in Indahl's twist controls the trade-off between covariance
-    # (γ→0) and correlation (γ→1) when selecting loading weights.
-    ("cppls", "gamma"): "Covariance/correlation mixing exponent (0 → covariance-maximizing PLS, 1 → correlation-maximizing).",
+    # CPPLS: γ balances standard deviation (γ→0) and correlation (γ→1) in the
+    # loading weights.
+    ("cppls", "gamma"): "Balance of standard deviation and correlation in the loading weights (0 → largest standard deviation only, 0.5 → covariance, 1 → largest correlation only).",
     # Kernel PLS RBF: kernel bandwidth.
     ("kernel_pls_rbf", "gamma"): "RBF kernel bandwidth γ (with K(x, x') = exp(-γ‖x − x'‖²)).",
     # ECR: elastic-net mixing (interpreted as the L2/L1 trade-off in the C kernel).

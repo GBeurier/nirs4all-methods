@@ -13,8 +13,9 @@ cppls_fit(X, Y, n_components, gamma = 0.5)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{gamma}{Power exponent in [0, 1]. 0 recovers SIMPLS, 1 is fully
-power-rescaled.}
+\item{gamma}{Power exponent in [0, 1]. 0 keeps the largest
+standard deviation only, 0.5 weights by the covariance (PLS), 1 keeps the
+largest correlation only.}
 }
 \value{
 A list with `coefficients`, `predictions`, `x_mean`, `y_mean`, `rmse`.

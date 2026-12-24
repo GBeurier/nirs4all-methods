@@ -56,10 +56,10 @@ N4M_API n4m_status_t n4m_estimators_recursive_pls_run(
     int32_t window_size,
     n4m_method_result_t** out_result);
 
-/* CPPLS — Canonical Powered PLS (§1). Each X column is rescaled by its
- * std^gamma before SIMPLS, then coefficients are unscaled. gamma in [0, 1]
- * interpolates between PLS (gamma=0) and a power-rescaled flavour
- * (gamma=1). The result contains:
+/* CPPLS (§1), R pls::cppls(lower = upper = gamma). gamma in [0, 1]: 0 = largest standard
+ * deviation only, 0.5 = covariance (PLS2 direction for several targets, unlike R), 1 = largest
+ * correlation only. N4M_SOLVER_SIMPLS fits SIMPLS on X / std^gamma instead.
+ * The result contains:
  *   "coefficients" (n_features x n_targets, row-major)
  *   "predictions"  (n_samples  x n_targets)
  *   "x_mean", "y_mean"

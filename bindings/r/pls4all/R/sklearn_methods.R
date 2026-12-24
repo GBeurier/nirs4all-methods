@@ -105,7 +105,7 @@ sparse_pls <- function(formula, data, ncomp = 2L, sparsity_lambda = 0.05,
 #'   in-sample predictions, training RMSE, and method-specific
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
-#' @param gamma Numeric. CPPLS / kernel band parameter.
+#' @param gamma Numeric in [0, 1]. Weight of the correlation against the standard deviation.
 #' @export
 cppls <- function(formula, data, ncomp = 2L, gamma = 0.5,
                    na.action = stats::na.omit) {

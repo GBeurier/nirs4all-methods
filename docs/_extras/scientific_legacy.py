@@ -51,7 +51,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "cppls": (
         "Classification or multivariate calibration where Canonical Powered PLS response weighting is useful.",
-        "In the default path gamma is recorded but does not alter the fit; only the legacy SIMPLS path applies a gamma-dependent column rescaling.",
+        "With one response, predictions agree with R pls 2.8.5 `cppls(lower = gamma, upper = gamma)` within 2e-14 for gamma from 0 to 1. "
+        "With three responses the largest gap is 1e-8 at gamma = 0.1, where R itself moves by as much when the rows are reversed, and 2e-12 at 0, 0.3, 0.7, 0.9 and 1. "
+        "At gamma = 0.5 with several responses the model takes the PLS2 direction and differs from R. "
+        "For gamma strictly between 0 and 1, the canonical step of R uses the responses without centring them, and so does this one: with several responses, centre them first to have the published method. "
+        "When the predictor residual has a lower rank than the number of responses, the fitted values agree but the coefficients are not unique and can differ.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "recursive_pls": (
@@ -719,22 +723,19 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               r"$\alpha=0$ gives OLS, $\alpha=1/2$ PLS and $\alpha\to1$ PCR. Each "
                               r"response column is fitted on its own."),
                           'title': 'Continuum regression (Stone and Brooks 1990)'},
- 'cppls': {'implementation': 'The default Canonical Powered PLS path records gamma but does not '
-                             'currently use it in component extraction. Only the explicitly '
-                             'selected legacy SIMPLS branch applies gamma as a '
-                             'column-standard-deviation power rescaling; it still does not '
-                             'implement the formerly documented closed form.',
+ 'cppls': {'implementation': 'The default path uses gamma as R `pls::cppls` does with `lower = '
+                             'upper = gamma`. The legacy SIMPLS branch, chosen explicitly in the C '
+                             'configuration, rescales each column by a power of its standard '
+                             'deviation instead.',
            'paper': 'Indahl, U. G., Liland, K. H. & Næs, T. (2009). *Canonical partial least '
                     'squares---a unified PLS approach to classification and regression problems*. '
                     'Journal of Chemometrics 23(9--10), 495--504. DOI '
                     '[10.1002/cem.1243](https://doi.org/10.1002/cem.1243).',
            'principle': 'Canonical Powered PLS combines PLS covariance information with a '
                         'canonical-correlation criterion so that multivariate or class-coded '
-                        'responses can guide a common latent space. In the current default '
-                        'implementation, components are extracted from the centred X--Y '
-                        'cross-product and X is deflated after each score. This is the CPPLS '
-                        'family implemented by R `pls::cppls`, rather than the unrelated 2005 '
-                        '$\\operatorname{sign}(X^Ty)|X^Ty|^\\gamma$ formula formerly shown here.',
+                        'responses can guide a common latent space. The loading weights are powers '
+                        'of the predictor--response correlations and of the predictor standard '
+                        'deviations, and X is deflated after each score.',
            'title': 'Canonical Powered PLS (CPPLS)'},
  'di_pls': {'paper': 'Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. '
                      '(2018). *Domain-invariant partial-least-squares regression*. Analytical '

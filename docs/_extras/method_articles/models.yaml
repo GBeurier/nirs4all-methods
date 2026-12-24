@@ -748,19 +748,35 @@ models.pls.cppls:
     Use for continuous or indicator-coded responses when a canonical extraction of shared predictor–response
     directions is useful. Compare predictive performance under the same calibration scaling and fold design.
   principle: >-
-    Centre the predictor and response columns, extract a canonical direction from the current predictor
-    residual, and deflate the predictor block. The current algorithm leaves the response block fixed during
-    component extraction.
+    Centre the predictor and response columns, weight the predictors by powers of their correlation with the
+    responses and of their standard deviation, and deflate the predictor block after each component. With
+    several responses, a canonical correlation combines the weights of the responses into one direction.
+    The response block stays fixed during component extraction.
   mathematics: >-
+    For predictor $j$ and response $k$, with correlation $c_{jk}$ and standard deviation $s_j$ in the current
+    residual, each divided by its largest absolute value, the candidate weight is
+    $\operatorname{sign}(c_{jk})|c_{jk}|^{\gamma/(1-\gamma)}s_j^{(1-\gamma)/\gamma}$. At $\gamma=1/2$ it is
+    proportional to the covariance. At $\gamma=0$ only the largest $s_j$ keeps a weight, at $\gamma=1$ only the
+    largest $|c_{jk}|$. With one response the candidate column is the loading weight. With several, the columns
+    $W_0$ are combined by the first canonical weights of $X_aW_0$ against $Y$.
+
     If $t_a$ is predictor score $a$ and $p_a=X_a^\top t_a/(t_a^\top t_a)$ its loading, deflate $X_{a+1}=X_a-t_ap_a^\top$
     from centred predictor residual $X_a$. The centred response stays fixed.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    gamma: Retained power control for compatibility. It has no effect on the current canonical extraction.
+    gamma: >-
+      Balance between the standard deviation of a predictor (toward 0) and its correlation with the responses
+      (toward 1). 0.5 weights by the covariance: with one response this is PLS1.
   reference_notes: >-
-    This is the CPPLS family implemented by R `pls::cppls`, rather than the unrelated 2005 $\operatorname{sign}(X^Ty)|X^Ty|^\gamma$
-    formula formerly shown here.
+    The reference is R pls 2.8.5 `cppls` with `lower = upper = gamma`. Its search of gamma in an interval
+    (`lower < upper`) is not available. Release 1.10 and earlier fitted gamma=0.5 whatever the value given.
+
+
+    Two points matter with several responses. At gamma=0.5 the model takes the PLS2 direction, where R takes the
+    canonical one, so the results differ. For gamma strictly between 0 and 1, `cppls` does not centre the responses
+    in its canonical step, and this model does the same: adding a constant to a response changes the fit. Centre
+    the responses before the fit to have the method as published.
 
 models.pls.kernel:
   title: Centered-Gram SIMPLS kernel regression
