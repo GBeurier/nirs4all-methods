@@ -1222,6 +1222,9 @@ std::unique_ptr<Adapter> column_filter(
                 return st;
             }
             std::unique_ptr<H, void (*)(H*)> handle(raw, destroy);
+            // The correlation; scikit-learn accepts a missing value for the variance.
+            if (p.requires_y()) st = check_finite(ctx, p, in);
+            if (st != N4M_OK) return st;
             std::vector<double> storage;
             st = fit(handle.get(), contiguous_view(*in.X, storage), in);
             std::vector<std::int64_t> indices;

@@ -341,6 +341,16 @@ void set_error_named(n4m_context_t* ctx, const char* what, const char* name) noe
 // refused with N4M_ERR_DTYPE_MISMATCH, never read as doubles.
 n4m_status_t check_input_view(n4m_context_t* ctx, const n4m_matrix_view_t* view,
                               const char* name) noexcept;
+// Refuses NaN or Inf in a fit input (nullptr: absent) of a method that has no
+// use for a missing value.
+n4m_status_t check_finite(n4m_context_t* ctx, const n4m_matrix_view_t* view,
+                          const char* name) noexcept;
+// The same for X, the target domain and the y that a fit reads.
+n4m_status_t check_finite(n4m_context_t* ctx, const Params& params, const FitInputs& in);
+// `keeps_missing` of a kernel: its fit accepts a missing value when it reads no
+// value, or only those present.
+inline bool always(const Params&) { return true; }
+inline bool never(const Params&) { return false; }
 // N4M_ERR_CORRUPT_BUFFER naming a parameter that contradicts the restored
 // state (check_params).
 n4m_status_t contradicts(n4m_context_t* ctx, const char* name) noexcept;

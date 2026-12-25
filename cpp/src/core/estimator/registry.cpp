@@ -339,6 +339,27 @@ n4m_status_t check_input_view(n4m_context_t* ctx, const n4m_matrix_view_t* view,
     return st;
 }
 
+n4m_status_t check_finite(n4m_context_t* ctx, const n4m_matrix_view_t* view,
+                          const char* name) noexcept {
+    const auto* v = view != nullptr ? static_cast<const double*>(view->data) : nullptr;
+    for (std::int64_t i = 0; v != nullptr && i < view->rows; ++i) {
+        for (std::int64_t j = 0; j < view->cols; ++j) {
+            if (std::isfinite(v[i * view->row_stride + j * view->col_stride])) continue;
+            if (ctx != nullptr) ctx->set_errorf("%s contains NaN or Inf", name);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+    }
+    return N4M_OK;
+}
+
+n4m_status_t check_finite(n4m_context_t* ctx, const Params& params, const FitInputs& in) {
+    n4m_status_t st = check_finite(ctx, in.X, "X");
+    if (st == N4M_OK) st = check_finite(ctx, in.X_target, "target_domain");
+    // EPO reads external_parameter in place of y.
+    const bool reads_y = params.requires_y() && in.external_parameter == nullptr;
+    return st == N4M_OK && reads_y ? check_finite(ctx, in.Y, "y") : st;
+}
+
 n4m_status_t contradicts(n4m_context_t* ctx, const char* name) noexcept {
     set_error_named(ctx, "N4ME parameter contradicts the fitted state", name);
     return N4M_ERR_CORRUPT_BUFFER;

@@ -33,6 +33,8 @@ n4m_status_t fit_pair(n4m_status_t (*fit)(H*, n4m_matrix_view_t, n4m_matrix_view
 // Alignment kernels share one create signature: an optional reference
 // (empty = column mean of the fit X), the interval size and the maximum shift.
 // A method without the interval / shift parameter passes 0.
+bool has_reference(const Params& p) { return !p.get_doubles("reference").empty(); }
+
 template <typename H>
 using AlignCreate = n4m_status_t (*)(H**, const double*, int64_t, int32_t, int32_t);
 
@@ -60,7 +62,7 @@ std::unique_ptr<Adapter> align(AlignCreate<H> create, const char* interval_param
              return status;
          },
          [fit](n4m_context_t*, H* h, const FitInputs& in) { return fit_x(fit, h, in); },
-         transform, destroy, {}, save, load}), kAligned);
+         transform, destroy, {}, save, load, false, has_reference}), kAligned);
 }
 
 // Piecewise / localized MSC: window, optional reference, eps.
@@ -119,7 +121,7 @@ std::unique_ptr<Adapter> msc(n4m_status_t (*create)(H**, const double*, int64_t,
              return configured;
          },
          [fit](n4m_context_t*, H* h, const FitInputs& in) { return fit_x(fit, h, in); },
-         transform, destroy, {}, save, load});
+         transform, destroy, {}, save, load, false, has_reference});
 }
 
 }  // namespace
@@ -281,7 +283,7 @@ std::unique_ptr<Adapter> make_tr_piecewise_snv(const MethodSpec&) {
          n4m_transform_piecewise_snv_destroy,
          {},
          piecewise_snv_state_save,
-         piecewise_snv_state_load}), kAligned);
+         piecewise_snv_state_load, false, always}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec&) {
@@ -301,7 +303,7 @@ std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec&) {
          n4m_transform_weighted_snv_destroy,
          {},
          weighted_snv_state_save,
-         weighted_snv_state_load}), kAligned);
+         weighted_snv_state_load, false, always}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_correlation_weighted_snv(const MethodSpec&) {
@@ -391,7 +393,7 @@ std::unique_ptr<Adapter> make_tr_interval_generator(const MethodSpec&) {
              return n4m_feature_selection_interval_generator_output_cols(h, out);
          },
          interval_generator_state_save,
-         interval_generator_state_load});
+         interval_generator_state_load, false, always});
 }
 
 }  // namespace n4m::estimator

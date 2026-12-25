@@ -147,6 +147,7 @@ FittedKernel<H> with_core_state(FittedKernel<H> kernel) {
 template <typename H>
 FittedKernel<H> width_only(FittedKernel<H> kernel) {
     kernel.fit = [](n4m_context_t*, H*, const FitInputs&) { return N4M_OK; };
+    kernel.keeps_missing = always;
     kernel.save = [](const H*, n4m_state_writer_t*) { return N4M_OK; };
     kernel.load = [](H*, n4m_state_reader_t*, std::int64_t) { return N4M_OK; };
     return kernel;
@@ -174,7 +175,8 @@ FittedKernel<S> owned_state(S* (*make)(const Params&), void (*destroy)(S*),
                             n4m_status_t (*apply)(const S*, const double*, std::int64_t,
                                                   std::int64_t, double*),
                             n4m_status_t (*save)(const S*, n4m_state_writer_t*),
-                            n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t)) {
+                            n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t),
+                            bool (*keeps_missing)(const Params&) = never) {
     return {[make](S** s, const Params& p) {
                 *s = make(p);
                 return *s != nullptr ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
@@ -191,7 +193,9 @@ FittedKernel<S> owned_state(S* (*make)(const Params&), void (*destroy)(S*),
             destroy,
             {},
             save,
-            load};
+            load,
+            false,
+            keeps_missing};
 }
 
 }  // namespace
@@ -529,6 +533,10 @@ std::unique_ptr<Adapter> make_tr_range_discretizer(const MethodSpec&) {
          },
          {},
          [](const n4m_pp_range_disc_handle_t* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
+             const auto* x = static_cast<const double*>(X.data);  // a missing value has no bin
+             if (std::any_of(x, x + X.rows * X.cols, [](double v) { return std::isnan(v); })) {
+                 return N4M_ERR_INVALID_ARGUMENT;
+             }
              return int32_codes(out, [&](n4m_matrix_view_t codes) {
                  return n4m_transform_range_discretizer_transform(h, X, codes);
              });
@@ -586,7 +594,7 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
              *out = n4m_transform_resampler_output_cols(h);
              return N4M_OK;
          },
-         {}, {}}), std::move(coordinates)), kAffine);
+         {}, {}, false, always}), std::move(coordinates)), kAffine);
 }
 
 // ---- scaling and derivative -----------------------------------------------
@@ -609,7 +617,7 @@ std::unique_ptr<Adapter> make_tr_log_transform(const MethodSpec&) {
                                                        p.get_double("min_value"));
          },
          fit_on_x(n4m_transform_log_transform_fit), n4m_transform_log_transform_transform,
-         n4m_transform_log_transform_destroy, {}, {}, {}})), kAligned);
+         n4m_transform_log_transform_destroy, {}, {}, {}, false, always})), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
@@ -635,7 +643,7 @@ std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
              *out = kernel_output_cols(h, in);
              return N4M_OK;
          },
-         {}, {}}), std::move(coordinates)), kAffine);
+         {}, {}, false, always}), std::move(coordinates)), kAffine);
 }
 
 // Column statistics learned at fit and applied to new rows (the public
@@ -647,7 +655,10 @@ std::unique_ptr<Adapter> make_tr_normalize(const MethodSpec&) {
                                               p.get_double("feature_max"));
         },
         n4m_pp_normalize_state_free, n4m_pp_normalize_state_fit, n4m_pp_normalize_apply,
-        n4m_pp_normalize_state_save, n4m_pp_normalize_state_load)), kAffineAligned);
+        n4m_pp_normalize_state_save, n4m_pp_normalize_state_load,
+        [](const Params& p) {  // the column range, as scikit-learn MinMaxScaler
+            return p.get_double("feature_min") != -1.0 || p.get_double("feature_max") != 1.0;
+        })), kAffineAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_simple_scale(const MethodSpec&) {
@@ -655,7 +666,7 @@ std::unique_ptr<Adapter> make_tr_simple_scale(const MethodSpec&) {
         [](const Params&) { return n4m_pp_simple_scale_fit_state_new(); },
         n4m_pp_simple_scale_fit_state_free, n4m_pp_simple_scale_fit_state_fit,
         n4m_pp_simple_scale_fit_state_apply, n4m_pp_simple_scale_fit_state_save,
-        n4m_pp_simple_scale_fit_state_load)), kAffineAligned);
+        n4m_pp_simple_scale_fit_state_load, always)), kAffineAligned);
 }
 
 // ---- specialized -----------------------------------------------------------

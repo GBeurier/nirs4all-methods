@@ -354,6 +354,9 @@ n4m_status_t run_splitter(n4m_context_t* ctx, const Params& params, const FitInp
     n4m_matrix_view_t X{}, Y{};
     n4m_status_t st = e.uses_x ? row_major_f64(ctx, *in.X, "X", x_rows, X) : N4M_OK;
     if (st == N4M_OK && in.Y != nullptr) st = row_major_f64(ctx, *in.Y, "y", y_rows, Y);
+    if (st == N4M_OK && e.uses_x) st = check_finite(ctx, in.X, "X");
+    const bool x_only = param_index(params.spec(), "y_metric") >= 0 && spec.y_metric == 0;
+    if (st == N4M_OK && !x_only) st = check_finite(ctx, in.Y, "y");
     if (st != N4M_OK) return st;
 
     const bool counted_ks = e.kind == N4M_SPLITTER_KENNARD_STONE &&
@@ -760,6 +763,8 @@ n4m_status_t run_aug_mixup(n4m_context_t* ctx, const Params& params, const FitIn
 
 n4m_status_t run_aug_local_mixup(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                  n4m_method_result_t** out) {
+    const n4m_status_t st = check_finite(ctx, in.X, "X");  // the distances between rows
+    if (st != N4M_OK) return st;
     return augment_with_targets(
         ctx, params, in, out,
         [&](n4m_rng_pcg64* rng, const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,

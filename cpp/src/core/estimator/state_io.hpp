@@ -72,6 +72,7 @@ struct FittedKernel {
     std::function<n4m_status_t(const H*, n4m_state_writer_t*)> save;
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
     bool supports_strides = false;
+    bool (*keeps_missing)(const Params&) = never;
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -105,6 +106,7 @@ class FittedTransformAdapter final : public Adapter {
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
         n4m_status_t st = create(ctx, params);
+        if (st == N4M_OK && !kernel_.keeps_missing(params)) st = check_finite(ctx, params, in);
         if (st == N4M_OK) st = kernel_.fit(ctx, handle_.get(), in);
         if (st == N4M_OK) st = finish(ctx, in.X->cols, params);
         if (st != N4M_OK) reset();

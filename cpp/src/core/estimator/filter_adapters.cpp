@@ -50,6 +50,7 @@ struct FilterKernel {
     n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t n_features);
     n4m_status_t (*fit_draws)(S*, const Rows&, n4m_draws*) = nullptr;
     n4m_status_t (*diagnostics)(const S*, const Rows&, const Params&, n4m_method_result_t&) = nullptr;
+    bool (*keeps_missing)(const Params&) = never;
 };
 
 template <typename S>
@@ -67,6 +68,7 @@ class SampleFilterAdapter final : public Adapter {
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
         n4m_status_t st = create(ctx, params);
+        if (st == N4M_OK && !kernel_.keeps_missing(params)) st = check_finite(ctx, params, in);
         std::vector<double> storage;
         Rows rows{};
         if (st == N4M_OK) st = read(ctx, *in.X, in.Y, storage, rows);
@@ -271,7 +273,8 @@ std::unique_ptr<Adapter> make_filter_composite(const MethodSpec&) {
                         ? n4m_filter_leverage_state_fit(s->leverage, r.data, r.rows, r.cols)
                         : N4M_OK;
          },
-         composite_apply, nullptr, nullptr});
+         composite_apply, nullptr, nullptr, nullptr, nullptr,
+         [](const Params& p) { return !p.get_bool("with_leverage"); }});
 }
 
 std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec&) {
@@ -307,7 +310,7 @@ std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec&) {
              result.set_scalar("center", center);
              result.set_scalar("scale", scale);
              return N4M_OK;
-         }});
+         }, always});
 }
 
 std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
@@ -394,7 +397,8 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
              result.set_double_matrix("distances", std::move(distances), r.rows, 1);
              result.set_scalar("exact_fit", fit->exact_fit);
              return N4M_OK;
-         }});
+         },  // scikit-learn IsolationForest accepts a missing value
+         [](const Params& p) { return p.get_int("method") == N4M_CORE_X_OUTLIER_ISOLATION_FOREST; }});
 }
 
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {
@@ -453,7 +457,7 @@ std::unique_ptr<Adapter> make_filter_spectral_quality(const MethodSpec&) {
              result.set_string_vector("conditions", {"nan_ratio", "inf", "zero_ratio",
                                                       "variance", "min_value", "max_value"});
              return N4M_OK;
-         }});
+         }, always});
 }
 
 }  // namespace n4m::estimator

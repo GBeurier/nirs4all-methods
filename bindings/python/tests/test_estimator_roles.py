@@ -1850,3 +1850,98 @@ def test_lwpls_accepts_its_former_default_with_nearest_rows():
     np.testing.assert_array_equal(model.predict(x), expected)
     with pytest.raises(N4MError, match="inactive"):
         roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=0.5).fit(x, x[:, 0])
+
+
+@pytest.mark.parametrize("row", [0, 7])
+@pytest.mark.parametrize(
+    ("name", "params", "missing"),
+    [
+        ("BaselineCenter", {}, "X"),
+        ("Normalize", {}, "X"),
+        ("CorrelationWeightedSNV", {}, "X"),
+        ("PiecewiseMSC", {}, "X"),
+        ("LocalizedMSC", {}, "X"),
+        ("CorrelationOptimizedWarping", {"interval_size": 4, "max_shift": 1}, "X"),
+        ("CrossCorrelationAlignment", {}, "X"),
+        ("DynamicTimeWarpingAlignment", {}, "X"),
+        ("IcoshiftAlignment", {}, "X"),
+        ("LocalCentering", {}, "X"),
+        ("LocalCentering", {}, "X_target"),
+        ("OSC", {}, "X"),
+        ("OSC", {}, "y"),
+        ("EPO", {}, "X"),
+        ("EPO", {}, "y"),
+        ("CorrelationFilter", {"top_k": 3}, "X"),
+        ("CorrelationFilter", {"top_k": 3}, "y"),
+        ("HighLeverageFilter", {}, "X"),
+        ("Composite", {}, "X"),
+        ("XOutlierFilter", {"method": "lof"}, "X"),
+        ("LocalMixup", {}, "X"),
+        ("KennardStone", {}, "X"),
+        ("KMeans", {}, "X"),
+        ("SPlitSplitter", {}, "X"),
+        ("SPXY", {}, "X"),
+        ("SPXY", {}, "y"),
+        ("SPXYFold", {"y_metric": "hamming"}, "y"),
+        ("SPXYGroupFold", {}, "y"),
+        ("KBinsStratified", {"strategy": "quantile"}, "y"),
+        ("BinnedStratifiedGroupKFold", {}, "y"),
+        ("SystematicCircular", {}, "y"),
+    ],
+)
+def test_a_fit_without_use_for_a_missing_value_refuses_it(data, name, params, missing, row):
+    X, y, _, X_target, _ = data
+    values = {"X": X.copy(), "y": y.copy(), "X_target": X_target.copy()}
+    values[missing][row if missing == "y" else (row, 4)] = np.nan
+    method = getattr(roles, name)(**params)
+    pattern = ("target_domain" if missing == "X_target" else missing) + " contains NaN or Inf"
+    with pytest.raises(N4MError, match=pattern):
+        if hasattr(method, "split"):
+            groups = {"groups": np.arange(len(y)) // 2} if "Group" in name else {}
+            uses_y = name not in ("KennardStone", "KMeans", "SPlitSplitter")
+            list(method.split(values["X"], values["y"] if uses_y else None, **groups))
+        elif hasattr(method, "augment"):
+            method.augment(values["X"], values["y"])
+        else:
+            target = {"X_target": values["X_target"]} if name == "LocalCentering" else {}
+            method.fit(values["X"], values["y"], **target)
+
+
+def test_range_discretizer_refuses_a_missing_value(data):
+    X = data[0].copy()
+    model = roles.RangeDiscretizer(edges=[0.0, 1.0]).fit(X)
+    X[0, 0] = np.inf
+    assert model.transform(X)[0, 0] == 2
+    X[3, 5] = np.nan
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        model.transform(X)
+
+
+def test_a_missing_value_that_the_method_does_not_use_is_accepted(data):
+    X, y, X_new, _, _ = data
+    X_nan, y_nan = X.copy(), y.copy()
+    X_nan[0, 4] = y_nan[0] = np.nan
+    reference = X.mean(axis=0)
+    for method in (
+        roles.IcoshiftAlignment(reference=reference),
+        roles.LocalizedMSC(reference=reference),
+        roles.BaselineCenter(),
+    ):
+        # y is optional for these transformers and they do not read it.
+        x = X if isinstance(method, roles.BaselineCenter) else X_nan
+        np.testing.assert_array_equal(
+            method.fit(x, y_nan).transform(X_new), method.fit(X, y).transform(X_new)
+        )
+    assert roles.SimpleScale().fit(X_nan) and roles.Normalize(feature_min=0.0).fit(X_nan)
+    external = {"external_parameter": np.linspace(0, 1, len(y))}
+    np.testing.assert_array_equal(
+        roles.EPO().fit(X, y_nan, **external).transform(X_new),
+        roles.EPO().fit(X, y, **external).transform(X_new),
+    )
+    for splitter, a, b in (
+        (roles.SPXYFold(y_metric="x_only"), (X, y_nan), (X, y)),
+        (roles.SystematicCircular(seed=1), (X_nan, y), (X, y)),
+    ):
+        for got, expected in zip(splitter.split(*a), splitter.split(*b), strict=True):
+            np.testing.assert_array_equal(got[1], expected[1])
+    assert roles.Composite(with_leverage=False).fit(X_nan).get_mask(X).all()
