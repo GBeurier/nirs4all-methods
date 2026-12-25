@@ -1706,6 +1706,55 @@ preprocessing.signal_conversion.splice_correction:
     window: Width of the local neighbourhood used to estimate the splice correction.
     taper: Number of channels over which the applied splice correction is tapered.
 
+preprocessing.signal_conversion.to_atr:
+  purpose: >-
+    Convert the absorbance of a sample in transmission to the absorbance that attenuated total reflection would
+    measure.
+  when_to_use: |-
+    Use to compare transmission and ATR spectra, or to make ATR spectra from simulated bands. The sample must be
+    much thicker than the evanescent wave, in full contact with the crystal, and absorb weakly.
+
+    The refractive index of the sample is one constant. Strong bands change the index around them, which moves and
+    distorts ATR bands: this first-order model does not show it. There is no total reflection when the sample index
+    is too high or the angle too small, and these settings are refused.
+  principle: |-
+    Light that is totally reflected inside a crystal enters the sample by a fraction of a wavelength. Harrick and du
+    Pré give the path in transmission that would absorb as much: the effective thickness. It grows with the
+    wavelength, so bands at long wavelengths look stronger than in transmission. Each channel is multiplied by the
+    effective thickness of all reflections over the path of the input spectrum.
+
+    The effective thickness is not the penetration depth, which is the distance where the field falls by a factor
+    of $e$.
+  mathematics: |-
+    Let $A_j$ be the absorbance of the sample at wavelength $\lambda_j$ over a path $L$ (`path_length`), $n_1$ the
+    index of the crystal, $n_2$ the index of the sample, $n_{21}=n_2/n_1$, $\theta$ the angle of incidence and $N$
+    the number of reflections. For light polarized perpendicular to the plane of incidence (s) and parallel to it (p),
+    the effective thicknesses are
+
+    $$
+    d_s=\frac{\lambda_j}{n_1}\,\frac{n_{21}\cos\theta}{\pi(1-n_{21}^2)\sqrt{\sin^2\theta-n_{21}^2}},\qquad
+    d_p=d_s\,\frac{2\sin^2\theta-n_{21}^2}{(1+n_{21}^2)\sin^2\theta-n_{21}^2}.
+    $$
+
+    Unpolarized light takes $(d_s+d_p)/2$. The output is $A'_j=N\,d\,A_j/L$, with $d$ and $L$ in the same unit. Total
+    reflection needs $\sin\theta>n_{21}$. At 45 degrees, $d_p=2d_s$.
+  quantitative: true
+  parameters:
+    crystal_index: Refractive index of the crystal. The default is diamond. Zinc selenide is about 2.4, silicon 3.4 and germanium 4.0.
+    sample_index: Refractive index of the sample, the same at all wavelengths. Most organic materials are near 1.5.
+    angle: Angle of incidence in degrees, measured from the normal of the crystal surface.
+    reflections: Number of reflections inside the crystal.
+    polarization: Polarization of the light, perpendicular (s) or parallel (p) to the plane of incidence.
+    path_length: Path in mm of the transmission spectrum given as input.
+  reference_notes: |-
+    A detector adds the light of both polarizations, while the published formula takes the mean of the two
+    absorbances. For an absorbance $A_s$ and $A_p$ per spectrum, the formula is higher by $\ln(10)(A_s-A_p)^2/8$.
+  validation: |-
+    The reference is the exact reflectance of the Fresnel equations with an absorbing sample, from the `tmm`
+    package. For an extinction coefficient $k$ of the sample, the relative difference is 1.2e-8 at $k=10^{-4}$ and
+    1.2e-10 at $k=10^{-5}$. It falls with $k^2$, as expected for a method of first order. An
+    absorbance of one over 1 mm at 1700 nm is $k=3.1\times10^{-4}$.
+
 preprocessing.signal_conversion.to_absorbance:
   purpose: Convert fractional or percentage light measurements to decadic absorbance.
   when_to_use: |-

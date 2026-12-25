@@ -78,6 +78,7 @@ add_library(n4m_core OBJECT
     core/preprocessing/scaling/row_l2_normalize.cpp
     core/preprocessing/signal_conversion/reference_conversions.cpp
     core/preprocessing/signal_conversion/component_mixture.cpp
+    core/preprocessing/signal_conversion/attenuated_total_reflection.cpp
     core/preprocessing/signal_conversion/splice_correction.cpp
     core/preprocessing/resampling/axis_unit_conversion.cpp
     core/estimator/axis_adapters.cpp

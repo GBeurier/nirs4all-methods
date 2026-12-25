@@ -1,0 +1,100 @@
+catalog_version: 1
+method_id: "preprocessing.signal_conversion.to_atr"
+family: "preprocessing.signal_conversion"
+category: "preprocessing"
+subcategory: "signal_conversion"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/preprocessing/signal_conversion/attenuated_total_reflection.cpp"
+  - "cpp/src/core/estimator/axis_adapters.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "tmm"
+      version: "0.2.0"
+      function: "coh_tmm (MIT)"
+      doi_or_url: "https://arxiv.org/abs/1603.02720"
+  tolerances: []
+  profiles:
+    - id: "tmm_fresnel_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "-log10 of the reflectance of tmm.coh_tmm 0.2.0, crystal against an absorbing sample. Mean of s and p light for unpolarized light."
+      scenario: "Diamond at 45 and 60 degrees and silicon at 45 degrees with 5 reflections, 6 spectra of 40 wavelengths, extinction coefficients near 1e-5. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "ATR absorbance."
+      metric: "Relative 1e-8. The method is the first order of the exact reflectance, so the difference grows with the square of the extinction coefficient."
+      test: "bindings/python/tests/test_synthesis_references.py:test_stored_reference"
+    - id: "tmm_first_order_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "-log10 of the reflectance of tmm.coh_tmm 0.2.0."
+      scenario: "60 degrees, s and p light, 1200, 1700 and 2300 nm, extinction coefficients 1e-4 and 1e-5."
+      output: "ATR absorbance."
+      metric: "Relative 1.2e-8 at 1e-4 and 1.2e-10 at 1e-5: the difference falls by 100 when the absorption falls by 10."
+      test: "bindings/python/tests/test_synthesis_references.py:test_atr_against_exact_reflectance"
+    - id: "harrick_45_degrees_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Harrick and du Pre (1966): at 45 degrees the effective thickness of p light is twice that of s light, and unpolarized light takes their mean."
+      scenario: "Diamond, 5 reflections, 4 spectra."
+      output: "ATR absorbance of s, p and unpolarized light, and the same after N4ME."
+      metric: "Absolute 2e-12, measured 1.7e-18. N4ME: equal to the bit."
+      test: "bindings/python/tests/test_synthesis_references.py:test_atr_geometry"
+bench:
+  bench_id: "preprocessing.signal_conversion.to_atr"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "ToAtr"
+    legacy_aliases: []
+  r:
+    function: "n4m_to_atr"
+    legacy_aliases: []
+publications:
+  - "Harrick and du Pre (1966). Effective thickness of bulk materials and of thin films for internal reflection spectroscopy. https://doi.org/10.1364/AO.5.001739"
+notes: "Convert the absorbance of a sample in transmission to the absorbance of an attenuated total reflection measurement of the same thick sample. First order in the absorption."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "tr_to_atr"
+  roles: "[transformer]"
+  state: "source_axis"
+  inputs:
+    y: "optional"
+    axis: "required"
+  axis_unit_required: "nm"
+  params:
+    - name: "crystal_index"
+      type: "double"
+      default: 2.42
+      min: 1.0
+    - name: "sample_index"
+      type: "double"
+      default: 1.5
+      min: 1.0
+    - name: "angle"
+      type: "double"
+      default: 45.0
+    - name: "reflections"
+      type: "double"
+      default: 1.0
+    - name: "polarization"
+      type: "enum"
+      choices: "[unpolarized, s, p]"
+      default: "unpolarized"
+    - name: "path_length"
+      type: "double"
+      default: 1.0
+fq_name: "n4m.transform.signal_conversion.to_atr"
+leaf: "to_atr"
+legacy_ids:
+  - "preprocessing.signal_conversion.to_atr"
+namespace: "transform.signal_conversion"

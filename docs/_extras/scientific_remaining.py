@@ -1392,6 +1392,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO + "parity/synthesis_reference.py; "
         + _REPO + "bindings/python/tests/test_synthesis_references.py",
     ),
+    "preprocessing_signal_conversion_to_atr": _entry(
+        "Attenuated total reflection absorbance",
+        "Harrick, N. J. and du Pré, F. K. (1966). Effective thickness of bulk materials and of thin films for internal "
+        "reflection spectroscopy. Applied Optics 5(11), 1739-1743. [DOI](https://doi.org/10.1364/AO.5.001739). Exact "
+        "reflectance: Byrnes, S. J. (2016). Multilayer optical calculations. [arXiv](https://arxiv.org/abs/1603.02720).",
+        "Multiply each channel by the effective thickness of the evanescent wave, proportional to the wavelength, over "
+        "the path of the transmission spectrum.",
+        "Comparison of transmission and ATR spectra of a thick sample in contact with the crystal.",
+        "First order in the absorption, with one constant index for the sample. Strong bands distort real ATR spectra. "
+        "Settings without total reflection are refused.",
+        "The fit needs the axis in nm. The state holds the axis and the geometry.",
+        _REPO + "cpp/src/core/preprocessing/signal_conversion/attenuated_total_reflection.cpp; "
+        + _REPO + "parity/synthesis_reference.py; "
+        + _REPO + "bindings/python/tests/test_synthesis_references.py",
+    ),
     "preprocessing_signal_conversion_splice_correction": _entry(
         "Detector splice (jump) correction",
         "Hueni & Bialek (2017), *Cause, effect, and correction of field spectroradiometer "

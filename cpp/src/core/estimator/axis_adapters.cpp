@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
 // Transformers whose fitted state is the source axis: AxisUnitConversion
-// (nm, um <-> cm-1) and SpliceCorrection (detector jumps). The plan is rebuilt
+// (nm, um <-> cm-1), SpliceCorrection (detector jumps) and ToAtr (absorbance
+// by attenuated total reflection). The plan is rebuilt
 // from the stored axis and the replayed parameters, so N4ME carries the axis
-// only. Both publish the source axis as the fit-result entries "fit_axis" and
+// only. All publish the source axis as the fit-result entries "fit_axis" and
 // "fit_axis_columns" (axis_result.hpp). AxisUnitConversion also publishes the
 // converted ascending axis "axis" with "source_columns" and the unit labels
 // "axis_unit" / "fit_axis_unit" of its target_unit / source_unit choices.
@@ -21,6 +22,7 @@
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
 #include "core/preprocessing/resampling/axis_unit_conversion.hpp"
+#include "core/preprocessing/signal_conversion/attenuated_total_reflection.hpp"
 #include "core/preprocessing/signal_conversion/splice_correction.hpp"
 
 namespace n4m::estimator {
@@ -209,7 +211,39 @@ struct SplicePolicy {
     }
 };
 
+struct AtrPolicy {
+    using Plan = std::vector<double>;  // factor of each channel
+    static constexpr const char* kRefusal =
+        "to_atr needs positive wavelengths in nm, positive parameters, angle < 90 degrees and total "
+        "reflection: sin(angle) > sample_index / crystal_index";
+    static n4m_status_t build(const Params& p, const std::vector<double>& axis, Plan& plan) {
+        const n4m::core::AtrGeometry geometry{
+            p.get_double("crystal_index"), p.get_double("sample_index"), p.get_double("angle"),
+            p.get_double("reflections"),
+            static_cast<n4m::core::AtrPolarization>(p.get_int("polarization")),
+            p.get_double("path_length")};
+        return n4m::core::atr_factors(geometry, axis, plan) ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
+    }
+    static n4m_status_t
+    apply(const Plan& plan, const n4m_matrix_view_t& X, n4m_matrix_view_t& out) {
+        const auto* x = static_cast<const double*>(X.data);
+        auto* y = static_cast<double*>(out.data);
+        for (std::int64_t i = 0; i < X.rows; ++i)
+            for (std::int64_t j = 0; j < X.cols; ++j)
+                y[i * out.row_stride + j * out.col_stride] =
+                    x[i * X.row_stride + j * X.col_stride] * plan[static_cast<std::size_t>(j)];
+        return N4M_OK;
+    }
+    static void publish(const Plan&, const Params&, n4m_method_result_s& result) {
+        result.set_string_vector(kResultFitAxisUnit, {"nm"});
+    }
+};
+
 }  // namespace
+
+std::unique_ptr<Adapter> make_tr_to_atr(const MethodSpec&) {
+    return std::make_unique<AxisPlanAdapter<AtrPolicy>>(kAffineAligned);
+}
 
 std::unique_ptr<Adapter> make_tr_axis_unit_conversion(const MethodSpec&) {
     return std::make_unique<AxisPlanAdapter<AxisUnitPolicy>>(kAffine);
