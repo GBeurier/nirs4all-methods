@@ -24,6 +24,7 @@ PRIMARY = {
     "models.pls.kernel_rosipal_trejo": ("rchemo", "predict"),
     "models.pls.kopls": ("ml-pls", "predict"),
     "models.specialized.exponential_pls": ("ikpls", "predict"),
+    "models.specialized.koopman_pls": ("scikit-learn and PyDMD", "predict"),
     "models.sparse.sparse_pls_da": ("spls", "predict_labels"),
     "models.transfer.di_pls": ("diPLSlib", "predict"),
     "preprocessing.scatter.vsn": ("Rabatel MATLAB via Octave", "transform"),

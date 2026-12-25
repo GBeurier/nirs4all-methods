@@ -3038,6 +3038,22 @@
    },
    "secondaries": []
   },
+  "models.specialized.koopman_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-koopman-pls-composed",
+    "language": "Python",
+    "implementation": "scikit-learn PLSRegression on the feature map, PyDMD DMD on its scores",
+    "package": "pydmd",
+    "version": "2025.8.1",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Identity, powers and random Fourier features, one and two targets, one to three series with lost rows, forecasts of 0 to 4 steps.",
+    "provenance": "parity/koopman_pls_reference.py, with scikit-learn 1.9.1. Stored cases in parity/fixtures/koopman_pls_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "models.specialized.missing_aware_nipals": {
    "stochastic": false,
    "primary": {

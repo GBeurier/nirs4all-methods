@@ -50,6 +50,15 @@ ENUMERATED = {
         98: ((0.4, 0.35, 0.25), {"alpha_grid_size": 13, "cv": 4}),
     },
 }
+# Seed: channels, targets, series and parameters.
+KOOPMAN = {
+    421: (120, 1, 1, {"n_components": 3}),
+    422: (120, 1, 1, {"n_components": 3, "horizon": 4}),
+    423: (120, 2, 3, {"n_components": 3, "horizon": 1}),
+    424: (24, 1, 2, {"feature_map": "polynomial", "horizon": 2}),
+    425: (24, 1, 1, {"feature_map": "rbf", "n_random_features": 150, "seed": 5}),
+    426: (24, 1, 1, {"standardize": False, "horizon": 1}),
+}
 # The seed that blends the local ridge with the global one.
 LOCAL_BLEND = 407
 
@@ -84,6 +93,9 @@ def design(name, package, seed):
         width = 120 if seed in {97, 98} else 48
         x, y = enumeration(name).spectra(seed, 80, shares, width)
         return classify(x[:60]), params, "predict_proba", x[:60], y[:60], x[60:]
+    if name == "koopman_pls":
+        x, y, _, _ = koopman_rows(seed)
+        return classify(x[:60]), KOOPMAN[seed][-1], "predict", x[:60], y[:60], x[60:]
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 120)
     spectra = 0.1 + rng.uniform(0.03, 0.28, (60, 4)) @ np.exp(
@@ -149,6 +161,22 @@ def enumeration(name):
     return import_module(f"{name}_reference")
 
 
+def koopman_rows(seed):
+    """Spectra in a random order, with the series and the time step of each row."""
+    channels, targets, series, _ = KOOPMAN[seed]
+    rows = enumeration("koopman_pls").spectra(seed, 75, channels, targets, series)
+    order = np.random.default_rng(seed).permutation(75)
+    return [v[order] for v in rows]
+
+
+def fit_operands(name, seed):
+    """Inputs of the fit beside X and y."""
+    if name != "koopman_pls":
+        return {}
+    _, _, groups, time = koopman_rows(seed)
+    return {"groups": groups[:60], "external_parameter": time[:60]}
+
+
 def initial_centers(x, seed):
     """Supply the same PCG64 k-means++ starts to all three Lloyd controls."""
     from scipy.spatial.distance import cdist
@@ -161,7 +189,11 @@ def initial_centers(x, seed):
     return x[starts]
 
 
-def python_stock(name, package, x, y, query, params):
+def python_stock(name, package, x, y, query, params, **operands):
+    if name == "koopman_pls":
+        return enumeration(name).fit_predict(
+            x, y, query, params, operands["groups"], operands["external_parameter"]
+        )["predictions"]
     if name in ENUMERATED:
         reference = enumeration(name)
         operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
@@ -306,7 +338,7 @@ def javascript_bundle():
     )
 
 
-def stock(spec, name, x, y, query, params, bundle, browser):
+def stock(spec, name, x, y, query, params, bundle, browser, **operands):
     sdk = host(spec)
     package = spec.get("package") or {
         "python-local-ridge-gram": "numpy",
@@ -331,7 +363,7 @@ def stock(spec, name, x, y, query, params, bundle, browser):
     if sdk == "python":
         if version(package) != spec.get("version", "2.4.6"):
             raise ValueError(f"Incorrect version of {package}")
-        return python_stock(name, package, x, y, query, params)
+        return python_stock(name, package, x, y, query, params, **operands)
     if sdk == "wasm":
         if spec["version"] != read(JS / "package.json")["dependencies"][package]:
             raise ValueError(f"Incorrect version of {package}")
@@ -376,7 +408,7 @@ def stock(spec, name, x, y, query, params, bundle, browser):
         return np.loadtxt(Path(work) / "results", ndmin=2)
 
 
-def native(method, role, params, x, y, query):
+def native(method, role, params, x, y, query, **operands):
     from n4m.roles import method_class
 
     model = method_class(method)(**params)
@@ -385,7 +417,7 @@ def native(method, role, params, x, y, query):
         return np.isin(np.arange(len(x)), held_out)
     if role == "procedure":
         return model.run(x, y, X_target=query)["predictions"]
-    model.fit(x, y)
+    model.fit(x, y, **operands)
     if role == "predict_proba":
         return model.predict_proba(query)
     return (
@@ -400,9 +432,11 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
     pkg = "ikpls" if spec["id"] == "python-ikpls-geometric" else spec.get("package")
     domain, params, role, x, y, query = design(name, pkg, seed)
     scenario = f"stock-{spec['id']}-{seed}"
-    digest = fixture(*(v for v in (x, y, query) if v is not None))
-    actual, execution = invocation(method, role, params, x, y, query)
-    expected = stock(spec, name, x, y, query, params, bundle, browser)
+    operands = fit_operands(name, seed)
+    arrays = (x, y, query, *operands.values())
+    digest = fixture(*(v for v in arrays if v is not None))
+    actual, execution = invocation(method, role, params, x, y, query, **operands)
+    expected = stock(spec, name, x, y, query, params, bundle, browser, **operands)
     actual, expected = map(np.asarray, (actual, expected))
     if name in INDICATORS or name == "kmeans":
         actual, expected = actual.astype(int).ravel(), expected.astype(int).ravel()
@@ -470,6 +504,8 @@ def designs(spec):
     for name, seeds in ENUMERATED.items():
         if spec["id"] == f"python-{name.replace('_', '-')}-enumeration":
             return tuple(seeds)
+    if spec["id"] == "python-koopman-pls-composed":
+        return tuple(KOOPMAN)
     if spec["id"] in {"python-local-ridge-gram", "python-scikit-learn-local-ridge"}:
         return (403, LOCAL_BLEND, 819)
     return (403, 819)
@@ -478,8 +514,8 @@ def designs(spec):
 def cli(revision):
     bundle = javascript_bundle()
 
-    def direct(*args):
-        return native(*args), None
+    def direct(*args, **operands):
+        return native(*args, **operands), None
 
     return document(
         [
@@ -531,8 +567,8 @@ def executor(sdk, stack, bundle):
     def mat(a):
         return dict(data=a.ravel().tolist(), rows=len(a), cols=a.shape[1])
 
-    def execute(method, role, params, x, y, query):
-        inputs = {"X": mat(x)}
+    def execute(method, role, params, x, y, query, **operands):
+        inputs = {"X": mat(x), **{k: v.tolist() for k, v in operands.items()}}
         if role in {"predict_labels", "predict_proba"}:
             inputs["labels"] = y.tolist()
         elif y is not None:
