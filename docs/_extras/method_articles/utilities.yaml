@@ -1,4 +1,48 @@
 # Scientific article records keyed by catalogue method ID.
+utilities.concentration_sampler:
+  purpose: Draw the concentrations of the components of simulated mixtures from a chosen statistical law.
+  when_to_use: |-
+    Use before `component_mixture` to make spectra of known composition. Take the Dirichlet or the logistic-normal law
+    for a composition whose parts sum to one. Take the uniform or the log-normal law for amounts that are free.
+
+    A Dirichlet law cannot give two components that rise together: its covariances are all negative. The
+    logistic-normal law can, through `correlation`. The draws have no known link with a real product. Use measured
+    compositions when they exist.
+  principle: |-
+    Each row of the input gives the parameters of one component.
+
+    | Law | Columns of the input | Sum of a row |
+    |---|---|---|
+    | `dirichlet` | concentration parameter | One |
+    | `uniform` | low and high | Free |
+    | `lognormal` | mean and standard deviation of the logarithm | Free |
+    | `logistic_normal` | the same as `lognormal` | One |
+
+    The logistic-normal law draws log-normal amounts and divides each row by its sum. `correlation` is the correlation
+    matrix of the logarithms before this division.
+  mathematics: |-
+    Let $K$ be the number of components and $c$ one sample.
+
+    - Dirichlet with parameters $\alpha_k>0$: $c_k=G_k/\sum_lG_l$ with independent gamma variables $G_k$ of shape
+      $\alpha_k$. The mean of $c_k$ is $\alpha_k/\sum_l\alpha_l$. Large parameters give samples close to the mean.
+    - Uniform: $c_k$ is uniform between the low and the high value.
+    - Log-normal: $c_k=\exp(\mu_k+\sigma_kZ_k)$, where $Z$ is normal with mean zero, unit variances and correlation
+      matrix $R$. $\mu_k$ and $\sigma_k$ are the mean and standard deviation of $\ln c_k$.
+    - Logistic-normal: $c_k=u_k/\sum_lu_l$ with $u$ log-normal. Each $\ln(c_k/c_l)$ is normal with mean
+      $\mu_k-\mu_l$ and variance $\sigma_k^2+\sigma_l^2-2R_{kl}\sigma_k\sigma_l$.
+  quantitative: true
+  parameters:
+    law: Statistical law of the concentrations.
+    n_samples: Number of samples to draw.
+    correlation: >-
+      Correlation matrix of the logarithms, row by row. Empty means independent. A matrix that is not
+      positive semidefinite is refused.
+    seed: Seed that makes random draws reproducible.
+  validation: |-
+    With the same seed, the draws of all laws agree with the generator of NumPy within 2e-15. On 20,000 samples, the
+    margins of the Dirichlet law follow the beta law and the log-ratios of the logistic-normal law follow the normal
+    law (Kolmogorov-Smirnov test).
+
 utilities.finite_column_quantiles:
   purpose: Summarize the distribution of each wavelength using quantiles of finite intensities.
   when_to_use: >-

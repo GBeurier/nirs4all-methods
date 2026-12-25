@@ -1,0 +1,89 @@
+catalog_version: 1
+method_id: "utilities.concentration_sampler"
+family: "utilities"
+category: "utilities"
+subcategory: "utilities"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/utilities/concentration_sampler.cpp"
+  - "cpp/src/core/estimator/synthesis_procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "random.Generator dirichlet, uniform and standard_normal (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41586-020-2649-2"
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "stats.beta and stats.norm (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+  tolerances: []
+  profiles:
+    - id: "numpy_same_seed_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "numpy.random.default_rng(seed): dirichlet and uniform. The log-normal and logistic-normal laws use its standard_normal and numpy.linalg.cholesky."
+      scenario: "500 samples, three components, a correlation matrix for the last two laws. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Every concentration."
+      metric: "Maximum absolute 2.2e-16 (Dirichlet and logistic-normal), 0 (uniform), 1.8e-15 (log-normal)."
+      test: "bindings/python/tests/test_synthesis_references.py:test_concentrations_numpy"
+    - id: "published_margins_v1"
+      operation: "run"
+      kind: "analytic_witness"
+      reference: "Beta margins and covariance of the Dirichlet law, normal log-ratios of the logistic-normal law, correlation of the logarithms."
+      scenario: "20,000 samples, alpha from 0.01 to 3."
+      output: "Margins, covariance, correlation and sum of each row."
+      metric: "Kolmogorov-Smirnov p above 1e-3, covariance within 2.5e-3, correlation within 0.03, sums within 8e-15."
+      test: "bindings/python/tests/test_synthesis_references.py:test_concentrations_laws"
+bench:
+  bench_id: "utilities.concentration_sampler"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "ConcentrationSampler"
+    legacy_aliases: []
+  r:
+    function: "n4m_concentration_sampler"
+    legacy_aliases: []
+publications:
+  - "Aitchison and Shen (1980). Logistic-normal distributions: some properties and uses. https://doi.org/10.1093/biomet/67.2.261"
+  - "Marsaglia and Tsang (2000). A simple method for generating gamma variables. https://doi.org/10.1145/358407.358414"
+notes: "Draw the concentrations of a mixture. Each row of X holds the parameters of the law of one component: alpha, or low and high, or the mean and standard deviation of the logarithm."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "concentration_sampler"
+  roles: "[generic]"
+  params:
+    - name: "law"
+      type: "enum"
+      choices: "[dirichlet, uniform, lognormal, logistic_normal]"
+      default: "dirichlet"
+    - name: "n_samples"
+      type: "int"
+      min: 1
+    - name: "correlation"
+      type: "double_array"
+      default: []
+      active_when:
+        parameter: "law"
+        values: "[lognormal, logistic_normal]"
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
+fq_name: "n4m.utilities.concentration_sampler"
+leaf: "concentration_sampler"
+legacy_ids:
+  - "utilities.concentration_sampler"
+namespace: "utilities"

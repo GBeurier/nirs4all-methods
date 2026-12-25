@@ -135,6 +135,33 @@ double n4m_aug_rng_beta(n4m_rng_pcg64* rng, double a, double b) {
     }
 }
 
+double n4m_aug_rng_log_gamma(n4m_rng_pcg64* rng, double shape) {
+    double boost = 0.0;
+    if (shape <= 1.0) {
+        double u;
+        do {
+            u = n4m_pcg64_engine_next_double(rng);
+        } while (u == 0.0);
+        boost = log(u) / shape;
+        shape += 1.0;
+    }
+    const double b = shape - 1.0 / 3.0;
+    const double c = 1.0 / sqrt(9.0 * b);
+    for (;;) {
+        double x, v;
+        do {
+            x = n4m_aug_rng_standard_normal(rng);
+            v = 1.0 + c * x;
+        } while (v <= 0.0);
+        v = v * v * v;
+        const double u = n4m_pcg64_engine_next_double(rng);
+        if (u < 1.0 - 0.0331 * (x * x) * (x * x) ||
+            log(u) < 0.5 * x * x + b * (1.0 - v + log(v))) {
+            return log(b) + log(v) + boost;
+        }
+    }
+}
+
 void n4m_aug_rng_permutation(n4m_rng_pcg64* rng, int64_t* out, int64_t n) {
     for (int64_t i = 0; i < n; ++i) {
         out[i] = i;

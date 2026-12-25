@@ -213,6 +213,7 @@ HEADLINE_OUTPUTS = {
     "model_selection.normalize_loss": "loss_ratios",
     "model_selection.ranking": "average_ranks",
     "model_selection.relative_gain": "mean_gain",
+    "utilities.concentration_sampler": "concentrations",
     "utilities.finite_column_quantiles": "quantiles",
     "utilities.hotelling_t2": "hotelling_t2",
     "utilities.moments": "cxx",

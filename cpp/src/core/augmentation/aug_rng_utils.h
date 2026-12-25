@@ -11,6 +11,7 @@
  *   - n4m_aug_rng_normal_fill    : Ziggurat-backed scaled fill
  *   - n4m_aug_rng_integers       : NumPy-style integer in [0, n)
  *   - n4m_aug_rng_beta           : Cheng's BB / BC for Beta(a, b)
+ *   - n4m_aug_rng_log_gamma      : logarithm of a Gamma(shape, 1) draw
  *   - n4m_aug_rng_permutation    : Fisher-Yates permutation of [0, n)
  *
  * Implemented in aug_rng_utils.c. Internal to the core; not part of the
@@ -65,6 +66,17 @@ uint64_t n4m_aug_rng_bounded(n4m_rng_pcg64* rng, uint64_t rng_incl);
  * a == b == 1 to match NumPy's RNG state advancement and output sequence. */
 double n4m_aug_rng_beta(n4m_rng_pcg64* rng, double a, double b);
 
+/* Returns log G for one draw G ~ Gamma(shape, 1), shape > 0, by the method of
+ * Marsaglia and Tsang (2000), ACM TOMS 26, 363. For shape > 1 the draw and the
+ * stream are those of NumPy's `Generator.standard_gamma`. For shape <= 1,
+ * G = G' U^(1/shape) with G' ~ Gamma(shape + 1) (section 6 of the paper); the
+ * logarithm stays finite where G is below the smallest double. */
+double n4m_aug_rng_log_gamma(n4m_rng_pcg64* rng, double shape);
+
+/* Returns one Poisson(mean) draw for 0 <= mean <= 1e15, with the algorithms and
+ * the stream of NumPy's `Generator.poisson`: product of uniforms below 10, else
+ * the transformed rejection PTRS of Hoermann (1993), Insurance: Mathematics
+ * and Economics 12, 39. */
 /* In-place uniform Fisher-Yates permutation of [0, n) over the parity-correct
  * bounded sampler (n4m_aug_rng_integers). NOTE: this is a correct uniform
  * shuffle but is NOT bit-identical to numpy.Generator.permutation, which uses a

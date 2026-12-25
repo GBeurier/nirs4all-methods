@@ -130,6 +130,7 @@ struct Inputs {
             return &R;
         if (std::strcmp(method_id, "model_selection.relative_gain") == 0) return &G;
         if (std::strcmp(method_id, "model_selection.normalize_loss") == 0) return &L;
+        if (std::strcmp(method_id, "utilities.concentration_sampler") == 0) return &B;
         return &X;
     }
     // Every input the method declares (required or optional).
@@ -980,6 +981,22 @@ const std::map<std::string, Direct>& generic_checks() {
                  CHECK(counts[static_cast<size_t>(j)] == in.X->rows);
              }
          }},
+        {"utilities.concentration_sampler",
+         [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto& c = r->double_arrays.at("concentrations");
+             const auto k = static_cast<size_t>(in.X->rows);
+             CHECK(r->double_shapes.at("concentrations") ==
+                   std::make_pair(pint(p, "n_samples"), in.X->rows));
+             for (size_t i = 0; i < c.size(); i += k) {
+                 double sum = 0.0;
+                 for (size_t j = 0; j < k; ++j) {
+                     CHECK(c[i + j] > 0.0);
+                     sum += c[i + j];
+                 }
+                 CHECK(std::fabs(sum - 1.0) < 1e-15 * 4);
+             }
+         }},
         {"utilities.ragged_summary",
          [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
@@ -1206,6 +1223,10 @@ bool fill_required(int32_t index, n4m_params_t* params) {
             for (int64_t i = 0; i <= kRows; ++i) offsets.push_back(i);
             CHECK(n4m_params_set_int_array(params, pi.name, offsets.data(),
                                           static_cast<int64_t>(offsets.size())) == N4M_OK);
+            continue;
+        }
+        if (std::strcmp(pi.name, "n_samples") == 0) {
+            CHECK(n4m_params_set_int(params, pi.name, 25) == N4M_OK);
             continue;
         }
         // Linear stack compression of the X columns (base outputs) into one target.

@@ -109,6 +109,10 @@ _INPUTS = {
         "X_train",
         "X_train holds one concentration for each sample. With several components, give the component of each band in band_components.",
     ),
+    "utilities.concentration_sampler": (
+        "law",
+        "law holds one row for each component with its Dirichlet parameter.",
+    ),
     "utilities.ragged_summary": (
         "values",
         "Supply packed values and zero-based offsets including the final length.",
@@ -152,6 +156,7 @@ _PARAM_VALUES = {
     "band_centers": [1450, 1940],
     "band_sigmas": [30, 45],
     "band_amplitudes": [0.6, 1],
+    "n_samples": 100,
     "stage_offsets": [0, 1, 2],
 }
 

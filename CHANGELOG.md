@@ -29,6 +29,7 @@ New regressor in every language: `models.specialized.koopman_pls` (in Python `n4
 
 New in every language, to make spectra of known composition with a seed:
 
+- `utilities.concentration_sampler`: Dirichlet, uniform, log-normal or logistic-normal concentrations, with correlations.
 - `preprocessing.signal_conversion.component_mixture`: spectra of the mixtures from Gaussian, Lorentzian and Voigt bands.
 
 Every language: a model with EMSC (`preprocessing.scatter.emsc`), EPO

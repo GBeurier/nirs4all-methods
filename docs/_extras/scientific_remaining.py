@@ -382,6 +382,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO + "catalog/methods/utilities.finite_column_quantiles.yaml; "
         + _REPO + "cpp/tests/test_finite_column_quantiles.c",
     ),
+    "utilities_concentration_sampler": _entry(
+        "Concentrations drawn from a statistical law",
+        "Aitchison, J. and Shen, S. M. (1980). Logistic-normal distributions: some properties and uses. Biometrika "
+        "67(2), 261-272. [DOI](https://doi.org/10.1093/biomet/67.2.261). Gamma variables: Marsaglia, G. and Tsang, W. W. "
+        "(2000). ACM Transactions on Mathematical Software 26(3), 363-372. [DOI](https://doi.org/10.1145/358407.358414).",
+        "Draw Dirichlet, uniform, log-normal or logistic-normal concentrations. The logarithms of the last two laws can "
+        "have a correlation matrix.",
+        "Compositions of the mixtures in a simulated data set.",
+        "The covariances of a Dirichlet law are all negative. The draws have no link with a real product.",
+        "The PCG64 stream of a seed gives the draws of numpy.random.default_rng. Gamma variables are drawn by their "
+        "logarithm, so very small Dirichlet parameters keep a sum of one.",
+        _REPO + "cpp/src/core/utilities/concentration_sampler.cpp; "
+        + _REPO + "parity/synthesis_reference.py; "
+        + _REPO + "bindings/python/tests/test_synthesis_references.py",
+    ),
     "utilities_ragged_summary": _entry(
         "Deterministic ragged sequence summaries",
         "Descriptive population statistics and explicit temporal support. This operator "

@@ -88,6 +88,7 @@ _ARGUMENTS = {
     "band_centers": "&[1450.0, 1940.0]",
     "band_sigmas": "&[30.0, 45.0]",
     "band_amplitudes": "&[0.6, 1.0]",
+    "n_samples": "100",
 }
 
 # Selected named outputs of the generic procedures. Each getter reflects
@@ -149,6 +150,7 @@ _RESULTS = {
     "utilities.hotelling_t2": ("double_matrix", ["t2"]),
     "utilities.moments": ("double_matrix", ["cxx", "cxy"]),
     "utilities.q_residuals": ("double_matrix", ["q"]),
+    "utilities.concentration_sampler": ("double_matrix", ["concentrations"]),
     "utilities.ragged_summary": ("double_matrix", ["features"]),
     "utilities.signal_type_detector": ("scalar", ["signal_type", "confidence"]),
     "utilities.sweep": ("double_matrix", ["candidate_scores"]),
@@ -193,6 +195,7 @@ _X_HINTS = {
     "preprocessing.signal_conversion.reflectance_from_references": "x holds raw readings. Supply one white reference per channel.",
     "preprocessing.signal_conversion.splice_correction": "Supply the detector join positions in splices, in the same units as the axis.",
     "preprocessing.signal_conversion.component_mixture": "x holds one concentration for each sample. With several components, give the component of each band in band_components.",
+    "utilities.concentration_sampler": "x holds one row for each component with its Dirichlet parameter.",
     "utilities.ragged_summary": "Pack observations into x. Supply zero-based sample offsets ending at the row count.",
 }
 
