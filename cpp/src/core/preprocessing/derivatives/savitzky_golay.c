@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/flat_row.h"
 #include "core/common/linalg.h"
 #include "core/common/padding.h"
 
@@ -414,14 +415,10 @@ n4m_status_t n4m_pp_savgol_state_apply(const n4m_pp_savgol_state_t* state,
         double*       row_out = out + (size_t)r * (size_t)cols;
         double*       dst = in_place ? scratch : row_out;
 
-        /* The filter reproduces a flat row exactly, and its derivatives are 0. The
-         * coefficients would leave a rounding of 1e-16 at the edges, which SNV scales up. */
-        int64_t same = 1;
-        while (same < cols && row_in[same] == row_in[0]) ++same;
-        if (same == cols && isfinite(row_in[0]) &&
+        /* The filter reproduces a flat row exactly, and its derivatives are 0. */
+        if (n4m_row_is_flat(row_in, cols) &&
             (use_interp || pad != N4M_PAD_CONSTANT || state->cval == row_in[0])) {
-            const double value = state->deriv == 0 ? row_in[0] : 0.0;
-            for (int64_t j = 0; j < cols; ++j) row_out[j] = value;
+            n4m_fill_row(row_out, cols, state->deriv == 0 ? row_in[0] : 0.0);
             continue;
         }
 

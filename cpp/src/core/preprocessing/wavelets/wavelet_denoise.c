@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/flat_row.h"
+
 struct n4m_pp_wavelet_denoise_state_t {
     n4m_wavelet_family_t              family;
     n4m_wavelet_mode_t                mode;
@@ -192,6 +194,13 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
     for (int64_t i = 0; i < rows; ++i) {
         const double* row = X + (size_t)i * (size_t)cols;
         double*       row_out = out + (size_t)i * (size_t)cols;
+        /* A flat row has no detail, except where zeros continue it. The two
+         * settings of the packages read the rounding of the details. */
+        if (state->mode != N4M_WAVELET_MODE_ZERO && !state->exclude_zero_details &&
+            !state->nan_on_empty && n4m_row_is_flat(row, cols)) {
+            n4m_fill_row(row_out, cols, row[0]);
+            continue;
+        }
         st = n4m_wavelet_wavedec_with_workspace(
             row, cols, state->family, state->mode, level,
             coeffs, coef_lengths, offsets, total, dec_work, dec_work_len);

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/flat_row.h"
 #include "core/common/padding.h"
 
 /* Yang, Pan & Zhang (2019), section 2.3, equations 1-4. At least one
@@ -31,6 +32,10 @@ n4m_status_t n4m_pp_norris_williams_centered(
     for (int64_t i = 0; i < rows; ++i) {
         const double* row = X + i * cols;
         double* result = out + i * cols;
+        if (n4m_row_is_flat(row, cols)) {
+            n4m_fill_row(result, cols, 0.0);
+            continue;
+        }
         for (int64_t j = 0; j < cols; ++j) {
             const int64_t start = j < half ? 0 : j - half;
             const int64_t end = j >= cols - half ? cols : j + half + 1;
@@ -97,6 +102,11 @@ n4m_status_t n4m_pp_norris_williams_fused(
     for (int64_t i = 0; i < rows; ++i) {
         const double* row = X + (size_t)i * (size_t)cols;
         double* result = out + (size_t)i * (size_t)cols;
+        /* With a gap of 1 the coefficients of this preset do not add up to 0. */
+        if (gap > 1 && n4m_row_is_flat(row, cols)) {
+            n4m_fill_row(result, cols, 0.0);
+            continue;
+        }
         for (int64_t j = 0; j < cols; ++j) {
             double value = 0.0;
             for (int64_t k = 0; k < length; ++k) {

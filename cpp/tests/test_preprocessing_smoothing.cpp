@@ -281,6 +281,35 @@ void test_savgol_flat_rows() {
     }
 }
 
+void test_derivatives_flat_rows() {
+    constexpr std::int64_t rows = 3, cols = 40;
+    const double level[rows] = {0.1, 3.3, 65535.7};
+    std::vector<double> x(rows * cols);
+    for (std::int64_t i = 0; i < rows * cols; ++i) x[static_cast<std::size_t>(i)] = level[i / cols];
+    const auto is_zero = [&](auto transform, const auto* handle) {
+        std::vector<double> y(x.size(), -1.0);
+        N4M_TEST_REQUIRE(transform(handle, make_rowmajor_view(x.data(), rows, cols),
+                                   make_rowmajor_view(y.data(), rows, cols)) == N4M_OK);
+        for (const double value : y) N4M_TEST_REQUIRE(value == 0.0);
+    };
+    for (int edge_order : {1, 2}) {
+        n4m_pp_first_derivative_handle_t* first = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_first_derivative_create(&first, 0.3, edge_order) == N4M_OK);
+        is_zero(n4m_transform_first_derivative_transform, first);
+        n4m_transform_first_derivative_destroy(first);
+        n4m_pp_second_derivative_handle_t* second = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_second_derivative_create(&second, 0.3, edge_order) == N4M_OK);
+        is_zero(n4m_transform_second_derivative_transform, second);
+        n4m_transform_second_derivative_destroy(second);
+    }
+    for (int order : {1, 2}) {
+        n4m_pp_norris_williams_handle_t* gap = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_norris_williams_create(&gap, 5, 7, order, 0.3) == N4M_OK);
+        is_zero(n4m_transform_norris_williams_transform, gap);
+        n4m_transform_norris_williams_destroy(gap);
+    }
+}
+
 void test_first_derivative_smoke() {
     double X[5] = {0.0, 1.0, 4.0, 9.0, 16.0};  /* x^2 sampled */
     double Y[5] = {0};
@@ -511,6 +540,7 @@ void register_preprocessing_smoothing_tests(n4m_testing::Runner& r) {
     r.run("pp_savgol_parity",               verify_savgol_parity);
     r.run("pp_savgol_literal_contract",     test_savgol_literal_contract);
     r.run("pp_savgol_flat_rows",            test_savgol_flat_rows);
+    r.run("pp_derivatives_flat_rows",       test_derivatives_flat_rows);
     r.run("pp_first_derivative_smoke",      test_first_derivative_smoke);
     r.run("pp_first_derivative_parity",     verify_first_derivative_parity);
     r.run("pp_second_derivative_smoke",     test_second_derivative_smoke);

@@ -14,7 +14,8 @@ coefficients, and only the slopes carry a ridge penalty `lambda = 1e-4`. The obj
     -2 l(beta) + lambda * sum over non-baseline classes of ||slopes||^2
 
 (equivalently `-l(beta) + (lambda / 2) * ||slopes||^2`). The decision scores are the linear predictors relative to the
-baseline class. Both properties matter for what can be compared: the latent space must be SIMPLS, and the penalty must
+baseline class. The first class is the baseline, so the order of the classes has an effect: on classes that the scores
+separate well, two orders of the same data gave probabilities up to 0.18 apart. Both properties matter for what can be compared: the latent space must be SIMPLS, and the penalty must
 leave the intercepts and the baseline class alone.
 
 ## The reference chain

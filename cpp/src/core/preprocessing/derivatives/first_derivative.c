@@ -26,6 +26,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/flat_row.h"
+
 struct n4m_pp_first_derivative_state_t {
     double  delta;
     int32_t edge_order;
@@ -81,6 +83,10 @@ n4m_status_t n4m_pp_first_derivative_state_apply(
     for (int64_t r = 0; r < rows; ++r) {
         const double* row_in  = X + (size_t)r * (size_t)cols;
         double*       row_out = out + (size_t)r * (size_t)cols;
+        if (n4m_row_is_flat(row_in, cols)) {
+            n4m_fill_row(row_out, cols, 0.0);
+            continue;
+        }
         /* Interior. */
         for (int64_t j = 1; j + 1 < cols; ++j) {
             scratch[j] = (row_in[j + 1] - row_in[j - 1]) / two_delta;

@@ -231,6 +231,7 @@ operator for each component up to 40 % faster, with the same results.
 Every language: Savitzky-Golay returns a flat spectrum exactly, and 0 for its
 derivatives. The edges of `mode="interp"` differed by about 1e-16, and SNV after the
 filter scaled this rounding to values up to 28. Other spectra keep their bytes.
+First and second derivatives, Norris-Williams and wavelet denoising do the same.
 
 Every language: a wavelength that is constant except for its last bits is not scaled
 any more, by the rule of scikit-learn `StandardScaler` (spread at most rows x 2.2e-16 x

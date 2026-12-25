@@ -143,6 +143,27 @@ void test_haar_smoke() {
     n4m_transform_haar_destroy(h);
 }
 
+void test_wavelet_denoise_flat_rows() {
+    constexpr std::int64_t rows = 3, cols = 100;
+    const double level[rows] = {0.1, 3.3, 65535.7};
+    std::vector<double> x(rows * cols);
+    for (std::int64_t i = 0; i < rows * cols; ++i) x[static_cast<std::size_t>(i)] = level[i / cols];
+    for (const auto mode : {N4M_PP_WAVELET_BOUNDARY_PERIODIZATION, N4M_PP_WAVELET_BOUNDARY_SYMMETRIC,
+                            N4M_PP_WAVELET_BOUNDARY_ZERO, N4M_PP_WAVELET_BOUNDARY_REFLECT}) {
+        n4m_pp_wavelet_denoise_handle_t* handle = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_wavelet_denoise_create(
+                             &handle, N4M_PP_WAVELET_DB2, mode, 3, N4M_PP_WAVELET_THRESHOLD_SOFT,
+                             N4M_PP_WAVELET_NOISE_MEDIAN) == N4M_OK);
+        std::vector<double> y(x.size(), -1.0);
+        N4M_TEST_REQUIRE(n4m_transform_wavelet_denoise_transform(
+                             handle, make_rowmajor_view(x.data(), rows, cols),
+                             make_rowmajor_view(y.data(), rows, cols)) == N4M_OK);
+        // Zeros beyond the ends are not flat: that mode keeps its own result.
+        if (mode != N4M_PP_WAVELET_BOUNDARY_ZERO) N4M_TEST_REQUIRE(y == x);
+        n4m_transform_wavelet_denoise_destroy(handle);
+    }
+}
+
 void test_wavelet_denoise_smoke() {
     /* 1 row of length 32, smooth signal + noise.  We just need to
      * verify the API works end-to-end. */
@@ -444,6 +465,7 @@ void register_preprocessing_wavelets_tests(n4m_testing::Runner& r) {
     r.run("pp_haar_smoke",               test_haar_smoke);
     r.run("pp_haar_parity",              verify_haar_parity);
     r.run("pp_wavelet_denoise_smoke",    test_wavelet_denoise_smoke);
+    r.run("pp_wavelet_denoise_flat_rows", test_wavelet_denoise_flat_rows);
     r.run("pp_wavelet_denoise_parity",   verify_wavelet_denoise_parity);
     r.run("pp_wavelet_features_smoke",   test_wavelet_features_smoke);
     r.run("pp_wavelet_features_parity",  verify_wavelet_features_parity);
