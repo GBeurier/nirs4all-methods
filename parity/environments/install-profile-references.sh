@@ -3,6 +3,8 @@
 set -euo pipefail
 python -m pip install --no-deps --require-hashes -r parity/environments/trendfitter.lock
 python -m pip install --no-deps --require-hashes -r parity/environments/pydmd.lock
+# Voigt lines, detector noise and attenuated total reflection of the synthesis methods.
+python -m pip install --no-deps --require-hashes -r parity/environments/synthesis-references.lock
 
 # The registry's ikpls 1.x and NumPy 1.x remain unchanged.
 python -m venv "$RUNNER_TEMP/ikpls"

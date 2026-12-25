@@ -364,6 +364,22 @@
     "numpy_reference.PCG64Mixup"
    ]
   },
+  "augmentation.noise.detector_noise": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-detector-noise-generator",
+    "language": "Python",
+    "implementation": "numpy.random.Generator poisson and standard_normal, numpy.fft.irfft, numpy.clip and numpy.rint",
+    "package": "numpy",
+    "version": "2.4.6",
+    "basis": "composed-primitives",
+    "draws": "shared-draws",
+    "domain": "The linear camera model of EMVA 1288 with the same PCG64 seed, and the 1/f noise of Timmer and Koenig (1995).",
+    "provenance": "parity/synthesis_reference.py. Stored cases in parity/fixtures/synthesis_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "augmentation.noise.gaussian_noise": {
    "stochastic": true,
    "primary": null,
@@ -5076,6 +5092,22 @@
    ],
    "no_reference": "No published implementation verified. nirapi weighted_SNV and MBA-GUI VSN use different weighted moments. A closed-form unequal-weight witness covers the native formula."
   },
+  "preprocessing.signal_conversion.component_mixture": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-component-mixture-voigt-profile",
+    "language": "Python",
+    "implementation": "scipy.special.voigt_profile for every band, NumPy product with the concentrations",
+    "package": "scipy",
+    "version": "1.17.1",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Gaussian, Lorentzian and Voigt bands, scaled by their peak or by their area, one or more bands for each component.",
+    "provenance": "parity/synthesis_reference.py. Stored cases in parity/fixtures/synthesis_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "preprocessing.signal_conversion.fraction_to_percent": {
    "stochastic": false,
    "primary": {
@@ -5276,6 +5308,22 @@
     "astropy.units dimensionless to dex",
     "astropy.units dimensionless to dex (epsilon floor)"
    ]
+  },
+  "preprocessing.signal_conversion.to_atr": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-to-atr-coh-tmm",
+    "language": "Python",
+    "implementation": "tmm.coh_tmm",
+    "package": "tmm",
+    "version": "0.2.0",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Extinction coefficients of the sample below 1e-5, where the exact Fresnel reflectance is linear in the absorption within the budget. Unpolarized light is the mean absorbance of s and p light.",
+    "provenance": "parity/synthesis_reference.py. Stored cases in parity/fixtures/synthesis_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
   },
   "preprocessing.smoothing.gaussian": {
    "stochastic": false,
@@ -6358,6 +6406,22 @@
    "secondaries": [],
    "no_reference": "No published implementation verified."
   },
+  "utilities.concentration_sampler": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-concentration-sampler-generator",
+    "language": "Python",
+    "implementation": "numpy.random.Generator dirichlet, uniform and standard_normal, numpy.linalg.cholesky",
+    "package": "numpy",
+    "version": "2.4.6",
+    "basis": "composed-primitives",
+    "draws": "shared-draws",
+    "domain": "The four laws with the same PCG64 seed. NumPy has no function for the log-normal and logistic-normal laws with a correlation: they are the exponential of its normal draws, closed to one for the logistic-normal law.",
+    "provenance": "parity/synthesis_reference.py. Stored cases in parity/fixtures/synthesis_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "utilities.finite_column_quantiles": {
    "stochastic": false,
    "primary": {
@@ -6459,6 +6523,22 @@
     "NumPy fold-local ridge systems and pooled held-out squared errors",
     "sklearn.model_selection.GridSearchCV"
    ]
+  },
+  "utilities.target_sampler": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-target-sampler-rankdata",
+    "language": "Python",
+    "implementation": "scipy.stats rankdata, norm.ppf and lognorm.ppf, numpy.quantile, numpy.digitize and Generator.standard_normal",
+    "package": "scipy",
+    "version": "1.17.1",
+    "basis": "composed-primitives",
+    "draws": "shared-draws",
+    "domain": "The five laws, the range, the noise with the same PCG64 seed, and classes by shares or by thresholds.",
+    "provenance": "parity/synthesis_reference.py. Stored cases in parity/fixtures/synthesis_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
   },
   "utilities.transfer_metrics": {
    "stochastic": true,

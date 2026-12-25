@@ -86,6 +86,8 @@ PROCEDURE_X = {
     "diagnostics.regression_scores": "x_predictions",
     "model_selection.normalize_loss": "x_losses",
     "model_selection.relative_gain": "x_paired_losses",
+    # One Dirichlet parameter per component.
+    "utilities.concentration_sampler": "x_probabilities",
 }
 PROCEDURE_Y = {
     "diagnostics.classification_metrics": "y_class_observed",
@@ -146,6 +148,8 @@ def explicit_params(cls) -> dict:
         params.update(window_size=3, initial_intervals=4, n_iterations=20)
     if cls is roles.EMCUVE:
         params["noise_features"] = 12  # 50 noise columns swamp 12 real ones
+    if cls is roles.TargetSampler:
+        params.pop("thresholds")  # for classes only
     if cls is roles.CorrelationOptimizedWarping:
         # cow.m refuses a segment longer than the 12 columns (default 32).
         params.update(interval_size=5, max_shift=2)
@@ -227,6 +231,21 @@ def qualification_params(cls) -> dict:
         roles.AomStagedChainCampaign: {"stage_offsets": [0, 1, 2]},
         roles.ReflectanceFromReferences: {"white_reference": [1.0] * N_FEATURES},
         roles.SpliceCorrection: {"splices": [AXIS[4], AXIS[8]]},
+        # One Voigt band for each column of X.
+        roles.ComponentMixture: {
+            "wavelengths": np.linspace(1000.0, 1022.0, 15).tolist(),
+            "band_centers": AXIS,
+            "band_sigmas": [2.0 + 0.5 * j for j in range(N_FEATURES)],
+            "band_gammas": [0.4 * j for j in range(N_FEATURES)],
+            "band_amplitudes": [1.0 - 0.05 * j for j in range(N_FEATURES)],
+            "band_components": list(range(N_FEATURES)),
+        },
+        roles.ConcentrationSampler: {"n_samples": 5},
+        roles.TargetSampler: {
+            "coefficients": [0.1 * j - 0.4 for j in range(N_FEATURES)],
+            "law": "lognormal",
+            "noise_std": 0.1,
+        },
         roles.FiniteColumnQuantiles: {"probabilities": [0.1, 0.5, 0.9]},
         roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
         roles.ClusterJaccardMatrix: {"n_clusters_a": 3, "n_clusters_b": N_GROUPS},

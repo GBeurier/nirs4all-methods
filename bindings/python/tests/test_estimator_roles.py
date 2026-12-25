@@ -407,6 +407,9 @@ def test_cross_language_fixture_states_replay():
         "preprocessing.signal_conversion.from_kubelka_munk",
         "preprocessing.resampling.axis_unit_conversion",
         "preprocessing.signal_conversion.splice_correction",
+        # test_synthesis_references.py compares both with SciPy and tmm.
+        "preprocessing.signal_conversion.component_mixture",
+        "preprocessing.signal_conversion.to_atr",
         "filters.composite",
         "preprocessing.feature_selection.spectral_encoding",
         "selection.interval_select",
@@ -943,7 +946,15 @@ TRANSFORMER_PARAMS = {
 
 
 # cow.m refuses a segment longer than the spectrum (default interval_size 32).
+# A mixture has one band or more for each column of X.
 CLASS_PARAMS = {
+    "ComponentMixture": {
+        "wavelengths": np.linspace(1000.0, 1100.0, 12),
+        "band_centers": 1000.0 + 10.0 * np.arange(N_FEATURES),
+        "band_sigmas": np.full(N_FEATURES, 8.0),
+        "band_amplitudes": np.ones(N_FEATURES),
+        "band_components": np.arange(N_FEATURES),
+    },
     "CorrelationOptimizedWarping": {"interval_size": 5, "max_shift": 2},
     "NorrisWilliams": {"formulation": "smooth_then_difference"},
 }
@@ -1012,14 +1023,16 @@ def reference_transformer(cls, est):
 
 
 # Role-only methods without a legacy n4m.transform class; their external-reference
-# parity lives in test_spectral_conversions.py (the spectral encoder: in
+# parity lives in test_spectral_conversions.py and test_synthesis_references.py (the spectral encoder: in
 # test_spectral_encoding.py, and test_role_pipeline.py against n4m.decomposition).
 ROLE_ONLY_CLASSES = {
     "AxisUnitConversion",
+    "ComponentMixture",
     "FromKubelkaMunk",
     "ReflectanceFromReferences",
     "SpectralEncoding",
     "SpliceCorrection",
+    "ToAtr",
 }
 
 

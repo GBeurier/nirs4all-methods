@@ -1030,6 +1030,56 @@ fn ragged_summary_matches_independent_population_statistics() {
     );
 }
 
+/// Mixtures, samplers, detector noise, ATR and the normal law of the augmenters postdate the frozen
+/// fixture. The stored references come from SciPy, NumPy and tmm (`parity/synthesis_reference.py`).
+#[test]
+fn synthesis_methods_give_the_stored_references() {
+    let ctx = Context::new().unwrap();
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/synthesis_v1.json"
+    ))
+    .unwrap();
+    for (name, case) in doc["cases"].as_object().unwrap() {
+        let id = case["method_id"].as_str().unwrap();
+        let params = params_for(&ctx, id, &case["params"]);
+        let x = Dense::new(&case["X"]);
+        let axis = case.get("axis").map_or_else(Vec::new, floats);
+        let mut inputs = FitInputs::new(x.view());
+        if !axis.is_empty() {
+            inputs = inputs.axis(&axis);
+        }
+        let actual = match case["output"].as_str().unwrap() {
+            "transform" => {
+                let mut model = Estimator::new(&ctx, id, Some(&params)).unwrap();
+                model.fit(&ctx, &inputs).unwrap();
+                let out = model.transform(&ctx, x.view()).unwrap();
+                let state = model.to_n4me(&ctx, false).unwrap();
+                let replay = Estimator::from_n4me(&ctx, &state).unwrap();
+                assert_eq!(replay.transform(&ctx, x.view()).unwrap(), out);
+                out.data
+            }
+            "labels" => {
+                let result = roles::run_procedure(&ctx, id, Some(&params), &inputs).unwrap();
+                let labels = result.int64_vector("labels").unwrap();
+                labels.iter().map(|v| *v as f64).collect()
+            }
+            output => {
+                let result = roles::run_procedure(&ctx, id, Some(&params), &inputs).unwrap();
+                let entry = if output == "augment" { "X" } else { output };
+                result.double_matrix(entry).unwrap().data
+            }
+        };
+        let (expected, tolerance) = (floats(&case["expected"]), floats(&case["tolerance"]));
+        assert_eq!(actual.len(), expected.len(), "{name}");
+        for (a, e) in actual.iter().zip(&expected) {
+            assert!(
+                (a - e).abs() <= tolerance[0] + tolerance[1] * e.abs(),
+                "{name}: {a} vs {e}"
+            );
+        }
+    }
+}
+
 /// AOM-PLS-DA postdates the frozen fixture. Its stored reference is an enumeration by
 /// `pls::simpls.fit` and scikit-learn.
 #[test]

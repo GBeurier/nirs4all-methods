@@ -59,6 +59,45 @@ KOOPMAN = {
     425: (24, 1, 1, {"feature_map": "rbf", "n_random_features": 150, "seed": 5}),
     426: (24, 1, 1, {"standardize": False, "horizon": 1}),
 }
+# Seed: parameters of the methods that make spectra. parity/synthesis_reference.py computes
+# their references with SciPy, NumPy and tmm.
+LOGS = {"n_samples": 60, "seed": 3}
+SCORE = {"coefficients": [1.0, -2.0, 0.5, 0.0]}
+BANDS = {
+    "wavelengths": np.linspace(1000.0, 2500.0, 120).tolist(),
+    "band_centers": [1200.0, 1450.0, 1940.0, 2100.0, 2300.0],
+    "band_sigmas": [60.0, 70.0, 0.0, 80.0, 50.0],
+    "band_gammas": [0.0, 20.0, 45.0, 0.001, 30.0],
+    "band_amplitudes": [0.4, 1.0, 0.7, -0.2, 0.5],
+    "band_components": [0, 1, 2, 3, 3],
+}
+SYNTHESIS = {
+    "component_mixture": {501: BANDS, 502: BANDS | {"band_scale": "area"}},
+    "concentration_sampler": {
+        511: LOGS | {"law": "dirichlet"},
+        512: LOGS | {"law": "uniform"},
+        513: LOGS | {"law": "lognormal"},
+        514: LOGS | {"law": "logistic_normal"},
+    },
+    "target_sampler": {
+        521: SCORE | {"noise_std": 0.05},
+        522: SCORE | {"law": "uniform", "target_range": [5.0, 15.0]},
+        523: SCORE | {"law": "lognormal", "seed": 9, "noise_std": 0.1},
+        524: SCORE | {"law": "classes", "class_weights": [1.0, 2.0, 1.0]},
+    },
+    "detector_noise": {
+        531: {},
+        532: {"dark_electrons": 100.0, "flicker_noise": 200.0, "seed": 4},
+        533: {"full_well": 7e5, "adc_bits": 12},
+    },
+    # A long path keeps the exact reflectance linear in the absorption.
+    "to_atr": {
+        541: {"path_length": 50.0, "reflections": 20.0},
+        542: {"path_length": 50.0, "polarization": "s", "angle": 60.0},
+        543: {"path_length": 50.0, "polarization": "p", "crystal_index": 3.4},
+    },
+}
+SAMPLED = {"concentrations", "y", "labels"}
 # The seed that blends the local ridge with the global one.
 LOCAL_BLEND = 407
 
@@ -98,9 +137,27 @@ def design(name, package, seed):
         return classify(x[:60]), KOOPMAN[seed][-1], "predict", x[:60], y[:60], x[60:]
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 120)
-    spectra = 0.1 + rng.uniform(0.03, 0.28, (60, 4)) @ np.exp(
+    heights = rng.uniform(0.03, 0.28, (60, 4))
+    spectra = 0.1 + heights @ np.exp(
         -(((t - np.array([0.15, 0.35, 0.65, 0.78])[:, None]) / 0.09) ** 2)
     )
+    if name in SYNTHESIS:
+        params = SYNTHESIS[name][seed]
+        role = synthesis().output(name, params)
+        x = heights
+        if name in {"detector_noise", "to_atr"}:
+            return classify(spectra), params, role, spectra, None, None
+        if name == "concentration_sampler":
+            # The laws take the band heights of the spectra for their parameters.
+            logs = np.log(heights)
+            x = {
+                "dirichlet": 20.0 * heights.mean(0, keepdims=True).T,
+                "uniform": np.stack((heights.min(0), heights.max(0)), 1),
+            }.get(params["law"], np.stack((logs.mean(0), logs.std(0)), 1))
+            if params["law"].endswith("normal"):
+                correlation = np.corrcoef(logs.T).ravel().tolist()
+                params = params | {"correlation": correlation}
+        return classify(derived=True), params, role, x, None, None
     spectra += rng.normal(0, 0.0005, spectra.shape)
     if seed == 819:
         spectra = rng.uniform(0.1, 0.75, (60, 12))
@@ -177,6 +234,17 @@ def fit_operands(name, seed):
     return {"groups": groups[:60], "external_parameter": time[:60]}
 
 
+def synthesis():
+    """The SciPy, NumPy and tmm references of the methods that make spectra."""
+    sys.path.insert(0, str(HERE.parents[1] / "parity"))
+    return import_module("synthesis_reference")
+
+
+def wavelengths(name, x):
+    """The axis of the only case that needs one."""
+    return np.linspace(1000.0, 2500.0, x.shape[1]) if name == "to_atr" else None
+
+
 def initial_centers(x, seed):
     """Supply the same PCG64 k-means++ starts to all three Lloyd controls."""
     from scipy.spatial.distance import cdist
@@ -194,6 +262,8 @@ def python_stock(name, package, x, y, query, params, **operands):
         return enumeration(name).fit_predict(
             x, y, query, params, operands["groups"], operands["external_parameter"]
         )["predictions"]
+    if name in SYNTHESIS:
+        return synthesis().reference(name, params, x, wavelengths(name, x))
     if name in ENUMERATED:
         reference = enumeration(name)
         operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
@@ -417,7 +487,12 @@ def native(method, role, params, x, y, query, **operands):
         return np.isin(np.arange(len(x)), held_out)
     if role == "procedure":
         return model.run(x, y, X_target=query)["predictions"]
-    model.fit(x, y, **operands)
+    if role == "augment":
+        return model.augment(x)
+    if role in SAMPLED:
+        return model.run(x)[role]
+    axis = wavelengths(method.split(".")[-1], x)
+    model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
     if role == "predict_proba":
         return model.predict_proba(query)
     return (
@@ -438,7 +513,7 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
     actual, execution = invocation(method, role, params, x, y, query, **operands)
     expected = stock(spec, name, x, y, query, params, bundle, browser, **operands)
     actual, expected = map(np.asarray, (actual, expected))
-    if name in INDICATORS or name == "kmeans":
+    if name in INDICATORS or name == "kmeans" or role == "labels":
         actual, expected = actual.astype(int).ravel(), expected.astype(int).ravel()
     elif actual.ndim == 1 or expected.ndim == 1:
         actual, expected = actual.reshape(-1, 1), expected.reshape(-1, 1)
@@ -452,7 +527,8 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
         "procedure": "predictions",
         "predict": "predictions",
         "transform": "spectra",
-    }[role]
+        "augment": "spectra",
+    }.get(role, role)
     output = fields({metric: actual})
     sdk = host(spec) if execution else None
     arm = (
@@ -506,6 +582,9 @@ def designs(spec):
             return tuple(seeds)
     if spec["id"] == "python-koopman-pls-composed":
         return tuple(KOOPMAN)
+    for name, seeds in SYNTHESIS.items():
+        if spec["id"].startswith(f"python-{name.replace('_', '-')}-"):
+            return tuple(seeds)
     if spec["id"] in {"python-local-ridge-gram", "python-scikit-learn-local-ridge"}:
         return (403, LOCAL_BLEND, 819)
     return (403, 819)
@@ -573,7 +652,11 @@ def executor(sdk, stack, bundle):
             inputs["labels"] = y.tolist()
         elif y is not None:
             inputs["Y"] = mat(y)
-        request = dict(inputs=inputs, params=params, roles=[role])
+        axis = wavelengths(method.split(".")[-1], x)
+        if axis is not None:
+            inputs["axis"] = axis.tolist()
+        run = role == "augment" or role in SAMPLED
+        request = dict(inputs=inputs, params=params, roles=["procedure" if run else role])
         if query is not None:
             if role in {"predict", "predict_proba"}:
                 request["eval"] = {"X": mat(query)}

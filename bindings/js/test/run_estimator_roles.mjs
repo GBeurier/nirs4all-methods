@@ -11,6 +11,7 @@ import { checkStandardScale } from "./run_standard_scale.mjs";
 import { checkRowL2Normalize } from "./run_row_l2_normalize.mjs";
 import { checkSpectralConversions } from "./run_spectral_conversions.mjs";
 import { checkFiniteColumnQuantiles } from "./run_finite_column_quantiles.mjs";
+import { checkSynthesis } from "./run_synthesis.mjs";
 
 await n4m.loadModule();
 const freshFixture = process.env.N4M_ROLE_FIXTURE;
@@ -71,6 +72,8 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
     "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
     "preprocessing.signal_conversion.splice_correction",
+    // run_synthesis.mjs compares these roles, and their procedures below, with SciPy, NumPy and tmm.
+    "preprocessing.signal_conversion.component_mixture", "preprocessing.signal_conversion.to_atr",
     // The composite filter role (ABI 2.27) postdates the fixture; the native
     // test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
     "filters.composite",
@@ -87,6 +90,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
     "selection.enpls_fs", "selection.swpa_pls"];
 const newProcedures = ["models.local.local_ridge", "models.pls.dynamic_pls", "aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
+    "utilities.concentration_sampler", "utilities.target_sampler", "augmentation.noise.detector_noise",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
     "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc",
@@ -114,6 +118,7 @@ checkStandardScale();
 checkRowL2Normalize();
 checkSpectralConversions();
 checkFiniteColumnQuantiles();
+checkSynthesis();
 
 {
     const scorer = new n4m.ClassificationMetrics();
