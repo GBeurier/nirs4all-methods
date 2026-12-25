@@ -1325,6 +1325,25 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO
         + "parity/spectral_conversions/vendor_check.py",
     ),
+    "preprocessing_signal_conversion_component_mixture": _entry(
+        "Spectra of mixtures from Voigt bands",
+        "Al Azah, M. and Chandler-Wilde, S. N. (2021). Computation of the complex error function using modified "
+        "trapezoidal rules. SIAM Journal on Numerical Analysis 59(5), 2346-2367. "
+        "[DOI](https://doi.org/10.1137/20M1373037). The Voigt profile with the parameters of "
+        "[SciPy](https://doi.org/10.1038/s41592-019-0686-2). Cross-check with the HITRAN tools: Kochanov, R. V. et al. "
+        "(2016). Journal of Quantitative Spectroscopy and Radiative Transfer 177, 15-30. "
+        "[DOI](https://doi.org/10.1016/j.jqsrt.2016.03.005).",
+        "Multiply the concentrations of each sample by the spectra of the components. Each spectrum is a sum of "
+        "Voigt bands with a given height or area.",
+        "Spectra of known composition for teaching, tests and simulation.",
+        "No interaction between components and no scattering. Results on simulated spectra do not show that a model works "
+        "on measured ones.",
+        "The kernel computes the component spectra when it is fitted. The state holds the bands and the axis, and the "
+        "fit result gives the axis and the component spectra.",
+        _REPO + "cpp/src/core/preprocessing/signal_conversion/component_mixture.cpp; "
+        + _REPO + "parity/synthesis_reference.py; "
+        + _REPO + "bindings/python/tests/test_synthesis_references.py",
+    ),
     "preprocessing_signal_conversion_splice_correction": _entry(
         "Detector splice (jump) correction",
         "Hueni & Bialek (2017), *Cause, effect, and correction of field spectroradiometer "

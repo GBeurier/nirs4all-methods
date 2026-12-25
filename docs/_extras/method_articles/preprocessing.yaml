@@ -1625,6 +1625,61 @@ preprocessing.signal_conversion.reflectance_from_references:
   validation: >-
     Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
+preprocessing.signal_conversion.component_mixture:
+  purpose: >-
+    Make the spectra of mixtures from the concentrations of their components and the absorption bands of each
+    component.
+  when_to_use: |-
+    Use to make spectra whose composition is known: teaching, tests of a pipeline, or training data for a model
+    that is later judged on measured spectra. Add noise, scatter and drift with other operations.
+
+    The model has no interaction between components, no scattering and no saturation of the detector. A model that
+    works on these spectra has not been shown to work on measured ones.
+  principle: |-
+    Each component has a spectrum that is a sum of bands. A band is a Voigt profile: a Gaussian of standard
+    deviation `band_sigmas`, broadened by a Lorentzian of half width at half maximum `band_gammas`. One of the
+    two widths can be zero. The absorbance of a sample is the sum of the spectra of its components, each
+    multiplied by its concentration. This is the Beer-Lambert law for a path of one unit.
+
+    `band_scale` gives the meaning of the amplitude: the height at the center of the band, or its area. A
+    negative amplitude gives a negative band.
+  mathematics: |-
+    Let $c_{ik}$ be the concentration of component $k$ in sample $i$ (row $i$ of the input). Band $b$ has the
+    component $k_b$, the amplitude $a_b$, the center $\mu_b$, the Gaussian standard deviation $\sigma_b$ and the
+    Lorentzian half width at half maximum $\gamma_b$. The absorbance at wavelength $\lambda_j$ is
+
+    $$
+    A_{ij}=\sum_k c_{ik}\sum_{b:\,k_b=k}\frac{a_b}{s_b}\,V(\lambda_j-\mu_b;\sigma_b,\gamma_b),
+    $$
+
+    where $V$ is the Voigt profile of unit area and $s_b$ is $V(0;\sigma_b,\gamma_b)$ for `peak` and one for
+    `area`. With $w$ the Faddeeva function,
+
+    $$
+    V(x;\sigma,\gamma)=\frac{\operatorname{Re}\,w(z)}{\sigma\sqrt{2\pi}},\qquad
+    z=\frac{x+i\gamma}{\sigma\sqrt2},\qquad w(z)=e^{-z^2}\operatorname{erfc}(-iz).
+    $$
+
+    Without a Lorentzian part $V$ is the normal density, and without a Gaussian part it is
+    $\gamma/(\pi(x^2+\gamma^2))$. $\operatorname{Re}w$ comes from the modified trapezoidal rules of Al Azah and
+    Chandler-Wilde with eleven terms.
+  quantitative: true
+  parameters:
+    wavelengths: Channels of the output, strictly increasing. Any unit, the same as the bands.
+    band_centers: Center of each band.
+    band_sigmas: Gaussian standard deviation of each band. The full width at half maximum is 2.355 times larger.
+    band_amplitudes: Height or area of each band for a concentration of one, see `band_scale`.
+    band_gammas: Lorentzian half width at half maximum of each band. Empty means pure Gaussian bands.
+    band_components: Component of each band, as a column of the concentrations counted from zero. Empty means one component.
+    band_scale: The amplitude is the height at the center of the band, or the area under the band.
+  reference_notes: |-
+    `band_sigmas` is a standard deviation and `band_gammas` a half width at half maximum, as in SciPy. The
+    HITRAN tools take the half width at half maximum for both: multiply a Gaussian standard deviation by 1.1774.
+  validation: |-
+    SciPy `voigt_profile` gives the reference of each band. The largest difference is 5.3e-16 in absorbance, and
+    2e-13 of the value for Lorentzian widths from 1e-6 to 1e6 Gaussian widths. The Voigt profile of the HITRAN
+    tools, which uses another approximation, differs by at most 1.3e-9 of the value.
+
 preprocessing.signal_conversion.splice_correction:
   purpose: Reduce discontinuities between wavelength regions acquired by different detector segments.
   when_to_use: |-

@@ -1,0 +1,99 @@
+catalog_version: 1
+method_id: "preprocessing.signal_conversion.component_mixture"
+family: "preprocessing.signal_conversion"
+category: "preprocessing"
+subcategory: "signal_conversion"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/preprocessing/signal_conversion/component_mixture.cpp"
+  - "cpp/src/core/estimator/transform_adapters.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "special.voigt_profile (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+    - library: "hitran-api"
+      version: "1.3.0.0"
+      function: "hapi.PROFILE_VOIGT (MIT)"
+      doi_or_url: "https://doi.org/10.1016/j.jqsrt.2016.03.005"
+  tolerances: []
+  profiles:
+    - id: "scipy_voigt_profile_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scipy.special.voigt_profile for every band, then the NumPy product with the concentrations."
+      scenario: "Five bands of three components on 301 wavelengths: Gaussian, Lorentzian, Voigt, nearly Gaussian and nearly Lorentzian, one of them negative. Scaled by the peak and by the area. 20 mixtures. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Spectra of the mixtures and spectra of the components."
+      metric: "Maximum absolute 5.3e-16 and relative 1.1e-14. Budget 2e-12 absolute and relative."
+      test: "bindings/python/tests/test_synthesis_references.py:test_component_mixture_scipy"
+    - id: "scipy_voigt_range_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scipy.special.voigt_profile."
+      scenario: "Lorentzian width from 1e-6 to 1e6 Gaussian widths, distances from 0 to 1e4 Gaussian widths."
+      output: "Profile of one band of unit area."
+      metric: "Relative 2e-13."
+      test: "bindings/python/tests/test_synthesis_references.py:test_component_mixture_profile_range"
+    - id: "hapi_voigt_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "hapi.PROFILE_VOIGT 1.3.0.0, with its half widths at half maximum."
+      scenario: "One band, sigma 20, gamma 9, 401 wavelengths."
+      output: "Profile of one band of unit area."
+      metric: "Maximum absolute 2.0e-13 and relative 1.3e-9, the accuracy of the rational approximation in HAPI."
+      test: "bindings/python/tests/test_synthesis_references.py:test_component_mixture_hapi"
+bench:
+  bench_id: "preprocessing.signal_conversion.component_mixture"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "ComponentMixture"
+    legacy_aliases: []
+  r:
+    function: "n4m_component_mixture"
+    legacy_aliases: []
+publications:
+  - "Al Azah and Chandler-Wilde (2021). Computation of the complex error function using modified trapezoidal rules. https://doi.org/10.1137/20M1373037"
+notes: "Make the spectra of mixtures: each row of X holds the concentrations of a sample, and the output is their product with the spectra of the components, each a sum of Voigt bands. The Beer-Lambert law for a path of one unit."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "tr_component_mixture"
+  roles: "[transformer]"
+  state: "width"
+  inputs:
+    y: "optional"
+  params:
+    - name: "wavelengths"
+      type: "double_array"
+    - name: "band_centers"
+      type: "double_array"
+    - name: "band_sigmas"
+      type: "double_array"
+    - name: "band_amplitudes"
+      type: "double_array"
+    - name: "band_gammas"
+      type: "double_array"
+      default: []
+    - name: "band_components"
+      type: "int_array"
+      default: []
+    - name: "band_scale"
+      type: "enum"
+      choices: "[peak, area]"
+      default: "peak"
+fq_name: "n4m.transform.signal_conversion.component_mixture"
+leaf: "component_mixture"
+legacy_ids:
+  - "preprocessing.signal_conversion.component_mixture"
+namespace: "transform.signal_conversion"

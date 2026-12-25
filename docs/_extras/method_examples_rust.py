@@ -84,6 +84,10 @@ _ARGUMENTS = {
     "top_k": "4",
     "probabilities": "&[0.25, 0.5, 0.75]",
     "offsets": "&offsets",
+    "wavelengths": "&wavelengths",
+    "band_centers": "&[1450.0, 1940.0]",
+    "band_sigmas": "&[30.0, 45.0]",
+    "band_amplitudes": "&[0.6, 1.0]",
 }
 
 # Selected named outputs of the generic procedures. Each getter reflects
@@ -188,6 +192,7 @@ _X_HINTS = {
     "models.specialized.tensor_pls": "Each row of x is a flattened sample of dimensions mode_j by mode_k.",
     "preprocessing.signal_conversion.reflectance_from_references": "x holds raw readings. Supply one white reference per channel.",
     "preprocessing.signal_conversion.splice_correction": "Supply the detector join positions in splices, in the same units as the axis.",
+    "preprocessing.signal_conversion.component_mixture": "x holds one concentration for each sample. With several components, give the component of each band in band_components.",
     "utilities.ragged_summary": "Pack observations into x. Supply zero-based sample offsets ending at the row count.",
 }
 

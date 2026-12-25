@@ -74,6 +74,9 @@ _VALUES = {
     "chain_offsets": "[0, 1, 2]",
     "op_kinds": "[0, 7]",
     "param_offsets": "[0, 0, 1]",
+    "band_centers": "[1450.0, 1940.0]",
+    "band_sigmas": "[30.0, 45.0]",
+    "band_amplitudes": "[0.6, 1.0]",
     "stage_offsets": "[0, 1, 2]",
     "chain_params": "[1.0]",
     "window_length": "7",
@@ -152,6 +155,11 @@ _DATA = {
         "losses",
         "",
         "Supply two columns of positive losses, baseline first and candidate second.",
+    ),
+    "preprocessing.signal_conversion.component_mixture": (
+        "X_train",
+        "",
+        "X_train holds one concentration for each sample. With several components, give the component of each band in band_components.",
     ),
     "utilities.ragged_summary": (
         "values",

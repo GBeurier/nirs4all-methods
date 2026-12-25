@@ -7,6 +7,7 @@
 // kernels use a private copy for strided views; stride-aware kernels receive
 // the original views.
 
+#include <algorithm>
 #include <cstring>
 #include <cmath>
 #include <functional>
@@ -30,6 +31,7 @@
 #include "core/preprocessing/baselines/detrend.h"
 #include "core/preprocessing/scatter/snv.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
+#include "core/preprocessing/signal_conversion/component_mixture.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
 #include "core/preprocessing/wavelets/wavelet_denoise.h"
 #include "core/estimator/core_state.hpp"
@@ -111,6 +113,7 @@ struct Kernel {
     bool (*is_affine)(const H*) = nullptr;
     n4m_status_t (*validate_params)(n4m_context_t*, const Params&, std::int64_t width) = nullptr;
     void (*output_positions)(const Params&, std::int64_t, std::vector<double>&) = nullptr;
+    void (*publish)(const H*, n4m_method_result_s&) = nullptr;
 };
 
 template <typename H>
@@ -213,6 +216,10 @@ class StatelessTransformAdapter final : public Adapter {
             kernel_.output_positions(params, width, positions);
             result_ = std::make_unique<n4m_method_result_s>();
             set_axis_positions(*result_, std::move(positions));
+        }
+        if (kernel_.publish != nullptr) {
+            result_ = std::make_unique<n4m_method_result_s>();
+            kernel_.publish(raw, *result_);
         }
         n_features_ = width;
         out_cols_ = cols;
@@ -781,6 +788,53 @@ std::unique_ptr<Adapter> make_tr_from_kubelka_munk(const MethodSpec&) {
          [](Scale* h) { delete h; },
          {},
          true}), kAligned);
+}
+
+// Concentrations to the absorbance of the mixture. The band table is a parameter,
+// so a fitted state is the number of components and N4ME replays the bands.
+std::unique_ptr<Adapter> make_tr_component_mixture(const MethodSpec&) {
+    struct Mixture {
+        std::vector<double> axis, spectra;
+    };
+    static const auto table = [](const Params& p) {
+        return n4m::core::BandTable{
+            p.get_doubles("wavelengths"),     p.get_doubles("band_centers"),
+            p.get_doubles("band_sigmas"),     p.get_doubles("band_amplitudes"),
+            p.get_doubles("band_gammas"),     p.get_ints("band_components"),
+            p.get_int("band_scale") == 1};
+    };
+    Kernel<Mixture> kernel{
+        [](Mixture** h, const Params& p) {
+            auto bands = table(p);
+            const auto last = std::max_element(bands.component.begin(), bands.component.end());
+            const std::int64_t components = last == bands.component.end() ? 1 : *last + 1;
+            auto spectra = n4m::core::component_spectra(bands, components);
+            *h = new Mixture{std::move(bands.axis), std::move(spectra)};
+            return N4M_OK;
+        },
+        [](const Mixture* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
+            n4m::core::mix_components(X, h->spectra, out);
+            return N4M_OK;
+        },
+        [](Mixture* h) { delete h; },
+        [](const Mixture* h, std::int64_t, std::int64_t* cols) {
+            *cols = static_cast<std::int64_t>(h->axis.size());
+            return N4M_OK;
+        },
+        true};
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p, std::int64_t width) {
+        const char* error = n4m::core::band_table_error(table(p), width);
+        if (error == nullptr) return N4M_OK;
+        set_error(ctx, error);
+        return N4M_ERR_INVALID_ARGUMENT;
+    };
+    kernel.publish = [](const Mixture* h, n4m_method_result_s& result) {
+        const auto cols = static_cast<std::int64_t>(h->axis.size());
+        set_output_axis(result, h->axis.data(), cols);
+        result.set_double_matrix("component_spectra", h->spectra,
+                                 static_cast<std::int64_t>(h->spectra.size()) / cols, cols);
+    };
+    return with_traits(stateless(std::move(kernel)), kAffine);
 }
 
 // ---- wavelets ---------------------------------------------------------------

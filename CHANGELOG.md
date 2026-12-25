@@ -27,6 +27,10 @@ lists the differences and what they change on 13 data sets.
 
 New regressor in every language: `models.specialized.koopman_pls` (in Python `n4m.roles.KoopmanPLS`), PLS on a feature map with the dynamics of its scores by extended dynamic mode decomposition, and a forecast `horizon` steps ahead.
 
+New in every language, to make spectra of known composition with a seed:
+
+- `preprocessing.signal_conversion.component_mixture`: spectra of the mixtures from Gaussian, Lorentzian and Voigt bands.
+
 Every language: a model with EMSC (`preprocessing.scatter.emsc`), EPO
 (`preprocessing.orthogonalization.epo`), COW (`preprocessing.alignment.cow_align`) or
 icoshift (`preprocessing.alignment.icoshift_align`) saved by release 1.6.1 or earlier is

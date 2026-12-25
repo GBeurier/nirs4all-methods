@@ -165,6 +165,23 @@ void fill_required(int32_t index, n4m_params_t* params) {
         } else if (std::strcmp(pi.name, "splices") == 0) {
             const double v[] = {1008.0, 1016.0};  // within the 1000-1022 test axis
             CHECK(n4m_params_set_double_array(params, pi.name, v, 2) == N4M_OK);
+        } else if (std::strcmp(pi.name, "wavelengths") == 0) {
+            const double v[] = {1000.0, 1005.0, 1010.0, 1015.0, 1022.0};
+            CHECK(n4m_params_set_double_array(params, pi.name, v, 5) == N4M_OK);
+        } else if (std::strcmp(pi.name, "band_centers") == 0 ||
+                   std::strcmp(pi.name, "band_sigmas") == 0 ||
+                   std::strcmp(pi.name, "band_amplitudes") == 0) {
+            // One band for each column of X.
+            const double low = pi.name[5] == 'c' ? 1000.0 : 1.0;
+            std::vector<double> v;
+            std::vector<int64_t> component;
+            for (int64_t j = 0; j < kCols; ++j) {
+                v.push_back(low + 0.5 * static_cast<double>(j));
+                component.push_back(j);
+            }
+            CHECK(n4m_params_set_double_array(params, pi.name, v.data(), kCols) == N4M_OK);
+            CHECK(n4m_params_set_int_array(params, "band_components", component.data(), kCols) ==
+                  N4M_OK);
         } else if (std::strcmp(pi.name, "white_reference") == 0) {
             const std::vector<double> v(static_cast<size_t>(kCols), 4.0);
             CHECK(n4m_params_set_double_array(params, pi.name, v.data(), kCols) == N4M_OK);
