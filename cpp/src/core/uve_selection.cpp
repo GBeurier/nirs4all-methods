@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/common/matrix_view.hpp"
+#include "core/component_coefficients.hpp"
 #include "core/stability_selection.hpp"
 #include "core/common/status.hpp"
 #include "core/model.hpp"
@@ -239,36 +240,40 @@ namespace {
     return N4M_OK;
 }
 
-[[nodiscard]] double monte_carlo_loo_predict(::n4m::core::Context& ctx,
-                                         const ::n4m::core::Config& base,
-                                         const std::vector<double>& Ztrain,
-                                         std::size_t train_rows,
-                                         std::size_t n_cols,
-                                         const std::vector<double>& ytrain,
-                                         std::int32_t k,
-                                         const double* xrow,
-                                         bool& ok) {
-    ::n4m::core::Config cfg = monte_carlo_pls_cfg(base, k);
-    auto Zv = const_cast<std::vector<double>&>(Ztrain);
-    auto Yv = const_cast<std::vector<double>&>(ytrain);
-    n4m_matrix_view_t Xview = rowmajor_f64_view(Zv, static_cast<std::int64_t>(train_rows),
-                                                static_cast<std::int64_t>(n_cols));
-    n4m_matrix_view_t Yview = rowmajor_f64_view(Yv, static_cast<std::int64_t>(train_rows), 1);
+// Predictions of one left-out row with 1..k components, from one fit: its
+// first j components are those of a fit with j components.
+[[nodiscard]] bool monte_carlo_loo_predict(::n4m::core::Context& ctx,
+                                           const ::n4m::core::Config& base,
+                                           std::vector<double>& Ztrain,
+                                           std::size_t train_rows,
+                                           std::size_t n_cols,
+                                           std::vector<double>& ytrain,
+                                           std::int32_t k,
+                                           const double* xrow,
+                                           std::vector<double>& pred) {
+    const ::n4m::core::Config cfg = monte_carlo_pls_cfg(base, k);
+    const n4m_matrix_view_t Xview = rowmajor_f64_view(
+        Ztrain, static_cast<std::int64_t>(train_rows), static_cast<std::int64_t>(n_cols));
+    const n4m_matrix_view_t Yview =
+        rowmajor_f64_view(ytrain, static_cast<std::int64_t>(train_rows), 1);
     std::unique_ptr<::n4m::core::Model> model;
-    if (::n4m::core::fit_model(ctx, cfg, Xview, Yview, model) != N4M_OK || !model) {
-        ok = false;
-        return 0.0;
+    std::vector<double> coefficients;
+    if (::n4m::core::fit_model(ctx, cfg, Xview, Yview, model) != N4M_OK || !model ||
+        ::n4m::core::compute_regression_coefficients_by_component(ctx, *model, coefficients) !=
+            N4M_OK) {
+        return false;
     }
     std::vector<double> xbuf(xrow, xrow + n_cols);
-    std::vector<double> pred(1, 0.0);
-    n4m_matrix_view_t xv = rowmajor_f64_view(xbuf, 1, static_cast<std::int64_t>(n_cols));
-    n4m_matrix_view_t pv = rowmajor_f64_view(pred, 1, 1);
-    if (::n4m::core::predict_into(ctx, *model, xv, pv) != N4M_OK) {
-        ok = false;
-        return 0.0;
+    const n4m_matrix_view_t xv = rowmajor_f64_view(xbuf, 1, static_cast<std::int64_t>(n_cols));
+    pred.assign(static_cast<std::size_t>(k), 0.0);
+    for (std::size_t j = 0; j < pred.size(); ++j) {
+        std::copy_n(coefficients.data() + j * n_cols, n_cols, model->coefficients.data());
+        std::vector<double> value(1, 0.0);
+        n4m_matrix_view_t pv = rowmajor_f64_view(value, 1, 1);
+        if (::n4m::core::predict_into(ctx, *model, xv, pv) != N4M_OK) return false;
+        pred[j] = value[0];
     }
-    ok = true;
-    return pred[0];
+    return true;
 }
 
 [[nodiscard]] n4m_status_t select_by_uve_monte_carlo(::n4m::core::Context& ctx,
@@ -338,29 +343,35 @@ namespace {
         if (maxk > static_cast<std::int32_t>(k_rows) - 1) maxk = static_cast<std::int32_t>(k_rows) - 1;
         if (maxk < 1) maxk = 1;
 
+        // A component count that one left-out row cannot fit is not a candidate.
+        std::vector<double> press(static_cast<std::size_t>(maxk), 0.0);
+        std::vector<double> pred;
+        for (std::size_t hold = 0; hold < k_rows && maxk > 0; ++hold) {
+            std::vector<double> Ztr((k_rows - 1) * total, 0.0);
+            std::vector<double> ytr(k_rows - 1, 0.0);
+            std::size_t w = 0;
+            for (std::size_t r = 0; r < k_rows; ++r) {
+                if (r == hold) continue;
+                for (std::size_t c = 0; c < total; ++c)
+                    Ztr[idx(w, total, c)] = Zcal[idx(r, total, c)];
+                ytr[w] = ycal[r];
+                ++w;
+            }
+            while (maxk > 0 && !monte_carlo_loo_predict(ctx, cfg, Ztr, k_rows - 1, total, ytr,
+                                                        maxk, &Zcal[idx(hold, total, 0)], pred)) {
+                --maxk;
+            }
+            for (std::size_t k = 0; k < static_cast<std::size_t>(maxk); ++k) {
+                const double e = ycal[hold] - pred[k];
+                press[k] += e * e;
+            }
+        }
         std::int32_t opt = 1;
         double best_press = std::numeric_limits<double>::infinity();
         for (std::int32_t k = 1; k <= maxk; ++k) {
-            double press = 0.0;
-            bool ok = true;
-            for (std::size_t hold = 0; hold < k_rows && ok; ++hold) {
-                std::vector<double> Ztr((k_rows - 1) * total, 0.0);
-                std::vector<double> ytr(k_rows - 1, 0.0);
-                std::size_t w = 0;
-                for (std::size_t r = 0; r < k_rows; ++r) {
-                    if (r == hold) continue;
-                    for (std::size_t c = 0; c < total; ++c)
-                        Ztr[idx(w, total, c)] = Zcal[idx(r, total, c)];
-                    ytr[w] = ycal[r];
-                    ++w;
-                }
-                const double pred = monte_carlo_loo_predict(ctx, cfg, Ztr, k_rows - 1, total,
-                                                        ytr, k, &Zcal[idx(hold, total, 0)], ok);
-                const double e = ycal[hold] - pred;
-                press += e * e;
-            }
-            if (ok && press < best_press) {
-                best_press = press;
+            const double value = press[static_cast<std::size_t>(k - 1)];
+            if (value < best_press) {
+                best_press = value;
                 opt = k;
             }
         }

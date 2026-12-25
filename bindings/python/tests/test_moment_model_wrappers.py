@@ -1206,6 +1206,10 @@ def test_native_aom_pls_and_pop_pls_selector_wrappers_smoke():
     assert pop["operator_kinds"].shape == (3,)
     assert pop["component_scores"].shape == (2, 3)
     assert pop["prefix_scores"].shape == (2,)
+    # Each prefix keeps the operator of least score, so its score is that minimum.
+    np.testing.assert_array_equal(
+        pop["prefix_scores"], pop["component_scores"].min(axis=1)
+    )
     assert pop["coefficients"].shape == (X.shape[1], 1)
     assert pop["input_coefficients"].shape == (X.shape[1], 1)
     assert pop["intercept"].shape == (1, 1)

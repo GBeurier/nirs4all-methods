@@ -210,6 +210,9 @@ Every language: kernel PLS with a linear kernel keeps its components when the me
 spectra is more than about 8,000 times their spread. With a ratio near 1e6 it could return
 the mean of the target. Other fits keep their bytes.
 
+Every language: `UVE(resampling="monte_carlo")` is two to four times faster and AOM with one
+operator for each component up to 40 % faster, with the same results.
+
 Every language: Savitzky-Golay returns a flat spectrum exactly, and 0 for its
 derivatives. The edges of `mode="interp"` differed by about 1e-16, and SNV after the
 filter scaled this rounding to values up to 28. Other spectra keep their bytes.

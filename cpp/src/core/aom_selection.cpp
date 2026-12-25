@@ -1190,14 +1190,11 @@ n4m_status_t select_aom_per_component(Context& ctx,
         double best_prefix_score = std::numeric_limits<double>::infinity();
         std::int32_t best_k = 1;
         for (std::int32_t k = 1; k <= max_components; ++k) {
-            std::vector<std::int32_t> prefix(selected.begin(), selected.begin() + k);
-            double score = std::numeric_limits<double>::infinity();
-            status = score_pop_sequence_cv(ctx, matrices, prefix, X, Y, plan, score);
-            if (status != N4M_OK) {
-                out = AomPerComponentSelectionResult{};
-                return status;
-            }
-            out.prefix_scores[static_cast<std::size_t>(k - 1)] = score;
+            // The search scored this prefix when it chose its last operator.
+            const auto last = static_cast<std::size_t>(k - 1);
+            const double score = out.component_scores[idx(
+                last, n_ops, static_cast<std::size_t>(selected[last]))];
+            out.prefix_scores[last] = score;
             if (k >= min_components && score < best_prefix_score) {
                 best_prefix_score = score;
                 best_k = k;

@@ -85,6 +85,45 @@ def test_mcuve_recorded_row_permutations_follow_sample_order():
     )
 
 
+def test_mcuve_chooses_components_by_leave_one_out_press():
+    """The stability equals that of scikit-learn fits, one for each component count."""
+    cross_decomposition = pytest.importorskip("sklearn.cross_decomposition")
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=(24, 6)) @ np.diag([5, 4, 3, 2, 1, 1])
+    y = x @ [0.1, 0.2, 0, 1, 2, 0] + 3.0 * rng.normal(size=24)
+    noise = rng.random(x.shape)
+    rows = [rng.permutation(24) for _ in range(4)]
+    z = np.hstack([x, noise])
+
+    def fit(k, train):
+        model = cross_decomposition.PLSRegression(n_components=k, scale=False)
+        return model.fit(z[train], y[train])
+
+    chosen, coefficients = [], []
+    for permutation in rows:
+        train = permutation[:18]
+        press = [
+            sum(
+                (y[i] - fit(k, train[train != i]).predict(z[[i]]).item()) ** 2
+                for i in train
+            )
+            for k in range(1, 5)
+        ]
+        chosen.append(int(np.argmin(press)) + 1)
+        coefficients.append(fit(chosen[-1], train).coef_.ravel())
+    assert len(set(chosen)) > 1
+    stability = np.abs(
+        np.mean(coefficients, axis=0) / np.std(coefficients, axis=0, ddof=1)
+    )
+
+    model = roles.UVE(
+        n_components=4, resampling="monte_carlo", n_runs=4, noise_scale=1.0
+    )
+    result = model.fit(x, y, draws=[noise.ravel(order="F"), *rows]).fit_result_
+    scores = [result["real_stability_scores"], result["noise_stability_scores"]]
+    np.testing.assert_allclose(np.ravel(scores), stability, rtol=1e-9)
+
+
 @pytest.mark.parametrize(
     ("selector", "options"),
     [
