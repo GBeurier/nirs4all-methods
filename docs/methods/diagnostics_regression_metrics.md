@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **C ABI (ABI 2):** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L874) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L871) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L889) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L886) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L868) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L880) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L883) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L877). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RegressionMetrics(*, conventions='standard')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3180).
+**Python (source-verified):** [`RegressionMetrics(*, conventions='standard')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3307).
 
 ```python
 from n4m.roles import RegressionMetrics
@@ -16,7 +16,7 @@ result = RegressionMetrics().run(predictions, observed)
 
 Align held-out predictions with measured values in sample order.
 
-**R (source-verified):** [`n4m_regression_metrics(conventions = "standard")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1083).
+**R (source-verified):** [`n4m_regression_metrics(conventions = "standard")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1099).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.regression_metrics', predicted, struct(), []
 
 Pair a column of predictions with observed values.
 
-**JavaScript / WASM (source-verified):** [`RegressionMetrics.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3438).
+**JavaScript / WASM (source-verified):** [`RegressionMetrics.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3537).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -13,6 +13,9 @@ Random wavelength-axis stretching.
 | `stretch_lo` | `double` | `0.99` | Lower bound of the wavelength stretch distribution. |
 | `stretch_hi` | `double` | `1.01` | Upper bound of the wavelength stretching factor. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
+| `stretch_mean` | `double` | `1.0` | Mean of the normal stretch factors. |
+| `stretch_std` | `double` | `0.005` | Standard deviation of the normal stretch factors. A factor of zero or less is refused. Minimum `0.0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -20,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_wavelength_stretch_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L30) · [`n4m_augmentation_wavelength_stretch_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L25) · [`n4m_augmentation_wavelength_stretch_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L33). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WavelengthStretch(*, stretch_lo=0.99, stretch_hi=1.01, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2556).
+**Python (source-verified):** [`WavelengthStretch(*, stretch_lo=0.99, stretch_hi=1.01, seed=None, distribution='uniform', stretch_mean=1, stretch_std=0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2668).
 
 ```python
 from n4m.roles import WavelengthStretch
@@ -30,7 +33,7 @@ X_aug = WavelengthStretch().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L927).
+**R (source-verified):** [`n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL, distribution = "uniform", stretch_mean = 1.0, stretch_std = 0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L943).
 
 ```r
 library(n4m)
@@ -49,7 +52,7 @@ result = n4m.procedure('augmentation.wavelength.wavelength_stretch', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`WavelengthStretch.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2710).
+**JavaScript / WASM (source-verified):** [`WavelengthStretch.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2806).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,7 +86,7 @@ No canonical publication specifies this augmenter; it is a wavelength-scale cali
 
 ### Mathematical principle
 
-With axis center $\bar\lambda$, draw $f_i\sim U(\text{stretch_lo},\text{stretch_hi})$ and evaluate $X'_i(\lambda_j)=X_i(\bar\lambda+(\lambda_j-\bar\lambda)/f_i)$ using linear interpolation. Factors above one broaden the coordinate scale.
+With axis center $\bar\lambda$, draw $f_i\sim U(\text{stretch_lo},\text{stretch_hi})$ and evaluate $X'_i(\lambda_j)=X_i(\bar\lambda+(\lambda_j-\bar\lambda)/f_i)$ using linear interpolation. Factors above one broaden the coordinate scale. With `distribution=normal`, $f_i$ is normal with mean `stretch_mean` and standard deviation `stretch_std`, and a factor of zero or less is refused.
 
 ### Appropriate uses
 

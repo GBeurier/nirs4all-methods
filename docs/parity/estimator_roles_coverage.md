@@ -8,19 +8,19 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**271 of 279 catalog entries covered.**
+**276 of 284 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
 | aom_pop | 24 | 25 |
-| augmentation | 39 | 39 |
+| augmentation | 40 | 40 |
 | diagnostics | 26 | 30 |
 | filters | 7 | 7 |
 | models | 49 | 50 |
-| preprocessing | 71 | 71 |
+| preprocessing | 73 | 73 |
 | selection | 29 | 29 |
 | splitters | 9 | 9 |
-| utilities | 17 | 19 |
+| utilities | 19 | 21 |
 
 | Method | Kind | Roles | Validated in |
 |---|---|---|---|
@@ -61,6 +61,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `augmentation.environmental.temperature` | procedure | augmenter | manifest only |
 | `augmentation.mixup.local_mixup` | procedure | augmenter | manifest only |
 | `augmentation.mixup.mixup` | procedure | augmenter | manifest only |
+| `augmentation.noise.detector_noise` | procedure | augmenter | manifest only |
 | `augmentation.noise.gaussian_noise` | procedure | augmenter | manifest only |
 | `augmentation.noise.hetero_noise` | procedure | augmenter | manifest only |
 | `augmentation.noise.multiplicative_noise` | procedure | augmenter | manifest only |
@@ -237,6 +238,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `preprocessing.scatter.snv` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.vsn` | estimator | transformer | manifest only |
 | `preprocessing.scatter.weighted_snv` | estimator | transformer | Python, R, JS/WASM |
+| `preprocessing.signal_conversion.component_mixture` | estimator | transformer | manifest only |
 | `preprocessing.signal_conversion.fraction_to_percent` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.signal_conversion.from_absorbance` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.signal_conversion.from_kubelka_munk` | estimator | transformer | manifest only |
@@ -245,6 +247,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `preprocessing.signal_conversion.reflectance_from_references` | estimator | transformer | manifest only |
 | `preprocessing.signal_conversion.splice_correction` | estimator | transformer | manifest only |
 | `preprocessing.signal_conversion.to_absorbance` | estimator | transformer | Python, R, JS/WASM |
+| `preprocessing.signal_conversion.to_atr` | estimator | transformer | manifest only |
 | `preprocessing.smoothing.gaussian` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.specialized.fck_static` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.transfer.direct_standardization` | estimator | transformer | Python, R, JS/WASM |
@@ -295,6 +298,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `splitters.spxy_fold` | procedure | splitter | manifest only |
 | `splitters.spxy_g_fold` | procedure | splitter | manifest only |
 | `splitters.systematic_circular` | procedure | splitter | manifest only |
+| `utilities.concentration_sampler` | procedure | generic | manifest only |
 | `utilities.finite_column_quantiles` | procedure | generic | manifest only |
 | `utilities.hotelling_t2` | procedure | generic | manifest only |
 | `utilities.moments` | procedure | generic | manifest only |
@@ -302,4 +306,5 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `utilities.ragged_summary` | procedure | generic | manifest only |
 | `utilities.signal_type_detector` | procedure | generic | manifest only |
 | `utilities.sweep` | procedure | generic | manifest only |
+| `utilities.target_sampler` | procedure | generic | manifest only |
 | `utilities.transfer_metrics` | procedure | generic | manifest only |

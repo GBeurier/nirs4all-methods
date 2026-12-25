@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** Â· _Fully-qualified_: `n4m.stats.energy_distance` Â
 
 **C ABI (ABI 2):** [`n4m_stats_energy_distance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L749). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EnergyDistance(*, n_permutations=999, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2702).
+**Python (source-verified):** [`EnergyDistance(*, n_permutations=999, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2829).
 
 ```python
 from n4m.roles import EnergyDistance
@@ -16,7 +16,7 @@ result = EnergyDistance().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L969).
+**R (source-verified):** [`n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L985).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.energy_distance', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`EnergyDistance.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2890).
+**JavaScript / WASM (source-verified):** [`EnergyDistance.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2989).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

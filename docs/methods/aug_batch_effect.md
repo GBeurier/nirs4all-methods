@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_batch_effect_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L72) · [`n4m_augmentation_batch_effect_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L66) · [`n4m_augmentation_batch_effect_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L75). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BatchEffect(*, offset_std=0, slope_std=0, gain_std=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1948).
+**Python (source-verified):** [`BatchEffect(*, offset_std=0, slope_std=0, gain_std=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2033).
 
 ```python
 from n4m.roles import BatchEffect
@@ -32,7 +32,7 @@ X_aug = BatchEffect().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L807).
+**R (source-verified):** [`n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L823).
 
 ```r
 library(n4m)
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.scattering.batch_effect', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1994).
+**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2069).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

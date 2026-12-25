@@ -17,7 +17,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_first_derivative_*`
 
 **C ABI (ABI 2):** [`n4m_transform_first_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L96) · [`n4m_transform_first_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L98) · [`n4m_transform_first_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L100). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FirstDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5909).
+**Python (source-verified):** [`FirstDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6036).
 
 ```python
 from n4m.roles import FirstDerivative
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_first_derivative(delta = 1.0, edge_order = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1575).
+**R (source-verified):** [`n4m_first_derivative(delta = 1.0, edge_order = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1591).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FirstDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6443).
+**JavaScript / WASM (source-verified):** [`FirstDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6542).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

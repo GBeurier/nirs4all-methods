@@ -29,7 +29,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_transform_resampler_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L13) · [`n4m_transform_resampler_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L21) · [`n4m_transform_resampler_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L22) · [`n4m_transform_resampler_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L25) · [`n4m_transform_resampler_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L27) · [`n4m_transform_resampler_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Resampler(*, target_wavelengths=(), method='linear', crop_min=0, crop_max=0, use_crop=False, fill_value=0, bounds_error=False, extrapolate=False, tgt_min=0, tgt_step=1, tgt_n=0, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6313).
+**Python (source-verified):** [`Resampler(*, target_wavelengths=(), method='linear', crop_min=0, crop_max=0, use_crop=False, fill_value=0, bounds_error=False, extrapolate=False, tgt_min=0, tgt_step=1, tgt_n=0, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6440).
 
 ```python
 from n4m.roles import Resampler
@@ -41,7 +41,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_resampler(target_wavelengths = c(), method = "linear", crop_min = 0.0, crop_max = 0.0, use_crop = FALSE, fill_value = 0.0, bounds_error = FALSE, extrapolate = FALSE, tgt_min = 0.0, tgt_step = 1.0, tgt_n = 0L, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1659).
+**R (source-verified):** [`n4m_resampler(target_wavelengths = c(), method = "linear", crop_min = 0.0, crop_max = 0.0, use_crop = FALSE, fill_value = 0.0, bounds_error = FALSE, extrapolate = FALSE, tgt_min = 0.0, tgt_step = 1.0, tgt_n = 0L, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1675).
 
 ```r
 library(n4m)
@@ -66,7 +66,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Choose new wavelengths inside the measured range.
 
-**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6901).
+**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7000).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

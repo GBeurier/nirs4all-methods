@@ -13,6 +13,9 @@ Add random polynomial baseline drift.
 | `coeff_min` | `double_array` | `[-0.01, -0.01, -0.01]` | Lower coefficient bound for each term in ascending power order. |
 | `coeff_max` | `double_array` | `[0.01, 0.01, 0.01]` | Upper coefficient bound for each term in ascending power order. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
+| `coeff_mean` | `double_array` | `[]` | Mean of the normal coefficients, one for each degree. Empty means zero. |
+| `coeff_std` | `double_array` | `[]` | Standard deviation of the normal coefficients, one for each degree. Its length sets the degree. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -20,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_poly_drift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L31) · [`n4m_augmentation_poly_drift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L25) · [`n4m_augmentation_poly_drift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PolyDrift(*, coeff_min=(-0.01, -0.01, -0.01), coeff_max=(0.01, 0.01, 0.01), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1400).
+**Python (source-verified):** [`PolyDrift(*, coeff_min=(-0.01, -0.01, -0.01), coeff_max=(0.01, 0.01, 0.01), seed=None, distribution='uniform', coeff_mean=(), coeff_std=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1421).
 
 ```python
 from n4m.roles import PolyDrift
@@ -30,7 +33,7 @@ X_aug = PolyDrift().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_poly_drift(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L711).
+**R (source-verified):** [`n4m_poly_drift(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL, distribution = "uniform", coeff_mean = c(), coeff_std = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L721).
 
 ```r
 library(n4m)
@@ -49,7 +52,7 @@ result = n4m.procedure('augmentation.drift.poly_drift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`PolyDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1393).
+**JavaScript / WASM (source-verified):** [`PolyDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1414).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,7 +86,7 @@ No canonical publication specifies these random coefficient ranges. The method i
 
 ### Mathematical principle
 
-Channels are mapped to $t_j\in[-1,1]$. For every order $k=0,\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between `coeff_min[k]` and `coeff_max[k]`, and $X'_{ij}=X_{ij}+\sum_{k=0}^{d}c_{ik}t_j^k$. The two arrays have the same length $d+1$, which sets the degree $d$.
+Channels are mapped to $t_j\in[-1,1]$. For every order $k=0,\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between `coeff_min[k]` and `coeff_max[k]`, or from a normal law of mean `coeff_mean[k]` and standard deviation `coeff_std[k]` with `distribution=normal`, and $X'_{ij}=X_{ij}+\sum_{k=0}^{d}c_{ik}t_j^k$. The two arrays have the same length $d+1$, which sets the degree $d$.
 
 ### Appropriate uses
 

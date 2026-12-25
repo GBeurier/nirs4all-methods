@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **284**
+- Curated records: **289**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -21,13 +21,13 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `5c815e0e33de8198fb61fcf09495245d71a25ea3f14de8ddb9e030c2b0f0c0c0`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `85540a936265885d185ae5c106ec8bd2a1fc3cfe380153699c5a7dc1e7c94a2a`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `89587e1a10f50d5fccb917c85e1f665709db9d5dc024d0515522af50220a2ba2`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `ee87f982c93370ed3645a6e65121ff99bdebd28ab16cef1caaffbba307f731c1`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `c7de783d61e7766c78dd44fd845c500137e893f63af82f2a191de63c7835fe1b`
 
 ## References by documentation page
 
@@ -414,6 +414,12 @@ No unique paper defines this interpolation augmenter. It is an internal model of
 No canonical publication specifies this augmenter; it is a wavelength-scale calibration heuristic whose exact interpolation is defined by the source.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/wavelength_stretch.h
+
+### [`augmentation_noise_detector_noise`](augmentation_noise_detector_noise.md) — Photodetector noise in electrons
+
+[EMVA 1288](https://www.emva.org/wp-content/uploads/EMVA1288Linear_4.0Release.pdf), release 4.0 linear (2021), equations 13 and 14. 1/f noise: Timmer, J. and König, M. (1995). On generating power law noise. Astronomy and Astrophysics 300, 707-710. Poisson numbers: Hörmann, W. (1993). Insurance: Mathematics and Economics 12(1), 39-45. [DOI](https://doi.org/10.1016/0167-6687(93)90997-4). Cross-check with GalSim: Rowe, B. T. P. et al. (2015). Astronomy and Computing 10, 121-150. [DOI](https://doi.org/10.1016/j.ascom.2015.02.002).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/detector_noise.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
 
 ### [`bagging_pls`](bagging_pls.md) — Bagging PLS
 
@@ -1547,6 +1553,12 @@ Population standardization uses the arithmetic mean and population variance. The
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/fitted_core.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.standard_scale.yaml
 
+### [`preprocessing_signal_conversion_component_mixture`](preprocessing_signal_conversion_component_mixture.md) — Spectra of mixtures from Voigt bands
+
+Al Azah, M. and Chandler-Wilde, S. N. (2021). Computation of the complex error function using modified trapezoidal rules. SIAM Journal on Numerical Analysis 59(5), 2346-2367. [DOI](https://doi.org/10.1137/20M1373037). The Voigt profile with the parameters of [SciPy](https://doi.org/10.1038/s41592-019-0686-2). Cross-check with the HITRAN tools: Kochanov, R. V. et al. (2016). Journal of Quantitative Spectroscopy and Radiative Transfer 177, 15-30. [DOI](https://doi.org/10.1016/j.jqsrt.2016.03.005).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/component_mixture.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
+
 ### [`preprocessing_signal_conversion_from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) — Inverse Kubelka–Munk remission function
 
 Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://doi.org/10.1002/col.5080010404.
@@ -1564,6 +1576,12 @@ Milton, Schaepman, Anderson, Kneubühler & Fox (2009), *Progress in field spectr
 Hueni & Bialek (2017), *Cause, effect, and correction of field spectroradiometer interchannel radiometric steps*, IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing 10(4), 1542–1551, https://doi.org/10.1109/JSTARS.2016.2625043.
 
 **Provenance:** https://doi.org/10.1109/JSTARS.2016.2625043; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/splice_correction.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py
+
+### [`preprocessing_signal_conversion_to_atr`](preprocessing_signal_conversion_to_atr.md) — Attenuated total reflection absorbance
+
+Harrick, N. J. and du Pré, F. K. (1966). Effective thickness of bulk materials and of thin films for internal reflection spectroscopy. Applied Optics 5(11), 1739-1743. [DOI](https://doi.org/10.1364/AO.5.001739). Exact reflectance: Byrnes, S. J. (2016). Multilayer optical calculations. [arXiv](https://arxiv.org/abs/1603.02720).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/attenuated_total_reflection.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
 
 ### [`pso_select`](pso_select.md) — PSO-PLS — Particle Swarm Optimisation
 
@@ -1763,6 +1781,12 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 **Provenance:** Current implementation: [cpp/src/core/t2_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/t2_selection.cpp).
 
+### [`utilities_concentration_sampler`](utilities_concentration_sampler.md) — Concentrations drawn from a statistical law
+
+Aitchison, J. and Shen, S. M. (1980). Logistic-normal distributions: some properties and uses. Biometrika 67(2), 261-272. [DOI](https://doi.org/10.1093/biomet/67.2.261). Gamma variables: Marsaglia, G. and Tsang, W. W. (2000). ACM Transactions on Mathematical Software 26(3), 363-372. [DOI](https://doi.org/10.1145/358407.358414).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/concentration_sampler.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
+
 ### [`utilities_finite_column_quantiles`](utilities_finite_column_quantiles.md) — Finite-only column quantiles with caller-ordered probabilities
 
 The primary comparison uses NumPy 1.26.4 nanquantile(method='linear') on columns where NaN is the only nonfinite value. On two 40-row designs the counts agree exactly and the maximum absolute quantile error is 1.39e-17. See https://numpy.org/doc/1.26/reference/generated/numpy.nanquantile.html.
@@ -1804,6 +1828,12 @@ No canonical scientific paper defines these thresholds. This is an n4m compatibi
 No canonical scientific paper defines this orchestration utility; it is a reproducible enumeration and scoring surface.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/sweep.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h
+
+### [`utilities_target_sampler`](utilities_target_sampler.md) — Targets and classes from concentrations
+
+Beasley, T. M., Erickson, S. and Allison, D. B. (2009). Rank-based inverse normal transformations are increasingly used, but are they merited? Behavior Genetics 39(5), 580-595. [DOI](https://doi.org/10.1007/s10519-009-9281-0). Ordered classes from a cut score: McCullagh, P. (1980). Regression models for ordinal data. Journal of the Royal Statistical Society B 42(2), 109-127. [DOI](https://doi.org/10.1111/j.2517-6161.1980.tb01109.x).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/target_sampler.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
 
 ### [`utilities_transfer_metrics`](utilities_transfer_metrics.md) — Source–target representation transfer metrics
 

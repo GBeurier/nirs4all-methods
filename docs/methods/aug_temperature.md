@@ -26,7 +26,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_temperature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L21) · [`n4m_augmentation_temperature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L13) · [`n4m_augmentation_temperature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1664).
+**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1700).
 
 ```python
 from n4m.roles import Temperature
@@ -36,7 +36,7 @@ X_aug = Temperature().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L753).
+**R (source-verified):** [`n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L763).
 
 ```r
 library(n4m)
@@ -57,7 +57,7 @@ result = n4m.procedure('augmentation.environmental.temperature', X_train, params
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`Temperature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1684).
+**JavaScript / WASM (source-verified):** [`Temperature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1708).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

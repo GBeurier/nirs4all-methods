@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 **C ABI (ABI 2):** [`n4m_stats_factor_association_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L510). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FactorAssociationExact(*, categorical=False, max_arrangements=1000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2733).
+**Python (source-verified):** [`FactorAssociationExact(*, categorical=False, max_arrangements=1000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2860).
 
 ```python
 from n4m.roles import FactorAssociationExact
@@ -16,7 +16,7 @@ result = FactorAssociationExact().run(X, y, labels=labels)
 
 Use one sample per row. Use a small sample so all distinct permutations can be enumerated. Put the corresponding measured responses in y. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L975).
+**R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L991).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.factor_association_exact', X, struct(), [], 
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample. Use a small sample for exact enumeration.
 
-**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2918).
+**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3017).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

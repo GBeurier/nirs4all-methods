@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_snv_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L371). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightSNV()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3170).
+**Python (source-verified):** [`PreflightSNV()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3297).
 
 ```python
 from n4m.roles import PreflightSNV
@@ -16,7 +16,7 @@ result = PreflightSNV().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_snv()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1077).
+**R (source-verified):** [`n4m_preflight_snv()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1093).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.preflight_snv', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`PreflightSNV.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3415).
+**JavaScript / WASM (source-verified):** [`PreflightSNV.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3514).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

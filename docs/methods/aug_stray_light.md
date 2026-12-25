@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_stray_light_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L73) · [`n4m_augmentation_stray_light_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L66) · [`n4m_augmentation_stray_light_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L78). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`StrayLight(*, stray_light_fraction=0.001, edge_enhancement=2, edge_width=0.1, include_peak_truncation=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1547).
+**Python (source-verified):** [`StrayLight(*, stray_light_fraction=0.001, edge_enhancement=2, edge_width=0.1, include_peak_truncation=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1583).
 
 ```python
 from n4m.roles import StrayLight
@@ -32,7 +32,7 @@ X_aug = StrayLight().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_stray_light(stray_light_fraction = 0.001, edge_enhancement = 2.0, edge_width = 0.1, include_peak_truncation = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L735).
+**R (source-verified):** [`n4m_stray_light(stray_light_fraction = 0.001, edge_enhancement = 2.0, edge_width = 0.1, include_peak_truncation = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L745).
 
 ```r
 library(n4m)
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.edge_artifacts.stray_light', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1541).
+**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1565).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

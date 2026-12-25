@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_repeatability_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightRepeatability(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3151).
+**Python (source-verified):** [`PreflightRepeatability(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3278).
 
 ```python
 from n4m.roles import PreflightRepeatability
@@ -16,7 +16,7 @@ result = PreflightRepeatability().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_preflight_repeatability(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1071).
+**R (source-verified):** [`n4m_preflight_repeatability(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1087).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.preflight_repeatability', X, struct(), [], [
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`PreflightRepeatability.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3393).
+**JavaScript / WASM (source-verified):** [`PreflightRepeatability.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3492).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

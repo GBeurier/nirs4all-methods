@@ -13,6 +13,8 @@ Random local wavelength warping.
 | `n_control_points` | `int` | `5` | Number of regularly placed anchors defining the smooth distortion. Minimum `1`. |
 | `max_shift` | `double` | `1.0` | Maximum magnitude of the wavelength displacement at a control point. Minimum `0.0`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
+| `shift_std` | `double` | `0.5` | Standard deviation of the normal shifts of the control points, in the unit of the axis. Minimum `0.0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -20,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_local_warp_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L41) · [`n4m_augmentation_local_warp_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L35) · [`n4m_augmentation_local_warp_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L44). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalWarp(*, n_control_points=5, max_shift=1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2512).
+**Python (source-verified):** [`LocalWarp(*, n_control_points=5, max_shift=1, seed=None, distribution='uniform', shift_std=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2597).
 
 ```python
 from n4m.roles import LocalWarp
@@ -30,7 +32,7 @@ X_aug = LocalWarp().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L915).
+**R (source-verified):** [`n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL, distribution = "uniform", shift_std = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L931).
 
 ```r
 library(n4m)
@@ -49,7 +51,7 @@ result = n4m.procedure('augmentation.wavelength.local_warp', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LocalWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2650).
+**JavaScript / WASM (source-verified):** [`LocalWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2729).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,7 +85,7 @@ No paper is canonical for this exact local-warp heuristic. The native source, ra
 
 ### Mathematical principle
 
-Choose `n_control_points` equally spaced wavelengths, draw their shifts from $U(-m,m)$ where $m$ is `max_shift`, linearly interpolate the shift field $s_i(\lambda)$, and compute $X'_i(\lambda)=X_i(\lambda-s_i(\lambda))$ by linear interpolation.
+Choose `n_control_points` equally spaced wavelengths, draw their shifts from $U(-m,m)$ where $m$ is `max_shift`, linearly interpolate the shift field $s_i(\lambda)$, and compute $X'_i(\lambda)=X_i(\lambda-s_i(\lambda))$ by linear interpolation. With `distribution=normal`, the shifts are normal with mean zero and standard deviation `shift_std`.
 
 ### Appropriate uses
 

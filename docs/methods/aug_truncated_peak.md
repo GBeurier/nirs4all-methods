@@ -25,7 +25,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_truncated_peak_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L108) · [`n4m_augmentation_truncated_peak_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L100) · [`n4m_augmentation_truncated_peak_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L113). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TruncatedPeak(*, peak_probability=0.5, amplitude_min=0.01, amplitude_max=0.1, width_min=50, width_max=200, left_edge=True, right_edge=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1575).
+**Python (source-verified):** [`TruncatedPeak(*, peak_probability=0.5, amplitude_min=0.01, amplitude_max=0.1, width_min=50, width_max=200, left_edge=True, right_edge=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1611).
 
 ```python
 from n4m.roles import TruncatedPeak
@@ -35,7 +35,7 @@ X_aug = TruncatedPeak().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_truncated_peak(peak_probability = 0.5, amplitude_min = 0.01, amplitude_max = 0.1, width_min = 50.0, width_max = 200.0, left_edge = TRUE, right_edge = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L741).
+**R (source-verified):** [`n4m_truncated_peak(peak_probability = 0.5, amplitude_min = 0.01, amplitude_max = 0.1, width_min = 50.0, width_max = 200.0, left_edge = TRUE, right_edge = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L751).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.edge_artifacts.truncated_peak', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`TruncatedPeak.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1583).
+**JavaScript / WASM (source-verified):** [`TruncatedPeak.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1607).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, clip_lower=None, clip_upper=None, clip_tolerance=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3226).
+**Python (source-verified):** [`SpectralEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, clip_lower=None, clip_upper=None, clip_tolerance=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3353).
 
 ```python
 from n4m.roles import SpectralEventsQc
@@ -16,7 +16,7 @@ result = SpectralEventsQc().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1095).
+**R (source-verified):** [`n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1111).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.spectral_events_qc', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SpectralEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3498).
+**JavaScript / WASM (source-verified):** [`SpectralEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3597).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.classification`** · _Fully-qualified_: `n4m.esti
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PLSDA(*, n_components=2, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3854).
+**Python (source-verified):** [`PLSDA(*, n_components=2, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3981).
 
 ```python
 from n4m.roles import PLSDA
@@ -18,7 +18,7 @@ classes = model.predict(X_new)
 
 Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1191).
+**R (source-verified):** [`n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1207).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4152).
+**JavaScript / WASM (source-verified):** [`PLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4251).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

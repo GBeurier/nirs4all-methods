@@ -23,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_scatter_sim_msc_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L17) · [`n4m_augmentation_scatter_sim_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L13) · [`n4m_augmentation_scatter_sim_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ScatterSimMSC(*, a_low=-0.05, a_high=0.05, b_low=0.9, b_high=1.1, seed=None, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2148).
+**Python (source-verified):** [`ScatterSimMSC(*, a_low=-0.05, a_high=0.05, b_low=0.9, b_high=1.1, seed=None, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2233).
 
 ```python
 from n4m.roles import ScatterSimMSC
@@ -33,7 +33,7 @@ X_aug = ScatterSimMSC().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L837).
+**R (source-verified):** [`n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L853).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.scattering.scatter_sim_msc', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2212).
+**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2287).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

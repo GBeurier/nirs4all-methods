@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_local_clip_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L88) · [`n4m_augmentation_local_clip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L83) · [`n4m_augmentation_local_clip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalClip(*, n_regions=1, width_lo=5, width_hi=15, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2315).
+**Python (source-verified):** [`LocalClip(*, n_regions=1, width_lo=5, width_hi=15, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2400).
 
 ```python
 from n4m.roles import LocalClip
@@ -31,7 +31,7 @@ X_aug = LocalClip().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L867).
+**R (source-verified):** [`n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L883).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.local_clip', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LocalClip.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2397).
+**JavaScript / WASM (source-verified):** [`LocalClip.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2472).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

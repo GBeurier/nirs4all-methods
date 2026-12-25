@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_hetero_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L50) · [`n4m_augmentation_hetero_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L45) · [`n4m_augmentation_hetero_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HeteroNoise(*, noise_base=0.001, noise_signal_dep=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1788).
+**Python (source-verified):** [`HeteroNoise(*, noise_base=0.001, noise_signal_dep=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1873).
 
 ```python
 from n4m.roles import HeteroNoise
@@ -31,7 +31,7 @@ X_aug = HeteroNoise().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L777).
+**R (source-verified):** [`n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L793).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.noise.hetero_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`HeteroNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1821).
+**JavaScript / WASM (source-verified):** [`HeteroNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1896).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

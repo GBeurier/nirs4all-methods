@@ -24,7 +24,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_spectral_quality_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L93) · [`n4m_outlier_detection_spectral_quality_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L84) · [`n4m_outlier_detection_spectral_quality_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SpectralQualityFilter(*, max_nan_ratio=0.1, max_zero_ratio=0.5, min_variance=1e-08, max_value=None, min_value=None, check_inf=True, diagnostics=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3484).
+**Python (source-verified):** [`SpectralQualityFilter(*, max_nan_ratio=0.1, max_zero_ratio=0.5, min_variance=1e-08, max_value=None, min_value=None, check_inf=True, diagnostics=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3611).
 
 ```python
 from n4m.roles import SpectralQualityFilter
@@ -36,7 +36,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE, diagnostics = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1143).
+**R (source-verified):** [`n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE, diagnostics = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1159).
 
 ```r
 library(n4m)
@@ -60,7 +60,7 @@ model.close();
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SpectralQualityFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3787).
+**JavaScript / WASM (source-verified):** [`SpectralQualityFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3886).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

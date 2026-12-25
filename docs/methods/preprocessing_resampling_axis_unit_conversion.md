@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.resampling`** · _Fully-qualified_: `n4m.transform
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AxisUnitConversion(*, source_unit='nm', target_unit='cm-1', spectral_density=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6189).
+**Python (source-verified):** [`AxisUnitConversion(*, source_unit='nm', target_unit='cm-1', spectral_density=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6316).
 
 ```python
 from n4m.roles import AxisUnitConversion
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1629).
+**R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1645).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6745).
+**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6844).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

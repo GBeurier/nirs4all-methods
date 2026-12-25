@@ -23,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_instrument_broaden_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L90) · [`n4m_augmentation_instrument_broaden_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L83) · [`n4m_augmentation_instrument_broaden_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L93). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`InstrumentBroaden(*, fwhm=5, use_fwhm_range=False, fwhm_low=3, fwhm_high=8, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2062).
+**Python (source-verified):** [`InstrumentBroaden(*, fwhm=5, use_fwhm_range=False, fwhm_low=3, fwhm_high=8, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2147).
 
 ```python
 from n4m.roles import InstrumentBroaden
@@ -33,7 +33,7 @@ X_aug = InstrumentBroaden().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_instrument_broaden(fwhm = 5.0, use_fwhm_range = FALSE, fwhm_low = 3.0, fwhm_high = 8.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L825).
+**R (source-verified):** [`n4m_instrument_broaden(fwhm = 5.0, use_fwhm_range = FALSE, fwhm_low = 3.0, fwhm_high = 8.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L841).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.scattering.instrument_broaden', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`InstrumentBroaden.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2119).
+**JavaScript / WASM (source-verified):** [`InstrumentBroaden.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2194).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -1322,6 +1322,16 @@ export interface LinearDriftParams {
     slope_max?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "uniform". */
+    distribution?: "uniform" | "normal";
+    /** Default 0. */
+    offset_mean?: number;
+    /** Default 0.025. */
+    offset_std?: number;
+    /** Default 0. */
+    slope_mean?: number;
+    /** Default 0.005. */
+    slope_std?: number;
 }
 
 /** Native `augmentation.drift.linear_drift` (augmenter). */
@@ -1333,6 +1343,11 @@ export class LinearDrift extends NativeProcedure implements Augmenter {
         slope_min: "double",
         slope_max: "double",
         seed: "int",
+        distribution: "enum",
+        offset_mean: "double",
+        offset_std: "double",
+        slope_mean: "double",
+        slope_std: "double",
     } as const;
 
     constructor(params: LinearDriftParams = {}) {
@@ -1387,6 +1402,12 @@ export interface PolyDriftParams {
     coeff_max?: number[];
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "uniform". */
+    distribution?: "uniform" | "normal";
+    /** Default []. */
+    coeff_mean?: number[];
+    /** Default []. */
+    coeff_std?: number[];
 }
 
 /** Native `augmentation.drift.poly_drift` (augmenter). */
@@ -1396,6 +1417,9 @@ export class PolyDrift extends NativeProcedure implements Augmenter {
         coeff_min: "double_array",
         coeff_max: "double_array",
         seed: "int",
+        distribution: "enum",
+        coeff_mean: "double_array",
+        coeff_std: "double_array",
     } as const;
 
     constructor(params: PolyDriftParams = {}) {
@@ -1771,6 +1795,57 @@ export class Mixup extends NativeProcedure implements TargetMixingAugmenter {
     }
 }
 NativeMethod.register("augmentation.mixup.mixup", Mixup);
+
+/** Parameters of DetectorNoise; unset values take the native defaults. */
+export interface DetectorNoiseParams {
+    /** Default "absorbance". */
+    signal?: "absorbance" | "intensity";
+    /** Default 1000000. */
+    reference_electrons?: number;
+    /** Default 0. */
+    dark_electrons?: number;
+    /** Default true. */
+    shot_noise?: boolean;
+    /** Default 100. */
+    read_noise?: number;
+    /** Default 0. */
+    flicker_noise?: number;
+    /** Default 1. */
+    flicker_exponent?: number;
+    /** Default 0. */
+    full_well?: number;
+    /** Default 0. */
+    adc_bits?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `augmentation.noise.detector_noise` (augmenter). */
+export class DetectorNoise extends NativeProcedure implements Augmenter {
+    readonly methodId = "augmentation.noise.detector_noise";
+    readonly paramTypes = {
+        signal: "enum",
+        reference_electrons: "double",
+        dark_electrons: "double",
+        shot_noise: "bool",
+        read_noise: "double",
+        flicker_noise: "double",
+        flicker_exponent: "double",
+        full_well: "double",
+        adc_bits: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: DetectorNoiseParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    augment(X: Matrix, axis?: Float64Array | number[]): Matrix {
+        return this.augmentMatrix(X, axis);
+    }
+}
+NativeMethod.register("augmentation.noise.detector_noise", DetectorNoise);
 
 /** Parameters of GaussianNoise; unset values take the native defaults. */
 export interface GaussianNoiseParams {
@@ -2644,6 +2719,10 @@ export interface LocalWarpParams {
     max_shift?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "uniform". */
+    distribution?: "uniform" | "normal";
+    /** Default 0.5. */
+    shift_std?: number;
 }
 
 /** Native `augmentation.wavelength.local_warp` (augmenter). */
@@ -2653,6 +2732,8 @@ export class LocalWarp extends NativeProcedure implements Augmenter {
         n_control_points: "int",
         max_shift: "double",
         seed: "int",
+        distribution: "enum",
+        shift_std: "double",
     } as const;
 
     constructor(params: LocalWarpParams = {}) {
@@ -2674,6 +2755,12 @@ export interface WavelengthShiftParams {
     shift_hi?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "uniform". */
+    distribution?: "uniform" | "normal";
+    /** Default 0. */
+    shift_mean?: number;
+    /** Default 0.5. */
+    shift_std?: number;
 }
 
 /** Native `augmentation.wavelength.wavelength_shift` (augmenter). */
@@ -2683,6 +2770,9 @@ export class WavelengthShift extends NativeProcedure implements Augmenter {
         shift_lo: "double",
         shift_hi: "double",
         seed: "int",
+        distribution: "enum",
+        shift_mean: "double",
+        shift_std: "double",
     } as const;
 
     constructor(params: WavelengthShiftParams = {}) {
@@ -2704,6 +2794,12 @@ export interface WavelengthStretchParams {
     stretch_hi?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "uniform". */
+    distribution?: "uniform" | "normal";
+    /** Default 1. */
+    stretch_mean?: number;
+    /** Default 0.005. */
+    stretch_std?: number;
 }
 
 /** Native `augmentation.wavelength.wavelength_stretch` (augmenter). */
@@ -2713,6 +2809,9 @@ export class WavelengthStretch extends NativeProcedure implements Augmenter {
         stretch_lo: "double",
         stretch_hi: "double",
         seed: "int",
+        distribution: "enum",
+        stretch_mean: "double",
+        stretch_std: "double",
     } as const;
 
     constructor(params: WavelengthStretchParams = {}) {
@@ -7536,6 +7635,48 @@ export class WeightedSNV extends NativeEstimator implements Transformer {
 }
 NativeMethod.register("preprocessing.scatter.weighted_snv", WeightedSNV);
 
+/** Parameters of ComponentMixture; unset values take the native defaults. */
+export interface ComponentMixtureParams {
+    /** Required. */
+    wavelengths?: number[];
+    /** Required. */
+    band_centers?: number[];
+    /** Required. */
+    band_sigmas?: number[];
+    /** Required. */
+    band_amplitudes?: number[];
+    /** Default []. */
+    band_gammas?: number[];
+    /** Default []. */
+    band_components?: number[];
+    /** Default "peak". */
+    band_scale?: "peak" | "area";
+}
+
+/** Native `preprocessing.signal_conversion.component_mixture` (transformer). */
+export class ComponentMixture extends NativeEstimator implements Transformer {
+    readonly methodId = "preprocessing.signal_conversion.component_mixture";
+    readonly paramTypes = {
+        wavelengths: "double_array",
+        band_centers: "double_array",
+        band_sigmas: "double_array",
+        band_amplitudes: "double_array",
+        band_gammas: "double_array",
+        band_components: "int_array",
+        band_scale: "enum",
+    } as const;
+
+    constructor(params: ComponentMixtureParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("preprocessing.signal_conversion.component_mixture", ComponentMixture);
+
 /** Parameters of FractionToPercent; unset values take the native defaults. */
 export interface FractionToPercentParams {
 }
@@ -7757,6 +7898,45 @@ export class ToAbsorbance extends NativeEstimator implements Transformer {
     }
 }
 NativeMethod.register("preprocessing.signal_conversion.to_absorbance", ToAbsorbance);
+
+/** Parameters of ToAtr; unset values take the native defaults. */
+export interface ToAtrParams {
+    /** Default 2.42. */
+    crystal_index?: number;
+    /** Default 1.5. */
+    sample_index?: number;
+    /** Default 45. */
+    angle?: number;
+    /** Default 1. */
+    reflections?: number;
+    /** Default "unpolarized". */
+    polarization?: "unpolarized" | "s" | "p";
+    /** Default 1. */
+    path_length?: number;
+}
+
+/** Native `preprocessing.signal_conversion.to_atr` (transformer). Required fit inputs: axis. */
+export class ToAtr extends NativeEstimator implements Transformer {
+    readonly methodId = "preprocessing.signal_conversion.to_atr";
+    readonly paramTypes = {
+        crystal_index: "double",
+        sample_index: "double",
+        angle: "double",
+        reflections: "double",
+        polarization: "enum",
+        path_length: "double",
+    } as const;
+
+    constructor(params: ToAtrParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("preprocessing.signal_conversion.to_atr", ToAtr);
 
 /** Parameters of Gaussian; unset values take the native defaults. */
 export interface GaussianParams {
@@ -9853,6 +10033,39 @@ export class SystematicCircular extends NativeProcedure implements Splitter {
 }
 NativeMethod.register("splitters.systematic_circular", SystematicCircular);
 
+/** Parameters of ConcentrationSampler; unset values take the native defaults. */
+export interface ConcentrationSamplerParams {
+    /** Default "dirichlet". */
+    law?: "dirichlet" | "uniform" | "lognormal" | "logistic_normal";
+    /** Required. */
+    n_samples?: number;
+    /** Default []. */
+    correlation?: number[];
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `utilities.concentration_sampler` (generic). */
+export class ConcentrationSampler extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.concentration_sampler";
+    readonly paramTypes = {
+        law: "enum",
+        n_samples: "int",
+        correlation: "double_array",
+        seed: "int",
+    } as const;
+
+    constructor(params: ConcentrationSamplerParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.concentration_sampler", ConcentrationSampler);
+
 /** Parameters of FiniteColumnQuantiles; unset values take the native defaults. */
 export interface FiniteColumnQuantilesParams {
     /** Required. */
@@ -10083,6 +10296,51 @@ export class Sweep extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("utilities.sweep", Sweep);
+
+/** Parameters of TargetSampler; unset values take the native defaults. */
+export interface TargetSamplerParams {
+    /** Required. */
+    coefficients?: number[];
+    /** Default "linear". */
+    law?: "linear" | "uniform" | "normal" | "lognormal" | "classes";
+    /** Default 0.5. */
+    lognormal_sigma?: number;
+    /** Default []. */
+    target_range?: number[];
+    /** Default 0. */
+    noise_std?: number;
+    /** Default []. */
+    thresholds?: number[];
+    /** Default []. */
+    class_weights?: number[];
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `utilities.target_sampler` (generic). */
+export class TargetSampler extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.target_sampler";
+    readonly paramTypes = {
+        coefficients: "double_array",
+        law: "enum",
+        lognormal_sigma: "double",
+        target_range: "double_array",
+        noise_std: "double",
+        thresholds: "double_array",
+        class_weights: "double_array",
+        seed: "int",
+    } as const;
+
+    constructor(params: TargetSamplerParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.target_sampler", TargetSampler);
 
 /** Parameters of TransferMetrics; unset values take the native defaults. */
 export interface TransferMetricsParams {

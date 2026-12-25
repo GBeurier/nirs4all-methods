@@ -15,6 +15,11 @@ Add random offset and linear slope drift.
 | `slope_min` | `double` | `-0.01` | Lowest tilt per channel used in generating additive linear drift. |
 | `slope_max` | `double` | `0.01` | Highest tilt per channel used in generating additive linear drift. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
+| `offset_mean` | `double` | `0.0` | Mean of the normal offsets. |
+| `offset_std` | `double` | `0.025` | Standard deviation of the normal offsets. Minimum `0.0`. |
+| `slope_mean` | `double` | `0.0` | Mean of the normal slopes. |
+| `slope_std` | `double` | `0.005` | Standard deviation of the normal slopes. Minimum `0.0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -22,7 +27,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_linear_drift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L21) · [`n4m_augmentation_linear_drift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L15) · [`n4m_augmentation_linear_drift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LinearDrift(*, offset_min=-0.05, offset_max=0.05, slope_min=-0.01, slope_max=0.01, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1341).
+**Python (source-verified):** [`LinearDrift(*, offset_min=-0.05, offset_max=0.05, slope_min=-0.01, slope_max=0.01, seed=None, distribution='uniform', offset_mean=0, offset_std=0.025, slope_mean=0, slope_std=0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1341).
 
 ```python
 from n4m.roles import LinearDrift
@@ -32,7 +37,7 @@ X_aug = LinearDrift().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L699).
+**R (source-verified):** [`n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL, distribution = "uniform", offset_mean = 0.0, offset_std = 0.025, slope_mean = 0.0, slope_std = 0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L709).
 
 ```r
 library(n4m)
@@ -51,7 +56,7 @@ result = n4m.procedure('augmentation.drift.linear_drift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1328).
+**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1338).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +90,7 @@ No unique paper defines this augmenter. Additive offset and slope perturbation i
 
 ### Mathematical principle
 
-For spectrum $i$, draw $a_i\sim U(a_{min},a_{max})$ and $b_i\sim U(b_{min},b_{max})$, then set $X'_{ij}=X_{ij}+a_i+b_i(j-\bar j)$. Centering the implicit channel index makes `offset_*` the drift at the spectral midpoint and `slope_*` the per-index gradient.
+For spectrum $i$, draw $a_i\sim U(a_{min},a_{max})$ and $b_i\sim U(b_{min},b_{max})$, then set $X'_{ij}=X_{ij}+a_i+b_i(j-\bar j)$. Centering the implicit channel index makes `offset_*` the drift at the spectral midpoint and `slope_*` the per-index gradient. With `distribution=normal`, $a_i$ and $b_i$ are normal with the means and standard deviations of the `_mean` and `_std` parameters.
 
 ### Appropriate uses
 

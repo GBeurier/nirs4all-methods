@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_spline_x_perturbations_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L33) · [`n4m_augmentation_spline_x_perturbations_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L26) · [`n4m_augmentation_spline_x_perturbations_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L36). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SplineXPerturbations(*, spline_degree=3, perturbation_density=0.05, perturbation_range_min=-0.1, perturbation_range_max=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2440).
+**Python (source-verified):** [`SplineXPerturbations(*, spline_degree=3, perturbation_density=0.05, perturbation_range_min=-0.1, perturbation_range_max=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2525).
 
 ```python
 from n4m.roles import SplineXPerturbations
@@ -32,7 +32,7 @@ X_aug = SplineXPerturbations().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spline_x_perturbations(spline_degree = 3L, perturbation_density = 0.05, perturbation_range_min = -0.1, perturbation_range_max = 0.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L897).
+**R (source-verified):** [`n4m_spline_x_perturbations(spline_degree = 3L, perturbation_density = 0.05, perturbation_range_min = -0.1, perturbation_range_max = 0.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L913).
 
 ```r
 library(n4m)
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.splines.spline_x_perturbations', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineXPerturbations.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2558).
+**JavaScript / WASM (source-verified):** [`SplineXPerturbations.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2633).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

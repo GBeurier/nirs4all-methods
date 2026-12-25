@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.clustering`** · _Fully-qualified_: `n4m.metrics.clu
 
 **C ABI (ABI 2):** [`n4m_preflight_adjusted_rand_index`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L243). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AdjustedRandIndex(*, trivial_partition='undefined')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2578).
+**Python (source-verified):** [`AdjustedRandIndex(*, trivial_partition='undefined')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2705).
 
 ```python
 from n4m.roles import AdjustedRandIndex
@@ -16,7 +16,7 @@ result = AdjustedRandIndex().run(X, labels=labels, groups=groups)
 
 Use one sample per row. Assign an integer label to each row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L933).
+**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L949).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.adjusted_rand_index', X, struct(), [], [], a
 
 Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2736).
+**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2835).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

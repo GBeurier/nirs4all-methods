@@ -45,7 +45,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_metrics_approximate_press_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L901). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ApproximatePress(*, max_components=10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2603).
+**Python (source-verified):** [`ApproximatePress(*, max_components=10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2730).
 
 ```python
 from n4m.roles import ApproximatePress
@@ -55,7 +55,7 @@ result = ApproximatePress().run(X, y)
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_approximate_press(max_components = 10L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L939).
+**R (source-verified):** [`n4m_approximate_press(max_components = 10L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L955).
 
 ```r
 library(n4m)
@@ -74,7 +74,7 @@ result = n4m.procedure('diagnostics.approximate_press', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ApproximatePress.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2760).
+**JavaScript / WASM (source-verified):** [`ApproximatePress.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2859).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

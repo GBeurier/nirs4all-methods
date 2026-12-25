@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_local_mixup_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L27) · [`n4m_augmentation_local_mixup_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L23) · [`n4m_augmentation_local_mixup_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalMixup(*, alpha=0.2, k_neighbors=5, seed=None, return_lineage=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1707).
+**Python (source-verified):** [`LocalMixup(*, alpha=0.2, k_neighbors=5, seed=None, return_lineage=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1743).
 
 ```python
 from n4m.roles import LocalMixup
@@ -31,7 +31,7 @@ X_aug, y_aug = LocalMixup().augment(X_train, y_train)
 
 Use one sample per row. Put the corresponding measured responses in y_train.
 
-**R (source-verified):** [`n4m_local_mixup(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L759).
+**R (source-verified):** [`n4m_local_mixup(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L769).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.mixup.local_mixup', X_train, struct(), [], 
 
 Use training spectra only. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1722).
+**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1746).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

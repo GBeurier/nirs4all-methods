@@ -23,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_spline_curve_simplification_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L78) · [`n4m_augmentation_spline_curve_simplification_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L73) · [`n4m_augmentation_spline_curve_simplification_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SplineCurveSimplification(*, spline_points=-1, uniform=False, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2393).
+**Python (source-verified):** [`SplineCurveSimplification(*, spline_points=-1, uniform=False, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2478).
 
 ```python
 from n4m.roles import SplineCurveSimplification
@@ -33,7 +33,7 @@ X_aug = SplineCurveSimplification().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spline_curve_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L885).
+**R (source-verified):** [`n4m_spline_curve_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L901).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.splines.spline_curve_simplification', X_tra
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2497).
+**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2572).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

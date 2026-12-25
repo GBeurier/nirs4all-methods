@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.local_
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LocalDensity(*, valid_mask=(), mode='training', n_neighbors=20, neighbourhood='k_distance', density_offset=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2835).
+**Python (source-verified):** [`LocalDensity(*, valid_mask=(), mode='training', n_neighbors=20, neighbourhood='k_distance', density_offset=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2962).
 
 ```python
 from n4m.roles import LocalDensity
@@ -16,7 +16,7 @@ result = LocalDensity().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1005).
+**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1021).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.local_density', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`LocalDensity.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3058).
+**JavaScript / WASM (source-verified):** [`LocalDensity.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3157).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

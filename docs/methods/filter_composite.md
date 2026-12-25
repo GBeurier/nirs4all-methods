@@ -31,7 +31,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_composite_add_leverage`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L109) · [`n4m_outlier_detection_composite_add_quality`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L112) · [`n4m_outlier_detection_composite_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L115) · [`n4m_outlier_detection_composite_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L105) · [`n4m_outlier_detection_composite_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L107). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Composite(*, mode='any', with_leverage=True, leverage_method='hat', leverage_threshold_multiplier=2, leverage_absolute_threshold=None, leverage_n_components=0, leverage_center=True, with_quality=True, quality_max_nan_ratio=0.1, quality_max_zero_ratio=0.5, quality_min_variance=1e-08, quality_max_value=None, quality_min_value=None, quality_check_inf=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3366).
+**Python (source-verified):** [`Composite(*, mode='any', with_leverage=True, leverage_method='hat', leverage_threshold_multiplier=2, leverage_absolute_threshold=None, leverage_n_components=0, leverage_center=True, with_quality=True, quality_max_nan_ratio=0.1, quality_max_zero_ratio=0.5, quality_min_variance=1e-08, quality_max_value=None, quality_min_value=None, quality_check_inf=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3493).
 
 ```python
 from n4m.roles import Composite
@@ -43,7 +43,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1125).
+**R (source-verified):** [`n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1141).
 
 ```r
 library(n4m)
@@ -67,7 +67,7 @@ model.close();
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`Composite.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3671).
+**JavaScript / WASM (source-verified):** [`Composite.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3770).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

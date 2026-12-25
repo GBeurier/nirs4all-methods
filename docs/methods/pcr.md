@@ -51,7 +51,7 @@ Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nir
 
 **C ABI (ABI 2):** [`n4m_estimators_pcr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L37). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PCR(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4692).
+**Python (source-verified):** [`PCR(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4819).
 
 ```python
 from n4m.roles import PCR
@@ -64,7 +64,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1347).
+**R (source-verified):** [`n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1363).
 
 ```r
 library(n4m)
@@ -88,7 +88,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PCR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5090).
+**JavaScript / WASM (source-verified):** [`PCR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5189).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

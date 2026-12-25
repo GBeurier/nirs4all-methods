@@ -60,7 +60,7 @@ Index of the first candidate within one standard error of the minimum mean loss.
 
 **C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L941). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ModelSelection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2880).
+**Python (source-verified):** [`ModelSelection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3007).
 
 ```python
 from n4m.roles import ModelSelection
@@ -70,7 +70,7 @@ result = ModelSelection().run(errors)
 
 Use validation errors with component counts as rows and folds as columns.
 
-**R (source-verified):** [`n4m_model_selection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1011).
+**R (source-verified):** [`n4m_model_selection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1027).
 
 ```r
 library(n4m)
@@ -89,7 +89,7 @@ result = n4m.procedure('diagnostics.model_selection', rmse);
 
 Use one row per component count and one column per fold.
 
-**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3085).
+**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3184).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

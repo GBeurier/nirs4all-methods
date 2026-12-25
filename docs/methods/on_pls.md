@@ -64,7 +64,7 @@ Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11. Elementwise a
 
 **C ABI (ABI 2):** [`n4m_estimators_on_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`OnPLS(*, n_joint=1, n_unique_per_block=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4325).
+**Python (source-verified):** [`OnPLS(*, n_joint=1, n_unique_per_block=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4452).
 
 ```python
 from n4m.roles import OnPLS
@@ -76,7 +76,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1287).
+**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1303).
 
 ```r
 library(n4m)
@@ -101,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Give the number of columns in each block. Specify a unique component count for each block.
 
-**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4701).
+**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4800).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

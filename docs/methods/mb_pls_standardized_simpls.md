@@ -77,7 +77,7 @@ Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four 
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MBPLSStandardizedSIMPLS(*, n_components=2, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4255).
+**Python (source-verified):** [`MBPLSStandardizedSIMPLS(*, n_components=2, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4382).
 
 ```python
 from n4m.roles import MBPLSStandardizedSIMPLS
@@ -89,7 +89,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1269).
+**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1285).
 
 ```r
 library(n4m)
@@ -113,7 +113,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
 
-**JavaScript / WASM (source-verified):** [`MBPLSStandardizedSIMPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4619).
+**JavaScript / WASM (source-verified):** [`MBPLSStandardizedSIMPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4718).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

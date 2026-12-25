@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_bve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L339) · [`n4m_feature_selection_bve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L592). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BVE(*, n_components=10, ratio=0.75, vip_threshold=1, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7541).
+**Python (source-verified):** [`BVE(*, n_components=10, ratio=0.75, vip_threshold=1, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7749).
 
 ```python
 from n4m.roles import BVE
@@ -59,7 +59,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1911).
+**R (source-verified):** [`n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1939).
 
 ```r
 library(n4m)
@@ -83,7 +83,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`BVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8222).
+**JavaScript / WASM (source-verified):** [`BVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8402).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

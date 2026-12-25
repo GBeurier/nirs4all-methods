@@ -6,7 +6,7 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.hdbscan` · _C
 
 **C ABI (ABI 2):** [`n4m_cluster_hdbscan`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Hdbscan(*, min_cluster_size=5, min_samples=None, selection_method='eom', allow_single_cluster=False, count_self=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2768).
+**Python (source-verified):** [`Hdbscan(*, min_cluster_size=5, min_samples=None, selection_method='eom', allow_single_cluster=False, count_self=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2895).
 
 ```python
 from n4m.roles import Hdbscan
@@ -16,7 +16,7 @@ result = Hdbscan().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L987).
+**R (source-verified):** [`n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1003).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.hdbscan', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`Hdbscan.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2974).
+**JavaScript / WASM (source-verified):** [`Hdbscan.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3073).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

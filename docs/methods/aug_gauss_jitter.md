@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_gauss_jitter_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L57) · [`n4m_augmentation_gauss_jitter_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L52) · [`n4m_augmentation_gauss_jitter_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L60). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GaussJitter(*, sigma_lo=0.5, sigma_hi=1.5, kernel_width=9, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2290).
+**Python (source-verified):** [`GaussJitter(*, sigma_lo=0.5, sigma_hi=1.5, kernel_width=9, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2375).
 
 ```python
 from n4m.roles import GaussJitter
@@ -31,7 +31,7 @@ X_aug = GaussJitter().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_gauss_jitter(sigma_lo = 0.5, sigma_hi = 1.5, kernel_width = 9L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L861).
+**R (source-verified):** [`n4m_gauss_jitter(sigma_lo = 0.5, sigma_hi = 1.5, kernel_width = 9L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L877).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.gauss_jitter', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2364).
+**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2439).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

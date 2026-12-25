@@ -58,7 +58,7 @@ Current implementation: [cpp/src/core/lw_pls.cpp](https://github.com/GBeurier/ni
 
 **C ABI (ABI 2):** [`n4m_estimators_lw_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L394). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LWPLS(*, n_components=2, n_neighbors=None, mode='weighted', lambda_in_similarity=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4167).
+**Python (source-verified):** [`LWPLS(*, n_components=2, n_neighbors=None, mode='weighted', lambda_in_similarity=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4294).
 
 ```python
 from n4m.roles import LWPLS
@@ -70,7 +70,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1257).
+**R (source-verified):** [`n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1273).
 
 ```r
 library(n4m)
@@ -95,7 +95,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`LWPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4543).
+**JavaScript / WASM (source-verified):** [`LWPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4642).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

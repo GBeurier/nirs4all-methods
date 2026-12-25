@@ -23,7 +23,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_band_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L37) · [`n4m_augmentation_band_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L31) · [`n4m_augmentation_band_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BandMask(*, n_bands_lo=1, n_bands_hi=3, bw_lo=5, bw_hi=15, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2179).
+**Python (source-verified):** [`BandMask(*, n_bands_lo=1, n_bands_hi=3, bw_lo=5, bw_hi=15, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2264).
 
 ```python
 from n4m.roles import BandMask
@@ -33,7 +33,7 @@ X_aug = BandMask().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_band_mask(n_bands_lo = 1L, n_bands_hi = 3L, bw_lo = 5L, bw_hi = 15L, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L843).
+**R (source-verified):** [`n4m_band_mask(n_bands_lo = 1L, n_bands_hi = 3L, bw_lo = 5L, bw_hi = 15L, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L859).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.spectral.band_mask', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BandMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2251).
+**JavaScript / WASM (source-verified):** [`BandMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2326).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

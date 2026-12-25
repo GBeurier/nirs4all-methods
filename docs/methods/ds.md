@@ -79,7 +79,7 @@ Full held-out spectra transferred to the primary instrument.
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L220). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5360).
+**Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5487).
 
 ```python
 from n4m.roles import DS
@@ -91,7 +91,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1467).
+**R (source-verified):** [`n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1483).
 
 ```r
 library(n4m)
@@ -115,7 +115,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`DS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5838).
+**JavaScript / WASM (source-verified):** [`DS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5937).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

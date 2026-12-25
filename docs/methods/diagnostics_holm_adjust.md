@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.multiple_testing`** · _Fully-qualified_: `n4m.metri
 
 **C ABI (ABI 2):** [`n4m_preflight_holm_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L461). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HolmAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2809).
+**Python (source-verified):** [`HolmAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2936).
 
 ```python
 from n4m.roles import HolmAdjust
@@ -16,7 +16,7 @@ result = HolmAdjust().run(p_values)
 
 Supply one column of p-values from the same family of tests.
 
-**R (source-verified):** [`n4m_holm_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L993).
+**R (source-verified):** [`n4m_holm_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1009).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.holm_adjust', p_values);
 
 Use a single column of p-values.
 
-**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3001).
+**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3100).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

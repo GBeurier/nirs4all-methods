@@ -6,7 +6,7 @@ _Namespace_: **`n4m.optimize`** · _Fully-qualified_: `n4m.optimize.linear_sum_a
 
 **C ABI (ABI 2):** [`n4m_linear_sum_assignment`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LinearSumAssignment(*, maximize=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2819).
+**Python (source-verified):** [`LinearSumAssignment(*, maximize=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2946).
 
 ```python
 from n4m.roles import LinearSumAssignment
@@ -16,7 +16,7 @@ result = LinearSumAssignment().run(costs)
 
 Each cell gives the cost of pairing its row and column.
 
-**R (source-verified):** [`n4m_linear_sum_assignment(maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L999).
+**R (source-verified):** [`n4m_linear_sum_assignment(maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1015).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.linear_sum_assignment', costs);
 
 Use the cost of each possible pairing as a matrix entry.
 
-**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3024).
+**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3123).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -82,7 +82,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L376). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MissingAwareNIPALS(*, n_components=2, tol=1e-26, max_iter=10000, on_exhaustion='error', missing_response='drop_rows', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5237).
+**Python (source-verified):** [`MissingAwareNIPALS(*, n_components=2, tol=1e-26, max_iter=10000, on_exhaustion='error', missing_response='drop_rows', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5364).
 
 ```python
 from n4m.roles import MissingAwareNIPALS
@@ -94,7 +94,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1443).
+**R (source-verified):** [`n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1459).
 
 ```r
 library(n4m)
@@ -118,7 +118,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`MissingAwareNIPALS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5706).
+**JavaScript / WASM (source-verified):** [`MissingAwareNIPALS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5805).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

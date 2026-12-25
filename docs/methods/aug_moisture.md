@@ -28,7 +28,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_moisture_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L40) · [`n4m_augmentation_moisture_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L29) · [`n4m_augmentation_moisture_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L43). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Moisture(*, water_activity_delta=0, use_aw_range=False, aw_low=0, aw_high=1, reference_water_activity=0.5, free_water_fraction=0.3, bound_water_shift=25, moisture_content=0.1, enable_shift=True, enable_intensity=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1615).
+**Python (source-verified):** [`Moisture(*, water_activity_delta=0, use_aw_range=False, aw_low=0, aw_high=1, reference_water_activity=0.5, free_water_fraction=0.3, bound_water_shift=25, moisture_content=0.1, enable_shift=True, enable_intensity=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1651).
 
 ```python
 from n4m.roles import Moisture
@@ -38,7 +38,7 @@ X_aug = Moisture().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_moisture(water_activity_delta = 0.0, use_aw_range = FALSE, aw_low = 0.0, aw_high = 1.0, reference_water_activity = 0.5, free_water_fraction = 0.3, bound_water_shift = 25.0, moisture_content = 0.1, enable_shift = TRUE, enable_intensity = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L747).
+**R (source-verified):** [`n4m_moisture(water_activity_delta = 0.0, use_aw_range = FALSE, aw_low = 0.0, aw_high = 1.0, reference_water_activity = 0.5, free_water_fraction = 0.3, bound_water_shift = 25.0, moisture_content = 0.1, enable_shift = TRUE, enable_intensity = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L757).
 
 ```r
 library(n4m)
@@ -59,7 +59,7 @@ result = n4m.procedure('augmentation.environmental.moisture', X_train, params, [
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`Moisture.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1634).
+**JavaScript / WASM (source-verified):** [`Moisture.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1658).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

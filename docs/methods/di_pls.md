@@ -85,7 +85,7 @@ Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-
 
 The scikit-learn-compatible `n4m.roles.DIPLS` estimator accepts `fit(X_source, y_source, X_target=X_target)` and predicts fresh spectra from native input-space coefficients. The unlabeled target cohort contributes to training and must be chosen within each validation fold; it is not stored in the fitted estimator. Cross-language retraining therefore still requires the original target cohort.
 
-**Python (source-verified):** [`DIPLS(*, n_components=2, di_lambda=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5329).
+**Python (source-verified):** [`DIPLS(*, n_components=2, di_lambda=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5456).
 
 ```python
 from n4m.roles import DIPLS
@@ -97,7 +97,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Use unlabelled target-domain calibration spectra in X_target. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1461).
+**R (source-verified):** [`n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1477).
 
 ```r
 library(n4m)
@@ -121,7 +121,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Use unlabelled target-domain calibration spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5806).
+**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5905).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

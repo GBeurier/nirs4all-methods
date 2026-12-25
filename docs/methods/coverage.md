@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **279**
-- Curated scientific records: **284**
-- Resolved documentation pages: **279**
+- Catalog entries: **284**
+- Curated scientific records: **289**
+- Resolved documentation pages: **284**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -45,6 +45,7 @@ This generated report records the documentation source used for each catalog ent
 | `augmentation.environmental.temperature` | [aug_temperature](aug_temperature.md) | curated |
 | `augmentation.mixup.local_mixup` | [aug_local_mixup](aug_local_mixup.md) | curated |
 | `augmentation.mixup.mixup` | [aug_mixup](aug_mixup.md) | curated |
+| `augmentation.noise.detector_noise` | [augmentation_noise_detector_noise](augmentation_noise_detector_noise.md) | curated |
 | `augmentation.noise.gaussian_noise` | [aug_gaussian_noise](aug_gaussian_noise.md) | curated |
 | `augmentation.noise.hetero_noise` | [aug_hetero_noise](aug_hetero_noise.md) | curated |
 | `augmentation.noise.multiplicative_noise` | [aug_multiplicative_noise](aug_multiplicative_noise.md) | curated |
@@ -221,6 +222,7 @@ This generated report records the documentation source used for each catalog ent
 | `preprocessing.scatter.snv` | [pp_snv](pp_snv.md) | curated |
 | `preprocessing.scatter.vsn` | [pp_vsn](pp_vsn.md) | curated |
 | `preprocessing.scatter.weighted_snv` | [pp_weighted_snv](pp_weighted_snv.md) | curated |
+| `preprocessing.signal_conversion.component_mixture` | [preprocessing_signal_conversion_component_mixture](preprocessing_signal_conversion_component_mixture.md) | curated |
 | `preprocessing.signal_conversion.fraction_to_percent` | [pp_frac_to_pct](pp_frac_to_pct.md) | curated |
 | `preprocessing.signal_conversion.from_absorbance` | [pp_from_absorbance](pp_from_absorbance.md) | curated |
 | `preprocessing.signal_conversion.from_kubelka_munk` | [preprocessing_signal_conversion_from_kubelka_munk](preprocessing_signal_conversion_from_kubelka_munk.md) | curated |
@@ -229,6 +231,7 @@ This generated report records the documentation source used for each catalog ent
 | `preprocessing.signal_conversion.reflectance_from_references` | [preprocessing_signal_conversion_reflectance_from_references](preprocessing_signal_conversion_reflectance_from_references.md) | curated |
 | `preprocessing.signal_conversion.splice_correction` | [preprocessing_signal_conversion_splice_correction](preprocessing_signal_conversion_splice_correction.md) | curated |
 | `preprocessing.signal_conversion.to_absorbance` | [pp_to_absorbance](pp_to_absorbance.md) | curated |
+| `preprocessing.signal_conversion.to_atr` | [preprocessing_signal_conversion_to_atr](preprocessing_signal_conversion_to_atr.md) | curated |
 | `preprocessing.smoothing.gaussian` | [pp_gaussian](pp_gaussian.md) | curated |
 | `preprocessing.specialized.fck_static` | [pp_fck_static](pp_fck_static.md) | curated |
 | `preprocessing.transfer.direct_standardization` | [pp_direct_standardization](pp_direct_standardization.md) | curated |
@@ -279,6 +282,7 @@ This generated report records the documentation source used for each catalog ent
 | `splitters.spxy_fold` | [split_spxy_fold](split_spxy_fold.md) | curated |
 | `splitters.spxy_g_fold` | [split_spxy_g_fold](split_spxy_g_fold.md) | curated |
 | `splitters.systematic_circular` | [split_systematic_circular](split_systematic_circular.md) | curated |
+| `utilities.concentration_sampler` | [utilities_concentration_sampler](utilities_concentration_sampler.md) | curated |
 | `utilities.finite_column_quantiles` | [utilities_finite_column_quantiles](utilities_finite_column_quantiles.md) | curated |
 | `utilities.hotelling_t2` | [utilities_hotelling_t2](utilities_hotelling_t2.md) | curated |
 | `utilities.moments` | [utilities_moments](utilities_moments.md) | curated |
@@ -286,4 +290,5 @@ This generated report records the documentation source used for each catalog ent
 | `utilities.ragged_summary` | [utilities_ragged_summary](utilities_ragged_summary.md) | curated |
 | `utilities.signal_type_detector` | [utilities_signal_type_detector](utilities_signal_type_detector.md) | curated |
 | `utilities.sweep` | [utilities_sweep](utilities_sweep.md) | curated |
+| `utilities.target_sampler` | [utilities_target_sampler](utilities_target_sampler.md) | curated |
 | `utilities.transfer_metrics` | [utilities_transfer_metrics](utilities_transfer_metrics.md) | curated |

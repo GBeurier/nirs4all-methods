@@ -1348,6 +1348,17 @@ class LinearDrift(NativeAugmenter):
         "slope_min": "double",
         "slope_max": "double",
         "seed": "int",
+        "distribution": "enum",
+        "offset_mean": "double",
+        "offset_std": "double",
+        "slope_mean": "double",
+        "slope_std": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "distribution": (
+            "uniform",
+            "normal",
+        ),
     }
 
     def __init__(
@@ -1358,12 +1369,22 @@ class LinearDrift(NativeAugmenter):
         slope_min=-0.01,
         slope_max=0.01,
         seed=None,
+        distribution="uniform",
+        offset_mean=0,
+        offset_std=0.025,
+        slope_mean=0,
+        slope_std=0.005,
     ) -> None:
         self.offset_min = offset_min
         self.offset_max = offset_max
         self.slope_min = slope_min
         self.slope_max = slope_max
         self.seed = seed
+        self.distribution = distribution
+        self.offset_mean = offset_mean
+        self.offset_std = offset_std
+        self.slope_mean = slope_mean
+        self.slope_std = slope_std
 
 
 class PathLength(NativeAugmenter):
@@ -1405,6 +1426,15 @@ class PolyDrift(NativeAugmenter):
         "coeff_min": "double_array",
         "coeff_max": "double_array",
         "seed": "int",
+        "distribution": "enum",
+        "coeff_mean": "double_array",
+        "coeff_std": "double_array",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "distribution": (
+            "uniform",
+            "normal",
+        ),
     }
 
     def __init__(
@@ -1413,10 +1443,16 @@ class PolyDrift(NativeAugmenter):
         coeff_min=(-0.01, -0.01, -0.01),
         coeff_max=(0.01, 0.01, 0.01),
         seed=None,
+        distribution="uniform",
+        coeff_mean=(),
+        coeff_std=(),
     ) -> None:
         self.coeff_min = coeff_min
         self.coeff_max = coeff_max
         self.seed = seed
+        self.distribution = distribution
+        self.coeff_mean = coeff_mean
+        self.coeff_std = coeff_std
 
 
 class DetectorRolloff(NativeAugmenter):
@@ -1752,6 +1788,55 @@ class Mixup(NativeAugmenter):
         self.seed = seed
         self.return_lineage = return_lineage
         self.per_batch = per_batch
+
+
+class DetectorNoise(NativeAugmenter):
+    """Native ``augmentation.noise.detector_noise`` (augmenter)."""
+
+    _method_id = "augmentation.noise.detector_noise"
+    _param_types: ClassVar[dict[str, str]] = {
+        "signal": "enum",
+        "reference_electrons": "double",
+        "dark_electrons": "double",
+        "shot_noise": "bool",
+        "read_noise": "double",
+        "flicker_noise": "double",
+        "flicker_exponent": "double",
+        "full_well": "double",
+        "adc_bits": "int",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "signal": (
+            "absorbance",
+            "intensity",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        signal="absorbance",
+        reference_electrons=1000000,
+        dark_electrons=0,
+        shot_noise=True,
+        read_noise=100,
+        flicker_noise=0,
+        flicker_exponent=1,
+        full_well=0,
+        adc_bits=0,
+        seed=None,
+    ) -> None:
+        self.signal = signal
+        self.reference_electrons = reference_electrons
+        self.dark_electrons = dark_electrons
+        self.shot_noise = shot_noise
+        self.read_noise = read_noise
+        self.flicker_noise = flicker_noise
+        self.flicker_exponent = flicker_exponent
+        self.full_well = full_well
+        self.adc_bits = adc_bits
+        self.seed = seed
 
 
 class GaussianNoise(NativeAugmenter):
@@ -2517,6 +2602,14 @@ class LocalWarp(NativeAugmenter):
         "n_control_points": "int",
         "max_shift": "double",
         "seed": "int",
+        "distribution": "enum",
+        "shift_std": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "distribution": (
+            "uniform",
+            "normal",
+        ),
     }
 
     def __init__(
@@ -2525,10 +2618,14 @@ class LocalWarp(NativeAugmenter):
         n_control_points=5,
         max_shift=1,
         seed=None,
+        distribution="uniform",
+        shift_std=0.5,
     ) -> None:
         self.n_control_points = n_control_points
         self.max_shift = max_shift
         self.seed = seed
+        self.distribution = distribution
+        self.shift_std = shift_std
 
 
 class WavelengthShift(NativeAugmenter):
@@ -2539,6 +2636,15 @@ class WavelengthShift(NativeAugmenter):
         "shift_lo": "double",
         "shift_hi": "double",
         "seed": "int",
+        "distribution": "enum",
+        "shift_mean": "double",
+        "shift_std": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "distribution": (
+            "uniform",
+            "normal",
+        ),
     }
 
     def __init__(
@@ -2547,10 +2653,16 @@ class WavelengthShift(NativeAugmenter):
         shift_lo=-1,
         shift_hi=1,
         seed=None,
+        distribution="uniform",
+        shift_mean=0,
+        shift_std=0.5,
     ) -> None:
         self.shift_lo = shift_lo
         self.shift_hi = shift_hi
         self.seed = seed
+        self.distribution = distribution
+        self.shift_mean = shift_mean
+        self.shift_std = shift_std
 
 
 class WavelengthStretch(NativeAugmenter):
@@ -2561,6 +2673,15 @@ class WavelengthStretch(NativeAugmenter):
         "stretch_lo": "double",
         "stretch_hi": "double",
         "seed": "int",
+        "distribution": "enum",
+        "stretch_mean": "double",
+        "stretch_std": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "distribution": (
+            "uniform",
+            "normal",
+        ),
     }
 
     def __init__(
@@ -2569,10 +2690,16 @@ class WavelengthStretch(NativeAugmenter):
         stretch_lo=0.99,
         stretch_hi=1.01,
         seed=None,
+        distribution="uniform",
+        stretch_mean=1,
+        stretch_std=0.005,
     ) -> None:
         self.stretch_lo = stretch_lo
         self.stretch_hi = stretch_hi
         self.seed = seed
+        self.distribution = distribution
+        self.stretch_mean = stretch_mean
+        self.stretch_std = stretch_std
 
 
 class AdjustedRandIndex(NativeProcedure):
@@ -6886,6 +7013,46 @@ class WeightedSNV(NativeTransformer):
         self.eps = eps
 
 
+class ComponentMixture(NativeTransformer):
+    """Native ``preprocessing.signal_conversion.component_mixture`` (transformer)."""
+
+    _method_id = "preprocessing.signal_conversion.component_mixture"
+    _param_types: ClassVar[dict[str, str]] = {
+        "wavelengths": "double_array",
+        "band_centers": "double_array",
+        "band_sigmas": "double_array",
+        "band_amplitudes": "double_array",
+        "band_gammas": "double_array",
+        "band_components": "int_array",
+        "band_scale": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "band_scale": (
+            "peak",
+            "area",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        wavelengths=None,
+        band_centers=None,
+        band_sigmas=None,
+        band_amplitudes=None,
+        band_gammas=(),
+        band_components=(),
+        band_scale="peak",
+    ) -> None:
+        self.wavelengths = wavelengths
+        self.band_centers = band_centers
+        self.band_sigmas = band_sigmas
+        self.band_amplitudes = band_amplitudes
+        self.band_gammas = band_gammas
+        self.band_components = band_components
+        self.band_scale = band_scale
+
+
 class FractionToPercent(NativeTransformer):
     """Native ``preprocessing.signal_conversion.fraction_to_percent`` (transformer)."""
 
@@ -7061,6 +7228,47 @@ class ToAbsorbance(NativeTransformer):
         self.is_percent = is_percent
         self.epsilon = epsilon
         self.clip_negative = clip_negative
+
+
+class ToAtr(NativeTransformer):
+    """Native ``preprocessing.signal_conversion.to_atr`` (transformer).
+
+    Required fit inputs: axis.
+    """
+
+    _method_id = "preprocessing.signal_conversion.to_atr"
+    _param_types: ClassVar[dict[str, str]] = {
+        "crystal_index": "double",
+        "sample_index": "double",
+        "angle": "double",
+        "reflections": "double",
+        "polarization": "enum",
+        "path_length": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "polarization": (
+            "unpolarized",
+            "s",
+            "p",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        crystal_index=2.42,
+        sample_index=1.5,
+        angle=45,
+        reflections=1,
+        polarization="unpolarized",
+        path_length=1,
+    ) -> None:
+        self.crystal_index = crystal_index
+        self.sample_index = sample_index
+        self.angle = angle
+        self.reflections = reflections
+        self.polarization = polarization
+        self.path_length = path_length
 
 
 class Gaussian(NativeTransformer):
@@ -9070,6 +9278,39 @@ class SystematicCircular(NativeSplitter):
         self.seed = seed
 
 
+class ConcentrationSampler(NativeProcedure):
+    """Native ``utilities.concentration_sampler`` (generic)."""
+
+    _method_id = "utilities.concentration_sampler"
+    _param_types: ClassVar[dict[str, str]] = {
+        "law": "enum",
+        "n_samples": "int",
+        "correlation": "double_array",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "law": (
+            "dirichlet",
+            "uniform",
+            "lognormal",
+            "logistic_normal",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        law="dirichlet",
+        n_samples=None,
+        correlation=(),
+        seed=None,
+    ) -> None:
+        self.law = law
+        self.n_samples = n_samples
+        self.correlation = correlation
+        self.seed = seed
+
+
 class FiniteColumnQuantiles(NativeProcedure):
     """Native ``utilities.finite_column_quantiles`` (generic)."""
 
@@ -9268,6 +9509,52 @@ class Sweep(NativeProcedure):
         self.scale_y = scale_y
 
 
+class TargetSampler(NativeProcedure):
+    """Native ``utilities.target_sampler`` (generic)."""
+
+    _method_id = "utilities.target_sampler"
+    _param_types: ClassVar[dict[str, str]] = {
+        "coefficients": "double_array",
+        "law": "enum",
+        "lognormal_sigma": "double",
+        "target_range": "double_array",
+        "noise_std": "double",
+        "thresholds": "double_array",
+        "class_weights": "double_array",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "law": (
+            "linear",
+            "uniform",
+            "normal",
+            "lognormal",
+            "classes",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        coefficients=None,
+        law="linear",
+        lognormal_sigma=0.5,
+        target_range=(),
+        noise_std=0,
+        thresholds=(),
+        class_weights=(),
+        seed=None,
+    ) -> None:
+        self.coefficients = coefficients
+        self.law = law
+        self.lognormal_sigma = lognormal_sigma
+        self.target_range = target_range
+        self.noise_std = noise_std
+        self.thresholds = thresholds
+        self.class_weights = class_weights
+        self.seed = seed
+
+
 class TransferMetrics(NativeProcedure):
     """Native ``utilities.transfer_metrics`` (generic).
 
@@ -9390,8 +9677,10 @@ __all__ = [
     "ChannelDropout",
     "ClassificationMetrics",
     "ClusterJaccardMatrix",
+    "ComponentMixture",
     "ComponentwiseBoosting",
     "Composite",
+    "ConcentrationSampler",
     "ContinuumRegression",
     "CorrelationFilter",
     "CorrelationOptimizedWarping",
@@ -9401,6 +9690,7 @@ __all__ = [
     "CrossCorrelationAlignment",
     "DeadBand",
     "Derivate",
+    "DetectorNoise",
     "DetectorRolloff",
     "Detrend",
     "DirectStandardization",
@@ -9550,8 +9840,10 @@ __all__ = [
     "Sweep",
     "SwpaPLS",
     "SystematicCircular",
+    "TargetSampler",
     "Temperature",
     "ToAbsorbance",
+    "ToAtr",
     "TransferMetrics",
     "TruncatedPeak",
     "UnsharpMask",

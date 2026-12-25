@@ -25,7 +25,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_emsc_distort_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L56) · [`n4m_augmentation_emsc_distort_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L47) · [`n4m_augmentation_emsc_distort_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EMSCDistort(*, mult_low=0.9, mult_high=1.1, add_low=-0.05, add_high=0.05, polynomial_order=2, polynomial_strength=0.02, correlation=0.3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2022).
+**Python (source-verified):** [`EMSCDistort(*, mult_low=0.9, mult_high=1.1, add_low=-0.05, add_high=0.05, polynomial_order=2, polynomial_strength=0.02, correlation=0.3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2107).
 
 ```python
 from n4m.roles import EMSCDistort
@@ -35,7 +35,7 @@ X_aug = EMSCDistort().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_emsc_distort(mult_low = 0.9, mult_high = 1.1, add_low = -0.05, add_high = 0.05, polynomial_order = 2L, polynomial_strength = 0.02, correlation = 0.3, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L819).
+**R (source-verified):** [`n4m_emsc_distort(mult_low = 0.9, mult_high = 1.1, add_low = -0.05, add_high = 0.05, polynomial_order = 2L, polynomial_strength = 0.02, correlation = 0.3, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L835).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.scattering.emsc_distort', X_train, struct()
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2078).
+**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2153).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

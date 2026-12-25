@@ -258,6 +258,15 @@
     ]
   },
   {
+    "id": "augmentation.noise.detector_noise",
+    "family": "augmentation",
+    "page": "augmentation_noise_detector_noise",
+    "name": "detector noise",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "augmentation.noise.gaussian_noise",
     "family": "augmentation",
     "page": "aug_gaussian_noise",
@@ -1431,6 +1440,12 @@
     "name": "Weighted standard normal variate"
   },
   {
+    "id": "preprocessing.signal_conversion.component_mixture",
+    "family": "preprocessing",
+    "page": "preprocessing_signal_conversion_component_mixture",
+    "name": "component mixture"
+  },
+  {
     "id": "preprocessing.signal_conversion.fraction_to_percent",
     "family": "preprocessing",
     "page": "pp_frac_to_pct",
@@ -1477,6 +1492,12 @@
     "family": "preprocessing",
     "page": "pp_to_absorbance",
     "name": "Reflectance/transmittance-to-absorbance conversion"
+  },
+  {
+    "id": "preprocessing.signal_conversion.to_atr",
+    "family": "preprocessing",
+    "page": "preprocessing_signal_conversion_to_atr",
+    "name": "to atr"
   },
   {
     "id": "preprocessing.smoothing.gaussian",
@@ -1845,6 +1866,15 @@
     ]
   },
   {
+    "id": "utilities.concentration_sampler",
+    "family": "utilities",
+    "page": "utilities_concentration_sampler",
+    "name": "concentration sampler",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "utilities.finite_column_quantiles",
     "family": "utilities",
     "page": "utilities_finite_column_quantiles",
@@ -1885,6 +1915,15 @@
     "family": "utilities",
     "page": "utilities_sweep",
     "name": "sweep"
+  },
+  {
+    "id": "utilities.target_sampler",
+    "family": "utilities",
+    "page": "utilities_target_sampler",
+    "name": "target sampler",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "utilities.transfer_metrics",

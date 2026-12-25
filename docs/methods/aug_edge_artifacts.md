@@ -24,7 +24,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_edge_artifacts_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L137) · [`n4m_augmentation_edge_artifacts_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L131) · [`n4m_augmentation_edge_artifacts_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L142). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EdgeArtifacts(*, detector_roll_off=True, stray_light=True, edge_curvature=True, truncated_peaks=True, overall_strength=1, detector_model='generic_nir', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1462).
+**Python (source-verified):** [`EdgeArtifacts(*, detector_roll_off=True, stray_light=True, edge_curvature=True, truncated_peaks=True, overall_strength=1, detector_model='generic_nir', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1498).
 
 ```python
 from n4m.roles import EdgeArtifacts
@@ -34,7 +34,7 @@ X_aug = EdgeArtifacts().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_edge_artifacts(detector_roll_off = TRUE, stray_light = TRUE, edge_curvature = TRUE, truncated_peaks = TRUE, overall_strength = 1.0, detector_model = "generic_nir", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L723).
+**R (source-verified):** [`n4m_edge_artifacts(detector_roll_off = TRUE, stray_light = TRUE, edge_curvature = TRUE, truncated_peaks = TRUE, overall_strength = 1.0, detector_model = "generic_nir", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L733).
 
 ```r
 library(n4m)
@@ -54,7 +54,7 @@ result = n4m.procedure('augmentation.edge_artifacts.edge_artifacts', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1467).
+**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1491).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -39,6 +39,7 @@
   "augmentation.environmental.temperature" = c("augmenter"),
   "augmentation.mixup.local_mixup" = c("augmenter"),
   "augmentation.mixup.mixup" = c("augmenter"),
+  "augmentation.noise.detector_noise" = c("augmenter"),
   "augmentation.noise.gaussian_noise" = c("augmenter"),
   "augmentation.noise.hetero_noise" = c("augmenter"),
   "augmentation.noise.multiplicative_noise" = c("augmenter"),
@@ -208,6 +209,7 @@
   "preprocessing.scatter.snv" = c("transformer"),
   "preprocessing.scatter.vsn" = c("transformer"),
   "preprocessing.scatter.weighted_snv" = c("transformer"),
+  "preprocessing.signal_conversion.component_mixture" = c("transformer"),
   "preprocessing.signal_conversion.fraction_to_percent" = c("transformer"),
   "preprocessing.signal_conversion.from_absorbance" = c("transformer"),
   "preprocessing.signal_conversion.from_kubelka_munk" = c("transformer"),
@@ -216,6 +218,7 @@
   "preprocessing.signal_conversion.reflectance_from_references" = c("transformer"),
   "preprocessing.signal_conversion.splice_correction" = c("transformer"),
   "preprocessing.signal_conversion.to_absorbance" = c("transformer"),
+  "preprocessing.signal_conversion.to_atr" = c("transformer"),
   "preprocessing.smoothing.gaussian" = c("transformer"),
   "preprocessing.specialized.fck_static" = c("transformer"),
   "preprocessing.transfer.direct_standardization" = c("transformer"),
@@ -266,6 +269,7 @@
   "splitters.spxy_fold" = c("splitter"),
   "splitters.spxy_g_fold" = c("splitter"),
   "splitters.systematic_circular" = c("splitter"),
+  "utilities.concentration_sampler" = c("generic"),
   "utilities.finite_column_quantiles" = c("generic"),
   "utilities.hotelling_t2" = c("generic"),
   "utilities.moments" = c("generic"),
@@ -273,6 +277,7 @@
   "utilities.ragged_summary" = c("generic"),
   "utilities.signal_type_detector" = c("generic"),
   "utilities.sweep" = c("generic"),
+  "utilities.target_sampler" = c("generic"),
   "utilities.transfer_metrics" = c("generic")
 )
 
@@ -313,6 +318,7 @@
   "augmentation.environmental.temperature" = "n4m_temperature",
   "augmentation.mixup.local_mixup" = "n4m_local_mixup",
   "augmentation.mixup.mixup" = "n4m_mixup",
+  "augmentation.noise.detector_noise" = "n4m_detector_noise",
   "augmentation.noise.gaussian_noise" = "n4m_gaussian_noise",
   "augmentation.noise.hetero_noise" = "n4m_hetero_noise",
   "augmentation.noise.multiplicative_noise" = "n4m_multiplicative_noise",
@@ -482,6 +488,7 @@
   "preprocessing.scatter.snv" = "n4m_snv",
   "preprocessing.scatter.vsn" = "n4m_vsn",
   "preprocessing.scatter.weighted_snv" = "n4m_weighted_snv",
+  "preprocessing.signal_conversion.component_mixture" = "n4m_component_mixture",
   "preprocessing.signal_conversion.fraction_to_percent" = "n4m_fraction_to_percent",
   "preprocessing.signal_conversion.from_absorbance" = "n4m_from_absorbance",
   "preprocessing.signal_conversion.from_kubelka_munk" = "n4m_from_kubelka_munk",
@@ -490,6 +497,7 @@
   "preprocessing.signal_conversion.reflectance_from_references" = "n4m_reflectance_from_references",
   "preprocessing.signal_conversion.splice_correction" = "n4m_splice_correction",
   "preprocessing.signal_conversion.to_absorbance" = "n4m_to_absorbance",
+  "preprocessing.signal_conversion.to_atr" = "n4m_to_atr",
   "preprocessing.smoothing.gaussian" = "n4m_gaussian",
   "preprocessing.specialized.fck_static" = "n4m_fck_static",
   "preprocessing.transfer.direct_standardization" = "n4m_direct_standardization",
@@ -540,6 +548,7 @@
   "splitters.spxy_fold" = "n4m_spxy_fold",
   "splitters.spxy_g_fold" = "n4m_spxy_g_fold",
   "splitters.systematic_circular" = "n4m_systematic_circular",
+  "utilities.concentration_sampler" = "n4m_concentration_sampler",
   "utilities.finite_column_quantiles" = "n4m_finite_column_quantiles",
   "utilities.hotelling_t2" = "n4m_hotelling_t2",
   "utilities.moments" = "n4m_moments",
@@ -547,6 +556,7 @@
   "utilities.ragged_summary" = "n4m_ragged_summary",
   "utilities.signal_type_detector" = "n4m_signal_type_detector",
   "utilities.sweep" = "n4m_sweep",
+  "utilities.target_sampler" = "n4m_target_sampler",
   "utilities.transfer_metrics" = "n4m_transfer_metrics"
 )
 
@@ -696,8 +706,8 @@ n4m_robust_hpo <- function(profile = "compact", cv = 5L, heads = "ridge_pls") {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_linear_drift <- function(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL) {
-  .n4m_estimator("augmentation.drift.linear_drift", c("augmenter"), list(offset_min = offset_min, offset_max = offset_max, slope_min = slope_min, slope_max = slope_max, seed = seed))
+n4m_linear_drift <- function(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL, distribution = "uniform", offset_mean = 0.0, offset_std = 0.025, slope_mean = 0.0, slope_std = 0.005) {
+  .n4m_estimator("augmentation.drift.linear_drift", c("augmenter"), list(offset_min = offset_min, offset_max = offset_max, slope_min = slope_min, slope_max = slope_max, seed = seed, distribution = distribution, offset_mean = offset_mean, offset_std = offset_std, slope_mean = slope_mean, slope_std = slope_std))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -708,8 +718,8 @@ n4m_path_length <- function(path_length_std = 0.05, min_path_length = 0.1, seed 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_poly_drift <- function(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL) {
-  .n4m_estimator("augmentation.drift.poly_drift", c("augmenter"), list(coeff_min = coeff_min, coeff_max = coeff_max, seed = seed))
+n4m_poly_drift <- function(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL, distribution = "uniform", coeff_mean = c(), coeff_std = c()) {
+  .n4m_estimator("augmentation.drift.poly_drift", c("augmenter"), list(coeff_min = coeff_min, coeff_max = coeff_max, seed = seed, distribution = distribution, coeff_mean = coeff_mean, coeff_std = coeff_std))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -764,6 +774,12 @@ n4m_local_mixup <- function(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_l
 #' @export
 n4m_mixup <- function(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE) {
   .n4m_estimator("augmentation.mixup.mixup", c("augmenter"), list(alpha = alpha, seed = seed, return_lineage = return_lineage, per_batch = per_batch))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_detector_noise <- function(signal = "absorbance", reference_electrons = 1000000.0, dark_electrons = 0.0, shot_noise = TRUE, read_noise = 100.0, flicker_noise = 0.0, flicker_exponent = 1.0, full_well = 0.0, adc_bits = 0L, seed = NULL) {
+  .n4m_estimator("augmentation.noise.detector_noise", c("augmenter"), list(signal = signal, reference_electrons = reference_electrons, dark_electrons = dark_electrons, shot_noise = shot_noise, read_noise = read_noise, flicker_noise = flicker_noise, flicker_exponent = flicker_exponent, full_well = full_well, adc_bits = adc_bits, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -912,20 +928,20 @@ n4m_spline_y_perturbations <- function(spline_points = -1L, perturbation_intensi
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_local_warp <- function(n_control_points = 5L, max_shift = 1.0, seed = NULL) {
-  .n4m_estimator("augmentation.wavelength.local_warp", c("augmenter"), list(n_control_points = n_control_points, max_shift = max_shift, seed = seed))
+n4m_local_warp <- function(n_control_points = 5L, max_shift = 1.0, seed = NULL, distribution = "uniform", shift_std = 0.5) {
+  .n4m_estimator("augmentation.wavelength.local_warp", c("augmenter"), list(n_control_points = n_control_points, max_shift = max_shift, seed = seed, distribution = distribution, shift_std = shift_std))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelength_shift <- function(shift_lo = -1.0, shift_hi = 1.0, seed = NULL) {
-  .n4m_estimator("augmentation.wavelength.wavelength_shift", c("augmenter"), list(shift_lo = shift_lo, shift_hi = shift_hi, seed = seed))
+n4m_wavelength_shift <- function(shift_lo = -1.0, shift_hi = 1.0, seed = NULL, distribution = "uniform", shift_mean = 0.0, shift_std = 0.5) {
+  .n4m_estimator("augmentation.wavelength.wavelength_shift", c("augmenter"), list(shift_lo = shift_lo, shift_hi = shift_hi, seed = seed, distribution = distribution, shift_mean = shift_mean, shift_std = shift_std))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelength_stretch <- function(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL) {
-  .n4m_estimator("augmentation.wavelength.wavelength_stretch", c("augmenter"), list(stretch_lo = stretch_lo, stretch_hi = stretch_hi, seed = seed))
+n4m_wavelength_stretch <- function(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL, distribution = "uniform", stretch_mean = 1.0, stretch_std = 0.005) {
+  .n4m_estimator("augmentation.wavelength.wavelength_stretch", c("augmenter"), list(stretch_lo = stretch_lo, stretch_hi = stretch_hi, seed = seed, distribution = distribution, stretch_mean = stretch_mean, stretch_std = stretch_std))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1782,6 +1798,12 @@ n4m_weighted_snv <- function(weights = c(), ddof = 0L, eps = 1e-12) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_component_mixture <- function(wavelengths = NULL, band_centers = NULL, band_sigmas = NULL, band_amplitudes = NULL, band_gammas = c(), band_components = c(), band_scale = "peak") {
+  .n4m_estimator("preprocessing.signal_conversion.component_mixture", c("transformer"), list(wavelengths = wavelengths, band_centers = band_centers, band_sigmas = band_sigmas, band_amplitudes = band_amplitudes, band_gammas = band_gammas, band_components = band_components, band_scale = band_scale))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_fraction_to_percent <- function() {
   .n4m_estimator("preprocessing.signal_conversion.fraction_to_percent", c("transformer"), list())
 }
@@ -1826,6 +1848,12 @@ n4m_splice_correction <- function(splices = NULL, reference_segment = 1L, method
 #' @export
 n4m_to_absorbance <- function(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE) {
   .n4m_estimator("preprocessing.signal_conversion.to_absorbance", c("transformer"), list(is_percent = is_percent, epsilon = epsilon, clip_negative = clip_negative))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_to_atr <- function(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0) {
+  .n4m_estimator("preprocessing.signal_conversion.to_atr", c("transformer"), list(crystal_index = crystal_index, sample_index = sample_index, angle = angle, reflections = reflections, polarization = polarization, path_length = path_length))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2130,6 +2158,12 @@ n4m_systematic_circular <- function(test_size = 0.25, seed = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_concentration_sampler <- function(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL) {
+  .n4m_estimator("utilities.concentration_sampler", c("generic"), list(law = law, n_samples = n_samples, correlation = correlation, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_finite_column_quantiles <- function(probabilities = NULL) {
   .n4m_estimator("utilities.finite_column_quantiles", c("generic"), list(probabilities = probabilities))
 }
@@ -2168,6 +2202,12 @@ n4m_signal_type_detector <- function(confidence_threshold = 0.7, wavelength_unit
 #' @export
 n4m_sweep <- function(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
   .n4m_estimator("utilities.sweep", c("generic"), list(cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, score_only = score_only, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_target_sampler <- function(coefficients = NULL, law = "linear", lognormal_sigma = 0.5, target_range = c(), noise_std = 0.0, thresholds = c(), class_weights = c(), seed = NULL) {
+  .n4m_estimator("utilities.target_sampler", c("generic"), list(coefficients = coefficients, law = law, lognormal_sigma = lognormal_sigma, target_range = target_range, noise_std = noise_std, thresholds = thresholds, class_weights = class_weights, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

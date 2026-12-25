@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_unsharp_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L67) · [`n4m_augmentation_unsharp_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L62) · [`n4m_augmentation_unsharp_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`UnsharpMask(*, amount_lo=0.1, amount_hi=0.5, sigma=1, kernel_width=11, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2365).
+**Python (source-verified):** [`UnsharpMask(*, amount_lo=0.1, amount_hi=0.5, sigma=1, kernel_width=11, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2450).
 
 ```python
 from n4m.roles import UnsharpMask
@@ -32,7 +32,7 @@ X_aug = UnsharpMask().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_unsharp_mask(amount_lo = 0.1, amount_hi = 0.5, sigma = 1.0, kernel_width = 11L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L879).
+**R (source-verified):** [`n4m_unsharp_mask(amount_lo = 0.1, amount_hi = 0.5, sigma = 1.0, kernel_width = 11L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L895).
 
 ```r
 library(n4m)
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.spectral.unsharp_mask', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2465).
+**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2540).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

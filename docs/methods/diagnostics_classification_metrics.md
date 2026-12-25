@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ClassificationMetrics(*, prediction_kind='labels')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2629).
+**Python (source-verified):** [`ClassificationMetrics(*, prediction_kind='labels')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2756).
 
 ```python
 from n4m.roles import ClassificationMetrics
@@ -16,7 +16,7 @@ result = ClassificationMetrics().run(predicted_codes, observed_codes)
 
 Use one column of held-out integer predictions with observed codes in the same row order.
 
-**R (source-verified):** [`n4m_classification_metrics(prediction_kind = "labels")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L951).
+**R (source-verified):** [`n4m_classification_metrics(prediction_kind = "labels")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L967).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.classification_metrics', predicted, struct()
 
 Pair a column of held-out integer codes with observed codes in the same row order.
 
-**JavaScript / WASM (source-verified):** [`ClassificationMetrics.run(predicted_codes, observed_codes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2805).
+**JavaScript / WASM (source-verified):** [`ClassificationMetrics.run(predicted_codes, observed_codes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2904).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

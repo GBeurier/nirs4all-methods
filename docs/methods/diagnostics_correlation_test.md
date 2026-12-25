@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 **C ABI (ABI 2):** [`n4m_stats_correlation_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L513) · [`n4m_stats_correlation_test`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L488). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationTest(*, method='pearson', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2674).
+**Python (source-verified):** [`CorrelationTest(*, method='pearson', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2801).
 
 ```python
 from n4m.roles import CorrelationTest
@@ -16,7 +16,7 @@ result = CorrelationTest().run(values, y)
 
 Use two columns of paired measurements, values and y.
 
-**R (source-verified):** [`n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L963).
+**R (source-verified):** [`n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L979).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.correlation_test', values, struct(), [], y);
 
 Put one measurement in the single column of values and the paired one in y.
 
-**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2860).
+**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2959).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

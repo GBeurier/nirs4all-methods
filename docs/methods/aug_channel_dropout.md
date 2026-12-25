@@ -20,7 +20,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_augmentation_channel_dropout_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L47) · [`n4m_augmentation_channel_dropout_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L42) · [`n4m_augmentation_channel_dropout_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L50). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ChannelDropout(*, dropout_prob=0.05, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2262).
+**Python (source-verified):** [`ChannelDropout(*, dropout_prob=0.05, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2347).
 
 ```python
 from n4m.roles import ChannelDropout
@@ -30,7 +30,7 @@ X_aug = ChannelDropout().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L855).
+**R (source-verified):** [`n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L871).
 
 ```r
 library(n4m)
@@ -49,7 +49,7 @@ result = n4m.procedure('augmentation.spectral.channel_dropout', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`ChannelDropout.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2332).
+**JavaScript / WASM (source-verified):** [`ChannelDropout.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2407).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

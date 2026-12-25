@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **279**. Additional Python reference
+_Total catalogued native methods_: **284**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -81,6 +81,7 @@ aug_truncated_peak
 aug_unsharp_mask
 aug_wavelength_shift
 aug_wavelength_stretch
+augmentation_noise_detector_noise
 bagging_pls
 bipls_select
 boosting_pls
@@ -262,9 +263,11 @@ preprocessing_resampling_axis_unit_conversion
 preprocessing_scaling_block_rms
 preprocessing_scaling_row_l2_normalize
 preprocessing_scaling_standard_scale
+preprocessing_signal_conversion_component_mixture
 preprocessing_signal_conversion_from_kubelka_munk
 preprocessing_signal_conversion_reflectance_from_references
 preprocessing_signal_conversion_splice_correction
+preprocessing_signal_conversion_to_atr
 pso_search
 pso_select
 racing
@@ -305,6 +308,7 @@ sweep_run
 t2_select
 ternary
 tpe
+utilities_concentration_sampler
 utilities_finite_column_quantiles
 utilities_hotelling_t2
 utilities_moments
@@ -312,6 +316,7 @@ utilities_q_residuals
 utilities_ragged_summary
 utilities_signal_type_detector
 utilities_sweep
+utilities_target_sampler
 utilities_transfer_metrics
 uve_select
 variable_select_coef
@@ -370,6 +375,7 @@ wvc_threshold_select
 | [`snv`](pp_snv.md) | `n4m.transform.scatter.snv` | `n4m.transform.scatter` | C, ref |
 | [`vsn`](pp_vsn.md) | `n4m.transform.scatter.vsn` | `n4m.transform.scatter` | C, ref |
 | [`weighted_snv`](pp_weighted_snv.md) | `n4m.transform.scatter.weighted_snv` | `n4m.transform.scatter` | C, ref |
+| [`component_mixture`](preprocessing_signal_conversion_component_mixture.md) | `n4m.transform.signal_conversion.component_mixture` | `n4m.transform.signal_conversion` | Py, ref |
 | [`fraction_to_percent`](pp_frac_to_pct.md) | `n4m.transform.signal_conversion.fraction_to_percent` | `n4m.transform.signal_conversion` | C |
 | [`from_absorbance`](pp_from_absorbance.md) | `n4m.transform.signal_conversion.from_absorbance` | `n4m.transform.signal_conversion` | C, ref |
 | [`from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) | `n4m.transform.signal_conversion.from_kubelka_munk` | `n4m.transform.signal_conversion` | Py, ref |
@@ -379,6 +385,7 @@ wvc_threshold_select
 | [`signal_type_detector`](utilities_signal_type_detector.md) | `n4m.transform.signal_conversion.signal_type_detector` | `n4m.transform.signal_conversion` | C |
 | [`splice_correction`](preprocessing_signal_conversion_splice_correction.md) | `n4m.transform.signal_conversion.splice_correction` | `n4m.transform.signal_conversion` | Py |
 | [`to_absorbance`](pp_to_absorbance.md) | `n4m.transform.signal_conversion.to_absorbance` | `n4m.transform.signal_conversion` | C, ref |
+| [`to_atr`](preprocessing_signal_conversion_to_atr.md) | `n4m.transform.signal_conversion.to_atr` | `n4m.transform.signal_conversion` | Py, ref |
 | [`derivative`](pp_derivate.md) | `n4m.transform.smoothing.derivative` | `n4m.transform.smoothing` | C, ref |
 | [`first_derivative`](pp_first_derivative.md) | `n4m.transform.smoothing.first_derivative` | `n4m.transform.smoothing` | C, ref |
 | [`gaussian`](pp_gaussian.md) | `n4m.transform.smoothing.gaussian` | `n4m.transform.smoothing` | C |
@@ -411,6 +418,7 @@ wvc_threshold_select
 | [`mixup`](aug_mixup.md) | `n4m.augmentation.mixup.mixup` | `n4m.augmentation.mixup` | C, ref |
 | [`random_x_op`](aug_random_x_op.md) | `n4m.augmentation.mixup.random_x_op` | `n4m.augmentation.mixup` | C, ref |
 | [`rotate_translate`](aug_rotate_translate.md) | `n4m.augmentation.mixup.rotate_translate` | `n4m.augmentation.mixup` | C |
+| [`detector_noise`](augmentation_noise_detector_noise.md) | `n4m.augmentation.noise.detector_noise` | `n4m.augmentation.noise` | Py, ref |
 | [`gaussian_noise`](aug_gaussian_noise.md) | `n4m.augmentation.noise.gaussian_noise` | `n4m.augmentation.noise` | C |
 | [`hetero_noise`](aug_hetero_noise.md) | `n4m.augmentation.noise.hetero_noise` | `n4m.augmentation.noise` | C |
 | [`multiplicative_noise`](aug_multiplicative_noise.md) | `n4m.augmentation.noise.multiplicative_noise` | `n4m.augmentation.noise` | C |
@@ -700,8 +708,10 @@ wvc_threshold_select
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
+| [`concentration_sampler`](utilities_concentration_sampler.md) | `n4m.utilities.concentration_sampler` | `n4m.utilities` | Py, ref |
 | [`finite_column_quantiles`](utilities_finite_column_quantiles.md) | `n4m.utilities.finite_column_quantiles` | `n4m.utilities` | Py, ref |
 | [`ragged_summary`](utilities_ragged_summary.md) | `n4m.utilities.ragged_summary` | `n4m.utilities` | Py |
+| [`target_sampler`](utilities_target_sampler.md) | `n4m.utilities.target_sampler` | `n4m.utilities` | Py, ref |
 
 ---
 
