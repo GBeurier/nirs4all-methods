@@ -150,6 +150,7 @@
   "models.specialized.ecr" = c("regressor"),
   "models.specialized.exponential_pls" = c("transformer", "regressor"),
   "models.specialized.gpr_pls" = c("regressor"),
+  "models.specialized.koopman_pls" = c("transformer", "regressor"),
   "models.specialized.missing_aware_nipals" = c("regressor"),
   "models.specialized.recursive" = c("transformer", "regressor"),
   "models.specialized.tensor_pls" = c("regressor"),
@@ -423,6 +424,7 @@
   "models.specialized.ecr" = "n4m_ecr",
   "models.specialized.exponential_pls" = "n4m_exponential_pls",
   "models.specialized.gpr_pls" = "n4m_gpr_pls",
+  "models.specialized.koopman_pls" = "n4m_koopman_pls",
   "models.specialized.missing_aware_nipals" = "n4m_missing_aware_nipals",
   "models.specialized.recursive" = "n4m_recursive",
   "models.specialized.tensor_pls" = "n4m_tensor_pls",
@@ -1428,6 +1430,12 @@ n4m_exponential_pls <- function(n_components = 2L, forgetting_factor = 1.0, scal
 #' @export
 n4m_gpr_pls <- function(n_components = 2L, length_scale = 1.0, noise_level = 0.001) {
   .n4m_estimator("models.specialized.gpr_pls", c("regressor"), list(n_components = n_components, length_scale = length_scale, noise_level = noise_level))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_koopman_pls <- function(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L) {
+  .n4m_estimator("models.specialized.koopman_pls", c("transformer", "regressor"), list(n_components = n_components, standardize = standardize, feature_map = feature_map, degree = degree, include_original = include_original, n_random_features = n_random_features, gamma = gamma, seed = seed, horizon = horizon))
 }
 
 #' @rdname n4m_estimator_role_constructors

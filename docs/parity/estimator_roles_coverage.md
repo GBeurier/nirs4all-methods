@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**270 of 278 catalog entries covered.**
+**271 of 279 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -16,7 +16,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | augmentation | 39 | 39 |
 | diagnostics | 26 | 30 |
 | filters | 7 | 7 |
-| models | 48 | 49 |
+| models | 49 | 50 |
 | preprocessing | 71 | 71 |
 | selection | 29 | 29 |
 | splitters | 9 | 9 |
@@ -179,6 +179,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `models.specialized.ecr` | estimator | regressor | Python, R, JS/WASM |
 | `models.specialized.exponential_pls` | estimator | transformer, regressor | manifest only |
 | `models.specialized.gpr_pls` | estimator | regressor | Python, R, JS/WASM |
+| `models.specialized.koopman_pls` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.specialized.missing_aware_nipals` | estimator | regressor | Python, R, JS/WASM |
 | `models.specialized.recursive` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.specialized.tensor_pls` | estimator | regressor | Python, R, JS/WASM |

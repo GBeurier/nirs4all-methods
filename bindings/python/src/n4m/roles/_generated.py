@@ -5193,10 +5193,6 @@ class KoopmanPLS(NativeRegressor, NativeTransformer):
     _method_id = "models.specialized.koopman_pls"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "lambda_dyn": "double",
-        "lambda_reg_y": "double",
-        "max_iter": "int",
-        "tol": "double",
         "standardize": "bool",
         "feature_map": "enum",
         "degree": "int",
@@ -5217,11 +5213,7 @@ class KoopmanPLS(NativeRegressor, NativeTransformer):
     def __init__(
         self,
         *,
-        n_components=5,
-        lambda_dyn=1,
-        lambda_reg_y=1,
-        max_iter=500,
-        tol=1e-08,
+        n_components=2,
         standardize=True,
         feature_map="identity",
         degree=2,
@@ -5232,10 +5224,6 @@ class KoopmanPLS(NativeRegressor, NativeTransformer):
         horizon=0,
     ) -> None:
         self.n_components = n_components
-        self.lambda_dyn = lambda_dyn
-        self.lambda_reg_y = lambda_reg_y
-        self.max_iter = max_iter
-        self.tol = tol
         self.standardize = standardize
         self.feature_map = feature_map
         self.degree = degree

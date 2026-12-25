@@ -25,6 +25,8 @@ chooses the same penalty on the same folds, but trains this last step on the
 rows that fitted the ridge, so its probabilities differ. The page of the method
 lists the differences and what they change on 13 data sets.
 
+New regressor in every language: `models.specialized.koopman_pls` (in Python `n4m.roles.KoopmanPLS`), PLS on a feature map with the dynamics of its scores by extended dynamic mode decomposition, and a forecast `horizon` steps ahead.
+
 Every language: a model with EMSC (`preprocessing.scatter.emsc`), EPO
 (`preprocessing.orthogonalization.epo`), COW (`preprocessing.alignment.cow_align`) or
 icoshift (`preprocessing.alignment.icoshift_align`) saved by release 1.6.1 or earlier is

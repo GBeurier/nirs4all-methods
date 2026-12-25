@@ -5634,6 +5634,58 @@ export class GPRPLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.specialized.gpr_pls", GPRPLS);
 
+/** Parameters of KoopmanPLS; unset values take the native defaults. */
+export interface KoopmanPLSParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default true. */
+    standardize?: boolean;
+    /** Default "identity". */
+    feature_map?: "identity" | "polynomial" | "rbf";
+    /** Default 2. */
+    degree?: number;
+    /** Default true. */
+    include_original?: boolean;
+    /** Default 100. */
+    n_random_features?: number;
+    /** Default 0. */
+    gamma?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+    /** Default 0. */
+    horizon?: number;
+}
+
+/** Native `models.specialized.koopman_pls` (transformer, regressor). */
+export class KoopmanPLS extends NativeEstimator implements Regressor, Transformer {
+    readonly methodId = "models.specialized.koopman_pls";
+    readonly paramTypes = {
+        n_components: "int",
+        standardize: "bool",
+        feature_map: "enum",
+        degree: "int",
+        include_original: "bool",
+        n_random_features: "int",
+        gamma: "double",
+        seed: "int",
+        horizon: "int",
+    } as const;
+
+    constructor(params: KoopmanPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("models.specialized.koopman_pls", KoopmanPLS);
+
 /** Parameters of MissingAwareNIPALS; unset values take the native defaults. */
 export interface MissingAwareNIPALSParams {
     /** Default 2. */

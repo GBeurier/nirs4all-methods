@@ -2,6 +2,7 @@
 # Install the additional live reference profiles on the Linux qualification runners.
 set -euo pipefail
 python -m pip install --no-deps --require-hashes -r parity/environments/trendfitter.lock
+python -m pip install --no-deps --require-hashes -r parity/environments/pydmd.lock
 
 # The registry's ikpls 1.x and NumPy 1.x remain unchanged.
 python -m venv "$RUNNER_TEMP/ikpls"

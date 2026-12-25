@@ -1139,6 +1139,50 @@ fn aom_ridge_classifier_gives_the_enumerated_penalty_and_probabilities() {
     }
 }
 
+/// Koopman PLS postdates the frozen fixture. Its stored reference is scikit-learn for the PLS and
+/// PyDMD for the dynamics.
+#[test]
+fn koopman_pls_gives_the_forecasts_of_the_reference() {
+    let ctx = Context::new().unwrap();
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/koopman_pls_v1.json"
+    ))
+    .unwrap();
+    for (name, case) in doc["cases"].as_object().unwrap() {
+        let (x, y) = (Dense::new(&case["X"]), Dense::new(&case["y"]));
+        let held = Dense::new(&case["X_new"]);
+        let mut params = Params::new(&ctx, "models.specialized.koopman_pls").unwrap();
+        for (key, value) in case["params"].as_object().unwrap() {
+            let value = match value {
+                Value::Bool(flag) => ParamValue::Bool(*flag),
+                Value::String(choice) => ParamValue::Enum(choice.clone()),
+                Value::Number(number) if number.is_i64() => {
+                    ParamValue::Int(number.as_i64().unwrap())
+                }
+                number => ParamValue::Double(number.as_f64().unwrap()),
+            };
+            params.set(key, &value).unwrap();
+        }
+        let mut model =
+            Estimator::new(&ctx, "models.specialized.koopman_pls", Some(&params)).unwrap();
+        let groups: Vec<i64> = serde_json::from_value(case["groups"].clone()).unwrap();
+        let time = floats(&case["time"]);
+        let inputs = FitInputs::new(x.view())
+            .y(y.view())
+            .groups(&groups)
+            .external_parameter(&time);
+        model.fit(&ctx, &inputs).unwrap();
+        let predictions = model.predict(&ctx, held.view()).unwrap();
+        let expected = Dense::new(&case["predictions"]);
+        for (actual, expected) in predictions.data.iter().zip(&expected.data) {
+            assert!((actual - expected).abs() < 1e-9, "{name}");
+        }
+        let state = model.to_n4me(&ctx, false).unwrap();
+        let replay = Estimator::from_n4me(&ctx, &state).unwrap();
+        assert_eq!(replay.predict(&ctx, held.view()).unwrap(), predictions);
+    }
+}
+
 /// OPLS (`models.pls.opls`) postdates the frozen fixture. Same contract as the accepted JS and C++
 /// checks: surface and effective flags, native N4ME replay of predictions, scores and bytes. Its
 /// kernel fixture oracle stays in the native `models_pls` suite (not duplicated here).

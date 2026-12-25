@@ -206,7 +206,10 @@ def test_fit_predict_roundtrip(cls, data):
 def test_unused_and_missing_inputs_are_refused(cls, data):
     X, y, _, X_target, _ = data
     with pytest.raises(N4MError, match="not used by this method"):
-        build(cls).fit(X, y, groups=np.zeros(X.shape[0]), **fit_kwargs(cls, X_target))
+        # Koopman PLS reads groups: they name its time series.
+        unused = "axis" if cls is roles.KoopmanPLS else "groups"
+        size = X.shape[1] if unused == "axis" else X.shape[0]
+        build(cls).fit(X, y, **{unused: np.arange(size)}, **fit_kwargs(cls, X_target))
     if fit_kwargs(cls, X_target):
         with pytest.raises(N4MError, match="missing required fit input"):
             build(cls).fit(X, y)

@@ -1283,6 +1283,75 @@ void test_aom_pls_da(n4m_context_t* ctx, Inputs& in) {
     CHECK(fit(labels, 0, 0, same_fold.data(), empty) == N4M_ERR_INVALID_ARGUMENT);
 }
 
+// Koopman PLS on a system whose matrix is known: two series that start at
+// opposite states, so the rows have mean zero, stored in interleaved order.
+void test_koopman_pls(n4m_context_t* ctx) {
+    current_ = "koopman pls";
+    constexpr int64_t kSteps = 24, kRows = 2 * kSteps, kChannels = 5;
+    const double turn = 0.3, decay = 0.95;
+    std::vector<double> X, y, time;
+    std::vector<int64_t> series;
+    for (int64_t t = 0; t < kSteps; ++t) {
+        for (int64_t s : {0, 1}) {
+            const double size = (s ? -1.0 : 1.0) * std::pow(decay, static_cast<double>(t));
+            const double a = size * std::cos(turn * static_cast<double>(t));
+            const double b = size * std::sin(turn * static_cast<double>(t));
+            for (int64_t j = 0; j < kChannels; ++j) {
+                X.push_back(1.0 + a * static_cast<double>(j + 1) + b * static_cast<double>(j * j));
+            }
+            y.push_back(4.0 + 2.0 * a - b);
+            time.push_back(static_cast<double>(t));
+            series.push_back(s);
+        }
+    }
+    const auto x_view = view(X.data(), kRows, kChannels), y_view = view(y.data(), kRows, 1);
+    const auto fit = [&](int64_t horizon, const std::vector<double>* when, AomFit& out) {
+        int32_t index = -1;
+        CHECK(n4m_method_find("models.specialized.koopman_pls", &index) == N4M_OK);
+        n4m_params_t* params = nullptr;
+        CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "horizon", horizon) == N4M_OK);
+        CHECK(n4m_estimator_create(ctx, "models.specialized.koopman_pls", params, &out.est) ==
+              N4M_OK);
+        n4m_params_destroy(params);
+        n4m_fit_inputs_v1_t inputs{};
+        inputs.struct_size = sizeof(inputs);
+        inputs.X = &x_view;
+        inputs.Y = &y_view;
+        inputs.groups = series.data();
+        inputs.n_groups = kRows;
+        inputs.external_parameter = when ? when->data() : nullptr;
+        inputs.n_external_parameter = when ? kRows : 0;
+        const n4m_status_t st = n4m_estimator_fit(ctx, out.est, &inputs);
+        if (st == N4M_OK) CHECK(n4m_estimator_fit_result(out.est, &out.result) == N4M_OK);
+        return st;
+    };
+    for (const auto* when : {static_cast<const std::vector<double>*>(nullptr),
+                             static_cast<const std::vector<double>*>(&time)}) {
+        for (int64_t horizon : {0, 1, 3}) {
+            AomFit f;
+            CHECK(fit(horizon, when, f) == N4M_OK);
+            int64_t rows = 0, cols = 0;
+            const auto F = f.matrix("dynamics", rows, cols);
+            CHECK(rows == 2 && cols == 2);
+            CHECK(std::fabs(F[0] + F[3] - 2.0 * decay * std::cos(turn)) < 1e-10);
+            CHECK(std::fabs(F[0] * F[3] - F[1] * F[2] - decay * decay) < 1e-10);
+            std::vector<double> predicted(static_cast<size_t>(kRows));
+            auto out = view(predicted.data(), kRows, 1);
+            CHECK(n4m_estimator_predict(ctx, f.est, &x_view, &out) == N4M_OK);
+            for (size_t i = 0; i + 2 * static_cast<size_t>(horizon) < y.size(); ++i) {
+                CHECK(std::fabs(predicted[i] - y[i + 2 * static_cast<size_t>(horizon)]) < 1e-10);
+            }
+        }
+    }
+    AomFit same, apart;
+    const std::vector<double> equal(time.size(), 1.0);
+    CHECK(fit(0, &equal, same) == N4M_ERR_INVALID_ARGUMENT);
+    std::vector<double> sparse;
+    for (double t : time) sparse.push_back(3.0 * t);
+    CHECK(fit(1, &sparse, apart) == N4M_ERR_INVALID_ARGUMENT);
+}
+
 // Every context-taking entry point refuses a NULL context before reaching a
 // method (some adapters and kernels dereference it), for every method.
 void test_null_context_refused(n4m_context_t* ctx, Inputs& in) {
@@ -3283,6 +3352,7 @@ int main() {
     run([&] { test_aom_fit_diagnostics(ctx, in); });
     run([&] { test_aom_pls_da(ctx, in); });
     run([&] { test_aom_ridge_classifier(ctx, in); });
+    run([&] { test_koopman_pls(ctx); });
     run([&] { test_null_context_refused(ctx, in); });
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });

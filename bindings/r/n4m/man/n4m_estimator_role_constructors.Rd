@@ -148,6 +148,7 @@
 \alias{n4m_ecr}
 \alias{n4m_exponential_pls}
 \alias{n4m_gpr_pls}
+\alias{n4m_koopman_pls}
 \alias{n4m_missing_aware_nipals}
 \alias{n4m_recursive}
 \alias{n4m_tensor_pls}
@@ -420,6 +421,7 @@ n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")
 n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
+n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)
 n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
@@ -701,6 +703,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{extrapolate}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{family}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{fast}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{feature_map}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{feature_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{feature_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{features_per_subspace}{Native parameter (int); defaults come from the n4m manifest.}
@@ -733,11 +736,13 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{head_hidden}{Native parameter (int); defaults come from the n4m manifest.}
 \item{heads}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{higher_is_better}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{horizon}{Native parameter (int); defaults come from the n4m manifest.}
 \item{huber_k}{Native parameter (double); defaults come from the n4m manifest.}
 \item{identity_shrinkage}{Native parameter (double); defaults come from the n4m manifest.}
 \item{include_baseline_distortion}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_duration}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_length}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{include_original}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_path_length}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_peak_truncation}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_presence}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -885,6 +890,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_parameters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_permutations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_predictive}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_random_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_regions}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_repeats}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_runs}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1310,6 +1316,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_ecr}: \code{models.specialized.ecr} (regressor)
 \item \code{n4m_exponential_pls}: \code{models.specialized.exponential_pls} (transformer, regressor)
 \item \code{n4m_gpr_pls}: \code{models.specialized.gpr_pls} (regressor)
+\item \code{n4m_koopman_pls}: \code{models.specialized.koopman_pls} (transformer, regressor)
 \item \code{n4m_missing_aware_nipals}: \code{models.specialized.missing_aware_nipals} (regressor)
 \item \code{n4m_recursive}: \code{models.specialized.recursive} (transformer, regressor)
 \item \code{n4m_tensor_pls}: \code{models.specialized.tensor_pls} (regressor)

@@ -505,6 +505,7 @@ class KoopmanPlsRegressor final : public CoreRegressor {
         const bool rbf = model_.map == core::KoopmanMap::Rbf;
         const std::int64_t bound = static_cast<std::int64_t>(r->remaining() / 8);
         if (d <= 0 || d > bound || k > d || k * d > bound || (rbf && p > bound / d)) return false;
+        model_.n_mapped = d;
         std::int64_t dynamic = 0;
         const bool ok =
             read_f64s(r, p, model_.x_mean) && read_f64s(r, p, model_.x_scale) &&

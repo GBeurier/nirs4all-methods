@@ -1,102 +1,144 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Independent Koopman PLS: the criterion written out with dense matrices.
+"""Independent Koopman PLS from published packages.
 
-For every component the autoregression of the score is the root of its normal
-equation, found by a scan and Brent's method. n4m alternates between weight and
-autoregression instead. Nothing is imported from ``n4m``.
+scikit-learn 1.9.1 fits the PLS on the feature map, PyDMD 2025.8.1 fits the
+dynamics of its scores and moves them forward. Nothing is imported from ``n4m``.
+To write the stored fixture again:
+
+    python parity/koopman_pls_reference.py
 """
 
-import numpy as np
-from scipy.optimize import brentq
+import importlib.metadata
+import json
+from pathlib import Path
 
+import numpy as np
+from sklearn.cross_decomposition import PLSRegression
+from sklearn.kernel_approximation import RBFSampler
+from sklearn.preprocessing import StandardScaler
+
+FIXTURE = Path(__file__).parent / "fixtures/koopman_pls_v1.json"
+# Two damped oscillating states and one that decays.
 DYNAMICS = np.array([[0.94, -0.29, 0.0], [0.29, 0.94, 0.0], [0.0, 0.0, 0.9]])
 
 
-def spectra(n, p, seed, drive=0.2, noise=0.5, targets=1):
-    """Spectra and targets of a linear system of three states with random input."""
+def spectra(seed, rows, channels, targets=1, series=1, noise=0.01):
+    """Reflectance of a linear system of three states, one block of rows per series."""
     rng = np.random.default_rng(seed)
-    states = np.empty((n, 3))
-    states[0] = rng.normal(size=3)
-    for t in range(1, n):
-        states[t] = DYNAMICS @ states[t - 1] + drive * rng.normal(size=3)
-    x = states @ rng.normal(size=(3, p)) + noise * rng.normal(size=(n, p))
-    y = states @ rng.normal(size=(3, targets)) + noise * rng.normal(size=(n, targets))
-    return x, y
+    length = -(-rows // series)
+    states = np.empty((series, length, 3))
+    states[:, 0] = rng.normal(size=(series, 3))
+    for t in range(1, length):
+        step = states[:, t - 1] @ DYNAMICS.T
+        states[:, t] = step + 0.2 * rng.normal(size=(series, 3))
+    states = states.reshape(-1, 3)[:rows]
+    axis = np.linspace(0, 1, channels)
+    bands = np.exp(-(((axis - np.array([[0.2], [0.5], [0.75]])) / 0.1) ** 2))
+    x = 0.5 + 0.05 * states @ bands
+    x += 0.05 * noise * rng.normal(size=x.shape)
+    y = 10 + states @ rng.normal(size=(3, targets))
+    y += noise * rng.normal(size=y.shape)
+    return x, y, np.arange(rows) // length, (np.arange(rows) % length).astype(float)
 
 
-def time_pairs(series, time):
-    """Rows of the same series that are one time step apart, by comparing all rows."""
-    same = np.asarray(series)[:, None] == np.asarray(series)[None]
-    step = np.asarray(time, float)[None] - np.asarray(time, float)[:, None]
-    return np.nonzero(same & (np.abs(step - 1) < 1e-6))
+def time_pairs(rows, groups=None, time=None):
+    """Rows of one series that are one step apart, by comparing every two rows."""
+    groups = np.zeros(rows, int) if groups is None else np.asarray(groups)
+    time = np.arange(rows) if time is None else np.asarray(time, float)
+    step = time[None] - time[:, None]
+    return np.nonzero((groups[:, None] == groups) & (np.abs(step - 1) < 1e-6))
 
 
-def penalty(a, b, phi, weight):
-    difference = b - phi * a
-    return weight * difference.T @ difference
+def feature_map(kind, columns, params):
+    if kind == "identity":
+        return lambda z: z
+    if kind == "polynomial":
+        first = 1 if params.get("include_original", True) else 2
+        powers = range(first, params.get("degree", 2) + 1)
+        return lambda z: np.hstack([z**k for k in powers])
+    width, gamma = params.get("n_random_features", 100), params.get("gamma", 0.0)
+    gamma = gamma or 1 / columns
+    sampler = RBFSampler(gamma=gamma, n_components=width).fit(np.zeros((1, columns)))
+    # The draws of n4m: the PCG64 stream, for the weights and then the offsets.
+    rng = np.random.default_rng(params.get("seed", 0))
+    sampler.random_weights_ = np.sqrt(2 * gamma) * rng.normal(size=(columns, width))
+    sampler.random_offset_ = rng.uniform(0, 2 * np.pi, width)
+    return sampler.transform
 
 
-def fit(x, y, k, ratio, pairs, scale=True, feature_map=None):
-    """Return predict(x_new, horizon), scores(x_new), the dynamics and the penalties."""
-    now, later = pairs
-    x_mean, y_mean = x.mean(0), y.mean(0)
-    x_scale = x.std(0) if scale else np.ones(x.shape[1])
-    y_scale = y.std(0) if scale else np.ones(y.shape[1])
-    psi = feature_map or (lambda values: values)
-    z = psi((x - x_mean) / x_scale)
-    z_mean = z.mean(0)
-    z = z - z_mean
-    v = (y - y_mean) / y_scale
-    weight = ratio * len(z) / (len(now) * np.sum(z**2))
-    deflated, weights, loadings, scores, used = z.copy(), [], [], [], []
-    for _ in range(k):
-        s = deflated.T @ v
-        a, b = deflated[now], deflated[later]
-        if scores:
-            past = np.array(scores).T[now]
-            a = a - past @ np.linalg.lstsq(past, a, rcond=None)[0]
-            b = b - past @ np.linalg.lstsq(past, b, rcond=None)[0]
+def fit_predict(x, y, x_new, params, groups=None, time=None):
+    """Scores and predictions of new rows, the dynamics and the number of pairs."""
+    from pydmd import DMD
 
-        def best(phi, a=a, b=b, s=s):
-            inverse = np.linalg.solve(
-                np.eye(len(s)) + penalty(a, b, phi, weight), s
-            )
-            value, vectors = np.linalg.eigh(s.T @ inverse)
-            w = inverse @ vectors[:, -1]
-            return value[-1], w / np.linalg.norm(w)
+    y = np.asarray(y).reshape(len(y), -1)
+    scale = params.get("standardize", True)
+    x_scaler = StandardScaler(with_std=scale).fit(x)
+    y_scaler = StandardScaler(with_std=scale).fit(y)
+    psi = feature_map(params.get("feature_map", "identity"), x.shape[1], params)
+    components = params.get("n_components", 2)
+    pls = PLSRegression(components, scale=False, tol=1e-30, max_iter=100000)
+    pls.fit(psi(x_scaler.transform(x)), y_scaler.transform(y))
+    scores, moved = (pls.transform(psi(x_scaler.transform(v))) for v in (x, x_new))
+    result = {"scores": moved}
+    now, later = time_pairs(len(x), groups, time)
+    result["n_pairs"] = len(now)
+    if len(now) > components:
+        dmd = DMD(svd_rank=-1).fit(X=scores[now].T, Y=scores[later].T)
+        result["dynamics"] = dmd.predict(np.eye(components)).real
+        for _ in range(params.get("horizon", 0)):
+            moved = dmd.predict(moved.T).real.T
+    result["predictions"] = y_scaler.inverse_transform(moved @ pls.y_loadings_.T)
+    return result
 
-        def excess(phi, a=a, b=b, best=best):
-            w = best(phi)[1]
-            return phi - (a @ w) @ (b @ w) / np.sum((a @ w) ** 2)
 
-        grid = np.linspace(-1.5, 1.5, 121)
-        value = [excess(phi) for phi in grid]
-        roots = [
-            brentq(excess, grid[i], grid[i + 1], xtol=1e-15, rtol=1e-14)
-            for i in range(len(grid) - 1)
-            if value[i] < 0 <= value[i + 1]
-        ]
-        phi = max(roots, key=lambda root: best(root)[0])
-        w = best(phi)[1]
-        t = deflated @ w
-        p = deflated.T @ t / (t @ t)
-        deflated = deflated - np.outer(t, p)
-        weights.append(w)
-        loadings.append(p)
-        scores.append(t)
-        used.append(penalty(a, b, phi, weight))
-    w, p, t = (np.array(m).T for m in (weights, loadings, scores))
-    rotation = w @ np.linalg.inv(p.T @ w)
-    coefficients = np.linalg.lstsq(t, v, rcond=None)[0] * y_scale
-    dynamics = np.linalg.lstsq(t[now], t[later], rcond=None)[0].T
+# Name: seed, rows, held-out rows, channels, targets, series, parameters.
+CASES = {
+    "pls": (11, 60, 12, 30, 1, 1, {"n_components": 3}),
+    "forecast": (12, 60, 12, 30, 1, 1, {"n_components": 3, "horizon": 4}),
+    "series_two_targets": (13, 45, 9, 60, 2, 3, {"n_components": 3, "horizon": 1}),
+    "unscaled": (14, 60, 12, 20, 1, 1, {"standardize": False, "horizon": 2}),
+    "polynomial": (
+        15, 60, 12, 20, 1, 2,
+        {"n_components": 4, "feature_map": "polynomial", "degree": 3, "horizon": 2},
+    ),
+    "squares": (
+        16, 60, 12, 20, 1, 1,
+        {"feature_map": "polynomial", "include_original": False, "horizon": 1},
+    ),
+    "rbf": (17, 60, 12, 20, 1, 1, {"n_components": 3, "feature_map": "rbf", "horizon": 1}),
+    "rbf_wide": (
+        18, 45, 9, 20, 2, 3,
+        {"n_components": 4, "feature_map": "rbf", "n_random_features": 300,
+         "gamma": 0.02, "seed": 7, "horizon": 3},
+    ),
+}  # fmt: skip
 
-    def transform(new):
-        return (psi((new - x_mean) / x_scale) - z_mean) @ rotation
 
-    def predict(new, horizon=0):
-        moved = transform(new) @ np.linalg.matrix_power(dynamics.T, horizon)
-        return y_mean + moved @ coefficients
+def data(name):
+    """Training rows in shuffled order with two of them lost, and held-out rows."""
+    seed, rows, held_out, channels, targets, series, _ = CASES[name]
+    x, y, groups, time = spectra(seed, rows + held_out, channels, targets, series)
+    order = np.random.default_rng(seed).permutation(rows + held_out)
+    train, new = order[: rows - 2], np.sort(order[rows:])
+    return x[train], y[train], x[new], groups[train], time[train]
 
-    return predict, transform, dynamics, used
 
+def main():
+    versions = {k: importlib.metadata.version(k) for k in ("scikit-learn", "pydmd")}
+    if versions != {"scikit-learn": "1.9.1", "pydmd": "2025.8.1"}:
+        raise SystemExit(f"unexpected reference versions: {versions}")
+    cases = {}
+    for name in CASES:
+        x, y, x_new, groups, time = data(name)
+        inputs = {"X": x, "y": y, "X_new": x_new, "groups": groups, "time": time}
+        expected = fit_predict(x, y, x_new, CASES[name][-1], groups, time)
+        cases[name] = {
+            "params": CASES[name][-1],
+            **{k: np.asarray(v).tolist() for k, v in {**inputs, **expected}.items()},
+        }
+    FIXTURE.write_text(json.dumps({"versions": versions, "cases": cases}) + "\n")
+
+
+if __name__ == "__main__":
+    main()

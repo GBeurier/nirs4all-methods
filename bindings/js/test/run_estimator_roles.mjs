@@ -242,6 +242,19 @@ for (const [name, c] of Object.entries(ridged.cases)) {
     }
 }
 
+// Koopman PLS: the stored reference is scikit-learn for the PLS and PyDMD for the dynamics.
+const koopman = JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/koopman_pls_v1.json", import.meta.url), "utf-8"));
+for (const [name, c] of Object.entries(koopman.cases)) {
+    const model = new n4m.KoopmanPLS(c.params);
+    try {
+        model.fit(matrix(c.X), matrix(c.y), { groups: c.groups, externalParameter: c.time });
+        close(model.predict(matrix(c.X_new)).data, c.predictions.flat(), 1e-9, name);
+    } finally {
+        model.dispose();
+    }
+}
+
 for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);
     if (c.n4me_base64 === null) {

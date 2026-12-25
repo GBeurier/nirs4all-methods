@@ -15,16 +15,40 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "ppls"
-      version: "2.0.0"
-      function: "ppls::penalized.pls with the penalty matrix of the converged dynamics"
-      doi_or_url: "https://cran.r-project.org/package=ppls"
     - library: "scikit-learn"
       version: "1.9.1"
-      function: "PLSRegression on the feature map"
+      function: "sklearn.cross_decomposition.PLSRegression on StandardScaler, powers of the variables or sklearn.kernel_approximation.RBFSampler"
       doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.cross_decomposition.PLSRegression.html"
+    - library: "PyDMD"
+      version: "2025.8.1"
+      function: "pydmd.DMD(svd_rank=-1).fit(X=scores, Y=next scores)"
+      doi_or_url: "https://pypi.org/project/pydmd/2025.8.1/"
   tolerances: []
-  profiles: []
+  profiles:
+    - id: "composed_packages_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 PLSRegression on the feature map and PyDMD 2025.8.1 DMD on its scores. RBFSampler transforms with the PCG64 draws of the seed."
+      scenario: "Eight stored cases with rows in random order, some lost: the three maps, with and without scaling, one and two targets, one to three series, forecasts of 0 to 4 steps."
+      output: "Held-out scores, the dynamics matrix, held-out predictions and forecasts."
+      metric: "Absolute tolerance 1e-11. Measured: 5.0e-14 on scores, 5.9e-15 on the dynamics, 2.5e-14 on predictions."
+      test: "bindings/python/tests/test_koopman_pls.py:test_reference"
+    - id: "live_packages_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "The same packages, run during the test."
+      scenario: "Reflectance of 120 channels, 65 training rows in time order without series or time inputs, three components, forecast of 5 steps."
+      output: "Held-out scores, the dynamics matrix and forecasts."
+      metric: "Absolute tolerance 1e-11."
+      test: "bindings/python/tests/test_koopman_pls.py:test_live_reference"
+    - id: "known_dynamics_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Noiseless spectra of a linear system with a known matrix."
+      scenario: "A damped rotation and a decay seen through 20 channels, two series from opposite states."
+      output: "Eigenvalues of the dynamics matrix and forecasts of 0, 1, 5 and 20 steps."
+      metric: "Absolute tolerance 1e-11. Measured: 4.6e-16 on the eigenvalues, 1.8e-15 on the forecasts."
+      test: "bindings/python/tests/test_koopman_pls.py:test_known_dynamics"
 bench:
   bench_id: "models.specialized.koopman_pls"
   registry_entry: null
@@ -39,11 +63,10 @@ bindings:
     function: "n4m_koopman_pls"
     legacy_aliases: []
 publications:
-  - "Krämer, Boulesteix and Tutz (2008). Penalized partial least squares with applications to B-spline transformations and functional data. https://doi.org/10.1016/j.chemolab.2008.06.009"
-  - "Brunton, Budišić, Kaiser and Kutz (2022). Modern Koopman theory for dynamical systems. https://doi.org/10.1137/21M1401243"
+  - "Wold, Sjöström and Eriksson (2001). PLS-regression: a basic tool of chemometrics. https://doi.org/10.1016/S0169-7439(01)00155-1"
   - "Williams, Kevrekidis and Rowley (2015). A data-driven approximation of the Koopman operator: extending dynamic mode decomposition. https://doi.org/10.1007/s00332-015-9258-5"
   - "Rahimi and Recht (2007). Random features for large-scale kernel machines. https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines"
-notes: "Original method, not published in this form. PLS on a feature map, with a penalty on the part of each score that the scores of the previous time step do not explain. groups names the series of each row and external_parameter its time in steps. Without external_parameter the rows of a series follow each other. lambda_dyn=0 is PLS. horizon asks predict for the value that many steps after each row. Component weights depend on lambda_dyn / lambda_reg_y only."
+notes: "PLS regression on a feature map, then extended dynamic mode decomposition of its scores. Each part is published, no publication describes the whole under this name. groups names the series of each training row and external_parameter its time in steps. Without external_parameter the rows of a series follow each other. horizon asks predict for the value that many steps after each row. The identity map gives the predictions of PLS regression and the rbf map approximates kernel PLS."
 c_surface: "none"
 estimator:
   kind: "estimator"
