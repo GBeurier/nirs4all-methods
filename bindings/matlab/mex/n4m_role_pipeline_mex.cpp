@@ -535,10 +535,47 @@ mxArray* steps_info(Entry& entry) {
     }
     return out.release();
 }
+// One fitted state of the recipe as a standalone estimator: its N4ME state is
+// exported into native memory, without training rows, and imported; the bytes
+// never reach the host.
+std::unique_ptr<n4m_estimator_t, EstimatorDeleter> state_estimator(Entry& entry,
+                                                                   int32_t state_index) {
+    const uint32_t flags = 0;
+    size_t size = 0, written = 0;
+    check(n4m_role_pipeline_export_state_size(entry.context, entry.pipeline.get(), state_index,
+          flags, &size), entry.context, "export_state_size");
+    std::vector<unsigned char> bytes(size);
+    check(n4m_role_pipeline_export_state_to_buffer(entry.context, entry.pipeline.get(),
+          state_index, flags, bytes.data(), size, &written), entry.context,
+          "export_state_to_buffer");
+    require(written == size, "native export wrote an inconsistent state size");
+    n4m_estimator_t* imported = nullptr;
+    check(n4m_estimator_import_from_buffer(entry.context, bytes.data(), size, &imported),
+          entry.context, "estimator_import");
+    return std::unique_ptr<n4m_estimator_t, EstimatorDeleter>(imported);
+}
+// The inverse of transform: the inverse of every step, the last step first.
+mxArray* inverse_transform(Entry& entry, const mxArray* data) {
+    int32_t count = 0;
+    check(n4m_role_pipeline_n_steps(entry.pipeline.get(), &count), entry.context, "n_steps");
+    MxOwner values(mxDuplicateArray(data));
+    for (int32_t i = count - 1; i >= 0; --i) {
+        const auto info = step_info(entry, i);
+        require(info.role == N4M_ROLE_TRANSFORMER,
+                "inverse_transform requires a recipe of transformers only");
+        const auto estimator = state_estimator(entry, info.state_index);
+        const auto Z = matrix(values.get());
+        MxOwner out(mxCreateDoubleMatrix(static_cast<mwSize>(Z.rows),
+                                         static_cast<mwSize>(info.n_features_in), mxREAL));
+        auto view = matrix(out.get());
+        check(n4m_estimator_inverse_transform(entry.context, estimator.get(), &Z, &view),
+              entry.context, "inverse_transform");
+        values = std::move(out);
+    }
+    return values.release();
+}
 // The fit result of one fitted or imported transformer or selector, read from
-// its own N4ME state: the state is exported into native memory, without
-// training rows, and imported as a standalone estimator; the bytes never reach
-// the host. The terminal learner and states that retain training rows are
+// its own state. The terminal learner and states that retain training rows are
 // refused. A method without a fit result yields a struct without fields.
 mxArray* step_fit_result(Entry& entry, const mxArray* step) {
     int32_t count = 0;
@@ -551,19 +588,7 @@ mxArray* step_fit_result(Entry& entry, const mxArray* step) {
             "the terminal learner state is not exported for a step fit result");
     require(info.contains_training_rows == 0,
             "the step state retains training rows; its fit result is not exported");
-    const uint32_t flags = 0;
-    size_t size = 0, written = 0;
-    check(n4m_role_pipeline_export_state_size(entry.context, entry.pipeline.get(), info.state_index,
-          flags, &size), entry.context, "export_state_size");
-    std::vector<unsigned char> bytes(size);
-    check(n4m_role_pipeline_export_state_to_buffer(entry.context, entry.pipeline.get(),
-          info.state_index, flags, bytes.data(), size, &written), entry.context,
-          "export_state_to_buffer");
-    require(written == size, "native export wrote an inconsistent state size");
-    n4m_estimator_t* imported = nullptr;
-    check(n4m_estimator_import_from_buffer(entry.context, bytes.data(), size, &imported),
-          entry.context, "estimator_import");
-    std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator(imported);
+    const auto estimator = state_estimator(entry, info.state_index);
     const n4m_method_result_t* result = nullptr;
     const auto status = n4m_estimator_fit_result(estimator.get(), &result);
     MxOwner output;
@@ -856,6 +881,9 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
                command == "predict_labels") {
         require(nrhs == 4 && nlhs == 1, "operation(handle, X, feature_names) requires one output");
         plhs[0] = operate(entry, command, prhs[2], prhs[3]);
+    } else if (command == "inverse_transform") {
+        require(nrhs == 3 && nlhs == 1, "inverse_transform(handle, X) requires one output");
+        plhs[0] = inverse_transform(entry, prhs[2]);
     } else if (command == "transform_with_inputs") {
         require(nrhs == 5 && nlhs == 1,
                 "transform_with_inputs(handle, X, aux, feature_names) requires one output");

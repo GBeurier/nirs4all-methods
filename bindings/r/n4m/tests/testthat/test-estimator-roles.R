@@ -439,3 +439,17 @@ testthat::test_that("native AOM campaigns use explicit banks", {
     testthat::expect_equal(NROW(predict(fit, fx$x_test)), nrow(fx$x_test))
   }
 })
+
+testthat::test_that("the column scalers give their input back", {
+  # The last column is constant: it comes back to its constant.
+  X <- cbind(c(1, 2, 4, 3), c(200, 400, 100, 50), 5)
+  for (scaler in list(n4m_standard_scale(), n4m_simple_scale(), n4m_normalize(), n4m_baseline())) {
+    fit <- n4m_estimator_fit(scaler, X)
+    for (fitted in list(fit, n4m_estimator_import(n4m_estimator_export(fit)))) {
+      back <- n4m_estimator_inverse_transform(fitted, n4m_estimator_transform(fitted, X))
+      testthat::expect_equal(unname(back), X, tolerance = 1e-13)
+    }
+  }
+  snv <- n4m_estimator_fit(n4m_snv(), X)
+  testthat::expect_error(n4m_estimator_inverse_transform(snv, X), "not part of this method")
+})

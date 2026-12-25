@@ -42,7 +42,10 @@ ROLE_METHODS = {
         "S3method(n4m_classes, n4m_classifier)",
         "export(n4m_classes)",
     ],
-    "transformer": ["S3method(n4m_estimator_transform, n4m_transformer)"],
+    "transformer": [
+        "S3method(n4m_estimator_transform, n4m_transformer)",
+        "S3method(n4m_estimator_inverse_transform, n4m_transformer)",
+    ],
     "sample_filter": [
         "S3method(n4m_sample_mask, n4m_sample_filter)",
         "export(n4m_sample_mask)",
@@ -67,6 +70,7 @@ COMMON_EXPORTS = [
     "export(n4m_estimator_fit)",
     "export(n4m_estimator_import)",
     "export(n4m_estimator_transform)",
+    "export(n4m_estimator_inverse_transform)",
     "export(n4m_fit_result)",
     "export(n4m_manifest_json)",
     "export(n4m_constructor)",

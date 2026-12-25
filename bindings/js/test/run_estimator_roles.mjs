@@ -504,3 +504,20 @@ for (const model of [new n4m.AomChainScreenRefit(campaignBank),
         model.dispose();
     }
 }
+
+// The last column is constant: it comes back to its constant.
+const scaled = matrix([[1, 200, 5], [2, 400, 5], [4, 100, 5], [3, 50, 5]]);
+for (const scaler of [new n4m.StandardScale(), new n4m.SimpleScale(), new n4m.Normalize(),
+    new n4m.BaselineCenter()]) {
+    const imported = n4m.NativeEstimator.fromN4me(scaler.fit(scaled).toN4me());
+    try {
+        for (const fitted of [scaler, imported]) {
+            close(fitted.inverseTransform(fitted.transform(scaled)).data, scaled.data, 1e-13,
+                `${scaler.methodId} inverse`);
+        }
+    } finally {
+        scaler.dispose();
+        imported.dispose();
+    }
+}
+assert.equal("inverseTransform" in new n4m.SNV(), false);

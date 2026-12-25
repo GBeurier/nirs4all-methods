@@ -89,6 +89,7 @@ def render(manifest: dict) -> str:
         "    type Classifier,",
         "    type FitInputs,",
         "    type Fold,",
+        "    type InvertibleTransformer,",
         "    NativeEstimator,",
         "    NativeMethod,",
         "    NativeProcedure,",
@@ -127,8 +128,13 @@ def render(manifest: dict) -> str:
                 f"{m['method_id']}: no TypeScript role interface for {sorted(missing)}"
             )
         proba = "predict_proba" in m["capabilities"]
+        inverse = "inverse_transform" in m["capabilities"]
         implements = ", ".join(
-            "ProbabilisticClassifier" if r[0] == "Classifier" and proba else r[0]
+            "ProbabilisticClassifier"
+            if r[0] == "Classifier" and proba
+            else "InvertibleTransformer"
+            if r[0] == "Transformer" and inverse
+            else r[0]
             for r in roles
         )
         out += params_interface(m, name)
@@ -167,6 +173,13 @@ def render(manifest: dict) -> str:
                 "",
                 f"    {method}(X: Matrix): Matrix {{",
                 f"        return this.{helper}(X);",
+                "    }",
+            ]
+        if inverse:
+            out += [
+                "",
+                "    inverseTransform(X: Matrix): Matrix {",
+                "        return this.inverseTransformMatrix(X);",
                 "    }",
             ]
         if "classifier" in m["roles"]:

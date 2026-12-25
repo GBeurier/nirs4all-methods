@@ -80,6 +80,7 @@ SEXP r_n4m_preprocess_plan(SEXP ptr);
 SEXP r_n4m_estimator_fit(SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP r_n4m_estimator_predict(SEXP, SEXP);
 SEXP r_n4m_estimator_transform(SEXP, SEXP);
+SEXP r_n4m_estimator_inverse_transform(SEXP, SEXP);
 SEXP r_n4m_estimator_export(SEXP, SEXP);
 SEXP r_n4m_estimator_contains_training_rows(SEXP);
 SEXP r_n4m_estimator_fit_result(SEXP);
@@ -290,6 +291,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_estimator_fit", (DL_FUNC)&r_n4m_estimator_fit, 5},
     {"r_n4m_estimator_predict", (DL_FUNC)&r_n4m_estimator_predict, 2},
     {"r_n4m_estimator_transform", (DL_FUNC)&r_n4m_estimator_transform, 2},
+    {"r_n4m_estimator_inverse_transform", (DL_FUNC)&r_n4m_estimator_inverse_transform, 2},
     {"r_n4m_estimator_export", (DL_FUNC)&r_n4m_estimator_export, 2},
     {"r_n4m_estimator_contains_training_rows",
      (DL_FUNC)&r_n4m_estimator_contains_training_rows, 1},

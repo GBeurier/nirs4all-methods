@@ -96,6 +96,19 @@ n4m_status_t standard_scale_apply(const StandardScaleState* state, const double*
     return N4M_OK;
 }
 
+n4m_status_t standard_scale_invert(const StandardScaleState* state, const double* values,
+                                  std::int64_t rows, std::int64_t cols, double* out) {
+    if (static_cast<std::size_t>(cols) != state->mean.size()) return N4M_ERR_SHAPE_MISMATCH;
+    for (std::int64_t row = 0; row < rows; ++row) {
+        for (std::int64_t col = 0; col < cols; ++col) {
+            const auto c = static_cast<std::size_t>(col);
+            out[row * cols + col] = values[row * cols + col] * (state->with_std ? state->scale[c] : 1.0) +
+                                    (state->with_mean ? state->mean[c] : 0.0);
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t standard_scale_save(const StandardScaleState* state, n4m_state_writer_t* out) {
     n4m_state_write_i64(out, state->with_mean ? 1 : 0);
     n4m_state_write_i64(out, state->with_std ? 1 : 0);
@@ -174,6 +187,8 @@ FittedKernel<S> owned_state(S* (*make)(const Params&), void (*destroy)(S*),
                             n4m_status_t (*fit)(S*, const double*, std::int64_t, std::int64_t),
                             n4m_status_t (*apply)(const S*, const double*, std::int64_t,
                                                   std::int64_t, double*),
+                            n4m_status_t (*invert)(const S*, const double*, std::int64_t,
+                                                   std::int64_t, double*),
                             n4m_status_t (*save)(const S*, n4m_state_writer_t*),
                             n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t),
                             bool (*keeps_missing)(const Params&) = never) {
@@ -195,7 +210,12 @@ FittedKernel<S> owned_state(S* (*make)(const Params&), void (*destroy)(S*),
             save,
             load,
             false,
-            keeps_missing};
+            keeps_missing,
+            nullptr,
+            [invert](const S* s, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+                return invert(s, static_cast<const double*>(x.data), x.rows, x.cols,
+                              static_cast<double*>(out.data));
+            }};
 }
 
 }  // namespace
@@ -203,7 +223,8 @@ FittedKernel<S> owned_state(S* (*make)(const Params&), void (*destroy)(S*),
 std::unique_ptr<Adapter> make_tr_standard_scale(const MethodSpec&) {
     return with_traits(fitted(owned_state<StandardScaleState>(
         standard_scale_create, [](StandardScaleState* state) { delete state; },
-        standard_scale_fit, standard_scale_apply, standard_scale_save, standard_scale_load)), kAffineAligned);
+        standard_scale_fit, standard_scale_apply, standard_scale_invert, standard_scale_save,
+        standard_scale_load)), kColumnScaler);
 }
 
 // ---- orthogonalization -----------------------------------------------------
@@ -605,7 +626,8 @@ std::unique_ptr<Adapter> make_tr_baseline(const MethodSpec&) {
              return n4m_transform_baseline_center_create(h);
          },
          fit_on_x(n4m_transform_baseline_center_fit), n4m_transform_baseline_center_transform,
-         n4m_transform_baseline_center_destroy, {}, {}, {}})), kAffineAligned);
+         n4m_transform_baseline_center_destroy, {}, {}, {}, false, never, nullptr,
+         n4m_transform_baseline_center_inverse_transform})), kColumnScaler);
 }
 
 std::unique_ptr<Adapter> make_tr_log_transform(const MethodSpec&) {
@@ -655,18 +677,19 @@ std::unique_ptr<Adapter> make_tr_normalize(const MethodSpec&) {
                                               p.get_double("feature_max"));
         },
         n4m_pp_normalize_state_free, n4m_pp_normalize_state_fit, n4m_pp_normalize_apply,
-        n4m_pp_normalize_state_save, n4m_pp_normalize_state_load,
+        n4m_pp_normalize_invert, n4m_pp_normalize_state_save, n4m_pp_normalize_state_load,
         [](const Params& p) {  // the column range, as scikit-learn MinMaxScaler
             return p.get_double("feature_min") != -1.0 || p.get_double("feature_max") != 1.0;
-        })), kAffineAligned);
+        })), kColumnScaler);
 }
 
 std::unique_ptr<Adapter> make_tr_simple_scale(const MethodSpec&) {
     return with_traits(fitted(owned_state<n4m_pp_simple_scale_fit_state_t>(
         [](const Params&) { return n4m_pp_simple_scale_fit_state_new(); },
         n4m_pp_simple_scale_fit_state_free, n4m_pp_simple_scale_fit_state_fit,
-        n4m_pp_simple_scale_fit_state_apply, n4m_pp_simple_scale_fit_state_save,
-        n4m_pp_simple_scale_fit_state_load, always)), kAffineAligned);
+        n4m_pp_simple_scale_fit_state_apply, n4m_pp_simple_scale_fit_state_invert,
+        n4m_pp_simple_scale_fit_state_save, n4m_pp_simple_scale_fit_state_load, always)),
+        kColumnScaler);
 }
 
 // ---- specialized -----------------------------------------------------------

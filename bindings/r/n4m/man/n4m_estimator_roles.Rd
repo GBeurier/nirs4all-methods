@@ -10,6 +10,8 @@
 \alias{n4m_sample_mask.n4m_sample_filter}
 \alias{n4m_estimator_transform}
 \alias{n4m_estimator_transform.n4m_transformer}
+\alias{n4m_estimator_inverse_transform}
+\alias{n4m_estimator_inverse_transform.n4m_transformer}
 \alias{n4m_estimator_transform.n4m_selector}
 \alias{n4m_selected_indices}
 \alias{n4m_selected_indices.n4m_selector}
@@ -44,6 +46,10 @@ n4m_estimator_transform(object, X, ...)
 \method{n4m_estimator_transform}{n4m_transformer}(object, X, ...)
 
 \method{n4m_estimator_transform}{n4m_selector}(object, X, ...)
+
+n4m_estimator_inverse_transform(object, X, ...)
+
+\method{n4m_estimator_inverse_transform}{n4m_transformer}(object, X, ...)
 
 n4m_selected_indices(object)
 
@@ -111,7 +117,9 @@ Constructors such as \code{n4m_pls_regression()} or \code{n4m_cppls()} return
 an unfitted estimator whose classes are its role interfaces:
 \code{n4m_regressor} (\code{predict}), \code{n4m_classifier}
 (\code{predict}, \code{n4m_classes}), \code{n4m_transformer}
-(\code{n4m_estimator_transform}) and \code{n4m_selector}
+(\code{n4m_estimator_transform}, and for the column scalers
+\code{n4m_estimator_inverse_transform}, which returns the input of the
+transform) and \code{n4m_selector}
 (\code{n4m_estimator_transform}, which returns the selected columns in input
 order, and \code{n4m_selected_indices}, 1-based in native selection order) and
 \code{n4m_sample_filter} (\code{n4m_sample_mask}, a logical keep mask; filters

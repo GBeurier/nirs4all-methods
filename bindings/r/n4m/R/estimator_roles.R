@@ -193,7 +193,9 @@
 #' \code{n4m_regressor} (\code{predict}), \code{n4m_classifier}
 #' (\code{predict} with \code{type = "class"}, \code{"prob"} or
 #' \code{"decision"}, \code{n4m_classes}), \code{n4m_transformer}
-#' (\code{n4m_estimator_transform}) and \code{n4m_selector}
+#' (\code{n4m_estimator_transform}, and for the column scalers
+#' \code{n4m_estimator_inverse_transform}, which returns the input of the
+#' transform) and \code{n4m_selector}
 #' (\code{n4m_estimator_transform}, \code{n4m_selected_indices}) and
 #' \code{n4m_sample_filter} (\code{n4m_sample_mask}, train-only). Fit with
 #' \code{n4m_estimator_fit()}. The fitted state is kept
@@ -368,6 +370,19 @@ n4m_estimator_transform <- function(object, X, ...) UseMethod("n4m_estimator_tra
 #' @export
 n4m_estimator_transform.n4m_transformer <- function(object, X, ...) {
   .Call("r_n4m_estimator_transform", .n4m_pointer(object), .n4m_as_matrix(X), PACKAGE = "n4m")
+}
+
+#' @rdname n4m_estimator_roles
+#' @export
+n4m_estimator_inverse_transform <- function(object, X, ...) {
+  UseMethod("n4m_estimator_inverse_transform")
+}
+
+#' @rdname n4m_estimator_roles
+#' @export
+n4m_estimator_inverse_transform.n4m_transformer <- function(object, X, ...) {
+  .Call("r_n4m_estimator_inverse_transform", .n4m_pointer(object), .n4m_as_matrix(X),
+        PACKAGE = "n4m")
 }
 
 #' @rdname n4m_estimator_roles

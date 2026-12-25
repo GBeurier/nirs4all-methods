@@ -21,6 +21,9 @@ classdef RolePipeline < handle
     % and optional ordered featureNames. Without names, arrays are positional;
     % native width checks always apply. predict returns int64 class IDs for
     % classifiers and an n-by-target double matrix for regressors.
+    % inverseTransform takes the output of transform and returns its input, for
+    % a recipe made of column scalers (standard_scale, simple_scale, normalize,
+    % baseline).
     % exportStates returns one uint8 N4ME vector per stateful step. Training
     % rows are excluded by default; opt in explicitly with exportStates(true).
     % importStates validates bytes against this object's native recipe.
@@ -121,6 +124,10 @@ classdef RolePipeline < handle
         function value = transform(obj, X, featureNames)
             if nargin < 3, featureNames = {}; end
             value = n4m.n4m_role_pipeline_mex('transform', obj.handle(), X, featureNames);
+        end
+
+        function value = inverseTransform(obj, X)
+            value = n4m.n4m_role_pipeline_mex('inverse_transform', obj.handle(), X);
         end
 
         function value = transformWithInputs(obj, X, aux, featureNames)

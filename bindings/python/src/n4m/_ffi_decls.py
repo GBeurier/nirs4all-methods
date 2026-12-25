@@ -294,6 +294,7 @@ SYMBOLS = (
     ("n4m_estimator_import_from_buffer", (c_void_p, c_void_p, c_size_t, POINTER(c_void_p)), c_int),
     ("n4m_estimator_importance_v1", (c_void_p, c_void_p, POINTER(MatrixView), c_int32, c_int64, POINTER(c_double), c_int64), c_int),
     ("n4m_estimator_info", (c_void_p, POINTER(c_int32), POINTER(c_uint64)), c_int),
+    ("n4m_estimator_inverse_transform", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView)), c_int),
     ("n4m_estimator_is_fitted", (c_void_p, POINTER(c_int32)), c_int),
     ("n4m_estimator_latent_structure_v1", (c_void_p, c_void_p, POINTER(c_int64), POINTER(c_double), POINTER(c_double), POINTER(c_double), c_int64, POINTER(c_double), c_int64, POINTER(c_double), POINTER(c_double), c_int64), c_int),
     ("n4m_estimator_n_features_in", (c_void_p, POINTER(c_int64)), c_int),

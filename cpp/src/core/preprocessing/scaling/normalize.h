@@ -57,6 +57,12 @@ n4m_status_t n4m_pp_normalize_apply(const n4m_pp_normalize_state_t* state,
                                     const double* X, int64_t rows, int64_t cols,
                                     double* out);
 
+/* Inverse of n4m_pp_normalize_apply; N4M_ERR_NUMERICAL_FAILURE when the range
+ * [feature_min, feature_max] is empty, which maps every value to one. */
+n4m_status_t n4m_pp_normalize_invert(const n4m_pp_normalize_state_t* state,
+                                     const double* X, int64_t rows, int64_t cols,
+                                     double* out);
+
 /* Stateless: statistics of the batch X itself. */
 n4m_status_t n4m_pp_normalize_apply_params(double feature_min,
                                            double feature_max,

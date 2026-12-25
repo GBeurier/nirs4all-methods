@@ -241,7 +241,7 @@ using Width = std::int64_t (n4m::estimator::Adapter::*)() const noexcept;
 // declares one of those roles and its fitted state supports it.
 n4m_status_t check_operation(n4m_context_t* ctx, const n4m_estimator_t* est, std::uint32_t roles,
                              std::uint64_t cap) {
-    if ((est->params.spec().roles & roles) == 0 || (est->adapter->capabilities() & cap) == 0) {
+    if ((est->params.spec().roles & roles) == 0 || (est->adapter->public_capabilities() & cap) == 0) {
         set_error(ctx, "operation is not part of this method's role interfaces");
         return N4M_ERR_UNSUPPORTED;
     }
@@ -599,6 +599,15 @@ N4M_API n4m_status_t n4m_estimator_transform(n4m_context_t* ctx, const n4m_estim
     return matrix_op(ctx, est, X, out, N4M_ROLE_TRANSFORMER | N4M_ROLE_SELECTOR, N4M_CAP_TRANSFORM,
                      &n4m::estimator::Adapter::transform,
                      &n4m::estimator::Adapter::transform_cols);
+}
+
+N4M_API n4m_status_t n4m_estimator_inverse_transform(n4m_context_t* ctx,
+                                                     const n4m_estimator_t* est,
+                                                     const n4m_matrix_view_t* X,
+                                                     n4m_matrix_view_t* out) {
+    return matrix_op(ctx, est, X, out, N4M_ROLE_TRANSFORMER, N4M_CAP_INVERSE_TRANSFORM,
+                     &n4m::estimator::Adapter::inverse_transform,
+                     &n4m::estimator::Adapter::n_features_in);
 }
 
 N4M_API n4m_status_t n4m_estimator_predict(n4m_context_t* ctx, const n4m_estimator_t* est,

@@ -1966,3 +1966,21 @@ def test_a_missing_value_that_the_method_does_not_use_is_accepted(data):
         for got, expected in zip(splitter.split(*a), splitter.split(*b), strict=True):
             np.testing.assert_array_equal(got[1], expected[1])
     assert roles.Composite(with_leverage=False).fit(X_nan).get_mask(X).all()
+
+
+@pytest.mark.parametrize(
+    "scaler",
+    [roles.StandardScale(), roles.SimpleScale(), roles.Normalize(), roles.BaselineCenter()],
+)
+def test_column_scalers_give_their_input_back(scaler):
+    # The last column is constant: it comes back to its constant.
+    X = np.array([[1.0, 200.0, 5.0], [2.0, 400.0, 5.0], [4.0, 100.0, 5.0], [3.0, 50.0, 5.0]])
+    scaler.fit(X)
+    for fitted in (scaler, pickle.loads(pickle.dumps(scaler))):
+        back = fitted.inverse_transform(fitted.transform(X))
+        np.testing.assert_allclose(back, X, rtol=1e-13)
+
+
+def test_only_the_column_scalers_have_an_inverse():
+    assert not hasattr(roles.SNV(), "inverse_transform")
+    assert not hasattr(roles.LogTransform(), "inverse_transform")

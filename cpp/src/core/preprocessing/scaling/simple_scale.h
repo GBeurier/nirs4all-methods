@@ -51,6 +51,11 @@ n4m_status_t n4m_pp_simple_scale_fit_state_apply(
     const n4m_pp_simple_scale_fit_state_t* state, const double* X, int64_t rows,
     int64_t cols, double* out);
 
+/* Inverse of the learned scaling. */
+n4m_status_t n4m_pp_simple_scale_fit_state_invert(
+    const n4m_pp_simple_scale_fit_state_t* state, const double* X, int64_t rows,
+    int64_t cols, double* out);
+
 /* Fitted-state serialization (core/estimator/state_io.h): the column min and
  * max. */
 n4m_status_t n4m_pp_simple_scale_fit_state_save(

@@ -7,6 +7,7 @@ import {
     type Classifier,
     type FitInputs,
     type Fold,
+    type InvertibleTransformer,
     NativeEstimator,
     NativeMethod,
     NativeProcedure,
@@ -6878,7 +6879,7 @@ export interface BaselineCenterParams {
 }
 
 /** Native `preprocessing.scaling.baseline` (transformer). */
-export class BaselineCenter extends NativeEstimator implements Transformer {
+export class BaselineCenter extends NativeEstimator implements InvertibleTransformer {
     readonly methodId = "preprocessing.scaling.baseline";
     readonly paramTypes = {
     } as const;
@@ -6890,6 +6891,10 @@ export class BaselineCenter extends NativeEstimator implements Transformer {
 
     transform(X: Matrix): Matrix {
         return this.transformMatrix(X);
+    }
+
+    inverseTransform(X: Matrix): Matrix {
+        return this.inverseTransformMatrix(X);
     }
 }
 NativeMethod.register("preprocessing.scaling.baseline", BaselineCenter);
@@ -6957,7 +6962,7 @@ export interface NormalizeParams {
 }
 
 /** Native `preprocessing.scaling.normalize` (transformer). */
-export class Normalize extends NativeEstimator implements Transformer {
+export class Normalize extends NativeEstimator implements InvertibleTransformer {
     readonly methodId = "preprocessing.scaling.normalize";
     readonly paramTypes = {
         feature_min: "double",
@@ -6971,6 +6976,10 @@ export class Normalize extends NativeEstimator implements Transformer {
 
     transform(X: Matrix): Matrix {
         return this.transformMatrix(X);
+    }
+
+    inverseTransform(X: Matrix): Matrix {
+        return this.inverseTransformMatrix(X);
     }
 }
 NativeMethod.register("preprocessing.scaling.normalize", Normalize);
@@ -7001,7 +7010,7 @@ export interface SimpleScaleParams {
 }
 
 /** Native `preprocessing.scaling.simple_scale` (transformer). */
-export class SimpleScale extends NativeEstimator implements Transformer {
+export class SimpleScale extends NativeEstimator implements InvertibleTransformer {
     readonly methodId = "preprocessing.scaling.simple_scale";
     readonly paramTypes = {
     } as const;
@@ -7013,6 +7022,10 @@ export class SimpleScale extends NativeEstimator implements Transformer {
 
     transform(X: Matrix): Matrix {
         return this.transformMatrix(X);
+    }
+
+    inverseTransform(X: Matrix): Matrix {
+        return this.inverseTransformMatrix(X);
     }
 }
 NativeMethod.register("preprocessing.scaling.simple_scale", SimpleScale);
@@ -7028,7 +7041,7 @@ export interface StandardScaleParams {
 }
 
 /** Native `preprocessing.scaling.standard_scale` (transformer). */
-export class StandardScale extends NativeEstimator implements Transformer {
+export class StandardScale extends NativeEstimator implements InvertibleTransformer {
     readonly methodId = "preprocessing.scaling.standard_scale";
     readonly paramTypes = {
         with_mean: "bool",
@@ -7043,6 +7056,10 @@ export class StandardScale extends NativeEstimator implements Transformer {
 
     transform(X: Matrix): Matrix {
         return this.transformMatrix(X);
+    }
+
+    inverseTransform(X: Matrix): Matrix {
+        return this.inverseTransformMatrix(X);
     }
 }
 NativeMethod.register("preprocessing.scaling.standard_scale", StandardScale);

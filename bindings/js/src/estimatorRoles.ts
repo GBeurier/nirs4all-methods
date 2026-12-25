@@ -53,6 +53,11 @@ export interface Transformer {
     transform(X: Matrix): Matrix;
 }
 
+/** Transformer whose `inverseTransform` returns the input of `transform` (column scalers). */
+export interface InvertibleTransformer extends Transformer {
+    inverseTransform(X: Matrix): Matrix;
+}
+
 /** Selector role: Data[n, p] (+ Target) -> the k selected input columns. */
 export interface Selector {
     /** Selected columns in ascending input order. */
@@ -694,6 +699,10 @@ export abstract class NativeEstimator extends NativeMethod {
 
     protected transformMatrix(X: Matrix): Matrix {
         return this.matrixOp("n4m_estimator_transform", "n4m_estimator_transform_cols", X);
+    }
+
+    protected inverseTransformMatrix(X: Matrix): Matrix {
+        return this.matrixOp("n4m_estimator_inverse_transform", "n4m_estimator_n_features_in", X);
     }
 
     protected decisionMatrix(X: Matrix): Matrix {

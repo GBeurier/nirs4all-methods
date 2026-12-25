@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <vector>
@@ -679,12 +680,15 @@ void affine_transform_traits_are_exact() {
     for (int64_t j = 0; j < p; ++j) fgroups[sz(j)] = j / 6;
     int32_t count = 0;
     N4M_TEST_REQUIRE(n4m_method_count(&count) == N4M_OK);
-    int checked = 0, skipped = 0;
+    int checked = 0, skipped = 0, inverted = 0;
     for (int32_t m = 0; m < count; ++m) {
         n4m_method_info_v1_t info{};
         info.struct_size = sizeof(info);
         N4M_TEST_REQUIRE(n4m_method_info_v1(m, &info) == N4M_OK);
-        if ((info.capabilities & N4M_CAP_AFFINE_TRANSFORM) == 0) continue;
+        if ((info.capabilities & N4M_CAP_AFFINE_TRANSFORM) == 0) {
+            N4M_TEST_REQUIRE((info.capabilities & N4M_CAP_INVERSE_TRANSFORM) == 0);
+            continue;
+        }
         N4M_TEST_REQUIRE((info.capabilities & N4M_CAP_TRANSFORM) != 0);
         const auto X = view(d.x.data(), n, p);
         const auto Y = view(y.data(), n, 1);
@@ -742,11 +746,72 @@ void affine_transform_traits_are_exact() {
             std::printf("\n    NOT affine: %s (error %g)", info.method_id, err);
             N4M_TEST_REQUIRE(false);
         }
+        // The inverse gives new rows back, also after export and import.
+        const bool invertible = (info.capabilities & N4M_CAP_INVERSE_TRANSFORM) != 0;
+        std::size_t size = 0, written = 0;
+        N4M_TEST_REQUIRE(n4m_estimator_export_size(
+                             ctx.p, est, N4M_EXPORT_ALLOW_TRAINING_ROWS, &size) == N4M_OK);
+        std::vector<unsigned char> bytes(size);
+        N4M_TEST_REQUIRE(n4m_estimator_export_to_buffer(
+                             ctx.p, est, N4M_EXPORT_ALLOW_TRAINING_ROWS, bytes.data(), size, &written) == N4M_OK);
+        n4m_estimator_t* replay = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimator_import_from_buffer(ctx.p, bytes.data(), size, &replay) ==
+                         N4M_OK);
+        Values back(sz(n * p));
+        const auto Z = view(tz.data(), n, cols);
+        auto B = view(back.data(), n, p);
+        const auto status = n4m_estimator_inverse_transform(ctx.p, replay, &Z, &B);
+        N4M_TEST_REQUIRE(status == (invertible ? N4M_OK : N4M_ERR_UNSUPPORTED));
+        if (invertible) {
+            N4M_TEST_REQUIRE(max_abs_diff(back, other.x) <= 1e-12 * (1.0 + max_abs(other.x)));
+            ++inverted;
+        }
+        n4m_estimator_destroy(replay);
         ++checked;
         n4m_estimator_destroy(est);
     }
     std::printf("\n    %d affine transformers checked, %d skipped ... ", checked, skipped);
     N4M_TEST_REQUIRE(checked >= 20);
+    N4M_TEST_REQUIRE(inverted == 4);
+}
+
+// The scalers of a target: a constant column gets its constant back, and a
+// range without width has no inverse.
+void inverse_transform_of_scalers() {
+    Ctx ctx;
+    Values y = {1.0, 5e-3, 7.0, 3.0, 5e-3, 7.0, 8.0, 5e-3, 7.0};
+    const auto Y = view(y.data(), 3, 3);
+    n4m_fit_inputs_v1_t in{};
+    in.struct_size = sizeof(in);
+    in.X = &Y;
+    const auto invert = [&](const char* id, double low, double high) {
+        int32_t index = -1;
+        N4M_TEST_REQUIRE(n4m_method_find(id, &index) == N4M_OK);
+        n4m_params_t* params = nullptr;
+        N4M_TEST_REQUIRE(n4m_params_create(ctx.p, index, &params) == N4M_OK);
+        if (std::strcmp(id, "preprocessing.scaling.normalize") == 0) {
+            N4M_TEST_REQUIRE(n4m_params_set_double(params, "feature_min", low) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_params_set_double(params, "feature_max", high) == N4M_OK);
+        }
+        n4m_estimator_t* est = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimator_create(ctx.p, id, params, &est) == N4M_OK);
+        n4m_params_destroy(params);
+        N4M_TEST_REQUIRE(n4m_estimator_fit(ctx.p, est, &in) == N4M_OK);
+        Values z(9), back(9);
+        auto Z = view(z.data(), 3, 3), B = view(back.data(), 3, 3);
+        N4M_TEST_REQUIRE(n4m_estimator_transform(ctx.p, est, &Y, &Z) == N4M_OK);
+        const auto status = n4m_estimator_inverse_transform(ctx.p, est, &Z, &B);
+        if (status == N4M_OK) N4M_TEST_REQUIRE(max_abs_diff(back, y) <= 1e-15 * 8.0);
+        n4m_estimator_destroy(est);
+        return status;
+    };
+    for (const char* id : {"preprocessing.scaling.standard_scale", "preprocessing.scaling.baseline",
+                           "preprocessing.scaling.simple_scale"})
+        N4M_TEST_REQUIRE(invert(id, 0.0, 0.0) == N4M_OK);
+    N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", -1.0, 1.0) == N4M_OK);
+    N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", -2.0, 5.0) == N4M_OK);
+    N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", 3.0, 3.0) ==
+                     N4M_ERR_NUMERICAL_FAILURE);
 }
 
 // ---------------------------------------------------------------------------
@@ -1012,6 +1077,7 @@ int main() {
     r.run("near-zero autoscaling is guarded (SG mirror derivative + PLS, Ridge)",
           near_zero_scales_are_guarded);
     r.run("declared affine transforms are exactly affine", affine_transform_traits_are_exact);
+    r.run("the scalers give their input back", inverse_transform_of_scalers);
     r.run("GRADIENT equals linear SHAP on affine models",
           gradient_equals_linear_shap_on_affine_models);
     r.run("perturbed coalition rows", perturbed_rows);

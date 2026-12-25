@@ -61,6 +61,7 @@ except ModuleNotFoundError as error:
 CAP_TRANSFORM = 1 << 0
 CAP_PREDICT = 1 << 1
 CAP_PREDICT_PROBA = 1 << 2
+CAP_INVERSE_TRANSFORM = 1 << 12
 
 _REGISTRY: dict[str, type[NativeMethod]] = {}
 
@@ -849,6 +850,17 @@ class NativeTransformer(TransformerMixin, NativeEstimator):
             "n4m_estimator_transform_cols",
         )
         return self._matrix_call("n4m_estimator_transform", X, int(cols.value))
+
+    @available_if(
+        lambda self: bool(
+            method_info(self._method_id).capabilities & CAP_INVERSE_TRANSFORM
+        )
+    )
+    def inverse_transform(self, X) -> np.ndarray:
+        """Input of ``transform`` from its output, for the column scalers."""
+        return self._matrix_call(
+            "n4m_estimator_inverse_transform", X, self.n_features_in_
+        )
 
 
 def _native_param_values(

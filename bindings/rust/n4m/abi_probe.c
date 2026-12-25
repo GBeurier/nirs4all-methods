@@ -491,6 +491,7 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_transform_cols, n4m_status_t 
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_contains_training_rows, n4m_status_t (*)(const n4m_estimator_t*, int32_t*)), "n4m_estimator_contains_training_rows signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_n_outputs, n4m_status_t (*)(const n4m_estimator_t*, int64_t*)), "n4m_estimator_n_outputs signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_transform, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_estimator_transform signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_inverse_transform, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_estimator_inverse_transform signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_predict, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_estimator_predict signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_decision_function, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_estimator_decision_function signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_predict_proba, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_estimator_predict_proba signature drifted");

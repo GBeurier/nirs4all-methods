@@ -1238,6 +1238,12 @@ extern "C" {
         x: *const MatrixView,
         out: *mut MatrixView,
     ) -> i32;
+    fn n4m_estimator_inverse_transform(
+        ctx: *mut ContextRaw,
+        est: *const EstimatorRaw,
+        x: *const MatrixView,
+        out: *mut MatrixView,
+    ) -> i32;
     fn n4m_estimator_predict(
         ctx: *mut ContextRaw,
         est: *const EstimatorRaw,

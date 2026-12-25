@@ -609,14 +609,14 @@ SEXP r_n4m_procedure_run_typed(SEXP method_id, SEXP values, SEXP X, SEXP y, SEXP
 typedef n4m_status_t (*r_est_matrix_fn)(n4m_context_t*, const n4m_estimator_t*,
                                          const n4m_matrix_view_t*, n4m_matrix_view_t*);
 
-/* Row-wise matrix operation; transform has its own width, the others one
- * column per output (classes for a classifier). */
-static SEXP r_est_matrix_op(SEXP ptr, SEXP X, r_est_matrix_fn fn, int transform,
+typedef n4m_status_t (*r_est_width_fn)(const n4m_estimator_t*, int64_t*);
+
+/* Row-wise matrix operation with the output width that `width` reads. */
+static SEXP r_est_matrix_op(SEXP ptr, SEXP X, r_est_matrix_fn fn, r_est_width_fn width,
                             const char* where) {
     n4m_estimator_t* est = r_est_get(ptr);
     int64_t cols = 0;
-    n4m_status_t st = transform ? n4m_estimator_transform_cols(est, &cols)
-                                : n4m_estimator_n_outputs(est, &cols);
+    n4m_status_t st = width(est, &cols);
     if (st != N4M_OK) r_est_fail(where, st, NULL, NULL, NULL);
     n4m_matrix_view_t Xv = r_est_view(X, "X");
     SEXP out = PROTECT(Rf_allocMatrix(REALSXP, Rf_nrows(X), (int)cols));
@@ -633,20 +633,27 @@ static SEXP r_est_matrix_op(SEXP ptr, SEXP X, r_est_matrix_fn fn, int transform,
 }
 
 SEXP r_n4m_estimator_predict(SEXP ptr, SEXP X) {
-    return r_est_matrix_op(ptr, X, n4m_estimator_predict, 0, "n4m_estimator_predict");
+    return r_est_matrix_op(ptr, X, n4m_estimator_predict, n4m_estimator_n_outputs,
+                           "n4m_estimator_predict");
 }
 
 SEXP r_n4m_estimator_transform(SEXP ptr, SEXP X) {
-    return r_est_matrix_op(ptr, X, n4m_estimator_transform, 1, "n4m_estimator_transform");
+    return r_est_matrix_op(ptr, X, n4m_estimator_transform, n4m_estimator_transform_cols,
+                           "n4m_estimator_transform");
+}
+
+SEXP r_n4m_estimator_inverse_transform(SEXP ptr, SEXP X) {
+    return r_est_matrix_op(ptr, X, n4m_estimator_inverse_transform, n4m_estimator_n_features_in,
+                           "n4m_estimator_inverse_transform");
 }
 
 SEXP r_n4m_estimator_decision_function(SEXP ptr, SEXP X) {
-    return r_est_matrix_op(ptr, X, n4m_estimator_decision_function, 0,
+    return r_est_matrix_op(ptr, X, n4m_estimator_decision_function, n4m_estimator_n_outputs,
                            "n4m_estimator_decision_function");
 }
 
 SEXP r_n4m_estimator_predict_proba(SEXP ptr, SEXP X) {
-    return r_est_matrix_op(ptr, X, n4m_estimator_predict_proba, 0,
+    return r_est_matrix_op(ptr, X, n4m_estimator_predict_proba, n4m_estimator_n_outputs,
                            "n4m_estimator_predict_proba");
 }
 

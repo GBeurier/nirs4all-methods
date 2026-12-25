@@ -207,6 +207,25 @@ n4m_status_t n4m_pp_normalize_apply(const n4m_pp_normalize_state_t* state,
     return N4M_OK;
 }
 
+n4m_status_t n4m_pp_normalize_invert(const n4m_pp_normalize_state_t* state,
+                                     const double* X, int64_t rows, int64_t cols,
+                                     double* out) {
+    if (cols != state->cols) {
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    for (int64_t j = 0; j < cols; ++j) {
+        const double imin = state->user_defined ? state->feature_min : 0.0;
+        const double lo = state->user_defined ? state->stat_lo[j] : 0.0;
+        if (state->factor[j] == 0.0) {
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        for (int64_t i = 0; i < rows; ++i) {
+            out[i * cols + j] = (X[i * cols + j] - imin) / state->factor[j] + lo;
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t n4m_pp_normalize_apply_params(double feature_min,
                                            double feature_max,
                                            const double* X, int64_t rows,

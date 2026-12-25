@@ -247,6 +247,10 @@ class Adapter {
                                    n4m_matrix_view_t&) const {
         return N4M_ERR_UNSUPPORTED;
     }
+    virtual n4m_status_t inverse_transform(n4m_context_t*, const n4m_matrix_view_t&,
+                                           n4m_matrix_view_t&) const {
+        return N4M_ERR_UNSUPPORTED;
+    }
     // Transform of new rows with the row inputs the method declares for them
     // (external_parameter); in.X holds the rows, already checked.
     virtual n4m_status_t transform_with_inputs(n4m_context_t*, const FitInputs&,
@@ -296,7 +300,7 @@ class Adapter {
     virtual const n4m_model_t* linear_model() const noexcept { return nullptr; }
 
     // Transformer traits of the method class (N4M_CAP_AFFINE_TRANSFORM,
-    // N4M_CAP_COLUMN_ALIGNED), set by the factory. The public introspection
+    // N4M_CAP_COLUMN_ALIGNED, N4M_CAP_INVERSE_TRANSFORM), set by the factory. The public introspection
     // reports them with capabilities(); N4ME headers record capabilities()
     // only, so states written before ABI 2.24 still import.
     std::uint64_t transform_traits() const noexcept { return transform_traits_; }
@@ -315,6 +319,7 @@ class Adapter {
 constexpr std::uint64_t kAffine = N4M_CAP_AFFINE_TRANSFORM;
 constexpr std::uint64_t kAligned = N4M_CAP_COLUMN_ALIGNED;
 constexpr std::uint64_t kAffineAligned = N4M_CAP_AFFINE_TRANSFORM | N4M_CAP_COLUMN_ALIGNED;
+constexpr std::uint64_t kColumnScaler = kAffineAligned | N4M_CAP_INVERSE_TRANSFORM;
 
 inline std::unique_ptr<Adapter> with_traits(std::unique_ptr<Adapter> adapter,
                                             std::uint64_t traits) {

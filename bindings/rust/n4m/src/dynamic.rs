@@ -202,6 +202,7 @@ macro_rules! n4m_symbols {
             n4m_estimator_transform_cols(est: *const EstimatorRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_n_outputs(est: *const EstimatorRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_transform(ctx: *mut ContextRaw, est: *const EstimatorRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_estimator_inverse_transform(ctx: *mut ContextRaw, est: *const EstimatorRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_predict(ctx: *mut ContextRaw, est: *const EstimatorRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_decision_function(ctx: *mut ContextRaw, est: *const EstimatorRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_predict_proba(ctx: *mut ContextRaw, est: *const EstimatorRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;

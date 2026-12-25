@@ -23,6 +23,26 @@ for campaign = {'aom_pop.aom_chain_screen_refit', 'aom_pop.aom_staged_chain_camp
     assert(all(isfinite(fitted.predict(X))));
     fitted.close();
 end
+% The column scalers give their input back, also after export and import. The
+% last column is constant: it comes back to its constant.
+S = [1 200 5; 2 400 5; 4 100 5; 3 50 5];
+scalers = cellfun(@(name) step(['preprocessing.scaling.' name], struct()), ...
+    {'standard_scale', 'simple_scale', 'normalize', 'baseline'}, 'UniformOutput', false);
+for recipe = {scalers(1), scalers(2), scalers(3), scalers(4), scalers}
+    fitted = n4m.RolePipeline(recipe{1});
+    fitted.fit(S);
+    assert(max(max(abs(fitted.inverseTransform(fitted.transform(S)) - S) ./ S)) < 1e-12);
+    imported = n4m.RolePipeline(recipe{1});
+    imported.importStates(fitted.exportStates());
+    assert(isequal(imported.inverseTransform(fitted.transform(S)), ...
+        fitted.inverseTransform(fitted.transform(S))));
+    imported.close();
+    fitted.close();
+end
+fitted = n4m.RolePipeline({step('preprocessing.scatter.snv', struct())});
+fitted.fit(S);
+expect_refusal(@() fitted.inverseTransform(S), 'not part of this method');
+fitted.close();
 featureNames = {'source:nir/first.column', 'source:nir/second', 'source:nir/third'};
 steps = {step('models.regularized.ridge', struct('alpha', 0, ...
     'center_x', true, 'scale_x', false, 'center_y', true))};

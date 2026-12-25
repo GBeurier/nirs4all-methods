@@ -204,6 +204,20 @@ n4m_status_t n4m_pp_simple_scale_fit_state_apply(
     return N4M_OK;
 }
 
+n4m_status_t n4m_pp_simple_scale_fit_state_invert(
+    const n4m_pp_simple_scale_fit_state_t* state, const double* X, int64_t rows,
+    int64_t cols, double* out) {
+    if (cols != state->cols) {
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    for (int64_t i = 0; i < rows; ++i) {
+        for (int64_t j = 0; j < cols; ++j) {
+            out[i * cols + j] = X[i * cols + j] / state->inv_range[j] + state->col_min[j];
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t n4m_pp_simple_scale_fit_state_save(
     const n4m_pp_simple_scale_fit_state_t* state, n4m_state_writer_t* w) {
     if (!state->fitted) return N4M_ERR_NOT_FITTED;

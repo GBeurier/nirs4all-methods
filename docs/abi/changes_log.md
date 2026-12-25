@@ -25,6 +25,14 @@ read this threshold, but only `n4m_estimators_sparse_simpls_fit` could set it.
 The getter and setter follow the other `n4m_config_*` functions. The default
 stays 0.
 
+`n4m_estimator_inverse_transform` is new, with the capability
+`N4M_CAP_INVERSE_TRANSFORM` (bit 12, `inverse_transform` in the JSON manifest). It
+returns the input of `n4m_estimator_transform` for `preprocessing.scaling.standard_scale`,
+`simple_scale`, `normalize` and `baseline`; `out` has `n_features_in` columns. Other
+methods return `N4M_ERR_UNSUPPORTED`. A `normalize` state with `feature_min` equal to
+`feature_max` returns `N4M_ERR_NUMERICAL_FAILURE`. N4ME states do not change, and states
+of earlier releases have the inverse too.
+
 `n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y` are new
 too. With 1, `n4m_estimators_mb_pls_fit` divides every response by its sample
 standard deviation for the fit. The default is 0, the published result.

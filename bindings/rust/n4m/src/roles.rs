@@ -28,6 +28,7 @@ pub const CAP_APPLY_MASK: u64 = 1 << 6;
 pub const CAP_SERIALIZABLE: u64 = 1 << 7;
 pub const CAP_AFFINE: u64 = 1 << 8;
 pub const CAP_RETAINS_TRAINING_ROWS: u64 = 1 << 9;
+pub const CAP_INVERSE_TRANSFORM: u64 = 1 << 12;
 
 const EXPORT_ALLOW_TRAINING_ROWS: u32 = 1 << 0;
 
@@ -778,6 +779,17 @@ impl Estimator {
             x.rows,
             self.transform_cols()?,
             |out| unsafe { n4m_estimator_transform(ctx.ptr(), self.ptr(), &x_raw, out) },
+            ctx,
+        )
+    }
+    /// Input of [`Estimator::transform`] from its output, for methods with
+    /// [`CAP_INVERSE_TRANSFORM`].
+    pub fn inverse_transform(&self, ctx: &Context, x: MatrixRef<'_>) -> Result<Matrix, Error> {
+        let x_raw = x.raw();
+        matrix_output(
+            x.rows,
+            self.n_features_in()?,
+            |out| unsafe { n4m_estimator_inverse_transform(ctx.ptr(), self.ptr(), &x_raw, out) },
             ctx,
         )
     }

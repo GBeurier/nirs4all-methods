@@ -276,6 +276,7 @@ n4m_status_t n4m_estimator_get_params(n4m_context_t* ctx, const n4m_estimator_t*
 n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const void* buffer, size_t buffer_size, n4m_estimator_t** out);
 n4m_status_t n4m_estimator_importance_v1(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, int32_t kind, int64_t output_index, double* out, int64_t out_size);
 n4m_status_t n4m_estimator_info(const n4m_estimator_t* est, int32_t* out_method_index, uint64_t* out_capabilities);
+n4m_status_t n4m_estimator_inverse_transform(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_estimator_is_fitted(const n4m_estimator_t* est, int32_t* out);
 n4m_status_t n4m_estimator_latent_structure_v1(n4m_context_t* ctx, const n4m_estimator_t* est, int64_t* out_n_components, double* x_weights, double* x_rotations, double* x_loadings, int64_t features_size, double* y_loadings, int64_t targets_size, double* x_mean, double* x_scale, int64_t mean_size);
 n4m_status_t n4m_estimator_n_features_in(const n4m_estimator_t* est, int64_t* out);

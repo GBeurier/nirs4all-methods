@@ -38,6 +38,15 @@ The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.
 
+Every language: the column scalers `standard_scale`, `simple_scale`, `normalize` and
+`baseline` of `preprocessing.scaling` can give their input back. A model that learned
+scaled targets can so predict in the original unit. The function is `inverse_transform`
+in Python and Rust, `inverseTransform` in JavaScript and in the MATLAB and Octave
+`RolePipeline`, and `n4m_estimator_inverse_transform` in R. A constant column comes back
+to its constant. Saved models have it too, and their format does not change. The
+manifest lists `inverse_transform` in the capabilities of these four methods.
+`log_transform` is not among them, because it clips values and cannot give those back.
+
 CPPLS (`models.pls.cppls`) uses `gamma`. The parameter was recorded and never
 used, so every value gave the result of 0.5. The model now equals R pls 2.8.5
 `cppls(lower = gamma, upper = gamma)`. With one target the default 0.5 keeps its

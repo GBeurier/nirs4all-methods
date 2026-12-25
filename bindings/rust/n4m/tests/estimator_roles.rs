@@ -1553,3 +1553,32 @@ fn explicit_campaign_banks() {
         assert_eq!(est.predict(&ctx, x.view()).unwrap().rows, x.view().rows());
     }
 }
+
+#[test]
+fn the_column_scalers_give_their_input_back() {
+    let ctx = Context::new().unwrap();
+    // The last column is constant: it comes back to its constant.
+    let values = [
+        1.0, 200.0, 5.0, 2.0, 400.0, 5.0, 4.0, 100.0, 5.0, 3.0, 50.0, 5.0,
+    ];
+    let x = MatrixRef::row_major(&values, 4, 3).unwrap();
+    for id in ["standard_scale", "simple_scale", "normalize", "baseline"] {
+        let id = format!("preprocessing.scaling.{id}");
+        let capabilities = roles::method_info(&id).unwrap().capabilities;
+        assert_ne!(capabilities & roles::CAP_INVERSE_TRANSFORM, 0, "{id}");
+        let mut est = Estimator::new(&ctx, &id, None).unwrap();
+        est.fit(&ctx, &FitInputs::new(x)).unwrap();
+        let imported = Estimator::from_n4me(&ctx, &est.to_n4me(&ctx, false).unwrap()).unwrap();
+        for est in [&est, &imported] {
+            let scaled = est.transform(&ctx, x).unwrap();
+            let scaled = MatrixRef::row_major(&scaled.data, 4, 3).unwrap();
+            let back = est.inverse_transform(&ctx, scaled).unwrap();
+            for (got, expected) in back.data.iter().zip(&values) {
+                assert!((got - expected).abs() <= 1e-12 * expected, "{id}");
+            }
+        }
+    }
+    let mut snv = Estimator::new(&ctx, "preprocessing.scatter.snv", None).unwrap();
+    snv.fit(&ctx, &FitInputs::new(x)).unwrap();
+    assert!(snv.inverse_transform(&ctx, x).is_err());
+}

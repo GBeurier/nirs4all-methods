@@ -275,6 +275,7 @@ n4m_estimator_get_params
 n4m_estimator_import_from_buffer
 n4m_estimator_importance_v1
 n4m_estimator_info
+n4m_estimator_inverse_transform
 n4m_estimator_is_fitted
 n4m_estimator_latent_structure_v1
 n4m_estimator_n_features_in

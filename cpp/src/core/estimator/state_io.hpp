@@ -76,6 +76,8 @@ struct FittedKernel {
     bool (*keeps_missing)(const Params&) = never;
     // Why the transform refuses a row with N4M_ERR_NUMERICAL_FAILURE.
     const char* row_failure = nullptr;
+    // Inverse of `transform`; the factory declares N4M_CAP_INVERSE_TRANSFORM with it.
+    std::function<n4m_status_t(const H*, n4m_matrix_view_t, n4m_matrix_view_t)> inverse = {};
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -126,6 +128,14 @@ class FittedTransformAdapter final : public Adapter {
                 explain_row(ctx, x, o);
             }
             return st;
+        });
+    }
+
+    n4m_status_t inverse_transform(n4m_context_t*, const n4m_matrix_view_t& X,
+                                   n4m_matrix_view_t& out) const override {
+        if (!kernel_.inverse) return N4M_ERR_UNSUPPORTED;
+        return contiguous_call(X, out, [this](n4m_matrix_view_t x, n4m_matrix_view_t o) {
+            return kernel_.inverse(handle_.get(), x, o);
         });
     }
 

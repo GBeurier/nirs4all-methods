@@ -127,6 +127,15 @@ call. If the rows are split into several calls, the results change even with
 the same seed. The flag is in the JSON manifest only, not in the capability
 bits of `n4m_method_info_v1`.
 
+## Transformers with an inverse
+
+The `capabilities` array contains `inverse_transform` when
+`n4m_estimator_inverse_transform` returns the input of `n4m_estimator_transform`. This
+holds for the column scalers `standard_scale`, `simple_scale`, `normalize` and `baseline`
+of `preprocessing.scaling`. A constant column comes back to its constant. The other
+scalers lose information: `log_transform` clips, and `row_l2_normalize` drops the norm of
+each row. `block_rms` has no inverse in the interface.
+
 ## Target-domain alignment
 
 Each method in the JSON manifest declares `target_domain_alignment`. An empty

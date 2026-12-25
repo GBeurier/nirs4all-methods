@@ -81,6 +81,11 @@ typedef enum n4m_method_kind_t {
  *     n4m_role_pipeline_step_info_v1 further requires equal fitted widths. */
 #define N4M_CAP_AFFINE_TRANSFORM      (UINT64_C(1) << 10)
 #define N4M_CAP_COLUMN_ALIGNED        (UINT64_C(1) << 11)
+/* ABI 2.32. n4m_estimator_inverse_transform returns the input of transform for
+ * every fitted state, up to rounding: the scalers with one shift and one factor
+ * per column. A trait of the method like the two above ("inverse_transform" in
+ * the manifest); N4ME payloads do not record it. */
+#define N4M_CAP_INVERSE_TRANSFORM     (UINT64_C(1) << 12)
 
 /* Input requirement levels, one per n4m_fit_inputs_v1_t input. */
 typedef enum n4m_input_requirement_t {
@@ -317,6 +322,13 @@ N4M_API n4m_status_t n4m_estimator_n_outputs(const n4m_estimator_t* est, int64_t
  * N4M_ERR_SHAPE_MISMATCH before anything is written (checked since 2.14). */
 N4M_API n4m_status_t n4m_estimator_transform(n4m_context_t* ctx, const n4m_estimator_t* est,
                                              const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
+/* ABI 2.32. Inverse of transform (N4M_CAP_INVERSE_TRANSFORM): X and `out` have
+ * n_features_in columns. A column that was constant at fit gets its constant
+ * back from its transformed value. */
+N4M_API n4m_status_t n4m_estimator_inverse_transform(n4m_context_t* ctx,
+                                                     const n4m_estimator_t* est,
+                                                     const n4m_matrix_view_t* X,
+                                                     n4m_matrix_view_t* out);
 N4M_API n4m_status_t n4m_estimator_predict(n4m_context_t* ctx, const n4m_estimator_t* est,
                                            const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 N4M_API n4m_status_t n4m_estimator_decision_function(n4m_context_t* ctx,
