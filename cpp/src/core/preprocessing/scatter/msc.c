@@ -7,6 +7,7 @@
 
 #include "msc.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -152,7 +153,8 @@ n4m_status_t n4m_pp_msc_state_apply(n4m_pp_msc_state_t* state,
                    * (state->reference[j] - state->reference_mean);
         }
         const double slope = numer / state->reference_den;
-        if (slope == 0.0 || !isfinite(slope)) {
+        /* As in EMSC: the slope of a constant row is a rounding error, not always 0. */
+        if (fabs(slope) <= DBL_EPSILON || !isfinite(slope)) {
             free(offsets);
             free(slopes);
             return N4M_ERR_NUMERICAL_FAILURE;

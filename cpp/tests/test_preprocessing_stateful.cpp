@@ -114,6 +114,23 @@ void test_msc_smoke() {
     n4m_transform_msc_destroy(nullptr);  // null-safe
 }
 
+void test_msc_refuses_a_constant_row() {
+    // The mean of 0.1, 0.1, 0.1 is not 0.1 in binary64, so the slope of the last row is
+    // 1.7e-32 and not 0. The first row is twice the reference plus 1.
+    double reference[3] = {0.1, 0.2, 0.4};
+    double test[6] = {1.2, 1.4, 1.8, 0.1, 0.1, 0.1};
+    double out[6] = {0};
+    n4m_pp_msc_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_msc_create(&h) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_msc_set_reference(h, reference, 3) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_msc_transform(h, make_rowmajor_view(test, 1, 3),
+                                                   make_rowmajor_view(out, 1, 3)) == N4M_OK);
+    for (int i = 0; i < 3; ++i) N4M_TEST_REQUIRE(std::fabs(out[i] - reference[i]) < 1e-15);
+    N4M_TEST_REQUIRE(n4m_transform_msc_transform(h, make_rowmajor_view(test, 2, 3),
+                         make_rowmajor_view(out, 2, 3)) == N4M_ERR_NUMERICAL_FAILURE);
+    n4m_transform_msc_destroy(h);
+}
+
 void test_msc_reference_roundtrip() {
     double train[12] = {1.0, 2.0, 3.0, 4.0,
                         2.5, 4.0, 6.5, 8.0,
@@ -609,6 +626,7 @@ void test_baseline_refit_replaces_state() {
 void register_preprocessing_stateful_tests(n4m_testing::Runner& r);
 void register_preprocessing_stateful_tests(n4m_testing::Runner& r) {
     r.run("pp_msc_smoke",            test_msc_smoke);
+    r.run("pp_msc_constant_row",     test_msc_refuses_a_constant_row);
     r.run("pp_msc_reference_roundtrip", test_msc_reference_roundtrip);
     r.run("pp_msc_not_fitted",       test_msc_not_fitted);
     r.run("pp_msc_parity",           verify_msc_parity);
