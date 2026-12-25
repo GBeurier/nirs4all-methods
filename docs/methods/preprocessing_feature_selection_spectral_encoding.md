@@ -76,7 +76,7 @@ let transformed = model.transform(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the same column order for new samples in x_new.
 
-**Python function:** [`LVSE(width=64, rank=4, overlap=0.0, standardize=True, snv=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_spectral_encoding.py#L98). Import it with `from n4m.decomposition import LVSE`. It has the parameters of this signature and not those of the table.
+**Python function:** [`LVSE(width=64, rank=4, overlap=0.0, standardize=True, snv=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_spectral_encoding.py#L90). Import it with `from n4m.decomposition import LVSE`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

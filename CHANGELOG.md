@@ -100,10 +100,6 @@ PLS, without a message. This concerns queries far from the training rows, and wi
 `lambda_in_similarity` also ordinary ones: 30 % of the queries at 0.1 on noisy simulated spectra.
 Other queries keep their bytes.
 
-Every language: kernel PLS with a linear kernel keeps its components when the mean of the spectra is
-more than about 8,000 times their spread. With a ratio near 1e6 it could return the mean of the target.
-Other fits keep their bytes.
-
 Every language: `diagnostics.spectral_population_events_qc` does not count rounding errors as
 jumps or spikes any more, when most spectra of the population have the same shape. On 30 copies
 of one spectrum with other offsets it counted 102 jumps, for differences of 9e-16.
@@ -229,35 +225,6 @@ Breaking, every language: `aom_pop.ridge_blender` gives the same model when a co
 is added to the target. Its weights came from a search that started far from the
 solution when the target has a large mean, so target + 100 moved the predictions by 5 %
 of the range. All its weights change; the cross-validated error of the blend is lower.
-
-Breaking, every language: the weights of `aom_pop.ridge_blender` (`AOMRidgeBlender`) no longer
-depend on the unit of the target. `regularizer` was an absolute number; it is now in
-units of the variance of the centred target. With the target in another unit (× 0.01),
-predictions moved by up to 5 % of its standard deviation, and now by less than
-1e-10. A target of variance 1 keeps its result. With the default, this correction moves the
-predictions by at most 0.03 % of the standard deviation on two real data sets (deviations 23.5 and
-1.4). For the former penalty, divide `regularizer` by the variance of the target
-(divisor n). A constant target gives equal weights. Saved models keep their predictions
-until they are fitted again.
-
-Breaking, every language: `XOutlierFilter(method="robust_mahalanobis")` uses the finite-sample
-cutoffs of Cerioli (2010). The former chi-square cutoff ignored that the robust scatter
-is an estimate. On Gaussian data it flagged 37 % of 60 rows with 10 columns and 6 % of
-200 rows with 5 columns, where 2.5 % is announced. The filter now flags 3.1 % and 2.5 %:
-2 % to 3 % from 100 rows, and up to 5.4 % for 40 rows and 20 columns. The robust
-location, scatter and distances change too, because the raw scatter has the usual
-consistency and small-sample factors before the reweighting. With one column the filter
-kept only the central half of the data for its scale; it now corrects it.
-`preset="rousseeuw_1999"` gives the former result bit for bit, and `sklearn_1_9`,
-`robustbase_0_99` and `robustbase_0_99_det` keep theirs. The new option
-`mcd_distance_law` (`finite_sample` or `chi_square`) selects the cutoffs alone.
-`mcd_finite_sample_correction=False` now works with the robustbase presets. The other
-five methods do not change.
-
-Every language: a robust covariance fit (minimum covariance determinant) no longer stops
-with a numerical failure when one of its random starts is almost singular. The start gets
-more rows, like an exactly singular one. This was rare (1 fit in about 5,000 simulated
-data sets, with a tight cluster) and other fits do not change.
 
 Every language: a role pipeline saved up to release 1.10 names in its recipe the former
 defaults that its states hold, so a new fit keeps them. For robust PLS this includes
@@ -415,10 +382,6 @@ on the ratio of the two leading singular values of X'Y: relative to the largest
 coefficient, about 1e-12 at 0.7, 5e-4 at 0.975, and another direction at 0.999.
 The fit is also faster. One target keeps its results to the last bit.
 
-Every language: `UVE(resampling="monte_carlo")` fits once for each left-out row in place of once
-for each number of components: 6 s in place of 28 s for 130 rows, 2151 wavelengths and 5
-components. `pop_pls` does not score the chosen operators twice. The results keep their bytes.
-
 Python: scikit-learn recognizes `AOMOperatorPLSStack`, `AOMRidgeBlender`,
 `AOMRobustHPORegressor` (with `Compact` and `Wide`) and the four endpoint selectors as
 regressors. They have `score`. The Python SDK took them for classifiers when the
@@ -426,7 +389,7 @@ targets were whole numbers.
 
 Python: `copy.copy` of an object that owns a native handle, such as a fitted `MSC`, raises
 `TypeError`; both copies released the handle, which ended the process. `dir()` works on an `MSC` or
-`EMSC` before the fit, and `typing.get_type_hints` on every class of `n4m.roles`.
+`EMSC` before the fit.
 
 Python: every `n4m` transform, sample filter and splitter uses its present
 parameters in the next `fit`. After `set_params` or an assignment, 67 classes

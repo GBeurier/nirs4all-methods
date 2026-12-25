@@ -22,9 +22,6 @@ values, write them:
 - `n4m_rep()`: `vip_threshold = 1`.
 - `n4m_affine_fit()`: `scale_x = FALSE` for `ridge_pls` and `sparse_simpls`, and
   `ridge_lambda = 1` for `ridge_pls`.
-- `n4m_x_outlier()` with `method = "robust_mahalanobis"`: `preset = "rousseeuw_1999"`.
-- `n4m_ridge_blender()`: divide `regularizer` by the variance of the target
-  (divisor n).
 
 `n4m_mb_pls()` and `n4m_mb_pls_standardized_simpls()` have the new argument `scale_y`
 before `preset`: give `preset` by name.
