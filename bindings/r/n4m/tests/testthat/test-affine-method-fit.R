@@ -62,6 +62,30 @@ test_that("other marked affine methods predict held-out; non-affine methods refu
     "unsupported affine")
 })
 
+test_that("ridge_pls and sparse_simpls have the defaults of their roles", {
+  X <- outer(seq_len(21L), seq_len(8L), function(i, j)
+    sin(i * j / 9) + cos(i + j / 7) + i * j / 100)
+  Y <- 1.3 + 0.7 * X[, 2L] - 0.4 * X[, 6L]
+  held <- X[c(2L, 8L, 17L), , drop = FALSE] + 0.031
+  # NumPy on features divided by their SD: PLS on [X; sqrt(0.1) I] and [y - mean(y); 0],
+  # and SIMPLS, because the sparsity 0.05 keeps the 8 features.
+  expected <- list(
+    ridge_pls = c(1.2145020937342106, 2.3674551871836544, 0.5515941605754373),
+    sparse_simpls = c(1.2143693341803283, 2.373428054254558, 0.54873537654919))
+  roles <- list(ridge_pls = n4m_ridge_pls(), sparse_simpls = n4m_sparse_simpls())
+  for (method in names(expected)) {
+    expect_equal(predict(n4m_affine_fit(method, X, Y, 2L), held),
+                 expected[[method]], tolerance = 1e-10)
+    expect_equal(as.numeric(predict(n4m_estimator_fit(roles[[method]], X, Y), held)),
+                 expected[[method]], tolerance = 1e-10)
+  }
+  # The values of 1.10.
+  expect_equal(predict(n4m_affine_fit("ridge_pls", X, Y, 2L,
+    list(ridge_lambda = 1, scale_x = FALSE)), held),
+    c(1.0198316595260775, 2.1663592175515474, 0.9217940505573636), tolerance = 1e-10)
+  expect_error(n4m_affine_fit("sparse_simpls", X, Y, 2L, list(scale_x = NA)), "scale_x")
+})
+
 test_that("all 16 marked MethodResult regressors promote to native N4MM", {
   X <- outer(seq_len(21L), seq_len(12L), function(i, j)
     sin(i * j / 9) + cos(i + j / 7) + i * j / 100)

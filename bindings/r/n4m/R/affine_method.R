@@ -4,9 +4,9 @@
 # The dispatcher remains the fitting source of truth; this S3 layer owns the
 # native predictor handle used for held-out inference and N4MM export.
 .n4m_affine_methods <- list(
-  ridge = "ridge_lambda", ridge_pls = "ridge_lambda",
+  ridge = "ridge_lambda", ridge_pls = c("ridge_lambda", "scale_x"),
   robust_pls = c("huber_k", "max_irls_iter"), cppls = "gamma",
-  sparse_simpls = "sparsity_lambda", ecr = "alpha",
+  sparse_simpls = c("sparsity_lambda", "scale_x"), ecr = "alpha",
   continuum_regression = "alpha", mir_pls = character(),
   fused_sparse_pls = c("l1_lambda", "fusion_lambda"),
   bagging_pls = c("n_estimators", "seed"),
@@ -50,7 +50,9 @@ n4m_affine_supported_methods <- function() c(
 #' @param X Finite numeric samples-by-features matrix.
 #' @param Y Finite numeric response vector or samples-by-targets matrix.
 #' @param n_components Positive component count; ignored by ridge's solver.
-#' @param params Named method-specific parameters.
+#' @param params Named method-specific parameters. `ridge_pls` and `sparse_simpls`
+#'   divide each feature by its standard deviation, as their roles do;
+#'   `scale_x = FALSE` does not.
 #' @return An `n4m_affine_fit` object with a native prediction model.
 #' @export
 n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
@@ -105,10 +107,17 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
        (!is.null(colnames(params$X_target)) &&
         !identical(colnames(params$X_target), colnames(X)))))
     stop("X_target must match the X feature width and order", call. = FALSE)
+  # The defaults of the Methods descriptors.
+  scale_x <- method %in% c("ridge_pls", "sparse_simpls")
+  if (!is.null(params$scale_x)) scale_x <- params$scale_x
+  if (!is.logical(scale_x) || length(scale_x) != 1L || is.na(scale_x))
+    stop("scale_x must be TRUE or FALSE", call. = FALSE)
+  if (identical(method, "ridge_pls") && is.null(params$ridge_lambda))
+    params$ridge_lambda <- 0.1
   storage.mode(X) <- "double"
   storage.mode(Y_matrix) <- "double"
   result <- .Call("r_n4m_affine_dispatch_fit", method, X, Y_matrix,
-    as.integer(n_components), params, 1L, 0L, 1L, 0L, PACKAGE = "n4m")
+    as.integer(n_components), params, 1L, as.integer(scale_x), 1L, 0L, PACKAGE = "n4m")
   coefficients <- as.matrix(result$coefficients)
   direct_intercept <- method %in% c("mb_pls", "ridge")
   x_mean <- if (direct_intercept) NULL else as.numeric(result$x_mean)

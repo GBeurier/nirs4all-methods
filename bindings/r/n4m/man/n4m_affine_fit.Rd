@@ -11,7 +11,9 @@ n4m_affine_fit(method, X, Y, n_components = 2L, params = list())
 \item{X}{A finite numeric samples-by-features matrix.}
 \item{Y}{A finite numeric response vector or samples-by-targets matrix.}
 \item{n_components}{A positive component count; ridge ignores it.}
-\item{params}{A named list of method-specific parameters.}
+\item{params}{A named list of method-specific parameters. \code{ridge_pls} and \code{sparse_simpls}
+divide each feature by its standard deviation, as their roles do;
+\code{scale_x = FALSE} does not.}
 \item{object}{An \code{n4m_affine_fit} object.}
 \item{newdata}{A finite numeric matrix in the fitted feature order.}
 \item{...}{Unused.}
