@@ -120,9 +120,10 @@ omits the calibration diagnostics.
 The `capabilities` array of the JSON manifest contains `batch_dependent` when a
 row of the output of an augmenter depends on the values of the other rows of
 the call. This holds for `augmentation.mixup.mixup` and
-`augmentation.mixup.local_mixup`, which combine rows, and for
+`augmentation.mixup.local_mixup`, which combine rows, for
 `augmentation.splines.spline_y_perturbations`, whose amplitude comes from the
-maximum of the matrix. Give these methods all training rows of a fold in one
+maximum of the matrix, and for `augmentation.noise.detector_noise`, whose number
+of random draws for a row depends on its values. Give these methods all training rows of a fold in one
 call. If the rows are split into several calls, the results change even with
 the same seed. The flag is in the JSON manifest only, not in the capability
 bits of `n4m_method_info_v1`.

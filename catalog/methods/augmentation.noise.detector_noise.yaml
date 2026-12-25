@@ -1,0 +1,141 @@
+catalog_version: 1
+method_id: "augmentation.noise.detector_noise"
+family: "augmentation.noise"
+category: "augmentation"
+subcategory: "noise"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/augmentation/noise/detector_noise.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "random.Generator poisson and standard_normal, fft.irfft (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41586-020-2649-2"
+    - library: "GalSim"
+      version: "2.8.5"
+      function: "CCDNoise (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1016/j.ascom.2015.02.002"
+    - library: "colorednoise"
+      version: "2.2.0"
+      function: "powerlaw_psd_gaussian (MIT)"
+      doi_or_url: "https://github.com/felixpatzelt/colorednoise"
+  tolerances: []
+  profiles:
+    - id: "numpy_same_seed_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "numpy.random.default_rng(seed): poisson, then standard_normal."
+      scenario: "40 spectra of 30 channels from 0 to 1.5 absorbance: the defaults, and 20 electrons at full light, below the switch of the Poisson algorithm at a mean of 10. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Every channel."
+      metric: "Maximum absolute 0."
+      test: "bindings/python/tests/test_synthesis_references.py:test_detector_noise_numpy"
+    - id: "galsim_ccd_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "galsim.CCDNoise 2.8.5, and the variance of EMVA 1288."
+      scenario: "Three light levels of 5,000 electrons with 40 dark electrons and read noise 12, 40,000 draws each."
+      output: "Distribution and variance of the electrons."
+      metric: "Two-sample Kolmogorov-Smirnov p above 1e-3, variance within 3 percent."
+      test: "bindings/python/tests/test_synthesis_references.py:test_detector_noise_galsim"
+    - id: "numpy_converter_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "numpy.minimum and numpy.rint."
+      scenario: "Intensities from 0 to 1.2 of full light, saturation at 100 electrons, with and without a converter of 4 bits."
+      output: "Every channel."
+      metric: "Maximum absolute 0."
+      test: "bindings/python/tests/test_synthesis_references.py:test_detector_quantisation_and_saturation"
+    - id: "numpy_flicker_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "numpy.fft.irfft of the random spectrum of Timmer and Koenig (1995)."
+      scenario: "Exponents 0, 1 and 2, 40 spectra of 30 channels, 50 electrons rms."
+      output: "Every channel, in electrons."
+      metric: "Maximum absolute 8.5e-14."
+      test: "bindings/python/tests/test_synthesis_references.py:test_detector_flicker"
+    - id: "colorednoise_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "colorednoise.powerlaw_psd_gaussian 2.2.0."
+      scenario: "Exponent 1, 20,000 spectra of 128 channels."
+      output: "Mean squared difference between channels at distances 1, 4, 16 and 64."
+      metric: "Within 3 percent. Standard deviation within 2 percent of one."
+      test: "bindings/python/tests/test_synthesis_references.py:test_detector_flicker_colorednoise"
+bench:
+  bench_id: "augmentation.noise.detector_noise"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "DetectorNoise"
+    legacy_aliases: []
+  r:
+    function: "n4m_detector_noise"
+    legacy_aliases: []
+publications:
+  - "EMVA 1288 (2021). Standard for characterization of image sensors and cameras, release 4.0 linear. https://www.emva.org/wp-content/uploads/EMVA1288Linear_4.0Release.pdf"
+  - "Timmer and Koenig (1995). On generating power law noise. Astronomy and Astrophysics 300, 707-710."
+  - "Hormann (1993). The transformed rejection method for generating Poisson random variables. https://doi.org/10.1016/0167-6687(93)90997-4"
+notes: "Add the noise of a photodetector: shot, dark, read and 1/f noise in electrons, saturation and quantisation. X holds absorbance, or transmittance or reflectance."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "aug_detector_noise"
+  roles: "[augmenter]"
+  params:
+    - name: "signal"
+      type: "enum"
+      choices: "[absorbance, intensity]"
+      default: "absorbance"
+    - name: "reference_electrons"
+      type: "double"
+      default: 1000000.0
+      min: 1.0
+    - name: "dark_electrons"
+      type: "double"
+      default: 0.0
+      min: 0.0
+    - name: "shot_noise"
+      type: "bool"
+      default: true
+    - name: "read_noise"
+      type: "double"
+      default: 100.0
+      min: 0.0
+    - name: "flicker_noise"
+      type: "double"
+      default: 0.0
+      min: 0.0
+    - name: "flicker_exponent"
+      type: "double"
+      default: 1.0
+      min: 0.0
+    - name: "full_well"
+      type: "double"
+      default: 0.0
+      min: 0.0
+    - name: "adc_bits"
+      type: "int"
+      default: 0
+      min: 0
+      max: 32
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
+fq_name: "n4m.augmentation.noise.detector_noise"
+leaf: "detector_noise"
+legacy_ids:
+  - "augmentation.noise.detector_noise"
+namespace: "augmentation.noise"

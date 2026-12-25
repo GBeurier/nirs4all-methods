@@ -614,6 +614,20 @@ void check_augmenter(const n4m_params_t* params, const n4m_fit_inputs_v1_t& in,
     CHECK(n4m_method_result_get_double_matrix(result, "X", &data, &rows, &cols) == N4M_OK);
     CHECK(rows == kRows && cols == kCols);
     for (int64_t i = 0; i < rows * cols; ++i) CHECK(std::isfinite(data[i]));
+    if (current_ == "augmentation.noise.detector_noise") {
+        // No released entry point. EMVA 1288: the variance of n electrons is n + read^2.
+        for (int64_t i = 0; i < rows; ++i) {
+            for (int64_t j = 0; j < cols; ++j) {
+                const double x = static_cast<const double*>(
+                    in.X->data)[i * in.X->row_stride + j * in.X->col_stride];
+                const double n = pdbl(params, "reference_electrons") * std::pow(10.0, -x);
+                const double read = pdbl(params, "read_noise");
+                CHECK(data[i * cols + j] != x);
+                CHECK(std::fabs(data[i * cols + j] - x) < 6.0 * std::sqrt(n + read * read) / n / 2.3);
+            }
+        }
+        return;
+    }
     int32_t n_folds = 0;
     CHECK(n4m_method_result_get_n_folds(result, &n_folds) == N4M_ERR_INVALID_ARGUMENT);
     // The positional dispatcher uses channel indices. Compare that call

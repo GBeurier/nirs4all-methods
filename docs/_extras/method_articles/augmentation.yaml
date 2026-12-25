@@ -300,6 +300,68 @@ augmentation.mixup.mixup:
   validation: |-
     The published Keras profile compares the per-row weights on float64 inputs with interpolable targets.
 
+augmentation.noise.detector_noise:
+  purpose: >-
+    Add the noise of a photodetector to spectra, from a count of electrons: shot, dark, read and 1/f noise,
+    saturation and the steps of the converter.
+  when_to_use: |-
+    Use when the noise must depend on the light as in an instrument: dark channels get much more noise in
+    absorbance than bright ones. Set `reference_electrons` to the electrons collected from the white reference in one
+    channel. With shot noise alone, the signal-to-noise ratio of the white reference is the square root of this number.
+
+    The noise of the reference scan itself is not added. Use `gaussian_noise` for noise that follows the spread of each
+    spectrum. Dark current is a mean of `dark_electrons` with its own shot noise, taken off after the measurement.
+  principle: |-
+    Each channel becomes a count of electrons. The steps follow the linear camera model of EMVA 1288:
+
+    1. The light and the dark current give a mean count, and the shot noise draws a Poisson number with this mean.
+    2. Normal read noise is added, then 1/f noise that links neighbouring channels.
+    3. The count is limited to the full well and rounded to the steps of the converter.
+    4. The mean dark count is taken off, and the count is divided by the count of the white reference.
+
+    For absorbance, a count below one electron is set to one before the logarithm. `reference_electrons` therefore
+    sets the largest absorbance that can come out.
+  mathematics: |-
+    Let $T_{ij}$ be the transmittance or reflectance of channel $j$ in spectrum $i$, or $10^{-A_{ij}}$ for an
+    absorbance $A_{ij}$. $N_0$ is `reference_electrons` and $D$ is `dark_electrons`. The count is
+
+    $$
+    n_{ij}=\operatorname{Poisson}(N_0T_{ij}+D)+\sigma_rZ_{ij}+F_{ij},
+    $$
+
+    with $Z_{ij}$ standard normal and $\sigma_r$ `read_noise`. Its variance without $F$ is $N_0T_{ij}+D+\sigma_r^2$. The
+    noise of an absorbance is then close to $\sqrt{N_0T+D+\sigma_r^2}/(\ln(10)\,N_0T)$.
+
+    $F$ is the noise of Timmer and König, for channels read one after the other:
+
+    $$
+    F_{ij}=\sigma_f\sum_{k=1}^{p}q_k\Bigl(a_{ik}\cos\frac{\pi jk}{p}+b_{ik}\sin\frac{\pi jk}{p}\Bigr),\qquad
+    q_k^2=\frac{k^{-\beta}}{\sum_{m=1}^{p}m^{-\beta}},
+    $$
+
+    where $p$ is the number of channels, $j$ counts from zero, $a_{ik}$ and $b_{ik}$ are standard normal, $\sigma_f$ is
+    `flicker_noise` and $\beta$ is `flicker_exponent`. The expected mean square of $F$ is $\sigma_f^2$.
+
+    With a full well $W$, the count is limited to $[0,W]$. With $B$ bits, it is rounded to a multiple of $W/(2^B-1)$. The
+    output is $T'=(n-D)/N_0$ or $A'=-\log_{10}T'$.
+  quantitative: true
+  parameters:
+    signal: The input holds absorbance, or intensity as transmittance or reflectance relative to the white reference.
+    reference_electrons: Electrons collected in one channel for a transmittance or reflectance of one.
+    dark_electrons: Mean electrons from the dark current in one channel. Their mean is subtracted, their noise stays.
+    shot_noise: Draw the Poisson noise of the light and of the dark current.
+    read_noise: Standard deviation of the electronic noise in electrons.
+    flicker_noise: Root mean square of the 1/f noise in electrons. Zero disables it.
+    flicker_exponent: Exponent of the power spectrum. One gives 1/f noise, zero white noise and two a random walk.
+    full_well: Electrons where the detector saturates. Zero means no limit.
+    adc_bits: Bits of the converter, whose range is the full well. Zero means no rounding.
+    seed: Seed that makes random draws reproducible.
+  validation: |-
+    With the same seed, the counts are equal to those of NumPy for the Poisson and normal draws, for saturation and for
+    rounding. The distribution and the variance agree with the detector noise of GalSim on 40,000 draws at three light
+    levels. The 1/f noise agrees within 8.5e-14 electrons with an inverse Fourier transform in NumPy, and its structure
+    function within 3 percent with the `colorednoise` package.
+
 augmentation.noise.gaussian_noise:
   purpose: Simulate independent detector noise scaled to the amplitude variation of each spectrum.
   when_to_use: >-

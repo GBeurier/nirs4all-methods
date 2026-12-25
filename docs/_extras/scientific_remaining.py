@@ -382,6 +382,22 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO + "catalog/methods/utilities.finite_column_quantiles.yaml; "
         + _REPO + "cpp/tests/test_finite_column_quantiles.c",
     ),
+    "augmentation_noise_detector_noise": _entry(
+        "Photodetector noise in electrons",
+        "[EMVA 1288](https://www.emva.org/wp-content/uploads/EMVA1288Linear_4.0Release.pdf), release 4.0 linear (2021), "
+        "equations 13 and 14. 1/f noise: Timmer, J. and König, M. (1995). On generating power law noise. Astronomy and "
+        "Astrophysics 300, 707-710. Poisson numbers: Hörmann, W. (1993). Insurance: Mathematics and Economics 12(1), 39-45. "
+        "[DOI](https://doi.org/10.1016/0167-6687(93)90997-4). Cross-check with GalSim: Rowe, B. T. P. et al. (2015). "
+        "Astronomy and Computing 10, 121-150. [DOI](https://doi.org/10.1016/j.ascom.2015.02.002).",
+        "Turn the light of each channel into electrons, add shot, dark, read and 1/f noise, then saturate and round.",
+        "Noise that depends on the light, as in an instrument.",
+        "The noise of the reference scan is not added. One value of each setting holds for all channels.",
+        "The PCG64 stream of a seed gives the Poisson matrix, the read noise matrix, then the 1/f noise, each only when it is "
+        "used. The first two are the draws of numpy.random.default_rng.",
+        _REPO + "cpp/src/core/augmentation/noise/detector_noise.cpp; "
+        + _REPO + "parity/synthesis_reference.py; "
+        + _REPO + "bindings/python/tests/test_synthesis_references.py",
+    ),
     "utilities_concentration_sampler": _entry(
         "Concentrations drawn from a statistical law",
         "Aitchison, J. and Shen, S. M. (1980). Logistic-normal distributions: some properties and uses. Biometrika "

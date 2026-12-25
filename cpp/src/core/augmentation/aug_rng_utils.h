@@ -13,6 +13,7 @@
  *   - n4m_aug_rng_integers       : NumPy-style integer in [0, n)
  *   - n4m_aug_rng_beta           : Cheng's BB / BC for Beta(a, b)
  *   - n4m_aug_rng_log_gamma      : logarithm of a Gamma(shape, 1) draw
+ *   - n4m_aug_rng_poisson        : Poisson(mean) draw
  *   - n4m_aug_rng_permutation    : Fisher-Yates permutation of [0, n)
  *
  * Implemented in aug_rng_utils.c. Internal to the core; not part of the
@@ -82,6 +83,8 @@ double n4m_aug_rng_log_gamma(n4m_rng_pcg64* rng, double shape);
  * the stream of NumPy's `Generator.poisson`: product of uniforms below 10, else
  * the transformed rejection PTRS of Hoermann (1993), Insurance: Mathematics
  * and Economics 12, 39. */
+double n4m_aug_rng_poisson(n4m_rng_pcg64* rng, double mean);
+
 /* In-place uniform Fisher-Yates permutation of [0, n) over the parity-correct
  * bounded sampler (n4m_aug_rng_integers). NOTE: this is a correct uniform
  * shuffle but is NOT bit-identical to numpy.Generator.permutation, which uses a

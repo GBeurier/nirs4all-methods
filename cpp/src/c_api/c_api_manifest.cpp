@@ -171,9 +171,11 @@ void add_presets(std::string& o, const n4m::estimator::MethodSpec& spec) {
 
 // Augmenters whose output for a row depends on the values of the other rows of
 // the call. Mixup combines rows; the Y spline takes its amplitude from all rows.
+// The Poisson law of the detector rejects draws, so a row moves the draws of the next ones.
 bool batch_dependent(const char* method_id) {
     for (const char* id : {"augmentation.mixup.mixup", "augmentation.mixup.local_mixup",
-                           "augmentation.splines.spline_y_perturbations"}) {
+                           "augmentation.splines.spline_y_perturbations",
+                           "augmentation.noise.detector_noise"}) {
         if (std::strcmp(id, method_id) == 0) return true;
     }
     return false;

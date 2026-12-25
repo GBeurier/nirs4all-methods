@@ -37,6 +37,7 @@
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
 #include "core/augmentation/noise/multiplicative_noise.h"
+#include "core/augmentation/noise/detector_noise.hpp"
 #include "core/augmentation/noise/gaussian_noise.h"
 #include "core/augmentation/random/random_x_op.h"
 #include "core/classification_metrics.hpp"
@@ -599,6 +600,34 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         return n4m_augmentation_run(e.kind, values.data(), static_cast<std::int32_t>(values.size()),
                                     seed_of(params), X, o);
     });
+}
+
+n4m_status_t run_aug_detector_noise(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                                    n4m_method_result_t** out) {
+    const core::DetectorNoise detector{params.get_int("signal") == 0,
+                                       params.get_double("reference_electrons"),
+                                       params.get_double("dark_electrons"),
+                                       params.get_bool("shot_noise"),
+                                       params.get_double("read_noise"),
+                                       params.get_double("flicker_noise"),
+                                       params.get_double("flicker_exponent"),
+                                       params.get_double("full_well"),
+                                       params.get_int("adc_bits")};
+    std::vector<double> x_rows;
+    n4m_matrix_view_t X{};
+    const n4m_status_t st = row_major_f64(ctx, *in.X, "X", x_rows, X);
+    if (st != N4M_OK) return st;
+    std::vector<double> values(static_cast<std::size_t>(X.rows * X.cols));
+    n4m_rng_pcg64 rng{};
+    n4m_pcg64_engine_seed(&rng, seed_of(params));
+    if (const char* error =
+            core::detector_noise(detector, &rng, f64(X), X.rows, X.cols, values.data())) {
+        set_error(ctx, error);
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    auto result = std::make_unique<n4m_method_result_s>();
+    result->set_double_matrix("X", std::move(values), X.rows, X.cols);
+    return finish(std::move(result), out);
 }
 
 n4m_status_t run_aug_poly_drift(n4m_context_t* ctx, const Params& params, const FitInputs& in,

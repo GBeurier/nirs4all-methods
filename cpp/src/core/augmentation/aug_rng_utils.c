@@ -166,6 +166,49 @@ double n4m_aug_rng_log_gamma(n4m_rng_pcg64* rng, double shape) {
     }
 }
 
+/* log k! by its Stirling series, shifted to an argument of at least 8. */
+static double log_factorial(double k) {
+    double x = k + 1.0;
+    double shift = 1.0;
+    while (x < 8.0) {
+        shift *= x;
+        x += 1.0;
+    }
+    const double r = 1.0 / (x * x);
+    const double series =
+        (1.0 / 12 - r * (1.0 / 360 - r * (1.0 / 1260 - r * (1.0 / 1680 - r / 1188)))) / x;
+    return (x - 0.5) * log(x) - x + 0.91893853320467274178 + series - log(shift);
+}
+
+double n4m_aug_rng_poisson(n4m_rng_pcg64* rng, double mean) {
+    if (mean == 0.0) return 0.0;
+    if (mean < 10.0) {
+        const double limit = exp(-mean);
+        double product = 1.0;
+        for (double k = 0.0;; k += 1.0) {
+            product *= n4m_pcg64_engine_next_double(rng);
+            if (product <= limit) return k;
+        }
+    }
+    const double log_mean = log(mean);
+    const double b = 0.931 + 2.53 * sqrt(mean);
+    const double a = -0.059 + 0.02483 * b;
+    const double inv_alpha = 1.1239 + 1.1328 / (b - 3.4);
+    const double v_r = 0.9277 - 3.6224 / (b - 2.0);
+    for (;;) {
+        const double u = n4m_pcg64_engine_next_double(rng) - 0.5;
+        const double v = n4m_pcg64_engine_next_double(rng);
+        const double us = 0.5 - fabs(u);
+        const double k = floor((2.0 * a / us + b) * u + mean + 0.43);
+        if (us >= 0.07 && v <= v_r) return k;
+        if (k < 0.0 || (us < 0.013 && v > us)) continue;
+        if (log(v) + log(inv_alpha) - log(a / (us * us) + b) <=
+            -mean + k * log_mean - log_factorial(k)) {
+            return k;
+        }
+    }
+}
+
 void n4m_aug_rng_permutation(n4m_rng_pcg64* rng, int64_t* out, int64_t n) {
     for (int64_t i = 0; i < n; ++i) {
         out[i] = i;

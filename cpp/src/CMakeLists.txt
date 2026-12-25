@@ -94,6 +94,7 @@ add_library(n4m_core OBJECT
     core/estimator/procedures.cpp
     core/estimator/ranking_procedures.cpp
     core/estimator/synthesis_procedures.cpp
+    core/augmentation/noise/detector_noise.cpp
     core/utilities/concentration_sampler.cpp
     core/utilities/target_sampler.cpp
     core/estimator/intrinsic_diagnostics.cpp
