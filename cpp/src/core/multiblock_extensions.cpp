@@ -1721,6 +1721,10 @@ n4m_status_t fit_on_pls(Context& ctx,
             ctx.set_error("all blocks must share row count");
             return N4M_ERR_SHAPE_MISMATCH;
         }
+        if (X.cols < 1) {
+            ctx.set_error("every OnPLS block needs at least one column");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
     }
     if (n_joint < 0) {
         ctx.set_error("n_joint must be >= 0");

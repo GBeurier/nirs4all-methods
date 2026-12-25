@@ -7,7 +7,7 @@ import ctypes
 
 import numpy as np
 
-from .._errors import check
+from .._errors import NotFittedError, check
 from .._ffi import lib
 from .._matrix import as_f64_2d
 from .._parameter_validation import _int32_parameter, _snv_parameters
@@ -278,7 +278,7 @@ class MSC(StatefulOperator):
     def reference_(self) -> np.ndarray:
         """Copy the fitted reference spectrum for portable prediction later."""
         if not self._fitted:
-            raise RuntimeError("MSC must be fitted before exporting its reference")
+            raise NotFittedError("MSC must be fitted before exporting its reference")
         cols = ctypes.c_int64()
         check(
             lib.n4m_transform_msc_reference_size(
@@ -339,7 +339,7 @@ class EMSC(StatefulOperator):
     def reference_(self) -> np.ndarray:
         """Copy the fitted training reference for a portable EMSC replay."""
         if not self._fitted:
-            raise RuntimeError("EMSC must be fitted before exporting its reference")
+            raise NotFittedError("EMSC must be fitted before exporting its reference")
         cols = ctypes.c_int64()
         check(
             lib.n4m_transform_emsc_reference_size(

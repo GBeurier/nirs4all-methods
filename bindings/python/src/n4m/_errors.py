@@ -33,6 +33,10 @@ _STATUS_NAMES = {
 }
 
 
+class NotFittedError(AttributeError, RuntimeError):
+    """A fitted attribute was read before the fit; ``hasattr`` and ``dir`` skip it."""
+
+
 class N4MError(RuntimeError):
     """libn4m returned a non-OK status code."""
 

@@ -2,6 +2,8 @@
 """Check OnPLS component selection through its public diagnostics."""
 
 import numpy as np
+import pls4all
+import pytest
 from n4m.roles import OnPLS
 from pls4all.sklearn import on_pls
 
@@ -48,3 +50,13 @@ def test_on_pls_drops_weak_unique_component():
     np.testing.assert_array_equal(
         fit["block_reconstruction_0"], without_unique["block_reconstruction_0"]
     )
+
+
+@pytest.mark.parametrize("empty", [0, 1])
+def test_on_pls_refuses_a_block_without_columns(empty):
+    blocks = [np.eye(6)[:, :3], np.eye(6)[:, 2:4]]
+    blocks[empty] = np.empty((6, 0))
+    with pytest.raises(pls4all.Pls4allError, match="at least one column"):
+        pls4all.on_pls_fit(
+            pls4all.Context(), pls4all.Config(), blocks, n_joint=1, n_unique_per_block=[1, 1]
+        )

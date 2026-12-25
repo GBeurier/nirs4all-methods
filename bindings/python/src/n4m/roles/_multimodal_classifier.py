@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from .._context import OwnedHandle
 from .._errors import check
 from .._ffi import lib
 from .._matrix import numpy_to_view
@@ -140,7 +141,7 @@ def _encode_labels(y: Any) -> tuple[np.ndarray, np.ndarray]:
     return np.ascontiguousarray([positions[value] for value in items], dtype=np.int64), names
 
 
-class MultimodalClassifierPipeline:
+class MultimodalClassifierPipeline(OwnedHandle):
     """Native raw-source classifier with an explicit external typed label table.
 
     Probability and decision columns follow classes_. Imported arbitrary native

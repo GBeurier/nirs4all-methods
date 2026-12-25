@@ -13,13 +13,14 @@ from typing import Any
 
 import numpy as np
 
+from .._context import OwnedHandle
 from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, empty_like_f64, numpy_to_view
 from .compat import BaseEstimator, TransformerMixin
 
 
-class _NativeHandle(BaseEstimator):
+class _NativeHandle(OwnedHandle, BaseEstimator):
     """Owner of one libn4m handle that follows the constructor parameters.
 
     Subclasses set ``_C_PREFIX`` and override :meth:`_create_handle` to invoke

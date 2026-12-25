@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from n4m._context import Context
+from n4m._context import Context, OwnedHandle
 from n4m._errors import check
 from n4m._ffi import lib
 from n4m._impl.compat import BaseEstimator, TransformerMixin
@@ -106,7 +106,7 @@ def _canonical_steps(values: Sequence[Any]) -> tuple[tuple[int, tuple[float, ...
     return tuple((kind, tuple(params)) for kind, params in map(_operator, values))
 
 
-class NativePreprocessingPipeline(TransformerMixin, BaseEstimator):
+class NativePreprocessingPipeline(OwnedHandle, TransformerMixin, BaseEstimator):
     """Sklearn-style native fit/transform with portable fitted N4MP state.
 
     ``operators`` is an ordered sequence of :class:`PreprocessingOperatorSpec`,

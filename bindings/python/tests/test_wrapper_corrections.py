@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import pickle
 import subprocess
 import sys
@@ -12,12 +13,16 @@ import pytest
 
 pytest.importorskip("sklearn")
 
+import pls4all
 import pls4all.sklearn as p4a
-from n4m import roles
+from n4m import PCG64, roles
 from n4m._impl import selection
 from n4m._impl.filters import CompositeFilter, HighLeverageFilter
 from n4m._impl.resampling import RangeDiscretizer, Resampler
 from n4m._impl.splitters import SPXYFoldSplitter
+from n4m.augmentation.noise import GaussianAdditiveNoise
+from n4m.compose import NativePreprocessingPipeline, PreprocessingOperatorSpec
+from n4m.transform.scatter import EMSC, MSC
 from sklearn.base import clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.metrics import r2_score
@@ -340,3 +345,33 @@ for cls, old, new in ((SavitzkyGolay, dict(window_length=5), dict(window_length=
     assert np.array_equal(after, cls(**new).fit(x).transform(x))
 """
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def _owners_of_a_handle():
+    x = np.random.default_rng(0).normal(size=(12, 8)) + 5
+    recipe = [PreprocessingOperatorSpec("snv")]
+    return [
+        MSC().fit(x),
+        GaussianAdditiveNoise(seed=1).fit(x),
+        PCG64(1),
+        NativePreprocessingPipeline(recipe).fit(x),
+        pls4all.Config(),
+    ]
+
+
+@pytest.mark.parametrize("index", range(5))
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_an_owner_of_a_native_handle_is_not_copied(index, copier):
+    """Two copies released the same handle, which ended the process."""
+    with pytest.raises(TypeError, match="native handle|not copyable"):
+        copier(_owners_of_a_handle()[index])
+
+
+@pytest.mark.parametrize("cls", [MSC, EMSC])
+def test_scatter_correction_before_the_fit(cls):
+    model = copy.copy(cls())
+    assert "transform" in dir(model) and "reference_" not in dir(model)
+    with pytest.raises(RuntimeError, match="must be fitted"):
+        _ = model.reference_
+    x = np.random.default_rng(0).normal(size=(12, 8)) + 5
+    assert "reference_" in dir(model.fit(x))

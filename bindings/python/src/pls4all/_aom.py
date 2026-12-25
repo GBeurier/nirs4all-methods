@@ -6,7 +6,7 @@ import ctypes
 from enum import IntEnum
 from typing import Sequence
 
-from ._config import Config
+from ._config import Config, _OwningHandle
 from ._context import Context
 from ._errors import Pls4allError
 from ._ffi import MatrixView, lib
@@ -43,16 +43,6 @@ class OperatorKind(IntEnum):
     FINITE_DIFFERENCE   = 15
     WHITTAKER           = 16
     FCK                 = 17
-
-
-class _OwningHandle:
-    """Base class for non-copyable owning handles over a C resource."""
-
-    def __copy__(self):
-        raise TypeError(f"{type(self).__name__} is not copyable")
-
-    def __deepcopy__(self, _memo):
-        raise TypeError(f"{type(self).__name__} is not copyable")
 
 
 class OperatorBank(_OwningHandle):

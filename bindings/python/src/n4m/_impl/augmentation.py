@@ -7,6 +7,7 @@ from typing import Optional
 
 import numpy as np
 
+from .._context import OwnedHandle
 from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, empty_like_f64, numpy_to_view
@@ -254,7 +255,7 @@ def _null_f64_ptr():
     return ctypes.POINTER(ctypes.c_double)()
 
 
-class _AugmenterBase:
+class _AugmenterBase(OwnedHandle):
     """Shared lifecycle for stochastic ``n4m_aug_*`` handles."""
 
     _C_PREFIX = ""

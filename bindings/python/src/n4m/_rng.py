@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import ctypes
 
+from ._context import OwnedHandle
 from ._errors import check
 from ._ffi import lib
 
 
-class PCG64:
+class PCG64(OwnedHandle):
     """Owned :c:type:`n4m_rng_pcg64_state_t` handle.
 
     Seeding from a single ``seed`` reproduces ``np.random.default_rng(seed)``

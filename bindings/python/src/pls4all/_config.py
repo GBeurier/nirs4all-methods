@@ -18,7 +18,17 @@ def _check(status: int) -> None:
         raise Pls4allError(status, None)
 
 
-class Config:
+class _OwningHandle:
+    """Base class for non-copyable owning handles over a C resource."""
+
+    def __copy__(self):
+        raise TypeError(f"{type(self).__name__} is not copyable")
+
+    def __deepcopy__(self, _memo):
+        raise TypeError(f"{type(self).__name__} is not copyable")
+
+
+class Config(_OwningHandle):
     """Thin wrapper around n4m_config_t."""
 
     def __init__(self) -> None:

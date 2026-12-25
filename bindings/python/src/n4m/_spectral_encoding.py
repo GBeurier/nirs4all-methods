@@ -7,6 +7,7 @@ import ctypes as ct
 
 import numpy as np
 
+from ._context import OwnedHandle
 from ._errors import check
 from ._ffi import lib
 from ._impl.compat import BaseEstimator, TransformerMixin
@@ -20,16 +21,7 @@ def _function(name, types, result=ct.c_int):
     return fn
 
 
-class _SpectralEncoder(TransformerMixin, BaseEstimator):
-    def __getstate__(self):
-        if getattr(self, "_handle", None):
-            raise TypeError(
-                "A fitted spectral encoder owns a process-local native handle; "
-                "copying and pickling are unsupported. Use sklearn.base.clone "
-                "to create an unfitted encoder."
-            )
-        return self.__dict__.copy()
-
+class _SpectralEncoder(OwnedHandle, TransformerMixin, BaseEstimator):
     def fit(self, X, y=None):
         X = as_f64_2d(X)
         handle = ct.c_void_p()

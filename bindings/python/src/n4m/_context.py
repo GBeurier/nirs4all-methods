@@ -15,6 +15,19 @@ from ._errors import check
 from ._ffi import lib
 
 
+class OwnedHandle:
+    """Base of the classes that release a native ``_handle``: a copy would release it twice."""
+
+    def __getstate__(self):
+        if getattr(self, "_handle", None):
+            raise TypeError(
+                f"This {type(self).__name__} owns a process-local native handle; "
+                "copying and pickling are unsupported. Create a new object, "
+                "for an estimator with sklearn.base.clone."
+            )
+        return self.__dict__.copy()
+
+
 class Context:
     """Opaque libn4m context.
 

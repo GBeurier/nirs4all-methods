@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from .._context import OwnedHandle
 from .._ffi import lib
 from .._matrix import numpy_to_view
 from .._types import MatrixView
@@ -398,7 +399,7 @@ def _views(blocks: Any, schemas: Any, order: tuple[str, ...]) -> tuple[Any, list
     return views, keep, row_count
 
 
-class MultimodalPipeline:
+class MultimodalPipeline(OwnedHandle):
     """One native selected-modality early-fusion predictor, portable as N4MF.
 
     ``recipe`` and ``source_schemas`` are versioned public declarations.
