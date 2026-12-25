@@ -31,6 +31,14 @@ parity:
       output: "Every augmented channel and unchanged input data."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
       test: "bindings/python/tests/test_catalog_augmentation_references.py:test_wavelength_shift_numpy"
+    - id: "seeded_normal_law_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "numpy.random.default_rng(seed).normal shifts and numpy.interp."
+      scenario: "distribution=normal, seed 107, 7 spectra of 40 channels, an irregular increasing axis. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Every augmented channel."
+      metric: "Maximum absolute 4.4e-16. Budget 2e-12 absolute and relative."
+      test: "bindings/python/tests/test_synthesis_references.py:test_normal_wavelength_numpy"
 bench:
   bench_id: "augmentation.wavelength.wavelength_shift"
   registry_entry: null
@@ -53,14 +61,40 @@ estimator:
     - name: "shift_lo"
       type: "double"
       default: -1.0
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "shift_hi"
       type: "double"
       default: 1.0
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "seed"
       type: "int"
       default: 0
       optional: true
       min: 0
+    - name: "distribution"
+      type: "enum"
+      choices: "[uniform, normal]"
+      default: "uniform"
+      elided: true
+    - name: "shift_mean"
+      type: "double"
+      default: 0.0
+      elided: true
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
+    - name: "shift_std"
+      type: "double"
+      default: 0.5
+      elided: true
+      min: 0.0
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
 fq_name: "n4m.augmentation.wavelength.wavelength_shift"
 leaf: "wavelength_shift"
 legacy_ids:

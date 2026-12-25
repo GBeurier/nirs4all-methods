@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/augmentation/aug_rng_utils.h"
 #include "core/augmentation/spectral/spectral_common.h"
 
 struct n4m_aug_local_warp_state_t {
@@ -20,13 +21,14 @@ struct n4m_aug_local_warp_state_t {
     double         max_shift;
     double*        wavelengths;  /* NULL == unit grid */
     int64_t        n_wavelengths;
+    int            normal;
 };
 
 n4m_aug_local_warp_state_t* n4m_aug_local_warp_state_new(
     n4m_rng_pcg64* rng,
     int32_t n_control_points,
     double max_shift,
-    const double* wavelengths, int64_t n_wavelengths) {
+    const double* wavelengths, int64_t n_wavelengths, int normal) {
     if (rng == NULL) return NULL;
     if (n_control_points < 2) return NULL;
     if (!(max_shift >= 0.0)) return NULL;
@@ -39,6 +41,7 @@ n4m_aug_local_warp_state_t* n4m_aug_local_warp_state_new(
     s->n_control     = n_control_points;
     s->max_shift     = max_shift;
     s->wavelengths   = NULL;
+    s->normal        = normal;
     s->n_wavelengths = 0;
     if (wavelengths != NULL) {
         s->wavelengths = (double*)malloc((size_t)n_wavelengths * sizeof(double));
@@ -112,12 +115,12 @@ n4m_status_t n4m_aug_local_warp_state_apply(
     }
     /* Pre-generate all control-y shifts: rng.uniform(-mx, mx,
      * size=(rows, k)) in row-major order. */
-    const double lo = -state->max_shift;
+    const double lo = state->normal ? 0.0 : -state->max_shift;
     const double hi =  state->max_shift;
     for (int64_t i = 0; i < rows; ++i) {
         for (int32_t c = 0; c < k; ++c) {
             ctrl_y[(size_t)i * (size_t)k + (size_t)c] =
-                n4m_aug_uniform(state->rng, lo, hi);
+                n4m_aug_rng_interval(state->rng, state->normal, lo, hi);
         }
     }
     for (int64_t i = 0; i < rows; ++i) {

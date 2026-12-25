@@ -15,6 +15,9 @@
  * `coeff_min[k]` / `coeff_max[k]` arrays have length `degree + 1`. They are
  * copied into the state — caller owns the originals.
  *
+ * With `normal`, `coeff_min` holds the means and `coeff_max` the standard
+ * deviations, and the draws are normal.
+ *
  * RNG draw order (locked): the (rows * (degree + 1)) coefficient draws are
  * iterated **per order, then per row** to mirror the
  * `for k: rng.uniform(lo_k, hi_k, size=n_samples)` pattern in
@@ -38,7 +41,8 @@ n4m_aug_poly_drift_state_t* n4m_aug_poly_drift_state_new(
     n4m_rng_pcg64* rng,
     int32_t degree,
     const double* coeff_min,
-    const double* coeff_max);
+    const double* coeff_max,
+    int normal);
 
 void n4m_aug_poly_drift_state_free(n4m_aug_poly_drift_state_t* state);
 

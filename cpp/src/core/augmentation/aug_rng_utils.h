@@ -9,6 +9,7 @@
  *   - n4m_aug_rng_uniform_fill   : fill an array
  *   - n4m_aug_rng_normal         : single normal draw (with scaling)
  *   - n4m_aug_rng_normal_fill    : Ziggurat-backed scaled fill
+ *   - n4m_aug_rng_interval       : uniform or normal draw of one parameter
  *   - n4m_aug_rng_integers       : NumPy-style integer in [0, n)
  *   - n4m_aug_rng_beta           : Cheng's BB / BC for Beta(a, b)
  *   - n4m_aug_rng_log_gamma      : logarithm of a Gamma(shape, 1) draw
@@ -46,6 +47,10 @@ void n4m_aug_rng_uniform_fill(n4m_rng_pcg64* rng,
 void n4m_aug_rng_normal_fill(n4m_rng_pcg64* rng,
                              double loc, double scale,
                              double* out, size_t n);
+
+/* One draw of an augmenter parameter: uniform in [a, b) or, with `normal`,
+ * a + b * standard_normal (mean a, standard deviation b). */
+double n4m_aug_rng_interval(n4m_rng_pcg64* rng, int normal, double a, double b);
 
 /* Returns one integer in [0, n), bit-for-bit matching NumPy's
  * `Generator.integers(0, n)` (it delegates to n4m_aug_rng_bounded, the buffered

@@ -139,7 +139,7 @@ N4M_API n4m_status_t n4m_augmentation_wavelength_shift_create(
     try {
         n4m_aug_wavelength_shift_state_t* st =
             n4m_aug_wavelength_shift_state_new(
-                &rng->engine, shift_lo, shift_hi, wavelengths, n_wavelengths);
+                &rng->engine, shift_lo, shift_hi, wavelengths, n_wavelengths, 0);
         if (st == nullptr) return N4M_ERR_INVALID_ARGUMENT;
         auto* h = new (std::nothrow) n4m_aug_wavelength_shift_handle_t{st};
         if (h == nullptr) {
@@ -196,7 +196,7 @@ N4M_API n4m_status_t n4m_augmentation_wavelength_stretch_create(
         n4m_aug_wavelength_stretch_state_t* st =
             n4m_aug_wavelength_stretch_state_new(
                 &rng->engine, stretch_lo, stretch_hi,
-                wavelengths, n_wavelengths);
+                wavelengths, n_wavelengths, 0);
         if (st == nullptr) return N4M_ERR_INVALID_ARGUMENT;
         auto* h = new (std::nothrow) n4m_aug_wavelength_stretch_handle_t{st};
         if (h == nullptr) {
@@ -253,7 +253,7 @@ N4M_API n4m_status_t n4m_augmentation_local_warp_create(
     try {
         n4m_aug_local_warp_state_t* st = n4m_aug_local_warp_state_new(
             &rng->engine, n_control_points, max_shift,
-            wavelengths, n_wavelengths);
+            wavelengths, n_wavelengths, 0);
         if (st == nullptr) return N4M_ERR_INVALID_ARGUMENT;
         auto* h = new (std::nothrow) n4m_aug_local_warp_handle_t{st};
         if (h == nullptr) {

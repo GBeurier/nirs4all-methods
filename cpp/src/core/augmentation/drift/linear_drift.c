@@ -17,18 +17,21 @@
 
 #include <stdlib.h>
 
+#include "core/augmentation/aug_rng_utils.h"
+
 struct n4m_aug_linear_drift_state_t {
     n4m_rng_pcg64* rng;   /* borrowed; not owned. */
     double offset_min;
     double offset_max;
     double slope_min;
     double slope_max;
+    int    normal;
 };
 
 n4m_aug_linear_drift_state_t* n4m_aug_linear_drift_state_new(
     n4m_rng_pcg64* rng,
     double offset_min, double offset_max,
-    double slope_min,  double slope_max) {
+    double slope_min,  double slope_max, int normal) {
     n4m_aug_linear_drift_state_t* s =
         (n4m_aug_linear_drift_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
@@ -37,6 +40,7 @@ n4m_aug_linear_drift_state_t* n4m_aug_linear_drift_state_new(
     s->offset_max = offset_max;
     s->slope_min  = slope_min;
     s->slope_max  = slope_max;
+    s->normal     = normal;
     return s;
 }
 
@@ -50,18 +54,18 @@ n4m_status_t n4m_aug_linear_drift_state_apply(
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
     if (rows < 0 || cols < 0)                 return N4M_ERR_INVALID_ARGUMENT;
-    if (state->offset_max < state->offset_min ||
-        state->slope_max  < state->slope_min) {
+    if (state->normal ? state->offset_max < 0.0 || state->slope_max < 0.0
+                      : state->offset_max < state->offset_min ||
+                            state->slope_max < state->slope_min) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (rows == 0 || cols == 0) return N4M_OK;
 
     double* offsets = (double*)malloc((size_t)rows * sizeof(double));
     if (offsets == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    const double off_span = state->offset_max - state->offset_min;
     for (int64_t i = 0; i < rows; ++i) {
-        const double u = n4m_pcg64_engine_next_double(state->rng);
-        offsets[(size_t)i] = state->offset_min + off_span * u;
+        offsets[(size_t)i] = n4m_aug_rng_interval(state->rng, state->normal,
+                                                  state->offset_min, state->offset_max);
     }
 
     double* slopes = (double*)malloc((size_t)rows * sizeof(double));
@@ -69,10 +73,9 @@ n4m_status_t n4m_aug_linear_drift_state_apply(
         free(offsets);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    const double slope_span = state->slope_max - state->slope_min;
     for (int64_t i = 0; i < rows; ++i) {
-        const double u = n4m_pcg64_engine_next_double(state->rng);
-        slopes[(size_t)i] = state->slope_min + slope_span * u;
+        slopes[(size_t)i] = n4m_aug_rng_interval(state->rng, state->normal,
+                                                 state->slope_min, state->slope_max);
     }
 
     /* lambdas_centered = j - (n_features - 1)/2 */

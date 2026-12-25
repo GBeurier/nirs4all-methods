@@ -17,18 +17,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/augmentation/aug_rng_utils.h"
+
 struct n4m_aug_poly_drift_state_t {
     n4m_rng_pcg64* rng;   /* borrowed; not owned. */
     int32_t  degree;
     double*  coeff_min;   /* owned, length degree+1 */
     double*  coeff_max;   /* owned, length degree+1 */
+    int      normal;
 };
 
 n4m_aug_poly_drift_state_t* n4m_aug_poly_drift_state_new(
     n4m_rng_pcg64* rng,
     int32_t degree,
     const double* coeff_min,
-    const double* coeff_max) {
+    const double* coeff_max,
+    int normal) {
     if (degree < 0)                              return NULL;
     if (coeff_min == NULL || coeff_max == NULL) return NULL;
     n4m_aug_poly_drift_state_t* s =
@@ -36,6 +40,7 @@ n4m_aug_poly_drift_state_t* n4m_aug_poly_drift_state_new(
     if (s == NULL) return NULL;
     s->rng       = rng;
     s->degree    = degree;
+    s->normal    = normal;
     const size_t n_coef = (size_t)degree + 1;
     s->coeff_min = (double*)malloc(n_coef * sizeof(double));
     s->coeff_max = (double*)malloc(n_coef * sizeof(double));
@@ -47,9 +52,9 @@ n4m_aug_poly_drift_state_t* n4m_aug_poly_drift_state_new(
     }
     memcpy(s->coeff_min, coeff_min, n_coef * sizeof(double));
     memcpy(s->coeff_max, coeff_max, n_coef * sizeof(double));
-    /* Validate intervals — caller must supply lo <= hi for every k. */
+    /* Validate the laws: lo <= hi, or a standard deviation >= 0, for every k. */
     for (size_t k = 0; k < n_coef; ++k) {
-        if (!(s->coeff_max[k] >= s->coeff_min[k])) {
+        if (!(s->coeff_max[k] >= (normal ? 0.0 : s->coeff_min[k]))) {
             free(s->coeff_min);
             free(s->coeff_max);
             free(s);
@@ -92,7 +97,7 @@ n4m_status_t n4m_aug_poly_drift_state_apply(
         }
     }
 
-    /* 2. Draw (rows * n_coef) uniform coefficients in order-major form.
+    /* 2. Draw (rows * n_coef) coefficients in order-major form.
      *    coeffs[k * rows + i] = coeff for sample i, order k. */
     double* coeffs = (double*)malloc(n_coef * (size_t)rows * sizeof(double));
     if (coeffs == NULL) {
@@ -102,11 +107,9 @@ n4m_status_t n4m_aug_poly_drift_state_apply(
     for (size_t k = 0; k < n_coef; ++k) {
         const double lo = state->coeff_min[k];
         const double hi = state->coeff_max[k];
-        const double span = hi - lo;
         double* dst = coeffs + k * (size_t)rows;
         for (int64_t i = 0; i < rows; ++i) {
-            const double u = n4m_pcg64_engine_next_double(state->rng);
-            dst[(size_t)i] = lo + span * u;
+            dst[(size_t)i] = n4m_aug_rng_interval(state->rng, state->normal, lo, hi);
         }
     }
 

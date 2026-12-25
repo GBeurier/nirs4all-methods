@@ -16,6 +16,8 @@
  *
  * The Python reference under n4m_parity_spectral_aug_ref mirrors this exact
  * linear path; the bit-exact parity contract sits at 1e-15 abs with PCG64.
+ *
+ * With `normal` the control shifts are N(0, max_shift^2).
  */
 #ifndef N4M_CORE_AUG_LOCAL_WARP_H
 #define N4M_CORE_AUG_LOCAL_WARP_H
@@ -35,7 +37,7 @@ n4m_aug_local_warp_state_t* n4m_aug_local_warp_state_new(
     n4m_rng_pcg64* rng,
     int32_t n_control_points,
     double max_shift,
-    const double* wavelengths, int64_t n_wavelengths);
+    const double* wavelengths, int64_t n_wavelengths, int normal);
 
 void n4m_aug_local_warp_state_free(
     n4m_aug_local_warp_state_t* state);

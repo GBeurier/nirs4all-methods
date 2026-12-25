@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/augmentation/aug_rng_utils.h"
 #include "core/augmentation/spectral/spectral_common.h"
 
 struct n4m_aug_wavelength_shift_state_t {
@@ -21,14 +22,15 @@ struct n4m_aug_wavelength_shift_state_t {
     double         shift_hi;
     double*        wavelengths;  /* NULL == use unit grid */
     int64_t        n_wavelengths;
+    int            normal;
 };
 
 n4m_aug_wavelength_shift_state_t* n4m_aug_wavelength_shift_state_new(
     n4m_rng_pcg64* rng,
     double shift_lo, double shift_hi,
-    const double* wavelengths, int64_t n_wavelengths) {
+    const double* wavelengths, int64_t n_wavelengths, int normal) {
     if (rng == NULL) return NULL;
-    if (!(shift_hi >= shift_lo)) return NULL;
+    if (!(shift_hi >= (normal ? 0.0 : shift_lo))) return NULL;
     if (wavelengths != NULL && n_wavelengths <= 0) return NULL;
 
     n4m_aug_wavelength_shift_state_t* s =
@@ -38,6 +40,7 @@ n4m_aug_wavelength_shift_state_t* n4m_aug_wavelength_shift_state_new(
     s->shift_lo   = shift_lo;
     s->shift_hi   = shift_hi;
     s->wavelengths = NULL;
+    s->normal     = normal;
     s->n_wavelengths = 0;
     if (wavelengths != NULL) {
         s->wavelengths = (double*)malloc((size_t)n_wavelengths * sizeof(double));
@@ -95,7 +98,8 @@ n4m_status_t n4m_aug_wavelength_shift_state_apply(
         return N4M_ERR_OUT_OF_MEMORY;
     }
     for (int64_t i = 0; i < rows; ++i) {
-        shifts[i] = n4m_aug_uniform(state->rng, state->shift_lo, state->shift_hi);
+        shifts[i] = n4m_aug_rng_interval(state->rng, state->normal,
+                                         state->shift_lo, state->shift_hi);
     }
     for (int64_t i = 0; i < rows; ++i) {
         const double s = shifts[i];

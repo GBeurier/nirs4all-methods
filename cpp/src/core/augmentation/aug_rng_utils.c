@@ -135,6 +135,10 @@ double n4m_aug_rng_beta(n4m_rng_pcg64* rng, double a, double b) {
     }
 }
 
+double n4m_aug_rng_interval(n4m_rng_pcg64* rng, int normal, double a, double b) {
+    return normal ? a + b * n4m_aug_rng_standard_normal(rng) : n4m_aug_rng_uniform(rng, a, b);
+}
+
 double n4m_aug_rng_log_gamma(n4m_rng_pcg64* rng, double shape) {
     double boost = 0.0;
     if (shape <= 1.0) {

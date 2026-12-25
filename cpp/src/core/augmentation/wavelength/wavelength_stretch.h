@@ -15,6 +15,9 @@
  *
  * When `wavelengths` is NULL the operator falls back to a unit-spaced grid
  * `[0, 1, ..., p-1]`.
+ *
+ * With `normal` the factors are N(stretch_lo, stretch_hi^2): mean, then standard
+ * deviation. A factor drawn at or below zero is refused.
  */
 #ifndef N4M_CORE_AUG_WAVELENGTH_STRETCH_H
 #define N4M_CORE_AUG_WAVELENGTH_STRETCH_H
@@ -33,7 +36,7 @@ typedef struct n4m_aug_wavelength_stretch_state_t n4m_aug_wavelength_stretch_sta
 n4m_aug_wavelength_stretch_state_t* n4m_aug_wavelength_stretch_state_new(
     n4m_rng_pcg64* rng,
     double stretch_lo, double stretch_hi,
-    const double* wavelengths, int64_t n_wavelengths);
+    const double* wavelengths, int64_t n_wavelengths, int normal);
 
 void n4m_aug_wavelength_stretch_state_free(
     n4m_aug_wavelength_stretch_state_t* state);

@@ -151,7 +151,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "$b_i\\sim U(b_{min},b_{max})$, then set "
             "$X'_{ij}=X_{ij}+a_i+b_i(j-\\bar j)$. Centering the implicit channel index "
             "makes `offset_*` the drift at the spectral midpoint and `slope_*` the "
-            "per-index gradient."
+            "per-index gradient. With `distribution=normal`, $a_i$ and $b_i$ are normal with the means and "
+            "standard deviations of the `_mean` and `_std` parameters."
         ),
         "use_cases": "Robustness to baseline displacement and linear tilt between acquisitions.",
         "limitations": (
@@ -173,7 +174,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "Channels are mapped to $t_j\\in[-1,1]$. For every order "
             "$k=0,\\ldots,d$, a coefficient $c_{ik}$ is sampled uniformly between "
-            "`coeff_min[k]` and `coeff_max[k]`, and "
+            "`coeff_min[k]` and `coeff_max[k]`, or from a normal law of mean `coeff_mean[k]` and "
+            "standard deviation `coeff_std[k]` with `distribution=normal`, and "
             "$X'_{ij}=X_{ij}+\\sum_{k=0}^{d}c_{ik}t_j^k$. The two arrays have the "
             "same length $d+1$, which sets the degree $d$."
         ),
@@ -222,7 +224,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "For each spectrum draw $s_i\\sim U(\\text{shift_lo},\\text{shift_hi})$ and "
             "evaluate $X'_i(\\lambda_j)=X_i(\\lambda_j-s_i)$ by linear interpolation. "
-            "Outside the measured interval, endpoint values are held as in `numpy.interp`."
+            "Outside the measured interval, endpoint values are held as in `numpy.interp`. "
+            "With `distribution=normal`, $s_i$ is normal with mean `shift_mean` and standard "
+            "deviation `shift_std`."
         ),
         "use_cases": "Robustness to small calibration offsets in the wavelength axis.",
         "limitations": (
@@ -245,7 +249,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "With axis center $\\bar\\lambda$, draw "
             "$f_i\\sim U(\\text{stretch_lo},\\text{stretch_hi})$ and evaluate "
             "$X'_i(\\lambda_j)=X_i(\\bar\\lambda+(\\lambda_j-\\bar\\lambda)/f_i)$ "
-            "using linear interpolation. Factors above one broaden the coordinate scale."
+            "using linear interpolation. Factors above one broaden the coordinate scale. With "
+            "`distribution=normal`, $f_i$ is normal with mean `stretch_mean` and standard deviation "
+            "`stretch_std`, and a factor of zero or less is refused."
         ),
         "use_cases": "Simulating small wavelength-scale expansion or compression across instruments.",
         "limitations": (
@@ -268,7 +274,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Choose `n_control_points` equally spaced wavelengths, draw their shifts from "
             "$U(-m,m)$ where $m$ is `max_shift`, linearly interpolate the shift field "
             "$s_i(\\lambda)$, and compute "
-            "$X'_i(\\lambda)=X_i(\\lambda-s_i(\\lambda))$ by linear interpolation."
+            "$X'_i(\\lambda)=X_i(\\lambda-s_i(\\lambda))$ by linear interpolation. With "
+            "`distribution=normal`, the shifts are normal with mean zero and standard deviation "
+            "`shift_std`."
         ),
         "use_cases": "Robustness to smooth, non-uniform wavelength calibration distortions.",
         "limitations": (

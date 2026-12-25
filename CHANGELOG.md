@@ -32,6 +32,7 @@ New in every language, to make spectra of known composition with a seed:
 - `utilities.concentration_sampler`: Dirichlet, uniform, log-normal or logistic-normal concentrations, with correlations.
 - `utilities.target_sampler`: a target with a chosen law and range, or ordered classes, from the concentrations.
 - `preprocessing.signal_conversion.component_mixture`: spectra of the mixtures from Gaussian, Lorentzian and Voigt bands.
+- `distribution="normal"` in the augmenters `linear_drift`, `poly_drift`, `wavelength_shift`, `wavelength_stretch` and `local_warp`. The default law stays uniform, with the same draws.
 
 Every language: a model with EMSC (`preprocessing.scatter.emsc`), EPO
 (`preprocessing.orthogonalization.epo`), COW (`preprocessing.alignment.cow_align`) or

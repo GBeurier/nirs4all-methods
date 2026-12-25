@@ -14,6 +14,11 @@ augmentation.drift.linear_drift:
     per channel. Resampling changes the physical wavelength interval represented by one channel.
   quantitative: true
   parameters:
+    distribution: Law of the random draws. The parameters of the other law are not used.
+    offset_mean: Mean of the normal offsets.
+    offset_std: Standard deviation of the normal offsets.
+    slope_mean: Mean of the normal slopes.
+    slope_std: Standard deviation of the normal slopes.
     seed: Seed that makes random draws reproducible.
     offset_max: Largest additive offset drawn for an entire spectrum.
     slope_min: Lowest tilt per channel used in generating additive linear drift.
@@ -52,6 +57,9 @@ augmentation.drift.poly_drift:
     its bounds for $k=0,\ldots,d$ and return $x_j+\sum_{k=0}^d a_kt_j^k$ at channel $j$.
   quantitative: true
   parameters:
+    distribution: Law of the random draws. The parameters of the other law are not used.
+    coeff_mean: Mean of the normal coefficients, one for each degree. Empty means zero.
+    coeff_std: Standard deviation of the normal coefficients, one for each degree. Its length sets the degree.
     coeff_max: Upper coefficient bound for each term in ascending power order.
     seed: Seed that makes random draws reproducible.
     coeff_min: Lower coefficient bound for each term in ascending power order.
@@ -815,12 +823,15 @@ augmentation.wavelength.local_warp:
   principle: >-
     Choose `n_control_points` equally spaced wavelengths, draw their shifts from $U(-m,m)$ where $m$ is
     `max_shift`, linearly interpolate the shift field $s_i(\lambda)$, and compute $X'_i(\lambda)=X_i(\lambda-s_i(\lambda))$
-    by linear interpolation.
+    by linear interpolation. With `distribution=normal`, the shifts are normal with mean zero and
+    standard deviation `shift_std`.
   mathematics: >-
     Draw shifts at ordered control wavelengths and interpolate a displacement field between them. Resample
     the intensities from the resulting displaced axis onto the requested output grid.
   quantitative: true
   parameters:
+    distribution: Law of the random draws. The parameters of the other law are not used.
+    shift_std: Standard deviation of the normal shifts of the control points, in the unit of the axis.
     seed: Seed that makes random draws reproducible.
     max_shift: Maximum magnitude of the wavelength displacement at a control point.
     n_control_points: Number of regularly placed anchors defining the smooth distortion.
@@ -837,6 +848,9 @@ augmentation.wavelength.wavelength_shift:
     by linear interpolation.
   quantitative: true
   parameters:
+    distribution: Law of the random draws. The parameters of the other law are not used.
+    shift_mean: Mean of the normal shifts, in the unit of the axis.
+    shift_std: Standard deviation of the normal shifts, in the unit of the axis.
     seed: Seed that makes random draws reproducible.
     shift_hi: Upper bound of the wavelength shift distribution.
     shift_lo: Lower bound of the wavelength shift distribution.
@@ -855,6 +869,9 @@ augmentation.wavelength.wavelength_stretch:
     above one broaden the coordinate scale.
   quantitative: true
   parameters:
+    distribution: Law of the random draws. The parameters of the other law are not used.
+    stretch_mean: Mean of the normal stretch factors.
+    stretch_std: Standard deviation of the normal stretch factors. A factor of zero or less is refused.
     seed: Seed that makes random draws reproducible.
     stretch_hi: Upper bound of the wavelength stretching factor.
     stretch_lo: Lower bound of the wavelength stretch distribution.

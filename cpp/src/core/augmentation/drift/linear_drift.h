@@ -15,6 +15,9 @@
  * Mirrors `nirs4all.operators.augmentation.spectral.LinearBaselineDrift`
  * with the implicit-wavelength branch (no wavelength array supplied).
  *
+ * With `normal` each pair of bounds is a mean and a standard deviation, and the
+ * draws are normal.
+ *
  * RNG draw order (locked):
  *   - rows offset draws
  *   - rows slope  draws
@@ -36,7 +39,7 @@ typedef struct n4m_aug_linear_drift_state_t n4m_aug_linear_drift_state_t;
 n4m_aug_linear_drift_state_t* n4m_aug_linear_drift_state_new(
     n4m_rng_pcg64* rng,
     double offset_min, double offset_max,
-    double slope_min,  double slope_max);
+    double slope_min,  double slope_max, int normal);
 
 void n4m_aug_linear_drift_state_free(n4m_aug_linear_drift_state_t* state);
 

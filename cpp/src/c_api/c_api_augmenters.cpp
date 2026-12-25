@@ -456,7 +456,7 @@ N4M_API n4m_status_t n4m_augmentation_linear_drift_create(
     if (!(slope_max  >= slope_min )) return N4M_ERR_INVALID_ARGUMENT;
     try {
         n4m_aug_linear_drift_state_t* s = n4m_aug_linear_drift_state_new(
-            &rng->engine, offset_min, offset_max, slope_min, slope_max);
+            &rng->engine, offset_min, offset_max, slope_min, slope_max, 0);
         if (s == nullptr) return N4M_ERR_OUT_OF_MEMORY;
         n4m_aug_linear_drift_handle_t* h =
             new (std::nothrow) n4m_aug_linear_drift_handle_t{s};
@@ -515,7 +515,7 @@ N4M_API n4m_status_t n4m_augmentation_poly_drift_create(
     }
     try {
         n4m_aug_poly_drift_state_t* s = n4m_aug_poly_drift_state_new(
-            &rng->engine, degree, coeff_min, coeff_max);
+            &rng->engine, degree, coeff_min, coeff_max, 0);
         if (s == nullptr) return N4M_ERR_OUT_OF_MEMORY;
         n4m_aug_poly_drift_handle_t* h =
             new (std::nothrow) n4m_aug_poly_drift_handle_t{s};

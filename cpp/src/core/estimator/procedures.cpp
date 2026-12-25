@@ -29,6 +29,9 @@
 #include "core/augmentation/drift/path_length.h"
 #include "core/augmentation/drift/linear_drift.h"
 #include "core/augmentation/drift/poly_drift.h"
+#include "core/augmentation/wavelength/local_warp.h"
+#include "core/augmentation/wavelength/wavelength_shift.h"
+#include "core/augmentation/wavelength/wavelength_stretch.h"
 #include "core/augmentation/scattering/batch_effect.h"
 #include "core/augmentation/scattering/scatter_sim_msc.h"
 #include "core/augmentation/mixup/local_mixup.h"
@@ -275,6 +278,21 @@ n4m_status_t seeded_apply(const Params& params, Create create, Apply apply, void
     if (st != N4M_OK) return st;
     const std::unique_ptr<H, void (*)(H*)> handle(raw, destroy);
     return apply(handle.get(), X, out);
+}
+
+// The drift and wavelength augmenters draw their parameters from an interval
+// (uniform) or, with distribution = normal, from a mean and a standard deviation.
+bool normal_law(const Params& params) {
+    return int_or_zero(params, "distribution") == 1;
+}
+
+// Seeded create / apply / free of one kernel state.
+template <typename S, typename Create, typename Apply>
+n4m_status_t seeded_state(const Params& params, Create create, Apply apply, void (*free_state)(S*)) {
+    n4m_rng_pcg64 rng{};
+    n4m_pcg64_engine_seed(&rng, seed_of(params));
+    const std::unique_ptr<S, void (*)(S*)> state(create(&rng), free_state);
+    return state ? apply(state.get()) : N4M_ERR_INVALID_ARGUMENT;
 }
 
 // The axis of the augmenters with nanometre constants: wavelengths in nm,
@@ -524,7 +542,7 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
                 return status;
             }
         }
-        if (!in.axis && (e.kind == N4M_AUG_BATCH_EFFECT ||
+        if (!in.axis && !normal_law(params) && (e.kind == N4M_AUG_BATCH_EFFECT ||
                          int_or_zero(params, "variation_scope") == 0 ||
                          e.kind == N4M_AUG_DEAD_BAND)) {
             return n4m_augmentation_run(e.kind, values.data(),
@@ -561,8 +579,11 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
             n4m_aug_path_length_state_free(state);
             return status;
         }
-        if (e.kind == N4M_AUG_LINEAR_DRIFT && in.axis) {
-            auto* state = n4m_aug_linear_drift_state_new(&rng, values[0], values[1], values[2], values[3]);
+        if (e.kind == N4M_AUG_LINEAR_DRIFT && (in.axis || normal_law(params))) {
+            if (normal_law(params))
+                values = {params.get_double("offset_mean"), params.get_double("offset_std"),
+                          params.get_double("slope_mean"), params.get_double("slope_std")};
+            auto* state = n4m_aug_linear_drift_state_new(&rng, values[0], values[1], values[2], values[3], normal_law(params));
             if (!state) return N4M_ERR_INVALID_ARGUMENT;
             const auto status = n4m_aug_linear_drift_state_apply(state, in.axis, f64(X), X.rows, X.cols, output);
             n4m_aug_linear_drift_state_free(state);
@@ -582,76 +603,89 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
 
 n4m_status_t run_aug_poly_drift(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                 n4m_method_result_t** out) {
-    const std::vector<double> lo = params.get_doubles("coeff_min");
-    const std::vector<double> hi = params.get_doubles("coeff_max");
+    const bool normal = normal_law(params);
+    std::vector<double> lo = params.get_doubles(normal ? "coeff_mean" : "coeff_min");
+    const std::vector<double> hi = params.get_doubles(normal ? "coeff_std" : "coeff_max");
+    if (normal && lo.empty()) lo.assign(hi.size(), 0.0);
     if (lo.empty() || lo.size() != hi.size()) {
-        set_error(ctx, "coeff_min and coeff_max must be non-empty and of equal length");
+        set_error(ctx, normal ? "coeff_std must be non-empty, and coeff_mean empty or of equal length"
+                              : "coeff_min and coeff_max must be non-empty and of equal length");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const std::int32_t degree = to_i32(static_cast<std::int64_t>(lo.size()) - 1);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
-        if (in.axis) {
-            if (in.n_axis != X.cols || nanometre_axis(ctx, in) != N4M_OK)
-                return N4M_ERR_INVALID_ARGUMENT;
-            n4m_rng_pcg64 rng{};
-            n4m_pcg64_engine_seed(&rng, seed_of(params));
-            auto* state = n4m_aug_poly_drift_state_new(&rng, degree, lo.data(), hi.data());
-            if (!state) return N4M_ERR_INVALID_ARGUMENT;
-            const auto status = n4m_aug_poly_drift_state_apply(
-                state, in.axis, f64(X), X.rows, X.cols, static_cast<double*>(o.data));
-            n4m_aug_poly_drift_state_free(state);
-            return status;
-        }
-        return seeded_apply<n4m_aug_poly_drift_handle_t>(
+        if (in.axis && (in.n_axis != X.cols || nanometre_axis(ctx, in) != N4M_OK))
+            return N4M_ERR_INVALID_ARGUMENT;
+        return seeded_state<n4m_aug_poly_drift_state_t>(
             params,
-            [&](n4m_aug_poly_drift_handle_t** h, n4m_rng_pcg64_state_t* rng) {
-                return n4m_augmentation_poly_drift_create(h, rng, degree, lo.data(), hi.data());
+            [&](n4m_rng_pcg64* rng) {
+                return n4m_aug_poly_drift_state_new(rng, degree, lo.data(), hi.data(), normal);
             },
-            n4m_augmentation_poly_drift_apply, n4m_augmentation_poly_drift_destroy, X, o);
+            [&](n4m_aug_poly_drift_state_t* state) {
+                return n4m_aug_poly_drift_state_apply(state, in.axis, f64(X), X.rows, X.cols,
+                                                      static_cast<double*>(o.data));
+            },
+            n4m_aug_poly_drift_state_free);
     });
 }
 
 n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params,
                                       const FitInputs& in, n4m_method_result_t** out) {
+    const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
-        return seeded_apply<n4m_aug_wavelength_shift_handle_t>(
+        return seeded_state<n4m_aug_wavelength_shift_state_t>(
             params,
-            [&](n4m_aug_wavelength_shift_handle_t** h, n4m_rng_pcg64_state_t* rng) {
-                return n4m_augmentation_wavelength_shift_create(
-                    h, rng, params.get_double("shift_lo"), params.get_double("shift_hi"), in.axis,
-                    in.n_axis);
+            [&](n4m_rng_pcg64* rng) {
+                return n4m_aug_wavelength_shift_state_new(
+                    rng, params.get_double(normal ? "shift_mean" : "shift_lo"),
+                    params.get_double(normal ? "shift_std" : "shift_hi"), in.axis, in.n_axis,
+                    normal);
             },
-            n4m_augmentation_wavelength_shift_apply, n4m_augmentation_wavelength_shift_destroy, X,
-            o);
+            [&](n4m_aug_wavelength_shift_state_t* state) {
+                return n4m_aug_wavelength_shift_state_apply(state, f64(X), X.rows, X.cols,
+                                                            static_cast<double*>(o.data));
+            },
+            n4m_aug_wavelength_shift_state_free);
     });
 }
 
 n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params,
                                         const FitInputs& in, n4m_method_result_t** out) {
+    const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
-        return seeded_apply<n4m_aug_wavelength_stretch_handle_t>(
+        return seeded_state<n4m_aug_wavelength_stretch_state_t>(
             params,
-            [&](n4m_aug_wavelength_stretch_handle_t** h, n4m_rng_pcg64_state_t* rng) {
-                return n4m_augmentation_wavelength_stretch_create(
-                    h, rng, params.get_double("stretch_lo"), params.get_double("stretch_hi"),
-                    in.axis, in.n_axis);
+            [&](n4m_rng_pcg64* rng) {
+                return n4m_aug_wavelength_stretch_state_new(
+                    rng, params.get_double(normal ? "stretch_mean" : "stretch_lo"),
+                    params.get_double(normal ? "stretch_std" : "stretch_hi"), in.axis, in.n_axis,
+                    normal);
             },
-            n4m_augmentation_wavelength_stretch_apply,
-            n4m_augmentation_wavelength_stretch_destroy, X, o);
+            [&](n4m_aug_wavelength_stretch_state_t* state) {
+                return n4m_aug_wavelength_stretch_state_apply(state, f64(X), X.rows, X.cols,
+                                                              static_cast<double*>(o.data));
+            },
+            n4m_aug_wavelength_stretch_state_free);
     });
 }
 
 n4m_status_t run_aug_local_warp(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                 n4m_method_result_t** out) {
+    const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
-        return seeded_apply<n4m_aug_local_warp_handle_t>(
+        return seeded_state<n4m_aug_local_warp_state_t>(
             params,
-            [&](n4m_aug_local_warp_handle_t** h, n4m_rng_pcg64_state_t* rng) {
-                return n4m_augmentation_local_warp_create(
-                    h, rng, to_i32(params.get_int("n_control_points")),
-                    params.get_double("max_shift"), in.axis, in.n_axis);
+            [&](n4m_rng_pcg64* rng) {
+                return n4m_aug_local_warp_state_new(
+                    rng, to_i32(params.get_int("n_control_points")),
+                    params.get_double(normal ? "shift_std" : "max_shift"), in.axis, in.n_axis,
+                    normal);
             },
-            n4m_augmentation_local_warp_apply, n4m_augmentation_local_warp_destroy, X, o);
+            [&](n4m_aug_local_warp_state_t* state) {
+                return n4m_aug_local_warp_state_apply(state, f64(X), X.rows, X.cols,
+                                                      static_cast<double*>(o.data));
+            },
+            n4m_aug_local_warp_state_free);
     });
 }
 

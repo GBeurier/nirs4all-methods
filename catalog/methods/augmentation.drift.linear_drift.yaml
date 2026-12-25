@@ -43,6 +43,14 @@ parity:
       output: "Every augmented channel and unchanged input data."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
       test: "bindings/python/tests/test_catalog_augmentation_references.py:test_linear_drift_numpy"
+    - id: "seeded_normal_law_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "numpy.random.default_rng(seed).normal offsets and slopes and a centered line."
+      scenario: "distribution=normal, seed 107, 7 spectra of 40 channels, an irregular increasing axis. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Every augmented channel."
+      metric: "Maximum absolute 0. Budget 2e-12 absolute and relative."
+      test: "bindings/python/tests/test_synthesis_references.py:test_normal_drift_numpy"
 bench:
   bench_id: "augmentation.drift.linear_drift"
   registry_entry: null
@@ -65,20 +73,67 @@ estimator:
     - name: "offset_min"
       type: "double"
       default: -0.05
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "offset_max"
       type: "double"
       default: 0.05
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "slope_min"
       type: "double"
       default: -0.01
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "slope_max"
       type: "double"
       default: 0.01
+      active_when:
+        parameter: "distribution"
+        values: "[uniform]"
     - name: "seed"
       type: "int"
       default: 0
       optional: true
       min: 0
+    - name: "distribution"
+      type: "enum"
+      choices: "[uniform, normal]"
+      default: "uniform"
+      elided: true
+    - name: "offset_mean"
+      type: "double"
+      default: 0.0
+      elided: true
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
+    - name: "offset_std"
+      type: "double"
+      default: 0.025
+      elided: true
+      min: 0.0
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
+    - name: "slope_mean"
+      type: "double"
+      default: 0.0
+      elided: true
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
+    - name: "slope_std"
+      type: "double"
+      default: 0.005
+      elided: true
+      min: 0.0
+      active_when:
+        parameter: "distribution"
+        values: "[normal]"
 fq_name: "n4m.augmentation.drift.linear_drift"
 leaf: "linear_drift"
 legacy_ids:
