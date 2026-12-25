@@ -53,6 +53,21 @@ def test_kernel_pls_keeps_a_small_true_component():
     )
 
 
+@pytest.mark.parametrize("name", KERNEL)
+@pytest.mark.parametrize("columns", [slice(None), 0])
+def test_kernel_pls_keeps_its_components_when_the_mean_is_large(name, columns):
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(50, 12))
+    y = x[:, 0] + x[:, 5] + 0.1 * rng.normal(size=50)
+    mean = np.zeros(12)
+    mean[columns] = 1e8
+    fit = KERNEL[name](3).fit(x[:30] + mean, y[:30])
+    got = fit.predict(x[30:] + mean)
+    np.testing.assert_allclose(got, KERNEL[name](3).fit(x[:30], y[:30]).predict(x[30:]), atol=1e-6)
+    restored = type(fit).from_n4me(fit.to_n4me(allow_training_rows=True))
+    np.testing.assert_array_equal(restored.predict(x[30:] + mean), got)
+
+
 MULTIBLOCK = {
     "rosa": lambda k: roles.ROSA(n_components=k),
     "rosa_pls2": lambda k: roles.ROSA(n_components=k, weight_rule="pls2"),

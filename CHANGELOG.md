@@ -206,6 +206,10 @@ whose mean is hundreds of times their spread. Full-rank
 problems keep their bytes. The robust and the piecewise form stop on a missing value in the
 spectra; they returned NaN.
 
+Every language: kernel PLS with a linear kernel keeps its components when the mean of the
+spectra is more than about 8,000 times their spread. With a ratio near 1e6 it could return
+the mean of the target. Other fits keep their bytes.
+
 Every language: Savitzky-Golay returns a flat spectrum exactly, and 0 for its
 derivatives. The edges of `mode="interp"` differed by about 1e-16, and SNV after the
 filter scaled this rounding to values up to 28. Other spectra keep their bytes.

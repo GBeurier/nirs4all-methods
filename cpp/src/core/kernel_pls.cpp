@@ -751,6 +751,26 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         for (std::size_t i = 0; i < out.alpha.size(); ++i) out.alpha[i] *= scales[i % q];
     };
 
+    // The rounding of the raw linear kernel grows with the square of the column means and can
+    // hide true components. When the means exceed about 8,000 times the spread, the training
+    // rows are centred first, which gives the same centred kernel.
+    std::vector<double> x_mean;
+    double x_floor = 0.0;
+    if (kernel == KernelType::LINEAR && !out.column_centered_only) {
+        std::vector<double> centred = X_buf, means(p, 0.0);
+        for (std::size_t i = 0; i < n * p; ++i) means[i % p] += X_buf[i];
+        for (double& m : means) m /= static_cast<double>(n);
+        for (std::size_t i = 0; i < n * p; ++i) centred[i] -= means[i % p];
+        const double spread = squared_norm(centred);
+        if (static_cast<double>(n) * squared_norm(means) *
+                std::sqrt(std::numeric_limits<double>::epsilon()) > spread) {
+            x_floor = 2.0 * rounding_error(centred, means, {}, 0) * std::sqrt(spread);
+            x_mean = std::move(means);
+            X_buf = std::move(centred);
+            out.x_train = X_buf;
+        }
+    }
+
     // Build Gram K_train.
     std::vector<double> K;
     const int level = compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n,
@@ -805,6 +825,15 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         }
     }
 
+    // Prediction multiplies raw query rows by the centred training rows.
+    if (!x_mean.empty()) {
+        for (std::size_t i = 0; i < n * p; ++i) {
+            const double term = X_buf[i] * x_mean[i % p];
+            out.K_train_row_means[i / p] += term;
+            out.K_train_global_mean += term / static_cast<double>(n);
+        }
+    }
+
     // SIMPLS on the centered Gram matrix — canonical kernel PLS reference
     // matching R `pls::plsr(method="simpls"|"kernelpls", scale=FALSE)` on
     // `kernlab::kernelMatrix(...)`. The returned coefficients are the
@@ -817,7 +846,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     // components, since a kernel holds the squares of their sizes.
     const auto steps = static_cast<std::size_t>(std::sqrt(static_cast<double>(n + p)) / 2.0) + 1;
     const double k_floor = std::numeric_limits<double>::epsilon() * static_cast<double>(steps) *
-                           raw_norm;
+                           raw_norm + x_floor;
     const double y_floor = rounding_error(Y_buf, out.y_mean, scales, steps);
     if (fit == KernelPlsFit::Orthogonal) {
         status = orthogonal_kernel_coefficients(ctx, K, Y_buf, n, q, a_req,
