@@ -174,6 +174,18 @@ def test_lw_pls_stops_at_the_rank_and_keeps_a_small_true_component(mean):
     np.testing.assert_allclose(np.ravel(got), y, atol=1e-5)
 
 
+def test_lw_pls_keeps_the_weights_of_a_far_query():
+    """Expected values: R lwpls 0.3.0, two components, localization 1, no scaling."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(40, 6))
+    y = x[:, 0] ** 2 + x[:, 1]
+    query = rng.normal(size=(6, 6)) + np.array([0, 0, 40, 40, 200, 200])[:, None]
+    expected = [0.527943918585527, 1.693564974010654, 50.513308604663166,
+                50.707097300272721, 254.554420982236252, 254.004626740788751]
+    got = roles.LWPLS(n_components=2, n_neighbors=10).fit(x, y).predict(query)
+    np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
 def test_pls_does_not_scale_a_column_that_is_constant_up_to_rounding():
     rng = np.random.default_rng(8)
     x = rng.normal(size=(30, 6))

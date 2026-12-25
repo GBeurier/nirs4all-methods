@@ -164,7 +164,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r'they standardize the columns of X, take the `n_neighbors` training rows nearest to the sample, and fit an ordinary PLS on these rows. Each of these rows has the same weight. The other rows have no effect. The two calculations give different predictions. To get distance weights, use `LWPLS` with `mode="weighted"`.',
         r"Each query gets a separate weighted model, and the fitted state is the training set, so prediction cost grows with the number of training rows. "
         r"Distance scaling, the bandwidth and poor neighbourhood coverage can dominate predictions. In `weighted` mode the distances use the rows as given, so the caller must scale the columns; `lambda_in_similarity` sets the bandwidth, and `n_neighbors` has to lie between `n_components` + 1 and the number of training rows. "
-        r"If all weights are negligible the fit falls back to uniform weights. Several responses are fitted one at a time with the same weights." "\n\n"
+        r"For a query far from every row, the distances are measured from the nearest row, which gives the same model. Several responses are fitted one at a time with the same weights." "\n\n"
         r"Reference implementations and parity. Primary reference: R `lwpls::lwpls_fit` 0.3.0 (Goueguel, CRAN; its documentation cites Kim et al. 2011), an independent published implementation, weighted mode, status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$. "
         r"The mapping is `num_comp = n_components`, `localization = max(1, n_neighbors / 2)` (`lambda_in_similarity = 0`), `neighbors = NULL` (every calibration row), `similarity = euclidean`, `scale = FALSE`, `robust = FALSE`, `sparsity = 0`. "
         r"6 cells (50 calibration rows, 12 columns, one response, `n_neighbors` 4, 10 and 24, 1 to 3 components, 15 held-out rows) agree to 8.9e-15 absolute and 4.8e-13 relative. "
@@ -1062,7 +1062,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                 r"1 if it is zero or not finite) and $\phi$ is `lambda_in_similarity`, 1 by default "
                 r"(for the value 0, $\phi=\max(1,n_{\mathrm{nn}}/2)$ with $n_{\mathrm{nn}}$ = "
                 r"`n_neighbors`). If $\sum_i\omega_i\le10^{-10}$ the weights "
-                r"are replaced by $1/m$. A weighted PLS1 regression is then fitted per response "
+                r"use $d_i-\min_j d_j$, which gives the same model. A weighted PLS1 regression is then fitted per response "
                 r"on all rows: weighted means $\bar{\mathbf x}_\omega$ and $\bar y_\omega$ centre "
                 r"the data (and the query), and for $a=1,\dots,k$ "
                 r"$\mathbf w_a\propto\mathbf X_c^\top\mathrm{diag}(\omega)\mathbf y_c$, "

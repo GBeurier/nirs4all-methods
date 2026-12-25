@@ -230,9 +230,18 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
             weights[i] = std::exp(-distances[i] / dstd / lambda);
             w_sum += weights[i];
         }
-        if (!(w_sum > 1e-10) || !std::isfinite(w_sum)) {
-            // Reference uses uniform weights summing to 1 in this degenerate
-            // case. Match it exactly.
+        if (!(w_sum > 1e-10)) {
+            // A query far from every row. A factor common to all weights cancels in the
+            // local model, so measure the distances from the nearest row.
+            const double nearest = *std::min_element(distances.begin(), distances.end());
+            w_sum = 0.0;
+            for (std::size_t i = 0; i < rows; ++i) {
+                weights[i] = std::exp(-(distances[i] - nearest) / dstd / lambda);
+                w_sum += weights[i];
+            }
+        }
+        if (!std::isfinite(w_sum)) {
+            // The distances overflow.
             const double uniform = 1.0 / static_cast<double>(rows);
             for (std::size_t i = 0; i < rows; ++i) {
                 weights[i] = uniform;

@@ -94,6 +94,12 @@ A `lw_pls` model saved by release 1.10 with `lambda_in_similarity` at 0.1 or bel
 some rows differently, as its corrected limit applies to it too: 2 of 12 new rows moved by up to
 8 % of the range in one test, to the values of a 50-digit calculation.
 
+Every language: `models.local.lw_pls` with `mode="weighted"` keeps the distance weights of a query
+when their sum is below 1e-10, as R `lwpls` 0.3.0 does. It gave all rows the same weight, an ordinary
+PLS, without a message. This concerns queries far from the training rows, and with a small
+`lambda_in_similarity` also ordinary ones: 30 % of the queries at 0.1 on noisy simulated spectra.
+Other queries keep their bytes.
+
 Every language: `diagnostics.spectral_population_events_qc` does not count rounding errors as
 jumps or spikes any more, when most spectra of the population have the same shape. On 30 copies
 of one spectrum with other offsets it counted 102 jumps, for differences of 9e-16.
