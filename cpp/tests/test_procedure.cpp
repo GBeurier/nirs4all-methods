@@ -997,6 +997,21 @@ const std::map<std::string, Direct>& generic_checks() {
                  CHECK(std::fabs(sum - 1.0) < 1e-15 * 4);
              }
          }},
+        {"utilities.target_sampler",
+         [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto w = doubles(p, "coefficients");
+             const auto& y = r->double_arrays.at("y");
+             CHECK(y == r->double_arrays.at("y_noise_free") && y.size() == size_t(in.X->rows));
+             for (int64_t i = 0; i < in.X->rows; ++i) {
+                 double expected = 0.0;
+                 for (int64_t j = 0; j < in.X->cols; ++j)
+                     expected += w[static_cast<size_t>(j)] *
+                                 static_cast<const double*>(
+                                     in.X->data)[i * in.X->row_stride + j * in.X->col_stride];
+                 CHECK(y[static_cast<size_t>(i)] == expected);
+             }
+         }},
         {"utilities.ragged_summary",
          [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
@@ -1232,6 +1247,7 @@ bool fill_required(int32_t index, n4m_params_t* params) {
         // Linear stack compression of the X columns (base outputs) into one target.
         std::vector<double> v;
         if (std::strcmp(pi.name, "base_intercepts") == 0 ||
+            std::strcmp(pi.name, "coefficients") == 0 ||
             std::strcmp(pi.name, "meta_weights") == 0) {
             for (int64_t j = 0; j < kCols; ++j) v.push_back(0.1 * static_cast<double>(j) - 1.0);
         } else if (std::strcmp(pi.name, "meta_intercept") == 0) {

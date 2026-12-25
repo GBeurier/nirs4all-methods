@@ -43,6 +43,51 @@ utilities.concentration_sampler:
     margins of the Dirichlet law follow the beta law and the log-ratios of the logistic-normal law follow the normal
     law (Kolmogorov-Smirnov test).
 
+utilities.target_sampler:
+  purpose: Make the target of simulated samples, a number or an ordered class, from their concentrations.
+  when_to_use: |-
+    Use after `concentration_sampler` to give simulated spectra a target with a known link to the composition. Use a
+    weight of zero for a component that must not matter, and `noise_std` for the error of the laboratory method.
+
+    The laws `uniform`, `normal` and `lognormal` use the ranks of the whole table. The target of a sample then depends on
+    the other samples of the call. Draw the training and the test samples in one call, or use the law `linear`.
+  principle: |-
+    The score of a sample is the weighted sum of its concentrations. `linear` returns this score. `uniform`,
+    `normal` and `lognormal` replace the scores by the quantiles of the law at their ranks, so the target follows
+    the law and keeps the order of the scores. `target_range` then moves the targets to a range, and noise is added
+    last: targets can leave the range by the noise.
+
+    `classes` adds the noise to the score and cuts it at `thresholds`, or at the quantiles that give
+    `class_weights`. The classes are ordered. The noise mixes neighbouring classes.
+  mathematics: |-
+    With concentrations $c_{ik}$ and coefficients $\beta_k$, the score is $s_i=\sum_kc_{ik}\beta_k$. Let $r_i$ be the
+    rank of $s_i$ among the $n$ samples, with the mean rank for equal scores, and $u_i=r_i/(n+1)$. Then
+
+    $$
+    t_i=s_i,\quad u_i,\quad \Phi^{-1}(u_i)\quad\text{or}\quad\exp\bigl(\tau\,\Phi^{-1}(u_i)\bigr)
+    $$
+
+    for `linear`, `uniform`, `normal` and `lognormal`, with $\Phi$ the standard normal distribution function and
+    $\tau$ `lognormal_sigma`. With a range $[l,h]$, $t_i$ becomes $l+(h-l)(t_i-\min t)/(\max t-\min t)$. The target
+    is $y_i=t_i+\varepsilon_i$ with $\varepsilon_i$ normal of standard deviation `noise_std`.
+
+    For classes, $y_i=s_i+\varepsilon_i$ and the label is the number of thresholds below $y_i$. With class weights
+    $\omega_c$, threshold $m$ is the quantile of $y$ at $\sum_{c\le m}\omega_c/\sum_c\omega_c$, interpolated
+    between the sorted values.
+  quantitative: true
+  parameters:
+    coefficients: Weight of each component in the score, one for each column of the input.
+    law: Law of the target, or ordered classes.
+    lognormal_sigma: Standard deviation of the logarithm of the target. The median is one before the range is applied.
+    target_range: Lowest and highest target before the noise. Empty keeps the values of the law.
+    noise_std: Standard deviation of the normal error added to the target, or to the score for classes.
+    thresholds: Increasing limits between the classes. A score equal to a limit takes the lower class.
+    class_weights: Share of the samples in each class, in any unit. Give this or `thresholds`, not both.
+    seed: Seed that makes random draws reproducible.
+  validation: |-
+    SciPy gives the ranks and the quantiles of the laws, NumPy the noise with the same seed and the cut into classes.
+    The largest difference is 2.7e-15. The labels are the same.
+
 utilities.finite_column_quantiles:
   purpose: Summarize the distribution of each wavelength using quantiles of finite intensities.
   when_to_use: >-

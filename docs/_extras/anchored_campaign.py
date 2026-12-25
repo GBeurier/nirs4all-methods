@@ -220,6 +220,7 @@ HEADLINE_OUTPUTS = {
     "utilities.q_residuals": "q_residuals",
     "utilities.ragged_summary": "summary_features",
     "utilities.signal_type_detector": "confidence",
+    "utilities.target_sampler": "y",
     "utilities.transfer_metrics": "cka_similarity",
 }
 

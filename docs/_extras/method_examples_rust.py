@@ -89,6 +89,7 @@ _ARGUMENTS = {
     "band_sigmas": "&[30.0, 45.0]",
     "band_amplitudes": "&[0.6, 1.0]",
     "n_samples": "100",
+    "coefficients": "&[1.0, -2.0]",
 }
 
 # Selected named outputs of the generic procedures. Each getter reflects
@@ -154,6 +155,7 @@ _RESULTS = {
     "utilities.ragged_summary": ("double_matrix", ["features"]),
     "utilities.signal_type_detector": ("scalar", ["signal_type", "confidence"]),
     "utilities.sweep": ("double_matrix", ["candidate_scores"]),
+    "utilities.target_sampler": ("double_matrix", ["y"]),
     "utilities.transfer_metrics": ("scalar", ["cka_similarity", "centroid_distance"]),
 }
 
@@ -196,6 +198,7 @@ _X_HINTS = {
     "preprocessing.signal_conversion.splice_correction": "Supply the detector join positions in splices, in the same units as the axis.",
     "preprocessing.signal_conversion.component_mixture": "x holds one concentration for each sample. With several components, give the component of each band in band_components.",
     "utilities.concentration_sampler": "x holds one row for each component with its Dirichlet parameter.",
+    "utilities.target_sampler": "x holds the concentrations of two components, one sample for each row.",
     "utilities.ragged_summary": "Pack observations into x. Supply zero-based sample offsets ending at the row count.",
 }
 

@@ -78,6 +78,7 @@ _VALUES = {
     "band_sigmas": "[30.0, 45.0]",
     "band_amplitudes": "[0.6, 1.0]",
     "n_samples": "100",
+    "coefficients": "[1.0, -2.0]",
     "stage_offsets": "[0, 1, 2]",
     "chain_params": "[1.0]",
     "window_length": "7",
@@ -166,6 +167,11 @@ _DATA = {
         "law",
         "",
         "law holds one row for each component with its Dirichlet parameter.",
+    ),
+    "utilities.target_sampler": (
+        "concentrations",
+        "",
+        "concentrations holds the concentrations of two components, one sample for each row.",
     ),
     "utilities.ragged_summary": (
         "values",

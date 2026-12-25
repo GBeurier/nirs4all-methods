@@ -397,6 +397,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO + "parity/synthesis_reference.py; "
         + _REPO + "bindings/python/tests/test_synthesis_references.py",
     ),
+    "utilities_target_sampler": _entry(
+        "Targets and classes from concentrations",
+        "Beasley, T. M., Erickson, S. and Allison, D. B. (2009). Rank-based inverse normal transformations are "
+        "increasingly used, but are they merited? Behavior Genetics 39(5), 580-595. "
+        "[DOI](https://doi.org/10.1007/s10519-009-9281-0). Ordered classes from a cut score: McCullagh, P. (1980). "
+        "Regression models for ordinal data. Journal of the Royal Statistical Society B 42(2), 109-127. "
+        "[DOI](https://doi.org/10.1111/j.2517-6161.1980.tb01109.x).",
+        "Take the weighted sum of the concentrations, give it a uniform, normal or log-normal law through its ranks, or "
+        "cut it into ordered classes.",
+        "Targets of simulated samples with a known link to the composition.",
+        "The laws by ranks use all samples of the call. Draw training and test samples together or use the linear law.",
+        "The ranks are divided by n + 1, as in Beasley et al. with the van der Waerden offset. The result holds the target "
+        "with and without noise, or the labels, the thresholds and the score.",
+        _REPO + "cpp/src/core/utilities/target_sampler.cpp; "
+        + _REPO + "parity/synthesis_reference.py; "
+        + _REPO + "bindings/python/tests/test_synthesis_references.py",
+    ),
     "utilities_ragged_summary": _entry(
         "Deterministic ragged sequence summaries",
         "Descriptive population statistics and explicit temporal support. This operator "

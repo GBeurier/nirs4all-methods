@@ -51,6 +51,9 @@ n4m_status_t n4m_util_q_residuals_impl(const double* X,
                                         double* q_per_sample,
                                         double* ucl_out, int near_zero);
 
+/* z with P(Z > z) = alpha for a standard normal Z, 0 < alpha < 1. */
+double n4m_util_normal_upper_quantile(double alpha);
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

@@ -1,0 +1,119 @@
+catalog_version: 1
+method_id: "utilities.target_sampler"
+family: "utilities"
+category: "utilities"
+subcategory: "utilities"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/utilities/target_sampler.cpp"
+  - "cpp/src/core/estimator/synthesis_procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "stats.rankdata, norm.ppf and lognorm.ppf (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "quantile, digitize and random.Generator.standard_normal (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41586-020-2649-2"
+  tolerances: []
+  profiles:
+    - id: "scipy_ranks_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "scipy.stats.rankdata over n + 1, then norm.ppf or lognorm.ppf."
+      scenario: "207 mixtures with seven repeated rows, laws linear, uniform, normal and log-normal. The five bindings read the same stored cases, parity/fixtures/synthesis_v1.json."
+      output: "Targets."
+      metric: "Maximum absolute 2.7e-15."
+      test: "bindings/python/tests/test_synthesis_references.py:test_targets_scipy"
+    - id: "numpy_range_noise_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "NumPy scaling to the range and numpy.random.default_rng(seed).normal."
+      scenario: "200 mixtures, range 5 to 15, noise 0.3."
+      output: "Targets with and without noise."
+      metric: "Budget 2e-12 absolute and relative."
+      test: "bindings/python/tests/test_synthesis_references.py:test_targets_range_and_noise"
+    - id: "numpy_classes_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "numpy.quantile and numpy.digitize(right=True)."
+      scenario: "200 mixtures, three classes with shares 1:2:1 and noise, then given thresholds."
+      output: "Labels and thresholds."
+      metric: "Exact labels, 50, 100 and 50 rows. Thresholds: maximum absolute 0."
+      test: "bindings/python/tests/test_synthesis_references.py:test_targets_classes"
+bench:
+  bench_id: "utilities.target_sampler"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "TargetSampler"
+    legacy_aliases: []
+  r:
+    function: "n4m_target_sampler"
+    legacy_aliases: []
+publications:
+  - "Beasley, Erickson and Allison (2009). Rank-based inverse normal transformations are increasingly used, but are they merited? https://doi.org/10.1007/s10519-009-9281-0"
+  - "McCullagh (1980). Regression models for ordinal data. https://doi.org/10.1111/j.2517-6161.1980.tb01109.x"
+notes: "Make a target or class labels from concentrations: their weighted sum, given one of four laws through its ranks, or cut into ordered classes."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "target_sampler"
+  roles: "[generic]"
+  params:
+    - name: "coefficients"
+      type: "double_array"
+    - name: "law"
+      type: "enum"
+      choices: "[linear, uniform, normal, lognormal, classes]"
+      default: "linear"
+    - name: "lognormal_sigma"
+      type: "double"
+      default: 0.5
+      min: 0.0
+      active_when:
+        parameter: "law"
+        values: "[lognormal]"
+    - name: "target_range"
+      type: "double_array"
+      default: []
+      active_when:
+        parameter: "law"
+        values: "[linear, uniform, normal, lognormal]"
+    - name: "noise_std"
+      type: "double"
+      default: 0.0
+      min: 0.0
+    - name: "thresholds"
+      type: "double_array"
+      default: []
+      active_when:
+        parameter: "law"
+        values: "[classes]"
+    - name: "class_weights"
+      type: "double_array"
+      default: []
+      active_when:
+        parameter: "law"
+        values: "[classes]"
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
+fq_name: "n4m.utilities.target_sampler"
+leaf: "target_sampler"
+legacy_ids:
+  - "utilities.target_sampler"
+namespace: "utilities"

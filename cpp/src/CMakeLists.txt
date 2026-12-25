@@ -95,6 +95,7 @@ add_library(n4m_core OBJECT
     core/estimator/ranking_procedures.cpp
     core/estimator/synthesis_procedures.cpp
     core/utilities/concentration_sampler.cpp
+    core/utilities/target_sampler.cpp
     core/estimator/intrinsic_diagnostics.cpp
 core/estimator/statistics_procedures.cpp
     core/estimator/aom_adapters.cpp

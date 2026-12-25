@@ -61,7 +61,7 @@ static double inv_norm_upper_initial(double alpha) {
            ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0);
 }
 
-static double inv_norm_upper_ref(double alpha) {
+double n4m_util_normal_upper_quantile(double alpha) {
     const double initial = inv_norm_upper_initial(alpha);
     const double z = fabs(initial);
     const double tail = fmin(alpha, 1.0 - alpha);
@@ -229,7 +229,7 @@ n4m_status_t n4m_util_q_residuals_impl(const double* X,
             theta3 += lam * lam * lam;
         }
         const double h0 = 1.0 - (2.0 * theta1 * theta3) / (3.0 * theta2 * theta2);
-        const double A = inv_norm_upper_ref(alpha) * sqrt(2.0 * theta2) / theta1;
+        const double A = n4m_util_normal_upper_quantile(alpha) * sqrt(2.0 * theta2) / theta1;
         const double B = theta2 / (theta1 * theta1);
         const double C = A + (h0 - 1.0) * B;
         double ucl_scaled = 0.0;

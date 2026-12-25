@@ -113,6 +113,10 @@ _INPUTS = {
         "law",
         "law holds one row for each component with its Dirichlet parameter.",
     ),
+    "utilities.target_sampler": (
+        "concentrations",
+        "concentrations holds the concentrations of two components, one sample for each row.",
+    ),
     "utilities.ragged_summary": (
         "values",
         "Supply packed values and zero-based offsets including the final length.",
@@ -157,6 +161,7 @@ _PARAM_VALUES = {
     "band_sigmas": [30, 45],
     "band_amplitudes": [0.6, 1],
     "n_samples": 100,
+    "coefficients": [1, -2],
     "stage_offsets": [0, 1, 2],
 }
 
