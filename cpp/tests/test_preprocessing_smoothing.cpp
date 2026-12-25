@@ -257,6 +257,30 @@ void test_savgol_literal_contract() {
     }
 }
 
+/* A flat row comes back exactly, and its derivatives are 0. A rounding of 1e-16 at the
+ * edges would reach values above 20 in a step such as SNV. */
+void test_savgol_flat_rows() {
+    for (const auto mode : {N4M_PP_SAVGOL_INTERP, N4M_PP_SAVGOL_MIRROR, N4M_PP_SAVGOL_NEAREST,
+                            N4M_PP_SAVGOL_WRAP, N4M_PP_SAVGOL_CONSTANT}) {
+        for (int deriv : {0, 1, 2}) {
+            n4m_pp_savgol_handle_t* handle = nullptr;
+            N4M_TEST_REQUIRE(n4m_transform_savitzky_golay_create(&handle, 11, 3, deriv, 0.5, mode, 0.1) == N4M_OK);
+            constexpr std::int64_t rows = 4, cols = 200;
+            const double level[rows] = {0.1, 3.3, 65535.7, 0.0};
+            std::vector<double> x(rows * cols), y(x.size(), -1.0);
+            for (std::int64_t i = 0; i < rows * cols; ++i) x[static_cast<std::size_t>(i)] = level[i / cols];
+            N4M_TEST_REQUIRE(n4m_transform_savitzky_golay_transform(
+                handle, make_rowmajor_view(x.data(), rows, cols), make_rowmajor_view(y.data(), rows, cols)) == N4M_OK);
+            /* Constant padding keeps only the row equal to its value outside (0.1). */
+            const std::int64_t flat = mode == N4M_PP_SAVGOL_CONSTANT ? 1 : rows;
+            for (std::int64_t i = 0; i < flat * cols; ++i)
+                N4M_TEST_REQUIRE(y[static_cast<std::size_t>(i)] == (deriv == 0 ? level[i / cols] : 0.0));
+            if (mode == N4M_PP_SAVGOL_CONSTANT && deriv == 0) N4M_TEST_REQUIRE(y[cols] < 3.0);
+            n4m_transform_savitzky_golay_destroy(handle);
+        }
+    }
+}
+
 void test_first_derivative_smoke() {
     double X[5] = {0.0, 1.0, 4.0, 9.0, 16.0};  /* x^2 sampled */
     double Y[5] = {0};
@@ -486,6 +510,7 @@ void register_preprocessing_smoothing_tests(n4m_testing::Runner& r) {
     r.run("pp_savgol_smoke",                test_savgol_smoke);
     r.run("pp_savgol_parity",               verify_savgol_parity);
     r.run("pp_savgol_literal_contract",     test_savgol_literal_contract);
+    r.run("pp_savgol_flat_rows",            test_savgol_flat_rows);
     r.run("pp_first_derivative_smoke",      test_first_derivative_smoke);
     r.run("pp_first_derivative_parity",     verify_first_derivative_parity);
     r.run("pp_second_derivative_smoke",     test_second_derivative_smoke);

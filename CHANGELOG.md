@@ -188,6 +188,10 @@ whose mean is hundreds of times their spread. Full-rank
 problems keep their bytes. The robust and the piecewise form stop on a missing value in the
 spectra; they returned NaN.
 
+Every language: Savitzky-Golay returns a flat spectrum exactly, and 0 for its
+derivatives. The edges of `mode="interp"` differed by about 1e-16, and SNV after the
+filter scaled this rounding to values up to 28. Other spectra keep their bytes.
+
 Every language: a wavelength that is constant except for its last bits is not scaled
 any more, by the rule of scikit-learn `StandardScaler` (spread at most rows x 2.2e-16 x
 mean). `standard_scale`, `ridge`, the standardized forms of MB-PLS, the AOM ridge

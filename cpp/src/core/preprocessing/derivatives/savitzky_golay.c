@@ -414,6 +414,17 @@ n4m_status_t n4m_pp_savgol_state_apply(const n4m_pp_savgol_state_t* state,
         double*       row_out = out + (size_t)r * (size_t)cols;
         double*       dst = in_place ? scratch : row_out;
 
+        /* The filter reproduces a flat row exactly, and its derivatives are 0. The
+         * coefficients would leave a rounding of 1e-16 at the edges, which SNV scales up. */
+        int64_t same = 1;
+        while (same < cols && row_in[same] == row_in[0]) ++same;
+        if (same == cols && isfinite(row_in[0]) &&
+            (use_interp || pad != N4M_PAD_CONSTANT || state->cval == row_in[0])) {
+            const double value = state->deriv == 0 ? row_in[0] : 0.0;
+            for (int64_t j = 0; j < cols; ++j) row_out[j] = value;
+            continue;
+        }
+
         if (use_interp) {
             /* Interior: pure convolution; no padding needed for positions
              * where the full window fits.  Indices [pos, cols - pos) are the

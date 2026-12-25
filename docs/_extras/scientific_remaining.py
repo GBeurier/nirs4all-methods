@@ -1858,7 +1858,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. "
         "Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` "
         "because smoothing does not use spacing. Nonempty signals require at least "
-        "`window_length` columns in every mode. Derivatives amplify noise, large windows "
+        "`window_length` columns in every mode. A flat spectrum comes back exactly, with derivatives of 0. Derivatives amplify noise, large windows "
         "merge narrow bands, and edge modes produce different boundary values.",
         "`n4m.transform.smoothing.SavitzkyGolay` wraps "
         "`n4m_transform_savitzky_golay_*`; coefficient generation and modes are in "
