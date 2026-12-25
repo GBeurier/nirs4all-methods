@@ -1,6 +1,7 @@
 # What is new in Methods 1.11
 
-Version 1.11 adds two classifiers and a forecasting PLS, corrects several methods and gives more
+Version 1.11 adds two classifiers, a PLS that forecasts and methods for synthetic spectra, corrects several
+methods and gives more
 methods the default settings of their paper. If you update from version 1.10,
 read the two tables below: some results change when you leave a setting at its
 default. A model that you saved with 1.10 keeps its predictions, and also its
@@ -44,6 +45,34 @@ print(model.predict_proba(spectra[~train]).round(2))
 [Koopman PLS](../methods/models_specialized_koopman_pls.md) (`KoopmanPLS` in Python) is for spectra acquired at
 regular intervals. It fits a PLS, describes how its scores move from one step to the next, and predicts the
 response `horizon` steps later. Without a forecast it gives the predictions of PLS regression.
+
+## Spectra of known composition
+
+Five new methods make synthetic spectra step by step:
+[concentrations](../methods/utilities_concentration_sampler.md),
+[targets or classes](../methods/utilities_target_sampler.md),
+[spectra of the mixtures](../methods/preprocessing_signal_conversion_component_mixture.md),
+[ATR geometry](../methods/preprocessing_signal_conversion_to_atr.md) and
+[detector noise](../methods/augmentation_noise_detector_noise.md). The same seed gives the
+same spectra in every language.
+
+```python
+import numpy as np
+from n4m.roles import ComponentMixture, ConcentrationSampler, DetectorNoise, TargetSampler
+
+alpha = np.array([[2.0], [5.0], [3.0]])
+concentrations = ConcentrationSampler(n_samples=100, seed=1).run(alpha)["concentrations"]
+protein = TargetSampler(coefficients=[100.0, 0.0, 0.0], noise_std=0.5).run(concentrations)["y"]
+mixture = ComponentMixture(
+    wavelengths=np.linspace(1100, 2500, 200),
+    band_centers=[2050.0, 2180.0, 2100.0, 1940.0],
+    band_sigmas=[40.0, 45.0, 60.0, 50.0],
+    band_amplitudes=[0.6, 0.5, 0.8, 1.2],
+    band_components=[0, 0, 1, 2],
+)
+spectra = DetectorNoise(seed=1).augment(mixture.fit(concentrations).transform(concentrations))
+print(spectra.shape, protein.ravel()[:3].round(1))
+```
 
 ## New default settings
 

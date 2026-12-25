@@ -16,6 +16,15 @@ The manifest adds the classifiers `aom_pop.aom_pls_da` and
 The manifest adds the regressor `models.specialized.koopman_pls`, the first one that reads
 `groups` and `external_parameter`.
 
+The manifest adds the transformers `preprocessing.signal_conversion.component_mixture`
+and `preprocessing.signal_conversion.to_atr`, the procedures
+`utilities.concentration_sampler` and `utilities.target_sampler`, and the augmenter
+`augmentation.noise.detector_noise`. They have no function of their own either. Five
+augmenters gain the elided enum `distribution` (`uniform`, `normal`) with the mean
+and standard deviation of the normal law: `linear_drift`, `poly_drift`,
+`wavelength_shift`, `wavelength_stretch` and `local_warp`. The default and its
+draws do not change.
+
 `n4m_estimator_import_from_buffer` refuses, with `N4M_ERR_VERSION_INCOMPATIBLE`,
 the N4ME states of EMSC, EPO, COW and icoshift that a writer before ABI 2.29
 (release 1.6.1 or earlier) saved: release 1.10 corrected their calculation and the

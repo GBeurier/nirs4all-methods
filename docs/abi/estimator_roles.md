@@ -295,6 +295,19 @@ the head. `mean_fold_rmse` is the criterion of the choice. The last
 column of `candidate_scores` and `selected_cv_rmse` are the error over
 all held-out rows, as in `aom_pop.ridge_superblock`.
 
+### Synthetic spectra
+
+`utilities.concentration_sampler` is a procedure whose rows of X are not samples: row k
+holds the parameters of the law of component k. The result entry `concentrations` has
+`n_samples` rows. `utilities.target_sampler` takes this matrix as X. It returns `y` and
+`y_noise_free`, or `labels`, `thresholds` and `score` with `law=classes`.
+
+`preprocessing.signal_conversion.component_mixture` is a transformer from
+concentrations to spectra, so its output has other columns than its input. The
+fit result holds the new `axis` and the `component_spectra`.
+`preprocessing.signal_conversion.to_atr` needs the `axis` in nm.
+`augmentation.noise.detector_noise` is an augmenter without inputs of its own.
+
 ### Dynamic-inner PLS
 
 `models.pls.dynamic_pls` is a procedure. Pass training X and y and
