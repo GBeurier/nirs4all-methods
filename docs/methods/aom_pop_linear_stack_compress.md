@@ -47,7 +47,7 @@ result = n4m.procedure('aom_pop.linear_stack_compress', base_coefficients, param
 
 For one target, supply features by base outputs, one intercept and weight per base output and the final intercept.
 
-**JavaScript / WASM (source-verified):** [`LinearStackCompress.run(coefficients)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L909).
+**JavaScript / WASM (source-verified):** [`LinearStackCompress.run(coefficients)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L910).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

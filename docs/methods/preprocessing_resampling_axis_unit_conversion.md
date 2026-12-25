@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6692).
+**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6693).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

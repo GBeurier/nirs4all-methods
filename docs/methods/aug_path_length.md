@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.drift.path_length', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`PathLength.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1361).
+**JavaScript / WASM (source-verified):** [`PathLength.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1362).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

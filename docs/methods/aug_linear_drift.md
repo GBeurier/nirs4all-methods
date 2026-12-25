@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.drift.linear_drift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1327).
+**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1328).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`ToAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7673).
+**JavaScript / WASM (source-verified):** [`ToAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7690).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.spectral_noise_proxy', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SpectralNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3527).
+**JavaScript / WASM (source-verified):** [`SpectralNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3528).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

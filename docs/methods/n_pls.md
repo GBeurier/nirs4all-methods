@@ -117,7 +117,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. The two mode sizes must multiply to the number of columns.
 
-**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5723).
+**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5724).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

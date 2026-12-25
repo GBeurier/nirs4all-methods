@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.factor_association_exact', X, struct(), [], 
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample. Use a small sample for exact enumeration.
 
-**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2917).
+**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2918).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

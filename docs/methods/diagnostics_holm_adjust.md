@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.holm_adjust', p_values);
 
 Use a single column of p-values.
 
-**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3000).
+**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3001).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

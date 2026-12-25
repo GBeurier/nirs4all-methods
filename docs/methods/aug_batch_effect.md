@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.scattering.batch_effect', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1993).
+**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1994).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

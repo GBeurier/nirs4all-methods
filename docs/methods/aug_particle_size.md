@@ -58,7 +58,7 @@ result = n4m.procedure('augmentation.scattering.particle_size', X_train, struct(
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`ParticleSize.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2167).
+**JavaScript / WASM (source-verified):** [`ParticleSize.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2168).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -89,7 +89,7 @@ result = n4m.procedure('diagnostics.model_selection', rmse);
 
 Use one row per component count and one column per fold.
 
-**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3084).
+**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3085).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

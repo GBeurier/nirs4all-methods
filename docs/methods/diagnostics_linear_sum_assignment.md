@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.linear_sum_assignment', costs);
 
 Use the cost of each possible pairing as a matrix entry.
 
-**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3023).
+**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3024).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

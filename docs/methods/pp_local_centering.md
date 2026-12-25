@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`LocalCentering.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7127).
+**JavaScript / WASM (source-verified):** [`LocalCentering.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7144).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

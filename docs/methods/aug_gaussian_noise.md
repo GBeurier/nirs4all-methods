@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.noise.gaussian_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`GaussianNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1787).
+**JavaScript / WASM (source-verified):** [`GaussianNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1788).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

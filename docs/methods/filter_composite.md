@@ -67,7 +67,7 @@ model.close();
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`Composite.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3670).
+**JavaScript / WASM (source-verified):** [`Composite.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3671).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

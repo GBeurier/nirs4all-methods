@@ -104,7 +104,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give a group ID for each column.
 
-**JavaScript / WASM (source-verified):** [`GroupSparsePLS.fit(X_train, y_train, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5448).
+**JavaScript / WASM (source-verified):** [`GroupSparsePLS.fit(X_train, y_train, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5449).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

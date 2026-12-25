@@ -131,7 +131,7 @@ result = n4m.procedure('diagnostics.pls_monitoring', X, struct(), X_target, y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Put reference spectra in X and new spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PLSMonitoring.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3277).
+**JavaScript / WASM (source-verified):** [`PLSMonitoring.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3278).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

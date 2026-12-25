@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.classification_metrics', predicted, struct()
 
 Pair a column of held-out integer codes with observed codes in the same row order.
 
-**JavaScript / WASM (source-verified):** [`ClassificationMetrics.run(predicted_codes, observed_codes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2804).
+**JavaScript / WASM (source-verified):** [`ClassificationMetrics.run(predicted_codes, observed_codes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2805).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

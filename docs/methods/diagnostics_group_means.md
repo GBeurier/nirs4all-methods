@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.group_means', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`GroupMeans.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2940).
+**JavaScript / WASM (source-verified):** [`GroupMeans.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2941).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Set splices to the detector boundaries in wavelength units.
 
-**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7640).
+**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7657).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

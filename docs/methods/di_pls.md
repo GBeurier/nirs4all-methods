@@ -121,7 +121,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Use unlabelled target-domain calibration spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5753).
+**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5754).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

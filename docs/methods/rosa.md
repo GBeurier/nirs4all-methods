@@ -113,7 +113,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
 
-**JavaScript / WASM (source-verified):** [`ROSA.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4729).
+**JavaScript / WASM (source-verified):** [`ROSA.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4730).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

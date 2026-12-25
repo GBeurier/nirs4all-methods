@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9640).
+**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9657).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

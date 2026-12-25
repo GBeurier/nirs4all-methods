@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.preflight_noise_proxy', X, params);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`PreflightNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3342).
+**JavaScript / WASM (source-verified):** [`PreflightNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3343).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

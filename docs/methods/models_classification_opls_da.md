@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`OPLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4111).
+**JavaScript / WASM (source-verified):** [`OPLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4112).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

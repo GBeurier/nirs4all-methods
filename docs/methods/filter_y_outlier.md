@@ -65,7 +65,7 @@ model.close();
 
 Use training spectra only. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`YOutlierFilter.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3974).
+**JavaScript / WASM (source-verified):** [`YOutlierFilter.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3975).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

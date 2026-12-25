@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.correlation_test', values, struct(), [], y);
 
 Put one measurement in the single column of values and the paired one in y.
 
-**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2859).
+**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2860).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

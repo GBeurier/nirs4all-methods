@@ -60,7 +60,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AomStagedChainCampaign.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L737).
+**JavaScript / WASM (source-verified):** [`AomStagedChainCampaign.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L738).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

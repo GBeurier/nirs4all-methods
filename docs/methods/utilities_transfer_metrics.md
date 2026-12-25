@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.transfer_metrics', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Supply target spectra on the same grid. The default ten neighbours need more than 20 spectra in X and in X_target.
 
-**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10033).
+**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10050).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

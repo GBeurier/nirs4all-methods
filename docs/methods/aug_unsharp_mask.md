@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.spectral.unsharp_mask', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2464).
+**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2465).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

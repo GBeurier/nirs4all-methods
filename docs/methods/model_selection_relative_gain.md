@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.relative_gain', loss_pairs);
 
 Use two columns of positive losses, baseline first and candidate second.
 
-**JavaScript / WASM (source-verified):** [`RelativeGain.run(losses)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4082).
+**JavaScript / WASM (source-verified):** [`RelativeGain.run(losses)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4083).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

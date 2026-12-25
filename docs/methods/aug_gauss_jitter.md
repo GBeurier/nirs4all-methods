@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.gauss_jitter', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2363).
+**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2364).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

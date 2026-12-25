@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.bh_adjust', p_values);
 
 Use a single column of p-values.
 
-**JavaScript / WASM (source-verified):** [`BhAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2781).
+**JavaScript / WASM (source-verified):** [`BhAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2782).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

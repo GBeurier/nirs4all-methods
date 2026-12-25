@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_reference_qc', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put test spectra in X and the reference spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3139).
+**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3140).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

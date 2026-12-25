@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.ranking', scores);
 
 Use one row per comparison block and one column per candidate.
 
-**JavaScript / WASM (source-verified):** [`Ranking.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4048).
+**JavaScript / WASM (source-verified):** [`Ranking.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4049).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

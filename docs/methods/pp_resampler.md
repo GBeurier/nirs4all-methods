@@ -66,7 +66,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Choose new wavelengths inside the measured range.
 
-**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6848).
+**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6849).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

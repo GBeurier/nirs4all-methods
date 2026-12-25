@@ -89,7 +89,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Give time and event status (0 or 1) in two columns.
 
-**JavaScript / WASM (source-verified):** [`PLSCox.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4447).
+**JavaScript / WASM (source-verified):** [`PLSCox.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4448).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

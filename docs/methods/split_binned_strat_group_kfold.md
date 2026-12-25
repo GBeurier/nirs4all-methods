@@ -53,7 +53,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
 
-**JavaScript / WASM (source-verified):** [`BinnedStratifiedGroupKFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9508).
+**JavaScript / WASM (source-verified):** [`BinnedStratifiedGroupKFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9525).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

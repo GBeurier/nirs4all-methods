@@ -51,7 +51,7 @@ result = n4m.procedure('aom_pop.aom_chain_scores', X, params, [], y, aux);
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Assign each row to a fold from 0 to 4. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AomChainScores.run(X, y, { foldIds: fold_ids })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L182).
+**JavaScript / WASM (source-verified):** [`AomChainScores.run(X, y, { foldIds: fold_ids })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L183).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

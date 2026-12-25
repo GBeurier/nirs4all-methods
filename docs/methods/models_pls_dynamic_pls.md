@@ -35,7 +35,7 @@ result = n4m.procedure('models.pls.dynamic_pls', X_train, struct(), X_target, y_
 
 Use training spectra and their measured responses. Supply target spectra on the same grid. Keep each sequence in time order.
 
-**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4881).
+**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4882).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

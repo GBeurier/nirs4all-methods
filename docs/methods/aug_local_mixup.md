@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.mixup.local_mixup', X_train, struct(), [], 
 
 Use training spectra only. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1721).
+**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1722).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

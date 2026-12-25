@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.permdisp', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3196).
+**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3197).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

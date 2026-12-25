@@ -49,7 +49,7 @@ result = n4m.procedure('augmentation.wavelength.wavelength_shift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`WavelengthShift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2679).
+**JavaScript / WASM (source-verified):** [`WavelengthShift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2680).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

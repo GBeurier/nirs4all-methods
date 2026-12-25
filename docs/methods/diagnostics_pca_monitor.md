@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_monitor', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put reference spectra in X and new spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3111).
+**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3112).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

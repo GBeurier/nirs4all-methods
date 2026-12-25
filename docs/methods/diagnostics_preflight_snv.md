@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.preflight_snv', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`PreflightSNV.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3414).
+**JavaScript / WASM (source-verified):** [`PreflightSNV.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3415).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

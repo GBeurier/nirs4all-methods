@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.splines.spline_curve_simplification', X_tra
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2496).
+**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2497).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

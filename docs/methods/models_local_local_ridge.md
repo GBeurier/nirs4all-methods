@@ -35,7 +35,7 @@ result = n4m.procedure('models.local.local_ridge', X_train, struct(), X_target, 
 
 Use training spectra and their measured responses. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`LocalRidge.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4510).
+**JavaScript / WASM (source-verified):** [`LocalRidge.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4511).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

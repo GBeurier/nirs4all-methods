@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.sweep', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9993).
+**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10010).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

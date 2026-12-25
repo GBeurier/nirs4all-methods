@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.random.random_x_op', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`RandomXOp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1927).
+**JavaScript / WASM (source-verified):** [`RandomXOp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1928).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

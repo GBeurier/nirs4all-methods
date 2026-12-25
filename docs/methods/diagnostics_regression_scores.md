@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.regression_scores', predicted, struct(), [],
 
 Pair a column of predictions with observed values.
 
-**JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3461).
+**JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3462).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

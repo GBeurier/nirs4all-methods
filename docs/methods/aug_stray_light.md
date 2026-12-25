@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.edge_artifacts.stray_light', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1540).
+**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1541).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

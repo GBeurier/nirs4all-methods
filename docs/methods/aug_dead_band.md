@@ -53,7 +53,7 @@ result = n4m.procedure('augmentation.scattering.dead_band', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`DeadBand.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2033).
+**JavaScript / WASM (source-verified):** [`DeadBand.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2034).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

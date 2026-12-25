@@ -40,7 +40,7 @@ result = n4m.procedure('diagnostics.cluster_jaccard_matrix', X, params, [], [], 
 
 Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row. Give both cluster counts and number clusters from zero.
 
-**JavaScript / WASM (source-verified):** [`ClusterJaccardMatrix.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2830).
+**JavaScript / WASM (source-verified):** [`ClusterJaccardMatrix.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2831).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

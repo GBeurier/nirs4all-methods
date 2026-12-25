@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.preflight_factor_association', X, struct(), 
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PreflightFactorAssociation.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3312).
+**JavaScript / WASM (source-verified):** [`PreflightFactorAssociation.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3313).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

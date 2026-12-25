@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.adjusted_rand_index', X, struct(), [], [], a
 
 Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2735).
+**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2736).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -49,7 +49,7 @@ result = n4m.procedure('augmentation.random.rotate_translate', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`RotateTranslate.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1959).
+**JavaScript / WASM (source-verified):** [`RotateTranslate.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1960).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

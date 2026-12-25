@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.scattering.emsc_distort', X_train, struct()
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2077).
+**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2078).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

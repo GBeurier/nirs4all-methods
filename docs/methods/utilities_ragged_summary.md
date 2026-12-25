@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.ragged_summary', values, params);
 
 Supply packed values and zero-based offsets including the final length.
 
-**JavaScript / WASM (source-verified):** [`RaggedSummary.run(values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9914).
+**JavaScript / WASM (source-verified):** [`RaggedSummary.run(values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9931).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

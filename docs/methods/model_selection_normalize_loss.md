@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.normalize_loss', losses, struct(), [], b
 
 Pair each loss with its positive baseline loss.
 
-**JavaScript / WASM (source-verified):** [`NormalizeLoss.run(losses, baseline)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4001).
+**JavaScript / WASM (source-verified):** [`NormalizeLoss.run(losses, baseline)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4002).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

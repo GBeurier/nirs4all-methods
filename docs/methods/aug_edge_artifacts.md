@@ -54,7 +54,7 @@ result = n4m.procedure('augmentation.edge_artifacts.edge_artifacts', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1466).
+**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1467).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.q_residuals', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9870).
+**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9887).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

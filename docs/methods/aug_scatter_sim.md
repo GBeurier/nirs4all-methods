@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.scattering.scatter_sim_msc', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2211).
+**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2212).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

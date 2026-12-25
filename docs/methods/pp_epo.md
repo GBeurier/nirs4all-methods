@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply the measured nuisance variable for each training sample.
 
-**JavaScript / WASM (source-verified):** [`EPO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6635).
+**JavaScript / WASM (source-verified):** [`EPO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6636).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

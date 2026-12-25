@@ -101,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Give the number of columns in each block. Specify a unique component count for each block.
 
-**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4700).
+**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4701).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

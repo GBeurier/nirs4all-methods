@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.edge_artifacts.edge_curvature', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EdgeCurvature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1504).
+**JavaScript / WASM (source-verified):** [`EdgeCurvature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1505).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

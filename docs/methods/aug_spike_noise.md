@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.noise.spike_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SpikeNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1890).
+**JavaScript / WASM (source-verified):** [`SpikeNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1891).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

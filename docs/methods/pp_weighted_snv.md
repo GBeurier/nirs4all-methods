@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply a positive weight for each channel.
 
-**JavaScript / WASM (source-verified):** [`WeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7451).
+**JavaScript / WASM (source-verified):** [`WeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7468).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

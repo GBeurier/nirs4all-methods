@@ -35,7 +35,7 @@ result = n4m.procedure('aom_pop.linear_ridge_grid', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`LinearRidgeGrid.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L882).
+**JavaScript / WASM (source-verified):** [`LinearRidgeGrid.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L883).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

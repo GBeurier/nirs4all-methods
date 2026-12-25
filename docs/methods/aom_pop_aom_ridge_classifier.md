@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeClassifier.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L584).
+**JavaScript / WASM (source-verified):** [`AOMRidgeClassifier.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L585).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
