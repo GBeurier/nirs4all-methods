@@ -107,7 +107,7 @@ Denoising while preserving polynomial peak shape, or estimating smoothed first a
 
 ### Limits and validation
 
-Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` because smoothing does not use spacing. Nonempty signals require at least `window_length` columns in every mode. A flat spectrum comes back exactly, with derivatives of 0. Derivatives amplify noise, large windows merge narrow bands, and edge modes produce different boundary values.
+Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` because smoothing does not use spacing. Nonempty signals require at least `window_length` columns in every mode. A flat spectrum comes back exactly, with derivatives of 0. Derivatives amplify noise, large windows merge narrow bands, and edge modes produce different boundary values. Prefer an odd window: with an even one, as in SciPy, each value away from the edges is read half a band further on (0.5 too high on a slope of 1 per band).
 
 ### Implementation
 
