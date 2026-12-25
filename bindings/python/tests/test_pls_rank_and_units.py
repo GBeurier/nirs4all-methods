@@ -230,3 +230,16 @@ def test_robust_pls_beyond_the_rank_is_close_to_minimum_norm_least_squares():
     got = np.ravel(roles.RobustPLS(n_components=8).fit(x, y).predict(new))
     # The fit passes through the medians, not the means: 0.009 off for predictions from -1 to 4.
     np.testing.assert_allclose(got, expected, rtol=0, atol=0.02)
+
+
+@pytest.mark.parametrize("components", [4, 6, 8])
+def test_pls_glm_fits_spectra_with_bands_that_are_almost_zero(components):
+    grid = np.linspace(0, 1, 90)
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        bands = np.exp(-(((grid - rng.uniform(0, 1, 6)[:, None]) / 0.05) ** 2))  # down to 1e-170
+        amounts = rng.uniform(size=(80, 6))
+        x, y = amounts @ bands, amounts @ rng.normal(size=6)
+        new = np.ravel(roles.PLSGLM(n_components=components).fit(x[:60], y[:60]).predict(x[60:]))
+        # Six bands without noise: six components are exact.
+        assert np.abs(new - y[60:]).max() < (0.6 if components < 6 else 1e-9) * np.ptp(y)

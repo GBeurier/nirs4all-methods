@@ -3073,6 +3073,14 @@ n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::s
             tt += s * s;
         }
         if (!(tt > 0.0)) break;
+        if (family == GlmFamily::Gaussian) {
+            // Scores of length 1: a column of tiny values has a large weight, and the
+            // score would be tiny beside the intercept of the design.
+            const double size = std::sqrt(tt);
+            for (double& v : ww) v /= size;
+            for (double& v : t) v /= size;
+            tt = 1.0;
+        }
         std::fill(pl.begin(), pl.end(), 0.0);
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t f = 0; f < p; ++f) pl[f] += resid[i * p + f] * t[i];

@@ -210,6 +210,9 @@ Every language: kernel PLS with a linear kernel keeps its components when the me
 spectra is more than about 8,000 times their spread. With a ratio near 1e6 it could return
 the mean of the target. Other fits keep their bytes.
 
+Every language: PLS-GLM with the Gaussian family fits spectra that have bands of almost zero, and
+stops at the rank of the data when more components are asked. 1.10 refused these.
+
 Every language: `UVE(resampling="monte_carlo")` is two to four times faster and AOM with one
 operator for each component up to 40 % faster, with the same results.
 
