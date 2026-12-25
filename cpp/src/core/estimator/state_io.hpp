@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "core/common/context.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.h"
 #include "core/method_result.hpp"
@@ -73,6 +74,8 @@ struct FittedKernel {
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
     bool supports_strides = false;
     bool (*keeps_missing)(const Params&) = never;
+    // Why the transform refuses a row with N4M_ERR_NUMERICAL_FAILURE.
+    const char* row_failure = nullptr;
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -113,12 +116,16 @@ class FittedTransformAdapter final : public Adapter {
         return st;
     }
 
-    n4m_status_t transform(n4m_context_t*, const n4m_matrix_view_t& X,
+    n4m_status_t transform(n4m_context_t* ctx, const n4m_matrix_view_t& X,
                            n4m_matrix_view_t& out) const override {
         if (out.cols != out_cols_) return N4M_ERR_SHAPE_MISMATCH;
         if (kernel_.supports_strides) return kernel_.transform(handle_.get(), X, out);
-        return contiguous_call(X, out, [this](n4m_matrix_view_t x, n4m_matrix_view_t o) {
-            return kernel_.transform(handle_.get(), x, o);
+        return contiguous_call(X, out, [this, ctx](n4m_matrix_view_t x, n4m_matrix_view_t o) {
+            const n4m_status_t st = kernel_.transform(handle_.get(), x, o);
+            if (st == N4M_ERR_NUMERICAL_FAILURE && kernel_.row_failure && ctx) {
+                explain_row(ctx, x, o);
+            }
+            return st;
         });
     }
 
@@ -174,6 +181,20 @@ class FittedTransformAdapter final : public Adapter {
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
   private:
+    // Name the first row that the kernel refuses alone (contiguous views).
+    void explain_row(n4m_context_t* ctx, n4m_matrix_view_t x, n4m_matrix_view_t o) const {
+        const auto rows = x.rows;
+        x.rows = o.rows = 1;
+        for (std::int64_t i = 0; i < rows; ++i) {
+            if (kernel_.transform(handle_.get(), x, o) == N4M_ERR_NUMERICAL_FAILURE) {
+                ctx->set_errorf("row %lld: %s", static_cast<long long>(i), kernel_.row_failure);
+                return;
+            }
+            x.data = static_cast<double*>(x.data) + x.cols;
+            o.data = static_cast<double*>(o.data) + o.cols;
+        }
+    }
+
     n4m_status_t create(n4m_context_t* ctx, const Params& params) {
         H* raw = nullptr;
         const n4m_status_t st = kernel_.create(&raw, params);

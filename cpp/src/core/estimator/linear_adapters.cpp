@@ -722,6 +722,11 @@ std::unique_ptr<Adapter> make_affine_componentwise_boosting(const MethodSpec&) {
             if (in.X->cols > std::numeric_limits<std::int32_t>::max()) {
                 return N4M_ERR_INVALID_ARGUMENT;
             }
+            if (in.Y->cols != 1) {
+                ctx->set_errorf("componentwise boosting takes one target, the data has %lld",
+                                static_cast<long long>(in.Y->cols));
+                return N4M_ERR_SHAPE_MISMATCH;
+            }
             std::vector<double> coefficients;
             double intercept = 0.0;
             const bool center = params.get_bool("center");

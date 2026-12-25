@@ -462,10 +462,6 @@ void transpose(const std::vector<double>& A, std::size_t rows,
                                 std::size_t predictive_cols, std::size_t count,
                                 std::vector<double>& weights) {
         const auto residual_cols = cols - predictive_cols;
-        if (count > std::min(residual_cols, predictive_cols)) {
-            ctx.set_error("o2pls: orthogonal count exceeds residual dimensions");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
 
         std::vector<double> qr = basis;
         std::vector<double> tau(predictive_cols);
@@ -521,7 +517,19 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         return N4M_OK;
     };
 
-    if (n_pred > std::min({n, p, q})) {
+    // The joint SVD takes n2 directions of each block, and the orthogonal
+    // components of a block come from its remaining dimensions.
+    const std::size_t n2 = n_pred + std::max(nx, ny);
+    if (n2 + ny > q || n2 + nx > p) {
+        const bool targets = n2 + ny > q;
+        const auto ull = [](std::size_t v) { return static_cast<unsigned long long>(v); };
+        ctx.set_errorf("O2PLS with n_predictive=%llu, n_x_orthogonal=%llu and "
+                       "n_y_orthogonal=%llu needs at least %llu %s, the data has %llu",
+                       ull(n_pred), ull(nx), ull(ny), ull(targets ? n2 + ny : n2 + nx),
+                       targets ? "targets" : "features", ull(targets ? q : p));
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (n_pred > n) {
         ctx.set_error("o2pls: predictive count exceeds score dimensions");
         return N4M_ERR_INVALID_ARGUMENT;
     }
@@ -531,11 +539,6 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     std::vector<double> C_full;          // q × n2
     std::vector<double> W_full;          // p × n2
     if (nx + ny > 0) {
-        const std::size_t n2 = n_pred + std::max(nx, ny);
-        if (n2 > std::min(q, p)) {
-            ctx.set_error("o2pls: n + max(nx, ny) exceeds rank of (Y^T X)");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
         // Build Y^T X (q × p).
         std::vector<double> YtX(q * p, 0.0);
         for (std::size_t i = 0; i < n; ++i) {

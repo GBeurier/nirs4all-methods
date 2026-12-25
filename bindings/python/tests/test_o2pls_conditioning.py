@@ -33,8 +33,12 @@ def test_o2pls_refuses_an_orthogonal_count_without_residual_dimensions():
 
     with Context() as ctx, Config() as cfg:
         cfg.solver = Solver.SVD
-        with pytest.raises(Pls4allError, match="orthogonal count exceeds residual dimensions"):
+        with pytest.raises(Pls4allError, match="needs at least 4 targets, the data has 3"):
             o2pls_fit(ctx, cfg, train, target, 2, 1, 1)
+        with pytest.raises(Pls4allError, match="needs at least 4 targets, the data has 1"):
+            o2pls_fit(ctx, cfg, train, target[:, :1], 2, 1, 1)
+        with pytest.raises(Pls4allError, match="needs at least 4 features, the data has 3"):
+            o2pls_fit(ctx, cfg, train[:, :3], np.tile(target, 2), 2, 1, 1)
 
 
 def test_o2pls_refuses_a_rank_deficient_bootstrap_covariance():

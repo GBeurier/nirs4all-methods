@@ -1623,6 +1623,21 @@ def test_componentwise_boosting_centers_predictor_and_response():
     y = np.array([4.0, 6.0, 8.0])
     model = roles.ComponentwiseBoosting(mstop=1, nu=0.5).fit(x, y)
     np.testing.assert_allclose(model.predict(x).ravel(), [5.0, 6.0, 7.0], rtol=1e-14)
+    with pytest.raises(N4MError, match="takes one target, the data has 2"):
+        roles.ComponentwiseBoosting().fit(x, np.column_stack([y, y]))
+
+
+@pytest.mark.parametrize("cls", [roles.MSC, roles.EMSC])
+@pytest.mark.parametrize("value", [0.0, 0.5])
+def test_scatter_correction_names_the_constant_spectrum(cls, value):
+    x = np.random.default_rng(3).normal(size=(6, 12)) + np.arange(12.0)
+    model = cls().fit(x)
+    x[4] = value
+    with pytest.raises(N4MError, match="row 4: .*constant spectrum cannot be corrected"):
+        model.transform(x)
+    if cls is roles.MSC:
+        with pytest.raises(N4MError, match="MSC reference .* is constant"):
+            cls().fit(np.full((6, 12), value))
 
 
 def test_kernel_score_solver_and_centering():

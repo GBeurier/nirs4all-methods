@@ -13,6 +13,9 @@ namespace n4m::estimator {
 
 namespace {
 
+constexpr const char* kNoSlope = "the slope on the reference spectrum is zero or not finite "
+                                 "(a constant spectrum cannot be corrected)";
+
 template <typename H>
 n4m_status_t save_reference(const H* h, n4m_state_writer_t* w,
                             n4m_status_t (*size)(const H*, std::int64_t*),
@@ -47,8 +50,12 @@ n4m_status_t fit_x(n4m_status_t (*fit)(n4m_pp_msc_handle_t*, n4m_matrix_view_t),
 std::unique_ptr<Adapter> make_tr_msc(const MethodSpec&) {
     return with_traits(fitted<n4m_pp_msc_handle_t>(
         {[](n4m_pp_msc_handle_t** h, const Params&) { return n4m_transform_msc_create(h); },
-         [](n4m_context_t*, n4m_pp_msc_handle_t* h, const FitInputs& in) {
-             return fit_x(n4m_transform_msc_fit, h, in);
+         [](n4m_context_t* ctx, n4m_pp_msc_handle_t* h, const FitInputs& in) {
+             const auto st = fit_x(n4m_transform_msc_fit, h, in);
+             if (st == N4M_ERR_NUMERICAL_FAILURE) {
+                 set_error(ctx, "the MSC reference (mean training spectrum) is constant");
+             }
+             return st;
          },
          [](const n4m_pp_msc_handle_t* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
              return n4m_transform_msc_transform(const_cast<n4m_pp_msc_handle_t*>(h), X, out);
@@ -61,7 +68,10 @@ std::unique_ptr<Adapter> make_tr_msc(const MethodSpec&) {
          },
          [](n4m_pp_msc_handle_t* h, n4m_state_reader_t* r, std::int64_t width) {
              return load_reference(h, r, width, n4m_transform_msc_set_reference);
-         }}), kAligned);
+         },
+         false,
+         never,
+         kNoSlope}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_emsc(const MethodSpec&) {
@@ -87,7 +97,10 @@ std::unique_ptr<Adapter> make_tr_emsc(const MethodSpec&) {
          },
          [](n4m_pp_emsc_handle_t* h, n4m_state_reader_t* r, std::int64_t width) {
              return load_reference(h, r, width, n4m_transform_emsc_set_reference);
-         }}), kAligned);
+         },
+         false,
+         never,
+         kNoSlope}), kAligned);
 }
 
 }  // namespace n4m::estimator
