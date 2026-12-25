@@ -1639,7 +1639,7 @@ def test_scatter_correction_names_the_constant_spectrum(cls, value):
     x = np.random.default_rng(3).normal(size=(6, 12)) + np.arange(12.0)
     model = cls().fit(x)
     x[4] = value
-    with pytest.raises(N4MError, match="row 4: .*constant spectrum cannot be corrected"):
+    with pytest.raises(N4MError, match=r"MSC\.transform: row 4: .*constant spectrum cannot be corrected"):
         model.transform(x)
     if cls is roles.MSC:
         with pytest.raises(N4MError, match="MSC reference .* is constant"):

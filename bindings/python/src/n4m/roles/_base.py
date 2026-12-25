@@ -684,7 +684,7 @@ class NativeEstimator(NativeMethod):
                 getattr(lib, symbol)(
                     ctx.handle, handle, ctypes.byref(X_view), ctypes.byref(out_view)
                 ),
-                symbol,
+                f"{type(self).__name__}.{symbol.removeprefix('n4m_estimator_')}",
             )
         return out
 
