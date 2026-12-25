@@ -144,18 +144,20 @@ double plscvfold_rmsecv(const SortedData& d, const std::vector<Index>& cols, Ind
             for (Index i = 0; i < nc; ++i) Xs.at(i, k) = (Xs.at(i, k) - xm[sz(k)]) / xsd[sz(k)];
         }
         std::vector<double> ys(sz(nc));
+        for (Index i = 0; i < nc; ++i) ys[sz(i)] = d.y[sz(cal[sz(i)])];
+        ys = selpls::training_response(std::move(ys));
         double ym = 0.0, ysd = 1.0;
-        for (Index i = 0; i < nc; ++i) ym += d.y[sz(cal[sz(i)])];
+        for (Index i = 0; i < nc; ++i) ym += ys[sz(i)];
         ym /= static_cast<double>(nc);
         if (method == Pretreat::autoscaling) {
             double v = 0.0;
             for (Index i = 0; i < nc; ++i) {
-                const double e = d.y[sz(cal[sz(i)])] - ym;
+                const double e = ys[sz(i)] - ym;
                 v += e * e;
             }
             ysd = std::sqrt(v / static_cast<double>(nc - 1));
         }
-        for (Index i = 0; i < nc; ++i) ys[sz(i)] = (d.y[sz(cal[sz(i)])] - ym) / ysd;
+        for (Index i = 0; i < nc; ++i) ys[sz(i)] = (ys[sz(i)] - ym) / ysd;
 
         // ChemoAC pls_nipals (one response).
         Matrix W(q, A), P(q, A);

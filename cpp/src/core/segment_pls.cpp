@@ -142,7 +142,7 @@ std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t 
             if (!in_test[static_cast<std::size_t>(r)]) cal.push_back(r);
         }
         Matrix Xs = selpls::select_rows(X, cal);
-        Matrix Ys = selpls::select_rows(Y, cal);
+        Matrix Ys = selpls::training_response(Y, cal);
         const auto nc = static_cast<double>(cal.size());
         Vec mx(static_cast<std::size_t>(m), 0.0), my(static_cast<std::size_t>(q), 0.0),
             sy(static_cast<std::size_t>(q), 0.0);

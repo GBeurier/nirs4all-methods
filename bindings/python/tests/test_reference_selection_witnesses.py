@@ -115,10 +115,29 @@ def test_one_row_with_another_target_value_is_refused(selector, options):
         getattr(roles, selector)(**options).fit(x, y)
 
 
-@pytest.mark.parametrize("selector", ["BVE", "IPW", "REP", "ST", "Shaving", "T2"])
-def test_rounding_of_a_constant_fold_mean_is_not_fitted(selector):
+@pytest.mark.parametrize(
+    ("selector", "options"),
+    [
+        ("BVE", {}),
+        ("IPW", {}),
+        ("REP", {}),
+        ("ST", {}),
+        ("Shaving", {}),
+        ("T2", {}),
+        ("BiPLS", {"n_intervals": 3}),
+        ("CARS", {}),
+        ("IRF", {"n_iterations": 20, "window_size": 4, "initial_intervals": 2}),
+        ("RandomFrog", {"n_components": 2, "n_iterations": 20, "top_k": 3, "cv": 5}),
+        ("SCARS", {"n_loops": 5, "n_monte_carlo": 10, "sample_ratio": 0.8}),
+        ("SiPLS", {"interval_width": 4}),
+        ("Stability", {"n_runs": 50, "top_k": 3}),
+        ("VISSA", {"n_submodels": 60}),
+        ("VISSA", {"n_submodels": 60, "pretreatment": "autoscaling"}),
+    ],
+)
+def test_rounding_of_a_constant_fold_mean_is_not_fitted(selector, options):
     """The mean of rows equal to 0.1 is not exactly 0.1; pls and plsVarSel give NaN."""
     x = np.random.default_rng(0).normal(size=(20, 12))
     y = np.r_[np.full(19, 0.1), 0.3]
-    with pytest.raises(N4MError, match="constant within an inner training fold"):
-        getattr(roles, selector)().fit(x, y)
+    with pytest.raises(N4MError, match="constant within an inner training fold|non-finite"):
+        getattr(roles, selector)(**options).fit(x, y)

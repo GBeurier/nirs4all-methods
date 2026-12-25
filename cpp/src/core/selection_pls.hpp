@@ -68,6 +68,7 @@ Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a);
 // response to exact zeros, so its fit is NaN: the values are NaN here, because
 // the rounding of our mean could leave a small residual that would be fitted.
 Matrix training_response(const Matrix& Y, const std::vector<std::int64_t>& rows);
+std::vector<double> training_response(std::vector<double> y);
 
 // pls mvrCv over explicit 0-based segments: ncomp is reduced to
 // min(ncomp, n - max segment length - 1); press is q x ncomp_used.

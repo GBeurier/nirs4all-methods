@@ -282,10 +282,15 @@ Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) 
 
 Matrix training_response(const Matrix& Y, const std::vector<std::int64_t>& rows) {
     Matrix out = select_rows(Y, rows);
-    if (Y.cols == 1 && std::count(out.v.begin(), out.v.end(), out.v[0]) == out.rows) {
-        out.v.assign(out.v.size(), std::numeric_limits<double>::quiet_NaN());
-    }
+    if (Y.cols == 1) out.v = training_response(std::move(out.v));
     return out;
+}
+
+std::vector<double> training_response(std::vector<double> y) {
+    if (std::all_of(y.begin(), y.end(), [&](double v) { return v == y[0]; })) {
+        y.assign(y.size(), std::numeric_limits<double>::quiet_NaN());
+    }
+    return y;
 }
 
 MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
@@ -563,9 +568,9 @@ RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int
     RmsecvPls out;
     out.ncomp = std::min({n, p, A});
     const Pretreated xs = pretreat(X, method);
-    const double ymean = mean_of(y);
-    std::vector<double> ys(y.size());
-    for (std::size_t i = 0; i < y.size(); ++i) ys[i] = y[i] - ymean;
+    std::vector<double> ys = training_response(y);
+    const double ymean = mean_of(ys);
+    for (double& v : ys) v -= ymean;
     const Nipals m = plsnipals(xs.X, ys, out.ncomp);
     out.regcoef_pretreat.assign(sz(p), 0.0);
     for (Index k = 0; k < p; ++k) {
@@ -603,9 +608,9 @@ RmsecvCv rmsecv_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64
         std::vector<double> ycal(cal.size());
         for (std::size_t i = 0; i < cal.size(); ++i) ycal[i] = y[sz(cal[i])];
         const Pretreated xs = pretreat(Xcal, method);
-        const double ymean = mean_of(ycal);
-        std::vector<double> ys(ycal.size());
-        for (std::size_t i = 0; i < ycal.size(); ++i) ys[i] = ycal[i] - ymean;
+        std::vector<double> ys = training_response(std::move(ycal));
+        const double ymean = mean_of(ys);
+        for (double& v : ys) v -= ymean;
         const Nipals nm = plsnipals(xs.X, ys, ncomp);
         for (Index j = 1; j <= ncomp; ++j) {
             const std::vector<double> coef = original_coefficients(nm, xs, ymean, j);
