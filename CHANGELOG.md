@@ -100,6 +100,10 @@ PLS, without a message. This concerns queries far from the training rows, and wi
 `lambda_in_similarity` also ordinary ones: 30 % of the queries at 0.1 on noisy simulated spectra.
 Other queries keep their bytes.
 
+Every language: kernel PLS with a linear kernel keeps its components when the mean of the spectra is
+more than about 8,000 times their spread. With a ratio near 1e6 it could return the mean of the target.
+Other fits keep their bytes.
+
 Every language: `diagnostics.spectral_population_events_qc` does not count rounding errors as
 jumps or spikes any more, when most spectra of the population have the same shape. On 30 copies
 of one spectrum with other offsets it counted 102 jumps, for differences of 9e-16.
@@ -112,6 +116,24 @@ The direct functions of these methods, of `sparse_pls_da` and of `approximate_pr
 refuse one in the spectra. They gave NaN or the same prediction for every row.
 `pls_qda` refuses a new row with a missing value; it
 gave the first class. `kubelka_munk` keeps a missing value; it gave 5e9 in some columns.
+
+Every language: the methods below have no use for a missing value (or an infinite one) and now
+refuse it at the fit, with "X contains NaN or Inf" (or "y", "target_domain"). The former results
+meant nothing:
+
+- `BaselineCenter`, `Normalize`, `LocalCentering`, `LocalizedMSC`, `PiecewiseMSC`, `OSC` and `EPO`
+  gave NaN for every row, in one column or in all of them. `OSC` and `EPO` refuse it in the target too.
+- `CorrelationWeightedSNV` and the four alignments (`CrossCorrelationAlignment`, `IcoshiftAlignment`,
+  `DynamicTimeWarpingAlignment`, `CorrelationOptimizedWarping`) changed the other rows. An alignment
+  or an MSC with a given `reference` still accepts it, as does `Normalize` with a range.
+- `HighLeverageFilter`, `Composite` with its leverage part and `XOutlierFilter(method="lof")` could
+  exclude every row. `CorrelationFilter` selected other columns.
+- The splitters gave other folds, for a missing value among the values that they read. `LocalMixup`
+  chose other neighbours.
+
+`RangeDiscretizer` refuses a missing value in `transform`; it gave the first bin. Results on complete
+data do not change. The separate C functions of each method (such as `n4m_transform_osc_fit`) do not
+have this check.
 
 Every language: `models.pls.pls_regression` and `models.pls.pcr` do not scale a column that
 is constant up to rounding any more. Other fits and saved models keep their bytes.
@@ -207,6 +229,35 @@ Breaking, every language: `aom_pop.ridge_blender` gives the same model when a co
 is added to the target. Its weights came from a search that started far from the
 solution when the target has a large mean, so target + 100 moved the predictions by 5 %
 of the range. All its weights change; the cross-validated error of the blend is lower.
+
+Breaking, every language: the weights of `aom_pop.ridge_blender` (`AOMRidgeBlender`) no longer
+depend on the unit of the target. `regularizer` was an absolute number; it is now in
+units of the variance of the centred target. With the target in another unit (× 0.01),
+predictions moved by up to 5 % of its standard deviation, and now by less than
+1e-10. A target of variance 1 keeps its result. With the default, this correction moves the
+predictions by at most 0.03 % of the standard deviation on two real data sets (deviations 23.5 and
+1.4). For the former penalty, divide `regularizer` by the variance of the target
+(divisor n). A constant target gives equal weights. Saved models keep their predictions
+until they are fitted again.
+
+Breaking, every language: `XOutlierFilter(method="robust_mahalanobis")` uses the finite-sample
+cutoffs of Cerioli (2010). The former chi-square cutoff ignored that the robust scatter
+is an estimate. On Gaussian data it flagged 37 % of 60 rows with 10 columns and 6 % of
+200 rows with 5 columns, where 2.5 % is announced. The filter now flags 3.1 % and 2.5 %:
+2 % to 3 % from 100 rows, and up to 5.4 % for 40 rows and 20 columns. The robust
+location, scatter and distances change too, because the raw scatter has the usual
+consistency and small-sample factors before the reweighting. With one column the filter
+kept only the central half of the data for its scale; it now corrects it.
+`preset="rousseeuw_1999"` gives the former result bit for bit, and `sklearn_1_9`,
+`robustbase_0_99` and `robustbase_0_99_det` keep theirs. The new option
+`mcd_distance_law` (`finite_sample` or `chi_square`) selects the cutoffs alone.
+`mcd_finite_sample_correction=False` now works with the robustbase presets. The other
+five methods do not change.
+
+Every language: a robust covariance fit (minimum covariance determinant) no longer stops
+with a numerical failure when one of its random starts is almost singular. The start gets
+more rows, like an exactly singular one. This was rare (1 fit in about 5,000 simulated
+data sets, with a tight cluster) and other fits do not change.
 
 Every language: a role pipeline saved up to release 1.10 names in its recipe the former
 defaults that its states hold, so a new fit keeps them. For robust PLS this includes
@@ -353,16 +404,29 @@ superblock is corrected. With more wavelengths than rows it is also much faster:
 `aom_chain_ridge_pls` takes 6 s there in place of 146 s. Other results move by
 rounding only.
 
+R: `n4m_affine_fit("ridge_pls")` and `n4m_affine_fit("sparse_simpls")` have the defaults of
+their roles. They divide each feature by its standard deviation, and `ridge_lambda` is 0.1;
+it was 1. Predictions of calls without these values change. `scale_x = FALSE`, and
+`ridge_lambda = 1` for `ridge_pls`, give the old numbers. A saved fit predicts as before.
+
 Every language: `pop_pls` with several targets uses the exact leading singular
 direction, as SIMPLS does. It stopped after 200 power steps. The error depended
 on the ratio of the two leading singular values of X'Y: relative to the largest
 coefficient, about 1e-12 at 0.7, 5e-4 at 0.975, and another direction at 0.999.
 The fit is also faster. One target keeps its results to the last bit.
 
+Every language: `UVE(resampling="monte_carlo")` fits once for each left-out row in place of once
+for each number of components: 6 s in place of 28 s for 130 rows, 2151 wavelengths and 5
+components. `pop_pls` does not score the chosen operators twice. The results keep their bytes.
+
 Python: scikit-learn recognizes `AOMOperatorPLSStack`, `AOMRidgeBlender`,
 `AOMRobustHPORegressor` (with `Compact` and `Wide`) and the four endpoint selectors as
 regressors. They have `score`. The Python SDK took them for classifiers when the
 targets were whole numbers.
+
+Python: `copy.copy` of an object that owns a native handle, such as a fitted `MSC`, raises
+`TypeError`; both copies released the handle, which ended the process. `dir()` works on an `MSC` or
+`EMSC` before the fit, and `typing.get_type_hints` on every class of `n4m.roles`.
 
 Python: every `n4m` transform, sample filter and splitter uses its present
 parameters in the next `fit`. After `set_params` or an assignment, 67 classes
@@ -452,6 +516,17 @@ negative infinity, put every row in the first bin. Quantile bins with positive
 infinity were usually right and are now refused. `transform` still puts infinite
 values in the first or last bin. Finite data keep their bins.
 
+Every language: some refusals say what to change. MSC and EMSC name the row of a constant spectrum
+(from 0), O2PLS the number of targets or features that it needs, and componentwise boosting
+that it takes one target. The status codes do not change. OnPLS refuses a block without columns; it
+ended the process.
+
+Every language: MSC and EMSC (`preprocessing.scatter.msc`, `emsc`) refuse every constant spectrum, as the
+native pipeline does. They divided by a rounding error: with MSC a row of 0.1 gave values near 1e15,
+and EMSC gave noise for most levels, without a message. R `prospectr` and `pls` return a
+constant row there, whose level is a rounding error. To keep the other rows, remove this one
+before MSC. No other result changes.
+
 Variable selectors refuse data where an inner training fold has a constant
 target, in every language. This happens when one training row alone holds a
 class or a target value. CARS, BVE, IPW, IRIV, REP, ST and shaving stopped the
@@ -461,10 +536,9 @@ any valid score, so the wavelengths could be wrong. VISSA ran for minutes and
 GA with `autoscaling="raw"` or `"center"` never ended. The error now names the
 cause. REP and BVE can also refuse data with a few such rows, when their random
 split leaves one of them in the calibration rows. IPW, ST, shaving, BVE, REP and
-T2 treat a fold of equal values such as 0.1 as constant, as the R packages do:
-the rounding of its mean was fitted before. BiPLS, CARS, IRF, Random Frog, SCARS, siPLS,
-stability and VISSA refuse it only for a value without rounding, such as 0 or 1: with 0.1
-they still select from rounding errors, as in 1.10. Random Frog drops a subset without a valid error,
+T2 treat a fold of equal values such as 0.1 as constant, as the R packages do, and so do
+BiPLS, CARS, IRF, Random Frog, SCARS, siPLS, stability and VISSA: the rounding of its mean
+was fitted before. Random Frog drops a subset without a valid error,
 for example a single constant wavelength. It read a number outside its table there and could
 select that wavelength: with a probability of 0.82 in one example, now 0.009. Other selections
 keep their results.

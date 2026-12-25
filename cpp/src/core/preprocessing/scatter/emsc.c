@@ -256,6 +256,14 @@ n4m_status_t n4m_pp_emsc_state_apply(const n4m_pp_emsc_state_t* state,
 
     for (int64_t i = 0; i < rows; ++i) {
         const double* xrow = X + (size_t)i * (size_t)cols;
+        /* The slope of a constant row is a rounding error that grows with its level. */
+        int64_t same = 1;
+        while (same < cols && xrow[same] == xrow[0]) ++same;
+        if (same >= cols) {
+            free(qt_x);
+            free(c);
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
         memcpy(qt_x, xrow, (size_t)cols * sizeof(double));
         {
             const n4m_status_t qst = n4m_apply_qt(
