@@ -21,7 +21,7 @@ Static fractional convolutional kernel bank transformer.
 
 **C ABI (ABI 2):** [`n4m_transform_fck_static_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L26) · [`n4m_transform_fck_static_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L31) · [`n4m_transform_fck_static_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L35) · [`n4m_transform_fck_static_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FCKStaticTransformer(*, kernel_size=None, alphas=None, sigmas=None, additional_kernel_sizes=(), mode='nearest', sigma=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7056).
+**Python (source-verified):** [`FCKStaticTransformer(*, kernel_size=None, alphas=None, sigmas=None, additional_kernel_sizes=(), mode='nearest', sigma=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7103).
 
 ```python
 from n4m.roles import FCKStaticTransformer
@@ -37,7 +37,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1831).
+**R (source-verified):** [`n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1839).
 
 ```r
 library(n4m)
@@ -62,7 +62,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FCKStaticTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7762).
+**JavaScript / WASM (source-verified):** [`FCKStaticTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7814).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

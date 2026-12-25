@@ -31,7 +31,7 @@ X_aug, y_aug = Mixup().augment(X_train, y_train)
 
 Use one sample per row. Put the corresponding measured responses in y_train.
 
-**R (source-verified):** [`n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L763).
+**R (source-verified):** [`n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L765).
 
 ```r
 library(n4m)

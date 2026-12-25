@@ -17,7 +17,7 @@ Direct standardization transfer map between paired instruments.
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L122) · [`n4m_domain_adaptation_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L124) · [`n4m_domain_adaptation_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L126) · [`n4m_domain_adaptation_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L132) · [`n4m_domain_adaptation_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L129). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DirectStandardization(*, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7096).
+**Python (source-verified):** [`DirectStandardization(*, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7143).
 
 ```python
 from n4m.roles import DirectStandardization
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_direct_standardization(fit_intercept = TRUE, ridge = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1837).
+**R (source-verified):** [`n4m_direct_standardization(fit_intercept = TRUE, ridge = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1845).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`DirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7793).
+**JavaScript / WASM (source-verified):** [`DirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7845).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

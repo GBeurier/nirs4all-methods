@@ -71,7 +71,7 @@ Current implementation: [cpp/src/core/vip_spa_selection.cpp](https://github.com/
 
 **C ABI (ABI 2):** [`n4m_feature_selection_vip_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L572) · [`n4m_feature_selection_vip_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L745). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VIPSPA(*, n_components=2, vip_threshold=1, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8574).
+**Python (source-verified):** [`VIPSPA(*, n_components=2, vip_threshold=1, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8621).
 
 ```python
 from n4m.roles import VIPSPA
@@ -83,7 +83,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, cv = 5L, scale = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2047).
+**R (source-verified):** [`n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, cv = 5L, scale = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2055).
 
 ```r
 library(n4m)
@@ -107,7 +107,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VIPSPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9355).
+**JavaScript / WASM (source-verified):** [`VIPSPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9407).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

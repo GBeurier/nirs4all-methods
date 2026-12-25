@@ -18,7 +18,7 @@ Weighted standard normal variate normalization.
 
 **C ABI (ABI 2):** [`n4m_transform_weighted_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L171) · [`n4m_transform_weighted_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L174) · [`n4m_transform_weighted_snv_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L175) · [`n4m_transform_weighted_snv_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L180) · [`n4m_transform_weighted_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L177). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WeightedSNV(*, weights=(), ddof=0, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6820).
+**Python (source-verified):** [`WeightedSNV(*, weights=(), ddof=0, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6867).
 
 ```python
 from n4m.roles import WeightedSNV
@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1771).
+**R (source-verified):** [`n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1779).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply a positive weight for each channel.
 
-**JavaScript / WASM (source-verified):** [`WeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7468).
+**JavaScript / WASM (source-verified):** [`WeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7520).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

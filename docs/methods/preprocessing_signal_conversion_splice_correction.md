@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpliceCorrection(*, splices=None, reference_segment=1, method='multiplicative', window=0, taper=False, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6951).
+**Python (source-verified):** [`SpliceCorrection(*, splices=None, reference_segment=1, method='multiplicative', window=0, taper=False, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6998).
 
 ```python
 from n4m.roles import SpliceCorrection
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Give the detector join positions in the units of the axis. List wavelengths in column order. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1813).
+**R (source-verified):** [`n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1821).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Set splices to the detector boundaries in wavelength units.
 
-**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7657).
+**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7709).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

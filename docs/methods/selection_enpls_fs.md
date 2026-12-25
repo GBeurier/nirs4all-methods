@@ -6,7 +6,7 @@ _Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feat
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7655).
+**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7702).
 
 ```python
 from n4m.roles import EnplsFs
@@ -18,7 +18,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1921).
+**R (source-verified):** [`n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1929).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8341).
+**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8393).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

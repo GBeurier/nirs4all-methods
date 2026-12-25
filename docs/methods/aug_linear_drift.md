@@ -32,7 +32,7 @@ X_aug = LinearDrift().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L697).
+**R (source-verified):** [`n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L699).
 
 ```r
 library(n4m)

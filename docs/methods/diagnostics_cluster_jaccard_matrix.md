@@ -16,7 +16,7 @@ result = ClusterJaccardMatrix(n_clusters_a=n_clusters_a, n_clusters_b=n_clusters
 
 Use one sample per row. Give the cluster counts of the two partitions. Assign an integer label to each row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L955).
+**R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L957).
 
 ```r
 library(n4m)

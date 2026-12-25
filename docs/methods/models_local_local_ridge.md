@@ -16,7 +16,7 @@ result = LocalRidge().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1249).
+**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1251).
 
 ```r
 library(n4m)

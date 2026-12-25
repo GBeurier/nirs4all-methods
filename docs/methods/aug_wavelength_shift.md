@@ -30,7 +30,7 @@ X_aug = WavelengthShift().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_wavelength_shift(shift_lo = -1.0, shift_hi = 1.0, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L919).
+**R (source-verified):** [`n4m_wavelength_shift(shift_lo = -1.0, shift_hi = 1.0, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L921).
 
 ```r
 library(n4m)

@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_model_selection_kbins_stratified_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L134) · [`n4m_model_selection_kbins_stratified_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L138) · [`n4m_model_selection_kbins_stratified_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L139). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KBinsStratified(*, test_size=0.25, seed=None, n_bins=5, strategy='uniform')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8773).
+**Python (source-verified):** [`KBinsStratified(*, test_size=0.25, seed=None, n_bins=5, strategy='uniform')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8820).
 
 ```python
 from n4m.roles import KBinsStratified
@@ -31,7 +31,7 @@ folds = list(KBinsStratified().split(X, y))
 
 Use one sample per row. Use enough samples in each response bin to form both subsets. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2077).
+**R (source-verified):** [`n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2085).
 
 ```r
 library(n4m)
@@ -51,7 +51,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KBinsStratified.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9559).
+**JavaScript / WASM (source-verified):** [`KBinsStratified.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9611).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -20,7 +20,7 @@ SVD with integer component selection.
 
 **C ABI (ABI 2):** [`n4m_decomposition_flexible_svd_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L52) · [`n4m_decomposition_flexible_svd_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L54) · [`n4m_decomposition_flexible_svd_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L55) · [`n4m_decomposition_flexible_svd_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L60) · [`n4m_decomposition_flexible_svd_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L62) · [`n4m_decomposition_flexible_svd_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FlexibleSVD(*, n_components=5, sign_orientation='left', algorithm='auto', n_iter=2, random_state=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6012).
+**Python (source-verified):** [`FlexibleSVD(*, n_components=5, sign_orientation='left', algorithm='auto', n_iter=2, random_state=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6059).
 
 ```python
 from n4m.roles import FlexibleSVD
@@ -32,7 +32,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_flexible_svd(n_components = 5.0, sign_orientation = "left", algorithm = "auto", n_iter = 2L, random_state = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1597).
+**R (source-verified):** [`n4m_flexible_svd(n_components = 5.0, sign_orientation = "left", algorithm = "auto", n_iter = 2L, random_state = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1605).
 
 ```r
 library(n4m)
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FlexibleSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6559).
+**JavaScript / WASM (source-verified):** [`FlexibleSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6611).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

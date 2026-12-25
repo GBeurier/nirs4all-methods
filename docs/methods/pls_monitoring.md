@@ -112,7 +112,7 @@ result = PLSMonitoring().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1045).
+**R (source-verified):** [`n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1047).
 
 ```r
 library(n4m)

@@ -30,7 +30,7 @@ Segment smoothing followed by gap finite differences.
 
 **C ABI (ABI 2):** [`n4m_transform_norris_williams_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L127) · [`n4m_transform_norris_williams_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L130) · [`n4m_transform_norris_williams_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L132). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`NorrisWilliams(*, segment=5, gap=5, derivative_order=1, delta=1, formulation='centered_gap', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5881).
+**Python (source-verified):** [`NorrisWilliams(*, segment=5, gap=5, derivative_order=1, delta=1, formulation='centered_gap', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5928).
 
 ```python
 from n4m.roles import NorrisWilliams
@@ -42,7 +42,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1573).
+**R (source-verified):** [`n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1581).
 
 ```r
 library(n4m)
@@ -66,7 +66,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`NorrisWilliams.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6426).
+**JavaScript / WASM (source-verified):** [`NorrisWilliams.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6478).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

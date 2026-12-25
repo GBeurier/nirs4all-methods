@@ -16,7 +16,7 @@ result = PCAMonitor().run(X, X_target=X_target)
 
 Use one sample per row. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1015).
+**R (source-verified):** [`n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1017).
 
 ```r
 library(n4m)

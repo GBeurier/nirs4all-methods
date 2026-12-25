@@ -6,7 +6,7 @@ _Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feat
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SwpaPLS(*, n_components=10, n_runs=1000, window_size=0, ratio=0.75, alpha=0.05, significance_test='rank_sum', permutation_rule='matched_model', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8404).
+**Python (source-verified):** [`SwpaPLS(*, n_components=10, n_runs=1000, window_size=0, ratio=0.75, alpha=0.05, significance_test='rank_sum', permutation_rule='matched_model', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8451).
 
 ```python
 from n4m.roles import SwpaPLS
@@ -18,7 +18,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_swpa_pls(n_components = 10L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2023).
+**R (source-verified):** [`n4m_swpa_pls(n_components = 10L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2031).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SwpaPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9162).
+**JavaScript / WASM (source-verified):** [`SwpaPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9214).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

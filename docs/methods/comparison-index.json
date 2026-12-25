@@ -1074,6 +1074,15 @@
     "name": "Gaussian Process on PLS scores"
   },
   {
+    "id": "models.specialized.koopman_pls",
+    "family": "models",
+    "page": "models_specialized_koopman_pls",
+    "name": "koopman pls",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "models.specialized.missing_aware_nipals",
     "family": "models",
     "page": "missing_aware_nipals",

@@ -16,7 +16,7 @@ result = VarianceComponents().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_variance_components(valid_mask = c(), within_sd_confidence = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1117).
+**R (source-verified):** [`n4m_variance_components(valid_mask = c(), within_sd_confidence = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1119).
 
 ```r
 library(n4m)
