@@ -44,6 +44,24 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "weighted IKPLS comparison reconstructs every row weight explicitly.",
         _REPO + "cpp/src/core/model.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
     ),
+    "models_specialized_koopman_pls": _entry(
+        "PLS regression with extended dynamic mode decomposition of its scores",
+        "PLS: Wold et al. (2001). PLS-regression: a basic tool of chemometrics. "
+        "[DOI](https://doi.org/10.1016/S0169-7439(01)00155-1). "
+        "Dynamics: Williams et al. (2015). A data-driven approximation of the Koopman operator: extending "
+        "dynamic mode decomposition. [DOI](https://doi.org/10.1007/s00332-015-9258-5). "
+        "Random features: Rahimi and Recht (2007). Random features for large-scale kernel machines. "
+        "[Publication](https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines). "
+        "No publication describes the whole under the name Koopman PLS.",
+        "Fit PLS on a feature map, then the linear matrix that moves its scores by one time step.",
+        "Forecast a response from a spectrum, or describe the evolution of the scores of a process.",
+        "Without a forecast, the identity map gives the predictions of PLS regression and the Gaussian map "
+        "approximates kernel PLS. The time step must be constant. Random validation folds break the pairs.",
+        "Pairs come from the series and the time of the rows. Without a time, the rows of a series count as "
+        "consecutive. The reference composes scikit-learn 1.9.1 and PyDMD 2025.8.1.",
+        _REPO + "cpp/src/core/koopman_pls.cpp; "
+        + _REPO + "parity/koopman_pls_reference.py",
+    ),
     "models_pls_kopls": _entry(
         "Kernel orthogonal projections to latent structures",
         "Rantalainen et al. (2007). Kernel-based orthogonal projections to latent structures. "

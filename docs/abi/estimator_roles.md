@@ -311,6 +311,20 @@ restricted to a zero fitted autoregressive coefficient. The direct SVD
 control covers one response and multiple lags. This method has separate
 semantics from domain-invariant `models.transfer.di_pls`.
 
+### PLS with the dynamics of its scores
+
+`models.specialized.koopman_pls` takes optional `groups`, the series of
+every row, and optional `external_parameter`, its time in steps. Rows
+can come in any order. Two rows of a series that are one step apart
+make a pair. Without `external_parameter` the rows of a series follow
+each other in their order.
+
+The fit result holds `dynamics` (components × components, acting on a
+column of scores), `score_coefficients`, `intercept` and `n_pairs`.
+`dynamics` is absent without more pairs than components. `predict`
+gives the response `horizon` steps after each row, and `transform` the
+scores at the time of the row.
+
 ### Exponential forgetting
 
 `models.specialized.exponential_pls` updates centered second moments

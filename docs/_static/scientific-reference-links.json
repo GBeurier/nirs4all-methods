@@ -3020,6 +3020,39 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1007/s00332-015-9258-5"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/S0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/s00332-015-9258-5"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/koopman_pls.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/koopman_pls_reference.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines"
+        }
+      ],
+      "page": "models_specialized_koopman_pls"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C"
         },
         {
@@ -5667,13 +5700,13 @@
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
     "docs/_extras/method_articles/diagnostics.yaml": "94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
-    "docs/_extras/method_articles/models.yaml": "953b331a4f3d7f4d979fbb0dedb397c9525197dffe3ee64deb9134fc2d5d04be",
+    "docs/_extras/method_articles/models.yaml": "a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75",
     "docs/_extras/method_articles/preprocessing.yaml": "5c815e0e33de8198fb61fcf09495245d71a25ea3f14de8ddb9e030c2b0f0c0c0",
     "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
     "docs/_extras/methods_bibliography.py": "f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "89587e1a10f50d5fccb917c85e1f665709db9d5dc024d0515522af50220a2ba2",
     "docs/_extras/scientific_legacy.py": "105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22",
-    "docs/_extras/scientific_remaining.py": "f970c016c772d7a9926c7eb2a9c96413e10a482246a053adb1c355dea495501d"
+    "docs/_extras/scientific_remaining.py": "ee87f982c93370ed3645a6e65121ff99bdebd28ab16cef1caaffbba307f731c1"
   }
 }

@@ -13,6 +13,9 @@ choices keep their order and values.
 The manifest adds the classifiers `aom_pop.aom_pls_da` and
 `aom_pop.aom_ridge_classifier`. They have no function of their own: use the generic `n4m_estimator_*` functions.
 
+The manifest adds the regressor `models.specialized.koopman_pls`, the first one that reads
+`groups` and `external_parameter`.
+
 `n4m_estimator_import_from_buffer` refuses, with `N4M_ERR_VERSION_INCOMPATIBLE`,
 the N4ME states of EMSC, EPO, COW and icoshift that a writer before ABI 2.29
 (release 1.6.1 or earlier) saved: release 1.10 corrected their calculation and the

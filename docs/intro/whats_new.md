@@ -1,6 +1,6 @@
 # What is new in Methods 1.11
 
-Version 1.11 adds two classifiers, corrects several methods and gives more
+Version 1.11 adds two classifiers and a forecasting PLS, corrects several methods and gives more
 methods the default settings of their paper. If you update from version 1.10,
 read the two tables below: some results change when you leave a setting at its
 default. A model that you saved with 1.10 keeps its predictions, and also its
@@ -38,6 +38,12 @@ model = AOMPLSDA().fit(spectra[train], variety[train])
 print(model.predict(spectra[~train]))
 print(model.predict_proba(spectra[~train]).round(2))
 ```
+
+## A PLS that forecasts
+
+[Koopman PLS](../methods/models_specialized_koopman_pls.md) (`KoopmanPLS` in Python) is for spectra acquired at
+regular intervals. It fits a PLS, describes how its scores move from one step to the next, and predicts the
+response `horizon` steps later. Without a forecast it gives the predictions of PLS regression.
 
 ## New default settings
 
