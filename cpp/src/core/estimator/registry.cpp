@@ -345,7 +345,10 @@ n4m_status_t check_finite(n4m_context_t* ctx, const n4m_matrix_view_t* view,
     for (std::int64_t i = 0; v != nullptr && i < view->rows; ++i) {
         for (std::int64_t j = 0; j < view->cols; ++j) {
             if (std::isfinite(v[i * view->row_stride + j * view->col_stride])) continue;
-            if (ctx != nullptr) ctx->set_errorf("%s contains NaN or Inf", name);
+            if (ctx != nullptr) {
+                ctx->set_errorf("%s contains NaN or Inf at row %lld col %lld", name,
+                                static_cast<long long>(i), static_cast<long long>(j));
+            }
             return N4M_ERR_INVALID_ARGUMENT;
         }
     }

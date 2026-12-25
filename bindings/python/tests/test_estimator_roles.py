@@ -1909,7 +1909,7 @@ def test_a_fit_without_use_for_a_missing_value_refuses_it(data, name, params, mi
     values = {"X": X.copy(), "y": y.copy(), "X_target": X_target.copy()}
     values[missing][row if missing == "y" else (row, 4)] = np.nan
     method = getattr(roles, name)(**params)
-    pattern = ("target_domain" if missing == "X_target" else missing) + " contains NaN or Inf"
+    pattern = ("target_domain" if missing == "X_target" else missing) + rf" contains NaN or Inf at row {row} col {0 if missing == 'y' else 4}"
     with pytest.raises(N4MError, match=pattern):
         if hasattr(method, "split"):
             groups = {"groups": np.arange(len(y)) // 2} if "Group" in name else {}
