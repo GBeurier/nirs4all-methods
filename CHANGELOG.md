@@ -349,6 +349,11 @@ on the ratio of the two leading singular values of X'Y: relative to the largest
 coefficient, about 1e-12 at 0.7, 5e-4 at 0.975, and another direction at 0.999.
 The fit is also faster. One target keeps its results to the last bit.
 
+Python: scikit-learn recognizes `AOMOperatorPLSStack`, `AOMRidgeBlender`,
+`AOMRobustHPORegressor` (with `Compact` and `Wide`) and the four endpoint selectors as
+regressors. They have `score`. The Python SDK took them for classifiers when the
+targets were whole numbers.
+
 Python: every `n4m` transform, sample filter and splitter uses its present
 parameters in the next `fit`. After `set_params` or an assignment, 67 classes
 kept the parameters of their first `fit`. `CompositeFilter` also kept the rows

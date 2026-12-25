@@ -13,7 +13,7 @@ from typing import Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 
-from .compat import BaseEstimator
+from .compat import BaseEstimator, RegressorMixin
 
 
 @dataclass(frozen=True)
@@ -862,7 +862,7 @@ class AOMControlSelector(BaseEstimator):
         raise ValueError(f"unsupported head: {spec.head}")
 
 
-class AOMRobustHPORegressor(BaseEstimator):
+class AOMRobustHPORegressor(RegressorMixin, BaseEstimator):
     """Configurable end-user AOM robust-HPO regressor.
 
     This estimator builds a source-free spectral preprocessing bank, evaluates
@@ -1114,7 +1114,7 @@ def _solve_simplex_qp(Z: np.ndarray, y: np.ndarray, regularizer: float) -> np.nd
     return weights
 
 
-class AOMRidgeBlender(BaseEstimator):
+class AOMRidgeBlender(RegressorMixin, BaseEstimator):
     """Fold-safe simplex blender for AOM-Ridge preprocessing candidates.
 
     Each candidate is evaluated with outer-CV out-of-fold predictions. The OOF
@@ -1583,7 +1583,7 @@ def _default_operator_pls_bank(p: int) -> dict[str, np.ndarray]:
     return out
 
 
-class AOMOperatorPLSStack(BaseEstimator):
+class AOMOperatorPLSStack(RegressorMixin, BaseEstimator):
     """Guarded per-operator PLS score stack with a Ridge head.
 
     This reference estimator reproduces the deployable-compatible
@@ -1884,7 +1884,7 @@ class AOMOperatorPLSStack(BaseEstimator):
         return float(np.mean(losses))
 
 
-class AOMTrueBankEndpointPortfolio(BaseEstimator):
+class AOMTrueBankEndpointPortfolio(RegressorMixin, BaseEstimator):
     """Guarded train-CV selector over true-bank endpoint estimators.
 
     This reference object receives already-built endpoint estimators. It does
@@ -1991,7 +1991,7 @@ class AOMTrueBankEndpointPortfolio(BaseEstimator):
         return out
 
 
-class AOMMidPEndpointStack(BaseEstimator):
+class AOMMidPEndpointStack(RegressorMixin, BaseEstimator):
     """Train-OOF pairwise endpoint stack for the mid-p AOM portfolio.
 
     The implementation is intentionally dependency-light. It evaluates
@@ -2139,7 +2139,7 @@ class AOMMidPEndpointStack(BaseEstimator):
         return (w_left, 1.0 - w_left)
 
 
-class AOMFallbackBlendGate(BaseEstimator):
+class AOMFallbackBlendGate(RegressorMixin, BaseEstimator):
     """Conservative OOF gate for an optional candidate endpoint.
 
     The base estimator is always available. The candidate estimator is admitted
@@ -2266,7 +2266,7 @@ class AOMFallbackBlendGate(BaseEstimator):
         return best_weight, best_rmse
 
 
-class AOMEndpointMarginStabilityGate(BaseEstimator):
+class AOMEndpointMarginStabilityGate(RegressorMixin, BaseEstimator):
     """Train-only CV/OOF agreement gate for endpoint candidates.
 
     The gate scores endpoint candidates with two train-only splitters:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import n4m
 from n4m.compose.aom_superblock import AOMOperatorPLSSpec, AOMOperatorPLSStack
@@ -24,6 +25,23 @@ from n4m.model_selection.aom_search import (
     AOMStructuralPolicyWithPgt1200Admissions,
     build_aom_control_chain_bank,
 )
+
+
+@pytest.mark.parametrize("model", [
+    AOMOperatorPLSStack(),
+    AOMRidgeBlender(),
+    AOMRobustHPORegressor(),
+    AOMRobustHPOCompact(),
+    AOMRobustHPOWide(),
+    AOMEndpointMarginStabilityGate(None, {"a": AOMRidgeBlender()}),
+    AOMFallbackBlendGate(None, None),
+    AOMMidPEndpointStack({"a": AOMRidgeBlender(), "b": AOMRidgeBlender()}),
+    AOMTrueBankEndpointPortfolio({"a": AOMRidgeBlender()}),
+], ids=lambda model: type(model).__name__)
+def test_sklearn_recognizes_the_portfolio_models_as_regressors(model) -> None:
+    base = pytest.importorskip("sklearn.base")
+    assert base.is_regressor(model)
+    assert not base.is_classifier(model)
 
 
 class ConstantRegressor:
