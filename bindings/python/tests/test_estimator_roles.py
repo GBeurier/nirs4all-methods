@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import pickle
+import typing
 from functools import cache
 from itertools import pairwise
 
@@ -1616,6 +1617,11 @@ def test_manifest_lists_every_generated_class():
     assert {m["method_id"] for m in doc["methods"]} == set(_REGISTRY)
     for m in doc["methods"]:
         assert roles.method_class(m["method_id"])._method_id == m["method_id"]
+
+
+def test_type_hints_of_the_generated_classes_resolve():
+    for cls in _REGISTRY.values():
+        assert "_param_types" in typing.get_type_hints(cls)
 
 
 def test_componentwise_boosting_centers_predictor_and_response():

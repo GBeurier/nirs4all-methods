@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -45,3 +47,9 @@ def test_generated_declarations_match_headers(generator):
     assert ast.dump(ast.parse(generator.generate())) == ast.dump(
         ast.parse(generator.OUTPUT.read_text(encoding="utf-8"))
     )
+
+
+def test_generator_does_not_use_the_encoding_of_the_system():
+    """The headers are UTF-8, and the default encoding of Windows is not."""
+    options = ["-X", "warn_default_encoding", "-W", "error::EncodingWarning"]
+    subprocess.run([sys.executable, *options, str(GENERATOR), "--check"], check=True)

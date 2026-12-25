@@ -255,7 +255,7 @@ def _parse_enum_types(headers: list[Path]) -> set[str]:
     """Collect every ``typedef enum ... n4m_*_t`` name across the headers."""
     enums: set[str] = set()
     for header in headers:
-        text = _strip_comments(header.read_text())
+        text = _strip_comments(header.read_text(encoding="utf-8"))
         # typedef enum [Tag] { ... } n4m_name_t;
         for match in re.finditer(
             r"typedef\s+enum\b[^{};]*\{[^}]*\}\s*(n4m_[a-z0-9_]+)\s*;", text, re.DOTALL
@@ -273,7 +273,7 @@ def _parse_prototypes(headers: list[Path]) -> list[tuple[str, list[str], str]]:
     seen: set[str] = set()
     proto_re = re.compile(r"N4M_API\s+(.*?)\)\s*;", re.DOTALL)
     for header in headers:
-        text = _strip_comments(header.read_text())
+        text = _strip_comments(header.read_text(encoding="utf-8"))
         for match in proto_re.finditer(text):
             body = re.sub(r"\s+", " ", match.group(1)).strip()
             open_paren = body.find("(")
@@ -307,7 +307,7 @@ def _parse_prototypes(headers: list[Path]) -> list[tuple[str, list[str], str]]:
 def _load_expected_symbols() -> set[str]:
     symbols = {
         line.strip()
-        for line in ABI_SNAPSHOT.read_text().splitlines()
+        for line in ABI_SNAPSHOT.read_text(encoding="utf-8").splitlines()
         if line.strip() and line.strip() != "N4M_2"
     }
     return symbols
@@ -317,7 +317,7 @@ def _load_rename_targets() -> set[str]:
     if not RENAME_MAP.exists():
         return set()
     targets: set[str] = set()
-    for line in RENAME_MAP.read_text().splitlines()[1:]:
+    for line in RENAME_MAP.read_text(encoding="utf-8").splitlines()[1:]:
         if not line.strip():
             continue
         cols = line.split("\t")
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     rendered = generate()
 
     if args.check:
-        current = OUTPUT.read_text() if OUTPUT.exists() else ""
+        current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         # Ruff may format the generated table; whitespace is not ABI drift.
         if not current or ast.dump(ast.parse(current)) != ast.dump(ast.parse(rendered)):
             sys.stderr.write(
@@ -400,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    OUTPUT.write_text(rendered)
+    OUTPUT.write_text(rendered, encoding="utf-8")
     sys.stdout.write(
         f"wrote {OUTPUT.relative_to(REPO_ROOT)} ({len(rendered.splitlines())} lines)\n"
     )

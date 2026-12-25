@@ -9,6 +9,9 @@ R and JS/WASM bindings read unchanged. :class:`RolePipeline` chains them into
 a native trained recipe.
 """
 
+# The classes name this module as theirs, so typing.get_type_hints looks here.
+from typing import ClassVar  # noqa: F401
+
 from ._base import (
     NativeAugmenter,
     NativeClassifier,
