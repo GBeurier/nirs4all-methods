@@ -127,6 +127,7 @@ CLASS_NAMES = {
     "models.local.local_ridge": "LocalRidge",
     "models.pls.dynamic_pls": "DynamicPLS",
     "models.specialized.exponential_pls": "ExponentialPLS",
+    "models.specialized.koopman_pls": "KoopmanPLS",
     "models.specialized.recursive": "RecursivePLS",
     "models.specialized.missing_aware_nipals": "MissingAwareNIPALS",
     "models.multiblock.so_pls": "SOPLS",

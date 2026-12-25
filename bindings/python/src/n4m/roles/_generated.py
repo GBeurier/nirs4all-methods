@@ -5187,6 +5187,65 @@ class GPRPLS(NativeRegressor):
         self.noise_level = noise_level
 
 
+class KoopmanPLS(NativeRegressor, NativeTransformer):
+    """Native ``models.specialized.koopman_pls`` (transformer, regressor)."""
+
+    _method_id = "models.specialized.koopman_pls"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "lambda_dyn": "double",
+        "lambda_reg_y": "double",
+        "max_iter": "int",
+        "tol": "double",
+        "standardize": "bool",
+        "feature_map": "enum",
+        "degree": "int",
+        "include_original": "bool",
+        "n_random_features": "int",
+        "gamma": "double",
+        "seed": "int",
+        "horizon": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "feature_map": (
+            "identity",
+            "polynomial",
+            "rbf",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=5,
+        lambda_dyn=1,
+        lambda_reg_y=1,
+        max_iter=500,
+        tol=1e-08,
+        standardize=True,
+        feature_map="identity",
+        degree=2,
+        include_original=True,
+        n_random_features=100,
+        gamma=0,
+        seed=None,
+        horizon=0,
+    ) -> None:
+        self.n_components = n_components
+        self.lambda_dyn = lambda_dyn
+        self.lambda_reg_y = lambda_reg_y
+        self.max_iter = max_iter
+        self.tol = tol
+        self.standardize = standardize
+        self.feature_map = feature_map
+        self.degree = degree
+        self.include_original = include_original
+        self.n_random_features = n_random_features
+        self.gamma = gamma
+        self.seed = seed
+        self.horizon = horizon
+
+
 class MissingAwareNIPALS(NativeRegressor):
     """Native ``models.specialized.missing_aware_nipals`` (regressor)."""
 
@@ -9398,6 +9457,7 @@ __all__ = [
     "KennardStone",
     "KernelPLS",
     "KernelRosipalTrejo",
+    "KoopmanPLS",
     "KubelkaMunk",
     "LinearDrift",
     "LinearRidgeGrid",

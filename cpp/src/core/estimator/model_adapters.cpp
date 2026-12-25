@@ -2,7 +2,7 @@
 //
 // Estimator adapters whose fitted state is a core kernel struct rather than
 // an N4MM model: the non-affine regressors (kernel PLS, GPR-on-PLS, LW-PLS,
-// PLS-GLM), PLS-Cox, missing-aware NIPALS, the OnPLS joint-score
+// PLS-GLM, Koopman PLS), PLS-Cox, missing-aware NIPALS, the OnPLS joint-score
 // transformer and the DS / PDS calibration-transfer maps. Fit, predict and transform run the core
 // kernels; the adapters only frame their state for N4ME.
 
@@ -17,6 +17,7 @@
 #include "core/extra_pls.hpp"
 #include "core/gpr_pls.hpp"
 #include "core/kernel_pls.hpp"
+#include "core/koopman_pls.hpp"
 #include "core/lw_pls.hpp"
 #include "core/multiblock_extensions.hpp"
 
@@ -432,6 +433,107 @@ class PlsGlmRegressor final : public CoreRegressor {
     core::PlsGlmResult model_;
 };
 
+// Koopman PLS: the map psi is replayed from the parameters and the stored
+// arrays; `groups` names the series and `external_parameter` the time step of
+// each training row. New rows need neither.
+class KoopmanPlsRegressor final : public CoreRegressor {
+  public:
+    KoopmanPlsRegressor() : CoreRegressor(N4M_CAP_TRANSFORM) {}
+
+    std::int64_t transform_cols() const noexcept override { return model_.n_components; }
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
+    n4m_status_t transform(n4m_context_t*, const n4m_matrix_view_t& X,
+                           n4m_matrix_view_t& out) const override {
+        std::vector<double> scores;
+        core::koopman_pls_scores(model_, X, scores);
+        return write_rows(scores, out);
+    }
+    n4m_status_t transform_with_inputs(n4m_context_t* ctx, const FitInputs& in,
+                                       n4m_matrix_view_t& out) const override {
+        return transform(ctx, *in.X, out);
+    }
+
+  protected:
+    n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
+                            const FitInputs& in) override {
+        n4m_status_t st = check_finite(static_cast<n4m_context_t*>(&ctx), in.X, "X");
+        if (st == N4M_OK) st = check_finite(static_cast<n4m_context_t*>(&ctx), in.Y, "y");
+        if (st != N4M_OK) return st;
+        core::KoopmanPlsOptions options;
+        options.n_components = to_i32(params.get_int("n_components"));
+        options.standardize = params.get_bool("standardize");
+        options.map = static_cast<core::KoopmanMap>(params.get_int("feature_map"));
+        options.degree = to_i32(params.get_int("degree"));
+        options.include_original = params.get_bool("include_original");
+        options.n_random_features = to_i32(params.get_int("n_random_features"));
+        options.gamma = params.get_double("gamma");
+        options.seed = static_cast<std::uint64_t>(params.get_int("seed"));
+        options.horizon = params.get_int("horizon");
+        st = core::fit_koopman_pls(ctx, options, *in.X, *in.Y, in.groups, in.external_parameter,
+                                   model_);
+        publish();
+        return st;
+    }
+    n4m_status_t predict_kernel(core::Context&, const n4m_matrix_view_t& X,
+                                std::vector<double>& out) const override {
+        core::predict_koopman_pls(model_, X, out);
+        return N4M_OK;
+    }
+    void save_kernel(n4m_state_writer_t* w) const override {
+        for (const auto* values : {&model_.x_mean, &model_.x_scale, &model_.frequencies,
+                                   &model_.offsets, &model_.z_mean, &model_.rotation,
+                                   &model_.score_coefficients, &model_.intercept, &model_.dynamics}) {
+            write_f64s(w, *values);
+        }
+        n4m_state_write_i64(w, model_.n_pairs);
+    }
+    bool load_kernel(const Params& params, n4m_state_reader_t* r, std::int64_t p,
+                     std::int64_t q) override {
+        model_ = core::KoopmanPlsModel{};
+        model_.n_features = p;
+        model_.n_targets = q;
+        model_.n_components = params.get_int("n_components");
+        model_.map = static_cast<core::KoopmanMap>(params.get_int("feature_map"));
+        model_.degree = params.get_int("degree");
+        model_.include_original = params.get_bool("include_original");
+        model_.horizon = params.get_int("horizon");
+        const std::int64_t k = model_.n_components;
+        // The payload bounds the map width before any array is sized from it.
+        const std::int64_t d = core::koopman_map_width(model_.map, p, model_.degree,
+                                                       model_.include_original,
+                                                       params.get_int("n_random_features"));
+        const bool rbf = model_.map == core::KoopmanMap::Rbf;
+        const std::int64_t bound = static_cast<std::int64_t>(r->remaining() / 8);
+        if (d <= 0 || d > bound || k > d || k * d > bound || (rbf && p > bound / d)) return false;
+        std::int64_t dynamic = 0;
+        const bool ok =
+            read_f64s(r, p, model_.x_mean) && read_f64s(r, p, model_.x_scale) &&
+            read_f64s(r, rbf ? p * d : 0, model_.frequencies) &&
+            read_f64s(r, rbf ? d : 0, model_.offsets) && read_f64s(r, d, model_.z_mean) &&
+            read_f64s(r, d * k, model_.rotation) && read_f64s(r, k * q, model_.score_coefficients) &&
+            read_f64s(r, q, model_.intercept) && n4m_state_peek_array_length(r, k * k, &dynamic) &&
+            (dynamic == k * k || (dynamic == 0 && model_.horizon == 0)) &&
+            read_f64s(r, dynamic, model_.dynamics) &&
+            n4m_state_read_i64(r, &model_.n_pairs);
+        publish();
+        return ok;
+    }
+
+  private:
+    void publish() {
+        const std::int64_t k = model_.n_components;
+        result_ = std::make_unique<n4m_method_result_t>();
+        result_->set_double_matrix("score_coefficients", model_.score_coefficients, k,
+                                   model_.n_targets);
+        result_->set_double_matrix("intercept", model_.intercept, 1, model_.n_targets);
+        if (!model_.dynamics.empty()) result_->set_double_matrix("dynamics", model_.dynamics, k, k);
+        result_->set_int64_vector("n_pairs", {model_.n_pairs});
+    }
+
+    core::KoopmanPlsModel model_;
+    std::unique_ptr<n4m_method_result_t> result_;
+};
+
 // PLS-Cox: Y holds the survival time (column 0) and the event indicator
 // (column 1, 1 = event, 0 = censored); predict returns the risk score.
 class PlsCoxRegressor final : public CoreRegressor {
@@ -666,6 +768,10 @@ std::unique_ptr<Adapter> make_missing_aware_nipals(const MethodSpec&) {
 
 std::unique_ptr<Adapter> make_pls_glm(const MethodSpec&) {
     return std::make_unique<PlsGlmRegressor>();
+}
+
+std::unique_ptr<Adapter> make_koopman_pls(const MethodSpec&) {
+    return std::make_unique<KoopmanPlsRegressor>();
 }
 
 std::unique_ptr<Adapter> make_pls_cox(const MethodSpec&) {

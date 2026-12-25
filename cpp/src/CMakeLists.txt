@@ -121,6 +121,7 @@ core/estimator/statistics_procedures.cpp
     core/componentwise_boosting.cpp
     core/extra_pls.cpp
     core/kernel_pls.cpp
+    core/koopman_pls.cpp
     core/multiblock_extensions.cpp
     core/pls_diagnostics.cpp
     core/pls_monitoring.cpp
