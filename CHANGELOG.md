@@ -34,6 +34,9 @@ old models, and they gave wrong predictions without a message: the corrected spe
 of an earlier release is refused, the message now says to fit it again. Models saved by
 1.10 load as before.
 
+Every language: `preprocessing.derivatives.savitzky_golay` with a window larger
+than the spectra is refused when it is fitted, and the message gives both numbers.
+
 The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.

@@ -246,3 +246,10 @@ def test_generic_savgol_even_zero_spacing_n4me_round_trip():
     assert restored.capabilities_ == fitted.capabilities_
     np.testing.assert_allclose(restored.transform(source.copy()), expected, atol=1e-9, rtol=1e-10)
     np.testing.assert_array_equal(source, before)
+
+
+def test_a_window_larger_than_the_spectra_is_refused_with_both_numbers():
+    spectra = np.reshape(SG_INPUT, (2, 8))
+    with pytest.raises(N4MError, match=r"window_length=9 is larger than the 8 columns of the spectra"):
+        roles.SavitzkyGolay(window_length=9, polyorder=2).fit(spectra)
+    assert roles.SavitzkyGolay(window_length=8, polyorder=2).fit(spectra).transform(spectra).shape == (2, 8)

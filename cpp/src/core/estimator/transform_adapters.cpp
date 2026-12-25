@@ -109,7 +109,7 @@ struct Kernel {
     bool stride_aware = false;
     n4m_status_t (*validate_input)(const n4m_matrix_view_t&) = nullptr;
     bool (*is_affine)(const H*) = nullptr;
-    n4m_status_t (*validate_params)(n4m_context_t*, const Params&) = nullptr;
+    n4m_status_t (*validate_params)(n4m_context_t*, const Params&, std::int64_t width) = nullptr;
     void (*output_positions)(const Params&, std::int64_t, std::vector<double>&) = nullptr;
 };
 
@@ -190,7 +190,7 @@ class StatelessTransformAdapter final : public Adapter {
         result_.reset();
         n_features_ = 0;
         if (kernel_.validate_params != nullptr) {
-            const auto st = kernel_.validate_params(ctx, params);
+            const auto st = kernel_.validate_params(ctx, params, width);
             if (st != N4M_OK) return st;
         }
         H* raw = nullptr;
@@ -398,7 +398,7 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
              *cols = width;
              return n4m_pp_rolling_ball_check_width(h, width);
          }};
-    kernel.validate_params = [](n4m_context_t* ctx, const Params& p) {
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p, std::int64_t) {
         const auto edge = p.get_int("edge_mode");
         if (p.get_int("radius_rule") == 0 || edge == 0) return N4M_OK;
         const std::string message =
@@ -511,14 +511,23 @@ std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_savitzky_golay(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_savgol_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_savitzky_golay_create(
-                 h, i32(p.get_int("window_length")), i32(p.get_int("polyorder")),
-                 i32(p.get_int("deriv")), p.get_double("delta"),
-                 static_cast<n4m_pp_savgol_mode_t>(p.get_int("mode")), p.get_double("cval"));
-         },
-         n4m_transform_savitzky_golay_transform, n4m_transform_savitzky_golay_destroy, {}}), kAffineAligned);
+    Kernel<n4m_pp_savgol_handle_t> kernel{
+        [](auto** h, const Params& p) {
+            return n4m_transform_savitzky_golay_create(
+                h, i32(p.get_int("window_length")), i32(p.get_int("polyorder")),
+                i32(p.get_int("deriv")), p.get_double("delta"),
+                static_cast<n4m_pp_savgol_mode_t>(p.get_int("mode")), p.get_double("cval"));
+        },
+        n4m_transform_savitzky_golay_transform, n4m_transform_savitzky_golay_destroy, {}};
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p, std::int64_t width) {
+        const auto window = p.get_int("window_length");
+        if (window <= width) return N4M_OK;
+        const std::string message = "window_length=" + std::to_string(window) + " is larger than the " +
+                                    std::to_string(width) + " columns of the spectra";
+        set_error(ctx, message.c_str());
+        return N4M_ERR_INVALID_ARGUMENT;
+    };
+    return with_traits(stateless(std::move(kernel)), kAffineAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_gaussian(const MethodSpec&) {
@@ -623,7 +632,7 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
                                     static_cast<double*>(out.data));
          },
          n4m_pp_rnv_state_free, {}};
-    kernel.validate_params = [](n4m_context_t* ctx, const Params& p) {
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p, std::int64_t) {
         const bool center = p.get_bool("with_center");
         const bool scale = p.get_bool("with_scale");
         if (center && scale) return N4M_OK;
