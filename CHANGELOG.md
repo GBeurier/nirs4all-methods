@@ -213,6 +213,9 @@ the mean of the target. Other fits keep their bytes.
 Every language: PLS-GLM with the Gaussian family fits spectra that have bands of almost zero, and
 stops at the rank of the data when more components are asked. 1.10 refused these.
 
+Python: scikit-learn `clone`, and so `GridSearchCV` and `cross_val_predict`, accept the
+fifteen AOM and filter classes with a list among their settings.
+
 Every language: `UVE(resampling="monte_carlo")` is two to four times faster and AOM with one
 operator for each component up to 40 % faster, with the same results.
 

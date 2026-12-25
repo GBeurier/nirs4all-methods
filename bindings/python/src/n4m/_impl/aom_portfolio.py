@@ -667,9 +667,9 @@ class AOMControlSelector(BaseEstimator):
             raise ValueError("unsupported ensemble_aggregation")
         self.chain_bank = dict(chain_bank)
         self.chains = tuple(chains) if chains is not None else None
-        self.alphas = tuple(float(alpha) for alpha in alphas)
-        self.pls_components = tuple(int(n) for n in pls_components)
-        if any(n < 1 for n in self.pls_components):
+        self.alphas = alphas
+        self.pls_components = pls_components
+        if any(n < 1 for n in pls_components):
             raise ValueError("pls_components must all be >= 1")
         self.heads = tuple(heads)
         self.cv = int(cv)
@@ -703,8 +703,8 @@ class AOMControlSelector(BaseEstimator):
             "criterion_aggregation": self.criterion_aggregation,
             "std_penalty": self.std_penalty,
             "heads": self.heads,
-            "alphas": self.alphas,
-            "pls_components": self.pls_components,
+            "alphas": tuple(float(alpha) for alpha in self.alphas),
+            "pls_components": tuple(int(n) for n in self.pls_components),
             "ensemble_top_k": self.ensemble_top_k,
             "ensemble_aggregation": self.ensemble_aggregation,
             "metadata_used_for_routing": False,
@@ -740,11 +740,11 @@ class AOMControlSelector(BaseEstimator):
         specs = []
         for chain_name in chain_bank:
             if "ridge" in self.heads:
-                specs.extend(AOMCandidateSpec(chain_name, "ridge", alpha) for alpha in self.alphas)
+                specs.extend(AOMCandidateSpec(chain_name, "ridge", float(alpha)) for alpha in self.alphas)
             if "pls" in self.heads:
                 specs.extend(
                     AOMCandidateSpec(chain_name, "pls", float(n_components))
-                    for n_components in self.pls_components
+                    for n_components in map(int, self.pls_components)
                 )
         if not specs:
             raise ValueError("candidate pool is empty")
@@ -895,8 +895,8 @@ class AOMRobustHPORegressor(RegressorMixin, BaseEstimator):
         self.extra_chains = dict(extra_chains) if extra_chains is not None else None
         self.chains = tuple(chains) if chains is not None else None
         self.heads = tuple(heads)
-        self.alphas = tuple(float(alpha) for alpha in alphas)
-        self.pls_components = tuple(int(n) for n in pls_components)
+        self.alphas = alphas
+        self.pls_components = pls_components
         self.cv = int(cv)
         self.repeats = int(repeats)
         self.cv_mode = cv_mode
@@ -1151,8 +1151,8 @@ class AOMRidgeBlender(RegressorMixin, BaseEstimator):
         self.chain_bank = dict(chain_bank) if chain_bank is not None else None
         self.extra_chains = dict(extra_chains) if extra_chains is not None else None
         self.chains = tuple(chains) if chains is not None else None
-        self.alphas = tuple(float(alpha) for alpha in alphas)
-        if not self.alphas:
+        self.alphas = alphas
+        if len(alphas) == 0:
             raise ValueError("alphas must not be empty")
         self.cv = int(cv)
         self.shuffle = bool(shuffle)
@@ -1249,7 +1249,7 @@ class AOMRidgeBlender(RegressorMixin, BaseEstimator):
             "random_state": self.random_state,
             "profile": self.profile,
             "chain_names": list(default_chain_names),
-            "alphas": list(self.alphas),
+            "alphas": [float(alpha) for alpha in self.alphas],
             "dataset_id": meta.dataset_id,
             "database_name": meta.database_name,
             "metadata_used_for_routing": False,
@@ -1322,7 +1322,7 @@ class AOMRidgeBlender(RegressorMixin, BaseEstimator):
         for chain_name, chain in chain_bank.items():
             for alpha in self.alphas:
                 labels.append(f"{chain_name}__ridge_a{alpha:g}")
-                candidates.append(_ChainRidgeCandidate(chain, alpha))
+                candidates.append(_ChainRidgeCandidate(chain, float(alpha)))
         if not candidates:
             raise ValueError("AOMRidgeBlender candidate pool is empty")
         return labels, candidates, tuple(chain_bank)
@@ -1614,11 +1614,11 @@ class AOMOperatorPLSStack(RegressorMixin, BaseEstimator):
         if cv_mode not in {"contiguous", "shuffled", "both"}:
             raise ValueError("cv_mode must be contiguous, shuffled, or both")
         self.operator_bank = dict(operator_bank) if operator_bank is not None else None
-        self.components = tuple(int(component) for component in components)
-        if not self.components or any(component < 1 for component in self.components):
+        self.components = components
+        if len(components) == 0 or any(component < 1 for component in components):
             raise ValueError("components must contain positive integers")
-        self.alphas = tuple(float(alpha) for alpha in alphas)
-        if not self.alphas:
+        self.alphas = alphas
+        if len(alphas) == 0:
             raise ValueError("alphas must not be empty")
         self.cv = int(cv)
         self.cv_mode = cv_mode
@@ -1640,8 +1640,8 @@ class AOMOperatorPLSStack(RegressorMixin, BaseEstimator):
         meta = AOMStructuralPolicy._coerce_metadata(metadata)
         matrices, operator_names = self._resolved_operator_matrices(X_arr.shape[1])
         specs = [
-            AOMOperatorPLSSpec(component, alpha)
-            for component in self.components
+            AOMOperatorPLSSpec(component, float(alpha))
+            for component in map(int, self.components)
             for alpha in self.alphas
         ]
         selected_spec, score_map = self._select_spec(

@@ -366,7 +366,7 @@ class CompositeFilter(_NativeHandle):
         except KeyError as exc:
             raise ValueError(f"Unknown CompositeFilter mode: {mode!r}") from exc
         self.mode = mode
-        self.filters = list(filters)
+        self.filters = filters
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -414,7 +414,7 @@ class CompositeFilter(_NativeHandle):
             )
 
     def add(self, filt):
-        self.filters.append(filt)
+        self.filters = [*self.filters, filt]
         if self._handle is not None and self._handle.value:
             self._ensure_handle()
         return self

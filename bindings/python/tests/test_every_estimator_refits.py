@@ -48,6 +48,7 @@ from n4m.compose.preprocessing import NativePreprocessingPipeline
 from n4m.estimators.regression.sparse import GroupSparsePLS
 from n4m.feature_selection.generic import Selector
 from n4m.model_selection import aom_calibration
+from sklearn.base import BaseEstimator, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.linear_model import Ridge
 
@@ -822,3 +823,27 @@ def test_results_equal_an_independent_computation(cls):
     np.testing.assert_allclose(
         actual.reshape(len(NEW), -1), reference().reshape(len(NEW), -1),
         rtol=0, atol=atol)
+
+
+def test_scikit_learn_copies_the_classes_with_lists_as_settings():
+    """``clone`` wants the settings as they were given: the class must not convert them."""
+    from n4m._impl import aom_portfolio, native_sweeps
+    from n4m._impl.filters import CompositeFilter, HighLeverageFilter
+
+    copied = 0
+    for module in (aom_portfolio, native_sweeps):
+        for name, role in vars(module).items():
+            if not (isinstance(role, type) and issubclass(role, BaseEstimator) and role.__module__ == module.__name__):
+                continue
+            settings = inspect.signature(role).parameters
+            lists = {key: [2, 3] for key in ("components", "pls_components") if key in settings}
+            lists |= {key: [0.1, 1.0] for key in ("alphas", "ridge_lambdas") if key in settings}
+            if name.startswith("_") or not lists or any(value.default is value.empty for value in settings.values()):
+                continue
+            copy = clone(role(**lists))
+            assert {key: getattr(copy, key) for key in lists} == lists, name
+            copied += 1
+    assert copied >= 15
+    parts = [HighLeverageFilter()]
+    assert len(clone(CompositeFilter(filters=parts)).add(HighLeverageFilter()).filters) == 2
+    assert len(parts) == 1

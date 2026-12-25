@@ -466,9 +466,7 @@ class NativePLSRegressor(_NativeDirectMomentRegressor):
         cuda_pls_many_batched: bool | None = None,
     ) -> None:
         self.n_components = int(n_components)
-        self.pls_components = (
-            None if pls_components is None else tuple(int(v) for v in pls_components)
-        )
+        self.pls_components = pls_components
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.center_x = center_x
@@ -761,9 +759,9 @@ class NativeMomentSweepRegressor(_NativeLinearResultRegressor):
     ) -> None:
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
-        self.pls_components = None if pls_components is None else tuple(int(v) for v in pls_components)
-        self.heads = tuple(heads)
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
@@ -869,9 +867,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
         self.meta_alpha = float(meta_alpha)
         self.ridge_alpha = float(ridge_alpha)
         self.n_components = int(n_components)
-        self.pls_components = (
-            None if pls_components is None else tuple(int(v) for v in pls_components)
-        )
+        self.pls_components = pls_components
         self.cppls_gamma = float(cppls_gamma)
         self.continuum_alpha = float(continuum_alpha)
         self.ecr_alpha = float(ecr_alpha)
@@ -1290,9 +1286,9 @@ class NativeAOMSweepRegressor(_NativeLinearResultRegressor):
         self.profile = profile
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
-        self.pls_components = None if pls_components is None else tuple(int(v) for v in pls_components)
-        self.heads = tuple(heads)
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
@@ -1465,7 +1461,7 @@ class NativeAOMRidgeGlobalRegressor(_NativeLinearResultRegressor):
         self.operators = operators
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
+        self.ridge_lambdas = ridge_lambdas
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
@@ -3241,7 +3237,7 @@ class NativeAOMRobustHPORegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.profile = profile
         self.cv = int(cv)
-        self.heads = tuple(heads)
+        self.heads = heads
 
     def fit(self, X, y):
         X_arr = _as_X(X)
@@ -3334,7 +3330,7 @@ class NativeAOMRidgeBlenderRegressor(RegressorMixin, BaseEstimator):
         self.profile = profile
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
+        self.ridge_lambdas = ridge_lambdas
         self.regularizer = float(regularizer)
         self.center_x = center_x
         self.scale_x = scale_x
@@ -3450,7 +3446,7 @@ class NativeAOMRidgeSuperblockRegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.operators = operators
         self.alpha = alpha
-        self.alphas = tuple(float(v) for v in alphas)
+        self.alphas = alphas
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.block_scaling = block_scaling
@@ -3548,7 +3544,7 @@ class NativeAOMRidgeMKLSuperblockRegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.operators = operators
         self.alpha = alpha
-        self.alphas = tuple(float(v) for v in alphas)
+        self.alphas = alphas
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.mkl_top_k = int(mkl_top_k)
@@ -3666,7 +3662,7 @@ class NativeAOMRidgeActiveSuperblockRegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.operators = operators
         self.alpha = alpha
-        self.alphas = tuple(float(v) for v in alphas)
+        self.alphas = alphas
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.active_top_m = int(active_top_m)
@@ -3793,9 +3789,7 @@ class NativeAOMPLSSuperblockRegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.operators = operators
         self.n_components = int(n_components)
-        self.pls_components = (
-            None if pls_components is None else tuple(int(v) for v in pls_components)
-        )
+        self.pls_components = pls_components
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.block_scaling = block_scaling
@@ -3916,11 +3910,9 @@ class NativeAOMRidgePLSSuperblockRegressor(RegressorMixin, BaseEstimator):
     ) -> None:
         self.operators = operators
         self.n_components = int(n_components)
-        self.pls_components = (
-            None if pls_components is None else tuple(int(v) for v in pls_components)
-        )
+        self.pls_components = pls_components
         self.ridge_lambda = None if ridge_lambda is None else float(ridge_lambda)
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
+        self.ridge_lambdas = ridge_lambdas
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.block_scaling = block_scaling
@@ -4035,11 +4027,9 @@ class NativeAOMChainRidgePLSRegressor(RegressorMixin, BaseEstimator):
         )
         self.max_chains = None if max_chains is None else int(max_chains)
         self.n_components = int(n_components)
-        self.pls_components = (
-            None if pls_components is None else tuple(int(v) for v in pls_components)
-        )
+        self.pls_components = pls_components
         self.ridge_lambda = None if ridge_lambda is None else float(ridge_lambda)
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
+        self.ridge_lambdas = ridge_lambdas
         self.cv = int(cv)
         self.fold_ids = fold_ids
         self.center_x = bool(center_x)
@@ -4149,8 +4139,8 @@ class NativeAOMOperatorPLSStackRegressor(RegressorMixin, BaseEstimator):
         self.profile = profile
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.components = tuple(int(v) for v in components)
-        self.alphas = tuple(float(v) for v in alphas)
+        self.components = components
+        self.alphas = alphas
         self.std_penalty = float(std_penalty)
         self.gap_penalty = float(gap_penalty)
 
