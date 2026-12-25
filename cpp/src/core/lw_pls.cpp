@@ -152,8 +152,9 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
 // ---------------------------------------------------------------------------
 // Gaussian-weighted local PLS (default mode).
 //
-// This mirrors the nirs4all reference implementation
-// (operators/models/sklearn/lwpls.py::_lwpls_predict) exactly:
+// This follows the former nirs4all implementation
+// (operators/models/sklearn/lwpls.py::_lwpls_predict), except for a query far from all
+// training rows: the nearest distance is subtracted first, so the weights never underflow.
 //   - Euclidean distances are computed on the *raw* training rows (the caller
 //     is expected to standardize X / y upstream, just like sklearn's
 //     StandardScaler does in the reference). pls4all does not apply an
