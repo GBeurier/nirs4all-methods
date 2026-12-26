@@ -206,6 +206,31 @@ void test_snv_variance_domain() {
     N4M_TEST_REQUIRE(failures.empty());
 }
 
+// Rows go through SNV by four: each has the bytes that it gets alone, also
+// next to a constant row, a row with a missing value and rows of other sizes.
+void test_snv_rows_are_independent() {
+    constexpr std::int64_t rows = 15, cols = 131;
+    std::vector<double> X(rows * cols), Y(rows * cols), one(cols);
+    for (std::int64_t i = 0; i < rows * cols; ++i) {
+        const std::int64_t row = i / cols;
+        X[i] = std::sin(static_cast<double>(i * i % 9973)) * std::pow(10.0, 25.0 * (row % 5) - 50.0);
+        if (row == 9) X[i] = 2.5;
+    }
+    X[14 * cols + 3] = std::nan("");
+    n4m_pp_snv_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_snv_create(&h, 1, 1, 1) == N4M_OK);
+    const auto view = [](double* data, std::int64_t n) { return make_rowmajor_view(data, n, cols); };
+    N4M_TEST_REQUIRE(n4m_transform_snv_transform(h, view(X.data(), rows), view(Y.data(), rows)) == N4M_OK);
+    for (std::int64_t i = 0; i < rows; ++i) {
+        N4M_TEST_REQUIRE(n4m_transform_snv_transform(h, view(X.data() + i * cols, 1),
+                                                     view(one.data(), 1)) == N4M_OK);
+        N4M_TEST_REQUIRE(std::memcmp(one.data(), Y.data() + i * cols, cols * sizeof(double)) == 0);
+    }
+    N4M_TEST_REQUIRE(n4m_transform_snv_transform(h, view(X.data(), rows), view(X.data(), rows)) == N4M_OK);
+    N4M_TEST_REQUIRE(std::memcmp(X.data(), Y.data(), sizeof(double) * cols * 14) == 0);
+    n4m_transform_snv_destroy(h);
+}
+
 void test_lsnv_smoke() {
     double X[10] = {1.0, 1.0, 2.0, 5.0, 3.0, 2.0, 4.0, 6.0, 5.0, 3.0};
     double Y[10] = {0};
@@ -597,6 +622,7 @@ void register_preprocessing_stateless_tests(n4m_testing::Runner& r);
 void register_preprocessing_stateless_tests(n4m_testing::Runner& r) {
     r.run("pp_snv_variance_domain", test_snv_variance_domain);
     r.run("pp_snv_smoke",                  test_snv_smoke);
+    r.run("pp_snv_rows_are_independent",   test_snv_rows_are_independent);
     r.run("pp_snv_numerical_guards",       test_snv_numerical_guards);
     r.run("pp_snv_parity",                 verify_snv_parity);
     r.run("pp_lsnv_small_variance",        test_lsnv_small_variance);

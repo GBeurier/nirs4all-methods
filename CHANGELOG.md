@@ -17,6 +17,9 @@ that neither rises nor falls is refused with a text.
 Every language: `preprocessing.resampling.kbins_discretizer` with `return_centers`
 also gives `bin_edges`, the edges that it compares with. Its bins do not change.
 
+Every language: `preprocessing.scatter.snv` is 1.8 to 3.7 times faster on several rows,
+according to the compiler, and 1.4 times on one row. The results have the same bytes.
+
 New classifier in every language: AOM-PLS-DA (`aom_pop.aom_pls_da`, in Python
 `n4m.roles.AOMPLSDA`). It chooses preprocessing operators and the PLS component
 count by cross-validation on balanced class columns, then fits a class-weighted

@@ -31,6 +31,7 @@
 
 #include "snv.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -75,6 +76,11 @@ static void snv_acc_add(snv_acc_t* a, double v) {
     a->sum = t;
 }
 
+/* fmax for values that are not NaN: compilers call libm for fmax. */
+static double snv_max(double a, double b) {
+    return b > a ? b : a;
+}
+
 /* Exact power-of-two scaling. ldexp is a libm call (no WebAssembly instruction), so
  * the hot loops multiply by a precomputed 2^k instead. Multiplying by an exactly
  * representable power of two is one correctly rounded operation, bit-identical to
@@ -115,7 +121,7 @@ static n4m_status_t snv_row_finite(const n4m_pp_snv_state_t* state, const double
     const double n = (double)cols;
     const double u = 0x1p-53;
     double amax = 0.0;
-    for (int64_t j = 0; j < cols; ++j) amax = fmax(amax, fabs(x[j]));
+    for (int64_t j = 0; j < cols; ++j) amax = snv_max(amax, fabs(x[j]));
     const int e = ilogb(amax);
     const snv_pow2_t down_e = snv_pow2(-e);
     /* Mean as a double-double m_hi + m_lo from the unevaluated Neumaier pair
@@ -135,7 +141,7 @@ static n4m_status_t snv_row_finite(const n4m_pp_snv_state_t* state, const double
     for (int64_t j = 0; j < cols; ++j) {
         const double d = fabs((snv_scale(x[j], down_e) - m_hi) - m_lo);
         abs_dev += d;
-        dmax = fmax(dmax, d);
+        dmax = snv_max(dmax, d);
     }
     if (bound) *bound = (double)NAN;
     /* The apply boundary requires a positive denominator when scaling. */
@@ -172,7 +178,7 @@ static n4m_status_t snv_row_finite(const n4m_pp_snv_state_t* state, const double
             v = snv_scale(y / sd_t, down_k);
         }
         if (!isfinite(v)) return N4M_ERR_NUMERICAL_FAILURE;
-        zmax = fmax(zmax, fabs(v));
+        zmax = snv_max(zmax, fabs(v));
         out[j] = v;
     }
     if (bound && state->with_mean) {
@@ -184,6 +190,119 @@ static n4m_status_t snv_row_finite(const n4m_pp_snv_state_t* state, const double
                  8.0 * u * zmax;
     }
     return N4M_OK;
+}
+
+/* Rows and columns that the loops below treat together. */
+enum { SNV_LANES = 4, SNV_CHUNK = 64 };
+
+/* Adds the rows of `v` to the accumulators of the lanes. */
+static void snv_lanes_sum(const double* v, int64_t cols, double* sum, double* comp) {
+    double s[SNV_LANES], c[SNV_LANES];
+    for (int l = 0; l < SNV_LANES; ++l) {
+        s[l] = sum[l];
+        c[l] = comp[l];
+    }
+    for (int64_t j = 0; j < cols; ++j, v += SNV_LANES) {
+        double t[SNV_LANES], z[SNV_LANES];
+        /* Knuth's TwoSum: the error of the branches of snv_acc_add, exact too. */
+        for (int l = 0; l < SNV_LANES; ++l) t[l] = s[l] + v[l];
+        for (int l = 0; l < SNV_LANES; ++l) z[l] = t[l] - s[l];
+        for (int l = 0; l < SNV_LANES; ++l) c[l] += (s[l] - (t[l] - z[l])) + (v[l] - z[l]);
+        for (int l = 0; l < SNV_LANES; ++l) s[l] = t[l];
+    }
+    for (int l = 0; l < SNV_LANES; ++l) {
+        sum[l] = s[l];
+        comp[l] = c[l];
+    }
+}
+
+/* Four finite, non-constant rows at once, centred and scaled: the operations of
+ * snv_row_finite in the same order for each row, so the same bits. The sums of
+ * one row are a chain that a processor cannot shorten; four independent chains
+ * run together. Returns 0 when a row needs the general path. */
+static int snv_four_rows(const double* x, int64_t cols, int64_t denom_count, double* work,
+                         double* out) {
+    const double n = (double)cols;
+    double down[SNV_LANES], sum[SNV_LANES] = {0}, comp[SNV_LANES] = {0};
+    double m_hi[SNV_LANES], m_lo[SNV_LANES], dmax[SNV_LANES] = {0};
+    for (int l = 0; l < SNV_LANES; ++l) {
+        const double* row = x + l * cols;
+        double top[4] = {0};
+        int constant = 1, finite = 1;
+        int64_t j = 0;
+        for (; j + 4 <= cols; j += 4) {
+            for (int i = 0; i < 4; ++i) {
+                const double a = fabs(row[j + i]);
+                top[i] = snv_max(top[i], a);
+                finite &= a <= DBL_MAX;
+                constant &= row[j + i] == row[0];
+            }
+        }
+        for (; j < cols; ++j) {
+            const double a = fabs(row[j]);
+            top[0] = snv_max(top[0], a);
+            finite &= a <= DBL_MAX;
+            constant &= row[j] == row[0];
+        }
+        for (int i = 1; i < 4; ++i) top[0] = snv_max(top[0], top[i]);
+        if (!finite || constant) return 0;
+        const snv_pow2_t scale = snv_pow2(-ilogb(top[0]));
+        if (!scale.exact) return 0;
+        down[l] = scale.factor;
+    }
+    const double *x0 = x, *x1 = x + cols, *x2 = x + 2 * cols, *x3 = x + 3 * cols;
+    for (int64_t j = 0; j < cols; ++j) {
+        double* y = work + SNV_LANES * j;
+        y[0] = x0[j] * down[0];
+        y[1] = x1[j] * down[1];
+        y[2] = x2[j] * down[2];
+        y[3] = x3[j] * down[3];
+    }
+    snv_lanes_sum(work, cols, sum, comp);
+    for (int l = 0; l < SNV_LANES; ++l) {
+        m_hi[l] = sum[l] / n;
+        m_lo[l] = (fma(-m_hi[l], n, sum[l]) + comp[l]) / n;
+        sum[l] = comp[l] = 0.0;
+    }
+    for (int64_t j = 0; j < cols; ++j) {
+        double* y = work + SNV_LANES * j;
+        for (int l = 0; l < SNV_LANES; ++l) {
+            y[l] = (y[l] - m_hi[l]) - m_lo[l];
+            const double d = fabs(y[l]);
+            dmax[l] = snv_max(dmax[l], d);
+        }
+    }
+    for (int l = 0; l < SNV_LANES; ++l) {
+        const snv_pow2_t scale = snv_pow2(dmax[l] > 0.0 ? -ilogb(dmax[l]) : -2000);
+        if (!scale.exact) return 0;
+        down[l] = scale.factor;
+    }
+    for (int64_t j = 0; j < cols; j += SNV_CHUNK) {
+        double square[SNV_LANES * SNV_CHUNK];
+        const int64_t width = cols - j < SNV_CHUNK ? cols - j : SNV_CHUNK;
+        double* y = work + SNV_LANES * j;
+        for (int64_t i = 0; i < width; ++i) {
+            for (int l = 0; l < SNV_LANES; ++l) {
+                const double t = y[SNV_LANES * i + l] * down[l];
+                y[SNV_LANES * i + l] = t;
+                square[SNV_LANES * i + l] = t * t;
+            }
+        }
+        snv_lanes_sum(square, width, sum, comp);
+    }
+    for (int l = 0; l < SNV_LANES; ++l) {
+        sum[l] = sqrt((sum[l] + comp[l]) / (double)denom_count);
+    }
+    /* The largest |t| of a row lies in [1, 2), so its SD is positive and t / SD finite. */
+    for (int64_t j = 0; j < cols; ++j) {
+        double* y = work + SNV_LANES * j;
+        for (int l = 0; l < SNV_LANES; ++l) y[l] /= sum[l];
+        out[j] = y[0];
+        out[cols + j] = y[1];
+        out[2 * cols + j] = y[2];
+        out[3 * cols + j] = y[3];
+    }
+    return 1;
 }
 
 n4m_status_t n4m_pp_snv_apply_bounded(const n4m_pp_snv_state_t* state,
@@ -199,7 +318,22 @@ n4m_status_t n4m_pp_snv_apply_bounded(const n4m_pp_snv_state_t* state,
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const int64_t denom_count = (int64_t)cols - (int64_t)state->ddof;
-    for (int64_t i = 0; i < rows; ++i) {
+    /* Without the memory for it, the rows go one by one. */
+    const int four = state->with_mean && state->with_std && row_bounds == NULL && cols > 0 &&
+                     rows >= SNV_LANES;
+    double* work = four ? (double*)malloc((size_t)cols * SNV_LANES * sizeof(double)) : NULL;
+    n4m_status_t st = N4M_OK;
+    int64_t one_by_one = 0; /* rows of a group of four that needs the general path */
+    for (int64_t i = 0; i < rows && st == N4M_OK; ++i) {
+        if (work != NULL && one_by_one == 0 && rows - i >= SNV_LANES) {
+            if (snv_four_rows(X + (size_t)i * (size_t)cols, cols, denom_count, work,
+                              out + (size_t)i * (size_t)cols)) {
+                i += SNV_LANES - 1;
+                continue;
+            }
+            one_by_one = SNV_LANES;
+        }
+        if (one_by_one > 0) --one_by_one;
         const double* row_in = X + (size_t)i * (size_t)cols;
         double*       row_out = out + (size_t)i * (size_t)cols;
         double* bound = row_bounds ? row_bounds + i : NULL;
@@ -225,10 +359,10 @@ n4m_status_t n4m_pp_snv_apply_bounded(const n4m_pp_snv_state_t* state,
             for (int64_t j = 0; j < cols; ++j) row_out[j] = row_in[j];
             continue;
         }
-        const n4m_status_t st = snv_row_finite(state, row_in, cols, denom_count, row_out, bound);
-        if (st != N4M_OK) return st;
+        st = snv_row_finite(state, row_in, cols, denom_count, row_out, bound);
     }
-    return N4M_OK;
+    free(work);
+    return st;
 }
 
 n4m_status_t n4m_pp_snv_apply(const n4m_pp_snv_state_t* state,
