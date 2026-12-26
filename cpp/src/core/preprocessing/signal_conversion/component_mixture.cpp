@@ -55,10 +55,13 @@ const char* band_table_error(const BandTable& bands, std::int64_t n_components) 
         return std::all_of(v.begin(), v.end(), [](double x) { return std::isfinite(x); });
     };
     const std::size_t n = bands.center.size();
+    const auto ordered = [&](auto wrong) {
+        return std::adjacent_find(bands.axis.begin(), bands.axis.end(), wrong) == bands.axis.end();
+    };
     if (bands.axis.empty() || !finite(bands.axis) ||
-        std::adjacent_find(bands.axis.begin(), bands.axis.end(),
-                           [](double a, double b) { return !(b > a); }) != bands.axis.end())
-        return "wavelengths must be finite and strictly increasing";
+        (!ordered([](double a, double b) { return !(b > a); }) &&
+         !ordered([](double a, double b) { return !(b < a); })))
+        return "wavelengths must be finite and strictly increasing or strictly decreasing";
     if (n == 0 || bands.sigma.size() != n || bands.amplitude.size() != n ||
         (!bands.gamma.empty() && bands.gamma.size() != n) ||
         (!bands.component.empty() && bands.component.size() != n))

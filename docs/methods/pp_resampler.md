@@ -108,7 +108,7 @@ No single canonical paper: the supported linear, nearest, and not-a-knot cubic i
 
 ### Mathematical principle
 
-Fit stores a strictly increasing source wavelength grid, optional crop indices, and target bracketing. Transform evaluates each row on configured target wavelengths by linear, nearest, or not-a-knot cubic interpolation, with explicit fill/extrapolation rules.
+Fit stores a strictly increasing or strictly decreasing source wavelength grid, optional crop indices, and target bracketing. Transform evaluates each row on configured target wavelengths by linear, nearest, or not-a-knot cubic interpolation, with explicit fill/extrapolation rules.
 
 ### Appropriate uses
 

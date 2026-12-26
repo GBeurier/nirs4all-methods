@@ -137,6 +137,68 @@ void test_resampler_smoke() {
     n4m_transform_resampler_destroy(nullptr);
 }
 
+// A descending source axis (FT-NIR, 10000 to 4000 cm-1) gives the bytes of the
+// same columns in ascending order, for every method, with a crop and outside
+// the axis. A descending target gives its columns in that order.
+void test_resampler_descending() {
+    constexpr std::int64_t n = 9, m = 5;
+    const double up[n] = {4000, 4700, 5500, 6000, 6900, 7700, 8300, 9100, 10000};
+    const double grid[m] = {3900, 4800, 6000, 7350, 9000};
+    double X[2 * n], down[n], X_down[2 * n], grid_down[m];
+    for (std::int64_t j = 0; j < n; ++j) {
+        down[j] = up[n - 1 - j];
+        for (std::int64_t i = 0; i < 2; ++i) {
+            X[i * n + j] = std::sin(static_cast<double>(3 * j + i));
+        }
+    }
+    for (std::int64_t j = 0; j < n; ++j) {
+        for (std::int64_t i = 0; i < 2; ++i) X_down[i * n + j] = X[i * n + n - 1 - j];
+    }
+    for (std::int64_t k = 0; k < m; ++k) grid_down[k] = grid[m - 1 - k];
+    const auto run = [](const double* axis, double* x, const double* target, std::int64_t n_target,
+                        int method, int crop, std::vector<double>& out) {
+        n4m_pp_resampler_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_resampler_create(&h, target, n_target, method, 4500.0,
+                                                        9500.0, crop, -7.0, 0, 0) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_transform_resampler_fit(h, axis, n) == N4M_OK);
+        const std::int64_t cols = n4m_transform_resampler_output_cols(h);
+        out.assign(static_cast<std::size_t>(2 * cols), 0.0);
+        N4M_TEST_REQUIRE(n4m_transform_resampler_transform(
+            h, make_rowmajor_view(x, 2, n), make_rowmajor_view(out.data(), 2, cols)) == N4M_OK);
+        n4m_transform_resampler_destroy(h);
+        return cols;
+    };
+    std::vector<double> want, got;
+    for (int method = 0; method <= 4; ++method) {
+        for (int crop = 0; crop <= 1; ++crop) {
+            run(up, X, grid, m, method, crop, want);
+            N4M_TEST_REQUIRE(want[0] == -7.0);
+            run(down, X_down, grid, m, method, crop, got);
+            N4M_TEST_REQUIRE(got == want);
+            run(down, X_down, grid_down, m, method, crop, got);
+            for (std::int64_t k = 0; k < 2 * m; ++k) {
+                N4M_TEST_REQUIRE(got[static_cast<std::size_t>(k)] ==
+                                 want[static_cast<std::size_t>(k / m * m + m - 1 - k % m)]);
+            }
+        }
+    }
+    // Without a target the columns keep the order of the input.
+    N4M_TEST_REQUIRE(run(down, X_down, nullptr, -1, 0, 0, got) == n);
+    N4M_TEST_REQUIRE(got == std::vector<double>(X_down, X_down + 2 * n));
+    N4M_TEST_REQUIRE(run(down, X_down, nullptr, -1, 0, 1, got) == n - 2);
+    N4M_TEST_REQUIRE(got[0] == X_down[1] && got[6] == X_down[7]);
+    // Neither increasing nor decreasing: refused, source and target.
+    const double wrong[4] = {3.0, 2.0, 2.5, 1.0};
+    const double equal[3] = {3.0, 2.0, 2.0};
+    n4m_pp_resampler_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_resampler_create(&h, wrong, 4, 0, 0, 0, 0, 0, 0, 0) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_transform_resampler_create(&h, nullptr, -1, 0, 0, 0, 0, 0, 0, 0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_resampler_fit(h, wrong, 4) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_transform_resampler_fit(h, equal, 3) == N4M_ERR_INVALID_ARGUMENT);
+    n4m_transform_resampler_destroy(h);
+}
+
 void test_crop_smoke() {
     double X[12] = {
         1.0, 2.0, 3.0, 4.0, 5.0, 6.0,
@@ -518,6 +580,7 @@ void verify_range_disc_parity() {
 void register_preprocessing_resampling_tests(n4m_testing::Runner& r);
 void register_preprocessing_resampling_tests(n4m_testing::Runner& r) {
     r.run("pp_resampler_smoke",            test_resampler_smoke);
+    r.run("pp_resampler_descending",       test_resampler_descending);
     r.run("pp_resampler_not_fitted",       test_resampler_not_fitted);
     r.run("pp_resampler_parity",           verify_resampler_parity);
     r.run("pp_crop_smoke",                 test_crop_smoke);

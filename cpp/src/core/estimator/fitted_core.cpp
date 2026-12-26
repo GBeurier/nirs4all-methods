@@ -607,8 +607,14 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
                  p.get_bool("use_crop") ? 1 : 0, p.get_double("fill_value"),
                  p.get_bool("bounds_error") ? 1 : 0, p.get_bool("extrapolate") ? 1 : 0);
          },
-         [](n4m_context_t*, n4m_pp_resampler_handle_t* h, const FitInputs& in) {
-             return n4m_transform_resampler_fit(h, in.axis, in.n_axis);
+         [](n4m_context_t* ctx, n4m_pp_resampler_handle_t* h, const FitInputs& in) {
+             const n4m_status_t st = n4m_transform_resampler_fit(h, in.axis, in.n_axis);
+             if (st == N4M_ERR_INVALID_ARGUMENT) {
+                 set_error(ctx, "axis must be strictly increasing or strictly decreasing, and keep "
+                                "at least 2 values inside the crop (3 for quadratic, 4 for cubic; "
+                                "1 without a target grid)");
+             }
+             return st;
          },
          n4m_transform_resampler_transform, n4m_transform_resampler_destroy,
          [](const n4m_pp_resampler_handle_t* h, std::int64_t, std::int64_t* out) {

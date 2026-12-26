@@ -6,7 +6,9 @@
  * Reference: nirs4all.operators.transforms.resampler.Resampler.
  *
  * The operator caches:
- *   - source wavelengths (post-crop), strictly ascending;
+ *   - source wavelengths (post-crop), strictly ascending; for a descending
+ *     source axis also the same values in the order of the input, and each
+ *     row is read backwards;
  *   - optional crop mask (indices into the raw input);
  *   - per-target-query segment index (`seg[k]`) so the per-row hot path is
  *     just bracketing-table lookups + arithmetic;
@@ -55,8 +57,9 @@ struct n4m_pp_resampler_state_t {
     int      fitted;
     int64_t  n_raw;           /* raw source length (pre-crop) */
     int64_t  n_source;        /* post-crop source length */
-    double*  source_wl;       /* length n_source (post-crop axis) */
-    int64_t* crop_idx;        /* length n_source, indices into raw input (or NULL when no crop) */
+    double*  source_wl;       /* length n_source (post-crop axis, ascending) */
+    double*  descending_wl;   /* the same in the order of the input when that descends, or NULL */
+    int64_t* crop_idx;        /* length n_source, indices into raw input in its order (or NULL when no crop) */
 
     /* Per-query bracketing (length n_target; absent in identity) */
     int64_t* seg_idx;
@@ -69,6 +72,7 @@ struct n4m_pp_resampler_state_t {
 
 static void state_clear_fit(n4m_pp_resampler_state_t* s) {
     free(s->source_wl);    s->source_wl = NULL;
+    free(s->descending_wl); s->descending_wl = NULL;
     free(s->crop_idx);     s->crop_idx  = NULL;
     free(s->seg_idx);      s->seg_idx   = NULL;
     free(s->out_of_lo);    s->out_of_lo = NULL;
@@ -77,6 +81,20 @@ static void state_clear_fit(n4m_pp_resampler_state_t* s) {
     s->fitted   = 0;
     s->n_raw    = 0;
     s->n_source = 0;
+}
+
+/* 1 strictly ascending (or one value), -1 strictly descending, 0 neither. */
+static int axis_direction(const double* axis, int64_t n) {
+    const int descending = n > 1 && axis[0] > axis[1];
+    for (int64_t i = 1; i < n; ++i) {
+        if (!(descending ? axis[i - 1] > axis[i] : axis[i - 1] < axis[i])) return 0;
+    }
+    return descending ? -1 : 1;
+}
+
+/* The (post-crop) source axis in the order of the input. */
+static const double* input_axis(const n4m_pp_resampler_state_t* s) {
+    return s->descending_wl != NULL ? s->descending_wl : s->source_wl;
 }
 
 n4m_pp_resampler_state_t* n4m_pp_resampler_state_new(
@@ -91,10 +109,8 @@ n4m_pp_resampler_state_t* n4m_pp_resampler_state_new(
         if (n_target < 1 || target_wl == NULL) {
             return NULL;
         }
-        for (int64_t i = 1; i < n_target; ++i) {
-            if (!(target_wl[i - 1] < target_wl[i])) {
-                return NULL;
-            }
+        if (axis_direction(target_wl, n_target) == 0) {
+            return NULL;
         }
     }
     if (use_crop && !(crop_min <= crop_max)) {
@@ -146,10 +162,8 @@ n4m_status_t n4m_pp_resampler_state_fit(n4m_pp_resampler_state_t* state,
     if (n_source < 2) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    for (int64_t i = 1; i < n_source; ++i) {
-        if (!(source_wl[i - 1] < source_wl[i])) {
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+    if (axis_direction(source_wl, n_source) == 0) {
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     state_clear_fit(state);
     state->n_raw = n_source;
@@ -186,10 +200,20 @@ n4m_status_t n4m_pp_resampler_state_fit(n4m_pp_resampler_state_t* state,
     return state_prepare(state);
 }
 
-/* Derived tables of the (post-crop) source axis: the per-target bracketing
- * and, for cubic, the segment widths. Marks the state fitted. */
+/* Derived tables of the (post-crop) source axis, given in the order of the
+ * input: its ascending copy when it descends, the per-target bracketing and,
+ * for cubic, the segment widths. Marks the state fitted. */
 static n4m_status_t state_prepare(n4m_pp_resampler_state_t* state) {
     const int64_t n_eff = state->n_source;
+    if (n_eff > 1 && state->source_wl[0] > state->source_wl[1]) {
+        double* ascending = (double*)malloc((size_t)n_eff * sizeof(double));
+        if (ascending == NULL) return N4M_ERR_OUT_OF_MEMORY;
+        for (int64_t i = 0; i < n_eff; ++i) {
+            ascending[i] = state->source_wl[n_eff - 1 - i];
+        }
+        state->descending_wl = state->source_wl;
+        state->source_wl = ascending;
+    }
     /* Cubic requires at least 4 source points for the not-a-knot system;
      * linear/nearest interpolation needs 2 (a crop can keep fewer). */
     if ((state->method == 2 && n_eff < 4) ||
@@ -486,8 +510,9 @@ n4m_status_t n4m_pp_resampler_state_apply(
         }
         return N4M_OK;
     }
+    const int descending = state->descending_wl != NULL;
     double* row_scratch = NULL;
-    if (state->use_crop) {
+    if (state->use_crop || descending) {
         row_scratch = (double*)malloc((size_t)state->n_source * sizeof(double));
         if (row_scratch == NULL) {
             return N4M_ERR_OUT_OF_MEMORY;
@@ -506,9 +531,11 @@ n4m_status_t n4m_pp_resampler_state_apply(
     for (int64_t i = 0; i < rows; ++i) {
         const double* raw = X + (size_t)i * (size_t)cols;
         const double* row;
-        if (state->use_crop) {
-            for (int64_t k = 0; k < state->n_source; ++k) {
-                row_scratch[k] = raw[state->crop_idx[k]];
+        if (row_scratch != NULL) {
+            const int64_t last = state->n_source - 1;
+            for (int64_t k = 0; k <= last; ++k) {
+                const int64_t j = descending ? last - k : k;
+                row_scratch[k] = raw[state->use_crop ? state->crop_idx[j] : j];
             }
             row = row_scratch;
         } else {
@@ -556,9 +583,9 @@ n4m_status_t n4m_pp_resampler_state_axes(const n4m_pp_resampler_state_t* state,
                                          const int64_t** fit_columns, int64_t* n_fit) {
     if (state == NULL || !state->fitted) return N4M_ERR_NOT_FITTED;
     const int identity = state->n_target == -1;
-    *output_axis = identity ? state->source_wl : state->target_wl;
+    *output_axis = identity ? input_axis(state) : state->target_wl;
     *n_output = identity ? state->n_source : state->n_target;
-    *fit_axis = state->source_wl;
+    *fit_axis = input_axis(state);
     *fit_columns = state->use_crop ? state->crop_idx : NULL;
     *n_fit = state->n_source;
     return N4M_OK;
@@ -567,7 +594,7 @@ n4m_status_t n4m_pp_resampler_state_axes(const n4m_pp_resampler_state_t* state,
 n4m_status_t n4m_pp_resampler_state_save(const n4m_pp_resampler_state_t* state,
                                          n4m_state_writer_t* w) {
     if (!state->fitted) return N4M_ERR_NOT_FITTED;
-    n4m_state_write_f64_array(w, state->source_wl, state->n_source);
+    n4m_state_write_f64_array(w, input_axis(state), state->n_source);
     if (state->use_crop) {
         n4m_state_write_i64_array(w, state->crop_idx, state->n_source);
     }
@@ -583,12 +610,12 @@ n4m_status_t n4m_pp_resampler_state_load(n4m_pp_resampler_state_t* state,
         return N4M_ERR_CORRUPT_BUFFER;
     }
     n4m_status_t st = n4m_state_read_f64_array_new(r, n, &state->source_wl);
-    for (int64_t i = 1; st == N4M_OK && i < n; ++i) {
-        if (!(state->source_wl[i - 1] < state->source_wl[i])) st = N4M_ERR_CORRUPT_BUFFER;
-    }
+    const int direction = st == N4M_OK ? axis_direction(state->source_wl, n) : 0;
+    if (st == N4M_OK && direction == 0) st = N4M_ERR_CORRUPT_BUFFER;
     /* The cropped axis lies inside [crop_min, crop_max]. */
     if (st == N4M_OK && state->use_crop &&
-        !(state->crop_min <= state->source_wl[0] && state->source_wl[n - 1] <= state->crop_max)) {
+        !(state->crop_min <= state->source_wl[direction > 0 ? 0 : n - 1] &&
+          state->source_wl[direction > 0 ? n - 1 : 0] <= state->crop_max)) {
         st = N4M_ERR_CORRUPT_BUFFER;
     }
     if (st == N4M_OK && state->use_crop) {

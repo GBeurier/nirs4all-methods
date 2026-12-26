@@ -768,11 +768,19 @@ def stock_cases(*, sampled=None, signal_sample=None):
     x = np.random.default_rng(517).normal(size=(4, axis.size))
     if sampled:
         x = sampled(24, len(axis))
-    for kind in ("linear", "nearest", "cubic"):
+    # Descending wavenumbers, the order of FT-NIR files.
+    falling = np.array([9800.0, 9000.0, 7600.0, 6900.0, 5800.0])
+    lower = np.array([9700.0, 8900.0, 7500.0, 6100.0])
+    for case, kind, axis, target, unit in (
+        ("linear", "linear", axis, target, "nm"),
+        ("nearest", "nearest", axis, target, "nm"),
+        ("cubic", "cubic", axis, target, "nm"),
+        ("descending-axis", "cubic", falling, lower, "cm-1"),
+    ):
         opts = {
             "method": kind,
             "target_wavelengths": target.tolist(),
-            "axis_unit": "nm",
+            "axis_unit": unit,
         }
 
         def resample(kind=kind, axis=axis, x=x, target=target):
@@ -782,7 +790,7 @@ def stock_cases(*, sampled=None, signal_sample=None):
 
         yield stock(
             "preprocessing.resampling.resampler",
-            kind,
+            case,
             (x, axis, target),
             opts,
             lambda opts=opts, x=x, axis=axis: (

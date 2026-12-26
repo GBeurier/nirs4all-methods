@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.11.0] - Unreleased
 
+Every language: `preprocessing.resampling.resampler` accepts an axis from high to
+low, such as FT-NIR wavenumbers from 10000 to 4000 cm-1, for the spectra and for the
+target grid. The result is that of the same columns in rising order, as with scipy
+`interp1d`; the output columns have the order of the target grid. Saved models
+without such an axis keep their format and load as before. `linear_drift`,
+`poly_drift`, `batch_effect` and `component_mixture` accept such an axis too. An axis
+that neither rises nor falls is refused with a text.
+
 New classifier in every language: AOM-PLS-DA (`aom_pop.aom_pls_da`, in Python
 `n4m.roles.AOMPLSDA`). It chooses preprocessing operators and the PLS component
 count by cross-validation on balanced class columns, then fits a class-weighted

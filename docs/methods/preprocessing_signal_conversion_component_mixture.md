@@ -105,7 +105,7 @@ Represent matrices with n4m::MatrixRef. x holds one concentration for each sampl
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `wavelengths` | `double_array` (required) | `—` | Channels of the output, strictly increasing. Any unit, the same as the bands. |
+| `wavelengths` | `double_array` (required) | `—` | Channels of the output, strictly increasing or strictly decreasing. Any unit, the same as the bands. |
 | `band_centers` | `double_array` (required) | `—` | Center of each band. |
 | `band_sigmas` | `double_array` (required) | `—` | Gaussian standard deviation of each band. The full width at half maximum is 2.355 times larger. |
 | `band_amplitudes` | `double_array` (required) | `—` | Height or area of each band for a concentration of one, see `band_scale`. |

@@ -204,6 +204,29 @@ def test_resampler(kind, axis_unit):
     )
 
 
+@pytest.mark.parametrize("kind", ["linear", "nearest", "cubic", "quadratic", "zero"])
+@pytest.mark.parametrize("crop", [False, True])
+def test_resampler_descending_axis(kind, crop):
+    """FT-NIR files run from 10000 to 4000 cm-1; interp1d sorts the axis."""
+    from scipy.interpolate import interp1d
+
+    rng = np.random.default_rng(518)
+    axis = np.sort(rng.uniform(4000.0, 10000.0, 60))[::-1]
+    target = np.linspace(8900.0, 4600.0, 37)
+    x = rng.normal(size=(4, axis.size))
+    model = roles.Resampler(
+        method=kind, target_wavelengths=target.tolist(), axis_unit="cm-1",
+        use_crop=crop, crop_min=4500.0, crop_max=9000.0,
+    ).fit(x, axis=axis)
+    kept = (axis >= 4500.0) & (axis <= 9000.0) if crop else np.ones(axis.size, bool)
+    got = model.transform(x)
+    check(got, interp1d(axis[kept], x[:, kept], axis=1, kind=kind)(target))
+    assert np.array_equal(model.fit_result_["axis"].ravel(), target)
+    assert np.array_equal(model.fit_result_["fit_axis"].ravel(), axis[kept])
+    replay = roles.Resampler.from_n4me(model.to_n4me())
+    assert np.array_equal(replay.transform(x), got)
+
+
 def test_scipy_bounds_and_nearest_midpoint():
     from scipy.interpolate import interp1d
 

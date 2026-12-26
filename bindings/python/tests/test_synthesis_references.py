@@ -83,6 +83,13 @@ def test_component_mixture_scipy(scale):
     np.testing.assert_array_equal(restored.transform(concentrations), model.transform(concentrations))
 
 
+def test_component_mixture_decreasing_channels():
+    model = ComponentMixture(wavelengths=GRID[::-1], **BANDS).fit(np.eye(3))
+    close(model.transform(np.eye(3)), scipy_spectra("peak")[:, ::-1])
+    with pytest.raises(N4MError, match="strictly increasing or strictly decreasing"):
+        ComponentMixture(wavelengths=[1.0, 3.0, 2.0], **BANDS).fit(np.eye(3))
+
+
 def test_component_mixture_profile_range():
     x = np.concatenate([[0.0], np.logspace(-6, 4, 200)])
     for gamma in np.logspace(-6, 6, 49):

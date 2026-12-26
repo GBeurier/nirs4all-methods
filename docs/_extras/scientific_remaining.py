@@ -1830,7 +1830,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper: the supported linear, nearest, and not-a-knot cubic "
         "interpolants follow SciPy interpolation semantics documented at "
         "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html.",
-        "Fit stores a strictly increasing source wavelength grid, optional crop indices, and "
+        "Fit stores a strictly increasing or strictly decreasing source wavelength grid, optional crop indices, and "
         "target bracketing. Transform evaluates each row on configured target wavelengths by "
         "linear, nearest, or not-a-knot cubic interpolation, with explicit fill/extrapolation "
         "rules.",

@@ -144,6 +144,34 @@ def test_poly_drift_numpy(sample, compare):
     compare(roles.PolyDrift(coeff_min=lo, coeff_max=hi, seed=SEED), x, expected)
 
 
+@pytest.mark.parametrize("name", ["LinearDrift", "PolyDrift", "BatchEffect"])
+def test_drift_on_a_descending_axis_numpy(sample, name):
+    """Wavenumbers in the order of FT-NIR files, from 10000 to 4000 cm-1."""
+    x, rng = sample
+    n = len(x)
+    axis = 1e4 - 6000 * np.linspace(0, 1, x.shape[1]) ** 1.2
+    if name == "LinearDrift":
+        params = dict(offset_min=-0.2, offset_max=0.5, slope_min=-1e-3, slope_max=2e-3)
+        offset, slope = rng.uniform(-0.2, 0.5, (n, 1)), rng.uniform(-1e-3, 2e-3, (n, 1))
+        expected = x + offset + slope * (axis - axis.mean())
+    elif name == "PolyDrift":
+        lo, hi = (-0.3, -0.7, 0.1), (0.2, -0.1, 0.5)
+        params = dict(coeff_min=lo, coeff_max=hi)
+        coef = rng.uniform(np.array(lo)[:, None], np.array(hi)[:, None], (3, n))
+        position = -1 + 2 * (axis - axis[0]) / (axis[-1] - axis[0])
+        expected = x + np.polynomial.polynomial.polyval(position, coef)
+    else:
+        params = dict(offset_std=0.2, slope_std=0.3, gain_std=0.1, variation_scope="sample")
+        offset, slope = rng.normal(0, 0.2, (n, 1)), rng.normal(0, 0.3, (n, 1))
+        gain = rng.normal(1, 0.1, (n, 1))
+        expected = x * gain + offset + slope * (axis - axis.mean()) / (np.ptp(axis) + 1e-10)
+    method = getattr(roles, name)(**params, seed=SEED)
+    np.testing.assert_allclose(method.run(x, axis=axis)["X"], expected, rtol=1e-10, atol=1e-12)
+    axis[3] = axis[4]
+    with pytest.raises(Exception, match="axis" if name != "PolyDrift" else "INVALID_ARGUMENT"):
+        method.run(x, axis=axis)
+
+
 @pytest.fixture
 def axis_sample(sample):
     x, rng = sample

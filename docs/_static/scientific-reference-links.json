@@ -5874,12 +5874,12 @@
     "docs/_extras/method_articles/diagnostics.yaml": "94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
     "docs/_extras/method_articles/models.yaml": "a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75",
-    "docs/_extras/method_articles/preprocessing.yaml": "85540a936265885d185ae5c106ec8bd2a1fc3cfe380153699c5a7dc1e7c94a2a",
+    "docs/_extras/method_articles/preprocessing.yaml": "df7690184342f9cc04cf9fb0fe64cdc5454d53d4839e5843e63235ad10f2146b",
     "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
     "docs/_extras/methods_bibliography.py": "f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152",
     "docs/_extras/scientific_legacy.py": "105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22",
-    "docs/_extras/scientific_remaining.py": "c7de783d61e7766c78dd44fd845c500137e893f63af82f2a191de63c7835fe1b"
+    "docs/_extras/scientific_remaining.py": "c0be1e32eb93d0f25098fbb3ced65cf5926c26b692a9644f356a7e521e82267a"
   }
 }

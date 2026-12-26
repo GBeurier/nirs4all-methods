@@ -1665,7 +1665,7 @@ preprocessing.signal_conversion.component_mixture:
     Chandler-Wilde with eleven terms.
   quantitative: true
   parameters:
-    wavelengths: Channels of the output, strictly increasing. Any unit, the same as the bands.
+    wavelengths: Channels of the output, strictly increasing or strictly decreasing. Any unit, the same as the bands.
     band_centers: Center of each band.
     band_sigmas: Gaussian standard deviation of each band. The full width at half maximum is 2.355 times larger.
     band_amplitudes: Height or area of each band for a concentration of one, see `band_scale`.

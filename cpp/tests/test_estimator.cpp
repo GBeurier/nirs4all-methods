@@ -3163,6 +3163,29 @@ void test_spectral_coordinates(n4m_context_t* ctx) {
         auto O = view(kept.data(), 1, 2);
         CHECK(n4m_estimator_transform(ctx, identity.get(), &V, &O) == N4M_OK);
         CHECK((kept == std::vector<double>{1.0, 6.0}));
+        // A descending axis stays in the order of the input, also in the state.
+        const std::vector<double> falling{6200.0, 5450.0, 4400.0, 4000.0};
+        for (const auto* p : {params.get(), crop.get(), pass.get()}) {
+            auto down = fit_with(ctx, id, p, X, 1, 4, &falling);
+            r = fitted_result(down.get());
+            const bool all = p == params.get();
+            CHECK(result_row(r, "fit_axis") ==
+                  (all ? falling : std::vector<double>{5450.0, 4400.0}));
+            CHECK((result_index(r, "fit_axis_columns") ==
+                   (all ? std::vector<int64_t>{0, 1, 2, 3} : std::vector<int64_t>{1, 2})));
+            if (p == pass.get()) CHECK(result_row(r, "axis") == result_row(r, "fit_axis"));
+            auto again = reimported(ctx, down.get());
+            same_coordinates(r, fitted_result(again.get()), true);
+            const int64_t width = static_cast<int64_t>(result_row(r, "axis").size());
+            std::vector<double> before(3, -1.0), after(3, -1.0);
+            auto first = view(before.data(), 1, width), second = view(after.data(), 1, width);
+            CHECK(n4m_estimator_transform(ctx, down.get(), &V, &first) == N4M_OK);
+            CHECK(n4m_estimator_transform(ctx, again.get(), &V, &second) == N4M_OK);
+            CHECK(before == after);
+        }
+        const std::vector<double> mixed{6200.0, 4400.0, 5450.0, 4000.0};
+        fit_with(ctx, id, params.get(), X, 1, 4, &mixed, N4M_ERR_INVALID_ARGUMENT);
+        CHECK(std::strstr(n4m_context_last_error(ctx), "strictly decreasing") != nullptr);
     }
 
     current_ = "spectral_coordinates/axis_unit_conversion";

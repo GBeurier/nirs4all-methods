@@ -308,6 +308,19 @@ n4m_status_t nanometre_axis(n4m_context_t* ctx, const FitInputs& in) {
     return N4M_OK;
 }
 
+// The axis of the drifts and the batch effect, whose polynomials read it in any
+// unit: finite, strictly increasing or strictly decreasing.
+n4m_status_t ordered_axis(n4m_context_t* ctx, const FitInputs& in) {
+    bool up = true, down = true;
+    for (std::int64_t j = 0; j < in.n_axis; ++j) {
+        up = up && std::isfinite(in.axis[j]) && (j == 0 || in.axis[j] > in.axis[j - 1]);
+        down = down && std::isfinite(in.axis[j]) && (j == 0 || in.axis[j] < in.axis[j - 1]);
+    }
+    if (up || down) return N4M_OK;
+    set_error(ctx, "axis must be finite and strictly increasing or strictly decreasing");
+    return N4M_ERR_INVALID_ARGUMENT;
+}
+
 // The axis as the (1 x n) view the edge-artifact apply functions take.
 n4m_status_t axis_view(const FitInputs& in, n4m_matrix_view_t& axis) {
     return n4m_matrix_view_init_rowmajor(&axis, const_cast<double*>(in.axis), 1, in.n_axis,
@@ -500,7 +513,7 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         return finish(std::move(result), out);
     }
     const AugmentationEntry& e = entry_for(kAugmentations, params);
-    if (in.axis && (in.n_axis != in.X->cols || nanometre_axis(ctx, in) != N4M_OK))
+    if (in.axis && (in.n_axis != in.X->cols || ordered_axis(ctx, in) != N4M_OK))
         return N4M_ERR_INVALID_ARGUMENT;
     if (e.kind == N4M_AUG_SPLINE_SMOOTHING && params.get_int("knot_workspace")) {
         return augment(ctx, params, in, out, [](n4m_matrix_view_t x, n4m_matrix_view_t o) {
@@ -643,7 +656,7 @@ n4m_status_t run_aug_poly_drift(n4m_context_t* ctx, const Params& params, const 
     }
     const std::int32_t degree = to_i32(static_cast<std::int64_t>(lo.size()) - 1);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
-        if (in.axis && (in.n_axis != X.cols || nanometre_axis(ctx, in) != N4M_OK))
+        if (in.axis && (in.n_axis != X.cols || ordered_axis(ctx, in) != N4M_OK))
             return N4M_ERR_INVALID_ARGUMENT;
         return seeded_state<n4m_aug_poly_drift_state_t>(
             params,
