@@ -309,8 +309,8 @@ n4m_status_t nanometre_axis(n4m_context_t* ctx, const FitInputs& in) {
     return N4M_OK;
 }
 
-// The axis of the drifts and the batch effect, whose polynomials read it in any
-// unit: finite, strictly increasing or strictly decreasing.
+// The axis of the drifts, the batch effect, the shifts and the warps, which read
+// it in any unit: finite, strictly increasing or strictly decreasing.
 n4m_status_t ordered_axis(n4m_context_t* ctx, const FitInputs& in) {
     bool up = true, down = true;
     for (std::int64_t j = 0; j < in.n_axis; ++j) {
@@ -674,6 +674,7 @@ n4m_status_t run_aug_poly_drift(n4m_context_t* ctx, const Params& params, const 
 
 n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params,
                                       const FitInputs& in, n4m_method_result_t** out) {
+    if (ordered_axis(ctx, in) != N4M_OK) return N4M_ERR_INVALID_ARGUMENT;
     const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
         return seeded_state<n4m_aug_wavelength_shift_state_t>(
@@ -694,6 +695,7 @@ n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params,
 
 n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params,
                                         const FitInputs& in, n4m_method_result_t** out) {
+    if (ordered_axis(ctx, in) != N4M_OK) return N4M_ERR_INVALID_ARGUMENT;
     const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
         return seeded_state<n4m_aug_wavelength_stretch_state_t>(
@@ -714,6 +716,7 @@ n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params
 
 n4m_status_t run_aug_local_warp(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                 n4m_method_result_t** out) {
+    if (ordered_axis(ctx, in) != N4M_OK) return N4M_ERR_INVALID_ARGUMENT;
     const bool normal = normal_law(params);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
         return seeded_state<n4m_aug_local_warp_state_t>(
@@ -734,6 +737,7 @@ n4m_status_t run_aug_local_warp(n4m_context_t* ctx, const Params& params, const 
 
 n4m_status_t run_aug_magnitude_warp(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                     n4m_method_result_t** out) {
+    if (ordered_axis(ctx, in) != N4M_OK) return N4M_ERR_INVALID_ARGUMENT;
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
         return seeded_apply<n4m_aug_magnitude_warp_handle_t>(
             params,

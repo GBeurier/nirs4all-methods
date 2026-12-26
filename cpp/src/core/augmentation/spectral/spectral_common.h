@@ -94,9 +94,10 @@ int64_t n4m_aug_randint(n4m_aug_randint_state_t* state,
 
 /* Linear interpolation: for each i in [0, n_query), set
  *   out[i] = lerp at x_query[i] into the table (x_known[j], y_known[j]),
- *            assuming x_known is sorted ascending. Matches np.interp:
- *     - x_query[i] <= x_known[0]      -> y_known[0]
- *     - x_query[i] >= x_known[N-1]    -> y_known[N-1]
+ *            assuming x_known is sorted ascending or descending. Matches
+ *            np.interp, which wants a descending table reversed:
+ *     - x_query[i] before x_known[0]  -> y_known[0]
+ *     - x_query[i] after x_known[N-1] -> y_known[N-1]
  *     - otherwise linear interp between bracketing samples.
  * `n_known` >= 1, `n_query` >= 0. */
 void n4m_aug_interp_linear(

@@ -231,6 +231,36 @@ def test_magnitude_warp_numpy(sample, compare):
     compare(method, x, expected)
 
 
+@pytest.mark.parametrize("name", ["WavelengthShift", "WavelengthStretch", "LocalWarp", "MagnitudeWarp"])
+def test_warp_on_a_descending_axis_numpy(sample, name):
+    """The formulas of a rising axis; np.interp reads the falling tables from their end."""
+    x, rng = sample
+    n = len(x)
+    axis = 1e4 - 6000 * np.linspace(0, 1, x.shape[1]) ** 1.2
+
+    def falling(rows, table, query):
+        return _resample(rows[:, ::-1], table[::-1], query)
+
+    knots, same = np.linspace(axis[0], axis[-1], 5), np.tile(axis, (n, 1))
+    if name == "WavelengthShift":
+        params = dict(shift_lo=-90, shift_hi=200)
+        expected = falling(x, axis, axis - rng.uniform(-90, 200, (n, 1)))
+    elif name == "WavelengthStretch":
+        params = dict(stretch_lo=0.8, stretch_hi=1.3)
+        expected = falling(x, axis, axis.mean() + (axis - axis.mean()) / rng.uniform(0.8, 1.3, (n, 1)))
+    elif name == "LocalWarp":
+        params = dict(n_control_points=5, max_shift=90)
+        expected = falling(x, axis, axis - falling(rng.uniform(-90, 90, (n, 5)), knots, same))
+    else:
+        params = dict(n_control_points=5, gain_lo=0.7, gain_hi=1.2)
+        expected = x * falling(rng.uniform(0.7, 1.2, (n, 5)), knots, same)
+    method = getattr(roles, name)(**params, seed=SEED)
+    np.testing.assert_allclose(method.run(x, axis=axis)["X"], expected, rtol=1e-10, atol=1e-12)
+    axis[3] = axis[4]
+    with pytest.raises(Exception, match="axis"):
+        method.run(x, axis=axis)
+
+
 def test_gauss_jitter_scipy(sample, compare):
     x, rng = sample
     sigmas = rng.uniform(0.8, 1.7, len(x))

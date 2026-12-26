@@ -253,13 +253,15 @@ void n4m_aug_interp_linear(
     const double xl  = x_known[n_known - 1];
     const double yf  = y_known[0];
     const double yl  = y_known[n_known - 1];
+    /* A descending table ascends once its sign is changed. */
+    const double way = xf > xl ? -1.0 : 1.0;
     for (int64_t i = 0; i < n_query; ++i) {
         const double xq = x_query[i];
-        if (xq <= xf) {
+        if (way * xq <= way * xf) {
             out[i] = yf;
             continue;
         }
-        if (xq >= xl) {
+        if (way * xq >= way * xl) {
             out[i] = yl;
             continue;
         }
@@ -268,7 +270,7 @@ void n4m_aug_interp_linear(
         int64_t hi = n_known - 1;
         while (lo < hi) {
             const int64_t mid = lo + (hi - lo) / 2;
-            if (x_known[mid] >= xq) {
+            if (way * x_known[mid] >= way * xq) {
                 hi = mid;
             } else {
                 lo = mid + 1;

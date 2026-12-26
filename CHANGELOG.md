@@ -14,6 +14,11 @@ without such an axis keep their format and load as before. `linear_drift`,
 `poly_drift`, `batch_effect` and `component_mixture` accept such an axis too. An axis
 that neither rises nor falls is refused with a text.
 
+Corrected results in every language: on an axis from high to low, `wavelength_shift`,
+`wavelength_stretch`, `local_warp` and `magnitude_warp` gave wrong spectra without a
+message. They now interpolate such an axis correctly. A rising axis gives the same
+bits as before. An axis that neither rises nor falls is refused.
+
 Every language: `preprocessing.resampling.kbins_discretizer` with `return_centers`
 also gives `bin_edges`, the edges that it compares with. Its bins do not change.
 
