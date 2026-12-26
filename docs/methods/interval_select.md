@@ -97,7 +97,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1975).
+**R (source-verified):** [`n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1977).
 
 ```r
 library(n4m)

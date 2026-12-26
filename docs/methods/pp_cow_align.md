@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. The default interval spans 32 channels. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1495).
+**R (source-verified):** [`n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1497).
 
 ```r
 library(n4m)

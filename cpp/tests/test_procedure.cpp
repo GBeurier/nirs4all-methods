@@ -1212,6 +1212,29 @@ const std::map<std::string, Direct>& generic_checks() {
              CHECK(scalar_is(r, "evr_source", m.evr_source));
              CHECK(scalar_is(r, "evr_target", m.evr_target));
          }},
+        // The nine measures of the chain without a step, and the session with
+        // no candidate give the same bits.
+        {"utilities.transfer_choice",
+         [](n4m_context_t* ctx, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             n4m_transfer_choice_options_v1_t options{};
+             CHECK(n4m_transfer_choice_options_init_v1(&options) == N4M_OK);
+             CHECK(options.n_components == pint(p, "n_components"));
+             options.seed = static_cast<uint64_t>(pint(p, "seed"));
+             n4m_transfer_choice_t* choice = nullptr;
+             ResultPtr raw;
+             CHECK(n4m_transfer_choice_create_v1(ctx, in.X, in.X_target, nullptr, nullptr, 0,
+                                                 &options, &choice) == N4M_OK);
+             CHECK(n4m_transfer_choice_result_v1(ctx, choice, &raw.p) == N4M_OK);
+             n4m_transfer_choice_destroy(choice);
+             const double *own = nullptr, *all = nullptr;
+             int64_t rows = 0, cols = 0;
+             CHECK(n4m_method_result_get_double_matrix(r, "raw_measures", &all, &rows, &cols) ==
+                   N4M_OK);
+             CHECK(n4m_method_result_get_double_matrix(raw.p, "measures", &own, &rows, &cols) ==
+                   N4M_OK);
+             CHECK(rows == 1 && cols == 9 && same_bits(own, all, 9));
+         }},
     };
     return checks;
 }

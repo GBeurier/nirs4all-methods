@@ -19,7 +19,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1453).
+**R (source-verified):** [`n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1455).
 
 ```r
 library(n4m)

@@ -32,7 +32,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy", n_coeffs_per_level = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1915).
+**R (source-verified):** [`n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy", n_coeffs_per_level = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1917).
 
 ```r
 library(n4m)

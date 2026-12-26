@@ -300,4 +300,60 @@ utilities.transfer_metrics:
     paired: Indicate whether the two representations share observations in corresponding row order.
     n_components: Number of retained latent dimensions used for representation comparison.
     k_neighbors: Number of neighbours defining locality for neighbourhood preservation.
-  reference_notes: The SDK fits a common PCA space for several distances, including centroid distance.
+  reference_notes: >-
+    The SDK fits a common PCA space for several distances, including centroid distance. The score of
+    `transfer_choice` uses four of these measures: `centroid_distance`, `covariance_similarity`,
+    `spread_distance` and `evr_source`.
+utilities.transfer_choice:
+  purpose: Rank the preprocessing that brings the spectra of a second instrument close to those of the first one.
+  when_to_use: |-
+    Use it before a calibration is applied to another instrument, when no sample was measured on both. It needs spectra of
+    each instrument on the same channels, and no target.
+
+    The score compares spectra. It does not say that a model predicts well after these steps: a strong derivative can bring
+    two instruments together and lose the property of interest. Validate the first chains with a model.
+  principle: |-
+    Each candidate is fitted on the spectra of the first instrument (`X`) and applied to both instruments. The two sets are
+    then measured as in `transfer_metrics`, and the score compares each measure with that of the spectra without a step.
+
+    Four of the nine measures make the score: `centroid_distance`, `covariance_similarity`, `spread_distance` and
+    `evr_source`. The five others have no part in it: `cka_similarity`, `grassmann_distance`, `rv_coefficient`,
+    `procrustes_disparity` and `evr_target`. They are in the result to read. `cka_similarity` needs paired rows and is
+    always missing here.
+
+    With `depth` above one, the `keep` best candidates are also tried one after the other. The spectra without a step are
+    always in the ranking.
+  mathematics: |-
+    Let $d$ be a distance after the steps and $d_0$ the same distance without a step. The part of the distance that the
+    steps remove is $r(d)=(d_0-d)/d_0$, kept between $-1$ and $1$. With $c$ the centroid distance, $s$ the spread distance,
+    $a$ the covariance similarity and $v$ the explained variance ratio of the first instrument, the score is
+
+    $$
+    w_c\,r(c)+w_a\,a+w_s\,r(s)+w_v\min(v/v_0,1)
+    $$
+
+    When $d_0$ is below $10^{-10}$, $r(d)=-\min(d,1)$. When $v_0$ is below $10^{-10}$, the last term is zero. A covariance
+    similarity that is not finite counts as zero. A chain whose other measures are not finite has no score.
+  quantitative: true
+  parameters:
+    n_components: Number of principal components of the measures.
+    depth: Largest number of candidates in a chain.
+    keep: Number of candidates, from the best, that make the longer chains.
+    centroid_weight: Weight of the part of the centroid distance that the steps remove.
+    covariance_weight: Weight of the covariance similarity.
+    spread_weight: Weight of the part of the spread distance that the steps remove.
+    evr_weight: Weight of the explained variance ratio that the steps keep.
+    seed: Seed of the subsample of the spread distance. It has an effect above 100 spectra in one set.
+  reference_notes: |-
+    The score is a rule of n4m, not a published one. The candidates are 18 usual steps: scatter corrections, derivatives,
+    smoothing and wavelets. `candidates` in the result gives their method and parameters as JSON, and `chain_steps` holds
+    their numbers.
+
+    With an even number of channels, the Haar, Symlet and Coiflet steps keep all distances between spectra. Alone they have
+    the score of the spectra without a step, and rounding orders the four.
+
+    The C functions `n4m_transfer_choice_*` and the Rust function `n4m::transfer::transfer_choice` run the same search on
+    candidates of the caller, which can be steps of another library.
+  validation: |-
+    NumPy, SciPy and PyWavelets apply the 18 candidates, compute the four measures of the score and search the chains from
+    this page alone. On four cases, with chains of up to three candidates and other weights, the scores agree within 1e-9.

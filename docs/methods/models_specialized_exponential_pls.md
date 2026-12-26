@@ -19,7 +19,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1441).
+**R (source-verified):** [`n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1443).
 
 ```r
 library(n4m)

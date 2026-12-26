@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1789).
+**R (source-verified):** [`n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1791).
 
 ```r
 library(n4m)

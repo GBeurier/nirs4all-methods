@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L703).
+**R (source-verified):** [`n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L705).
 
 ```r
 library(n4m)

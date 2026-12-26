@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_to_atr(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1855).
+**R (source-verified):** [`n4m_to_atr(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1857).
 
 ```r
 library(n4m)

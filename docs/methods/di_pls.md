@@ -81,7 +81,7 @@ Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L188). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
 
 The scikit-learn-compatible `n4m.roles.DIPLS` estimator accepts `fit(X_source, y_source, X_target=X_target)` and predicts fresh spectra from native input-space coefficients. The unlabeled target cohort contributes to training and must be chosen within each validation fold; it is not stored in the fitted estimator. Cross-language retraining therefore still requires the original target cohort.
 
@@ -97,7 +97,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Use unlabelled target-domain calibration spectra in X_target. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1477).
+**R (source-verified):** [`n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1479).
 
 ```r
 library(n4m)

@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_snip(max_half_window = 20L, decreasing = FALSE, smooth_half_window = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1579).
+**R (source-verified):** [`n4m_snip(max_half_window = 20L, decreasing = FALSE, smooth_half_window = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1581).
 
 ```r
 library(n4m)

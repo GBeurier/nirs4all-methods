@@ -16,7 +16,7 @@ result = Permanova().run(X, labels=labels)
 
 Use one sample per row. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1045).
+**R (source-verified):** [`n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1047).
 
 ```r
 library(n4m)

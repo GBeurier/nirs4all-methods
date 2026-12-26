@@ -106,6 +106,11 @@ struct MethodResultRaw {
 }
 
 #[repr(C)]
+struct TransferChoiceRaw {
+    _private: [u8; 0],
+}
+
+#[repr(C)]
 struct ExplainSessionRaw {
     _private: [u8; 0],
 }
@@ -841,6 +846,44 @@ extern "C" {
         n: i64,
         output: *mut f64,
         output_size: i64,
+    ) -> i32;
+    fn n4m_transfer_choice_options_init_v1(options: *mut transfer::TransferChoiceOptions) -> i32;
+    fn n4m_transfer_choice_create_v1(
+        ctx: *mut ContextRaw,
+        source: *const MatrixView,
+        target: *const MatrixView,
+        steps: *const i64,
+        offsets: *const i64,
+        n_candidates: i64,
+        options: *const transfer::TransferChoiceOptions,
+        out: *mut *mut TransferChoiceRaw,
+    ) -> i32;
+    fn n4m_transfer_choice_destroy(choice: *mut TransferChoiceRaw);
+    fn n4m_transfer_choice_next_v1(
+        ctx: *mut ContextRaw,
+        choice: *mut TransferChoiceRaw,
+        steps: *mut *const i64,
+        n_steps: *mut i64,
+        round: *mut i64,
+    ) -> i32;
+    fn n4m_transfer_choice_submit_v1(
+        ctx: *mut ContextRaw,
+        choice: *mut TransferChoiceRaw,
+        source: *const MatrixView,
+        target: *const MatrixView,
+    ) -> i32;
+    fn n4m_transfer_choice_leave_out_v1(
+        ctx: *mut ContextRaw,
+        choice: *mut TransferChoiceRaw,
+    ) -> i32;
+    fn n4m_transfer_choice_result_v1(
+        ctx: *mut ContextRaw,
+        choice: *const TransferChoiceRaw,
+        out: *mut *mut MethodResultRaw,
+    ) -> i32;
+    fn n4m_transfer_choice_default_candidates_v1(
+        ctx: *mut ContextRaw,
+        out: *mut *mut MethodResultRaw,
     ) -> i32;
     fn n4m_get_abi_version_major() -> u32;
     fn n4m_get_abi_version_minor() -> u32;
@@ -1658,6 +1701,7 @@ use filters::{CompositeRaw, FilterStats, LeverageRaw, QualityRaw};
 pub mod multimodal;
 pub mod ranking;
 pub mod roles;
+pub mod transfer;
 pub use multimodal::MultimodalPipeline;
 
 #[derive(Debug, Clone, PartialEq)]

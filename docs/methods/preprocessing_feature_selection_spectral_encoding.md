@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1627).
+**R (source-verified):** [`n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1629).
 
 ```r
 library(n4m)

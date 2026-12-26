@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1243).
+**R (source-verified):** [`n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1245).
 
 ```r
 library(n4m)

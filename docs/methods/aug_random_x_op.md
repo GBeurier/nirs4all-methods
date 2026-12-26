@@ -32,7 +32,7 @@ X_aug = RandomXOp().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L811).
+**R (source-verified):** [`n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L813).
 
 ```r
 library(n4m)

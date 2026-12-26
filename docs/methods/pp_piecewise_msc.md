@@ -31,7 +31,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1765).
+**R (source-verified):** [`n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1767).
 
 ```r
 library(n4m)

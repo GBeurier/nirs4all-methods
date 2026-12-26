@@ -61,7 +61,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Use a multivariate response block y_train with at least three columns. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1297).
+**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1299).
 
 ```r
 library(n4m)

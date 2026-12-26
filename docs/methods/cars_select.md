@@ -82,7 +82,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1945).
+**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1947).
 
 ```r
 library(n4m)

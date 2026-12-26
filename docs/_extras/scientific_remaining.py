@@ -3321,4 +3321,18 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "ten-row audit matrices. NumPy SVD covers the separate isometric subspace profile.",
         _REPO + "cpp/src/core/utilities/transfer_metrics.c",
     ),
+    "utilities_transfer_choice": _entry(
+        "Choice of the preprocessing for a second instrument",
+        "The score is a rule of n4m. For the practice of calibration transfer: Workman, J. J. (2018). A Review of "
+        "Calibration Transfer Practices and Instrument Differences in Spectroscopy. Applied Spectroscopy 72(3), 340-365. "
+        "[DOI](https://doi.org/10.1177/0003702817736064).",
+        "Apply each candidate to the spectra of both instruments and score how much closer it brings them. Then join the "
+        "best candidates in longer chains.",
+        "Spectra of a second instrument without samples measured on both.",
+        "Four of the nine measures make the score: centroid distance, covariance similarity, spread distance and the "
+        "explained variance ratio of the first instrument. The five others are reported only. The score reads no target.",
+        "The reference applies the candidates with NumPy, SciPy and PyWavelets, measures the two sets and searches the "
+        "chains. It imports no n4m code.",
+        _REPO + "cpp/src/core/utilities/transfer_choice.cpp; " + _REPO + "parity/transfer_choice_reference.py",
+    ),
 }

@@ -59,6 +59,7 @@
 #include "core/splitters/spxy_fold.h"
 #include "core/splitters/binned_strat_group_kfold.h"
 #include "core/common/pca_helper.h"
+#include "core/utilities/transfer_choice.hpp"
 #include "core/utilities/transfer_metrics.h"
 
 namespace n4m::estimator {
@@ -1554,6 +1555,119 @@ n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, cons
     result->set_scalar("evr_source", m.evr_source);
     result->set_scalar("evr_target", m.evr_target);
     return finish(std::move(result), out);
+}
+
+namespace {
+
+// Fits one default candidate on the source rows and applies it to both sides.
+n4m_status_t apply_candidate(n4m_context_t* ctx, const core::TransferCandidate& candidate,
+                             std::vector<double>& source, std::vector<double>& target,
+                             std::int64_t& cols) {
+    n4m_params_t* raw_params = nullptr;
+    n4m_status_t st = n4m_params_create(ctx, method_index(candidate.method_id), &raw_params);
+    if (st != N4M_OK) return st;
+    const std::unique_ptr<n4m_params_t, void (*)(n4m_params_t*)> params(raw_params,
+                                                                        n4m_params_destroy);
+    for (const core::TransferSetting& s : candidate.settings) {
+        const std::int32_t at = param_index(params->params.spec(), s.name);
+        const bool real = params->params.spec().params[at].type == N4M_METHOD_PARAM_DOUBLE;
+        st = s.choice ? n4m_params_set_enum(params.get(), s.name, s.choice)
+             : real   ? n4m_params_set_double(params.get(), s.name, static_cast<double>(s.number))
+                      : n4m_params_set_int(params.get(), s.name, s.number);
+        if (st != N4M_OK) return st;
+    }
+    n4m_estimator_t* raw_step = nullptr;
+    st = n4m_estimator_create(ctx, candidate.method_id, params.get(), &raw_step);
+    if (st != N4M_OK) return st;
+    const std::unique_ptr<n4m_estimator_t, void (*)(n4m_estimator_t*)> step(raw_step,
+                                                                            n4m_estimator_destroy);
+    const auto view = [](std::vector<double>& values, std::int64_t width) {
+        n4m_matrix_view_t v{};
+        n4m_matrix_view_init_rowmajor(&v, values.data(),
+                                      static_cast<std::int64_t>(values.size()) / width, width,
+                                      N4M_DTYPE_F64);
+        return v;
+    };
+    n4m_matrix_view_t fitted = view(source, cols);
+    n4m_fit_inputs_v1_t inputs{};
+    inputs.struct_size = sizeof(inputs);
+    inputs.X = &fitted;
+    std::int64_t width = 0;
+    st = n4m_estimator_fit(ctx, step.get(), &inputs);
+    if (st == N4M_OK) st = n4m_estimator_transform_cols(step.get(), &width);
+    for (std::vector<double>* side : {&source, &target}) {
+        if (st != N4M_OK) return st;
+        const n4m_matrix_view_t from = view(*side, cols);
+        std::vector<double> values(static_cast<std::size_t>(from.rows * width));
+        n4m_matrix_view_t to = view(values, width);
+        st = n4m_estimator_transform(ctx, step.get(), &from, &to);
+        *side = std::move(values);
+    }
+    cols = width;
+    return st;
+}
+
+}  // namespace
+
+// The search of n4m_transfer_choice_t on the default candidates. A candidate
+// that fails alone is in "left_out", with its reason.
+n4m_status_t run_transfer_choice(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                                 n4m_method_result_t** out) {
+    std::vector<double> source_rows, target_rows;
+    n4m_matrix_view_t source{}, target{};
+    n4m_status_t st = row_major_f64(ctx, *in.X, "X", source_rows, source);
+    if (st == N4M_OK) st = row_major_f64(ctx, *in.X_target, "target_domain", target_rows, target);
+    if (st != N4M_OK) return st;
+    const n4m_transfer_choice_options_v1_t options{sizeof(options),
+                                                   params.get_int("n_components"),
+                                                   params.get_int("depth"),
+                                                   params.get_int("keep"),
+                                                   seed_of(params),
+                                                   params.get_double("centroid_weight"),
+                                                   params.get_double("covariance_weight"),
+                                                   params.get_double("spread_weight"),
+                                                   params.get_double("evr_weight")};
+    const auto& candidates = core::default_transfer_candidates();
+    std::vector<core::Chain> alone;
+    for (std::size_t c = 0; c < candidates.size(); ++c)
+        alone.push_back({static_cast<std::int64_t>(c)});
+    core::TransferChoice search;
+    st = search.start(ctx, source, target, std::move(alone), options);
+    if (st != N4M_OK) return st;
+    std::vector<std::int64_t> left_out;
+    std::vector<std::string> reasons;
+    while (const core::Chain* chain = search.next()) {
+        const std::int64_t first = chain->front();
+        const bool is_candidate = search.round() == 1;
+        std::vector<double> own_source(f64(source), f64(source) + source.rows * source.cols);
+        std::vector<double> own_target(f64(target), f64(target) + target.rows * target.cols);
+        std::int64_t cols = source.cols;
+        st = N4M_OK;
+        for (std::size_t i = 0; st == N4M_OK && i < chain->size(); ++i)
+            st = apply_candidate(ctx, candidates[static_cast<std::size_t>((*chain)[i])],
+                                 own_source, own_target, cols);
+        if (st == N4M_ERR_OUT_OF_MEMORY) return st;
+        if (st != N4M_OK) {
+            search.leave_out();
+        } else {
+            n4m_matrix_view_t s{}, t{};
+            n4m_matrix_view_init_rowmajor(&s, own_source.data(), source.rows, cols, N4M_DTYPE_F64);
+            n4m_matrix_view_init_rowmajor(&t, own_target.data(), target.rows, cols, N4M_DTYPE_F64);
+            st = search.submit(ctx, s, t);
+            if (st != N4M_OK && st != N4M_ERR_NUMERICAL_FAILURE) return st;
+        }
+        if (st != N4M_OK && is_candidate) {
+            left_out.push_back(first);
+            reasons.push_back(n4m_context_last_error(ctx));
+        }
+    }
+    ctx->clear_error();
+    st = search.result(ctx, out);
+    if (st != N4M_OK) return st;
+    (*out)->set_string_vector("candidates", core::default_transfer_candidate_texts());
+    (*out)->set_int64_vector("left_out", std::move(left_out));
+    (*out)->set_string_vector("left_out_reasons", std::move(reasons));
+    return N4M_OK;
 }
 
 }  // namespace n4m::estimator

@@ -41,7 +41,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1507).
+**R (source-verified):** [`n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1509).
 
 ```r
 library(n4m)

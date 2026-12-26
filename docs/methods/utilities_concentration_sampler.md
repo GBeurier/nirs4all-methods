@@ -16,7 +16,7 @@ result = ConcentrationSampler(n_samples=100).run(law)
 
 law holds one row for each component with its Dirichlet parameter.
 
-**R (source-verified):** [`n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2161).
+**R (source-verified):** [`n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2163).
 
 ```r
 library(n4m)

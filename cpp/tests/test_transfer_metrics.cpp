@@ -18,10 +18,13 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "n4m/domain_adaptation.h"
 #include "n4m/n4m.h"
 
 #include "fixture_parser.hpp"
@@ -332,6 +335,157 @@ void test_transfer_metrics_pairing() {
                          Xs, Xt, 1, 1, 0, 1, &out) == N4M_ERR_INVALID_ARGUMENT);
 }
 
+// ---- Choice of the preprocessing for a second instrument --------------------
+
+using Rows = std::vector<double>;
+constexpr int64_t kChannels = 6;
+
+// The steps of the caller: 0 standardizes each row, 1 multiplies by four, 2
+// does not work and 3 gives a value that is not finite.
+bool host_step(int64_t step, Rows& x) {
+    if (step == 2) return false;
+    if (step == 3) x[0] = std::numeric_limits<double>::quiet_NaN();
+    if (step == 1)
+        for (double& v : x) v *= 4.0;
+    if (step == 0)
+        for (std::size_t i = 0; i < x.size(); i += kChannels) {
+            double mean = 0.0, ss = 0.0;
+            for (int64_t j = 0; j < kChannels; ++j) mean += x[i + j] / kChannels;
+            for (int64_t j = 0; j < kChannels; ++j) ss += (x[i + j] - mean) * (x[i + j] - mean);
+            for (int64_t j = 0; j < kChannels; ++j)
+                x[i + j] = (x[i + j] - mean) / std::sqrt(ss / kChannels);
+        }
+    return true;
+}
+
+n4m_transfer_metrics_v2_t metrics_of(Rows& a, Rows& b) {
+    n4m_transfer_metrics_v2_t m{};
+    const auto rows = [](const Rows& x) { return static_cast<int64_t>(x.size()) / kChannels; };
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute_v2(
+                         make_rowmajor_view(a.data(), rows(a), kChannels),
+                         make_rowmajor_view(b.data(), rows(b), kChannels), 3, 2, 0, 0,
+                         &m) == N4M_OK);
+    return m;
+}
+
+void test_transfer_choice_session() {
+    Rows source, target;
+    for (int i = 0; i < 20; ++i)
+        for (int j = 0; j < kChannels; ++j) {
+            source.push_back(1.0 + std::sin(1.7 * i + 0.9 * j * (1 + i % 3)));
+            if (i >= 5) target.push_back(1.5 * source.back() + 0.7);
+        }
+    auto s = make_rowmajor_view(source.data(), 20, kChannels);
+    auto t = make_rowmajor_view(target.data(), 15, kChannels);
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    n4m_transfer_choice_options_v1_t options;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_options_init_v1(&options) == N4M_OK);
+    options.n_components = 3;
+    options.depth = 2;
+    options.keep = 2;
+    // {0}, {1}, {}, {2}, {3}, {1, 0}
+    const int64_t steps[] = {0, 1, 2, 3, 1, 0}, offsets[] = {0, 1, 2, 2, 3, 4, 6};
+    n4m_transfer_choice_t* choice = nullptr;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &s, &t, steps, offsets, 6, &options,
+                                                   &choice) == N4M_OK);
+    const auto raw = metrics_of(source, target);
+    std::vector<std::vector<int64_t>> asked;
+    std::vector<int64_t> rounds;
+    std::vector<std::pair<std::vector<int64_t>, double>> scored;
+    const auto score = [&](const n4m_transfer_metrics_v2_t& m) {
+        const auto removed = [](double own, double before) {
+            return std::min(1.0, std::max(-1.0, (before - own) / before));
+        };
+        return 0.4 * removed(m.centroid_distance, raw.centroid_distance) +
+               0.3 * m.covariance_similarity +
+               0.2 * removed(m.spread_distance, raw.spread_distance) +
+               0.1 * std::min(1.0, m.evr_source / raw.evr_source);
+    };
+    n4m_method_result_t* result = nullptr;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_result_v1(ctx, choice, &result) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    for (;;) {
+        const int64_t* chain = nullptr;
+        int64_t n = 0, round = 0;
+        N4M_TEST_REQUIRE(n4m_transfer_choice_next_v1(ctx, choice, &chain, &n, &round) == N4M_OK);
+        if (n == 0) break;
+        asked.emplace_back(chain, chain + n);
+        rounds.push_back(round);
+        Rows a = source, b = target;
+        bool works = true;
+        for (const int64_t step : asked.back())
+            works = works && host_step(step, a) && host_step(step, b);
+        if (!works) {
+            N4M_TEST_REQUIRE(n4m_transfer_choice_leave_out_v1(ctx, choice) == N4M_OK);
+            continue;
+        }
+        auto as = make_rowmajor_view(a.data(), 20, kChannels);
+        auto bs = make_rowmajor_view(b.data(), 15, kChannels);
+        // The session still waits for the chain after a wrong shape.
+        N4M_TEST_REQUIRE(n4m_transfer_choice_submit_v1(ctx, choice, &as, &as) ==
+                         N4M_ERR_SHAPE_MISMATCH);
+        const auto st = n4m_transfer_choice_submit_v1(ctx, choice, &as, &bs);
+        if (asked.back() == std::vector<int64_t>{3}) {
+            N4M_TEST_REQUIRE(st == N4M_ERR_NUMERICAL_FAILURE);
+            N4M_TEST_REQUIRE(std::strstr(n4m_context_last_error(ctx), "NaN") != nullptr);
+            continue;
+        }
+        N4M_TEST_REQUIRE(st == N4M_OK);
+        scored.emplace_back(asked.back(), score(metrics_of(a, b)));
+    }
+    // {0} and {1, 0} are the two best. {1, 0} already holds the step of {0}.
+    const std::vector<std::vector<int64_t>> expected{{0}, {1}, {2}, {3}, {1, 0}, {0, 1, 0}};
+    N4M_TEST_REQUIRE(asked == expected);
+    N4M_TEST_REQUIRE((rounds == std::vector<int64_t>{1, 1, 1, 1, 1, 2}));
+    scored.emplace_back(std::vector<int64_t>{}, score(raw));
+    N4M_TEST_REQUIRE(n4m_transfer_choice_result_v1(ctx, choice, &result) == N4M_OK);
+    const double *scores = nullptr, *measures = nullptr;
+    const int64_t *ranked = nullptr, *at = nullptr;
+    int64_t rows = 0, cols = 0, n = 0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(result, "scores", &scores, &rows,
+                                                         &cols) == N4M_OK);
+    N4M_TEST_REQUIRE(rows == 5 && cols == 1);
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(result, "measures", &measures, &rows,
+                                                         &cols) == N4M_OK);
+    N4M_TEST_REQUIRE(rows == 5 && cols == 9);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(result, "chain_steps", &ranked, &n) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(result, "chain_offsets", &at, &n) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(n == 6);
+    for (int i = 0; i < 5; ++i) {
+        N4M_TEST_REQUIRE(i == 0 || scores[i] <= scores[i - 1]);
+        const std::vector<int64_t> chain(ranked + at[i], ranked + at[i + 1]);
+        bool found = false;
+        for (const auto& own : scored)
+            found = found || (own.first == chain && std::abs(own.second - scores[i]) < 1e-14);
+        N4M_TEST_REQUIRE(found);
+    }
+    // Equal scores keep the order of the candidates. The spectra come last.
+    N4M_TEST_REQUIRE(at[1] == 1 && ranked[0] == 0);
+    n4m_method_result_destroy(result);
+    n4m_transfer_choice_destroy(choice);
+
+    // Without a candidate, only the spectra are ranked.
+    N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &s, &t, nullptr, nullptr, 0, nullptr,
+                                                   &choice) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transfer_choice_result_v1(ctx, choice, &result) == N4M_OK);
+    n4m_method_result_destroy(result);
+    n4m_transfer_choice_destroy(choice);
+
+    s.rows = 1;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &s, &t, steps, offsets, 6, &options,
+                                                   &choice) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(std::strstr(n4m_context_last_error(ctx), "two rows of each") != nullptr);
+    s.rows = 20;
+    options.keep = 0;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &s, &t, steps, offsets, 6, &options,
+                                                   &choice) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(choice == nullptr);
+    n4m_context_destroy(ctx);
+}
+
 }  // namespace
 
 void register_transfer_metrics_tests(n4m_testing::Runner& r);
@@ -339,5 +493,6 @@ void register_transfer_metrics_tests(n4m_testing::Runner& r) {
     r.run("transfer_metrics_smoke",        test_transfer_metrics_smoke);
     r.run("transfer_metrics_invalid_args", test_transfer_metrics_invalid_args);
     r.run("transfer_metrics_pairing", test_transfer_metrics_pairing);
+    r.run("transfer_choice_session", test_transfer_choice_session);
     r.run("transfer_metrics_parity",       verify_transfer_metrics_parity);
 }

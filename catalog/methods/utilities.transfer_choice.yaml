@@ -1,0 +1,120 @@
+catalog_version: 1
+method_id: "utilities.transfer_choice"
+family: "utilities"
+category: "utilities"
+subcategory: "general"
+since_abi: "2.32.0"
+abi_symbols:
+  - "n4m_transfer_choice_options_init_v1"
+  - "n4m_transfer_choice_create_v1"
+  - "n4m_transfer_choice_destroy"
+  - "n4m_transfer_choice_next_v1"
+  - "n4m_transfer_choice_submit_v1"
+  - "n4m_transfer_choice_leave_out_v1"
+  - "n4m_transfer_choice_result_v1"
+  - "n4m_transfer_choice_default_candidates_v1"
+tu:
+  - "cpp/src/core/utilities/transfer_choice.cpp"
+  - "cpp/src/c_api/c_api_transfer_choice.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/domain_adaptation.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "linalg.svd, cov and gradient, for the measures and the score written in n4m/domain_adaptation.h (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41586-020-2649-2"
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "signal.savgol_filter, signal.detrend, ndimage.gaussian_filter1d and spatial.distance.cdist (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+    - library: "PyWavelets"
+      version: "1.8.0"
+      function: "dwt, mode periodization (MIT)"
+      doi_or_url: "https://doi.org/10.21105/joss.01237"
+  tolerances: []
+  profiles:
+    - id: "composed_ranking_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "parity/transfer_choice_reference.py: NumPy, SciPy and PyWavelets for the 18 candidates, the four measures of the score, the score and the search."
+      scenario: "40 spectra of one instrument and 30 of another with its own gain, offset, slope and shift. Default settings, chains of three candidates, other weights with chains of two, and spectra of 9 channels that five candidates refuse. The five bindings read the same stored cases, parity/fixtures/transfer_choice_v1.json."
+      output: "Score and measures of each chain, order of the chains and candidates left out."
+      metric: "Absolute 1e-9 on the scores and measures. Exact chains and candidates left out."
+      test: "bindings/python/tests/test_transfer_choice.py:test_ranking_matches_the_reference"
+    - id: "transfer_metrics_measures_v1"
+      operation: "run"
+      kind: "self_regression"
+      reference: "utilities.transfer_metrics after preprocessing.scatter.snv."
+      scenario: "The default case."
+      output: "The nine measures."
+      metric: "Exact."
+      test: "bindings/python/tests/test_transfer_choice.py:test_the_measures_are_those_of_transfer_metrics"
+bench:
+  bench_id: "utilities.transfer_choice"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Workman, J. J. (2018). A Review of Calibration Transfer Practices and Instrument Differences in Spectroscopy. Applied Spectroscopy 72(3), 340-365. https://doi.org/10.1177/0003702817736064"
+notes: |
+  Rank the preprocessing chains that bring the spectra of a second instrument close to those of the first one. The score is a rule of n4m, not a published one.
+  Four measures make the score: centroid_distance, covariance_similarity, spread_distance and evr_source. cka_similarity, grassmann_distance, rv_coefficient, procrustes_disparity and evr_target are reported and have no part in it.
+  The procedure compares 18 default candidates. The session n4m_transfer_choice_* of the C ABI runs the same search on the candidates of the caller.
+c_surface:
+  - "n4m_transfer_choice_options_init_v1"
+  - "n4m_transfer_choice_create_v1"
+  - "n4m_transfer_choice_destroy"
+  - "n4m_transfer_choice_next_v1"
+  - "n4m_transfer_choice_submit_v1"
+  - "n4m_transfer_choice_leave_out_v1"
+  - "n4m_transfer_choice_result_v1"
+  - "n4m_transfer_choice_default_candidates_v1"
+estimator:
+  kind: "procedure"
+  adapter: "transfer_choice"
+  roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
+  inputs:
+    target_domain: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 10
+      min: 1
+    - name: "depth"
+      type: "int"
+      default: 1
+      min: 1
+    - name: "keep"
+      type: "int"
+      default: 5
+      min: 1
+    - name: "centroid_weight"
+      type: "double"
+      default: 0.4
+    - name: "covariance_weight"
+      type: "double"
+      default: 0.3
+    - name: "spread_weight"
+      type: "double"
+      default: 0.2
+    - name: "evr_weight"
+      type: "double"
+      default: 0.1
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
+fq_name: "n4m.domain_adaptation.metrics.transfer_choice"
+leaf: "transfer_choice"
+legacy_ids:
+  - "utilities.transfer_choice"
+namespace: "domain_adaptation.metrics"

@@ -276,6 +276,7 @@
 \alias{n4m_signal_type_detector}
 \alias{n4m_sweep}
 \alias{n4m_target_sampler}
+\alias{n4m_transfer_choice}
 \alias{n4m_transfer_metrics}
 \title{Constructors of the generic native estimator roles}
 \usage{
@@ -554,6 +555,7 @@ n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missi
 n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)
 n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_target_sampler(coefficients = NULL, law = "linear", lognormal_sigma = 0.5, target_range = c(), noise_std = 0.0, thresholds = c(), class_weights = c(), seed = NULL)
+n4m_transfer_choice(n_components = 10L, depth = 1L, keep = 5L, centroid_weight = 0.4, covariance_weight = 0.3, spread_weight = 0.2, evr_weight = 0.1, seed = NULL)
 n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)
 }
 \arguments{
@@ -627,6 +629,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{centring}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{centroid_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{chain_chunk_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{chain_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{chain_params}{Native parameter (double_array); defaults come from the n4m manifest.}
@@ -664,6 +667,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{correction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
 \item{count_self}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{covariance_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crossover_probability}{Native parameter (double); defaults come from the n4m manifest.}
@@ -685,6 +689,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{delta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{density_offset}{Native parameter (double); defaults come from the n4m manifest.}
+\item{depth}{Native parameter (int); defaults come from the n4m manifest.}
 \item{deriv}{Native parameter (int); defaults come from the n4m manifest.}
 \item{derivative_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{detector_model}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -724,6 +729,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{epochs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{eps}{Native parameter (double); defaults come from the n4m manifest.}
 \item{epsilon}{Native parameter (double); defaults come from the n4m manifest.}
+\item{evr_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{exclude_zero_details}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{extrapolate}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{family}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -788,6 +794,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{k_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{k_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
+\item{keep}{Native parameter (int); defaults come from the n4m manifest.}
 \item{keep_groups}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{keep_identity}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{kernel}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1114,6 +1121,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{spline_degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_points}{Native parameter (int); defaults come from the n4m manifest.}
 \item{split_head_scoring}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{spread_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stage_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1492,6 +1500,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_signal_type_detector}: \code{utilities.signal_type_detector} (generic)
 \item \code{n4m_sweep}: \code{utilities.sweep} (generic)
 \item \code{n4m_target_sampler}: \code{utilities.target_sampler} (generic)
+\item \code{n4m_transfer_choice}: \code{utilities.transfer_choice} (generic)
 \item \code{n4m_transfer_metrics}: \code{utilities.transfer_metrics} (generic)
 }
 }

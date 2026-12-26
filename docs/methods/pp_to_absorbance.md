@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1849).
+**R (source-verified):** [`n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1851).
 
 ```r
 library(n4m)

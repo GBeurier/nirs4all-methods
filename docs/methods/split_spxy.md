@@ -28,7 +28,7 @@ folds = list(SPXY().split(X, y))
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2137).
+**R (source-verified):** [`n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2139).
 
 ```r
 library(n4m)

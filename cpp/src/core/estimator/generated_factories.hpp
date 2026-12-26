@@ -253,6 +253,7 @@ std::unique_ptr<Adapter> make_tr_wavelet_pca(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_xcorr_align(const MethodSpec& spec);
+n4m_status_t run_transfer_choice(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 

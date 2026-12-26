@@ -1926,6 +1926,15 @@
     ]
   },
   {
+    "id": "utilities.transfer_choice",
+    "family": "utilities",
+    "page": "utilities_transfer_choice",
+    "name": "transfer choice",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "utilities.transfer_metrics",
     "family": "utilities",
     "page": "utilities_transfer_metrics",

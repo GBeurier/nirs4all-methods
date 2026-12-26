@@ -31,7 +31,7 @@ folds = list(SPXYGroupFold().split(X, y, groups=groups))
 
 Use one sample per row. The default five folds need at least five groups. Put the corresponding measured responses in y. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2149).
+**R (source-verified):** [`n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2151).
 
 ```r
 library(n4m)

@@ -44,7 +44,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1519).
+**R (source-verified):** [`n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1521).
 
 ```r
 library(n4m)

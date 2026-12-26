@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **289**
+- Curated records: **290**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -27,7 +27,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `c0be1e32eb93d0f25098fbb3ced65cf5926c26b692a9644f356a7e521e82267a`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `1dfba12f97cf6b0b3d810ee6f0eba1f8a5b6c95a697a6083bb86db5d51f89f9f`
 
 ## References by documentation page
 
@@ -1834,6 +1834,12 @@ No canonical scientific paper defines this orchestration utility; it is a reprod
 Beasley, T. M., Erickson, S. and Allison, D. B. (2009). Rank-based inverse normal transformations are increasingly used, but are they merited? Behavior Genetics 39(5), 580-595. [DOI](https://doi.org/10.1007/s10519-009-9281-0). Ordered classes from a cut score: McCullagh, P. (1980). Regression models for ordinal data. Journal of the Royal Statistical Society B 42(2), 109-127. [DOI](https://doi.org/10.1111/j.2517-6161.1980.tb01109.x).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/target_sampler.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/synthesis_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_synthesis_references.py
+
+### [`utilities_transfer_choice`](utilities_transfer_choice.md) — Choice of the preprocessing for a second instrument
+
+The score is a rule of n4m. For the practice of calibration transfer: Workman, J. J. (2018). A Review of Calibration Transfer Practices and Instrument Differences in Spectroscopy. Applied Spectroscopy 72(3), 340-365. [DOI](https://doi.org/10.1177/0003702817736064).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/transfer_choice.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/transfer_choice_reference.py
 
 ### [`utilities_transfer_metrics`](utilities_transfer_metrics.md) — Source–target representation transfer metrics
 

@@ -31,7 +31,7 @@ X_aug = HeteroNoise().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L793).
+**R (source-verified):** [`n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L795).
 
 ```r
 library(n4m)

@@ -32,7 +32,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1555).
+**R (source-verified):** [`n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1557).
 
 ```r
 library(n4m)

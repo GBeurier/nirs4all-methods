@@ -29,7 +29,7 @@ folds = list(SPlitSplitter().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_split_splitter(test_size = 0.25, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2131).
+**R (source-verified):** [`n4m_split_splitter(test_size = 0.25, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2133).
 
 ```r
 library(n4m)

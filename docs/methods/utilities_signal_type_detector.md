@@ -16,7 +16,7 @@ result = SignalTypeDetector().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2197).
+**R (source-verified):** [`n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2199).
 
 ```r
 library(n4m)

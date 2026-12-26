@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **284**
-- Curated scientific records: **289**
-- Resolved documentation pages: **284**
+- Catalog entries: **285**
+- Curated scientific records: **290**
+- Resolved documentation pages: **285**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -291,4 +291,5 @@ This generated report records the documentation source used for each catalog ent
 | `utilities.signal_type_detector` | [utilities_signal_type_detector](utilities_signal_type_detector.md) | curated |
 | `utilities.sweep` | [utilities_sweep](utilities_sweep.md) | curated |
 | `utilities.target_sampler` | [utilities_target_sampler](utilities_target_sampler.md) | curated |
+| `utilities.transfer_choice` | [utilities_transfer_choice](utilities_transfer_choice.md) | curated |
 | `utilities.transfer_metrics` | [utilities_transfer_metrics](utilities_transfer_metrics.md) | curated |

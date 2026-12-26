@@ -65,7 +65,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. The two response columns are time and event indicator. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1255).
+**R (source-verified):** [`n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1257).
 
 ```r
 library(n4m)

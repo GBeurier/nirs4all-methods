@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **284**. Additional Python reference
+_Total catalogued native methods_: **285**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -317,6 +317,7 @@ utilities_ragged_summary
 utilities_signal_type_detector
 utilities_sweep
 utilities_target_sampler
+utilities_transfer_choice
 utilities_transfer_metrics
 uve_select
 variable_select_coef
@@ -563,6 +564,7 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`di_pls`](di_pls.md) | `n4m.domain_adaptation.invariant.di_pls` | `n4m.domain_adaptation.invariant` | C, ref |
+| [`transfer_choice`](utilities_transfer_choice.md) | `n4m.domain_adaptation.metrics.transfer_choice` | `n4m.domain_adaptation.metrics` | C, ref |
 | [`transfer_metrics`](utilities_transfer_metrics.md) | `n4m.domain_adaptation.metrics.transfer_metrics` | `n4m.domain_adaptation.metrics` | C, ref |
 | [`epo`](pp_epo.md) | `n4m.domain_adaptation.orthogonalization.epo` | `n4m.domain_adaptation.orthogonalization` | C, ref |
 | [`direct_standardization`](pp_direct_standardization.md) | `n4m.domain_adaptation.standardization.direct_standardization` | `n4m.domain_adaptation.standardization` | C, ref |

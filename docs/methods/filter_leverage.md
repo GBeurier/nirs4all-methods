@@ -34,7 +34,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1153).
+**R (source-verified):** [`n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1155).
 
 ```r
 library(n4m)

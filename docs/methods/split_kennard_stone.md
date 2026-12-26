@@ -31,7 +31,7 @@ folds = list(KennardStone().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2119).
+**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2121).
 
 ```r
 library(n4m)

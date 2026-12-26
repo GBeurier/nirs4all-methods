@@ -30,7 +30,7 @@ X_aug = ChannelDropout().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L871).
+**R (source-verified):** [`n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L873).
 
 ```r
 library(n4m)

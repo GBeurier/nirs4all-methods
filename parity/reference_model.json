@@ -6540,6 +6540,22 @@
    },
    "secondaries": []
   },
+  "utilities.transfer_choice": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-transfer-choice-composed",
+    "language": "Python",
+    "implementation": "numpy.linalg.svd, scipy.signal, scipy.ndimage and pywt.dwt",
+    "package": "numpy",
+    "version": "2.4.6",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "The 18 default candidates, the four measures of the score, the score and the search of chains, with at most 100 spectra in each set.",
+    "provenance": "parity/transfer_choice_reference.py. Stored cases in parity/fixtures/transfer_choice_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "utilities.transfer_metrics": {
    "stochastic": true,
    "primary": {

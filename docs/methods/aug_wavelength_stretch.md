@@ -33,7 +33,7 @@ X_aug = WavelengthStretch().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL, distribution = "uniform", stretch_mean = 1.0, stretch_std = 0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L943).
+**R (source-verified):** [`n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL, distribution = "uniform", stretch_mean = 1.0, stretch_std = 0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L945).
 
 ```r
 library(n4m)

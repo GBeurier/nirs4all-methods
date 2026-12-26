@@ -16,7 +16,7 @@ result = HotellingT2().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hotelling_t2(n_components = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2173).
+**R (source-verified):** [`n4m_hotelling_t2(n_components = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2175).
 
 ```r
 library(n4m)

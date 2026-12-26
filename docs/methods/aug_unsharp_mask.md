@@ -32,7 +32,7 @@ X_aug = UnsharpMask().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_unsharp_mask(amount_lo = 0.1, amount_hi = 0.5, sigma = 1.0, kernel_width = 11L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L895).
+**R (source-verified):** [`n4m_unsharp_mask(amount_lo = 0.1, amount_hi = 0.5, sigma = 1.0, kernel_width = 11L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L897).
 
 ```r
 library(n4m)

@@ -70,7 +70,7 @@ result = ModelSelection().run(errors)
 
 Use validation errors with component counts as rows and folds as columns.
 
-**R (source-verified):** [`n4m_model_selection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1027).
+**R (source-verified):** [`n4m_model_selection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1029).
 
 ```r
 library(n4m)

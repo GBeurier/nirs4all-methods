@@ -20,7 +20,7 @@ result = LinearStackCompress(
 
 Use the base coefficient columns and intercepts, then the fitted meta weights and intercept.
 
-**R (source-verified):** [`n4m_linear_stack_compress(base_intercepts = NULL, meta_weights = NULL, meta_intercept = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L655).
+**R (source-verified):** [`n4m_linear_stack_compress(base_intercepts = NULL, meta_weights = NULL, meta_intercept = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L657).
 
 ```r
 library(n4m)

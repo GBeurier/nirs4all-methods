@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Supply a white reference value for each channel. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1837).
+**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1839).
 
 ```r
 library(n4m)

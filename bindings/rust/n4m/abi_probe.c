@@ -9,6 +9,7 @@
 #include "n4m/optimization.h"
 #include "n4m/multimodal.h"
 #include "n4m/decomposition.h"
+#include "n4m/domain_adaptation.h"
 #include "n4m/metrics.h"
 #include "n4m/outlier_detection.h"
 #include "n4m/ranking.h"
@@ -216,6 +217,34 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_transform,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_export_affine,
     n4m_status_t (*)(const n4m_spectral_encoder_t*, n4m_matrix_view_t, n4m_matrix_view_t)),
     "Spectral affine export signature drifted");
+_Static_assert(sizeof(n4m_transfer_choice_options_v1_t) == 72 &&
+               offsetof(n4m_transfer_choice_options_v1_t, seed) == 32 &&
+               offsetof(n4m_transfer_choice_options_v1_t, evr_weight) == 64,
+               "Rust transfer choice options layout drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_options_init_v1,
+                                        n4m_status_t (*)(n4m_transfer_choice_options_v1_t*)),
+               "n4m_transfer_choice_options_init_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_create_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const int64_t*,
+                     const int64_t*, int64_t, const n4m_transfer_choice_options_v1_t*, n4m_transfer_choice_t**)),
+    "n4m_transfer_choice_create_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_destroy, void (*)(n4m_transfer_choice_t*)),
+               "n4m_transfer_choice_destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_next_v1,
+    n4m_status_t (*)(n4m_context_t*, n4m_transfer_choice_t*, const int64_t**, int64_t*, int64_t*)),
+    "n4m_transfer_choice_next_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_submit_v1,
+    n4m_status_t (*)(n4m_context_t*, n4m_transfer_choice_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*)),
+    "n4m_transfer_choice_submit_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_leave_out_v1,
+    n4m_status_t (*)(n4m_context_t*, n4m_transfer_choice_t*)),
+    "n4m_transfer_choice_leave_out_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_result_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_transfer_choice_t*, n4m_method_result_t**)),
+    "n4m_transfer_choice_result_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_transfer_choice_default_candidates_v1,
+    n4m_status_t (*)(n4m_context_t*, n4m_method_result_t**)),
+    "n4m_transfer_choice_default_candidates_v1 signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_ranking_options_init_v1,
                                         n4m_status_t (*)(n4m_ranking_options_v1_t*)),
                "n4m_ranking_options_init_v1 signature drifted");

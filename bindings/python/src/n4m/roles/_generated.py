@@ -9555,6 +9555,46 @@ class TargetSampler(NativeProcedure):
         self.seed = seed
 
 
+class TransferChoice(NativeProcedure):
+    """Native ``utilities.transfer_choice`` (generic).
+
+    Required fit inputs: target_domain.
+    """
+
+    _method_id = "utilities.transfer_choice"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "depth": "int",
+        "keep": "int",
+        "centroid_weight": "double",
+        "covariance_weight": "double",
+        "spread_weight": "double",
+        "evr_weight": "double",
+        "seed": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=10,
+        depth=1,
+        keep=5,
+        centroid_weight=0.4,
+        covariance_weight=0.3,
+        spread_weight=0.2,
+        evr_weight=0.1,
+        seed=None,
+    ) -> None:
+        self.n_components = n_components
+        self.depth = depth
+        self.keep = keep
+        self.centroid_weight = centroid_weight
+        self.covariance_weight = covariance_weight
+        self.spread_weight = spread_weight
+        self.evr_weight = evr_weight
+        self.seed = seed
+
+
 class TransferMetrics(NativeProcedure):
     """Native ``utilities.transfer_metrics`` (generic).
 
@@ -9844,6 +9884,7 @@ __all__ = [
     "Temperature",
     "ToAbsorbance",
     "ToAtr",
+    "TransferChoice",
     "TransferMetrics",
     "TruncatedPeak",
     "UnsharpMask",

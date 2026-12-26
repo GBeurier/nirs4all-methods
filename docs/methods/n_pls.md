@@ -92,7 +92,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Each row is a flattened sample of dimensions mode_j by mode_k. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1471).
+**R (source-verified):** [`n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1473).
 
 ```r
 library(n4m)

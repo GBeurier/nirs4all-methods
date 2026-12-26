@@ -5604,6 +5604,27 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1177/0003702817736064"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1177/0003702817736064"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/transfer_choice.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/transfer_choice_reference.py"
+        }
+      ],
+      "page": "utilities_transfer_choice"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1007/3-540-44668-0_68"
         },
         {
@@ -5880,6 +5901,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152",
     "docs/_extras/scientific_legacy.py": "105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22",
-    "docs/_extras/scientific_remaining.py": "c0be1e32eb93d0f25098fbb3ced65cf5926c26b692a9644f356a7e521e82267a"
+    "docs/_extras/scientific_remaining.py": "1dfba12f97cf6b0b3d810ee6f0eba1f8a5b6c95a697a6083bb86db5d51f89f9f"
   }
 }

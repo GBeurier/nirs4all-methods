@@ -16,7 +16,7 @@ result = QResiduals().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2185).
+**R (source-verified):** [`n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2187).
 
 ```r
 library(n4m)

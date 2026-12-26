@@ -16,7 +16,7 @@ result = RaggedSummary(offsets=offsets).run(values)
 
 Pack the measurements of all samples into one column. The offsets go from zero to its row count.
 
-**R (source-verified):** [`n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject", statistics = c(), include_length = TRUE, include_duration = TRUE, include_presence = TRUE, min_observations = 1L, channel_bounds = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2191).
+**R (source-verified):** [`n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject", statistics = c(), include_length = TRUE, include_duration = TRUE, include_presence = TRUE, min_observations = 1L, channel_bounds = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2193).
 
 ```r
 library(n4m)

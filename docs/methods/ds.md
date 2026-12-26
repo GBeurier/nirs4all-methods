@@ -77,7 +77,7 @@ Full held-out spectra transferred to the primary instrument.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L220). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L317). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5487).
 
@@ -91,7 +91,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1483).
+**R (source-verified):** [`n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1485).
 
 ```r
 library(n4m)

@@ -23,7 +23,7 @@ transformed = model.transform(X_new)
 
 X_train holds one concentration for each sample. With several components, give the component of each band in band_components. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_component_mixture(wavelengths = NULL, band_centers = NULL, band_sigmas = NULL, band_amplitudes = NULL, band_gammas = c(), band_components = c(), band_scale = "peak")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1801).
+**R (source-verified):** [`n4m_component_mixture(wavelengths = NULL, band_centers = NULL, band_sigmas = NULL, band_amplitudes = NULL, band_gammas = c(), band_components = c(), band_scale = "peak")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1803).
 
 ```r
 library(n4m)

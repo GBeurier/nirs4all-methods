@@ -32,7 +32,7 @@ folds = list(BinnedStratifiedGroupKFold().split(X, y, groups=groups))
 
 Use one sample per row. The default five folds need at least five groups. Put the corresponding measured responses in y. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2107).
+**R (source-verified):** [`n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2109).
 
 ```r
 library(n4m)

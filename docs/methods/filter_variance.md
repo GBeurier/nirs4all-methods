@@ -29,7 +29,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_variance(threshold = 0.0, top_k = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1165).
+**R (source-verified):** [`n4m_variance(threshold = 0.0, top_k = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1167).
 
 ```r
 library(n4m)

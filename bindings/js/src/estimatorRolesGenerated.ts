@@ -10342,6 +10342,51 @@ export class TargetSampler extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("utilities.target_sampler", TargetSampler);
 
+/** Parameters of TransferChoice; unset values take the native defaults. */
+export interface TransferChoiceParams {
+    /** Default 10. */
+    n_components?: number;
+    /** Default 1. */
+    depth?: number;
+    /** Default 5. */
+    keep?: number;
+    /** Default 0.4. */
+    centroid_weight?: number;
+    /** Default 0.3. */
+    covariance_weight?: number;
+    /** Default 0.2. */
+    spread_weight?: number;
+    /** Default 0.1. */
+    evr_weight?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `utilities.transfer_choice` (generic). Required inputs: target_domain. */
+export class TransferChoice extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.transfer_choice";
+    readonly paramTypes = {
+        n_components: "int",
+        depth: "int",
+        keep: "int",
+        centroid_weight: "double",
+        covariance_weight: "double",
+        spread_weight: "double",
+        evr_weight: "double",
+        seed: "int",
+    } as const;
+
+    constructor(params: TransferChoiceParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.transfer_choice", TransferChoice);
+
 /** Parameters of TransferMetrics; unset values take the native defaults. */
 export interface TransferMetricsParams {
     /** Default 10. */

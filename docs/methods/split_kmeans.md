@@ -32,7 +32,7 @@ folds = list(KMeans().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2125).
+**R (source-verified):** [`n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2127).
 
 ```r
 library(n4m)

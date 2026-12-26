@@ -16,7 +16,7 @@ result = PreflightRepeatability().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_preflight_repeatability(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1087).
+**R (source-verified):** [`n4m_preflight_repeatability(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1089).
 
 ```r
 library(n4m)

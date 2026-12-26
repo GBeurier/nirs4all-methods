@@ -221,6 +221,7 @@ HEADLINE_OUTPUTS = {
     "utilities.ragged_summary": "summary_features",
     "utilities.signal_type_detector": "confidence",
     "utilities.target_sampler": "y",
+    "utilities.transfer_choice": "scores",
     "utilities.transfer_metrics": "cka_similarity",
 }
 

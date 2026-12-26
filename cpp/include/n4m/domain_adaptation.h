@@ -117,6 +117,103 @@ N4M_API n4m_status_t n4m_domain_adaptation_transfer_metrics_compute_v2(
     int paired,
     n4m_transfer_metrics_v2_t* out);
 
+/* ---- Choice of the preprocessing for a second instrument (ABI 2.32) ----
+ *
+ * The rows of `source` come from the first instrument, those of `target` from
+ * the second one. A chain is a list of steps. Its score says how much closer
+ * it brings the two instruments than the spectra without a step (raw):
+ *
+ *   score = centroid_weight   * removed(centroid_distance)
+ *         + covariance_weight * covariance_similarity   (0 when not finite)
+ *         + spread_weight     * removed(spread_distance)
+ *         + evr_weight        * min(evr_source / raw evr_source, 1)
+ *   removed(d) = (raw d - d) / raw d, kept in [-1, 1]
+ *              = -min(d, 1) when raw d < 1e-10
+ *
+ * The last term is 0 when the raw evr_source is below 1e-10. Four of the nine
+ * measures make the score. The five others (cka_similarity,
+ * grassmann_distance, rv_coefficient, procrustes_disparity, evr_target) are
+ * reported and have no part in it. The measures are those of
+ * n4m_domain_adaptation_transfer_metrics_compute_v2 for unpaired rows.
+ *
+ * Search: every candidate is scored, and the chain without a step. With
+ * depth > 1, each chain of the last round is followed by each of the `keep`
+ * best candidates, unless it already holds all the steps of the candidate.
+ * Equal scores keep the order in which the chains were tried.
+ *
+ * The session names the chains and never applies a step, so a step can be an
+ * estimator of n4m or an operator of the caller:
+ *
+ *   while (next(..., &steps, &n_steps, &round) == N4M_OK && n_steps > 0)
+ *       fit the steps on source, apply them to source and target, then
+ *       submit(...) the two matrices, or leave_out(...) when a step fails
+ *   result(...)
+ *
+ * The procedure utilities.transfer_choice runs this loop on the default
+ * candidates. */
+typedef struct n4m_transfer_choice_options_v1_t {
+    uint64_t struct_size;
+    int64_t n_components;     /* of the measures, >= 1 (default 10) */
+    int64_t depth;            /* rounds: candidates in a chain, >= 1 (default 1) */
+    int64_t keep;             /* candidates that make longer chains, >= 1 (default 5) */
+    uint64_t seed;            /* subsample of spread_distance (default 0) */
+    double centroid_weight;   /* 0.4 */
+    double covariance_weight; /* 0.3 */
+    double spread_weight;     /* 0.2 */
+    double evr_weight;        /* 0.1 */
+} n4m_transfer_choice_options_v1_t;
+
+typedef struct n4m_transfer_choice_s n4m_transfer_choice_t;
+
+N4M_API n4m_status_t n4m_transfer_choice_options_init_v1(
+    n4m_transfer_choice_options_v1_t* options);
+
+/* Candidate c is the steps candidate_steps[candidate_offsets[c]] to
+ * candidate_steps[candidate_offsets[c + 1] - 1]. A step is a number of the
+ * caller, >= 0: equal numbers are the same step with the same parameters. The
+ * candidates without a step are dropped. Everything is copied.
+ * options NULL = the defaults. */
+N4M_API n4m_status_t n4m_transfer_choice_create_v1(
+    n4m_context_t* ctx, const n4m_matrix_view_t* source, const n4m_matrix_view_t* target,
+    const int64_t* candidate_steps, const int64_t* candidate_offsets, int64_t n_candidates,
+    const n4m_transfer_choice_options_v1_t* options, n4m_transfer_choice_t** out);
+N4M_API void n4m_transfer_choice_destroy(n4m_transfer_choice_t* choice);
+
+/* The chain to apply. *out_n_steps is 0 when the search is complete.
+ * *out_steps is borrowed until the next submit, leave_out or destroy.
+ * *out_round (may be NULL) is 1 for the candidates, in their order. */
+N4M_API n4m_status_t n4m_transfer_choice_next_v1(
+    n4m_context_t* ctx, n4m_transfer_choice_t* choice, const int64_t** out_steps,
+    int64_t* out_n_steps, int64_t* out_round);
+
+/* The spectra of the two instruments after the chain, with the same rows.
+ * N4M_ERR_NUMERICAL_FAILURE: the chain has no score (a value or a measure is
+ * not finite). It is left out and the search goes on. After any other error
+ * the session still waits for this chain. */
+N4M_API n4m_status_t n4m_transfer_choice_submit_v1(n4m_context_t* ctx,
+                                                   n4m_transfer_choice_t* choice,
+                                                   const n4m_matrix_view_t* source,
+                                                   const n4m_matrix_view_t* target);
+/* Goes on without this chain. */
+N4M_API n4m_status_t n4m_transfer_choice_leave_out_v1(n4m_context_t* ctx,
+                                                      n4m_transfer_choice_t* choice);
+
+/* The chains from the best to the worst:
+ *   "scores"        (n_chains x 1)
+ *   "measures"      (n_chains x 9), "raw_measures" (1 x 9)
+ *   "measure_names" strings, the columns of both
+ *   "chain_steps", "chain_offsets" int64, chain i as a candidate above. The
+ *                   chain without a step is always there. */
+N4M_API n4m_status_t n4m_transfer_choice_result_v1(n4m_context_t* ctx,
+                                                   const n4m_transfer_choice_t* choice,
+                                                   n4m_method_result_t** out);
+
+/* "candidates": the 18 default candidates, one estimator each, as JSON
+ * {"method_id": ..., "params": {...}} with the parameters that differ from
+ * the defaults of the estimator. */
+N4M_API n4m_status_t n4m_transfer_choice_default_candidates_v1(n4m_context_t* ctx,
+                                                               n4m_method_result_t** out);
+
 typedef struct n4m_pp_direct_standardization_handle_t
     n4m_pp_direct_standardization_handle_t;
 N4M_API n4m_status_t n4m_domain_adaptation_direct_standardization_create(

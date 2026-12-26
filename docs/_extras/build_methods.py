@@ -1094,6 +1094,7 @@ _INDEX_PAGE_OVERRIDES: dict[str, str | None] = {
     "utilities.hotelling_t2":           None,
     "utilities.q_residuals":            None,
     "utilities.signal_type_detector":   None,
+    "utilities.transfer_choice":        None,
     "utilities.transfer_metrics":       None,
     # These are distinct AOM Ridge compositions, each with its own verified
     # scientific record and stable published page.  They must not collapse

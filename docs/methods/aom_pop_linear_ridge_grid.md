@@ -16,7 +16,7 @@ result = LinearRidgeGrid().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_linear_ridge_grid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L649).
+**R (source-verified):** [`n4m_linear_ridge_grid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L651).
 
 ```r
 library(n4m)

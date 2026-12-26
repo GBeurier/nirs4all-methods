@@ -31,7 +31,7 @@ X_aug = MultiplicativeNoise().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL, variation_scope = "sample", per_wavelength = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L799).
+**R (source-verified):** [`n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL, variation_scope = "sample", per_wavelength = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L801).
 
 ```r
 library(n4m)

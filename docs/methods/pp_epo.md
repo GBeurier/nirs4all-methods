@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Use the measured nuisance variable as y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1633).
+**R (source-verified):** [`n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1635).
 
 ```r
 library(n4m)

@@ -3876,6 +3876,27 @@ const ParamSpec kParams_utilities_target_sampler[] = {
     {"class_weights", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_utilities_target_sampler_class_weights, 0, kNaN, kNaN, nullptr, 0, false, false, false, 1, UINT64_C(16)},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_utilities_target_sampler_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
 };
+const std::int64_t kDefault_utilities_transfer_choice_n_components[] = {10};
+const std::int64_t kDefault_utilities_transfer_choice_depth[] = {1};
+const std::int64_t kDefault_utilities_transfer_choice_keep[] = {5};
+const double kDefault_utilities_transfer_choice_centroid_weight[] = {0.4};
+const double kDefault_utilities_transfer_choice_covariance_weight[] = {0.3};
+const double kDefault_utilities_transfer_choice_spread_weight[] = {0.2};
+const double kDefault_utilities_transfer_choice_evr_weight[] = {0.1};
+const std::int64_t kDefault_utilities_transfer_choice_seed[] = {0};
+const ParamSpec kParams_utilities_transfer_choice[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_utilities_transfer_choice_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"depth", N4M_METHOD_PARAM_INT, true, kDefault_utilities_transfer_choice_depth, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"keep", N4M_METHOD_PARAM_INT, true, kDefault_utilities_transfer_choice_keep, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"centroid_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_transfer_choice_centroid_weight, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"covariance_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_transfer_choice_covariance_weight, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"spread_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_transfer_choice_spread_weight, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"evr_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_transfer_choice_evr_weight, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"seed", N4M_METHOD_PARAM_INT, true, kDefault_utilities_transfer_choice_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+};
+const AlignmentRule kAlign_utilities_transfer_choice[] = {
+    {1, -1, UINT64_C(0)},
+};
 const std::int64_t kDefault_utilities_transfer_metrics_n_components[] = {10};
 const std::int64_t kDefault_utilities_transfer_metrics_k_neighbors[] = {10};
 const std::int64_t kDefault_utilities_transfer_metrics_seed[] = {0};
@@ -4169,5 +4190,6 @@ const MethodSpec kMethods[] = {
     {"utilities.signal_type_detector", "n4m.transform.signal_conversion.signal_type_detector", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_signal_type_detector, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_signal_type},
     {"utilities.sweep", "n4m.model_selection.sweep.sweep", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_sweep, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_sweep},
     {"utilities.target_sampler", "n4m.utilities.target_sampler", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_target_sampler, 8, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_target_sampler},
+    {"utilities.transfer_choice", "n4m.domain_adaptation.metrics.transfer_choice", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_transfer_choice, 8, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_transfer_choice, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_utilities_transfer_choice, 1, nullptr},
     {"utilities.transfer_metrics", "n4m.domain_adaptation.metrics.transfer_metrics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_transfer_metrics, 5, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_transfer_metrics, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_utilities_transfer_metrics, 2, nullptr},
 };

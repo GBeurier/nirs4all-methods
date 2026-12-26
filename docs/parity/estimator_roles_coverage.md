@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**276 of 284 catalog entries covered.**
+**277 of 285 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -20,7 +20,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | preprocessing | 73 | 73 |
 | selection | 29 | 29 |
 | splitters | 9 | 9 |
-| utilities | 19 | 21 |
+| utilities | 20 | 22 |
 
 | Method | Kind | Roles | Validated in |
 |---|---|---|---|
@@ -307,4 +307,5 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `utilities.signal_type_detector` | procedure | generic | manifest only |
 | `utilities.sweep` | procedure | generic | manifest only |
 | `utilities.target_sampler` | procedure | generic | manifest only |
+| `utilities.transfer_choice` | procedure | generic | manifest only |
 | `utilities.transfer_metrics` | procedure | generic | manifest only |

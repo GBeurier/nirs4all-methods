@@ -308,6 +308,18 @@ fit result holds the new `axis` and the `component_spectra`.
 `preprocessing.signal_conversion.to_atr` needs the `axis` in nm.
 `augmentation.noise.detector_noise` is an augmenter without inputs of its own.
 
+### Choice for a second instrument
+
+`utilities.transfer_choice` takes the spectra of the first instrument as X and those of the second one as
+`target_domain`. The chains come from the best to the worst: `scores` (one per chain), `measures` (nine columns, named by
+`measure_names`), `chain_steps` and `chain_offsets`. Chain `i` holds the numbers `chain_steps[chain_offsets[i]]` to
+`chain_steps[chain_offsets[i+1]-1]` of the entry `candidates`, whose strings are JSON objects with `method_id` and
+`params`. The chain without a step is always in the ranking. `raw_measures` are the measures without a step. A candidate
+that fails alone is in `left_out`, with its text in `left_out_reasons`.
+
+Only `centroid_distance`, `covariance_similarity`, `spread_distance` and `evr_source` make the score. For candidates of
+your own, use `n4m_transfer_choice_*` in `n4m/domain_adaptation.h`.
+
 ### Dynamic-inner PLS
 
 `models.pls.dynamic_pls` is a procedure. Pass training X and y and

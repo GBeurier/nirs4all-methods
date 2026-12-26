@@ -81,6 +81,14 @@ macro_rules! n4m_symbols {
             n4m_ranking_options_init_v1(options: *mut ranking::RankingOptions) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_ranking_compute_v1(scores: *const MatrixView, present: *const u8, options: *const ranking::RankingOptions, candidates: *mut f64, candidates_size: i64, summary: *mut f64, summary_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_ranking_relative_gain_v1(baseline: *const f64, candidate: *const f64, present: *const u8, variances: *const f64, n: i64, output: *mut f64, output_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_options_init_v1(options: *mut transfer::TransferChoiceOptions) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_create_v1(ctx: *mut ContextRaw, source: *const MatrixView, target: *const MatrixView, steps: *const i64, offsets: *const i64, n_candidates: i64, options: *const transfer::TransferChoiceOptions, out: *mut *mut TransferChoiceRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_destroy(choice: *mut TransferChoiceRaw) -> () => ();
+            n4m_transfer_choice_next_v1(ctx: *mut ContextRaw, choice: *mut TransferChoiceRaw, steps: *mut *const i64, n_steps: *mut i64, round: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_submit_v1(ctx: *mut ContextRaw, choice: *mut TransferChoiceRaw, source: *const MatrixView, target: *const MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_leave_out_v1(ctx: *mut ContextRaw, choice: *mut TransferChoiceRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_result_v1(ctx: *mut ContextRaw, choice: *const TransferChoiceRaw, out: *mut *mut MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_transfer_choice_default_candidates_v1(ctx: *mut ContextRaw, out: *mut *mut MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_get_abi_version_major() -> u32 => 0;
             n4m_get_abi_version_minor() -> u32 => 0;
             n4m_get_abi_version_patch() -> u32 => 0;

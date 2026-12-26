@@ -278,6 +278,7 @@
   "utilities.signal_type_detector" = c("generic"),
   "utilities.sweep" = c("generic"),
   "utilities.target_sampler" = c("generic"),
+  "utilities.transfer_choice" = c("generic"),
   "utilities.transfer_metrics" = c("generic")
 )
 
@@ -557,6 +558,7 @@
   "utilities.signal_type_detector" = "n4m_signal_type_detector",
   "utilities.sweep" = "n4m_sweep",
   "utilities.target_sampler" = "n4m_target_sampler",
+  "utilities.transfer_choice" = "n4m_transfer_choice",
   "utilities.transfer_metrics" = "n4m_transfer_metrics"
 )
 
@@ -2208,6 +2210,12 @@ n4m_sweep <- function(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_comp
 #' @export
 n4m_target_sampler <- function(coefficients = NULL, law = "linear", lognormal_sigma = 0.5, target_range = c(), noise_std = 0.0, thresholds = c(), class_weights = c(), seed = NULL) {
   .n4m_estimator("utilities.target_sampler", c("generic"), list(coefficients = coefficients, law = law, lognormal_sigma = lognormal_sigma, target_range = target_range, noise_std = noise_std, thresholds = thresholds, class_weights = class_weights, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_transfer_choice <- function(n_components = 10L, depth = 1L, keep = 5L, centroid_weight = 0.4, covariance_weight = 0.3, spread_weight = 0.2, evr_weight = 0.1, seed = NULL) {
+  .n4m_estimator("utilities.transfer_choice", c("generic"), list(n_components = n_components, depth = depth, keep = keep, centroid_weight = centroid_weight, covariance_weight = covariance_weight, spread_weight = spread_weight, evr_weight = evr_weight, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

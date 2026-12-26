@@ -241,6 +241,13 @@ observation-by-group-by-output attributions, expected values, predictions
 and optional permutation standard errors. Callback errors are returned
 unchanged. Both the linked and dynamic library routes use this API.
 
+### Preprocessing for a second instrument
+
+`n4m::transfer::transfer_choice` ranks chains of steps by how close they bring the
+spectra of two instruments. The caller names each step by a number and gives a
+closure that applies a chain, so a step can be a native estimator or an operator
+of the host. `n4m::transfer::default_candidates` gives the native candidates.
+
 ## Runtime linkage and identity
 
 Each build uses exactly one runtime feature. `linked` (the default) and

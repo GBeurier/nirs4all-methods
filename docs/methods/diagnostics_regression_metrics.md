@@ -16,7 +16,7 @@ result = RegressionMetrics().run(predictions, observed)
 
 Align held-out predictions with measured values in sample order.
 
-**R (source-verified):** [`n4m_regression_metrics(conventions = "standard")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1099).
+**R (source-verified):** [`n4m_regression_metrics(conventions = "standard")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1101).
 
 ```r
 library(n4m)

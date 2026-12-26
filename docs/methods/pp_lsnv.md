@@ -41,7 +41,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0, window_edges = "pad", ddof = 0L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1747).
+**R (source-verified):** [`n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0, window_edges = "pad", ddof = 0L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1749).
 
 ```r
 library(n4m)

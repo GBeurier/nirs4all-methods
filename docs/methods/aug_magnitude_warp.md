@@ -31,7 +31,7 @@ X_aug = MagnitudeWarp().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_magnitude_warp(n_control_points = 5L, gain_lo = 0.9, gain_hi = 1.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L889).
+**R (source-verified):** [`n4m_magnitude_warp(n_control_points = 5L, gain_lo = 0.9, gain_hi = 1.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L891).
 
 ```r
 library(n4m)

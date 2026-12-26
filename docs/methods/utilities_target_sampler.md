@@ -16,7 +16,7 @@ result = TargetSampler(coefficients=[1.0, -2.0]).run(concentrations)
 
 concentrations holds the concentrations of two components, one sample for each row.
 
-**R (source-verified):** [`n4m_target_sampler(coefficients = NULL, law = "linear", lognormal_sigma = 0.5, target_range = c(), noise_std = 0.0, thresholds = c(), class_weights = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2209).
+**R (source-verified):** [`n4m_target_sampler(coefficients = NULL, law = "linear", lognormal_sigma = 0.5, target_range = c(), noise_std = 0.0, thresholds = c(), class_weights = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2211).
 
 ```r
 library(n4m)

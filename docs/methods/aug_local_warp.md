@@ -32,7 +32,7 @@ X_aug = LocalWarp().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL, distribution = "uniform", shift_std = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L931).
+**R (source-verified):** [`n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL, distribution = "uniform", shift_std = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L933).
 
 ```r
 library(n4m)

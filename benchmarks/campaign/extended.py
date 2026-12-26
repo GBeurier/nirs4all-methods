@@ -98,6 +98,12 @@ SYNTHESIS = {
     },
 }
 SAMPLED = {"concentrations", "y", "labels"}
+# Seed: parameters of the choice for a second instrument. The queries are its spectra.
+TRANSFER = {
+    551: {},
+    552: {"depth": 3, "keep": 3, "n_components": 4},
+    553: {"depth": 2, "centroid_weight": 0.1, "spread_weight": 0.6, "evr_weight": 0.3},
+}
 # The seed that blends the local ridge with the global one.
 LOCAL_BLEND = 407
 
@@ -132,6 +138,9 @@ def design(name, package, seed):
         width = 120 if seed in {97, 98} else 48
         x, y = enumeration(name).spectra(seed, 80, shares, width)
         return classify(x[:60]), params, "predict_proba", x[:60], y[:60], x[60:]
+    if name == "transfer_choice":
+        x, query = transfer().instruments(seed, 121)
+        return classify(x), TRANSFER[seed], "scores", x, None, query
     if name == "koopman_pls":
         x, y, _, _ = koopman_rows(seed)
         return classify(x[:60]), KOOPMAN[seed][-1], "predict", x[:60], y[:60], x[60:]
@@ -240,6 +249,12 @@ def synthesis():
     return import_module("synthesis_reference")
 
 
+def transfer():
+    """The NumPy, SciPy and PyWavelets reference of the choice for a second instrument."""
+    sys.path.insert(0, str(HERE.parents[1] / "parity"))
+    return import_module("transfer_choice_reference")
+
+
 def wavelengths(name, x):
     """The axis of the only case that needs one."""
     return np.linspace(1000.0, 2500.0, x.shape[1]) if name == "to_atr" else None
@@ -264,6 +279,9 @@ def python_stock(name, package, x, y, query, params, **operands):
         )["predictions"]
     if name in SYNTHESIS:
         return synthesis().reference(name, params, x, wavelengths(name, x))
+    if name == "transfer_choice":
+        ranking, _, _ = transfer().choose(x, query, params)
+        return np.array([score for _, score, _ in ranking])
     if name in ENUMERATED:
         reference = enumeration(name)
         operators = reference.COMPACT[:1] if "op_kinds" in params else reference.COMPACT
@@ -491,6 +509,8 @@ def native(method, role, params, x, y, query, **operands):
         return model.augment(x)
     if role in SAMPLED:
         return model.run(x)[role]
+    if role == "scores":
+        return model.run(x, X_target=query)[role]
     axis = wavelengths(method.split(".")[-1], x)
     model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
     if role == "predict_proba":
@@ -582,6 +602,8 @@ def designs(spec):
             return tuple(seeds)
     if spec["id"] == "python-koopman-pls-composed":
         return tuple(KOOPMAN)
+    if spec["id"] == "python-transfer-choice-composed":
+        return tuple(TRANSFER)
     for name, seeds in SYNTHESIS.items():
         if spec["id"].startswith(f"python-{name.replace('_', '-')}-"):
             return tuple(seeds)

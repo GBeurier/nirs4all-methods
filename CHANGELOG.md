@@ -41,6 +41,11 @@ lists the differences and what they change on 13 data sets.
 
 New regressor in every language: `models.specialized.koopman_pls` (in Python `n4m.roles.KoopmanPLS`), PLS on a feature map with the dynamics of its scores by extended dynamic mode decomposition, and a forecast `horizon` steps ahead.
 
+New in every language: `utilities.transfer_choice` (in Python `n4m.roles.TransferChoice`) ranks
+the preprocessing, or chains of it, that brings the spectra of a second instrument close to those
+of the first one, without a target. In C and Rust the candidates can be steps of the caller. Four
+of the nine measures of `utilities.transfer_metrics` make the score, and the documentation names them.
+
 New in every language, to make spectra of known composition with a seed:
 
 - `utilities.concentration_sampler`: Dirichlet, uniform, log-normal or logistic-normal concentrations, with correlations.

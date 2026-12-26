@@ -41,7 +41,7 @@ keep = model.get_mask(X_train, y_train)
 
 Use one sample per row. Put the corresponding measured responses in y_train. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1177).
+**R (source-verified):** [`n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1179).
 
 ```r
 library(n4m)

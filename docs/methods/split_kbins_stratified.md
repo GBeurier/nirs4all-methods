@@ -31,7 +31,7 @@ folds = list(KBinsStratified().split(X, y))
 
 Use one sample per row. Use enough samples in each response bin to form both subsets. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2113).
+**R (source-verified):** [`n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2115).
 
 ```r
 library(n4m)

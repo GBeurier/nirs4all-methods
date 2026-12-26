@@ -46,6 +46,12 @@ print(model.predict_proba(spectra[~train]).round(2))
 regular intervals. It fits a PLS, describes how its scores move from one step to the next, and predicts the
 response `horizon` steps later. Without a forecast it gives the predictions of PLS regression.
 
+## The preprocessing for a second instrument
+
+[`transfer_choice`](../methods/utilities_transfer_choice.md) (`TransferChoice` in Python) ranks 18 usual preprocessing
+steps, and chains of them, by how close they bring the spectra of two instruments. It needs no target and no sample
+measured on both.
+
 ## Spectra of known composition
 
 Five new methods make synthetic spectra step by step:

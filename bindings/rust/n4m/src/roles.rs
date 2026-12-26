@@ -1000,6 +1000,13 @@ impl std::ops::Deref for BorrowedMethodResult<'_> {
 }
 
 impl MethodResult {
+    /// Take the ownership of a result that a native call returned.
+    pub(super) fn from_owned(raw: *mut MethodResultRaw, ctx: &Context) -> Result<Self, Error> {
+        Ok(Self {
+            raw: NonNull::new(raw).ok_or_else(|| error(255, Some(ctx.ptr())))?,
+            _thread_bound: PhantomData,
+        })
+    }
     fn ptr(&self) -> *const MethodResultRaw {
         self.raw.as_ptr()
     }
@@ -1161,10 +1168,7 @@ pub fn run_procedure(
     let status = inputs
         .with_raw(|fit| unsafe { n4m_procedure_run(ctx.ptr(), index, params, fit, &mut raw) });
     check(status, Some(ctx.ptr()))?;
-    Ok(MethodResult {
-        raw: NonNull::new(raw).ok_or_else(|| error(255, Some(ctx.ptr())))?,
-        _thread_bound: PhantomData,
-    })
+    MethodResult::from_owned(raw, ctx)
 }
 
 /// Role a step plays in a [`RolePipeline`] (one `ROLE_*` bit).

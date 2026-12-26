@@ -16,7 +16,7 @@ result = RelativeGain().run(losses)
 
 Supply two columns of positive losses, baseline first and candidate second.
 
-**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1195).
+**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1197).
 
 ```r
 library(n4m)

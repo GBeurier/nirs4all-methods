@@ -156,6 +156,7 @@ _RESULTS = {
     "utilities.signal_type_detector": ("scalar", ["signal_type", "confidence"]),
     "utilities.sweep": ("double_matrix", ["candidate_scores"]),
     "utilities.target_sampler": ("double_matrix", ["y"]),
+    "utilities.transfer_choice": ("double_matrix", ["scores"]),
     "utilities.transfer_metrics": ("scalar", ["cka_similarity", "centroid_distance"]),
 }
 

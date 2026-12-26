@@ -362,7 +362,7 @@ def examples(method: dict) -> list[dict[str, str]]:
             continue
         if field == "target_domain":
             field = "X_target"
-            if key == "utilities.transfer_metrics":
+            if key in {"utilities.transfer_metrics", "utilities.transfer_choice"}:
                 hint = (
                     "Use X and X_target for the two populations with the same columns."
                 )

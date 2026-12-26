@@ -45,6 +45,11 @@ methods return `N4M_ERR_UNSUPPORTED`. A `normalize` state with `feature_min` equ
 `feature_max` returns `N4M_ERR_NUMERICAL_FAILURE`. N4ME states do not change, and states
 of earlier releases have the inverse too.
 
+The manifest adds the procedure `utilities.transfer_choice`. Eight functions of
+`n4m/domain_adaptation.h` run its search on the candidates of the caller:
+`n4m_transfer_choice_options_init_v1`, `_create_v1`, `_destroy`, `_next_v1`, `_submit_v1`,
+`_leave_out_v1`, `_result_v1` and `_default_candidates_v1`. The options have 72 bytes.
+
 `n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y` are new
 too. With 1, `n4m_estimators_mb_pls_fit` divides every response by its sample
 standard deviation for the fit. The default is 0, the published result.

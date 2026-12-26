@@ -711,6 +711,14 @@ n4m_status_t n4m_stats_regression_scores( n4m_context_t* ctx, const double* y_tr
 n4m_status_t n4m_stats_variance_components_intervals( n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_ids, const int64_t* cluster_ids, const uint8_t* valid_mask, double confidence, int32_t n_bootstrap, uint64_t seed, double* out, int64_t* n_valid_replicates);
 n4m_status_t n4m_stats_variance_components_reml( n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_ids, const uint8_t* valid_mask, double* out, int32_t* band_status);
 const char* n4m_status_to_string(n4m_status_t s);
+n4m_status_t n4m_transfer_choice_create_v1( n4m_context_t* ctx, const n4m_matrix_view_t* source, const n4m_matrix_view_t* target, const int64_t* candidate_steps, const int64_t* candidate_offsets, int64_t n_candidates, const n4m_transfer_choice_options_v1_t* options, n4m_transfer_choice_t** out);
+n4m_status_t n4m_transfer_choice_default_candidates_v1(n4m_context_t* ctx, n4m_method_result_t** out);
+void n4m_transfer_choice_destroy(n4m_transfer_choice_t* choice);
+n4m_status_t n4m_transfer_choice_leave_out_v1(n4m_context_t* ctx, n4m_transfer_choice_t* choice);
+n4m_status_t n4m_transfer_choice_next_v1( n4m_context_t* ctx, n4m_transfer_choice_t* choice, const int64_t** out_steps, int64_t* out_n_steps, int64_t* out_round);
+n4m_status_t n4m_transfer_choice_options_init_v1( n4m_transfer_choice_options_v1_t* options);
+n4m_status_t n4m_transfer_choice_result_v1(n4m_context_t* ctx, const n4m_transfer_choice_t* choice, n4m_method_result_t** out);
+n4m_status_t n4m_transfer_choice_submit_v1(n4m_context_t* ctx, n4m_transfer_choice_t* choice, const n4m_matrix_view_t* source, const n4m_matrix_view_t* target);
 n4m_status_t n4m_transform_airpls_create(n4m_pp_airpls_handle_t** out, double lam, int32_t max_iter, double tol);
 n4m_status_t n4m_transform_airpls_create_v2(n4m_pp_airpls_handle_t** out, double lam, int32_t max_iter, double tol, double edge_fraction, double edge_weight);
 void n4m_transform_airpls_destroy(n4m_pp_airpls_handle_t* handle);

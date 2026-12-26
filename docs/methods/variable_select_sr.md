@@ -79,7 +79,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2077).
+**R (source-verified):** [`n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2079).
 
 ```r
 library(n4m)
