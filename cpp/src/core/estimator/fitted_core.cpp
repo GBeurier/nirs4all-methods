@@ -485,18 +485,22 @@ std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
     FittedResult<H> representatives = [](const H* h, const Params& params) -> n4m_method_result_t* {
         if (!params.get_bool("return_centers")) return nullptr;
         std::vector<std::int64_t> offsets{0};
-        std::vector<double> centers;
+        std::vector<double> centers, limits;
         std::int32_t count = 0;
         for (std::int64_t j = 0; ; ++j) {
             const auto* edges = kbins_edges(h, j, &count);
             if (!edges) break;
             if (count == 1) centers.push_back(edges[0]);
+            limits.push_back(edges[0]);  // twice for a constant feature: its bin has two limits
+            limits.insert(limits.end(), count == 1 ? edges : edges + 1, edges + count);
             for (std::int32_t i = 1; i < count; ++i)
                 centers.push_back(0.5 * edges[i - 1] + 0.5 * edges[i]);
             offsets.push_back(static_cast<std::int64_t>(centers.size()));
         }
         auto result = std::make_unique<n4m_method_result_s>();
         result->set_double_matrix("bin_centers", std::move(centers), offsets.back(), 1);
+        const auto n_limits = static_cast<std::int64_t>(limits.size());
+        result->set_double_matrix("bin_edges", std::move(limits), n_limits, 1);
         result->set_int64_vector("bin_offsets", std::move(offsets));
         return result.release();
     };

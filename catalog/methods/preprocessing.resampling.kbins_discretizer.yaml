@@ -33,6 +33,14 @@ parity:
       output: "Held-out ordinal bin indices for all fitted feature columns."
       metric: "Exact array equality."
       test: "bindings/python/tests/test_catalog_resampling_references.py:test_kbins_discretizer_sklearn"
+    - id: "bin_edges_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "bin_edges_ of scikit-learn KBinsDiscretizer without subsampling."
+      scenario: "50 gamma-distributed rows of 3 features in 5 uniform, quantile and k-means bins."
+      output: "bin_edges of the fit result, before and after the restore, and the bins that numpy.searchsorted and range_discretizer give with them."
+      metric: "Edges within rtol 1e-14, bins exact."
+      test: "bindings/python/tests/test_training_projections.py:test_bin_edges_are_the_edges_of_the_transform"
 bench:
   bench_id: "preprocessing.resampling.kbins_discretizer"
   registry_entry: null

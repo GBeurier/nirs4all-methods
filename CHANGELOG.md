@@ -14,6 +14,9 @@ without such an axis keep their format and load as before. `linear_drift`,
 `poly_drift`, `batch_effect` and `component_mixture` accept such an axis too. An axis
 that neither rises nor falls is refused with a text.
 
+Every language: `preprocessing.resampling.kbins_discretizer` with `return_centers`
+also gives `bin_edges`, the edges that it compares with. Its bins do not change.
+
 New classifier in every language: AOM-PLS-DA (`aom_pop.aom_pls_da`, in Python
 `n4m.roles.AOMPLSDA`). It chooses preprocessing operators and the PLS component
 count by cross-validation on balanced class columns, then fits a class-weighted

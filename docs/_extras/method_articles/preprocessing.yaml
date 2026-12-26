@@ -821,7 +821,7 @@ preprocessing.resampling.kbins_discretizer:
     infinite ones included. A fit refuses NaN and infinite values; transform refuses NaN.
   quantitative: true
   parameters:
-    return_centers: Expose fitted bin_centers and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c].
+    return_centers: Expose fitted bin_centers, bin_edges and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c] and the bin goes from bin_edges[bin_offsets[j] + j + c] to the next value. These are the edges that transform compares with, to the bit. The edges between the first and the last of a feature are the cut points of range_discretizer. A constant feature has one bin, and its value twice.
     encode: Return bin indices or a dense indicator matrix in feature order. Each block contains the bins remaining after edge deduplication.
     strategy: Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints.
     n_bins: Requested number of intervals per fitted feature.

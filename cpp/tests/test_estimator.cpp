@@ -3252,6 +3252,27 @@ void test_spectral_coordinates(n4m_context_t* ctx) {
     }
 }
 
+// Feature 0 has edges 1, 3, 5; feature 1 is constant: one bin, its value twice.
+void test_bin_edges(n4m_context_t* ctx) {
+    current_ = "kbins_discretizer/bin_edges";
+    const char* id = "preprocessing.resampling.kbins_discretizer";
+    std::vector<double> X{1, 7, 5, 7, 2, 7};
+    auto params = method_params(ctx, id);
+    CHECK(n4m_params_set_int(params.get(), "n_bins", 2) == N4M_OK);
+    CHECK(n4m_params_set_bool(params.get(), "return_centers", 1) == N4M_OK);
+    auto est = fit_with(ctx, id, params.get(), X, 3, 2);
+    auto back = reimported(ctx, est.get());
+    for (const auto* fitted : {est.get(), back.get()}) {
+        const double* edges = nullptr;
+        int64_t rows = 0, cols = 0;
+        const auto* r = fitted_result(fitted);
+        CHECK(n4m_method_result_get_double_matrix(r, "bin_edges", &edges, &rows, &cols) == N4M_OK);
+        CHECK(rows == 5 && cols == 1);
+        CHECK((std::vector<double>(edges, edges + rows) == std::vector<double>{1, 3, 5, 7, 7}));
+        CHECK((result_index(r, "bin_offsets") == std::vector<int64_t>{0, 2, 3}));
+    }
+}
+
 void test_simple_scale_zero_range(n4m_context_t* ctx) {
     current_ = "simple_scale/zero_calibration_range";
     const double tiny = std::ldexp(1.0, -54);
@@ -3375,6 +3396,7 @@ int main() {
     run([&] { test_introspection_and_params(ctx); });
     run([&] { test_standard_scale_ddof(ctx); });
     run([&] {
+        test_bin_edges(ctx);
         test_simple_scale_zero_range(ctx);
         test_row_l2_normalize(ctx);
         test_spectral_conversions(ctx);

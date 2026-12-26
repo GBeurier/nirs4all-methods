@@ -13,7 +13,7 @@ Per-column integer binning using uniform or quantile edges.
 | `n_bins` | `int` | `5` | Requested number of intervals per fitted feature. Minimum `2`. |
 | `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
 | `encode` | `enum` | `"ordinal"` | Return bin indices or a dense indicator matrix in feature order. Each block contains the bins remaining after edge deduplication. Values are `ordinal`, `onehot`. |
-| `return_centers` | `bool` | `false` | Expose fitted bin_centers and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c]. |
+| `return_centers` | `bool` | `false` | Expose fitted bin_centers, bin_edges and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c] and the bin goes from bin_edges[bin_offsets[j] + j + c] to the next value. These are the edges that transform compares with, to the bit. The edges between the first and the last of a feature are the cut points of range_discretizer. A constant feature has one bin, and its value twice. |
 
 ## API and bindings
 

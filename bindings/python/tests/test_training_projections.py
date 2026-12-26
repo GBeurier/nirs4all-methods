@@ -139,6 +139,26 @@ def test_train_bins(strategy):
         )
 
 
+@pytest.mark.parametrize("strategy", ["uniform", "quantile", "kmeans"])
+def test_bin_edges_are_the_edges_of_the_transform(strategy):
+    from sklearn.preprocessing import KBinsDiscretizer
+
+    x = np.random.default_rng(11).gamma(2.0, 3.0, (50, 3))
+    options = dict(n_bins=5, strategy=strategy)
+    extra = {"quantile_method": "linear"} if strategy == "quantile" else {}
+    ref = KBinsDiscretizer(encode="ordinal", subsample=None, **extra, **options).fit(x)
+    model = roles.IntegerKBinsDiscretizer(return_centers=True, **options).fit(x)
+    restored = model.from_n4me(model.to_n4me())
+    edges, offsets = (model.fit_result_[k].ravel() for k in ("bin_edges", "bin_offsets"))
+    np.testing.assert_array_equal(restored.fit_result_["bin_edges"].ravel(), edges)
+    for j, codes in enumerate(model.transform(x).T):
+        own = edges[offsets[j] + j : offsets[j + 1] + j + 1]
+        np.testing.assert_allclose(own, ref.bin_edges_[j], rtol=1e-14)
+        np.testing.assert_array_equal(np.searchsorted(own[1:-1], x[:, j], side="right"), codes)
+        cut = roles.RangeDiscretizer(edges=own[1:-1]).fit(x[:, [j]])
+        np.testing.assert_array_equal(cut.transform(x[:, [j]])[:, 0], codes)
+
+
 def test_constant_and_tied_bins():
     x = np.array([[1.0, 3.0], [1.0, 3.0], [1.0, 3.0], [4.0, 3.0]])
     m = roles.IntegerKBinsDiscretizer(
@@ -146,6 +166,7 @@ def test_constant_and_tied_bins():
     ).fit(x)
     np.testing.assert_array_equal(m.transform(x), np.ones((4, 2)))
     np.testing.assert_array_equal(m.fit_result_["bin_centers"].ravel(), [2.5, 3.0])
+    np.testing.assert_array_equal(m.fit_result_["bin_edges"].ravel(), [1.0, 4.0, 3.0, 3.0])
 
 
 @pytest.mark.parametrize(
