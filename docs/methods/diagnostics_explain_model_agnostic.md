@@ -122,7 +122,7 @@ Two cases, maximum absolute 1.33e-15 and relative 7.01e-15. The other native est
 
 ## Catalog note
 
-R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard). ABI 2.32 adds the inputs of an explanation, in C, Python and Rust: default groups that never join two sources, a seeded draw of the background, and the affine form of a model from its predictions.
+R and Octave expose exact, permutation and Kernel SHAP via a host batch prediction function, and Rust these three, LIME and occlusion. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard). ABI 2.32 adds the inputs of an explanation, in C, Python and Rust: default groups that never join two sources, a seeded draw of the background, and the affine form of a model from its predictions.
 
 
 _See also_: [methods index](index.md).

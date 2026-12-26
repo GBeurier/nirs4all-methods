@@ -240,7 +240,8 @@ pub fn tree_shap(
     })
 }
 
-/// Shapley estimator for an arbitrary batch predictor.
+/// Attribution method for an arbitrary batch predictor: three Shapley estimators,
+/// LIME and occlusion. The last two are not additive.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShapMethod {
@@ -248,6 +249,10 @@ pub enum ShapMethod {
     #[default]
     Permutation = 1,
     Kernel = 2,
+    /// Coefficients of a local ridge model on masks of the groups (Ribeiro et al. 2016).
+    Lime = 3,
+    /// Change of the prediction when one group is absent (Zeiler and Fergus 2014).
+    Occlusion = 4,
 }
 
 /// How absent features are filled when evaluating a coalition.
@@ -270,8 +275,12 @@ pub struct ShapOptions {
     pub n_outputs: usize,
     /// Antithetic pairs per explained row.
     pub n_permutations: i64,
-    /// Kernel SHAP coalition budget. Zero uses the native default.
+    /// Coalitions of Kernel SHAP, or masks of LIME. Zero uses the native default.
     pub n_coalitions: i64,
+    /// Width of the LIME kernel. Zero uses `0.75 * sqrt(number of groups)`.
+    pub lime_kernel_width: f64,
+    /// Ridge penalty on the LIME coefficients, zero or more.
+    pub lime_ridge: f64,
     pub max_batch_rows: usize,
     pub seed: u64,
 }
@@ -284,6 +293,8 @@ impl Default for ShapOptions {
             n_outputs: 1,
             n_permutations: 10,
             n_coalitions: 0,
+            lime_kernel_width: 0.0,
+            lime_ridge: 1.0,
             max_batch_rows: 4096,
             seed: 0,
         }
@@ -295,6 +306,7 @@ pub struct ModelAgnosticShap {
     pub n_groups: usize,
     /// Row-major [row][group][output] attributions for the group game.
     pub attributions: Vec<f64>,
+    /// Mean prediction of the baseline. For LIME: the intercept of the local model.
     pub expected: Matrix,
     pub predictions: Matrix,
     /// Permutation Monte Carlo standard errors, in attribution order.
@@ -310,7 +322,7 @@ impl Drop for ExplainSession {
     }
 }
 
-/// Compute group-game SHAP using a synchronous host batch predictor. The callback
+/// Compute group-game SHAP, LIME or occlusion using a synchronous host batch predictor. The callback
 /// may capture fitted state and use the same context between native session
 /// calls. Its errors are returned unchanged. Return an owned row-major matrix
 /// with one prediction row per received row and exactly `options.n_outputs`
@@ -347,6 +359,8 @@ pub fn model_agnostic_shap(
         .map_err(|_| invalid("SHAP output count exceeds C ABI range"))?;
     raw_options.n_permutations = options.n_permutations;
     raw_options.n_coalitions = options.n_coalitions;
+    raw_options.lime_kernel_width = options.lime_kernel_width;
+    raw_options.lime_ridge = options.lime_ridge;
     raw_options.max_batch_rows = i64::try_from(options.max_batch_rows)
         .map_err(|_| invalid("SHAP batch size exceeds C ABI range"))?;
     raw_options.seed = options.seed;

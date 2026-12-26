@@ -236,7 +236,8 @@ closure. The closure receives a row-major matrix and returns one prediction
 row per batch row, with the configured number of output columns. It can
 capture an existing fitted predictor and use the same Rust `Context`. The
 native session owns coalition generation and scoring for exact, antithetic
-permutation, and Kernel SHAP. The result carries row-major
+permutation, and Kernel SHAP, for LIME and for occlusion. LIME has the options
+`lime_kernel_width` and `lime_ridge`; it and occlusion are not additive. The result carries row-major
 observation-by-group-by-output attributions, expected values, predictions
 and optional permutation standard errors. Callback errors are returned
 unchanged. Both the linked and dynamic library routes use this API.

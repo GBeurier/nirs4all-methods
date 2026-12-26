@@ -193,3 +193,119 @@ fn affine_form_of_predictions() {
     let error = affine_form(&ctx, missing, bg, AFFINE_TOLERANCE, 3, model(0.)).unwrap_err();
     assert_eq!(error.kind, ErrorKind::NumericalFailure);
 }
+
+/// Occlusion of the case of `native_witness`, by hand: f(x) minus the mean of f with the
+/// group of each background row.
+#[test]
+fn occlusion_by_hand() {
+    let ctx = Context::new().unwrap();
+    let x = MatrixRef::strided(&[2., -1., 3., 2., 4., -3.], 2, 3, 1, 2).unwrap();
+    let bg = MatrixRef::row_major(&[0., 0., 0., 1., 1., 1.], 2, 3).unwrap();
+    let options = ShapOptions {
+        method: ShapMethod::Occlusion,
+        n_outputs: 2,
+        ..ShapOptions::default()
+    };
+    let grouping = Some((&[0, 0, 1][..], 2));
+    let result = model_agnostic_shap(&ctx, x, bg, grouping, options, predict).unwrap();
+    assert_eq!(
+        result.attributions,
+        [11., -3., 7., 10.5, 7.5, 3., 3.5, -10.5]
+    );
+    assert_eq!(result.expected.data, [8.5, 0.5, 8.5, 0.5]);
+    assert_eq!(result.predictions.data, [21., 8., 14., -7.]);
+    assert_eq!(result.std_error, None);
+}
+
+/// LIME against the normal equations of its published regression, on the masks that the
+/// predictor receives: weight sqrt(exp(-d^2 / w^2)), d = 1 - sqrt(present / groups), and a
+/// penalty on the two coefficients only.
+#[test]
+fn lime_by_normal_equations() {
+    let ctx = Context::new().unwrap();
+    let x = MatrixRef::row_major(&[2., 5.], 1, 2).unwrap();
+    let bg = MatrixRef::row_major(&[0., 1., 0., 1.], 2, 2).unwrap();
+    for (lime_kernel_width, lime_ridge) in [(0., 1.), (0.3, 0.), (0.8, 2.5)] {
+        let options = ShapOptions {
+            method: ShapMethod::Lime,
+            baseline: ShapBaseline::Mean,
+            n_coalitions: 60,
+            max_batch_rows: 7,
+            seed: 3,
+            lime_kernel_width,
+            lime_ridge,
+            ..ShapOptions::default()
+        };
+        let mut samples = Vec::new();
+        let result = model_agnostic_shap(&ctx, x, bg, None, options, |batch| {
+            let mut data = Vec::new();
+            for row in batch.data.chunks_exact(2) {
+                let present = [row[0] == 2., row[1] == 5.];
+                data.push(row[0] * row[1] + 3. * row[0]);
+                samples.push((
+                    present.map(|here| f64::from(u8::from(here))),
+                    data[data.len() - 1],
+                ));
+            }
+            Ok(Matrix {
+                rows: batch.rows,
+                cols: 1,
+                data,
+            })
+        })
+        .unwrap();
+        assert_eq!(samples.len(), 60);
+        assert_eq!(
+            samples.iter().filter(|(mask, _)| *mask == [1., 1.]).count(),
+            1
+        );
+
+        let width = if lime_kernel_width == 0. {
+            0.75 * 2_f64.sqrt()
+        } else {
+            lime_kernel_width
+        };
+        let weight = |mask: &[f64; 2]| {
+            let distance = 1. - ((mask[0] + mask[1]) / 2.).sqrt();
+            (-(distance / width).powi(2)).exp().sqrt()
+        };
+        // Weighted sums of the products of 1, z0, z1 and f.
+        let mut sums = [[0.; 4]; 3];
+        for (mask, value) in &samples {
+            let terms = [1., mask[0], mask[1], *value];
+            for (row, left) in sums.iter_mut().zip(terms) {
+                for (sum, right) in row.iter_mut().zip(terms) {
+                    *sum += weight(mask) * left * right;
+                }
+            }
+        }
+        sums[1][1] += lime_ridge;
+        sums[2][2] += lime_ridge;
+        // Cramer: the intercept, then the two coefficients.
+        let determinant = |replaced: usize| {
+            let m =
+                |row: usize, column: usize| sums[row][if column == replaced { 3 } else { column }];
+            m(0, 0) * (m(1, 1) * m(2, 2) - m(1, 2) * m(2, 1))
+                - m(0, 1) * (m(1, 0) * m(2, 2) - m(1, 2) * m(2, 0))
+                + m(0, 2) * (m(1, 0) * m(2, 1) - m(1, 1) * m(2, 0))
+        };
+        let observed = [
+            result.expected.data[0],
+            result.attributions[0],
+            result.attributions[1],
+        ];
+        for (column, value) in observed.into_iter().enumerate() {
+            let solved = determinant(column) / determinant(3);
+            assert!((value - solved).abs() < 1e-11, "{column}: {value} {solved}");
+        }
+        assert_eq!(result.predictions.data, [16.]);
+        assert_eq!(result.std_error, None);
+    }
+    let options = ShapOptions {
+        method: ShapMethod::Lime,
+        lime_ridge: -1.,
+        ..ShapOptions::default()
+    };
+    let error = model_agnostic_shap(&ctx, x, bg, None, options, |_| unreachable!()).unwrap_err();
+    assert!(error.message.contains("lime_ridge"), "{error:?}");
+}
