@@ -33,6 +33,11 @@ macro_rules! n4m_symbols {
             n4m_explain_options_init_v1(options: *mut ExplainOptionsRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_create_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, groups: *const i64, n_groups: i64, options: *const ExplainOptionsRaw, out: *mut *mut ExplainSessionRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_destroy(session: *mut ExplainSessionRaw) -> () => ();
+            n4m_explain_default_group_width_v1(ctx: *mut ContextRaw, method: i32, features: i64, width: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_groups_by_source_v1(ctx: *mut ContextRaw, features: i64, width: i64, source_starts: *const i64, sources: i64, feature_group: *mut i64, feature_group_size: i64, groups: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_background_rows_v1(ctx: *mut ContextRaw, rows: *const i64, n_rows: i64, count: i64, seed: u64, out: *mut i64, out_size: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_affine_probes_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, first: i64, count: i64, rows: *mut f64, rows_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_affine_form_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, probe_predictions: *const MatrixView, x_predictions: *const MatrixView, background_predictions: *const MatrixView, tolerance: f64, coefficients: *mut f64, coefficients_size: i64, intercept: *mut f64, intercept_size: i64, reference: *mut f64, reference_size: i64, follows: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_info_v1(session: *const ExplainSessionRaw, rows: *mut i64, features: *mut i64, groups: *mut i64, outputs: *mut i64, evaluations: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_next_batch_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, buffer: *mut f64, capacity: i64, rows: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_submit_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, predictions: *const f64, rows: i64) -> i32 => RUNTIME_UNAVAILABLE;

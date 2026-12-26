@@ -1,5 +1,8 @@
 use n4m::{
-    explain::{model_agnostic_shap, ShapBaseline, ShapMethod, ShapOptions},
+    explain::{
+        affine_form, background_rows, default_group_width, groups_by_source, linear_shap,
+        model_agnostic_shap, ShapBaseline, ShapMethod, ShapOptions, AFFINE_TOLERANCE,
+    },
     Context, Error, ErrorKind, Matrix, MatrixRef,
 };
 
@@ -112,4 +115,81 @@ fn native_witness() {
             .message
             .contains("contiguous")
     );
+}
+
+/// The rows come from Python: sorted by `hashlib.sha256(f"{seed}:{row}").digest()`.
+#[test]
+fn background_and_groups() {
+    let ctx = Context::new().unwrap();
+    let rows = (0..100).rev().collect::<Vec<_>>();
+    let drawn = background_rows(&ctx, &rows, 7, 12345).unwrap();
+    assert_eq!(drawn, [3, 15, 31, 40, 50, 53, 92]);
+    assert_eq!(background_rows(&ctx, &[9, 2], 5, 1).unwrap(), [2, 9]);
+    assert!(background_rows(&ctx, &[], 5, 1).is_err());
+
+    let width = |method, features| default_group_width(&ctx, method, features).unwrap();
+    assert_eq!(width(None, 700), 1);
+    assert_eq!(width(Some(ShapMethod::Exact), 161), 11);
+    assert_eq!(width(Some(ShapMethod::Permutation), 21), 20);
+    assert_eq!(
+        groups_by_source(&ctx, 9, 3, &[0, 5, 5]).unwrap(),
+        (vec![0, 0, 0, 1, 1, 2, 2, 2, 3], 4),
+    );
+    assert_eq!(
+        groups_by_source(&ctx, 5, 4, &[]).unwrap(),
+        (vec![0, 0, 0, 0, 1], 2)
+    );
+    let error = groups_by_source(&ctx, 5, 4, &[1]).unwrap_err();
+    assert!(error.message.contains("source_starts"), "{error:?}");
+}
+
+/// The coefficients of a known model, and the attributions `(x - mean) . B` of its form.
+#[test]
+fn affine_form_of_predictions() {
+    let ctx = Context::new().unwrap();
+    // Column-major storage of [[1, 2, 0], [5, 2, 0]].
+    let x = MatrixRef::strided(&[1., 5., 2., 2., 0., 0.], 2, 3, 1, 2).unwrap();
+    let bg = MatrixRef::row_major(&[0., 2., 0., 2., 2., 0.], 2, 3).unwrap();
+    let model = |bend: f64| {
+        move |batch: &Matrix| {
+            assert!(batch.rows <= 3);
+            let rows = batch.data.chunks_exact(3);
+            let outputs = |z: &[f64]| {
+                [
+                    3. * z[0] - z[1] + 0.5 * z[2] + 7.,
+                    z[0] + bend * z[0] * z[0],
+                ]
+            };
+            Ok(Matrix {
+                data: rows.flat_map(outputs).collect(),
+                rows: batch.rows,
+                cols: 2,
+            })
+        }
+    };
+    let form = affine_form(&ctx, x, bg, AFFINE_TOLERANCE, 3, model(0.)).unwrap();
+    let form = form.unwrap();
+    assert_eq!(form.coefficients.data, [3., 1., -1., 0., 0.5, 0.]);
+    assert_eq!((form.coefficients.rows, form.coefficients.cols), (3, 2));
+    assert_eq!(form.intercept, [7., 0.]);
+    assert_eq!(form.reference, [1., 2., 0.]);
+    let bent = affine_form(&ctx, x, bg, AFFINE_TOLERANCE, 3, model(1.)).unwrap();
+    assert_eq!(bent, None);
+
+    let coefficients = MatrixRef::row_major(&form.coefficients.data, 3, 2).unwrap();
+    let shap = linear_shap(
+        &ctx,
+        x,
+        coefficients,
+        &form.reference,
+        Some(&form.intercept),
+        None,
+    )
+    .unwrap();
+    assert_eq!(shap.expected.data, [8., 1., 8., 1.]);
+    assert_eq!(shap.attributions[6..], [12., 4., 0., 0., 0., 0.]);
+
+    let missing = MatrixRef::row_major(&[f64::NAN, 2., 0.], 1, 3).unwrap();
+    let error = affine_form(&ctx, missing, bg, AFFINE_TOLERANCE, 3, model(0.)).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NumericalFailure);
 }

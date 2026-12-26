@@ -46,6 +46,11 @@ the preprocessing, or chains of it, that brings the spectra of a second instrume
 of the first one, without a target. In C and Rust the candidates can be steps of the caller. Four
 of the nine measures of `utilities.transfer_metrics` make the score, and the documentation names them.
 
+New in C, Python and Rust, to prepare an explanation: `background_rows` draws the background
+rows with a seed, `default_group_width` and `groups_by_source` give groups of columns that never
+join two sources, and `affine_form` finds the coefficients of a model that only predicts, for
+linear SHAP. See `docs/EXPLAIN.md`.
+
 New in every language, to make spectra of known composition with a seed:
 
 - `utilities.concentration_sampler`: Dirichlet, uniform, log-normal or logistic-normal concentrations, with correlations.

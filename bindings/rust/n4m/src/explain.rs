@@ -469,3 +469,217 @@ pub fn model_agnostic_shap(
         std_error,
     })
 }
+
+fn count(value: usize, what: &str) -> Result<i64, Error> {
+    i64::try_from(value).map_err(|_| invalid(format!("{what} exceeds C ABI range")))
+}
+
+/// Width of the groups when the user gives none. `None` is linear SHAP: each column
+/// alone. Exact SHAP gets at most 16 groups. The others get groups of 20 columns when
+/// there are more than 20 columns.
+pub fn default_group_width(
+    ctx: &Context,
+    method: Option<ShapMethod>,
+    features: usize,
+) -> Result<usize, Error> {
+    let mut width = 0;
+    check(
+        unsafe {
+            n4m_explain_default_group_width_v1(
+                ctx.ptr(),
+                method.map_or(-1, |method| method as i32),
+                count(features, "feature count")?,
+                &mut width,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(width as usize)
+}
+
+/// Groups of `width` neighbouring columns that never join two sources.
+/// `source_starts` holds the first column of each source, and is empty for one source.
+/// The answer is the grouping of [`model_agnostic_shap`]: one code per column, and the
+/// number of groups.
+pub fn groups_by_source(
+    ctx: &Context,
+    features: usize,
+    width: usize,
+    source_starts: &[usize],
+) -> Result<(Vec<i64>, usize), Error> {
+    let starts = source_starts
+        .iter()
+        .map(|&start| count(start, "source start"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let size = count(features, "feature count")?;
+    let mut codes = vec![0; features];
+    let mut groups = 0;
+    check(
+        unsafe {
+            n4m_explain_groups_by_source_v1(
+                ctx.ptr(),
+                size,
+                count(width, "group width")?,
+                starts.as_ptr(),
+                starts.len() as i64,
+                codes.as_mut_ptr(),
+                size,
+                &mut groups,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok((codes, groups as usize))
+}
+
+/// Draw `kept` of the row numbers `rows` for the background, without replacement and in
+/// rising order. The draw depends on `seed` and on the numbers, not on their order.
+pub fn background_rows(
+    ctx: &Context,
+    rows: &[usize],
+    kept: usize,
+    seed: u64,
+) -> Result<Vec<usize>, Error> {
+    let given = rows
+        .iter()
+        .map(|&row| count(row, "row number"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut drawn = vec![0; kept.min(rows.len())];
+    let mut written = 0;
+    check(
+        unsafe {
+            n4m_explain_background_rows_v1(
+                ctx.ptr(),
+                given.as_ptr(),
+                given.len() as i64,
+                count(kept, "background size")?,
+                seed,
+                drawn.as_mut_ptr(),
+                drawn.len() as i64,
+                &mut written,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(drawn.into_iter().map(|row| row as usize).collect())
+}
+
+/// Tolerance of [`affine_form`] in common use.
+pub const AFFINE_TOLERANCE: f64 = 1e-6;
+
+/// The model `x . coefficients + intercept`, for [`linear_shap`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct AffineForm {
+    /// One row per column of the spectra, one column per output.
+    pub coefficients: Matrix,
+    pub intercept: Vec<f64>,
+    /// Mean row of the background.
+    pub reference: Vec<f64>,
+}
+
+/// Affine form of a model known by its predictions only: the predictions of the mean row
+/// of the background, then of this row with one column moved at a time. `None` when the
+/// model does not follow it on every row of `x` and `background`: the largest accepted
+/// gap is `tolerance * max(1, largest |prediction| of the output)`.
+/// `predict_batch` receives at most `max_batch_rows` rows, and its errors are returned
+/// unchanged. The spectra must be finite.
+pub fn affine_form(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    background: MatrixRef<'_>,
+    tolerance: f64,
+    max_batch_rows: usize,
+    mut predict_batch: impl FnMut(&Matrix) -> Result<Matrix, Error>,
+) -> Result<Option<AffineForm>, Error> {
+    if max_batch_rows == 0 {
+        return Err(invalid("max_batch_rows must be at least 1"));
+    }
+    let columns = x.cols;
+    let mut outputs = None;
+    // The predictions of `rows` rows, that `fill` writes in batches.
+    let mut predicted = |rows: usize,
+                         fill: &dyn Fn(usize, &mut Matrix) -> Result<(), Error>|
+     -> Result<Matrix, Error> {
+        let mut data = Vec::new();
+        for first in (0..rows).step_by(max_batch_rows) {
+            let size = max_batch_rows.min(rows - first);
+            let (mut batch, _) = decomposition::output_matrix(size, columns)?;
+            fill(first, &mut batch)?;
+            let answer = predict_batch(&batch)?;
+            if answer.rows != size
+                || answer.cols == 0
+                || *outputs.get_or_insert(answer.cols) != answer.cols
+                || size.checked_mul(answer.cols) != Some(answer.data.len())
+            {
+                return Err(invalid(
+                    "affine predictor returned an incompatible prediction shape",
+                ));
+            }
+            data.extend(answer.data);
+        }
+        Ok(Matrix {
+            cols: data.len() / rows,
+            data,
+            rows,
+        })
+    };
+    let probes = predicted(columns + 1, &|first, batch| {
+        check(
+            unsafe {
+                n4m_explain_affine_probes_v1(
+                    ctx.ptr(),
+                    &x.raw(),
+                    &background.raw(),
+                    first as i64,
+                    batch.rows as i64,
+                    batch.data.as_mut_ptr(),
+                    batch.data.len() as i64,
+                )
+            },
+            Some(ctx.ptr()),
+        )
+    })?;
+    let mut known = |table: MatrixRef<'_>| {
+        predicted(table.rows, &|first, batch| {
+            for (cell, value) in batch.data.iter_mut().enumerate() {
+                let (row, column) = (first + cell / columns, cell % columns);
+                *value = table.data[row * table.row_stride + column * table.col_stride];
+            }
+            Ok(())
+        })
+    };
+    let (x_known, background_known) = (known(x)?, known(background)?);
+    let view = |matrix: &Matrix| -> Result<MatrixView, Error> {
+        Ok(MatrixRef::row_major(&matrix.data, matrix.rows, matrix.cols)?.raw())
+    };
+    let (mut coefficients, _) = decomposition::output_matrix(columns, probes.cols)?;
+    let mut intercept = vec![0.0; probes.cols];
+    let mut reference = vec![0.0; columns];
+    let mut follows = 0;
+    check(
+        unsafe {
+            n4m_explain_affine_form_v1(
+                ctx.ptr(),
+                &x.raw(),
+                &background.raw(),
+                &view(&probes)?,
+                &view(&x_known)?,
+                &view(&background_known)?,
+                tolerance,
+                coefficients.data.as_mut_ptr(),
+                coefficients.data.len() as i64,
+                intercept.as_mut_ptr(),
+                intercept.len() as i64,
+                reference.as_mut_ptr(),
+                reference.len() as i64,
+                &mut follows,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok((follows == 1).then_some(AffineForm {
+        coefficients,
+        intercept,
+        reference,
+    }))
+}

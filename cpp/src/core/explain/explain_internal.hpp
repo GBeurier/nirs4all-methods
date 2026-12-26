@@ -77,6 +77,31 @@ n4m_status_t tree_shap_path_dependent(n4m_context_t* ctx, const n4m_matrix_view_
                                       double* expected, int64_t expected_size,
                                       double* predictions, int64_t predictions_size);
 
+n4m_status_t default_group_width(n4m_context_t* ctx, int32_t method, int64_t n_features,
+                                 int64_t* out_width);
+
+n4m_status_t groups_by_source(n4m_context_t* ctx, int64_t n_features, int64_t width,
+                              const int64_t* source_starts, int64_t n_sources,
+                              int64_t* feature_group, int64_t feature_group_size,
+                              int64_t* out_n_groups);
+
+n4m_status_t background_rows(n4m_context_t* ctx, const int64_t* rows, int64_t n_rows,
+                             int64_t count, uint64_t seed, int64_t* out, int64_t out_size,
+                             int64_t* out_count);
+
+n4m_status_t affine_probes(n4m_context_t* ctx, const n4m_matrix_view_t* X,
+                           const n4m_matrix_view_t* background, int64_t first, int64_t count,
+                           double* out_rows, int64_t out_size);
+
+n4m_status_t affine_form(n4m_context_t* ctx, const n4m_matrix_view_t* X,
+                         const n4m_matrix_view_t* background,
+                         const n4m_matrix_view_t* probe_predictions,
+                         const n4m_matrix_view_t* x_predictions,
+                         const n4m_matrix_view_t* background_predictions, double tolerance,
+                         double* coefficients, int64_t coefficients_size, double* intercept,
+                         int64_t intercept_size, double* reference, int64_t reference_size,
+                         int32_t* out_follows);
+
 n4m_status_t groups_fixed_width(int64_t n_features, int64_t width, int64_t* feature_group,
                                 int64_t feature_group_size, int64_t* out_n_groups);
 

@@ -475,6 +475,57 @@ extern "C" {
         predictions: *mut f64,
         predictions_size: i64,
     ) -> i32;
+    fn n4m_explain_default_group_width_v1(
+        ctx: *mut ContextRaw,
+        method: i32,
+        features: i64,
+        width: *mut i64,
+    ) -> i32;
+    fn n4m_explain_groups_by_source_v1(
+        ctx: *mut ContextRaw,
+        features: i64,
+        width: i64,
+        source_starts: *const i64,
+        sources: i64,
+        feature_group: *mut i64,
+        feature_group_size: i64,
+        groups: *mut i64,
+    ) -> i32;
+    fn n4m_explain_background_rows_v1(
+        ctx: *mut ContextRaw,
+        rows: *const i64,
+        n_rows: i64,
+        count: i64,
+        seed: u64,
+        out: *mut i64,
+        out_size: i64,
+        out_count: *mut i64,
+    ) -> i32;
+    fn n4m_explain_affine_probes_v1(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        background: *const MatrixView,
+        first: i64,
+        count: i64,
+        rows: *mut f64,
+        rows_size: i64,
+    ) -> i32;
+    fn n4m_explain_affine_form_v1(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        background: *const MatrixView,
+        probe_predictions: *const MatrixView,
+        x_predictions: *const MatrixView,
+        background_predictions: *const MatrixView,
+        tolerance: f64,
+        coefficients: *mut f64,
+        coefficients_size: i64,
+        intercept: *mut f64,
+        intercept_size: i64,
+        reference: *mut f64,
+        reference_size: i64,
+        follows: *mut i32,
+    ) -> i32;
     fn n4m_explain_linear_v1(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

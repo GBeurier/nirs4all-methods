@@ -50,6 +50,12 @@ The manifest adds the procedure `utilities.transfer_choice`. Eight functions of
 `n4m_transfer_choice_options_init_v1`, `_create_v1`, `_destroy`, `_next_v1`, `_submit_v1`,
 `_leave_out_v1`, `_result_v1` and `_default_candidates_v1`. The options have 72 bytes.
 
+Five functions of `n4m/explain.h` prepare an explanation:
+`n4m_explain_default_group_width_v1`, `n4m_explain_groups_by_source_v1`,
+`n4m_explain_background_rows_v1`, `n4m_explain_affine_probes_v1` and
+`n4m_explain_affine_form_v1`. The constants `N4M_EXPLAIN_LINEAR` and
+`N4M_EXPLAIN_AFFINE_TOLERANCE` are new too.
+
 `n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y` are new
 too. With 1, `n4m_estimators_mb_pls_fit` divides every response by its sample
 standard deviation for the fit. The default is 0, the published result.

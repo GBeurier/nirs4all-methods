@@ -309,8 +309,89 @@ N4M_API n4m_status_t n4m_explain_tree_path_dependent_v1(n4m_context_t* ctx,
                                                         int64_t predictions_size);
 
 /* ---------------------------------------------------------------------------
- * 3. Grouping and summary helpers.
+ * 3. Inputs of an explanation, grouping and summary helpers.
  * --------------------------------------------------------------------------- */
+
+/* ABI 2.32. In n4m_explain_default_group_width_v1: linear SHAP, which has no
+ * session (n4m_explain_linear_v1). */
+#define N4M_EXPLAIN_LINEAR (-1)
+
+/* ABI 2.32. Width of the groups when the user gives none. `method` is a
+ * n4m_explain_method_t or N4M_EXPLAIN_LINEAR.
+ *   N4M_EXPLAIN_LINEAR, GRADIENT: 1, each column alone;
+ *   EXACT_SHAP: ceil(n_features / 16), for at most 16 groups;
+ *   the others: 20 when there are more than 20 columns, else 1. */
+N4M_API n4m_status_t n4m_explain_default_group_width_v1(n4m_context_t* ctx,
+                                                        int32_t method,
+                                                        int64_t n_features,
+                                                        int64_t* out_width);
+
+/* ABI 2.32. Groups of `width` neighbouring columns that never join two
+ * sources. source_starts holds the first column of each source: 0 first, never
+ * falling. n_sources = 0 means one source. The last group of a source may be
+ * shorter, so exact SHAP can get more than 16 groups with several sources and
+ * the default width: give a larger one. */
+N4M_API n4m_status_t n4m_explain_groups_by_source_v1(n4m_context_t* ctx,
+                                                     int64_t n_features,
+                                                     int64_t width,
+                                                     const int64_t* source_starts,
+                                                     int64_t n_sources,
+                                                     int64_t* feature_group,
+                                                     int64_t feature_group_size,
+                                                     int64_t* out_n_groups);
+
+/* ABI 2.32. Draw of the background: `count` of the row numbers `rows`, without
+ * replacement, in rising order; all of them when count >= n_rows. The rows
+ * kept are those with the smallest SHA-256 (FIPS 180-4) of the text
+ * "<seed>:<row>". So the choice does not depend on the order of `rows` or on
+ * the language, and a larger count keeps the rows of a smaller one. */
+N4M_API n4m_status_t n4m_explain_background_rows_v1(n4m_context_t* ctx,
+                                                    const int64_t* rows,
+                                                    int64_t n_rows,
+                                                    int64_t count,
+                                                    uint64_t seed,
+                                                    int64_t* out,
+                                                    int64_t out_size,
+                                                    int64_t* out_count);
+
+/* ABI 2.32. Affine form f(z) = z . B + c of a model known by its predictions
+ * only, for n4m_explain_linear_v1. The caller predicts n_features + 1 probes,
+ * then X and background. Probe 0 is the mean row r of the background. Probe
+ * j + 1 is r with column j moved to z_j: the value of X or background that is
+ * the farthest from r_j (the first one of X, then background), or
+ * r_j + max(|r_j|, 1) when they are all equal to r_j.
+ *   B[j][o] = (f_o(probe j + 1) - f_o(r)) / (z_j - r_j),  c = f(0) on this line
+ * n4m_explain_affine_probes_v1 writes the probes [first, first + count), so
+ * that a caller can predict them in batches. X and background must be finite. */
+N4M_API n4m_status_t n4m_explain_affine_probes_v1(n4m_context_t* ctx,
+                                                  const n4m_matrix_view_t* X,
+                                                  const n4m_matrix_view_t* background,
+                                                  int64_t first,
+                                                  int64_t count,
+                                                  double* out_rows,
+                                                  int64_t out_rows_size);
+
+/* ABI 2.32. *out_follows is 1 when the model follows this line on every row of
+ * X and background: |line - prediction| <= tolerance * max(1, largest
+ * |prediction| of the output). With 0 the model is not affine there and B, c
+ * must not be used. The usual tolerance is N4M_EXPLAIN_AFFINE_TOLERANCE.
+ * coefficients is n_features x n_outputs row-major, intercept has n_outputs
+ * values, and reference (the row r) has n_features. */
+#define N4M_EXPLAIN_AFFINE_TOLERANCE 1e-6
+N4M_API n4m_status_t n4m_explain_affine_form_v1(n4m_context_t* ctx,
+                                                const n4m_matrix_view_t* X,
+                                                const n4m_matrix_view_t* background,
+                                                const n4m_matrix_view_t* probe_predictions,
+                                                const n4m_matrix_view_t* x_predictions,
+                                                const n4m_matrix_view_t* background_predictions,
+                                                double tolerance,
+                                                double* coefficients,
+                                                int64_t coefficients_size,
+                                                double* intercept,
+                                                int64_t intercept_size,
+                                                double* reference,
+                                                int64_t reference_size,
+                                                int32_t* out_follows);
 
 /* Contiguous fixed-width partition: feature j -> group j / width. The last
  * group may be shorter. out_n_groups receives ceil(n_features / width). */

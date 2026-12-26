@@ -21,10 +21,16 @@ abi_symbols:
   - "n4m_explain_summarize_std_error_v1"
   - "n4m_explain_aggregate_profile_v1"
   - "n4m_explain_compare_profiles_v1"
+  - "n4m_explain_default_group_width_v1"
+  - "n4m_explain_groups_by_source_v1"
+  - "n4m_explain_background_rows_v1"
+  - "n4m_explain_affine_probes_v1"
+  - "n4m_explain_affine_form_v1"
 tu:
   - "cpp/src/core/explain/explain_session.cpp"
   - "cpp/src/core/explain/explain_common.cpp"
   - "cpp/src/core/explain/grouping.cpp"
+  - "cpp/src/core/explain/explain_inputs.cpp"
   - "cpp/src/core/explain/profiles.cpp"
   - "cpp/src/c_api/c_api_explain.cpp"
 headers:
@@ -47,6 +53,14 @@ parity:
       output: "SHAP values, base values and predictions."
       metric: "Two cases, maximum absolute 1.33e-15 and relative 7.01e-15. The other native estimators have their own witnesses."
       test: "benchmarks/cross_binding/tests/test_shap_exact_reference.py:test_stock_exact_explainer"
+    - id: "background_rows_v1"
+      operation: "background_rows"
+      kind: "independent_reference"
+      reference: "Bottom-k sampling (Cohen and Kaplan 2007) with the SHA-256 of Python hashlib as the rank."
+      scenario: "300 row numbers up to 1e12, three seeds up to 2^64 - 1, draws of 1, 40, 299 and all rows, in two orders."
+      output: "Row numbers of the background."
+      metric: "The same rows."
+      test: "bindings/python/tests/test_explain.py:test_background_rows_are_the_smallest_hashes"
 bench:
   bench_id: "diagnostics.explain.model_agnostic"
   registry_entry: null
@@ -64,7 +78,7 @@ bindings:
     function: "model_agnostic_shap"
     legacy_aliases: []
 publications: []
-notes: "R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard)."
+notes: "R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard). ABI 2.32 adds the inputs of an explanation, in C, Python and Rust: default groups that never join two sources, a seeded draw of the background, and the affine form of a model from its predictions."
 c_surface:
   - "n4m_explain_options_init_v1"
   - "n4m_explain_session_create_v1"
@@ -82,6 +96,11 @@ c_surface:
   - "n4m_explain_summarize_std_error_v1"
   - "n4m_explain_aggregate_profile_v1"
   - "n4m_explain_compare_profiles_v1"
+  - "n4m_explain_default_group_width_v1"
+  - "n4m_explain_groups_by_source_v1"
+  - "n4m_explain_background_rows_v1"
+  - "n4m_explain_affine_probes_v1"
+  - "n4m_explain_affine_form_v1"
 fq_name: "n4m.explain.model_agnostic"
 leaf: "model_agnostic"
 legacy_ids:

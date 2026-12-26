@@ -323,6 +323,61 @@ Hosts wrap global profiles in the
 [`nirs4all.importance_profile.v1`](explain/importance_profile_v1.schema.json)
 envelope.
 
+## Inputs of an explanation (ABI 2.32)
+
+Three procedures prepare an explanation. They are in C, in Python (`n4m.explain`)
+and in Rust (`n4m::explain`).
+
+**Background rows.** `n4m_explain_background_rows_v1` (`background_rows`) draws
+`count` row numbers with a seed. It keeps the rows with the smallest SHA-256 of
+the text `"<seed>:<row>"`. This is bottom-k sampling: E. Cohen and H. Kaplan
+(2007), Summarizing data using bottom-k sketches, PODC, 225-234,
+<https://doi.org/10.1145/1281100.1281133>. The draw does not depend on the order
+of the rows or on the language.
+
+**Default groups.** `n4m_explain_default_group_width_v1` (`default_group_width`)
+gives a width, and `n4m_explain_groups_by_source_v1` (`groups_by_source`) makes
+the groups. A group never joins two sources, such as two instruments side by side.
+
+| Method | Width with `p` columns |
+|---|---|
+| linear SHAP, local gradient | 1 |
+| exact SHAP | `ceil(p / 16)` |
+| permutation and Kernel SHAP, LIME, occlusion | 20 if `p > 20`, else 1 |
+
+These widths are conventions of this library, not published values. With several
+sources, exact SHAP can get more than 16 groups, which it refuses: give a larger
+width.
+
+**Affine form.** Linear SHAP needs coefficients. `affine_form` finds them for a
+model that only predicts, for example a whole pipeline. The model predicts the
+mean row `r` of the background, then `r` with one column moved at a time. Column
+`j` moves to the farthest value `z_j` of the data:
+
+`B[j][o] = (f_o(r with column j at z_j) - f_o(r)) / (z_j - r[j])`
+
+This is a forward difference with a large step, exact for an affine model up to
+rounding. The form is accepted only if it gives the prediction of every row of
+`X` and of the background within `tolerance * max(1, largest |prediction|)`.
+The usual tolerance is `1e-6`. Otherwise the model is not affine there: Python and
+Rust return nothing (`None`), and `out_follows` is 0 in C. In C, call
+`n4m_explain_affine_probes_v1` for the rows to predict, then
+`n4m_explain_affine_form_v1`. The cost is `p + 1` predictions and those of the rows.
+Missing values are refused.
+
+```python
+import numpy as np
+from n4m import explain as ex
+
+X = np.random.default_rng(0).normal(size=(40, 6))
+weights = np.array([1.0, 0.0, -2.0, 0.5, 0.0, 3.0])
+background = X[ex.background_rows(np.arange(10, 40), 8, seed=1)]
+form = ex.affine_form(lambda rows: rows @ weights + 4.0, X[:10], background)
+result = ex.linear_shap(
+    X[:10], form.coefficients, reference=form.reference, intercept=form.intercept
+)
+```
+
 ## Helpers
 
 * `n4m_explain_groups_fixed_width_v1`: feature `j` goes to group `j / width`;

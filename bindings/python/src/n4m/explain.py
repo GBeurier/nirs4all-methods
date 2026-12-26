@@ -701,6 +701,188 @@ def tree_shap(
 
 
 # ---------------------------------------------------------------------------
+# Inputs of an explanation
+# ---------------------------------------------------------------------------
+
+_LINEAR = -1  # N4M_EXPLAIN_LINEAR
+
+
+def default_group_width(method: str, n_features: int) -> int:
+    """Width of the groups when the user gives none.
+
+    Args:
+        method: A method of :func:`explain`, ``"linear_shap"`` or ``"gradient"``.
+        n_features: Number of columns.
+
+    Returns:
+        1 for ``linear_shap`` and ``gradient``; ``ceil(n_features / 16)`` for
+        ``exact_shap``; for the others 20 with more than 20 columns, else 1.
+    """
+    codes = {**_METHODS, "gradient": 5, "linear_shap": _LINEAR}
+    if method not in codes:
+        raise ValueError(f"method must be one of {sorted(codes)}")
+    width = ct.c_int64()
+    with Context() as ctx:
+        _check(
+            ctx,
+            lib.n4m_explain_default_group_width_v1(
+                ctx.handle, codes[method], _int("n_features", n_features, 1), ct.byref(width)
+            ),
+            "n4m_explain_default_group_width_v1",
+        )
+    return int(width.value)
+
+
+def groups_by_source(
+    n_features: int, width: int, source_starts: ArrayLike = (0,)
+) -> tuple[np.ndarray, int]:
+    """Groups of ``width`` neighbouring columns that never join two sources.
+
+    Args:
+        n_features: Number of columns.
+        width: Columns of a group. The last group of a source may be shorter.
+        source_starts: First column of each source: 0 first, never falling.
+
+    Returns:
+        ``(feature_group, n_groups)`` with an int64 ``(n_features,)`` array.
+    """
+    n_features = _int("n_features", n_features, 1)
+    starts = _int64_array("source_starts", source_starts)
+    groups = np.empty(n_features, dtype=np.int64)
+    count = ct.c_int64()
+    with Context() as ctx:
+        _check(
+            ctx,
+            lib.n4m_explain_groups_by_source_v1(
+                ctx.handle, n_features, _int("width", width, 1), _ptr(starts, _INT64),
+                starts.size, _ptr(groups, _INT64), n_features, ct.byref(count),
+            ),
+            "n4m_explain_groups_by_source_v1",
+        )
+    return groups, int(count.value)
+
+
+def background_rows(rows: ArrayLike, count: int, seed: int = 0) -> np.ndarray:
+    """Draw ``count`` of the row numbers ``rows`` for the background.
+
+    The rows kept have the smallest SHA-256 of the text ``"<seed>:<row>"``. So
+    the draw does not depend on the order of ``rows`` or on the language, and a
+    larger ``count`` keeps the rows of a smaller one.
+
+    Returns:
+        The rows in rising order; all of them when ``count`` is not smaller.
+    """
+    given = _int64_array("rows", rows)
+    out = np.empty(given.size, dtype=np.int64)
+    kept = ct.c_int64()
+    with Context() as ctx:
+        _check(
+            ctx,
+            lib.n4m_explain_background_rows_v1(
+                ctx.handle, _ptr(given, _INT64), given.size, _int("count", count, 1),
+                _int("seed", seed, 0), _ptr(out, _INT64), out.size, ct.byref(kept),
+            ),
+            "n4m_explain_background_rows_v1",
+        )
+    return out[: kept.value]
+
+
+@dataclass(frozen=True)
+class AffineForm:
+    """The model ``X @ coefficients + intercept``, for :func:`linear_shap`.
+
+    Attributes:
+        coefficients: ``(n_features, n_outputs)``.
+        intercept: ``(n_outputs,)``.
+        reference: Mean row of the background, ``(n_features,)``.
+    """
+
+    coefficients: np.ndarray
+    intercept: np.ndarray
+    reference: np.ndarray
+
+
+def affine_form(
+    predict_batch: Callable[[np.ndarray], ArrayLike],
+    X: ArrayLike,
+    background: ArrayLike,
+    *,
+    tolerance: float = 1e-6,
+    max_batch_rows: int = 4096,
+) -> AffineForm | None:
+    """Affine form of a model known by its predictions only.
+
+    The model predicts the mean row of the background, then this row with one
+    column moved at a time, then ``X`` and ``background``.
+
+    Args:
+        predict_batch: As in :func:`explain`.
+        X: Finite rows to explain.
+        background: Finite background rows.
+        tolerance: Largest accepted gap between the affine form and a
+            prediction, relative to ``max(1, largest |prediction|)`` of the output.
+        max_batch_rows: Most rows in one call of ``predict_batch``.
+
+    Returns:
+        The form, or ``None`` when the model does not follow it on every row of
+        ``X`` and ``background``.
+    """
+    x, x_view = _matrix("X", X)
+    bg, bg_view = _matrix("background", background)
+    n_features = x.shape[1]
+    max_batch_rows = _int("max_batch_rows", max_batch_rows, 1)
+    n_outputs = None
+
+    def predict(rows: int, fill: Callable[[int, int], np.ndarray]) -> np.ndarray:
+        nonlocal n_outputs
+        parts = []
+        for first in range(0, rows, max_batch_rows):
+            size = min(max_batch_rows, rows - first)
+            raw = predict_batch(fill(first, size))
+            if n_outputs is None:
+                n_outputs = 1 if np.ndim(raw) < 2 else np.shape(raw)[1]
+            parts.append(_predictions(raw, size, n_outputs))
+        return np.concatenate(parts)
+
+    with Context() as ctx:
+
+        def probes(first: int, size: int) -> np.ndarray:
+            out = np.empty((size, n_features), dtype=np.float64)
+            _check(
+                ctx,
+                lib.n4m_explain_affine_probes_v1(
+                    ctx.handle, ct.byref(x_view), ct.byref(bg_view), first, size,
+                    _ptr(out, _DOUBLE), out.size,
+                ),
+                "n4m_explain_affine_probes_v1",
+            )
+            return out
+
+        tables = [predict(n_features + 1, probes)]
+        for known in (x, bg):
+            # A copy: the caller may keep the rows it received.
+            tables.append(
+                predict(len(known), lambda i, n, t=known: np.array(t[i : i + n], order="C"))
+            )
+        views = [_matrix("predictions", table)[1] for table in tables]
+        coefficients = np.empty((n_features, tables[0].shape[1]), dtype=np.float64)
+        intercept = np.empty(tables[0].shape[1], dtype=np.float64)
+        reference = np.empty(n_features, dtype=np.float64)
+        follows = ct.c_int32()
+        _check(
+            ctx,
+            lib.n4m_explain_affine_form_v1(
+                ctx.handle, ct.byref(x_view), ct.byref(bg_view), *map(ct.byref, views),
+                float(tolerance), _ptr(coefficients, _DOUBLE), coefficients.size,
+                _ptr(intercept, _DOUBLE), intercept.size, _ptr(reference, _DOUBLE),
+                reference.size, ct.byref(follows),
+            ),
+            "n4m_explain_affine_form_v1",
+        )
+    return AffineForm(coefficients, intercept, reference) if follows.value else None
+
+
+# ---------------------------------------------------------------------------
 # Grouping and summary helpers
 # ---------------------------------------------------------------------------
 
@@ -803,9 +985,14 @@ def summarize(attributions: np.ndarray, output_index: int = 0) -> tuple[np.ndarr
 
 
 __all__ = [
+    "AffineForm",
     "AttributionResult",
     "TreeEnsemble",
+    "affine_form",
+    "background_rows",
+    "default_group_width",
     "explain",
+    "groups_by_source",
     "groups_fixed_width",
     "groups_from_ranges",
     "linear_shap",

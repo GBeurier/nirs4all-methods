@@ -659,6 +659,23 @@ _Static_assert(sizeof(n4m_explain_options_v1_t) == 72, "explain options size dri
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_options_init_v1,
                    n4m_status_t (*)(n4m_explain_options_v1_t*)),
                "n4m_explain_options_init_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_default_group_width_v1,
+    n4m_status_t (*)(n4m_context_t*, int32_t, int64_t, int64_t*)),
+    "n4m_explain_default_group_width_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_groups_by_source_v1,
+    n4m_status_t (*)(n4m_context_t*, int64_t, int64_t, const int64_t*, int64_t, int64_t*, int64_t, int64_t*)),
+    "n4m_explain_groups_by_source_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_background_rows_v1,
+    n4m_status_t (*)(n4m_context_t*, const int64_t*, int64_t, int64_t, uint64_t, int64_t*, int64_t, int64_t*)),
+    "n4m_explain_background_rows_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_affine_probes_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, int64_t, int64_t, double*, int64_t)),
+    "n4m_explain_affine_probes_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_affine_form_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, double, double*, int64_t, double*, int64_t, double*, int64_t, int32_t*)),
+    "n4m_explain_affine_form_v1 signature drifted");
+_Static_assert(N4M_EXPLAIN_LINEAR == -1, "N4M_EXPLAIN_LINEAR drifted");
+_Static_assert(N4M_EXPLAIN_AFFINE_TOLERANCE == 1e-6, "N4M_EXPLAIN_AFFINE_TOLERANCE drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_create_v1,
                    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const int64_t*, int64_t, const n4m_explain_options_v1_t*, n4m_explain_session_t**)),
                "n4m_explain_session_create_v1 signature drifted");

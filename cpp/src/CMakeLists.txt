@@ -64,6 +64,7 @@ add_library(n4m_core OBJECT
     core/component_analysis/fanova.cpp
     core/explain/explain_common.cpp
     core/explain/explain_session.cpp
+    core/explain/explain_inputs.cpp
     core/explain/grouping.cpp
     core/explain/linear_shap.cpp
     core/explain/profiles.cpp

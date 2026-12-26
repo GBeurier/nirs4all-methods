@@ -241,6 +241,11 @@ observation-by-group-by-output attributions, expected values, predictions
 and optional permutation standard errors. Callback errors are returned
 unchanged. Both the linked and dynamic library routes use this API.
 
+Three functions prepare an explanation: `background_rows` draws background rows with
+a seed, `default_group_width` with `groups_by_source` gives the groups, and
+`affine_form` finds the coefficients that `linear_shap` needs from the predictions of
+a model. It returns `None` when the model is not affine on the data.
+
 ### Preprocessing for a second instrument
 
 `n4m::transfer::transfer_choice` ranks chains of steps by how close they bring the

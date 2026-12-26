@@ -267,6 +267,58 @@ N4M_API n4m_status_t n4m_explain_tree_path_dependent_v1(n4m_context_t* ctx,
     });
 }
 
+N4M_API n4m_status_t n4m_explain_default_group_width_v1(n4m_context_t* ctx, int32_t method,
+                                                        int64_t n_features, int64_t* out_width) {
+    return guarded(ctx, [&]() {
+        return n4m::explain::default_group_width(ctx, method, n_features, out_width);
+    });
+}
+
+N4M_API n4m_status_t n4m_explain_groups_by_source_v1(n4m_context_t* ctx, int64_t n_features,
+                                                     int64_t width, const int64_t* source_starts,
+                                                     int64_t n_sources, int64_t* feature_group,
+                                                     int64_t feature_group_size,
+                                                     int64_t* out_n_groups) {
+    return guarded(ctx, [&]() {
+        return n4m::explain::groups_by_source(ctx, n_features, width, source_starts, n_sources,
+                                              feature_group, feature_group_size, out_n_groups);
+    });
+}
+
+N4M_API n4m_status_t n4m_explain_background_rows_v1(n4m_context_t* ctx, const int64_t* rows,
+                                                    int64_t n_rows, int64_t count, uint64_t seed,
+                                                    int64_t* out, int64_t out_size,
+                                                    int64_t* out_count) {
+    return guarded(ctx, [&]() {
+        return n4m::explain::background_rows(ctx, rows, n_rows, count, seed, out, out_size,
+                                             out_count);
+    });
+}
+
+N4M_API n4m_status_t n4m_explain_affine_probes_v1(n4m_context_t* ctx, const n4m_matrix_view_t* X,
+                                                  const n4m_matrix_view_t* background,
+                                                  int64_t first, int64_t count, double* out_rows,
+                                                  int64_t out_rows_size) {
+    return guarded(ctx, [&]() {
+        return n4m::explain::affine_probes(ctx, X, background, first, count, out_rows,
+                                           out_rows_size);
+    });
+}
+
+N4M_API n4m_status_t n4m_explain_affine_form_v1(
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* background,
+    const n4m_matrix_view_t* probe_predictions, const n4m_matrix_view_t* x_predictions,
+    const n4m_matrix_view_t* background_predictions, double tolerance, double* coefficients,
+    int64_t coefficients_size, double* intercept, int64_t intercept_size, double* reference,
+    int64_t reference_size, int32_t* out_follows) {
+    return guarded(ctx, [&]() {
+        return n4m::explain::affine_form(ctx, X, background, probe_predictions, x_predictions,
+                                         background_predictions, tolerance, coefficients,
+                                         coefficients_size, intercept, intercept_size, reference,
+                                         reference_size, out_follows);
+    });
+}
+
 N4M_API n4m_status_t n4m_explain_groups_fixed_width_v1(int64_t n_features,
                                                        int64_t width,
                                                        int64_t* feature_group,

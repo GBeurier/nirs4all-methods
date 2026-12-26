@@ -10,6 +10,7 @@ converters belong to the SDK host.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from importlib.metadata import version
 from pathlib import Path
@@ -532,3 +533,98 @@ def test_fitted_affine_roles():
         np.testing.assert_allclose(result.predictions, model.predict(x), atol=1e-12)
     with pytest.raises(N4MError):
         linear_shap_estimator(roles.SNV().fit(x), x, x)
+
+
+# --- inputs of an explanation -------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2**64 - 1])
+@pytest.mark.parametrize("count", [1, 40, 299, 500])
+def test_background_rows_are_the_smallest_hashes(seed, count):
+    """Bottom-k sampling with the SHA-256 of hashlib as the rank."""
+    rows = np.random.default_rng(4).choice(10**12, size=300, replace=False)
+    ranked = sorted(rows.tolist(), key=lambda r: hashlib.sha256(f"{seed}:{r}".encode()).digest())
+    drawn = ex.background_rows(rows, count, seed)
+    np.testing.assert_array_equal(drawn, sorted(ranked[:count]))
+    np.testing.assert_array_equal(drawn, ex.background_rows(rows[::-1], count, seed))
+
+
+def test_background_draw_is_even():
+    """Each row has the same chance: the counts of 2000 seeds follow a binomial law."""
+    drawn = np.zeros(50)
+    for seed in range(2000):
+        drawn[ex.background_rows(np.arange(50), 10, seed)] += 1
+    chi2 = np.sum((drawn - 400.0) ** 2 / (2000 * 0.2 * 0.8)) * 49 / 50
+    assert 23.98 < chi2 < 85.35  # 0.1 % and 99.9 % of chi2 with 49 degrees
+
+
+def test_background_rows_refusals():
+    with pytest.raises(N4MError, match="negative"):
+        ex.background_rows([3, -1], 1)
+    with pytest.raises(N4MError, match="n_rows and count"):
+        ex.background_rows(np.array([], dtype=np.int64), 1)
+
+
+@pytest.mark.parametrize("n_features", [1, 16, 17, 20, 21, 160, 161, 1000])
+def test_default_group_width(n_features):
+    for method in ("linear_shap", "gradient"):
+        assert ex.default_group_width(method, n_features) == 1
+    width = ex.default_group_width("exact_shap", n_features)
+    assert ex.groups_by_source(n_features, width)[1] <= 16
+    assert width == 1 or np.ceil(n_features / (width - 1)) > 16  # the smallest such width
+    for method in ("permutation_shap", "kernel_shap", "lime", "occlusion"):
+        assert ex.default_group_width(method, n_features) == (20 if n_features > 20 else 1)
+
+
+def test_groups_never_join_two_sources():
+    sizes = [45, 0, 7, 20]
+    starts = np.cumsum([0, *sizes[:-1]])
+    groups, n_groups = ex.groups_by_source(72, 20, starts)
+    expected, first = [], 0
+    for size in sizes:
+        codes = np.arange(size) // 20
+        expected.append(first + codes)
+        first += len(set(codes.tolist()))
+    np.testing.assert_array_equal(groups, np.concatenate(expected))
+    assert n_groups == first == 5
+    for bad in ([1], [0, 9, 8], [0, 73]):
+        with pytest.raises(N4MError, match="source_starts"):
+            ex.groups_by_source(72, 20, bad)
+
+
+@pytest.mark.parametrize("max_batch_rows", [1, 7, 4096])
+def test_affine_form_recovers_the_coefficients(max_batch_rows):
+    rng = np.random.default_rng(5)
+    x, background = rng.normal(2.0, 1.0, (6, 30)), rng.normal(2.0, 1.0, (9, 30))
+    x[:, 4] = background[:, 4] = 0.0  # a column that never moves
+    w, b = rng.normal(size=(30, 3)), np.array([4.0, -1.0, 0.0])
+    form = ex.affine_form(
+        lambda rows: rows @ w + b, np.asfortranarray(x), background, max_batch_rows=max_batch_rows
+    )
+    np.testing.assert_allclose(form.coefficients, w, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(form.intercept, b, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(form.reference, background.mean(axis=0), rtol=1e-15)
+    # The attributions of the form are the closed ones of the model.
+    result = ex.linear_shap(
+        x, form.coefficients, reference=form.reference, intercept=form.intercept
+    )
+    closed = (x - background.mean(axis=0))[:, :, None] * w[None]
+    np.testing.assert_allclose(result.attributions, closed, rtol=0, atol=1e-11)
+
+
+def test_affine_form_of_a_model_that_is_not_affine():
+    """The gap of a square, worked out by hand, is compared with the tolerance."""
+    x, background = np.array([[1.0], [5.0]]), np.array([[0.0], [2.0]])
+    # The line passes through z = 1 and z = 5, so it misses bend * z^2 by at most 5 bend, at 0.
+    bend = 1e-4
+    ratio = 5 * bend / (5 + 25 * bend)
+
+    def predict(rows):
+        return rows[:, 0] + bend * rows[:, 0] ** 2
+
+    assert ex.affine_form(predict, x, background) is None
+    assert ex.affine_form(predict, x, background, tolerance=0.99 * ratio) is None
+    form = ex.affine_form(predict, x, background, tolerance=1.01 * ratio)
+    np.testing.assert_allclose(form.coefficients, [[1 + 6 * bend]], rtol=1e-12)
+    with pytest.raises(N4MError, match="NaN"):
+        ex.affine_form(predict, [[np.nan]], background)

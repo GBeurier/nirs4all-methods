@@ -802,6 +802,116 @@ void tree_rejections() {
 
 // ---------------------------------------------------------------------------
 
+// The rows come from Python: sorted by hashlib.sha256(f"{seed}:{row}").digest().
+void background_draw() {
+    Ctx ctx;
+    std::vector<int64_t> rows(100), out(100, -1);
+    for (int64_t i = 0; i < 100; ++i) rows[static_cast<size_t>(i)] = 99 - i;
+    int64_t n = 0;
+    N4M_TEST_REQUIRE(n4m_explain_background_rows_v1(ctx.p, rows.data(), 100, 7, 12345, out.data(),
+                                                    100, &n) == N4M_OK);
+    out.resize(static_cast<size_t>(n));
+    N4M_TEST_REQUIRE((out == std::vector<int64_t>{3, 15, 31, 40, 50, 53, 92}));
+    const int64_t given[] = {3, 999999999999, 17, 8};
+    out.assign(4, -1);
+    N4M_TEST_REQUIRE(n4m_explain_background_rows_v1(ctx.p, given, 4, 2, UINT64_MAX, out.data(), 4,
+                                                    &n) == N4M_OK);
+    N4M_TEST_REQUIRE((n == 2 && out == std::vector<int64_t>{3, 8, -1, -1}));
+    N4M_TEST_REQUIRE(n4m_explain_background_rows_v1(ctx.p, given, 4, 9, 1, out.data(), 4, &n) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE((n == 4 && out == std::vector<int64_t>{3, 8, 17, 999999999999}));
+    N4M_TEST_REQUIRE(n4m_explain_background_rows_v1(ctx.p, given, 4, 0, 1, out.data(), 4, &n) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_explain_background_rows_v1(ctx.p, given, 4, 3, 1, out.data(), 2, &n) ==
+                     N4M_ERR_SHAPE_MISMATCH);
+}
+
+void default_groups() {
+    Ctx ctx;
+    const auto width = [&](int32_t method, int64_t p) {
+        int64_t w = 0;
+        N4M_TEST_REQUIRE(n4m_explain_default_group_width_v1(ctx.p, method, p, &w) == N4M_OK);
+        return w;
+    };
+    N4M_TEST_REQUIRE(width(N4M_EXPLAIN_LINEAR, 500) == 1 && width(N4M_EXPLAIN_GRADIENT, 500) == 1);
+    N4M_TEST_REQUIRE(width(N4M_EXPLAIN_EXACT_SHAP, 16) == 1 &&
+                     width(N4M_EXPLAIN_EXACT_SHAP, 17) == 2 &&
+                     width(N4M_EXPLAIN_EXACT_SHAP, 161) == 11);
+    for (const int32_t method : {N4M_EXPLAIN_PERMUTATION_SHAP, N4M_EXPLAIN_KERNEL_SHAP,
+                                 N4M_EXPLAIN_LIME, N4M_EXPLAIN_OCCLUSION})
+        N4M_TEST_REQUIRE(width(method, 20) == 1 && width(method, 21) == 20);
+    int64_t w = 0, n = 0;
+    N4M_TEST_REQUIRE(n4m_explain_default_group_width_v1(ctx.p, 6, 9, &w) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    // Three sources of 5, 0 and 4 columns.
+    const int64_t starts[] = {0, 5, 5};
+    std::vector<int64_t> fg(9, -1);
+    N4M_TEST_REQUIRE(n4m_explain_groups_by_source_v1(ctx.p, 9, 3, starts, 3, fg.data(), 9, &n) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE((n == 4 && fg == std::vector<int64_t>{0, 0, 0, 1, 1, 2, 2, 2, 3}));
+    N4M_TEST_REQUIRE(n4m_explain_groups_by_source_v1(ctx.p, 9, 4, nullptr, 0, fg.data(), 9, &n) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE((n == 3 && fg == std::vector<int64_t>{0, 0, 0, 0, 1, 1, 1, 1, 2}));
+    const int64_t late[] = {1, 5}, falls[] = {0, 5, 4};
+    N4M_TEST_REQUIRE(n4m_explain_groups_by_source_v1(ctx.p, 9, 3, late, 2, fg.data(), 9, &n) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_explain_groups_by_source_v1(ctx.p, 9, 3, falls, 3, fg.data(), 9, &n) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+}
+
+void affine_form() {
+    Ctx ctx;
+    // Column 1 is 2 everywhere, column 2 is 0 everywhere.
+    std::vector<double> x = {1, 2, 0, 5, 2, 0}, b = {0, 2, 0, 2, 2, 0};
+    auto xv = view(x.data(), 2, 3), bv = view(b.data(), 2, 3);
+    std::vector<double> probes(12, 0.0);
+    N4M_TEST_REQUIRE(n4m_explain_affine_probes_v1(ctx.p, &xv, &bv, 0, 4, probes.data(), 12) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE((probes == std::vector<double>{1, 2, 0, 5, 2, 0, 1, 4, 0, 1, 2, 1}));
+    std::vector<double> part(3, 0.0);
+    N4M_TEST_REQUIRE(n4m_explain_affine_probes_v1(ctx.p, &xv, &bv, 2, 1, part.data(), 3) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE((part == std::vector<double>{1, 4, 0}));
+    N4M_TEST_REQUIRE(n4m_explain_affine_probes_v1(ctx.p, &xv, &bv, 3, 2, probes.data(), 12) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    // Output 0 is affine. Output 1 has a square when `bend` is not 0.
+    const auto fit = [&](double bend, double tolerance, std::vector<double>& coefficients,
+                         std::vector<double>& intercept) {
+        const auto predict = [&](const std::vector<double>& rows) {
+            std::vector<double> out;
+            for (size_t i = 0; i < rows.size(); i += 3) {
+                const double* z = rows.data() + i;
+                out.push_back(3 * z[0] - z[1] + 0.5 * z[2] + 7);
+                out.push_back(z[0] + bend * z[0] * z[0]);
+            }
+            return out;
+        };
+        auto fp = predict(probes), fx = predict(x), fb = predict(b);
+        auto pv = view(fp.data(), 4, 2), fxv = view(fx.data(), 2, 2), fbv = view(fb.data(), 2, 2);
+        std::vector<double> reference(3);
+        coefficients.assign(6, 0.0);
+        intercept.assign(2, 0.0);
+        int32_t follows = -1;
+        N4M_TEST_REQUIRE(n4m_explain_affine_form_v1(ctx.p, &xv, &bv, &pv, &fxv, &fbv, tolerance,
+                                                    coefficients.data(), 6, intercept.data(), 2,
+                                                    reference.data(), 3, &follows) == N4M_OK);
+        N4M_TEST_REQUIRE((reference == std::vector<double>{1, 2, 0}));
+        return follows;
+    };
+    std::vector<double> coefficients, intercept;
+    N4M_TEST_REQUIRE(fit(0.0, N4M_EXPLAIN_AFFINE_TOLERANCE, coefficients, intercept) == 1);
+    N4M_TEST_REQUIRE((coefficients == std::vector<double>{3, 1, -1, 0, 0.5, 0}));
+    N4M_TEST_REQUIRE((intercept == std::vector<double>{7, 0}));
+    N4M_TEST_REQUIRE(fit(1.0, N4M_EXPLAIN_AFFINE_TOLERANCE, coefficients, intercept) == 0);
+    // The line through 1 and 5 is off by 3 bend at 2 and by 5 bend at 0. The largest prediction is
+    // 5 + 25 bend.
+    N4M_TEST_REQUIRE(fit(1e-4, 1.01e-4, coefficients, intercept) == 1);
+    N4M_TEST_REQUIRE(fit(1e-4, 0.99e-4, coefficients, intercept) == 0);
+    x[0] = std::numeric_limits<double>::quiet_NaN();
+    N4M_TEST_REQUIRE(n4m_explain_affine_probes_v1(ctx.p, &xv, &bv, 0, 4, probes.data(), 12) ==
+                     N4M_ERR_NUMERICAL_FAILURE);
+}
+
 void grouping_helpers() {
     std::vector<int64_t> fg(10, -7);
     int64_t n = 0;
@@ -893,6 +1003,9 @@ int main() {
     r.run("TreeSHAP decision type, NaN routing, covers", tree_decision_type_nan_and_covers);
     r.run("TreeSHAP structural rejections", tree_rejections);
     r.run("grouping helpers", grouping_helpers);
+    r.run("background draw", background_draw);
+    r.run("default groups", default_groups);
+    r.run("affine form of predictions", affine_form);
     r.run("summaries", summaries);
     return r.finalize();
 }
