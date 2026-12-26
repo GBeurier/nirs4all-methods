@@ -52,6 +52,10 @@ def test_irregular_drift():
         slope_min=1, slope_max=1, offset_min=0, offset_max=0
     ).augment(x, axis=w)
     np.testing.assert_allclose(result, x + w - w.mean())
+    falling = roles.LinearDrift(
+        slope_min=1, slope_max=1, offset_min=0, offset_max=0
+    ).augment(x, axis=w[::-1])
+    np.testing.assert_allclose(falling, result[:, ::-1])
     result = roles.PolyDrift(coeff_min=[0, 1], coeff_max=[0, 1]).augment(x, axis=w)
     np.testing.assert_allclose(result, x + 2 * (w - w.min()) / np.ptp(w) - 1)
     result = roles.BatchEffect(slope_std=1, seed=8, variation_scope="batch").augment(
@@ -62,7 +66,7 @@ def test_irregular_drift():
         x + np.random.default_rng(8).standard_normal(2)[1] * (w - w.mean()) / np.ptp(w),
     )
     with pytest.raises((ValueError, RuntimeError)):
-        roles.LinearDrift().augment(x, axis=w[::-1])
+        roles.LinearDrift().augment(x, axis=w[[1, 0, 2, 3, 4]])
 
 
 def test_trust_skip():
