@@ -652,3 +652,80 @@ def test_spectral_encoding_role_equals_the_standalone_encoder(params, encoder):
         np.testing.assert_array_equal(pipe.transform(Xn), standalone.transform(Xn))
     finally:
         standalone.close()
+
+
+PUBLISHED = json.loads(
+    FIXTURE.with_name("role_pipeline_1_10.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "former", "changed"),
+    [
+        ("robust_pls", {"huber_k": 1.345, "max_irls_iter": 5}, {"max_irls_iter": 30}),
+        ("sparse_pls_da", {"classifier": "indicator"}, {"classifier": "lda"}),
+        (
+            "random_subspace_pls",
+            {"n_estimators": 3, "features_per_subspace": 10},
+            {"features_per_subspace": 0},
+        ),
+        ("aom_pls", {"max_components": 3, "cv": 3}, {"cv": 5}),
+        (
+            "lw_pls",
+            {"n_neighbors": 12, "lambda_in_similarity": 0.0},
+            {"lambda_in_similarity": 1.0},
+        ),
+        ("rep", {"vip_threshold": 1.0}, {"vip_threshold": 0.5}),
+        ("bipls", {"n_intervals": 4, "n_components": 2}, {"n_components": 10}),
+    ],
+)
+def test_a_pipeline_of_release_1_10_keeps_its_defaults_and_predictions(
+    name, former, changed
+):
+    """The recipe leaves out a parameter whose default changed since. The state holds its value."""
+    case = PUBLISHED["cases"][name]
+    steps = case["envelope"]["recipe"]["pipeline"]
+    saved = case["envelope"]["states"]
+    names = saved[-1].get("class_names")
+    states = [base64.b64decode(state["n4me_base64"]) for state in saved]
+    loaded = RolePipeline.from_states(steps, states, class_names=names)
+    predicted = loaded.predict(np.array(PUBLISHED["x_test"]))
+    if name == "sparse_pls_da":
+        assert predicted.tolist() == case["predictions"]
+    else:
+        np.testing.assert_allclose(
+            np.ravel(predicted), case["predictions"], rtol=0, atol=REPLAY_TOL
+        )
+    first = loaded.steps[0]
+    assert former.items() <= first["params"].items()
+    # A value that the recipe writes must still be the one of the state.
+    other = [{**first, "params": {**first["params"], **changed}}, *steps[1:]]
+    with pytest.raises(
+        N4MError, match=f"parameter '{next(iter(changed))}' is .* in the state but"
+    ):
+        RolePipeline.from_states(other, states, class_names=names)
+
+
+def test_random_frog_with_a_seed_keeps_the_columns_of_release_1_10():
+    rows = np.arange(1, 38, dtype=np.float64)[:, None]
+    bands = np.arange(1, 13, dtype=np.float64)[None, :]
+    X = np.sin(rows * bands / 11) + np.cos(rows / 3 + bands / 7) + rows * bands / 170
+    y = 0.9 + 0.6 * X[:, 2] - 0.4 * X[:, 8]
+    params = {"n_components": 2, "top_k": 5, "seed": 7, "n_iterations": 8, "initial_size": 6}
+    fitted = RolePipeline(
+        [
+            ("selection.random_frog", params),
+            ("models.pls.pls_regression", {"n_components": 1}),
+        ]
+    ).fit(X[:28], y[:28])
+    columns = [7, 11, 2, 10, 4]
+    # One component of PLS1 on these columns, scaled to unit variance.
+    train, new = X[:28][:, columns], X[28:][:, columns]
+    scale = train.std(axis=0, ddof=1)
+    z, target = (train - train.mean(axis=0)) / scale, y[:28] - y[:28].mean()
+    weights = z.T @ target
+    weights /= np.linalg.norm(weights)
+    scores = z @ weights
+    slope = (scores @ target) / (scores @ scores)
+    expected = y[:28].mean() + (new - train.mean(axis=0)) / scale @ weights * slope
+    np.testing.assert_allclose(np.ravel(fitted.predict(X[28:])), expected, rtol=1e-10)
