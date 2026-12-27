@@ -656,14 +656,10 @@ def executor(sdk, stack, bundle):
             raise ValueError("Python manifest differs from the native owner")
         invoke = stack.enter_context(python_runner(runner))
     else:
-        from hosts import Host
+        from catalog_host import installed_host
 
-        entry = (
-            Path(os.environ["RS"]) / "tests/qualification/catalog.R"
-            if sdk == "r"
-            else catalog / "catalog_octave.m"
-        )
-        invoke = Host(sdk, runner, entry, manifest)
+        entry = HERE / "catalog_host.R" if sdk == "r" else catalog / "catalog_octave.m"
+        invoke = installed_host(sdk, runner, entry, manifest)
 
     def mat(a):
         return dict(data=a.ravel().tolist(), rows=len(a), cols=a.shape[1])
@@ -677,7 +673,7 @@ def executor(sdk, stack, bundle):
         axis = wavelengths(method.split(".")[-1], x)
         if axis is not None:
             inputs["axis"] = axis.tolist()
-        run = role == "augment" or role in SAMPLED
+        run = role in {"augment", "scores"} or role in SAMPLED
         request = dict(inputs=inputs, params=params, roles=["procedure" if run else role])
         if query is not None:
             if role in {"predict", "predict_proba"}:
@@ -711,10 +707,10 @@ def executor(sdk, stack, bundle):
         return output, dict(
             recipe_format="json",
             entry_point={
-                "wasm": "runBrowserPipeline",
-                "python": "nirs4all.run / analyze",
-                "octave": "nirs4all.runPipeline",
-                "r": "nirs4all_run_pipeline",
+                "wasm": "run",
+                "python": "nirs4all_core.run_pipeline_json / run_procedure_json",
+                "octave": "nirs4all.run",
+                "r": "nirs4all_run",
             }[sdk],
             recipe_sha256=key,
         )

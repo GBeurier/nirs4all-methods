@@ -82,7 +82,7 @@ sdk() (
     source "$CAMPAIGN_SDK_ENV"
     local entry=()
     case $host in
-        r) entry=(--entry "$RS/tests/qualification/catalog.R");;
+        r) entry=(--entry "$here/catalog_host.R");;
         octave) entry=(--entry "$CORE/tests/parity/catalog/catalog_octave.m");;
     esac
     "$SDKPY" "$here/sdk_runner.py" "$host" "$out/pairs/$label.tasks" "$out/hosts/$label.$host" \
@@ -119,7 +119,7 @@ if (( fail == 0 )) && [[ " $* " == *" compat-models "* && " $* " == *" archived-
     (
         source "$CAMPAIGN_SDK_ENV"
         PYTHONPATH="$here:$PYTHONPATH" "$SDKPY" "$here/sdk_runner.py" r "$out/presets/tasks" "$out/presets/r" \
-            --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json" --entry "$RS/tests/qualification/catalog.R"
+            --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json" --entry "$here/catalog_host.R"
         PYTHONPATH="$here:$PYTHONPATH" "$SDKPY" "$here/sdk_runner.py" python "$out/presets/tasks" "$out/presets/python" \
             --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json"
     )

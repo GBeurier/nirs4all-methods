@@ -8,11 +8,11 @@ while true
         file=fopen(fullfile(root,'probe'),'rb','ieee-le');
         x=reshape(fread(file,Inf,'double'),[],numel(r.ids)).';
         fclose(file);
-        args={};
-        if isfield(r,'operands'), args={'operands',r.operands}; end
+        operands=[];
+        if isfield(r,'operands'), operands=nirs4all.internal.fromJSON(r.operands); end
         started=tic;
-        model=nirs4all.runPipeline(r.dataset,r.pipeline,args{:});
-        [~,text]=model.predict(x,'sampleIds',r.ids);
+        model=nirs4all.run(r.pipeline,nirs4all.dataset(r.dataset,[],'operands',operands),'saveArtifacts',false);
+        text=nirs4all.nativeJSON(nirs4all.predict(model,x,'sampleIds',r.ids));
         cell=struct('status','pass','elapsed_ns',round(toc(started)*1e9));
         file=fopen(fullfile(root,'result'),'w');
         fprintf(file,'%s',text);

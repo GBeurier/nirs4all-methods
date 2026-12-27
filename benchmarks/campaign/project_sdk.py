@@ -239,9 +239,9 @@ def join(record, observations, revision, operands=None):
             for side, collection in (("native", actual), ("reference", reference))
         )
     entry = {
-        "python": "nirs4all.run / analyze",
-        "r": "nirs4all_run_pipeline / nirs4all_analyze",
-        "octave": "nirs4all.runPipeline / runProcedure",
+        "python": "nirs4all_core.run_pipeline_json / run_procedure_json",
+        "r": "nirs4all_run / nirs4all_command",
+        "octave": "nirs4all.run / command",
     }[sdk]
     native = observation(
         "sdk-" + sdk,

@@ -186,14 +186,15 @@ def pipeline(nodes, x, y, fold):
     steps = [{"preprocessing": token(n)} for n in (FLOAT64, *nodes[:-1])]
     steps += [PredefinedSplit(fold[fold >= 0]), {"model": token(nodes[-1])}]
     with nirs4all.run(
-        steps, data, engine="dag-ml", verbose=0, save_charts=False, save_artifacts=False
+        steps, data, verbose=0, save_charts=False, save_artifacts=False
     ) as result:
         rows = result.predictions.filter_predictions(load_arrays=True)
     outputs = []
-    for k, (_, query) in zip(("0", "1", "2", "final"), split(fold), strict=True):
+    names = ("fold0", "fold1", "fold2", "final")
+    for k, (_, query) in zip(names, split(fold), strict=True):
         partition = "test" if k == "final" else "val"
         [row] = [
-            r for r in rows if (str(r["fold_id"]), r["partition"]) == (k, partition)
+            r for r in rows if (r["fold_id"], r["partition"]) == (k, partition)
         ]
         order = np.argsort(row["sample_indices"])
         ids = np.asarray(row["sample_indices"])[order]

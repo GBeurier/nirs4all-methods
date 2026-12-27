@@ -48,6 +48,11 @@ name each changed lane with `--lane`. The driver verifies hashes, commands,
 fixtures, dependencies and owner revision before linking unchanged results.
 Keep the source directory for as long as a refreshed campaign uses it.
 
+The Core repository measures the Rust, Python, Octave and JavaScript hosts with
+its `tests/parity/catalog/run.py`. The R host is here: `RS=<R sources>
+python benchmarks/campaign/catalog_host.py CROSSWALK RUNNER "$catalog/r"` writes the same
+files, with the Core catalog directory on `PYTHONPATH`.
+
 ## Measure through the SDKs
 
 Use `run_sdk.sh` with the CLI environment and `CAMPAIGN_SDK_ENV` pointing
@@ -84,8 +89,8 @@ of each run is `sdk` or `direct` and says where it ran.
 `host_nodes.json` lists the references of `parity/reference_model.json` that a
 third-party controller of the SDK of their language can host. The
 `host-controllers` lane gives four runs for each on the same operands: `n4m`
-and the reference, each called directly and inside a public `nirs4all.run`
-with the default engine `dag-ml`. It needs the installed SDK only.
+and the reference, each called directly and inside a public `nirs4all.run`.
+It needs the installed SDK only.
 
 ```bash
 CAMPAIGN_SDK_ENV=env.sh benchmarks/campaign/run_sdk.sh host-controllers "$out/host.json"
@@ -112,8 +117,12 @@ run details of each method show the judgements, not the outputs.
 `--rscript "$CAMPAIGN_CONDA/bin/Rscript"` runs the R pairs instead, with the
 installed R packages on `R_LIBS`. The reference is an expression in
 `nirs4all_controller(fit, predict)`, where the `n4m` parameters are variables.
-`nirs4all_fit` runs it, and `nirs4all_run_pipeline` runs `n4m`: the R SDK
-refuses a custom controller in a DAG campaign, so each fold is a separate fit.
+One `nirs4all_run` gives the predictions of the three folds, and its final model
+predicts the held-out rows, for `n4m` as for the reference.
+
+The options of `benchmarks/cross_binding` that call an SDK (`sdk`, `sdk_recipe`) belong to
+the qualification of December 2026, with the packages of that date. The campaign uses
+the direct calls of these drivers only: the lanes above measure the SDKs.
 
 Check `pairs/*.errors` and `unscored.json` before interpreting coverage.
 An omitted field is outside the measured SDK comparison. JavaScript runs

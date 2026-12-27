@@ -202,7 +202,7 @@ def prepare(task, entry):
             t = matrix(v)
             domain = task.get("domain")
             if domain is None:
-                if name == "models.transfer.di_pls":
+                if name in {"models.transfer.di_pls", "utilities.transfer_choice"}:
                     domain = "independent"
                 elif name in {
                     "models.transfer.ds",
@@ -384,7 +384,12 @@ def probe_host(sdk, case, workers):
         cmd = (
             ["Rscript", "--vanilla", path / "catalog_probe.R"]
             if sdk == "r"
-            else ["octave-cli", "-qH", "--eval", f"addpath('{path}');catalog_probe()"]
+            else [
+                "octave-cli",
+                "-qH",
+                "--eval",
+                f"warning('off','Octave:shadowed-function');addpath('{path}');catalog_probe()",
+            ]
         )
         workers[sdk] = Worker(cmd)
     worker = workers[sdk]
@@ -410,18 +415,16 @@ def probe_host(sdk, case, workers):
 
 
 def python_predict(case):
-    from catalog_runner import N4mRolePipeline, cell, nirs4all
+    from catalog_runner import N4mRolePipeline, _fit, _replay, cell
 
     probe = case.pop("probe")
 
     def predict(case=case, probe=probe):
-        fitted = nirs4all.run(engine="native", **case)
-        if fitted.execution_lane != "native_methods":
-            raise ValueError("wrong engine")
-        if "blocks" in fitted.record:
+        record = _fit(dict(case))
+        if "blocks" in record:
             # Named predictions and probabilities: apply the stored refit, as
             # catalog_probe.R and catalog_probe.m do.
-            refit = fitted.record["blocks"][-1]
+            refit = record["blocks"][-1]
             if refit["prediction_names"] != case["prediction_names"]:
                 raise ValueError("prediction names changed")
             model = N4mRolePipeline.from_json(json.dumps(refit["fitted"]))
@@ -436,7 +439,7 @@ def python_predict(case):
                     probabilities=model.pipeline.predict_proba(x).tolist(),
                 )
             return [cold]
-        cold = fitted.predict(probe["x"], sample_ids=probe["sample_ids"])
+        cold = _replay(record, probe["x"], probe["sample_ids"])
         return [cold["outputs"][0]["predictions"][0]]
 
     return cell(predict)
@@ -465,9 +468,9 @@ def main():
                 )
             invoke = stack.enter_context(python_runner(args.runner))
         else:
-            from hosts import Host
+            from catalog_host import installed_host
 
-            invoke = Host(args.sdk, args.runner, args.entry, manifest)
+            invoke = installed_host(args.sdk, args.runner, args.entry, manifest)
         with args.tasks.open() as inputs, args.out.open("w") as out:
             for line in inputs:
                 task = json.loads(line)
