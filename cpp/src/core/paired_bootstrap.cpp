@@ -21,24 +21,30 @@ constexpr double kUndefined = std::numeric_limits<double>::quiet_NaN();
 // Every metric is a function of these sums, so a draw adds units and not rows.
 struct Sums {
     double rows = 0, first = 0, second = 0;  // Losses, hits or scores of each model.
-    double y = 0, yy = 0;                    // Reference centred on its mean.
+    double mean = 0, spread = 0;             // Reference: mean and squared deviations from it.
+    double low = std::numeric_limits<double>::infinity(), high = -low;
 };
 
+// The deviations of two sets join around their common mean (Chan, Golub and LeVeque 1983): a
+// draw of close references far from the others keeps its digits.
 void add(Sums& to, const Sums& s, double times) {
-    to.rows += times * s.rows;
+    const double rows = times * s.rows;
+    if (rows == 0.0) return;
+    const double joined = to.rows + rows;
+    const double apart = s.mean - to.mean;
+    to.spread += times * s.spread + apart * apart * (to.rows * rows / joined);
+    to.mean += apart * (rows / joined);
+    to.rows = joined;
     to.first += times * s.first;
     to.second += times * s.second;
-    to.y += times * s.y;
-    to.yy += times * s.yy;
+    to.low = std::min(to.low, s.low);
+    to.high = std::max(to.high, s.high);
 }
 
 double score(PairedMetric metric, const Sums& s, double total) {
     if (metric == PairedMetric::rmse) return std::sqrt(total / s.rows);
     if (metric != PairedMetric::r2) return total / s.rows;
-    const double spread = s.yy - s.y * s.y / s.rows;
-    // The rounding of the two terms: the drawn references are all equal.
-    if (!(spread > 1e-13 * s.yy)) return kUndefined;
-    return 1.0 - total / spread;
+    return s.low < s.high ? 1.0 - total / s.spread : kUndefined;
 }
 
 double difference(PairedMetric metric, const Sums& s) {
@@ -74,8 +80,8 @@ n4m_status_t refuse(n4m_context_t* ctx, n4m_status_t status, const char* why) {
 // Efron (1987): bias correction from the share of the draws below the
 // estimate, acceleration from the values without each unit.
 n4m_status_t bca_levels(n4m_context_t* ctx, PairedMetric metric, const std::vector<Sums>& units,
-                        const Sums& all, const std::vector<double>& sorted, double estimate,
-                        double& lower, double& upper) {
+                        const std::vector<double>& sorted, double estimate, double& lower,
+                        double& upper) {
     const auto below = std::lower_bound(sorted.begin(), sorted.end(), estimate) - sorted.begin();
     const auto up_to = std::upper_bound(sorted.begin(), sorted.end(), estimate) - sorted.begin();
     const double share = static_cast<double>(below + up_to) / (2.0 * static_cast<double>(sorted.size()));
@@ -84,10 +90,17 @@ n4m_status_t bca_levels(n4m_context_t* ctx, PairedMetric metric, const std::vect
                       "all resampled differences are on one side of the difference: "
                       "take more resamples or interval=percentile");
     }
+    std::vector<Sums> from(units.size() + 1);  // The units from u on.
+    for (std::size_t u = units.size(); u-- > 0;) {
+        from[u] = from[u + 1];
+        add(from[u], units[u], 1.0);
+    }
     std::vector<double> without(units.size());
+    Sums before;
     for (std::size_t u = 0; u < units.size(); ++u) {
-        Sums rest = all;
-        add(rest, units[u], -1.0);
+        Sums rest = before;
+        add(rest, from[u + 1], 1.0);
+        add(before, units[u], 1.0);
         without[u] = difference(metric, rest);
         if (!std::isfinite(without[u])) {
             return refuse(ctx, N4M_ERR_NUMERICAL_FAILURE,
@@ -122,20 +135,17 @@ n4m_status_t paired_bootstrap(n4m_context_t* ctx, const double* models, const do
     if (n_units < 2) {
         return refuse(ctx, N4M_ERR_INVALID_ARGUMENT, "the bootstrap needs at least two samples, or two groups");
     }
-    double centre = 0.0;
     for (std::size_t i = 0; i < unit.size(); ++i) {
         if (!std::isfinite(models[2 * i]) || !std::isfinite(models[2 * i + 1]) ||
             (reference != nullptr && !std::isfinite(reference[i]))) {
             return refuse(ctx, N4M_ERR_INVALID_ARGUMENT, "X and y must be finite");
         }
-        if (reference != nullptr) centre += (reference[i] - centre) / static_cast<double>(i + 1);
     }
     std::vector<Sums> units(static_cast<std::size_t>(n_units));
     for (std::size_t i = 0; i < unit.size(); ++i) {
         const double y = reference != nullptr ? reference[i] : 0.0;
-        const double c = y - centre;
         add(units[static_cast<std::size_t>(unit[i])],
-            {1.0, loss(metric, models[2 * i], y), loss(metric, models[2 * i + 1], y), c, c * c}, 1.0);
+            {1.0, loss(metric, models[2 * i], y), loss(metric, models[2 * i + 1], y), y, 0.0, y, y}, 1.0);
     }
     Sums all;
     for (const Sums& s : units) add(all, s, 1.0);
@@ -182,7 +192,7 @@ n4m_status_t paired_bootstrap(n4m_context_t* ctx, const double* models, const do
     double upper = 1.0 - lower;
     // Without any spread the interval is the value itself.
     if (interval == BootstrapInterval::bca && sorted.front() != sorted.back()) {
-        const n4m_status_t st = bca_levels(ctx, metric, units, all, sorted, out.difference, lower, upper);
+        const n4m_status_t st = bca_levels(ctx, metric, units, sorted, out.difference, lower, upper);
         if (st != N4M_OK) return st;
     }
     out.lower = quantile(sorted, lower);

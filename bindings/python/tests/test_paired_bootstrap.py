@@ -65,6 +65,21 @@ def test_scores_of_scikit_learn(scipy_reference, metric):
     np.testing.assert_allclose(np.ravel(run(x, y, metric=metric)["scores"]), expected, rtol=1e-13)
 
 
+def test_r2_of_draws_with_close_references():
+    """Two clusters of references far apart: a draw of one cluster has a small spread, not none."""
+    rng = np.random.default_rng(2)
+    y = np.repeat([1000.0, -1000.0], 3) + rng.normal(0, 1e-5, 6)
+    x = y[:, None] + rng.normal(0, 1, (6, 2)) * [3e-6, 6e-6]
+    found = run(x, y, metric="r2", interval="percentile", n_resamples=2000, seed=2)
+    expected = []
+    for rows in np.random.default_rng(2).integers(0, 6, (2000, 6)):
+        spread = np.sum((y[rows] - y[rows].mean()) ** 2)
+        if len(set(rows)) > 1:
+            expected.append(-np.subtract(*np.sum((x[rows] - y[rows][:, None]) ** 2, axis=0)) / spread)
+    assert found["n_valid_resamples"] == len(expected)
+    np.testing.assert_allclose(np.ravel(found["resampled_differences"]), expected, rtol=1e-6, atol=1e-15)
+
+
 def test_the_groups_give_the_coverage(scipy_reference):
     """Both models are equally good. An interval at 95 % must contain zero 95 times in 100."""
     rng = np.random.default_rng(23)
