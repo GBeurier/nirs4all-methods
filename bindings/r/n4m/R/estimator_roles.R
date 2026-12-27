@@ -420,6 +420,15 @@ n4m_contains_training_rows <- function(object) {
 
 #' @rdname n4m_estimator_roles
 #' @export
+n4m_output_columns <- function(object, n_columns) {
+  params <- object$params[!vapply(object$params, is.null, logical(1))]
+  out <- .Call("r_n4m_method_output_columns", object$method_id, params, n_columns, PACKAGE = "n4m")
+  form <- c("unknown", "exact", "at_most")[out[1] + 1]
+  list(form = form, columns = if (form == "unknown") NULL else out[2])
+}
+
+#' @rdname n4m_estimator_roles
+#' @export
 n4m_fit_result <- function(object) {
   if (is.null(object$state)) stop("n4m estimator is not fitted", call. = FALSE)
   .Call("r_n4m_estimator_fit_result", .n4m_pointer(object), PACKAGE = "n4m")

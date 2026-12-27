@@ -633,6 +633,7 @@ SYMBOLS = (
     ("n4m_params_destroy", (c_void_p,), None),
     ("n4m_params_get_double", (c_void_p, c_char_p, POINTER(c_double), c_int64, POINTER(c_int64)), c_int),
     ("n4m_params_get_int", (c_void_p, c_char_p, POINTER(c_int64), c_int64, POINTER(c_int64)), c_int),
+    ("n4m_params_output_columns", (c_void_p, c_void_p, c_int64, POINTER(c_int32), POINTER(c_int64)), c_int),
     ("n4m_params_set_bool", (c_void_p, c_char_p, c_int32), c_int),
     ("n4m_params_set_double", (c_void_p, c_char_p, c_double), c_int),
     ("n4m_params_set_double_array", (c_void_p, c_char_p, POINTER(c_double), c_int64), c_int),

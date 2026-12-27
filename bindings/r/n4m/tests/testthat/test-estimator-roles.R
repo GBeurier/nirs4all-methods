@@ -453,3 +453,14 @@ testthat::test_that("the column scalers give their input back", {
   snv <- n4m_estimator_fit(n4m_snv(), X)
   testthat::expect_error(n4m_estimator_inverse_transform(snv, X), "not part of this method")
 })
+
+testthat::test_that("a method tells its number of columns before a fit", {
+  testthat::expect_equal(n4m_output_columns(n4m_snv(), 80), list(form = "exact", columns = 80))
+  testthat::expect_equal(n4m_output_columns(n4m_crop(start = 2L, end = 12L), 80)$columns, 10)
+  testthat::expect_equal(n4m_output_columns(n4m_gaussian_noise(), 80)$columns, 80)
+  testthat::expect_equal(n4m_output_columns(n4m_kbins_discretizer(encode = "onehot", n_bins = 4L), 5),
+                         list(form = "at_most", columns = 20))
+  testthat::expect_equal(n4m_output_columns(n4m_ridge(), 80), list(form = "unknown", columns = NULL))
+  testthat::expect_error(n4m_output_columns(n4m_pls_regression(n_components = 50L), 20),
+                         "n_components upper bound is 20; got 50")
+})

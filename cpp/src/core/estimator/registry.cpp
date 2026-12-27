@@ -12,6 +12,7 @@
 #include "core/common/context.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
+#include "core/model.hpp"
 
 namespace n4m::estimator {
 
@@ -312,6 +313,16 @@ bool Params::input_required(std::int32_t input) const {
         }
     }
     return false;
+}
+
+n4m_status_t Adapter::output_columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                                     Columns& out) const {
+    if (components_bounded_) {
+        const n4m_status_t st =
+            core::check_component_bound(*ctx, params.get_int("n_components"), width);
+        if (st != N4M_OK) return st;
+    }
+    return columns(ctx, params, width, out);
 }
 
 void set_error(n4m_context_t* ctx, const char* message) noexcept {

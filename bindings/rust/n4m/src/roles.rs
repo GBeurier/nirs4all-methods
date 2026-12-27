@@ -336,6 +336,16 @@ fn single<T: Copy>(values: Vec<T>) -> Result<T, Error> {
     }
 }
 
+/// Number of columns that a step gives, as known before its fit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputColumns {
+    /// Only the data or the spectral axis tell, or the method has no transform.
+    Unknown,
+    Exact(usize),
+    /// The data decide, up to this number.
+    AtMost(usize),
+}
+
 /// Named, typed parameters of one method. Unset parameters keep their
 /// manifest defaults; setters check name, type and bounds natively.
 pub struct Params {
@@ -429,6 +439,30 @@ impl Params {
             unsafe { n4m_params_validate(ctx.ptr(), self.ptr()) },
             Some(ctx.ptr()),
         )
+    }
+    /// Columns of X after a step with these parameters, for an X of `n_columns`
+    /// columns, before any fit (ABI 2.32). An error is one that a fit on that
+    /// number of columns would also give.
+    pub fn output_columns(&self, ctx: &Context, n_columns: usize) -> Result<OutputColumns, Error> {
+        let (mut form, mut count) = (0, 0);
+        check(
+            unsafe {
+                n4m_params_output_columns(
+                    ctx.ptr(),
+                    self.ptr(),
+                    n_columns as i64,
+                    &mut form,
+                    &mut count,
+                )
+            },
+            Some(ctx.ptr()),
+        )?;
+        let count = native_len(count, "number of columns")?;
+        Ok(match form {
+            1 => OutputColumns::Exact(count),
+            2 => OutputColumns::AtMost(count),
+            _ => OutputColumns::Unknown,
+        })
     }
     /// Resolved (explicit or default) value of an int, bool, enum (choice
     /// index) or int-array parameter.

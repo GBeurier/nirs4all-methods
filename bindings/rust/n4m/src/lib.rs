@@ -1284,6 +1284,13 @@ extern "C" {
         n: i64,
     ) -> i32;
     fn n4m_params_validate(ctx: *mut ContextRaw, params: *const ParamsRaw) -> i32;
+    fn n4m_params_output_columns(
+        ctx: *mut ContextRaw,
+        params: *const ParamsRaw,
+        n_columns: i64,
+        out_form: *mut i32,
+        out_columns: *mut i64,
+    ) -> i32;
     fn n4m_params_get_int(
         params: *const ParamsRaw,
         name: *const c_char,

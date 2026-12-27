@@ -15,6 +15,8 @@ points and exported C symbols use the `n4m_*` prefix.
   pruning, rich trace and N4MOPT checkpoint/restart
 - `n4m.RolePipeline(steps, featureNames, options)` for native fitted recipes,
   feature identity and portable per-step N4ME states
+- `n4m.output_columns(method_id, nColumns, params)` for the number of columns
+  that a method gives, before any fit
 - generated method/model wrappers backed by `n4m_method_fit_mex` and
   `n4m_model_fit_mex`
 - the portable selector names (`n4m.spa_select`, `n4m.cars_select`,

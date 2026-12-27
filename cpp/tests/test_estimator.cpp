@@ -11,8 +11,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -3379,6 +3381,176 @@ void test_row_l2_normalize(n4m_context_t* ctx) {
     }
 }
 
+namespace {
+
+// n4m_params_output_columns against real fits, for every method of the manifest:
+// its test parameters, then each choice of an enum or a flag, and other values of
+// each number. A choice and a number together are fitted when they declare
+// something that the choice did not declare yet. The declaration never contradicts
+// a fit, and it refuses only what the fit refuses.
+struct ColumnCounts {
+    int exact = 0, at_most = 0, unknown = 0, refused = 0, fits = 0;
+};
+
+using SetParams = std::function<n4m_status_t(n4m_params_t*)>;
+
+std::vector<SetParams> parameter_values(int32_t index, bool numbers) {
+    std::vector<SetParams> out{[](n4m_params_t*) { return N4M_OK; }};
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    for (int32_t p = 0; p < info.n_params; ++p) {
+        n4m_param_info_v1_t pi{};
+        pi.struct_size = sizeof(pi);
+        CHECK(n4m_method_param_info_v1(index, p, &pi) == N4M_OK);
+        const char* name = pi.name;
+        if (!numbers && pi.type == N4M_METHOD_PARAM_ENUM) {
+            for (int32_t c = 0; c < pi.n_choices; ++c) {
+                const char* choice = pi.choices[c];
+                out.push_back([=](n4m_params_t* q) { return n4m_params_set_enum(q, name, choice); });
+            }
+        } else if (!numbers && pi.type == N4M_METHOD_PARAM_BOOL) {
+            for (int32_t v : {0, 1})
+                out.push_back([=](n4m_params_t* q) { return n4m_params_set_bool(q, name, v); });
+        } else if (numbers && pi.type == N4M_METHOD_PARAM_INT) {
+            for (int64_t v : {int64_t{0}, int64_t{1}, int64_t{3}, int64_t{5}, kCols, kCols + 2})
+                out.push_back([=](n4m_params_t* q) { return n4m_params_set_int(q, name, v); });
+        } else if (numbers && pi.type == N4M_METHOD_PARAM_DOUBLE) {
+            for (double v : {0.0, 0.5, 3.0, 40.0})
+                out.push_back([=](n4m_params_t* q) { return n4m_params_set_double(q, name, v); });
+        }
+    }
+    return out;
+}
+
+// Repeats and iterations with a large default do not change a width.
+void shorten_repeats(n4m_context_t* ctx, int32_t index, n4m_params_t* params) {
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    for (int32_t p = 0; p < info.n_params; ++p) {
+        n4m_param_info_v1_t pi{};
+        pi.struct_size = sizeof(pi);
+        CHECK(n4m_method_param_info_v1(index, p, &pi) == N4M_OK);
+        int64_t value = 0, count = 0;
+        if (pi.type == N4M_METHOD_PARAM_INT && pi.default_length == 1 &&
+            n4m_params_get_int(params, pi.name, &value, 1, &count) == N4M_OK && value >= 100 &&
+            (n4m_params_set_int(params, pi.name, 20) != N4M_OK || n4m_params_validate(ctx, params) != N4M_OK))
+            CHECK(n4m_params_set_int(params, pi.name, value) == N4M_OK);  // inactive
+    }
+}
+
+void test_output_columns(n4m_context_t* ctx, Inputs& in, int32_t index, ColumnCounts& counts) {
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    current_ = std::string(info.method_id) + " output columns";
+    const auto choices = parameter_values(index, false), numbers = parameter_values(index, true);
+    std::set<std::pair<int32_t, int64_t>> seen;
+    for (size_t c = 0; c < choices.size() * numbers.size(); ++c) {
+        if (c % numbers.size() == 0) seen.clear();
+        n4m_params_t* raw = nullptr;
+        CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+        std::unique_ptr<n4m_params_t, void (*)(n4m_params_t*)> params(raw, n4m_params_destroy);
+        if (info.kind == N4M_METHOD_ESTIMATOR) fill_required(index, raw);
+        if (choices[c / numbers.size()](raw) != N4M_OK || numbers[c % numbers.size()](raw) != N4M_OK ||
+            n4m_params_validate(ctx, raw) != N4M_OK) {
+            CHECK(c != 0 || info.kind != N4M_METHOD_ESTIMATOR);
+            continue;
+        }
+        shorten_repeats(ctx, index, raw);
+        int32_t form = -1;
+        int64_t declared = -1;
+        const auto told = n4m_params_output_columns(ctx, raw, kCols, &form, &declared);
+        const std::string why = told == N4M_OK ? "" : n4m_context_last_error(ctx);
+        if (c == 0) {
+            CHECK(told == N4M_OK);
+            ++(form == N4M_COLUMNS_EXACT     ? counts.exact
+               : form == N4M_COLUMNS_AT_MOST ? counts.at_most
+                                             : counts.unknown);
+            const bool rows_only = (info.roles & (N4M_ROLE_AUGMENTER | N4M_ROLE_SPLITTER |
+                                                  N4M_ROLE_SAMPLE_FILTER)) != 0;
+            CHECK(!rows_only || (form == N4M_COLUMNS_EXACT && declared == kCols));
+            CHECK((info.capabilities & N4M_CAP_COLUMN_ALIGNED) == 0 ||
+                  (form == N4M_COLUMNS_EXACT && declared == kCols));
+        }
+        if ((told == N4M_OK && form == N4M_COLUMNS_UNKNOWN) || info.kind != N4M_METHOD_ESTIMATOR ||
+            (info.roles & N4M_ROLE_SAMPLE_FILTER) != 0)
+            continue;
+        const bool is_new = seen.insert({told == N4M_OK ? form : -1, declared}).second;
+        if (!is_new && c >= numbers.size() && c % numbers.size() != 0) continue;
+        // The second fit has fewer rows than columns, the third one an X with few
+        // distinct values, a constant column and a repeated one.
+        for (int variant = 0; variant < 3; ++variant) {
+            const int64_t rows = variant == 1 ? 8 : kTrain;
+            n4m_fit_inputs_v1_t inputs = in.for_method(info);
+            n4m_matrix_view_t X = *inputs.X, Y{}, target{};
+            std::vector<double> coarse;
+            if (variant == 2) {
+                const auto* x = static_cast<const double*>(X.data);
+                for (int64_t i = 0; i < rows; ++i)
+                    for (int64_t j = 0; j < kCols; ++j)
+                        coarse.push_back(j == 3 ? 1.0
+                                                : std::round(x[i * X.row_stride + (j == 5 ? 0 : j) * X.col_stride]));
+                X = view(coarse.data(), rows, kCols);
+            }
+            X.rows = rows;
+            inputs.X = &X;
+            if (inputs.Y != nullptr) {
+                Y = *inputs.Y;
+                Y.rows = rows;
+                inputs.Y = &Y;
+            }
+            if (inputs.X_target != nullptr) {
+                target = *inputs.X_target;
+                target.rows = rows;
+                inputs.X_target = &target;
+            }
+            if (inputs.labels != nullptr) inputs.n_labels = rows;
+            n4m_estimator_t* fitted = nullptr;
+            CHECK(n4m_estimator_create(ctx, info.method_id, raw, &fitted) == N4M_OK);
+            std::unique_ptr<n4m_estimator_t, void (*)(n4m_estimator_t*)> est(fitted,
+                                                                             n4m_estimator_destroy);
+            ++counts.fits;
+            const auto status = n4m_estimator_fit(ctx, fitted, &inputs);
+            if (told != N4M_OK) {
+                counts.refused += variant == 0 ? 1 : 0;
+                if (status == N4M_OK) throw std::runtime_error("refuses a valid fit: " + why + " @" + current_);
+            }
+            if (status != N4M_OK || told != N4M_OK) continue;
+            int64_t width = -1;
+            CHECK(n4m_estimator_transform_cols(fitted, &width) == N4M_OK);
+            if (form == N4M_COLUMNS_EXACT ? width != declared : width > declared) {
+                throw std::runtime_error("declares " + std::to_string(declared) + ", gives " +
+                                         std::to_string(width) + " @" + current_ + " case " +
+                                         std::to_string(c));
+            }
+        }
+    }
+}
+
+void test_output_columns_arguments(n4m_context_t* ctx) {
+    current_ = "output columns arguments";
+    int32_t index = -1, form = -1;
+    int64_t n = -1;
+    CHECK(n4m_method_find("models.pls.pls_regression", &index) == N4M_OK);
+    n4m_params_t* params = nullptr;
+    CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+    CHECK(n4m_params_set_int(params, "n_components", 50) == N4M_OK);
+    CHECK(n4m_params_output_columns(ctx, params, 80, &form, &n) == N4M_OK);
+    CHECK(form == N4M_COLUMNS_EXACT && n == 50);
+    CHECK(n4m_params_output_columns(ctx, params, 20, &form, &n) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(form == N4M_COLUMNS_UNKNOWN && n == 0);
+    CHECK(std::string(n4m_context_last_error(ctx)) == "n_components upper bound is 20; got 50");
+    CHECK(n4m_params_output_columns(ctx, params, 0, &form, &n) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(n4m_params_output_columns(nullptr, params, 80, &form, &n) == N4M_ERR_NULL_POINTER);
+    CHECK(n4m_params_output_columns(ctx, nullptr, 80, &form, &n) == N4M_ERR_NULL_POINTER);
+    CHECK(n4m_params_output_columns(ctx, params, 80, nullptr, &n) == N4M_ERR_NULL_POINTER);
+    n4m_params_destroy(params);
+}
+
+}  // namespace
+
 int main() {
     n4m_context_t* ctx = nullptr;
     if (n4m_context_create(&ctx) != N4M_OK) return 1;
@@ -3454,6 +3626,12 @@ int main() {
         run([&] { conformance(ctx, in, i); });
         ++checked;
     }
+    run([&] { test_output_columns_arguments(ctx); });
+    ColumnCounts columns;
+    for (int32_t i = 0; i < count; ++i) run([&] { test_output_columns(ctx, in, i, columns); });
+    std::printf("output columns: %d methods exact, %d at most, %d unknown; %d fits, %d settings refused\n",
+                columns.exact, columns.at_most, columns.unknown, columns.fits, columns.refused);
+    if (columns.refused == 0) ++failures;
     n4m_context_destroy(ctx);
     if (recorded_refusals == 0) ++failures;
     std::printf("n4m_estimator_tests: %d methods, %d recorded-parameter mutations refused, "

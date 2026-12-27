@@ -615,6 +615,7 @@ n4m_status_t n4m_params_create(n4m_context_t* ctx, int32_t method_index, n4m_par
 void n4m_params_destroy(n4m_params_t* params);
 n4m_status_t n4m_params_get_double(const n4m_params_t*, const char* name, double* out, int64_t capacity, int64_t* out_count);
 n4m_status_t n4m_params_get_int(const n4m_params_t*, const char* name, int64_t* out, int64_t capacity, int64_t* out_count);
+n4m_status_t n4m_params_output_columns(n4m_context_t* ctx, const n4m_params_t* params, int64_t n_columns, int32_t* out_form, int64_t* out_columns);
 n4m_status_t n4m_params_set_bool(n4m_params_t*, const char* name, int32_t value);
 n4m_status_t n4m_params_set_double(n4m_params_t*, const char* name, double value);
 n4m_status_t n4m_params_set_double_array(n4m_params_t*, const char* name, const double* values, int64_t n);

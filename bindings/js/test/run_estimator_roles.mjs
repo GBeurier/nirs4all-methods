@@ -458,6 +458,14 @@ assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
     stored.dispose();
 }
 
+// The number of columns that a method gives, before any fit.
+assert.deepEqual(new n4m.SNV().outputColumns(80), { form: "exact", columns: 80 });
+assert.deepEqual(new n4m.IntegerKBinsDiscretizer({ encode: "onehot", n_bins: 4 }).outputColumns(5),
+    { form: "at_most", columns: 20 });
+assert.deepEqual(new n4m.Ridge().outputColumns(80), { form: "unknown" });
+assert.throws(() => new n4m.PLSRegression({ n_components: 50 }).outputColumns(20),
+    /n_components upper bound is 20; got 50/);
+
 // A new fit keeps the settings of an imported model, and the former defaults that the states of
 // an earlier release hold. A pipeline of the present version keeps its steps.
 if (!freshFixture) {

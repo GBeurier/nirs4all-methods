@@ -1193,6 +1193,13 @@ class AomPreprocessingAdapter final : public Adapter {
     // replayed by build().
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
+  protected:
+    n4m_status_t columns(n4m_context_t*, const Params&, std::int64_t width,
+                         Columns& out) const override {
+        out = exactly(width);
+        return N4M_OK;
+    }
+
   private:
     n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
         width_ = 0;

@@ -379,8 +379,8 @@ std::unique_ptr<Adapter> make_tr_slope_bias(const MethodSpec&) {
 
 std::unique_ptr<Adapter> make_tr_interval_generator(const MethodSpec&) {
     using H = n4m_interval_generator_handle_t;
-    return fitted<H>(
-        {[](H** h, const Params& p) {
+    FittedKernel<H> kernel{
+        [](H** h, const Params& p) {
              return n4m_feature_selection_interval_generator_create(
                  h, to_i32(p.get_int("interval_size")), to_i32(p.get_int("step")));
          },
@@ -393,7 +393,16 @@ std::unique_ptr<Adapter> make_tr_interval_generator(const MethodSpec&) {
              return n4m_feature_selection_interval_generator_output_cols(h, out);
          },
          interval_generator_state_save,
-         interval_generator_state_load, false, always});
+         interval_generator_state_load, false, always};
+    // The bands follow from the input width alone.
+    kernel.columns = [](H* h, const Params&, std::int64_t width, Columns& out) {
+        n4m_status_t st = interval_generator_state_load(h, nullptr, width);
+        std::int64_t cols = 0;
+        if (st == N4M_OK) st = n4m_feature_selection_interval_generator_output_cols(h, &cols);
+        out = exactly(cols);
+        return st;
+    };
+    return fitted(std::move(kernel));
 }
 
 }  // namespace n4m::estimator

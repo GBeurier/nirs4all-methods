@@ -175,6 +175,12 @@ class ModelAdapter : public Adapter {
     }
 
   protected:
+    // The model keeps the requested scores, also when the data hold fewer.
+    n4m_status_t columns(n4m_context_t*, const Params& params, std::int64_t,
+                         Columns& out) const override {
+        if ((caps_ & N4M_CAP_TRANSFORM) != 0) out = exactly(params.get_int("n_components"));
+        return N4M_OK;
+    }
     void reset() noexcept {
         model_.reset();
         result_.reset();
@@ -203,6 +209,7 @@ class ModelFitAdapter final : public ModelAdapter {
           configure_(std::move(configure)),
           required_algorithm_(required_algorithm) {
         set_transform_traits(kAffine);  // latent scores ((x - mean) / scale) R
+        bound_components();
     }
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params,
@@ -367,6 +374,7 @@ class RecursivePlsAdapter final : public ModelAdapter {
         : ModelAdapter(N4M_CAP_PREDICT | N4M_CAP_TRANSFORM | N4M_CAP_AFFINE |
                        N4M_CAP_SERIALIZABLE) {
         set_transform_traits(kAffine);
+        bound_components();
     }
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
@@ -521,10 +529,11 @@ std::unique_ptr<Adapter> make_affine_ridge(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_affine_sparse_simpls(const MethodSpec&) {
-    return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
+    return with_bounded_components(affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in,
+                                             auto out) {
         return n4m_estimators_sparse_simpls_fit(ctx, cfg, in.X, in.Y,
                                                 p.get_double("sparsity_lambda"), out);
-    });
+    }));
 }
 
 std::unique_ptr<Adapter> make_affine_fused_sparse_pls(const MethodSpec&) {
@@ -589,7 +598,7 @@ std::unique_ptr<Adapter> make_affine_mir_pls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
     const bool standardized =
         std::strcmp(spec.method_id, "models.multiblock.mb_pls_standardized_simpls") == 0;
-    return std::make_unique<MbAdapter>(
+    return with_bounded_components(std::make_unique<MbAdapter>(
         [standardized](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
             const auto weight = standardized ? core::MbBlockWeight::sqrt_width
                 : static_cast<core::MbBlockWeight>(p.get_int("block_weighting"));
@@ -611,7 +620,7 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
             if (st != N4M_OK) return st;
             const bool simpls = standardized ? p.get_int("deflation") == 0 : p.get_int("solver") == 1;
             return n4m_config_set_solver(cfg, simpls ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);
-        });
+        }));
 }
 
 std::unique_ptr<Adapter> make_affine_ecr(const MethodSpec&) {
@@ -632,7 +641,7 @@ std::unique_ptr<Adapter> make_affine_n_pls(const MethodSpec&) {
 
 // The native DI-PLS kernel requires SIMPLS with centered, unscaled X and Y.
 std::unique_ptr<Adapter> make_affine_di_pls(const MethodSpec&) {
-    return affine(
+    return with_bounded_components(affine(
         [](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
             return n4m_domain_adaptation_di_pls_fit(ctx, cfg, in.X, in.Y, in.X_target,
                                                     p.get_double("di_lambda"), out);
@@ -643,7 +652,7 @@ std::unique_ptr<Adapter> make_affine_di_pls(const MethodSpec&) {
             if (st == N4M_OK) st = n4m_config_set_scale_x(cfg, 0);
             if (st == N4M_OK) st = n4m_config_set_scale_y(cfg, 0);
             return st;
-        });
+        }));
 }
 
 std::unique_ptr<Adapter> make_exponential_pls(const MethodSpec&) {

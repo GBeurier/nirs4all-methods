@@ -121,12 +121,14 @@ std::uint64_t get_u64(const unsigned char* p) {
 // Selectors whose kernel returns a MethodResult with int64 "selected_indices".
 // What the parameters guarantee about a fitted selection of p input columns
 // (true when the selection is one the kernel can return); `name` is the
-// parameter a contradiction is reported under.
+// parameter a contradiction is reported under. `size` gives the number of
+// selected columns when the parameters fix or bound it.
 struct SelectionRule {
     const char* name = nullptr;
     std::function<bool(const Params&, std::int64_t p, const std::vector<std::int64_t>& selected)>
         holds;
     bool allow_empty = false;
+    std::function<Columns(const Params&, std::int64_t p)> size = {};
 };
 
 class SelectorAdapter final : public Adapter {
@@ -243,8 +245,25 @@ class SelectorAdapter final : public Adapter {
     // Size parameters (top_k, min_features, ...) bound or fix the number of
     // selected columns; the selection itself is data-driven.
     n4m_status_t check_params(n4m_context_t* ctx, const Params& params) const override {
+        if (rule_.size) {
+            const Columns size = rule_.size(params, n_features_);
+            const std::int64_t n = transform_cols();
+            if (size.form == N4M_COLUMNS_EXACT ? n != size.count : n > size.count) {
+                return contradicts(ctx, rule_.name);
+            }
+        }
         if (!rule_.holds || rule_.holds(params, n_features_, selected_)) return N4M_OK;
         return contradicts(ctx, rule_.name);
+    }
+
+  protected:
+    n4m_status_t columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                         Columns& out) const override {
+        out = rule_.size ? rule_.size(params, width) : at_most(width);
+        if (out.count <= width) return N4M_OK;
+        ctx->set_errorf("%s asks for %lld columns; X has %lld", rule_.name,
+                        static_cast<long long>(out.count), static_cast<long long>(width));
+        return N4M_ERR_INVALID_ARGUMENT;
     }
 
   private:
@@ -385,8 +404,8 @@ using Selected = std::vector<std::int64_t>;
 
 // The kernel keeps exactly top_k columns.
 SelectionRule exactly_top_k() {
-    return {"top_k", [](const Params& p, std::int64_t, const Selected& s) {
-                return count(s) == p.get_int("top_k");
+    return {"top_k", {}, false, [](const Params& p, std::int64_t) {
+                return exactly(p.get_int("top_k"));
             }};
 }
 
@@ -459,6 +478,13 @@ SelectionRule sipls_blocks() {
     return {"interval_width, combination_size",
             [](const Params& p, std::int64_t n_features, const Selected& s) {
                 return whole_blocks(p, n_features, s) == p.get_int("combination_size");
+            },
+            false,
+            [](const Params& p, std::int64_t n_features) {
+                // The last interval is shorter when the width does not divide the columns.
+                const std::int64_t w = p.get_int("interval_width");
+                const std::int64_t n = p.get_int("combination_size") * w;
+                return n_features % w == 0 ? exactly(n) : at_most(std::min(n, n_features));
             }};
 }
 
@@ -471,7 +497,6 @@ SelectionRule interval_window() {
                 const auto [lo, hi] = std::minmax_element(s.begin(), s.end());
                 if (p.get_int("search") == 1) {
                     if (count(s) < w || *hi >= n_features) return false;
-                    if (p.get_int("combination_method") == 1 && count(s) != w) return false;
                     std::vector<bool> present(static_cast<std::size_t>(n_features), false);
                     for (auto index : s) present[static_cast<std::size_t>(index)] = true;
                     std::vector<bool> covered(present.size(), false);
@@ -483,17 +508,23 @@ SelectionRule interval_window() {
                     }
                     return covered == present;
                 }
-                return count(s) == w && *hi - *lo == w - 1 && *hi < n_features &&
+                return *hi - *lo == w - 1 && *hi < n_features &&
                        *lo % p.get_int("interval_step") == 0;
+            },
+            false,
+            [](const Params& p, std::int64_t n_features) {
+                const bool union_of_windows =
+                    p.get_int("search") == 1 && p.get_int("combination_method") != 1;
+                return union_of_windows ? at_most(n_features) : exactly(p.get_int("interval_width"));
             }};
 }
 
 // Variance / correlation filters: top_k >= 1 keeps min(top_k, p) columns;
 // otherwise the threshold decides.
 SelectionRule filter_top_k() {
-    return {"top_k", [](const Params& p, std::int64_t n_features, const Selected& s) {
+    return {"top_k", {}, false, [](const Params& p, std::int64_t n_features) {
                 const std::int64_t k = p.get_int("top_k");
-                return k < 1 || count(s) == std::min(k, n_features);
+                return k < 1 ? at_most(n_features) : exactly(std::min(k, n_features));
             }};
 }
 
@@ -613,13 +644,14 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
         },
         SelectionRule{
             "m_min or top_k",
-            [procedure_kernel, vip](const Params& p, std::int64_t n, const Selected& selected) {
-                if (procedure_kernel == nullptr || p.get_int("procedure") == 0) {
-                    return count(selected) >= p.get_int("m_min");
-                }
-                const auto k = p.get_int("top_k");
-                if (vip && k == 0) return count(selected) <= n / 2;
-                return count(selected) == core::mse_cv::cardinality(k, n);
+            [](const Params& p, std::int64_t, const Selected& selected) {
+                return p.get_int("procedure") != 0 || count(selected) >= p.get_int("m_min");
+            },
+            false,
+            [vip](const Params& p, std::int64_t n) {
+                if (p.get_int("procedure") == 0) return at_most(n);
+                const auto k = core::mse_cv::cardinality(p.get_int("top_k"), n);
+                return vip && p.get_int("top_k") == 0 ? at_most(k) : exactly(k);
             }});
 }
 

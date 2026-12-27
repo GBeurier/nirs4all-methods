@@ -150,6 +150,9 @@ function allocI64(values: CategoryCodes): Alloc {
 
 const registry = new Map<string, new () => NativeMethod>();
 
+/** What the native parameters of a method are made from. */
+export type MethodParams = Pick<NativeMethod, "methodId" | "paramTypes" | "params">;
+
 export function cString(s: string): Alloc {
     const m = getModule();
     const n = m.lengthBytesUTF8(s) + 1;
@@ -159,7 +162,7 @@ export function cString(s: string): Alloc {
 }
 
 /** SNV host types must survive marshalling without coercion or i32 overflow. */
-function validateSnvParams(method: NativeMethod): void {
+function validateSnvParams(method: MethodParams): void {
     if (method.methodId !== "preprocessing.scatter.snv") return;
     for (const name of ["with_mean", "with_std"]) {
         const value = method.params[name];
@@ -175,7 +178,7 @@ function validateSnvParams(method: NativeMethod): void {
 }
 
 /** Validated native parameters of a method; the caller destroys them. */
-export function nativeParams(ctx: number, method: NativeMethod): number {
+export function nativeParams(ctx: number, method: MethodParams): number {
     validateSnvParams(method);
     const m = getModule();
     const indexPtr = m._malloc(4);
@@ -360,6 +363,9 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
     }
 }
 
+/** Number of columns that a step gives; "at_most" when the data decide. */
+export type OutputColumns = { form: "unknown" } | { form: "exact" | "at_most"; columns: number };
+
 /** Parameters of one catalog method (estimator or procedure). */
 export abstract class NativeMethod {
     /** Catalog method id, for example "models.pls.pls_regression". */
@@ -368,6 +374,32 @@ export abstract class NativeMethod {
     abstract readonly paramTypes: Readonly<Record<string, ParamType>>;
     /** Explicit parameter values (unset ones take the native default). */
     params: Record<string, ParamValue | undefined> = {};
+
+    /**
+     * Columns of X after a step with these parameters, for an X of `nColumns`
+     * columns, before any fit. Throws what a fit on that number of columns
+     * would also throw, for example too many PLS components.
+     */
+    outputColumns(nColumns: number): OutputColumns {
+        const m = getModule(), out = allocI64([0, 0]);
+        try {
+            return withContext((ctx) => {
+                const params = nativeParams(ctx, this);
+                try {
+                    checkStatus(m.ccall("n4m_params_output_columns", "number",
+                        ["number", "number", "i64", "number", "number"],
+                        [ctx, params, BigInt(nColumns), out.ptr, out.ptr + 8]) as number, ctx);
+                } finally {
+                    m.ccall("n4m_params_destroy", null, ["number"], [params]);
+                }
+                const form = m.getValue(out.ptr, "i32");
+                if (form === 0) return { form: "unknown" };
+                return { form: form === 1 ? "exact" : "at_most", columns: readI64(out.ptr + 8) };
+            });
+        } finally {
+            out.free();
+        }
+    }
 
     /** Registers a generated class so fromN4me() and methodClass() find it. */
     static register(methodId: string, cls: new () => NativeMethod): void {

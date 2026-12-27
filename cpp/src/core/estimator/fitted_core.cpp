@@ -167,6 +167,33 @@ FittedKernel<H> width_only(FittedKernel<H> kernel) {
     return kernel;
 }
 
+// Declares the output width of a kernel that is not fitted.
+template <typename H, typename Fn>
+FittedKernel<H> with_columns(FittedKernel<H> kernel, Fn columns) {
+    kernel.columns = std::move(columns);
+    return kernel;
+}
+
+// A projection on `n_components`: a count, or a share of the variance below 1.
+// The number of fitted rows can lower the count.
+template <typename H>
+n4m_status_t requested_components(H*, const Params& p, std::int64_t width, Columns& out) {
+    const double request = p.get_double("n_components");
+    const bool fewer = request >= 1.0 && request < static_cast<double>(width);
+    out = at_most(fewer ? static_cast<std::int64_t>(request) : width);
+    return N4M_OK;
+}
+
+// The wavelet coefficients bound a share of the variance, not the columns.
+template <typename H>
+n4m_status_t requested_wavelet_components(H*, const Params& p, std::int64_t, Columns& out) {
+    const double request = p.get_double("n_components");
+    if (request >= 1.0 && request <= 2147483647.0 && !p.get_bool("per_level")) {
+        out = at_most(static_cast<std::int64_t>(request));
+    }
+    return N4M_OK;
+}
+
 // Runs an integer-coding kernel (int32 output) into the role's F64 output,
 // which contiguous_call hands over row-major.
 n4m_status_t int32_codes(n4m_matrix_view_t out,
@@ -392,7 +419,7 @@ std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
 // the n4m_decomposition_spectral_* handle fitted on X, its component scores as
 // the output columns.
 std::unique_ptr<Adapter> make_tr_spectral_encoding(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_spectral_encoder_t>(
+    return with_traits(fitted(with_columns(with_core_state<n4m_spectral_encoder_t>(
         {[](n4m_spectral_encoder_t** h, const Params& p) {
              return n4m_decomposition_spectral_create(
                  to_i32(p.get_int("kind")), to_i32(p.get_int("width")), to_i32(p.get_int("rank")),
@@ -404,11 +431,16 @@ std::unique_ptr<Adapter> make_tr_spectral_encoding(const MethodSpec&) {
          [](const n4m_spectral_encoder_t* h, std::int64_t, std::int64_t* out) {
              return n4m_decomposition_spectral_output_cols(h, out);
          },
-         {}, {}})), 0);
+         {}, {}}), [](n4m_spectral_encoder_t* h, const Params&, std::int64_t width, Columns& out) {
+             const std::int64_t most = kernel_max_output_cols(h, width);
+             if (most == 0) return N4M_ERR_INVALID_ARGUMENT;
+             out = at_most(most);
+             return N4M_OK;
+         })), 0);
 }
 
 std::unique_ptr<Adapter> make_tr_flexible_pca(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_flex_pca_handle_t>(
+    return with_traits(fitted(with_columns(with_core_state<n4m_pp_flex_pca_handle_t>(
         {[](n4m_pp_flex_pca_handle_t** h, const Params& p) {
              const auto st = n4m_decomposition_flexible_pca_create(h, p.get_double("n_components"));
              if (st == N4M_OK) flexible_pca_configure(*h, p.get_bool("whiten"),
@@ -420,11 +452,11 @@ std::unique_ptr<Adapter> make_tr_flexible_pca(const MethodSpec&) {
          [](const n4m_pp_flex_pca_handle_t* h, std::int64_t, std::int64_t* out) {
              return n4m_decomposition_flexible_pca_output_cols(h, out);
          },
-         {}, {}})), kAffine);
+         {}, {}}), requested_components<n4m_pp_flex_pca_handle_t>)), kAffine);
 }
 
 std::unique_ptr<Adapter> make_tr_flexible_svd(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_flex_svd_handle_t>(
+    return with_traits(fitted(with_columns(with_core_state<n4m_pp_flex_svd_handle_t>(
         {[](n4m_pp_flex_svd_handle_t** h, const Params& p) {
              const auto status =
                  n4m_decomposition_flexible_svd_create(h, p.get_double("n_components"));
@@ -439,11 +471,11 @@ std::unique_ptr<Adapter> make_tr_flexible_svd(const MethodSpec&) {
          [](const n4m_pp_flex_svd_handle_t* h, std::int64_t, std::int64_t* out) {
              return n4m_decomposition_flexible_svd_output_cols(h, out);
          },
-         {}, {}})), kAffine);
+         {}, {}}), requested_components<n4m_pp_flex_svd_handle_t>)), kAffine);
 }
 
 std::unique_ptr<Adapter> make_tr_wavelet_pca(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_wavelet_pca_handle_t>(
+    return with_traits(fitted(with_columns(with_core_state<n4m_pp_wavelet_pca_handle_t>(
         {[](n4m_pp_wavelet_pca_handle_t** h, const Params& p) {
              const auto status = n4m_transform_wavelet_pca_create(
                  h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
@@ -457,11 +489,11 @@ std::unique_ptr<Adapter> make_tr_wavelet_pca(const MethodSpec&) {
          [](const n4m_pp_wavelet_pca_handle_t* h, std::int64_t, std::int64_t* out) {
              return n4m_transform_wavelet_pca_output_cols(h, out);
          },
-         {}, {}})), kAffine);
+         {}, {}}), requested_wavelet_components<n4m_pp_wavelet_pca_handle_t>)), kAffine);
 }
 
 std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_wavelet_svd_handle_t>(
+    return with_traits(fitted(with_columns(with_core_state<n4m_pp_wavelet_svd_handle_t>(
         {[](n4m_pp_wavelet_svd_handle_t** h, const Params& p) {
              const auto status = n4m_transform_wavelet_svd_create(
                  h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
@@ -475,7 +507,7 @@ std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec&) {
          [](const n4m_pp_wavelet_svd_handle_t* h, std::int64_t, std::int64_t* out) {
              return n4m_transform_wavelet_svd_output_cols(h, out);
          },
-         {}, {}})), kAffine);
+         {}, {}}), requested_wavelet_components<n4m_pp_wavelet_svd_handle_t>)), kAffine);
 }
 
 // ---- discretizers and resampling ------------------------------------------
@@ -505,7 +537,7 @@ std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
         result->set_int64_vector("bin_offsets", std::move(offsets));
         return result.release();
     };
-    return fitted<H>(with_core_state<H>(
+    return fitted<H>(with_columns(with_core_state<H>(
         {[onehot](H** h, const Params& p) {
              *onehot = p.get_int("encode") == 1;
              return n4m_transform_kbins_discretizer_create(h, to_i32(p.get_int("n_bins")),
@@ -547,7 +579,10 @@ std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
                  }
              }
              return N4M_OK;
-         }, {}, {}}), std::move(representatives));
+         }, {}, {}}), [onehot](H*, const Params& p, std::int64_t width, Columns& out) {
+             out = *onehot ? at_most(width * p.get_int("n_bins")) : exactly(width);
+             return N4M_OK;
+         }), std::move(representatives));
 }
 
 std::unique_ptr<Adapter> make_tr_range_discretizer(const MethodSpec&) {
@@ -593,7 +628,7 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
         }
         return result;
     };
-    return with_traits(fitted<H>(with_core_state<H>(
+    return with_traits(fitted<H>(with_columns(with_core_state<H>(
         {[](n4m_pp_resampler_handle_t** h, const Params& p) {
              std::vector<double> target = p.get_doubles("target_wavelengths");
              const std::int64_t tgt_n = p.get_int("tgt_n");
@@ -626,7 +661,14 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
              *out = n4m_transform_resampler_output_cols(h);
              return N4M_OK;
          },
-         {}, {}, false, always}), std::move(coordinates)), kAffine);
+         {}, {}, false, always}), [](H*, const Params& p, std::int64_t width, Columns& out) {
+             const std::int64_t grid = p.get_int("tgt_n") > 0
+                 ? p.get_int("tgt_n")
+                 : static_cast<std::int64_t>(p.get_doubles("target_wavelengths").size());
+             // The axis decides how many columns a crop keeps.
+             out = grid > 0 ? exactly(grid) : p.get_bool("use_crop") ? at_most(width) : exactly(width);
+             return N4M_OK;
+         }), std::move(coordinates)), kAffine);
 }
 
 // ---- scaling and derivative -----------------------------------------------
@@ -665,7 +707,7 @@ std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
         set_axis_positions(*result, std::move(positions));
         return result.release();
     };
-    return with_traits(fitted<H>(with_core_state<H>(
+    return with_traits(fitted<H>(with_columns(with_core_state<H>(
         {[](n4m_pp_derivate_handle_t** h, const Params& p) {
              return n4m_transform_derivative_create(h, to_i32(p.get_int("order")),
                                                     p.get_double("delta"));
@@ -676,7 +718,10 @@ std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
              *out = kernel_output_cols(h, in);
              return N4M_OK;
          },
-         {}, {}, false, always}), std::move(coordinates)), kAffine);
+         {}, {}, false, always}), [](H* h, const Params&, std::int64_t width, Columns& out) {
+             out = exactly(kernel_output_cols(h, width));
+             return N4M_OK;
+         }), std::move(coordinates)), kAffine);
 }
 
 // Column statistics learned at fit and applied to new rows (the public
@@ -766,6 +811,10 @@ std::unique_ptr<Adapter> make_tr_fck_static(const MethodSpec&) {
          },
          {}, {}});
     kernel.refusal = fck_refusal;
+    kernel.columns = [](H* h, const Params&, std::int64_t width, Columns& out) {
+        out = exactly(n4m_pp_fck_static_state_n_kernels(h) * width);
+        return N4M_OK;
+    };
     return with_traits(fitted(std::move(kernel)), kAffine);
 }
 

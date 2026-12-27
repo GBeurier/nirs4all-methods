@@ -1858,13 +1858,7 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
     if (cfg.algorithm == N4M_ALGO_PLS_CANONICAL || cfg.algorithm == N4M_ALGO_PLS_SVD) {
         rank_upper_bound = std::min(rank_upper_bound, Y.cols);
     }
-    if (static_cast<std::int64_t>(cfg.n_components) > rank_upper_bound) {
-        ctx.set_errorf("n_components upper bound is %lld; got %d",
-                       static_cast<long long>(rank_upper_bound),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
+    return ::n4m::core::check_component_bound(ctx, cfg.n_components, rank_upper_bound);
 }
 
 [[nodiscard]] n4m_status_t validate_apply_input(::n4m::core::Context& ctx,
@@ -2277,6 +2271,14 @@ enum class CanonicalWeightSolver {
 }  // namespace
 
 namespace n4m::core {
+
+n4m_status_t check_component_bound(Context& ctx, std::int64_t n_components,
+                                   std::int64_t bound) noexcept {
+    if (n_components <= bound) return N4M_OK;
+    ctx.set_errorf("n_components upper bound is %lld; got %lld", static_cast<long long>(bound),
+                   static_cast<long long>(n_components));
+    return N4M_ERR_INVALID_ARGUMENT;
+}
 
 n4m_status_t simpls_leading_direction(Context& ctx,
                                      std::vector<double> covariance,

@@ -484,6 +484,36 @@ class NativeMethod(BaseEstimator):
         tags.target_tags.required = self.fit_input_requirements()["y"] == "required"
         return tags
 
+    def output_columns(self, n_columns: int) -> tuple[str, int | None]:
+        """Columns of X after a step with these parameters, before any fit.
+
+        Args:
+            n_columns: Number of columns of the X that the step receives.
+
+        Returns:
+            ``("exact", n)``, ``("at_most", n)`` when the data decide, or
+            ``("unknown", None)``.
+
+        Raises:
+            N4MError: A fit on this number of columns would fail for the same
+                reason, for example too many PLS components.
+        """
+        form, count = ctypes.c_int32(), ctypes.c_int64()
+        with _Context() as ctx:
+            params = self._native_params(ctx)
+            try:
+                ctx.check(
+                    lib.n4m_params_output_columns(
+                        ctx.handle, params, operator.index(n_columns),
+                        ctypes.byref(form), ctypes.byref(count),
+                    ),
+                    f"{type(self).__name__}.output_columns",
+                )
+            finally:
+                lib.n4m_params_destroy(params)
+        name = ("unknown", "exact", "at_most")[form.value]
+        return name, count.value if form.value else None
+
     # -- construction -------------------------------------------------------
 
     def _native_params(self, ctx: _Context, given=None) -> ctypes.c_void_p:

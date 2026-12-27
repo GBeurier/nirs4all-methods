@@ -20,5 +20,9 @@ struct SpectralEncoding {
     n4m_status_t fit(const std::vector<double>& x, std::size_t n, std::size_t p);
     n4m_status_t
     transform(const std::vector<double>& x, std::size_t n, std::vector<double>& out) const;
+    // First column of each LVSE window over p columns.
+    std::vector<std::size_t> window_starts(std::size_t p) const;
+    // Outputs of a fit on p columns, unless it has too few rows for the rank.
+    std::size_t max_outputs(std::size_t p) const;
 };
 }  // namespace n4m::core

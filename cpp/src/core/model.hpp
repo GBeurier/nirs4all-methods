@@ -185,6 +185,10 @@ class Model {
     const n4m_matrix_view_t& X_target,
     std::unique_ptr<Model>& out_model);
 
+// Refuses more components than `bound` (rows, columns, targets).
+[[nodiscard]] n4m_status_t check_component_bound(Context& ctx, std::int64_t n_components,
+                                                 std::int64_t bound) noexcept;
+
 [[nodiscard]] n4m_status_t fit_model(
     Context& ctx,
     const Config& cfg,

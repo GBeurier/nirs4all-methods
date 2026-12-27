@@ -2001,3 +2001,14 @@ def test_column_scalers_give_their_input_back(scaler):
 def test_only_the_column_scalers_have_an_inverse():
     assert not hasattr(roles.SNV(), "inverse_transform")
     assert not hasattr(roles.LogTransform(), "inverse_transform")
+
+
+def test_output_columns_before_a_fit():
+    assert roles.SNV().output_columns(80) == ("exact", 80)
+    assert roles.CropTransformer(start=2, end=12).output_columns(80) == ("exact", 10)
+    assert roles.PLSRegression(n_components=5).output_columns(80) == ("exact", 5)
+    assert roles.VarianceFilter(threshold=0.1).output_columns(80) == ("at_most", 80)
+    assert roles.Ridge().output_columns(80) == ("unknown", None)
+    assert roles.GaussianNoise().output_columns(80) == ("exact", 80)
+    with pytest.raises(N4MError, match="n_components upper bound is 20; got 50"):
+        roles.PLSRegression(n_components=50).output_columns(20)

@@ -178,7 +178,23 @@ class StatelessTransformAdapter final : public Adapter {
     // The state is the input width; every parameter is replayed by build().
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
+  protected:
+    n4m_status_t columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                         Columns& out) const override {
+        Handle handle{nullptr, Destroy{kernel_.destroy}};
+        std::int64_t cols = 0;
+        const n4m_status_t st = prepare(ctx, params, width, handle, cols);
+        if (st == N4M_OK) out = exactly(cols);
+        return st;
+    }
+
   private:
+    struct Destroy {
+        void (*destroy)(H*);
+        void operator()(H* h) const noexcept { destroy(h); }
+    };
+    using Handle = std::unique_ptr<H, Destroy>;
+
       n4m_status_t validate_input(n4m_context_t* ctx, const n4m_matrix_view_t& X) const {
           if (kernel_.validate_input == nullptr)
               return N4M_OK;
@@ -188,10 +204,9 @@ class StatelessTransformAdapter final : public Adapter {
           return st;
       }
 
-    n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
-        handle_.reset();
-        result_.reset();
-        n_features_ = 0;
+    // The kernel of the parameters and its output width.
+    n4m_status_t prepare(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                         Handle& handle, std::int64_t& cols) const {
         if (kernel_.validate_params != nullptr) {
             const auto st = kernel_.validate_params(ctx, params, width);
             if (st != N4M_OK) return st;
@@ -202,8 +217,8 @@ class StatelessTransformAdapter final : public Adapter {
             set_error(ctx, "invalid transformer parameters");
             return st;
         }
-        handle_.reset(raw);
-        std::int64_t cols = width;
+        handle.reset(raw);
+        cols = width;
         if (kernel_.output_cols) {
             st = kernel_.output_cols(raw, width, &cols);
             if (st != N4M_OK || cols <= 0) {
@@ -211,6 +226,16 @@ class StatelessTransformAdapter final : public Adapter {
                 return st != N4M_OK ? st : N4M_ERR_INVALID_ARGUMENT;
             }
         }
+        return N4M_OK;
+    }
+
+    n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
+        handle_.reset();
+        result_.reset();
+        n_features_ = 0;
+        std::int64_t cols = 0;
+        const n4m_status_t st = prepare(ctx, params, width, handle_, cols);
+        if (st != N4M_OK) return st;
         if (kernel_.output_positions) {
             std::vector<double> positions(static_cast<std::size_t>(cols));
             kernel_.output_positions(params, width, positions);
@@ -219,24 +244,20 @@ class StatelessTransformAdapter final : public Adapter {
         }
         if (kernel_.publish != nullptr) {
             result_ = std::make_unique<n4m_method_result_s>();
-            kernel_.publish(raw, *result_);
+            kernel_.publish(handle_.get(), *result_);
         }
         n_features_ = width;
         out_cols_ = cols;
         if (kernel_.is_affine != nullptr) {
             const auto traits = transform_traits() & ~kAffine;
-            set_transform_traits(kernel_.is_affine(raw) ? traits | kAffine : traits);
+            set_transform_traits(kernel_.is_affine(handle_.get()) ? traits | kAffine : traits);
         }
         if (cols != width) set_transform_traits(transform_traits() & ~kAligned);
         return N4M_OK;
     }
 
-    struct Destroy {
-        void (*destroy)(H*);
-        void operator()(H* h) const noexcept { destroy(h); }
-    };
     Kernel<H> kernel_;
-    std::unique_ptr<H, Destroy> handle_{nullptr, Destroy{kernel_.destroy}};
+    Handle handle_{nullptr, Destroy{kernel_.destroy}};
     std::unique_ptr<n4m_method_result_s> result_;
     std::int64_t n_features_ = 0;
     std::int64_t out_cols_ = 0;

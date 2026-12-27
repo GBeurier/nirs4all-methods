@@ -137,6 +137,30 @@ of `preprocessing.scaling`. A constant column comes back to its constant. The ot
 scalers lose information: `log_transform` clips, and `row_l2_normalize` drops the norm of
 each row. `block_rms` has no inverse in the interface.
 
+## Number of columns before a fit
+
+`n4m_params_output_columns` (ABI 2.32) gives the number of columns of X after a step
+with these parameters, for a given number of input columns. It reads no data. The
+answer has a form:
+
+| Form | Meaning | Examples |
+|---|---|---|
+| exact | The step gives this number | SNV, a crop, the scores of a PLS, an augmenter |
+| at most | The data decide, up to this number | A selection by threshold, `flexible_pca`, one-hot bins |
+| unknown | Only the data or the wavelengths tell, or the step has no transform | A model without scores |
+
+The function returns an error, with its text, for a number of columns on which a fit
+would stop for the same reason: "n_components upper bound is 20; got 50". A fit can
+still refuse the data after an answer without error.
+
+| Language | Call |
+|---|---|
+| Python | `PLSRegression(n_components=5).output_columns(200)` gives `("exact", 5)` |
+| R | `n4m_output_columns(n4m_pls_regression(n_components = 5), 200)` |
+| JavaScript | `new PLSRegression({ n_components: 5 }).outputColumns(200)` |
+| MATLAB, Octave | `n4m.output_columns('models.pls.pls_regression', 200, struct('n_components', 5))` |
+| Rust | `params.output_columns(&ctx, 200)` |
+
 ## Target-domain alignment
 
 Each method in the JSON manifest declares `target_domain_alignment`. An empty

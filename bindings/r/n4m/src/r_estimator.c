@@ -887,6 +887,27 @@ SEXP r_n4m_method_info(SEXP method_id, SEXP values) {
     return r_est_info(NULL, index, params);
 }
 
+/* c(form, columns) of an unfitted method for `n_columns` input columns. */
+SEXP r_n4m_method_output_columns(SEXP method_id, SEXP values, SEXP n_columns) {
+    const char* id = NULL;
+    const int32_t index = r_est_find(method_id, &id);
+    const double n = Rf_asReal(n_columns);
+    if (!r_est_whole(n)) Rf_error("n_columns must be a whole number");
+    n4m_context_t* ctx = r_est_context();
+    n4m_params_t* params = r_est_params(ctx, index, values, id, 0);
+    int32_t form = 0;
+    int64_t count = 0;
+    n4m_status_t st = n4m_params_output_columns(ctx, params, (int64_t)n, &form, &count);
+    if (st != N4M_OK) r_est_fail("n4m_params_output_columns", st, ctx, params, NULL);
+    n4m_params_destroy(params);
+    n4m_context_destroy(ctx);
+    SEXP out = PROTECT(Rf_allocVector(REALSXP, 2));
+    REAL(out)[0] = form;
+    REAL(out)[1] = (double)count;
+    UNPROTECT(1);
+    return out;
+}
+
 /* ---- Role pipelines (ABI 2.14) ---------------------------------------- */
 
 static void r_rp_finalize(SEXP ptr) {

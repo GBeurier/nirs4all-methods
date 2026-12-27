@@ -507,6 +507,7 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_enum, n4m_status_t (*)(n4m_p
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_int_array, n4m_status_t (*)(n4m_params_t*, const char*, const int64_t*, int64_t)), "n4m_params_set_int_array signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_double_array, n4m_status_t (*)(n4m_params_t*, const char*, const double*, int64_t)), "n4m_params_set_double_array signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_validate, n4m_status_t (*)(n4m_context_t*, const n4m_params_t*)), "n4m_params_validate signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_output_columns, n4m_status_t (*)(n4m_context_t*, const n4m_params_t*, int64_t, int32_t*, int64_t*)), "n4m_params_output_columns signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_get_int, n4m_status_t (*)(const n4m_params_t*, const char*, int64_t*, int64_t, int64_t*)), "n4m_params_get_int signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_get_double, n4m_status_t (*)(const n4m_params_t*, const char*, double*, int64_t, int64_t*)), "n4m_params_get_double signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_create, n4m_status_t (*)(n4m_context_t*, const char*, const n4m_params_t*, n4m_estimator_t**)), "n4m_estimator_create signature drifted");

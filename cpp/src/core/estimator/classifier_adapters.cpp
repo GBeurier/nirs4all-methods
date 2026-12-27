@@ -964,22 +964,22 @@ std::unique_ptr<Adapter> make_cls_aom_pls_da(const MethodSpec&) {
     return std::make_unique<AomPlsDaClassifier>();
 }
 std::unique_ptr<Adapter> make_cls_pls_da(const MethodSpec&) {
-    return std::make_unique<IndicatorClassifier>(false);
+    return with_bounded_components(std::make_unique<IndicatorClassifier>(false));
 }
 std::unique_ptr<Adapter> make_cls_opls_da(const MethodSpec&) {
-    return std::make_unique<IndicatorClassifier>(true);
+    return with_bounded_components(std::make_unique<IndicatorClassifier>(true));
 }
 std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec&) {
-    return std::make_unique<PlsLdaClassifier>();
+    return with_bounded_components(std::make_unique<PlsLdaClassifier>());
 }
 std::unique_ptr<Adapter> make_cls_pls_logistic(const MethodSpec&) {
-    return std::make_unique<PlsLogisticClassifier>();
+    return with_bounded_components(std::make_unique<PlsLogisticClassifier>());
 }
 std::unique_ptr<Adapter> make_cls_pls_qda(const MethodSpec&) {
     return std::make_unique<PlsQdaClassifier>();
 }
 std::unique_ptr<Adapter> make_cls_sparse_pls_da(const MethodSpec&) {
-    return std::make_unique<SparsePlsDaClassifier>();
+    return with_bounded_components(std::make_unique<SparsePlsDaClassifier>());
 }
 
 }  // namespace n4m::estimator

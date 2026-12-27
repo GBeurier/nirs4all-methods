@@ -80,6 +80,9 @@ struct FittedKernel {
     std::function<n4m_status_t(const H*, n4m_matrix_view_t, n4m_matrix_view_t)> inverse = {};
     // Why the parameters are refused; nullptr when they are accepted.
     std::function<const char*(const Params&)> refusal = {};
+    // Output width of a kernel that is created and not fitted, for a kernel with
+    // `output_cols`. Empty: unknown before the fit.
+    std::function<n4m_status_t(H*, const Params&, std::int64_t, Columns&)> columns = {};
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -112,7 +115,7 @@ class FittedTransformAdapter final : public Adapter {
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
-        n4m_status_t st = create(ctx, params);
+        n4m_status_t st = create(ctx, params, handle_);
         if (st == N4M_OK && !kernel_.keeps_missing(params)) st = check_finite(ctx, params, in);
         if (st == N4M_OK) st = kernel_.fit(ctx, handle_.get(), in);
         if (st == N4M_OK) st = finish(ctx, in.X->cols, params);
@@ -174,7 +177,7 @@ class FittedTransformAdapter final : public Adapter {
         if (!n4m_state_read_i64(&reader, &width) || width <= 0 || width > (std::int64_t{1} << 31)) {
             return N4M_ERR_CORRUPT_BUFFER;
         }
-        n4m_status_t st = create(ctx, params);
+        n4m_status_t st = create(ctx, params, handle_);
         if (st == N4M_OK) st = kernel_.load(handle_.get(), &reader, width);
         if (st == N4M_OK && reader.remaining() != 0) st = N4M_ERR_CORRUPT_BUFFER;
         if (st == N4M_OK) st = finish(ctx, width, params);
@@ -192,7 +195,32 @@ class FittedTransformAdapter final : public Adapter {
     // the parameters refuse the rest.
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
+  protected:
+    n4m_status_t columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                         Columns& out) const override {
+        Handle handle{nullptr, Destroy{kernel_.destroy}};
+        n4m_status_t st = create(ctx, params, handle);
+        if (st == N4M_OK && !kernel_.output_cols) {
+            out = exactly(width);
+        } else if (st == N4M_OK && kernel_.columns) {
+            st = kernel_.columns(handle.get(), params, width, out);
+            if (st != N4M_OK || (out.form == N4M_COLUMNS_EXACT && out.count <= 0)) {
+                set_error(ctx, kNoOutput);
+                if (st == N4M_OK) st = N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
+        return st;
+    }
+
   private:
+    struct Destroy {
+        void (*destroy)(H*);
+        void operator()(H* h) const noexcept { destroy(h); }
+    };
+    using Handle = std::unique_ptr<H, Destroy>;
+    static constexpr const char* kNoOutput =
+        "transformer produces no output column for this input width";
+
     // Name the first row that the kernel refuses alone (contiguous views).
     void explain_row(n4m_context_t* ctx, n4m_matrix_view_t x, n4m_matrix_view_t o) const {
         const auto rows = x.rows;
@@ -207,7 +235,7 @@ class FittedTransformAdapter final : public Adapter {
         }
     }
 
-    n4m_status_t create(n4m_context_t* ctx, const Params& params) {
+    n4m_status_t create(n4m_context_t* ctx, const Params& params, Handle& handle) const {
         if (const char* why = kernel_.refusal ? kernel_.refusal(params) : nullptr) {
             set_error(ctx, why);
             return N4M_ERR_INVALID_ARGUMENT;
@@ -218,7 +246,7 @@ class FittedTransformAdapter final : public Adapter {
             set_error(ctx, "invalid transformer parameters");
             return st;
         }
-        handle_.reset(raw);
+        handle.reset(raw);
         return N4M_OK;
     }
 
@@ -227,7 +255,7 @@ class FittedTransformAdapter final : public Adapter {
         if (kernel_.output_cols) {
             const n4m_status_t st = kernel_.output_cols(handle_.get(), width, &cols);
             if (st != N4M_OK || cols <= 0) {
-                set_error(ctx, "transformer produces no output column for this input width");
+                set_error(ctx, kNoOutput);
                 return st != N4M_OK ? st : N4M_ERR_INVALID_ARGUMENT;
             }
         }
@@ -244,10 +272,6 @@ class FittedTransformAdapter final : public Adapter {
         out_cols_ = 0;
     }
 
-    struct Destroy {
-        void (*destroy)(H*);
-        void operator()(H* h) const noexcept { destroy(h); }
-    };
     struct DestroyResult {
         void operator()(n4m_method_result_t* r) const noexcept { delete r; }
     };
@@ -255,7 +279,7 @@ class FittedTransformAdapter final : public Adapter {
     FittedResult<H> result_fn_;
     RowInputTransform<H> rows_fn_;
     std::unique_ptr<n4m_method_result_t, DestroyResult> result_;
-    std::unique_ptr<H, Destroy> handle_{nullptr, Destroy{kernel_.destroy}};
+    Handle handle_{nullptr, Destroy{kernel_.destroy}};
     std::int64_t n_features_ = 0;
     std::int64_t out_cols_ = 0;
 };

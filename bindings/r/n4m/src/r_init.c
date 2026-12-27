@@ -87,6 +87,7 @@ SEXP r_n4m_estimator_fit_result(SEXP);
 SEXP r_n4m_estimator_import(SEXP);
 SEXP r_n4m_estimator_alive(SEXP);
 SEXP r_n4m_estimator_info(SEXP);
+SEXP r_n4m_method_output_columns(SEXP, SEXP, SEXP);
 SEXP r_n4m_method_info(SEXP, SEXP);
 SEXP r_n4m_estimator_selected_indices(SEXP);
 SEXP r_n4m_estimator_decision_function(SEXP, SEXP);
@@ -299,6 +300,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_estimator_import", (DL_FUNC)&r_n4m_estimator_import, 1},
     {"r_n4m_estimator_alive", (DL_FUNC)&r_n4m_estimator_alive, 1},
     {"r_n4m_estimator_info", (DL_FUNC)&r_n4m_estimator_info, 1},
+    {"r_n4m_method_output_columns", (DL_FUNC)&r_n4m_method_output_columns, 3},
     {"r_n4m_method_info", (DL_FUNC)&r_n4m_method_info, 2},
     {"r_n4m_estimator_selected_indices", (DL_FUNC)&r_n4m_estimator_selected_indices, 1},
     {"r_n4m_estimator_decision_function", (DL_FUNC)&r_n4m_estimator_decision_function, 2},

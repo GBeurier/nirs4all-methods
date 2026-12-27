@@ -48,6 +48,8 @@ void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign, int al
 std::int64_t kernel_fitted_output_cols(const n4m_pp_derivate_handle_t* h);
 std::int64_t kernel_output_cols(const n4m_pp_derivate_handle_t* h, std::int64_t input_cols);
 
+std::int64_t kernel_max_output_cols(const n4m_spectral_encoder_t* h, std::int64_t input_cols);
+
 // Fitted coordinates of the resampler (n4m_pp_resampler_state_axes).
 n4m_status_t kernel_axes(const n4m_pp_resampler_handle_t* h, const double** output_axis,
                          std::int64_t* n_output, const double** fit_axis,

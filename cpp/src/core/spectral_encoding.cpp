@@ -170,6 +170,38 @@ n4m_status_t svd_with_fallback(
 }
 }  // namespace
 
+std::vector<std::size_t> SpectralEncoding::window_starts(std::size_t p) const {
+    const auto w = std::min(p, static_cast<std::size_t>(width));
+    std::vector<std::size_t> starts;
+    if (overlap == 0) {
+        for (std::size_t start = 0; start < p; start += w)
+            starts.push_back(start);
+    } else {
+        const auto step = std::max(
+            std::size_t{1},
+            static_cast<std::size_t>(std::nearbyint(static_cast<double>(w) * (1 - overlap))));
+        std::size_t last_start = 0;
+        for (std::size_t start = 0; start + w <= p; start += step) {
+            starts.push_back(start);
+            last_start = start;
+        }
+        if (last_start != p - w)
+            starts.push_back(p - w);
+    }
+    return starts;
+}
+
+std::size_t SpectralEncoding::max_outputs(std::size_t p) const {
+    const auto r = static_cast<std::size_t>(rank);
+    if (kind == 1)
+        return std::min(r, p - 1);
+    const auto w = std::min(p, static_cast<std::size_t>(width));
+    std::size_t total = 0;
+    for (auto start : window_starts(p))
+        total += std::min(r, std::min(w, p - start) - 1);
+    return total;
+}
+
 n4m_status_t SpectralEncoding::fit(const Vec& x, std::size_t n, std::size_t p) {
     if (n < 2 || p < 1 || x.size() != n * p || kind < 0 || kind > 1 || width < 1 || rank < 1
         || iterations < 1 || !std::isfinite(overlap) || overlap < 0 || overlap >= 1
@@ -197,25 +229,9 @@ n4m_status_t SpectralEncoding::fit(const Vec& x, std::size_t n, std::size_t p) {
                 z[i * p + j] = (z[i * p + j] - center[j]) / scale[j];
         }
         const auto w = std::min(p, static_cast<std::size_t>(width));
-        std::vector<std::size_t> starts;
-        if (overlap == 0) {
-            for (std::size_t start = 0; start < p; start += w)
-                starts.push_back(start);
-        } else {
-            const auto step = std::max(
-                std::size_t{1},
-                static_cast<std::size_t>(std::nearbyint(static_cast<double>(w) * (1 - overlap))));
-            std::size_t last_start = 0;
-            for (std::size_t start = 0; start + w <= p; start += step) {
-                starts.push_back(start);
-                last_start = start;
-            }
-            if (last_start != p - w)
-                starts.push_back(p - w);
-        }
         // Store one row per mode (q x p); also the orientation of the public
         // affine operator: transform(X) = (X - center) @ basis.T.
-        for (auto start : starts) {
+        for (auto start : window_starts(p)) {
             const auto cols = std::min(w, p - start);
             const auto r = std::min(static_cast<std::size_t>(rank), std::min(n, cols) - 1);
             if (!r)

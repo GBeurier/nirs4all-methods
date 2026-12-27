@@ -169,6 +169,9 @@ n4m_status_t n4m_decomposition_spectral_export_affine(const n4m_spectral_encoder
 // state holds the learned arrays: output count, center and scale (one per
 // input column) and the q x p basis.
 namespace n4m::estimator {
+std::int64_t kernel_max_output_cols(const n4m_spectral_encoder_t* h, std::int64_t input_cols) {
+    return static_cast<std::int64_t>(h->value.max_outputs(static_cast<std::size_t>(input_cols)));
+}
 
 n4m_status_t kernel_save(const n4m_spectral_encoder_t* h, n4m_state_writer_t* w) {
     const auto& v = h->value;

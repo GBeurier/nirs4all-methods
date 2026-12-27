@@ -46,6 +46,7 @@ infra_abi_symbols:
   - n4m_params_set_int
   - n4m_params_set_int_array
   - n4m_params_validate
+  - n4m_params_output_columns
   - n4m_augmentation_run
   - n4m_array_dtype
   - n4m_array_free

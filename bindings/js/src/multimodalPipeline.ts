@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 // Raw tensor marshalling only. Learned encoders/fusion/Ridge live in libn4m.
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
-import { nativeParams, type NativeMethod, withContext } from "./estimatorRoles.js";
+import { nativeParams, type MethodParams, withContext } from "./estimatorRoles.js";
 import type { Matrix } from "./types.js";
 
 export interface MultimodalSourceSchema {
@@ -141,7 +141,7 @@ function withClassifierConfiguration<T>(recipe: MultimodalRecipe, schemas: Multi
     const nComponents = integer(recipe.model.params.n_components), maxIter = integer(recipe.model.params.max_iter);
     if (nComponents < 1 || maxIter < 1) throw new RangeError("classifier parameters must be positive integers");
     const { sources, order } = sourceConfiguration(recipe, schemas, arena);
-    const head: NativeMethod = { methodId: recipe.model.method_id,
+    const head: MethodParams = { methodId: recipe.model.method_id,
         paramTypes: { n_components: "int", max_iter: "int" },
         params: { n_components: nComponents, max_iter: maxIter } };
     const params = nativeParams(ctx, head);

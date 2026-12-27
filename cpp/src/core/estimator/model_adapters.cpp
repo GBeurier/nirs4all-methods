@@ -475,6 +475,11 @@ class KoopmanPlsRegressor final : public CoreRegressor {
     }
 
   protected:
+    n4m_status_t columns(n4m_context_t*, const Params& params, std::int64_t,
+                         Columns& out) const override {
+        out = exactly(params.get_int("n_components"));
+        return N4M_OK;
+    }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         n4m_status_t st = check_finite(static_cast<n4m_context_t*>(&ctx), in.X, "X");
@@ -698,6 +703,15 @@ class OnPlsTransformer final : public Adapter {
     // contradiction.
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
+  protected:
+    // One `n_unique_per_block` entry for each block.
+    n4m_status_t columns(n4m_context_t*, const Params& params, std::int64_t,
+                         Columns& out) const override {
+        const auto blocks = static_cast<std::int64_t>(params.get_ints("n_unique_per_block").size());
+        out = exactly(blocks * params.get_int("n_joint"));
+        return N4M_OK;
+    }
+
   private:
     bool load(const Params& params, const StateBlock& block) {
         n4m_state_reader_t r(block.bytes.data(), block.bytes.size());
@@ -782,7 +796,7 @@ std::unique_ptr<Adapter> make_kernel_pls_rosipal_trejo(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_gpr_pls(const MethodSpec&) {
-    return std::make_unique<GprPlsRegressor>();
+    return with_bounded_components(std::make_unique<GprPlsRegressor>());
 }
 
 std::unique_ptr<Adapter> make_lw_pls(const MethodSpec&) {

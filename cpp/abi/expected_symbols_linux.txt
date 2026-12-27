@@ -615,6 +615,7 @@ n4m_params_create
 n4m_params_destroy
 n4m_params_get_double
 n4m_params_get_int
+n4m_params_output_columns
 n4m_params_set_bool
 n4m_params_set_double
 n4m_params_set_double_array

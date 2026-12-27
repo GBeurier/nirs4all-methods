@@ -229,6 +229,26 @@ N4M_API n4m_status_t n4m_params_get_int(const n4m_params_t*, const char* name,
 N4M_API n4m_status_t n4m_params_get_double(const n4m_params_t*, const char* name,
                                            double* out, int64_t capacity, int64_t* out_count);
 
+/* ABI 2.32. How much is known, before a fit, about the number of columns that
+ * a step gives. */
+typedef enum n4m_columns_form_t {
+    N4M_COLUMNS_UNKNOWN = 0, /* *out_columns is 0 */
+    N4M_COLUMNS_EXACT = 1,
+    N4M_COLUMNS_AT_MOST = 2  /* the data decide, *out_columns is the largest number */
+} n4m_columns_form_t;
+
+/* ABI 2.32. Number of columns of X after a step with these parameters, for an X
+ * of n_columns columns: the width of transform for a transformer or a selector,
+ * n_columns for an augmenter, a splitter or a sample filter, which change or
+ * choose rows. N4M_COLUMNS_UNKNOWN for a model without transform, and when only
+ * the data or the spectral axis tell. The function reads no data and fits
+ * nothing. An error is one that a fit on n_columns columns would also give, for
+ * example more PLS components than columns; ctx has the text. Without an error,
+ * a fit can still refuse the data. */
+N4M_API n4m_status_t n4m_params_output_columns(n4m_context_t* ctx, const n4m_params_t* params,
+                                               int64_t n_columns, int32_t* out_form,
+                                               int64_t* out_columns);
+
 /* ---- Fit inputs ------------------------------------------------------ */
 
 typedef struct n4m_fit_inputs_v1_t {

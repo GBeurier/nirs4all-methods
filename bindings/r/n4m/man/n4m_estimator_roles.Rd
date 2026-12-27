@@ -17,6 +17,7 @@
 \alias{n4m_selected_indices.n4m_selector}
 \alias{n4m_estimator_export}
 \alias{n4m_contains_training_rows}
+\alias{n4m_output_columns}
 \alias{n4m_fit_result}
 \alias{n4m_estimator_import}
 \alias{print.n4m_method}
@@ -59,6 +60,8 @@ n4m_estimator_export(object, allow_training_rows = FALSE)
 
 n4m_contains_training_rows(object)
 
+n4m_output_columns(object, n_columns)
+
 n4m_fit_result(object)
 
 n4m_estimator_import(bytes)
@@ -87,6 +90,7 @@ is a list of numeric vectors, one record per random call of a stochastic
 method in call order, replayed instead of the method's own seeded draws; the
 core refuses a record of the wrong length or domain, a missing record and an
 unconsumed one.}
+\item{n_columns}{Number of columns of the \code{X} that the step receives.}
 \item{newdata}{Numeric matrix of new samples.}
 \item{type}{For classifiers: \code{"class"} (labels, a factor when the
 estimator was fitted on a factor or character vector), \code{"prob"} (class
@@ -110,6 +114,11 @@ vector (\code{TRUE} keeps the row);
 a logical; \code{n4m_fit_result()} the named diagnostics of the last fit
 (\code{NULL} when the method keeps none, including after import; for example
 the converted axis of \code{n4m_axis_unit_conversion()});
+\code{n4m_output_columns()} a list with \code{form} (\code{"exact"},
+\code{"at_most"} when the data decide, or \code{"unknown"}) and \code{columns},
+the number of columns of \code{X} after a step with these parameters. It fits
+nothing, takes an estimator or a procedure, and stops for a number of columns on
+which the fit would stop for the same reason, such as too many PLS components;
 \code{n4m_estimator_import()} a fitted estimator.
 }
 \description{

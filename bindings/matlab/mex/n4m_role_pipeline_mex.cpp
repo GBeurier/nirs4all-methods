@@ -766,6 +766,23 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         plhs[0] = id.release();
         return;
     }
+    if (command == "output_columns") {
+        require(nrhs == 4 && nlhs == 1, "output_columns(method_id, n_columns, params) requires one output");
+        Entry entry;
+        check(n4m_context_create(&entry.context), nullptr, "context_create");
+        const ParamsOwner params = parameters(entry, text(prhs[1]), prhs[3]);
+        int32_t form = 0;
+        int64_t columns = 0;
+        check(n4m_params_output_columns(entry.context, params.get(), integer(prhs[2]), &form, &columns),
+              entry.context, "output_columns");
+        const char* const names[] = {"unknown", "exact", "at_most"};
+        const char* fields[] = {"form", "columns"};
+        plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
+        mxSetField(plhs[0], 0, "form", mxCreateString(names[form]));
+        mxSetField(plhs[0], 0, "columns", form == N4M_COLUMNS_UNKNOWN
+            ? mxCreateDoubleMatrix(0, 0, mxREAL) : scalar_i64(columns));
+        return;
+    }
     require(nrhs >= 2, "RolePipeline registry handle is required");
     if (command == "close") {
         require(nrhs == 2 && nlhs == 0, "close(handle) takes no outputs");

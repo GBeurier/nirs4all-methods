@@ -85,6 +85,22 @@ spectra = DetectorNoise(seed=1).augment(mixture.fit(concentrations).transform(co
 print(spectra.shape, protein.ravel()[:3].round(1))
 ```
 
+## Number of columns before a fit
+
+Each method can tell how many columns it gives, before you fit it. A setting that the
+spectra cannot support is refused at once:
+
+```python
+from n4m.roles import SNV, CropTransformer, PLSRegression
+
+print(SNV().output_columns(200))                           # ('exact', 200)
+print(CropTransformer(start=20, end=120).output_columns(200))         # ('exact', 100)
+PLSRegression(n_components=50).output_columns(20)          # error: the upper bound is 20
+```
+
+The answer is `at_most` when the data decide, for example for a selection by threshold.
+The other languages have [the same function](../abi/estimator_roles.md#number-of-columns-before-a-fit).
+
 ## New default settings
 
 These defaults now come from the paper of the method or from its reference

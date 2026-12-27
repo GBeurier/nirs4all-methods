@@ -230,6 +230,14 @@ struct StateBlock {
     std::vector<unsigned char> bytes;
 };
 
+// Number of columns that a step gives (n4m_params_output_columns).
+struct Columns {
+    n4m_columns_form_t form = N4M_COLUMNS_UNKNOWN;
+    std::int64_t count = 0;
+};
+constexpr Columns exactly(std::int64_t n) { return {N4M_COLUMNS_EXACT, n}; }
+constexpr Columns at_most(std::int64_t n) { return {N4M_COLUMNS_AT_MOST, n}; }
+
 class Adapter {
   public:
     virtual ~Adapter() = default;
@@ -311,8 +319,23 @@ class Adapter {
         return capabilities() | transform_traits_;
     }
 
+    // What transform gives for `width` input columns, from the parameters alone.
+    // An error is one that fit would also give.
+    n4m_status_t output_columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
+                                Columns& out) const;
+    // The fit refuses an `n_components` above the number of columns.
+    void bound_components() noexcept { components_bounded_ = true; }
+
+  protected:
+    virtual n4m_status_t columns(n4m_context_t*, const Params&, std::int64_t width,
+                                 Columns& out) const {
+        if ((transform_traits_ & N4M_CAP_COLUMN_ALIGNED) != 0) out = exactly(width);
+        return N4M_OK;
+    }
+
   private:
     std::uint64_t transform_traits_ = 0;
+    bool components_bounded_ = false;
 };
 
 // Transformer trait sets (N4M_CAP_AFFINE_TRANSFORM, N4M_CAP_COLUMN_ALIGNED).
@@ -324,6 +347,10 @@ constexpr std::uint64_t kColumnScaler = kAffineAligned | N4M_CAP_INVERSE_TRANSFO
 inline std::unique_ptr<Adapter> with_traits(std::unique_ptr<Adapter> adapter,
                                             std::uint64_t traits) {
     adapter->set_transform_traits(traits);
+    return adapter;
+}
+inline std::unique_ptr<Adapter> with_bounded_components(std::unique_ptr<Adapter> adapter) {
+    adapter->bound_components();
     return adapter;
 }
 

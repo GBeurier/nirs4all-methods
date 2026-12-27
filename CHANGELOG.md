@@ -19,6 +19,13 @@ Corrected results in every language: on an axis from high to low, `wavelength_sh
 message. They now interpolate such an axis correctly. A rising axis gives the same
 bits as before. An axis that neither rises nor falls is refused.
 
+Every language: a method tells the number of columns that it gives before any fit,
+from its parameters and the number of input columns: an exact number, "at most" when the
+data decide, or unknown. Too many PLS components for the spectra give the error of the
+fit at once. Python `output_columns(n)`, R `n4m_output_columns(object, n)`, JavaScript
+`outputColumns(n)`, MATLAB and Octave `n4m.output_columns(id, n, params)`, Rust
+`Params::output_columns`, C `n4m_params_output_columns`.
+
 Every language: `preprocessing.resampling.kbins_discretizer` with `return_centers`
 also gives `bin_edges`, the edges that it compares with. Its bins do not change.
 

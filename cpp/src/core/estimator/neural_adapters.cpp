@@ -256,6 +256,18 @@ class MultibranchRegressor final : public Adapter {
         return N4M_OK;
     }
 
+  protected:
+    // One embedding for each block; the parameters name the blocks or leave them
+    // to the `blocks` input.
+    n4m_status_t columns(n4m_context_t*, const Params& params, std::int64_t,
+                         Columns& out) const override {
+        const auto kinds = static_cast<std::int64_t>(params.get_ints("branch_kinds").size());
+        const auto shapes = static_cast<std::int64_t>(params.get_ints("branch_shapes").size()) / 3;
+        const std::int64_t branches = kinds > 0 ? kinds : shapes;
+        if (branches > 0) out = exactly(branches * params.get_int("embedding_dim"));
+        return N4M_OK;
+    }
+
   private:
     n4m_status_t run(n4m_context_t* ctx, const n4m_matrix_view_t& X, n4m_matrix_view_t& out,
                      std::size_t width, bool embeddings) const {

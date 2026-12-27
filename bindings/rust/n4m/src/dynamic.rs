@@ -201,6 +201,7 @@ macro_rules! n4m_symbols {
             n4m_params_set_int_array(params: *mut ParamsRaw, name: *const c_char, values: *const i64, n: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_double_array(params: *mut ParamsRaw, name: *const c_char, values: *const f64, n: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_validate(ctx: *mut ContextRaw, params: *const ParamsRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_params_output_columns(ctx: *mut ContextRaw, params: *const ParamsRaw, n_columns: i64, out_form: *mut i32, out_columns: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_get_int(params: *const ParamsRaw, name: *const c_char, out: *mut i64, capacity: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_get_double(params: *const ParamsRaw, name: *const c_char, out: *mut f64, capacity: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_create(ctx: *mut ContextRaw, method_id: *const c_char, params: *const ParamsRaw, out: *mut *mut EstimatorRaw) -> i32 => RUNTIME_UNAVAILABLE;

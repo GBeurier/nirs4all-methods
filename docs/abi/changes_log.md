@@ -60,6 +60,10 @@ Five functions of `n4m/explain.h` prepare an explanation:
 `n4m_explain_affine_form_v1`. The constants `N4M_EXPLAIN_LINEAR` and
 `N4M_EXPLAIN_AFFINE_TOLERANCE` are new too.
 
+`n4m_params_output_columns` is new, with the enum `n4m_columns_form_t`: the
+[number of columns](estimator_roles.md#number-of-columns-before-a-fit) that a step
+gives, from its parameters and the number of input columns, without a fit.
+
 `n4m_config_set_mb_pls_scale_y` and `n4m_config_get_mb_pls_scale_y` are new
 too. With 1, `n4m_estimators_mb_pls_fit` divides every response by its sample
 standard deviation for the fit. The default is 0, the published result.

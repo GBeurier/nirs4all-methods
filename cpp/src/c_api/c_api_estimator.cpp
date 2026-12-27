@@ -483,6 +483,39 @@ N4M_API n4m_status_t n4m_params_get_double(const n4m_params_t* p, const char* na
     });
 }
 
+N4M_API n4m_status_t n4m_params_output_columns(n4m_context_t* ctx, const n4m_params_t* params,
+                                               int64_t n_columns, int32_t* out_form,
+                                               int64_t* out_columns) {
+    if (out_form != nullptr) *out_form = N4M_COLUMNS_UNKNOWN;
+    if (out_columns != nullptr) *out_columns = 0;
+    if (ctx == nullptr || params == nullptr || out_form == nullptr || out_columns == nullptr) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    if (n_columns <= 0) {
+        set_error(ctx, "n_columns must be positive");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    return guarded(ctx, [&]() {
+        const Params& p = params->params;
+        const MethodSpec& spec = p.spec();
+        n4m_status_t st = p.validate(ctx);
+        if (st != N4M_OK) return st;
+        constexpr std::uint32_t kRowRoles =
+            N4M_ROLE_AUGMENTER | N4M_ROLE_SPLITTER | N4M_ROLE_SAMPLE_FILTER;
+        n4m::estimator::Columns columns;
+        if ((spec.roles & kRowRoles) != 0) {
+            columns = n4m::estimator::exactly(n_columns);
+        } else if (spec.factory != nullptr) {
+            st = spec.factory(spec)->output_columns(ctx, p, n_columns, columns);
+        }
+        if (st == N4M_OK) {
+            *out_form = columns.form;
+            *out_columns = columns.count;
+        }
+        return st;
+    });
+}
+
 /* ---- Estimator life cycle ------------------------------------------ */
 
 N4M_API n4m_status_t n4m_estimator_create(n4m_context_t* ctx, const char* method_id,

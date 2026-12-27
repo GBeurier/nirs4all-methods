@@ -127,6 +127,13 @@ public:
         return N4M_OK;
     }
 
+protected:
+    n4m_status_t
+    columns(n4m_context_t*, const Params&, std::int64_t width, Columns& out) const override {
+        out = exactly(width);
+        return N4M_OK;
+    }
+
 private:
     n4m_method_result_t* make_result(const Params& params) const {
         auto* result = new n4m_method_result_s();

@@ -1713,3 +1713,37 @@ fn the_column_scalers_give_their_input_back() {
     snv.fit(&ctx, &FitInputs::new(x)).unwrap();
     assert!(snv.inverse_transform(&ctx, x).is_err());
 }
+
+#[test]
+fn a_method_tells_its_number_of_columns_before_a_fit() {
+    use roles::OutputColumns;
+    let ctx = Context::new().unwrap();
+    let columns = |id: &str, set: &[(&str, i64)], n: usize| {
+        let mut params = roles::Params::new(&ctx, id).unwrap();
+        for (name, value) in set {
+            params.set_int(name, *value).unwrap();
+        }
+        params.output_columns(&ctx, n)
+    };
+    let pls = "models.pls.pls_regression";
+    assert_eq!(
+        columns("preprocessing.scatter.snv", &[], 80).unwrap(),
+        OutputColumns::Exact(80)
+    );
+    assert_eq!(
+        columns(pls, &[("n_components", 5)], 80).unwrap(),
+        OutputColumns::Exact(5)
+    );
+    assert_eq!(
+        columns("filters.variance", &[], 80).unwrap(),
+        OutputColumns::AtMost(80)
+    );
+    assert_eq!(
+        columns("models.regularized.ridge", &[], 80).unwrap(),
+        OutputColumns::Unknown
+    );
+    let error = columns(pls, &[("n_components", 50)], 20).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("n_components upper bound is 20; got 50"));
+}
