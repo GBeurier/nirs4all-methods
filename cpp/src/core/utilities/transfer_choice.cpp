@@ -125,8 +125,10 @@ bool TransferChoice::score(const Measures& own, double& out) const {
         if (raw_[m] < kNothing) return -std::min(own[m], 1.0);
         return std::clamp((raw_[m] - own[m]) / raw_[m], -1.0, 1.0);
     };
-    const double kept =
-        raw_[kEvrSource] < kNothing ? 0.0 : std::min(own[kEvrSource] / raw_[kEvrSource], 1.0);
+    // Spectra without variance have nothing to lose.
+    const double kept = raw_[kEvrSource] < kNothing
+                            ? (own[kEvrSource] < kNothing ? 1.0 : 0.0)
+                            : std::min(own[kEvrSource] / raw_[kEvrSource], 1.0);
     const double alike = std::isfinite(own[kCovariance]) ? own[kCovariance] : 0.0;
     out = options_.centroid_weight * removed(kCentroid) + options_.covariance_weight * alike +
           options_.spread_weight * removed(kSpread) + options_.evr_weight * kept;

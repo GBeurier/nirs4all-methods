@@ -474,6 +474,23 @@ void test_transfer_choice_session() {
     n4m_method_result_destroy(result);
     n4m_transfer_choice_destroy(choice);
 
+    // Spectra without variance keep all of it while they stay so, and nothing when a step adds some.
+    Rows flat(source.size(), 2.0);
+    auto f = make_rowmajor_view(flat.data(), 20, kChannels);
+    options.centroid_weight = options.covariance_weight = options.spread_weight = 0.0;
+    options.evr_weight = 1.0;
+    options.depth = 1;
+    N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &f, &t, steps, offsets, 2, &options,
+                                                   &choice) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transfer_choice_submit_v1(ctx, choice, &s, &t) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transfer_choice_submit_v1(ctx, choice, &f, &t) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transfer_choice_result_v1(ctx, choice, &result) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(result, "scores", &scores, &rows,
+                                                         &cols) == N4M_OK);
+    N4M_TEST_REQUIRE(rows == 3 && scores[0] == 1.0 && scores[1] == 1.0 && scores[2] == 0.0);
+    n4m_method_result_destroy(result);
+    n4m_transfer_choice_destroy(choice);
+
     s.rows = 1;
     N4M_TEST_REQUIRE(n4m_transfer_choice_create_v1(ctx, &s, &t, steps, offsets, 6, &options,
                                                    &choice) == N4M_ERR_INVALID_ARGUMENT);

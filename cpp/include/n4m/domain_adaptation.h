@@ -130,10 +130,11 @@ N4M_API n4m_status_t n4m_domain_adaptation_transfer_metrics_compute_v2(
  *   removed(d) = (raw d - d) / raw d, kept in [-1, 1]
  *              = -min(d, 1) when raw d < 1e-10
  *
- * The last term is 0 when the raw evr_source is below 1e-10. Four of the nine
- * measures make the score. The five others (cka_similarity,
- * grassmann_distance, rv_coefficient, procrustes_disparity, evr_target) are
- * reported and have no part in it. The measures are those of
+ * When the raw evr_source is below 1e-10, the last ratio is 1 if evr_source is
+ * below it too, and 0 if not. Four of the nine measures make the score. The
+ * five others (cka_similarity, grassmann_distance, rv_coefficient,
+ * procrustes_disparity, evr_target) are reported and have no part in it. The
+ * measures are those of
  * n4m_domain_adaptation_transfer_metrics_compute_v2 for unpaired rows.
  *
  * Search: every candidate is scored, and the chain without a step. With
