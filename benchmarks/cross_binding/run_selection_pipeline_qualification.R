@@ -5,9 +5,14 @@
 # Each alternative fits `input -> model` on the calibration partition and
 # reports the fitted column selection, the held-out projection and the
 # held-out predictions. The Methods alternative executes a portable n4m role
-# recipe through nirs4all_fit_role_recipe(). Each reference alternative runs an
-# independent R selection policy followed by pls::plsr inside one R SDK
-# controller, because the R SDK has no step hook for an external selector.
+# recipe through nirs4all_run(). Each reference alternative runs an independent
+# R selection policy followed by pls::plsr inside one R SDK controller.
+# Core sends the controllers' functions and their environment to other R processes, but not the global environment.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (identical(environment(), globalenv())) {
+  sys.source(script, new.env())
+  quit(save = "no")
+}
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 4L) {
   stop("Usage: Rscript run_selection_pipeline_qualification.R PLAN DATASET METHOD SCENARIO",
@@ -19,9 +24,7 @@ if (!nzchar(sdk_source) || !nzchar(native_path)) {
   stop("Set the pinned R SDK source and Methods library.", call. = FALSE)
 }
 pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
-if (!("nirs4all_preprocess" %in% getNamespaceExports("nirs4all"))) {
-  stop("The pinned R SDK must export nirs4all_preprocess().", call. = FALSE)
-}
+source(file.path(dirname(script), "qualification_drivers", "sdk_fit.R"), local = TRUE)
 invisible(loadNamespace("n4m"))
 entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
 mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
@@ -89,19 +92,21 @@ methods_route <- function(model) {
       !identical(classes[[2L]], "n4m:models.pls.pls_regression")) {
     stop("Expected one n4m selector followed by n4m PLS.", call. = FALSE)
   }
-  fitted <- nirs4all::nirs4all_fit_role_recipe(list(pipeline = steps), fit$x, fit$y)
-  info <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
-  if (!identical(info$role, c("selector", "regressor"))) {
+  fitted <- fit_recipe(steps, fit$x, fit$y, fit$ids)
+  file <- tempfile(fileext = ".n4a")
+  on.exit(unlink(file))
+  nirs4all::nirs4all_export(fitted, file)
+  states <- fitted_steps(file)
+  if (!identical(vapply(states, `[[`, "", "role"), c("selector", "regressor"))) {
     stop("The native recipe did not resolve to a selector and a regressor.", call. = FALSE)
   }
-  states <- n4m::n4m_role_pipeline_export(fitted$role_pipeline)
   selector <- n4m::n4m_estimator_import(states[[1L]]$n4me)
   # The fitted state keeps the native rank or pick order; transform is ascending.
   order <- as.integer(n4m::n4m_selected_indices(selector))
   list(
     order = order, selected = sort(order),
-    projected = nirs4all::nirs4all_preprocess(fitted, evaluate$x),
-    predictions = nirs4all::nirs4all_predict(fitted, evaluate$x),
+    projected = nirs4all::nirs4all_transform(fitted, evaluate$x)[[1L]]$values,
+    predictions = nirs4all::nirs4all_predict(fitted, evaluate$x)$y_pred,
     state_sha256 = digest::digest(states[[1L]]$n4me, algo = "sha256", serialize = FALSE)
   )
 }
@@ -145,9 +150,10 @@ cpp_route <- function(model) {
     }
     list(outputs = result$outputs, identity = identity)
   }
-  # Capture the other observe-only roles from this same execution.
-  observed <- NULL
-  controller <- nirs4all::nirs4all_controller(
+  # Capture the other observe-only roles from this same execution. The controller runs in another process.
+  file <- tempfile(fileext = ".rds")
+  on.exit(unlink(file))
+  controller <- library_controller(
     fit = function(x, y) {
       if (!identical(dim(x), dim(fit$x)) || !identical(as.vector(x), as.vector(fit$x)) ||
           !identical(as.numeric(y), as.numeric(fit$y))) {
@@ -156,14 +162,15 @@ cpp_route <- function(model) {
       list(X = matrix_input(x), Y = matrix_input(matrix(y, ncol = 1L)))
     },
     predict = function(state, x) {
-      observed <<- run_native(state, x)
+      observed <- run_native(state, x)
+      saveRDS(observed, file)
       as.numeric(matrix_output(observed$outputs$predict))
     },
-    name = "n4m:cpp_selection_pipeline"
+    ids = fit$ids
   )
-  fitted <- nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller),
-                                   fit$x, fit$y, preprocessing = "legacy")
-  predictions <- nirs4all::nirs4all_predict(fitted, evaluate$x)
+  fitted <- fit_recipe(list(list(model = controller)), fit$x, fit$y, fit$ids)
+  predictions <- nirs4all::nirs4all_predict(fitted, evaluate$x)$y_pred
+  observed <- readRDS(file)
   order <- as.integer(observed$outputs$selected_indices) + 1L
   list(order = order, selected = sort(order), projected = matrix_output(observed$outputs$transform),
        predictions = predictions, state_sha256 = NULL,
@@ -198,7 +205,9 @@ reference_route <- function(model) {
       !identical(params$method, "simpls") || !identical(params$validation, "none")) {
     stop("Expected explicit SIMPLS reference parameters without validation.", call. = FALSE)
   }
-  controller <- nirs4all::nirs4all_controller(
+  record <- tempfile(fileext = ".rds")
+  on.exit(unlink(record))
+  controller <- library_controller(
     fit = function(x, y) {
       scope <- new.env(parent = globalenv())
       scope$X <- unname(x)
@@ -219,14 +228,13 @@ reference_route <- function(model) {
       as.numeric(stats::predict(state$model, newdata = list(x = window),
                                 ncomp = params$ncomp))
     },
-    name = paste0("pls:", selection$call, "+simpls")
+    ids = fit$ids, record = record
   )
-  fitted <- nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller),
-                                   fit$x, fit$y, preprocessing = "legacy")
-  selected <- fitted$state$selected
-  list(order = fitted$state$order, selected = selected,
-       projected = evaluate$x[, selected, drop = FALSE],
-       predictions = nirs4all::nirs4all_predict(fitted, evaluate$x), state_sha256 = NULL)
+  fitted <- fit_recipe(list(list(model = controller)), fit$x, fit$y, fit$ids)
+  state <- readRDS(record)$state
+  list(order = state$order, selected = state$selected,
+       projected = evaluate$x[, state$selected, drop = FALSE],
+       predictions = nirs4all::nirs4all_predict(fitted, evaluate$x)$y_pred, state_sha256 = NULL)
 }
 
 rows <- function(matrix) lapply(seq_len(nrow(matrix)), function(i) as.list(unname(matrix[i, ])))
@@ -243,7 +251,7 @@ measure <- function(alternative) {
   model <- nodes[[2L]]
   entrypoint <- model$entrypoint
   outcome <- switch(entrypoint,
-    nirs4all_fit_role_recipe = methods_route(model),
+    nirs4all_run = methods_route(model),
     nirs4all_controller = reference_route(model),
     nirs4all_cpp_selection_pipeline = cpp_route(model),
     stop("Unsupported R SDK entrypoint.", call. = FALSE))

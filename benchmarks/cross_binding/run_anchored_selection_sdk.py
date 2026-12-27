@@ -22,7 +22,7 @@ from benchmarks.cross_binding.run_archived_selection_hosts import (
 from benchmarks.cross_binding.selection_host_evidence import expected_inputs, host_steps
 
 ENTRY_POINTS = {
-    "r": "nirs4all::nirs4all_fit_role_recipe / nirs4all_preprocess",
+    "r": "nirs4all::nirs4all_run / nirs4all::nirs4all_transform",
     "js_wasm": "nirs4all.N4mRolePipeline.fit / transform",
     "rust_linked": "nirs4all::N4mRolePipeline::fit_recipe_with_inputs / transform",
     "rust_dynamic": "nirs4all::N4mRolePipeline::fit_recipe_with_inputs / transform",

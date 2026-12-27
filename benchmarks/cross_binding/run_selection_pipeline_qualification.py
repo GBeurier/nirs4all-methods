@@ -9,7 +9,7 @@ partition and evaluates one held-out partition through four pipelines:
   followed by ``pls::plsr`` inside one ``nirs4all_controller``.
 * ``r-methods``: the R SDK fits the portable n4m role recipe
   ``n4m:<selector> -> n4m:models.pls.pls_regression`` with
-  ``nirs4all_fit_role_recipe``.
+  ``nirs4all_run``.
 * ``octave-dag-mex``: DAG-ML drives one calibration-only REFIT of the same
   role recipe in an Octave worker through the public ``n4m.RolePipeline``
   MEX. A second, target-free Octave worker hydrates the exported states and
@@ -233,9 +233,9 @@ def r_plan(method, params, policies):
             "role": "methods",
             "recipe": recipe(
                 {
-                    "entrypoint": "nirs4all_fit_role_recipe",
+                    "entrypoint": "nirs4all_run",
                     "library": "n4m",
-                    "library_version": "1.6.0",
+                    "library_version": "1.11.0",
                     "steps": [
                         {"class": f"n4m:{method}", "params": params},
                         {

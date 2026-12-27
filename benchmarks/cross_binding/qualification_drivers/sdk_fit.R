@@ -50,7 +50,9 @@ fitted_steps <- function(path) {
   steps <- lapply(bundle$refit_artifacts, function(one) {
     state <- one$artifact$native_estimator_descriptor
     file <- list.files(folder, paste0("^", state$artifact_sha256, "[.]bin$"), recursive = TRUE, full.names = TRUE)
-    list(node = one$node_id, method_id = state$method_id, role = state$roles[[1L]],
+    # The model of the recipe is the last role of a method that also transforms, such as PLS.
+    role <- if (startsWith(one$node_id, "model:")) length(state$roles) else 1L
+    list(node = one$node_id, method_id = state$method_id, role = state$roles[[role]],
          n4me = readBin(file, raw(), file.size(file)))
   })
   steps[order(as.integer(sub(".*[.]", "", vapply(steps, `[[`, "", "node"))))]

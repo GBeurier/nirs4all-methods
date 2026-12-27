@@ -110,14 +110,14 @@ def make_case(scenario, profile, seed):
     template = {"language": "R", "preprocessing": "legacy", "pipeline": [
         {"id": "input", "kind": "input", "inputs": []},
         {"id": "snv", "kind": "transform", "inputs": ["input"], "call": "nirs4all_snv",
-         "library": "n4m", "library_version": "1.6.0",
+         "library": "n4m", "library_version": "1.11.0",
          "params": {"ddof": ddof, "with_mean": True, "with_std": True}},
         {"id": "learner", "kind": "model", "inputs": ["snv"]},
     ]}
     algo, call, method = profile
     plan = pipeline_qualification.recipe_alternatives(template, "learner", [
         {"id": "r-methods", "role": "methods", "implementation": {
-            "call": "nirs4all_pls", "library": "n4m", "library_version": "1.6.0",
+            "call": "nirs4all_pls", "library": "n4m", "library_version": "1.11.0",
             "params": {"algo": algo, "n_components": rank, "center_x": True,
                        "center_y": True, "scale_x": scale, "scale_y": False}}},
         {"id": "r-reference", "role": "reference", "implementation": {
@@ -158,7 +158,7 @@ def mbpls_cases(method):
         ]}
         plan = pipeline_qualification.recipe_alternatives(template, "learner", [
             {"id": "r-methods", "role": "methods", "implementation": {
-                "call": f"n4m_{key}", "library": "n4m", "library_version": "1.6.0",
+                "call": f"n4m_{key}", "library": "n4m", "library_version": "1.11.0",
                 "params": {"n_components": case.components, "blocks": blocks}}},
             {"id": "r-reference", "role": "reference", "implementation": {
                 "call": "multiblock::mbpls", "library": "multiblock", "library_version": "0.8.10",

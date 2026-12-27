@@ -66,7 +66,7 @@ def selection_case(stored, secondary=True, third_agrees=False):
                model(entrypoint="nirs4all_controller", steps=[policy("_VipSimpls", "mdatools"), plls]), R_RUNTIME,
                outputs([1, 3], [3, 1], [1.0, 2.0]), DATASET),
         sealed(stored, METHOD, CASE, "r-methods", "methods", "R",
-               model(entrypoint="nirs4all_fit_role_recipe", steps=[SELECTOR, PLS]), R_RUNTIME,
+               model(entrypoint="nirs4all_run", steps=[SELECTOR, PLS]), R_RUNTIME,
                outputs([1, 3], [3, 1], [1.0, 2.0 + 1e-15], **state), DATASET),
         sealed(stored, METHOD, CASE, "octave-dag-mex", "binding", "Octave",
                [{"id": "model", "kind": "model", "steps": [
