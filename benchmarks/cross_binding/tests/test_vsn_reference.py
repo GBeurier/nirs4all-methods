@@ -170,7 +170,7 @@ def test_defaults_and_refusals():
         new.transform(QUERY)
     with pytest.raises(N4MError, match="shape"):
         new.fit(TRAIN[:1])
-    with pytest.raises(N4MError, match="finite"):
+    with pytest.raises(N4MError, match="NaN or Inf at row 0 col 0"):
         new.fit(np.full_like(TRAIN, np.nan))
     for params in (
         {"n_parameters": 6},
