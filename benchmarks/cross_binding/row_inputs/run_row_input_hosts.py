@@ -32,8 +32,7 @@ The runner
    - ``rust-dynamic`` / ``rust-linked``: Core Rust ``fit_spectra_with_rows`` +
      ``transform_spectra_with_rows`` / ``component_scores`` (``--row-inputs`` of the
      Rust qualification host);
-   - ``r``: R SDK ``nirs4all_fit_role_recipe`` + ``nirs4all_preprocess`` /
-     ``nirs4all_component_scores`` (``row_inputs``);
+   - ``r``: R SDK ``nirs4all_run`` + ``nirs4all_transform``;
    - ``octave``: DAG-ML packaged REFIT on the fit rows, then a cold replay of the
      package on the evaluate rows in a fresh target-free Octave worker; typed data
      port of the Methods transform (``RolePipeline.transformWithInputs``);
@@ -47,7 +46,7 @@ Controls and negatives (fresh processes too, never sealed):
 
 - ``reversed``: fit and evaluate rows (and their D) in reversed physical order;
   the result must match by sample ID and a positional comparison must be refused;
-- ``missing-d`` (EPO): the first evaluate row has no measured D; every route must
+- ``missing-d`` (EPO): the first fit row has no measured D; every route must
   refuse it;
 - ``invalid-rank`` (encoders): ``rank: 0``, below the documented manifest bound
   (``rank >= 1``); every route must refuse it before any result.
@@ -100,7 +99,7 @@ VARIANTS = {"archived": (EPO, ENCODING), "reversed": (EPO, ENCODING), "missing-d
 # The owner refusal each negative must reach, per route.
 REFUSALS = {
     "missing-d": {"wasm": "not aligned", "rust-dynamic": "not aligned", "rust-linked": "not aligned",
-                  "r": "not aligned", "octave": "external_parameter has no value for some sample IDs"},
+                  "r": "missing requested operand", "octave": "external_parameter has no value for some sample IDs"},
     "invalid-rank": dict.fromkeys(ROUTES, "rank"),
 }
 TERMINAL = {"class": "n4m:models.regularized.ridge", "params": {"alpha": 0.125}}
@@ -191,8 +190,8 @@ def case_document(method: str, name: str, dataset: dict, params: dict, output: s
         d = measured_d(dataset)
         # In the physical row order of each partition; a missing ID is left out, never filled.
         rows = {part: [sid for sid in document[part]["sample_ids"]
-                       if not (variant == "missing-d" and part == "evaluate"
-                               and sid == dataset["evaluate"]["sample_ids"][0])]
+                       if not (variant == "missing-d" and part == "fit"
+                               and sid == dataset["fit"]["sample_ids"][0])]
                 for part in ("fit", "evaluate")}
         document["external_parameter"] = {part: {"sample_ids": ids, "values": [d[sid] for sid in ids]}
                                           for part, ids in rows.items()}

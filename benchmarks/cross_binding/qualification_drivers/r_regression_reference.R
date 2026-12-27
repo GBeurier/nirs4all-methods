@@ -1,20 +1,18 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Execute the same R learner operations directly and through a public SDK recipe.
 
-args <- commandArgs(trailingOnly = TRUE)
-stopifnot(args[[1L]] %in% c("cli", "sdk", "cli-timing", "sdk-operator-timing", "cli-timing-worker", "sdk-timing-worker"))
-worker <- args[[1L]] %in% c("cli-timing-worker", "sdk-timing-worker")
-# sdk-operator-timing takes a fourth argument, the number of measured pairs after one warm-up pair.
-operator_timing <- identical(args[[1L]], "sdk-operator-timing")
-stopifnot(length(args) == if (worker) 1L else if (operator_timing) 4L else 3L)
-sdk <- args[[1L]] %in% c("sdk", "sdk-timing-worker") || operator_timing
-timing <- args[[1L]] %in% c("cli-timing", "cli-timing-worker")
-repetitions <- if (operator_timing) as.integer(args[[4L]]) else 0L
-stopifnot(!operator_timing || repetitions >= 2L)
-if (!worker) jobs <- jsonlite::read_json(args[[2L]])
-if (sdk) {
-  if (worker) invisible(capture.output(loadNamespace("nirs4all"))) else loadNamespace("nirs4all")
+# Core sends the controllers' functions and their environment to other R processes, but not the global environment.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (identical(environment(), globalenv())) {
+  sys.source(script, new.env())
+  quit(save = "no")
 }
+args <- commandArgs(trailingOnly = TRUE)
+stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "cli-timing"))
+sdk <- args[[1L]] == "sdk"
+timing <- args[[1L]] == "cli-timing"
+jobs <- jsonlite::read_json(args[[2L]])
+if (sdk) source(file.path(dirname(script), "sdk_fit.R"), local = TRUE)
 
 matrix_rows <- function(rows) {
   matrix(vapply(unlist(rows, recursive = FALSE), function(v)
@@ -240,7 +238,7 @@ predict_reference <- function(options, state, X) {
     })
 }
 
-measure <- function(job, prepare_only = FALSE) {
+measure <- function(job) {
   X <- matrix_rows(job$x)
   Y <- matrix_rows(job$y)
   query <- matrix_rows(job$query)
@@ -261,13 +259,12 @@ measure <- function(job, prepare_only = FALSE) {
     sys.source(options$affine_source, envir = env)
     affine <- env$fit_reference
   }
-  allow_missing <- job$method == "models.specialized.missing_aware_nipals"
   arm_names <- if (timing) "reference" else names(job$recipes)
   runners <- lapply(arm_names, function(arm) {
     is_native <- identical(arm, "methods")
     is_cpp <- identical(arm, "cpp")
     paired <- !is.null(job$cpp)
-    clock_operation <- !is_cpp && (timing || worker || (paired && !sdk))
+    clock_operation <- !is_cpp && (timing || (paired && !sdk))
     path <- job$recipes[[arm]]
     expected <- if (is_native || is_cpp) job$method_options else options$parameters
     draws <- NULL
@@ -285,40 +282,6 @@ measure <- function(job, prepare_only = FALSE) {
         values <- predict_reference(options, state, x)
         if (timing) values else matrix(as.numeric(values), nrow = nrow(x))
       }
-    # Operator clocks: each interval covers exactly one fit or predict callback of the
-    # controller; recording the interval and the input shape happens after it closes.
-    clock <- new.env()
-    reset_clock <- function() {
-      clock$fit <- numeric(0)
-      clock$predict <- numeric(0)
-      clock$fit_shapes <- list()
-      clock$predict_shapes <- list()
-    }
-    reset_clock()
-    controller_fit <- if (!operator_timing && (!paired || is_cpp)) fit else function(x, y) {
-      started <- microbenchmark::get_nanotime()
-      state <- fit(x, y)
-      finished <- microbenchmark::get_nanotime()
-      clock$fit <- c(clock$fit, finished - started)
-      clock$fit_shapes <- c(clock$fit_shapes, list(dim(as.matrix(x))))
-      state
-    }
-    controller_predict <- if (!operator_timing && (!paired || is_cpp)) predict else function(state, x) {
-      started <- microbenchmark::get_nanotime()
-      values <- predict(state, x)
-      finished <- microbenchmark::get_nanotime()
-      clock$predict <- c(clock$predict, finished - started)
-      clock$predict_shapes <- c(clock$predict_shapes, list(dim(as.matrix(x))))
-      values
-    }
-    if (sdk) {
-      factory <- function(params) {
-        stopifnot(identical(params, expected))
-        nirs4all::nirs4all_controller(controller_fit, controller_predict, name = arm,
-                                      allow_missing = allow_missing, multi_output = TRUE)
-      }
-      pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(path, setNames(list(factory), paste0("r.qualification.", arm)))
-    }
     execute <- function(x, y, test) {
       # Subset the fold rows before the clock: the native arm receives sliced arrays.
       force(x)
@@ -326,8 +289,13 @@ measure <- function(job, prepare_only = FALSE) {
       force(test)
       if (clock_operation) started <- microbenchmark::get_nanotime()
       if (sdk) {
-        state <- nirs4all::nirs4all_fit(pipeline, x, y)
-        values <- nirs4all::nirs4all_predict(state, test)
+        controller <- function(params) {
+          stopifnot(identical(params, expected))
+          library_controller(fit, predict, rownames(x), multi_output = TRUE)
+        }
+        recipe <- with_controllers(path, setNames(list(controller), paste0("r.qualification.", arm)))
+        run <- fit_recipe(recipe, unname(x), unname(if (ncol(y) == 1L) y[, 1L] else y), rownames(x))
+        values <- nirs4all::nirs4all_predict(run, unname(test))$y_pred
       } else {
         values <- predict(fit(x, y), test)
       }
@@ -335,7 +303,6 @@ measure <- function(job, prepare_only = FALSE) {
       matrix(as.numeric(values), nrow = nrow(test))
     }
     function() {
-      reset_clock()
       operation_ns <<- 0
       start <- microbenchmark::get_nanotime()
       fold_results <- lapply(job$folds, function(fold) {
@@ -350,14 +317,11 @@ measure <- function(job, prepare_only = FALSE) {
       draws <<- options$draws
       result <- execute(X, Y, query)
       elapsed <- (microbenchmark::get_nanotime() - start) / 1e6
-      if (paired && sdk && !is_cpp) elapsed <- sum(clock$fit, clock$predict) / 1e6
-      else if (is_cpp || clock_operation) elapsed <- operation_ns / 1e6
+      if (clock_operation || (is_cpp && !sdk)) elapsed <- operation_ns / 1e6
       stopifnot(all(is.finite(result)))
-      c(list(values = lapply(seq_len(nrow(result)), function(i) as.list(result[i, ])), folds = fold_results,
-             elapsed_ms = elapsed,
-             recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL),
-        if (operator_timing) list(fit_ns = clock$fit, predict_ns = clock$predict,
-                                  fit_shapes = clock$fit_shapes, predict_shapes = clock$predict_shapes))
+      list(values = lapply(seq_len(nrow(result)), function(i) as.list(result[i, ])), folds = fold_results,
+           elapsed_ms = elapsed,
+           recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL)
     }
   })
   names(runners) <- arm_names
@@ -366,38 +330,10 @@ measure <- function(job, prepare_only = FALSE) {
                   reference_version = library_version,
                   r_sdk_version = if (sdk) as.character(utils::packageVersion("nirs4all")) else NULL,
                   r_sdk_path = if (sdk) find.package("nirs4all") else NULL)
-  if (sdk && worker) {
-    runtime$r_sdk_code_sha256 <- digest::digest(file = system.file("R", "nirs4all.rdb", package = "nirs4all"),
-      algo = "sha256")
-  }
   metadata <- list(fit_ids = job$fit_ids, query_ids = job$query_ids, fixture_sha256 = job$fixture_sha256,
                    inputs = list(x_train = mat_digest(X), y_train = mat_digest(Y), x_eval = mat_digest(query)),
                    runtime = runtime)
-  if (prepare_only) {
-    metadata$na_f64le <- paste(sprintf("%02x", as.integer(writeBin(NA_real_, raw(), size = 8L,
-      endian = "little"))), collapse = "")
-    return(c(list(runners = runners), metadata))
-  }
-  arms <- if (!operator_timing) lapply(runners, function(run) run()) else {
-    # One warm-up pair, then measured pairs in alternating arm order inside this process.
-    first <- list()
-    trials <- setNames(lapply(arm_names, function(arm) list()), arm_names)
-    for (trial in 0:repetitions) {
-      for (arm in if (trial %% 2L) arm_names else rev(arm_names)) {
-        observed <- runners[[arm]]()
-        if (trial == 0L) {
-          first[[arm]] <- observed
-          next
-        }
-        stopifnot(identical(observed$values, first[[arm]]$values),
-                  identical(observed$folds, first[[arm]]$folds))
-        trials[[arm]] <- c(trials[[arm]], list(observed[c("elapsed_ms", "fit_ns", "predict_ns")]))
-      }
-    }
-    lapply(setNames(arm_names, arm_names), function(arm) c(
-      first[[arm]][c("values", "folds", "recipe_sha256", "fit_shapes", "predict_shapes")],
-      list(trials = trials[[arm]])))
-  }
+  arms <- lapply(runners, function(run) run())
   c(list(arms = arms), metadata)
 }
 
@@ -407,33 +343,6 @@ if (nzchar(Sys.getenv("N4M_ANCHORED_LIBRARY_SHA256"))) {
   mapped <- unique(sub("^.*[[:space:]](/[^[:space:]]+)$", "\\1", entries))
   stopifnot(length(mapped) == 1L,
             identical(digest::digest(file = mapped, algo = "sha256"), Sys.getenv("N4M_ANCHORED_LIBRARY_SHA256")))
-}
-if (worker) {
-  send <- function(result) {
-    cat(jsonlite::toJSON(result, auto_unbox = TRUE, digits = I(17), null = "null"), "\n", sep = "")
-    flush(stdout())
-  }
-  send(list(identity = list(language_version = as.character(getRversion()),
-    methods_revision = n4m::n4m_git_revision())))
-  input <- file("stdin", open = "r")
-  repeat {
-    line <- readLines(input, n = 1L)
-    if (!length(line)) break
-    request <- jsonlite::fromJSON(line, simplifyVector = FALSE)
-    response <- tryCatch({
-      if (request$op == "prepare") {
-        ignored <- capture.output(prepared <- measure(request$job, prepare_only = TRUE))
-        prepared[setdiff(names(prepared), "runners")]
-      } else {
-        # Some packages write diagnostics to stdout. Keep the protocol stream JSON.
-        ignored <- capture.output(observed <- prepared$runners[[request$arm]]())
-        observed
-      }
-    }, error = function(error) list(error = conditionMessage(error)))
-    send(response)
-  }
-  close(input)
-  quit(save = "no", status = 0L)
 }
 out <- setNames(lapply(jobs, function(job) {
   result <- tryCatch(measure(job), error = function(error) list(error = conditionMessage(error)))

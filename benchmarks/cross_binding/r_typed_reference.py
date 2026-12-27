@@ -203,7 +203,7 @@ def run(jobs: list[dict], directory: Path, rscript: str) -> dict[str, dict]:
             )
         sdk["receipt"] = {
             "sdk_execution": {
-                "entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                "entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                 "recipe_format": "json",
                 "recipe": text,
                 "recipe_sha256": sdk["recipe_sha256"],

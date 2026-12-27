@@ -18,7 +18,7 @@ sample filter fitted on the fit partition, whose result is the
    - ``wasm``: Core WASM ``N4mRolePipeline.fitSpectra`` + ``calibrationRetention``;
    - ``rust-dynamic`` / ``rust-linked``: Core Rust ``N4mRolePipeline::fit_spectra``
      + ``calibration_retention`` (``--retention`` of the Rust qualification host);
-   - ``r``: R SDK ``nirs4all_fit_role_recipe`` + ``nirs4all_calibration_retention``;
+   - ``r``: R SDK ``nirs4all_run`` (keep mask of the fitted filter);
    - ``octave``: packaged DAG-ML REFIT of the retention recipe in the Octave Methods
      controller, typed data port ``calibration_keep_mask``;
 

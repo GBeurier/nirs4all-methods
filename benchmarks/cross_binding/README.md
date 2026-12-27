@@ -620,7 +620,7 @@ the archived evaluate order.
 
 `reversed` permutes the fit rows, the evaluate rows and their D. It must
 match by sample ID, and a positional comparison must be refused.
-`missing-d` drops the D of one evaluate row, and every route must refuse it.
+`missing-d` drops the D of one fit row, and every route must refuse it.
 `invalid-rank` sets `rank: 0`, below the manifest minimum of 1, and every
 route must refuse it. Each archived-variant run is sealed as a results-only
 Core archive and reopened. `--cold OUT` refits every sealed archive in a

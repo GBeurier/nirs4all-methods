@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Calibration retention through the R SDK: one case JSON written by
-# run_retention_hosts.py is fitted with nirs4all_fit_role_recipe on the fit
-# partition, and the result is nirs4all_calibration_retention (the Methods ABI
-# 2.27 fit keep mask of that fit, mapped to the fit sample IDs).
+# run_retention_hosts.py runs in nirs4all_run() on the fit partition. The result
+# is the keep mask that the fitted filter reports for its rows, by sample ID.
 #
 # usage: Rscript r_host.R CASE_JSON
 suppressPackageStartupMessages({
@@ -20,16 +19,18 @@ y <- vapply(fit$y, function(row) {
 }, numeric(1))
 ids <- vapply(fit$sample_ids, as.character, character(1))
 recipe_path <- paste0(case_path, ".pipeline.json")
-write_json(list(pipeline = spec$steps), recipe_path, auto_unbox = TRUE, digits = NA)
+step <- spec$steps[[1L]]
+write_json(list(steps = list(list(method_id = sub("^n4m:", "", step$class), role = "sample_filter", params = step$params)),
+                candidates = list(structure(list(), names = character()))), recipe_path, auto_unbox = TRUE, digits = NA)
 started <- microbenchmark::get_nanotime()
-fitted <- nirs4all_fit_role_recipe(recipe_path, X, y, sample_ids = ids)
-result <- nirs4all_calibration_retention(fitted)
+run <- nirs4all_run(recipe_path, nirs4all_dataset(X, y, ids), save_artifacts = FALSE, save_charts = FALSE)
+mask <- run$blocks[[length(run$blocks)]]$mask
+keep <- unlist(mask$keep)[match(ids, unlist(mask$sample_ids))]
 elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
 out <- list(
-  output = list(name = result$name, input_partition = result$input_partition,
-                sample_ids = I(result$sample_ids), values = I(result$values),
-                retained_ids = I(result$retained_ids)),
-  api = "nirs4all R SDK nirs4all_fit_role_recipe/nirs4all_calibration_retention",
+  output = list(name = "calibration-keep-mask", input_partition = "fit", sample_ids = I(ids), values = I(keep),
+                retained_ids = I(ids[keep])),
+  api = "nirs4all R SDK nirs4all_run",
   runtime = list(r = R.version.string, nirs4all = as.character(packageVersion("nirs4all")),
                  n4m = as.character(packageVersion("n4m")), methods_version = n4m::n4m_version(),
                  methods_revision = n4m::n4m_git_revision(), elapsed_ms = elapsed_ms,

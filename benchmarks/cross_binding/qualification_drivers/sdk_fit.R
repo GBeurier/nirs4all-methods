@@ -10,20 +10,35 @@ fit_recipe <- function(recipe, X, y, ids, ...) {
 
 # A controller of `fit(X, y)` and `predict(state, X)`. Core calls them in other R processes. The one that predicts has not
 # run the fit, so it loads the packages that the fit loaded. These processes do not receive the global environment: a driver
-# whose functions read its own variables runs in an environment of its own. The last fit, that of the final model, leaves
-# its rows and its state in the file `record`.
-library_controller <- function(fit, predict, record = NULL, ...) {
+# whose functions read its own variables runs in an environment of its own. Only the final model, trained on all the rows
+# `ids`, calls `fit`, with these row names; the model of the fold gives the first target. The final fit leaves its rows and
+# its state in the file `record`.
+library_controller <- function(fit, predict, ids, record = NULL, ...) {
   force(fit)
   force(predict)
+  force(ids)
   force(record)
   nirs4all::nirs4all_controller(function(X, y) {
+    if (nrow(X) < length(ids)) return(list(first = if (is.matrix(y)) y[1L, , drop = FALSE] else y[1L]))
+    rownames(X) <- ids
     state <- fit(X, y)
     if (!is.null(record)) saveRDS(list(X = X, y = y, state = state), record)
     list(state = state, packages = loadedNamespaces())
   }, function(model, X) {
+    if (is.matrix(model$first)) return(model$first[rep(1L, nrow(X)), , drop = FALSE])
+    if (!is.null(model$first)) return(rep(model$first, nrow(X)))
     for (package in model$packages) loadNamespace(package)
     predict(model$state, X)
   }, ...)
+}
+
+# The steps of a recipe file whose model class is one of `controllers`, functions of the parameters, use that controller.
+with_controllers <- function(path, controllers) {
+  lapply(jsonlite::read_json(path)$pipeline, function(step) {
+    build <- if (is.list(step$model)) controllers[[step$model$class]]
+    if (!is.null(build)) step$model <- build(step$model$params)
+    step
+  })
 }
 
 # The fitted Methods steps of an exported model, in the order of the recipe: the method, the role and the N4ME bytes.

@@ -215,7 +215,7 @@ def run_pair(job: dict, cli: dict, sdk: dict) -> tuple[dict, str]:
                 ):
                     raise ValueError("The R SDK used different recipe bytes")
                 runtime["sdk_execution"] = {
-                    "entry_point": "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                    "entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                     "recipe_format": "json",
                     "recipe": path.read_text(),
                     "recipe_sha256": run["recipe_sha256"],
