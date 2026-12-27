@@ -15,6 +15,9 @@ suppressPackageStartupMessages({
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) stop("Usage: Rscript direct_spectral.R REQUEST.json OUT.json", call. = FALSE)
 request <- fromJSON(args[[1L]], simplifyVector = FALSE)
+# A case with `sdk_recipe` runs this recipe of the nirs4all SDK in place of the binding call.
+if (any(vapply(request$cases, function(item) !is.null(item$sdk_recipe), NA)))
+  source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
 
 read_f64 <- function(path) {
   size <- file.info(path)$size
@@ -70,16 +73,18 @@ run_case <- function(item) {
     if (is.null(item$sdk_recipe)) {
       return(n4m_augment(model, x, y = if (operation == "procedure") y else NULL, axis = axis))
     }
-    factory <- function(options) nirs4all::nirs4all_controller(
-      name = "r.qualification.augmentation",
-      fit = function(X, y) {
-        augmenter <- do.call(getExportedValue("n4m", constructor), lapply(options, unlist))
-        n4m_augment(augmenter, X, y = if (operation == "procedure") y else NULL, axis = axis)
-      },
-      predict = function(state, X) stop("The qualification observes training augmentation only."))
-    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(item$sdk_recipe,
-                     list(r.qualification.augmentation = factory))
-    nirs4all::nirs4all_fit(pipeline, x, as.vector(y))$state
+    ids <- sprintf("row%d", seq_len(nrow(x)))
+    axes <- if (!is.null(axis)) list(wavelengths = axis, unit = item$axis_unit)
+    run <- do.call(fit_recipe, c(list(item$sdk_recipe, x, as.vector(y), ids), axes))
+    # The rows of the training set come first in the block, then one new row for each of them.
+    block <- run$blocks[[length(run$blocks)]]
+    made <- seq_len(nrow(x)) + nrow(x)
+    stopifnot(identical(unlist(block$sample_ids[-made]), ids), identical(unlist(block$parents), ids))
+    values <- do.call(rbind, lapply(block$values[made], as.numeric))
+    if (is.null(block$mixing)) return(values)
+    list(X = values, Y = as.numeric(unlist(block$targets[made])),
+         lineage = list(partner_indices = match(vapply(block$mixing, `[[`, "", "partner"), ids),
+                        primary_weights = vapply(block$mixing, `[[`, 0, "primary_weight")))
   }
   bits <- function(value) paste(sprintf("%02x", as.integer(
     writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
@@ -138,12 +143,18 @@ run_case <- function(item) {
     }
   } else if (operation %in% c("predict_labels", "decision_scores", "predict_probabilities")) {
     if (!is.null(item$sdk_recipe)) {
-      labels <- factor(as.vector(y), levels = seq_along(item$classes) - 1L)
-      fitted <- nirs4all::nirs4all_fit_role_recipe(item$sdk_recipe, x, labels)
+      fitted <- fit_recipe(item$sdk_recipe, x, as.vector(y), sprintf("row%d", seq_len(nrow(x))))
+      predicted <- nirs4all::nirs4all_predict(fitted, evaluation)
       values <- switch(operation,
-        predict_labels = as.integer(nirs4all::nirs4all_predict(fitted, evaluation)) - 1L,
-        decision_scores = predict(fitted$role_pipeline, evaluation, type = "decision"),
-        predict_probabilities = nirs4all::nirs4all_predict_proba(fitted, evaluation))
+        predict_labels = as.numeric(predicted$y_pred),
+        predict_probabilities = predicted$y_proba,
+        decision_scores = {
+          # The SDK gives labels and probabilities. The scores come from the Methods model in the exported file.
+          file <- tempfile(fileext = ".n4a")
+          on.exit(unlink(file), add = TRUE)
+          nirs4all::nirs4all_export(fitted, file)
+          predict(n4m_estimator_import(fitted_steps(file)[[1L]]$n4me), evaluation, type = "decision")
+        })
       out <- as.matrix(values)
       result$recipe_sha256 <- digest::digest(file = item$sdk_recipe, algo = "sha256")
     } else {

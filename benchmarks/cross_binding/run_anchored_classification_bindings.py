@@ -245,7 +245,7 @@ def native_host_results(args, fixtures, available, family, mode):
             )
             if mode == "sdk":
                 api = (
-                    "nirs4all::nirs4all_fit_role_recipe"
+                    "nirs4all::nirs4all_run"
                     if family == "r"
                     else "nirs4all.runHostPipeline"
                 )

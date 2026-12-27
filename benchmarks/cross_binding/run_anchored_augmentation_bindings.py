@@ -225,7 +225,7 @@ def direct_rows(args, requests, available, fixtures, sdk_family=None):
                             f"{request['id']}: the SDK executed a different recipe"
                         )
                     api = (
-                        "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit"
+                        "nirs4all::nirs4all_run"
                         if family == "r"
                         else "nirs4all.runHostPipeline"
                     )
@@ -397,16 +397,24 @@ def host_sdk_requests(args, fixtures, available, family):
             args.out / f"inputs-{family}", cell, entry, arrays
         )
         recipe = fixture["recipe"].with_name(f"{family}.pipeline.json")
-        node = (
-            {"model": {"class": "r.qualification.augmentation", "params": params}}
-            if family == "r"
-            else {"operator": method, "params": params}
-        )
-        write_json(recipe, {"pipeline": [node]})
+        if family == "r":
+            step = {
+                "method_id": method,
+                "role": "augmenter",
+                # The run always records the parents of a mixed row.
+                "params": {k: v for k, v in params.items() if k != "return_lineage"},
+                "augmentation_policy": {"sample_scope": "train_only", "feature_scope": "none"},
+            }
+            if "axis" in arrays:
+                step["fit_inputs"] = {"axis": {"source": True, "unit": fit["axis_unit"]}}
+            write_json(recipe, {"steps": [step], "candidates": [{}]})
+        else:
+            write_json(recipe, {"pipeline": [{"operator": method, "params": params}]})
         yield {
             **request,
             "operation": "procedure" if args.mixture else "augment",
             "sdk_recipe": str(recipe),
+            "axis_unit": fit["axis_unit"],
             **({"sdk_path": str(args.octave_sdk)} if family == "octave" else {}),
         }
 
