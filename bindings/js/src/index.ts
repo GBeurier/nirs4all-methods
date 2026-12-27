@@ -122,9 +122,14 @@ export { rank, type RankingMethod, type RankingOptions, type RankingCandidate,
 export { mixedEffects, fanova, normalizeLoss, type MixedEffectsOptions, type MixedEffectsResult,
          type FanovaOptions, type FanovaResult, type IntegerOption } from "./componentAnalysis.js";
 export { explainModel, explainModelSync, linearShap, explainLinearEstimator, explainLinearPipeline, treeShap, groupsFixedWidth, groupsFromRanges,
+         defaultGroupWidth, groupsBySource, backgroundRows, affineForm, affineFormSync,
+         type AffineForm, type AffineFormInput, type AffineFormSyncInput,
          summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles,
          type ProfileAggregation, type ExplainMethod, type ExplainBaseline, type AttributionKind,
          type ExplainOptions, type PredictBatch, type FeatureGrouping, type ExplainModelInput,
          type ExplainModelSyncInput, type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
+
+export { TransferChoiceSession, transferChoice, transferChoiceDefaultCandidates, type TransferChoiceOptions,
+         type TransferCandidate, type RankedChain, type TransferRanking } from "./transferChoice.js";
 
 export { CompositeFilter, type CompositeFilterSpec, type CompositeFilterResult } from "./compositeFilter.js";

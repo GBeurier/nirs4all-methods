@@ -423,6 +423,19 @@ console.log(result.exactness, result.additivityMaxAbsError);
 const { meanAbs, meanSigned } = summarizeAttributions(result, 0);
 ```
 
+`seed` is an unsigned 64-bit integer: a bigint above `Number.MAX_SAFE_INTEGER`.
+`defaultGroupWidth`, `groupsBySource` and `backgroundRows` give the usual setup of an
+explanation. `affineForm` finds the coefficients of a model known by its predictions
+only, for `linearShap`, or `null` when the model is not affine.
+
+## Preprocessing for a second instrument
+
+`transferChoice` ranks chains of steps that bring the spectra of a second instrument close
+to those of the first. The search and the score are native, and `apply` makes the steps.
+`transferChoiceDefaultCandidates` gives 18 usual steps. `TransferChoiceSession` is the same
+search one chain at a time, for steps that need `await`. With native steps only, the class
+`TransferChoice` does everything in one call.
+
 | Kind | Exactness | Additive | `groupAggregation` |
 | --- | --- | --- | --- |
 | `exact_shap` (groups ≤ 16) | `exact` | yes | `group_game` |

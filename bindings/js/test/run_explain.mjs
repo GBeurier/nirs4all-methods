@@ -7,8 +7,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-    explainModel, explainModelSync, groupsFixedWidth, groupsFromRanges, linearShap, loadModule,
-    N4mError, summarizeAttributions, treeShap,
+    affineForm, affineFormSync, backgroundRows, defaultGroupWidth, explainModel, explainModelSync,
+    groupsBySource, groupsFixedWidth, groupsFromRanges, linearShap, loadModule, N4mError,
+    summarizeAttributions, treeShap,
 } from "../dist/index.js";
 
 await loadModule();
@@ -251,6 +252,50 @@ for (let r = 0; r < 2; r += 1) {
     assert.ok(Math.abs(grouped.attributions[r * 2 + 1] - analytic[r * 3 + 2]) < 1e-12);
 }
 
+// ---- setup of an explanation: the cases of the Rust tests --------------------
+const rows100 = Array.from({ length: 100 }, (_, i) => 99 - i);
+// Python: sorted(range(100), key=lambda row: hashlib.sha256(f"{seed}:{row}".encode()).digest())[:7]
+assert.deepEqual(backgroundRows(rows100, 7, 12345), [3, 15, 31, 40, 50, 53, 92]);
+assert.deepEqual(backgroundRows(rows100, 7, 2n ** 64n - 1n), [2, 23, 73, 74, 79, 81, 91]);
+assert.deepEqual(backgroundRows([9, 2], 5, 1), [2, 9]);
+assert.throws(() => backgroundRows([], 5, 1), N4mError);
+assert.throws(() => backgroundRows([1, 2], 1, 2n ** 64n), /seed must be/);
+assert.throws(() => backgroundRows([1, 2], 1, 2 ** 53), /seed must be/);
+
+assert.equal(defaultGroupWidth("linear_shap", 700), 1);
+assert.equal(defaultGroupWidth("exact_shap", 161), 11);
+assert.equal(defaultGroupWidth("permutation_shap", 21), 20);
+assert.throws(() => defaultGroupWidth("deep_shap", 5), /unknown explain method/);
+const bySource = groupsBySource(9, 3, [0, 5, 5]);
+assert.deepEqual([Array.from(bySource.featureGroup), bySource.nGroups], [[0, 0, 0, 1, 1, 2, 2, 2, 3], 4]);
+assert.deepEqual(Array.from(groupsBySource(5, 4).featureGroup), [0, 0, 0, 0, 1]);
+assert.throws(() => groupsBySource(5, 4, [1]), /source_starts/);
+
+const formX = matrix(2, 3, [1, 2, 0, 5, 2, 0]), formBackground = matrix(2, 3, [0, 2, 0, 2, 2, 0]);
+const bentModel = bend => (rows, n, p) => {
+    assert.ok(n <= 3);
+    return Float64Array.from({ length: n * 2 }, (_, i) => {
+        const z = rows.subarray((i >> 1) * p);
+        return i % 2 ? z[0] + bend * z[0] * z[0] : 3 * z[0] - z[1] + 0.5 * z[2] + 7;
+    });
+};
+const form = affineFormSync({ X: formX, background: formBackground, predictBatch: bentModel(0), maxBatchRows: 3 });
+assert.deepEqual([form.coefficients.rows, form.coefficients.cols], [3, 2]);
+assert.deepEqual(Array.from(form.coefficients.data), [3, 1, -1, 0, 0.5, 0]);
+assert.deepEqual([Array.from(form.intercept), Array.from(form.reference)], [[7, 0], [1, 2, 0]]);
+assert.deepEqual(Array.from(linearShap({ X: formX, ...form }).attributions).slice(6), [12, 4, 0, 0, 0, 0]);
+assert.equal(await affineForm({ X: formX, background: formBackground, maxBatchRows: 3,
+    predictBatch: async (...batch) => bentModel(1)(...batch) }), null);
+assert.throws(() => affineFormSync({ X: matrix(1, 3, [NaN, 2, 0]), background: formBackground,
+    predictBatch: bentModel(0) }), error => error instanceof N4mError && error.status === 7);
+assert.throws(() => affineFormSync({ X: formX, background: formBackground, predictBatch: () => [1] }), /expected/);
+
+// The seed of an explanation has 64 bits.
+const drawn = seed => explainModelSync({ X: X3, background: bg3, predictBatch: interact,
+    options: { method: "permutation_shap", nPermutations: 1, seed } });
+assert.equal(drawn(2n ** 64n - 1n).settings.seed, "18446744073709551615");
+assert.deepEqual([drawn(3n).settings.seed, drawn(3n).attributions], [3, drawn(3).attributions]);
+
 // ---- boundary validation -----------------------------------------------------
 const base = { X, background, nOutputs: 1, predictBatch: linearPredict };
 await assert.rejects(explainModel({ ...base, options: { nPermutation: 3 } }), /unknown explain option/);
@@ -276,4 +321,4 @@ assert.throws(() => treeShap({ X: Xt, trees: { ...trees, treeOffsets: [0, 5, 9] 
 assert.throws(() => treeShap({ X: Xt, trees: { ...trees, value: new Float64Array(7) } }), /trees.value/);
 assert.throws(() => treeShap({ X: Xt, trees: { ...trees, decisionType: 2 } }), /decisionType/);
 
-console.log("JS explainability: sessions (sync/async/abort/failure), linear, tree, grouping and validation OK");
+console.log("JS explainability: sessions (sync/async/abort/failure), linear, tree, setup, grouping and validation OK");

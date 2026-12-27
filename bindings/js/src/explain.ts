@@ -32,8 +32,8 @@ export interface ExplainOptions {
     limeRidge?: number;
     /** Upper bound of rows per requested batch (default 4096). */
     maxBatchRows?: number;
-    /** Sampling seed: a nonnegative integer < 2^53 (default 0). */
-    seed?: number;
+    /** Sampling seed, uint64 (default 0): a bigint for the values above Number.MAX_SAFE_INTEGER. */
+    seed?: number | bigint;
     /** "gradient" only: relative central-difference step, h_j = gradientStep * s_j (default 1e-3). */
     gradientStep?: number;
 }
@@ -153,7 +153,7 @@ const MAX_HEAP_BYTES = 0x7fffffff;
 // ---- marshalling helpers ----------------------------------------------------
 
 /** Tracks WASM heap allocations of one call; free() releases all of them. */
-class Arena {
+export class Arena {
     private readonly ptrs: number[] = [];
     alloc(bytes: number): number {
         if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > MAX_HEAP_BYTES) {
@@ -188,11 +188,11 @@ function readF64(ptr: number, n: number): Float64Array {
     return getModule().HEAPF64.slice(ptr / 8, ptr / 8 + n);
 }
 
-function readI64(ptr: number): number {
+export function readI64(ptr: number): number {
     return Number(new DataView(getModule().HEAPU8.buffer).getBigInt64(ptr, true));
 }
 
-function checkMatrix(name: string, x: Matrix, allowEmptyRows = false): void {
+export function checkMatrix(name: string, x: Matrix, allowEmptyRows = false): void {
     if (!(x?.data instanceof Float64Array) || !Number.isSafeInteger(x.rows) ||
         !Number.isSafeInteger(x.cols) || x.rows < (allowEmptyRows ? 0 : 1) || x.cols < 1 ||
         x.data.length !== x.rows * x.cols) {
@@ -200,7 +200,15 @@ function checkMatrix(name: string, x: Matrix, allowEmptyRows = false): void {
     }
 }
 
-function checkIntegers(name: string, values: ArrayLike<number>, length: number): void {
+/** A uint64 seed for an i64 slot. */
+export function seedValue(seed: number | bigint): bigint {
+    if (typeof seed === "bigint" ? seed >= 0n && seed < 1n << 64n : Number.isSafeInteger(seed) && seed >= 0) {
+        return BigInt(seed);
+    }
+    throw new Error("seed must be a nonnegative integer: a number below 2^53 or a bigint below 2^64");
+}
+
+export function checkIntegers(name: string, values: ArrayLike<number>, length: number): void {
     if (values == null || values.length !== length) {
         throw new Error(`${name} must have ${length} entries`);
     }
@@ -334,7 +342,7 @@ function* explainSession(input: ExplainModelInput): Generator<PredictionRequest,
     const nPermutations = options.nPermutations ?? 10;
     const nCoalitions = options.nCoalitions ?? 0;
     const maxBatchRows = options.maxBatchRows ?? DEFAULT_MAX_BATCH_ROWS;
-    const seed = options.seed ?? 0;
+    const seed = seedValue(options.seed ?? 0);
     if (!Number.isSafeInteger(nPermutations) || nPermutations < 1) {
         throw new Error("nPermutations must be a positive integer");
     }
@@ -343,9 +351,6 @@ function* explainSession(input: ExplainModelInput): Generator<PredictionRequest,
     }
     if (!Number.isSafeInteger(maxBatchRows) || maxBatchRows < 1) {
         throw new Error("maxBatchRows must be a positive integer");
-    }
-    if (!Number.isSafeInteger(seed) || seed < 0) {
-        throw new Error("seed must be a nonnegative integer below 2^53");
     }
     if (options.gradientStep !== undefined &&
         (!Number.isFinite(options.gradientStep) || options.gradientStep <= 0)) {
@@ -518,7 +523,8 @@ function* explainSession(input: ExplainModelInput): Generator<PredictionRequest,
                 lime_kernel_width: method === "lime" ? (options.limeKernelWidth ?? 0) : null,
                 lime_ridge: method === "lime" ? (options.limeRidge ?? 1) : null,
                 max_batch_rows: maxBatchRows,
-                seed,
+                // Exact text above Number.MAX_SAFE_INTEGER.
+                seed: seed <= Number.MAX_SAFE_INTEGER ? Number(seed) : seed.toString(),
                 n_outputs_inferred: input.nOutputs === undefined,
                 total_evaluations: total,
                 gradient_step: gradient ? (options.gradientStep ?? 1e-3) : null,
@@ -752,6 +758,190 @@ export function groupsFixedWidth(nFeatures: number, width: number): FeatureGroup
         return { featureGroup: toInt32(groups, nFeatures), nGroups: readI64(count) };
     } finally {
         arena.free();
+    }
+}
+
+/** Width of the groups when the user gives none (explain.h): 1 for "linear_shap" and "gradient",
+ *  at most 16 groups for "exact_shap", 20 columns for the others when there are more than 20. */
+export function defaultGroupWidth(method: ExplainMethod | "linear_shap", nFeatures: number): number {
+    if (method !== "linear_shap" && !Object.prototype.hasOwnProperty.call(METHOD_CODES, method)) {
+        throw new Error(`unknown explain method ${method}`);
+    }
+    checkIntegers("nFeatures", [nFeatures], 1);
+    const arena = new Arena();
+    let ctx: Context | null = null;
+    try {
+        ctx = Context.create();
+        const width = arena.alloc(8);
+        checkStatus(getModule().ccall("n4m_explain_default_group_width_v1", "number",
+            ["number", "number", "i64", "number"],
+            [ctx.handle, method === "linear_shap" ? -1 : METHOD_CODES[method], BigInt(nFeatures), width]) as number,
+            ctx.handle);
+        return readI64(width);
+    } finally {
+        arena.free();
+        ctx?.destroy();
+    }
+}
+
+/** Groups of `width` neighbouring columns that never join two sources. sourceStarts holds the first
+ *  column of each source, 0 first; empty = one source. */
+export function groupsBySource(nFeatures: number, width: number, sourceStarts: ArrayLike<number> = []):
+    FeatureGrouping {
+    checkIntegers("nFeatures and width", [nFeatures, width], 2);
+    checkIntegers("sourceStarts", sourceStarts, sourceStarts.length);
+    const arena = new Arena();
+    let ctx: Context | null = null;
+    try {
+        ctx = Context.create();
+        const size = Math.max(0, nFeatures);
+        const groups = arena.alloc(size * 8), count = arena.alloc(8);
+        checkStatus(getModule().ccall("n4m_explain_groups_by_source_v1", "number",
+            ["number", "i64", "i64", "number", "i64", "number", "i64", "number"],
+            [ctx.handle, BigInt(nFeatures), BigInt(width), arena.int64(sourceStarts), BigInt(sourceStarts.length),
+             groups, BigInt(size), count]) as number, ctx.handle);
+        return { featureGroup: toInt32(groups, size), nGroups: readI64(count) };
+    } finally {
+        arena.free();
+        ctx?.destroy();
+    }
+}
+
+/** Draw of the background: `count` of the row numbers `rows`, in rising order, or all of them.
+ *  The choice does not depend on the order of `rows`, and a larger count keeps the rows of a smaller one. */
+export function backgroundRows(rows: ArrayLike<number>, count: number, seed: number | bigint = 0): number[] {
+    checkIntegers("rows", rows, rows.length);
+    checkIntegers("count", [count], 1);
+    const drawSeed = seedValue(seed);
+    const arena = new Arena();
+    let ctx: Context | null = null;
+    try {
+        ctx = Context.create();
+        const size = Math.max(0, Math.min(count, rows.length));
+        const out = arena.alloc(size * 8), kept = arena.alloc(8);
+        checkStatus(getModule().ccall("n4m_explain_background_rows_v1", "number",
+            ["number", "number", "i64", "i64", "i64", "number", "i64", "number"],
+            [ctx.handle, arena.int64(rows), BigInt(rows.length), BigInt(count), drawSeed, out, BigInt(size),
+             kept]) as number, ctx.handle);
+        return Array.from(new BigInt64Array(getModule().HEAPU8.buffer, out, readI64(kept)), Number);
+    } finally {
+        arena.free();
+        ctx?.destroy();
+    }
+}
+
+/** Affine form f(z) = z . coefficients + intercept: the input of linearShap. */
+export interface AffineForm {
+    /** nFeatures x nOutputs. */
+    coefficients: Matrix;
+    intercept: Float64Array;
+    /** Mean row of the background. */
+    reference: Float64Array;
+}
+
+export interface AffineFormInput {
+    X: Matrix;
+    background: Matrix;
+    predictBatch: PredictBatch;
+    /** Largest accepted gap, times max(1, largest |prediction| of the output) (default 1e-6). */
+    tolerance?: number;
+    /** Upper bound of rows per requested batch (default 4096). */
+    maxBatchRows?: number;
+}
+
+export type AffineFormSyncInput = Omit<AffineFormInput, "predictBatch"> & {
+    predictBatch: ExplainModelSyncInput["predictBatch"];
+};
+
+/** Affine form of a model known by its predictions only: those of the mean row of the background,
+ *  then of this row with one column moved at a time. null when the model does not follow it on
+ *  every row of X and background. */
+export async function affineForm(input: AffineFormInput): Promise<AffineForm | null> {
+    const session = affineSession(input);
+    let step = session.next();
+    while (!step.done) step = session.next(await input.predictBatch(...step.value));
+    return step.value;
+}
+
+/** affineForm with a prediction callback that returns immediately. */
+export function affineFormSync(input: AffineFormSyncInput): AffineForm | null {
+    const session = affineSession(input);
+    let step = session.next();
+    while (!step.done) step = session.next(input.predictBatch(...step.value));
+    return step.value;
+}
+
+/** The probes [first, first + count) of the affine form (n4m_explain_affine_probes_v1). */
+function affineProbes(X: Matrix, background: Matrix, first: number, count: number): Float64Array {
+    const arena = new Arena();
+    const views: MatrixHandle[] = [];
+    let ctx: Context | null = null;
+    try {
+        ctx = Context.create();
+        for (const table of [X, background]) views.push(makeMatrixView(table.data, table.rows, table.cols));
+        const size = count * X.cols, out = arena.alloc(size * 8);
+        checkStatus(getModule().ccall("n4m_explain_affine_probes_v1", "number",
+            ["number", "number", "number", "i64", "i64", "number", "i64"],
+            [ctx.handle, views[0]!.viewPtr, views[1]!.viewPtr, BigInt(first), BigInt(count), out,
+             BigInt(size)]) as number, ctx.handle);
+        return readF64(out, size);
+    } finally {
+        views.forEach(view => view.free());
+        arena.free();
+        ctx?.destroy();
+    }
+}
+
+/** No native memory is held while the host predicts. */
+function* affineSession(input: Omit<AffineFormInput, "predictBatch">):
+    Generator<PredictionRequest, AffineForm | null, Predictions> {
+    const { X, background, tolerance = 1e-6, maxBatchRows = DEFAULT_MAX_BATCH_ROWS } = input;
+    checkMatrix("X", X);
+    checkMatrix("background", background);
+    if (!Number.isSafeInteger(maxBatchRows) || maxBatchRows < 1) {
+        throw new Error("maxBatchRows must be a positive integer");
+    }
+    const nFeatures = X.cols;
+    let nOutputs = 0;
+    const tables = [{ rows: nFeatures + 1, batch: (first: number, count: number) =>
+        affineProbes(X, background, first, count) },
+        ...[X, background].map(table => ({ rows: table.rows, batch: (first: number, count: number) =>
+            table.data.slice(first * nFeatures, (first + count) * nFeatures) }))];
+    const predictions: Matrix[] = [];
+    for (const { rows, batch } of tables) {
+        const parts: number[] = [];
+        for (let first = 0; first < rows; first += maxBatchRows) {
+            const count = Math.min(maxBatchRows, rows - first);
+            const answer = yield [batch(first, count), count, nFeatures];
+            if (nOutputs === 0) nOutputs = Math.max(1, Math.floor((answer?.length ?? 0) / count));
+            for (const value of toPredictions(answer, count, nOutputs)) parts.push(value);
+        }
+        predictions.push({ data: Float64Array.from(parts), rows, cols: nOutputs });
+    }
+    const arena = new Arena();
+    const views: MatrixHandle[] = [];
+    let ctx: Context | null = null;
+    try {
+        ctx = Context.create();
+        for (const table of [X, background, ...predictions]) {
+            views.push(makeMatrixView(table.data, table.rows, table.cols));
+        }
+        const size = nFeatures * nOutputs;
+        const coefficients = arena.alloc(size * 8), intercept = arena.alloc(nOutputs * 8);
+        const reference = arena.alloc(nFeatures * 8), follows = arena.alloc(4);
+        const m = getModule();
+        checkStatus(m.ccall("n4m_explain_affine_form_v1", "number",
+            ["number", "number", "number", "number", "number", "number", "number", "number", "i64", "number",
+             "i64", "number", "i64", "number"],
+            [ctx.handle, ...views.map(view => view.viewPtr), tolerance, coefficients, BigInt(size), intercept,
+             BigInt(nOutputs), reference, BigInt(nFeatures), follows]) as number, ctx.handle);
+        if (m.getValue(follows, "i32") === 0) return null;
+        return { coefficients: { data: readF64(coefficients, size), rows: nFeatures, cols: nOutputs },
+                 intercept: readF64(intercept, nOutputs), reference: readF64(reference, nFeatures) };
+    } finally {
+        views.forEach(view => view.free());
+        arena.free();
+        ctx?.destroy();
     }
 }
 
