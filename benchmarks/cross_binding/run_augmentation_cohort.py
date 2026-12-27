@@ -2,8 +2,7 @@
 """Match Methods training-only augmentation across SDK hosts on one cohort.
 
 The cohort reuses the seeded positional witnesses of
-``run_augmentation_qualification`` for the operators this R SDK driver
-dispatches. Each case runs:
+``run_augmentation_qualification`` for the operators of ``METHODS``. Each case runs:
 
 * ``python-sdk-methods`` (binding, owner): the nirs4all Python SDK runs
   ``sample_augmentation`` with the ``n4m.roles`` augmenter and records the
@@ -12,13 +11,12 @@ dispatches. Each case runs:
   independent NumPy/SciPy equation. It draws from NumPy PCG64 with the same
   seed and draw order, so it is a matched replay at the existing ``5e-7``
   binary32 tolerance. Spline smoothing is deterministic.
-* ``r-sdk-fit`` (binding): the nirs4all R SDK fits a pipeline with the same
-  ``nirs4all_native_augmentation`` (positional values and seed) and a capture
-  controller. The learner must receive the augmented calibration rows in
-  cohort order with their own IDs, targets and feature names, and prediction
-  must receive the held-out rows unchanged. Rounded to the Python SDK's
+* ``r-sdk-fit`` (binding): ``nirs4all_run`` of the R SDK runs the same Methods
+  augmenter with the same parameters and seed. It must give one augmented row
+  for each calibration row, in cohort order, with its origin ID, target and
+  feature names, and the held-out rows must reach the model unchanged. Rounded to the Python SDK's
   binary32 storage, the R rows must equal the owner rows exactly.
-* ``r-sdk-dag-cv`` (binding): ``nirs4all_dag_cv_refit_predict`` runs DAG-ML CV
+* ``r-sdk-dag-cv`` (binding): ``nirs4all_run`` runs DAG-ML CV on declared folds
   with PLS and the augmentation. Each fold's out-of-fold predictions must
   equal a fold-local R SDK refit on the DAG's training rows exactly. The
   runner also reports a no-augmentation and a pre-split augmentation variant,
@@ -26,9 +24,8 @@ dispatches. Each case runs:
 
 Core seals the matched runs and the DAG fold-scope runs as two collections
 per method. ``--replay`` reruns each archived route in a fresh process and
-requires its recorded outputs exactly. The host availability record lists
-the results of the R driver's capability probes. Other SDK hosts have their
-own replay receipts.
+requires its recorded outputs exactly. Other SDK hosts have their own replay
+receipts.
 """
 
 from __future__ import annotations
@@ -42,7 +39,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from n4m import roles
 
 from benchmarks.cross_binding.matched_typed_evidence import (
     dag_audit,
@@ -68,128 +64,40 @@ from benchmarks.cross_binding.run_transform_qualification import (
 
 PROFILE = "sdk-augmentation-cohort-v1"
 DRIVER = Path(__file__).with_name("run_augmentation_cohort.R")
-CATALOG = Path(__file__).resolve().parents[2] / "catalog" / "methods"
 REFERENCE_TOLERANCE = 5e-7
-# R kind and positional order of n4m_augmentation_run, as in kAugmentations
-# (cpp/src/core/estimator/procedures.cpp).
-POSITIONAL = {
-    "augmentation.noise.gaussian_noise": ("gaussian_noise", ("sigma",)),
-    "augmentation.noise.multiplicative_noise": (
-        "multiplicative_noise",
-        ("sigma_gain",),
-    ),
-    "augmentation.noise.spike_noise": (
-        "spike_noise",
-        ("n_spikes_min", "n_spikes_max", "amplitude_min", "amplitude_max"),
-    ),
-    "augmentation.noise.hetero_noise": (
-        "hetero_noise",
-        ("noise_base", "noise_signal_dep"),
-    ),
-    "augmentation.drift.linear_drift": (
-        "linear_drift",
-        ("offset_min", "offset_max", "slope_min", "slope_max"),
-    ),
-    "augmentation.drift.path_length": (
-        "path_length",
-        ("path_length_std", "min_path_length"),
-    ),
-    "augmentation.spectral.band_perturb": (
-        "band_perturb",
-        ("n_bands", "bw_lo", "bw_hi", "gain_lo", "gain_hi", "offset_lo", "offset_hi"),
-    ),
-    "augmentation.spectral.band_mask": (
-        "band_mask",
-        ("n_bands_lo", "n_bands_hi", "bw_lo", "bw_hi", "mode"),
-    ),
-    "augmentation.spectral.channel_dropout": (
-        "channel_dropout",
-        ("dropout_prob", "mode"),
-    ),
-    "augmentation.spectral.gauss_jitter": (
-        "gauss_jitter",
-        ("sigma_lo", "sigma_hi", "kernel_width"),
-    ),
-    "augmentation.spectral.unsharp_mask": (
-        "unsharp_mask",
-        ("amount_lo", "amount_hi", "sigma", "kernel_width"),
-    ),
-    "augmentation.spectral.local_clip": (
-        "local_clip",
-        ("n_regions", "width_lo", "width_hi"),
-    ),
-    "augmentation.random.rotate_translate": (
-        "rotate_translate",
-        ("p_range", "y_factor"),
-    ),
-    "augmentation.random.random_x_op": (
-        "random_x_op",
-        ("op_kind", "operator_range_min", "operator_range_max"),
-    ),
-    "augmentation.scattering.scatter_sim_msc": (
-        "scatter_sim_msc",
-        ("a_low", "a_high", "b_low", "b_high"),
-    ),
-    "augmentation.scattering.dead_band": (
-        "dead_band",
-        (
-            "n_bands",
-            "width_low",
-            "width_high",
-            "noise_std",
-            "probability",
-            "variation_scope",
-        ),
-    ),
-    "augmentation.scattering.batch_effect": (
-        "batch_effect",
-        ("offset_std", "slope_std", "gain_std", "variation_scope"),
-    ),
-    "augmentation.splines.spline_smoothing": ("spline_smoothing", ()),
-    "augmentation.splines.spline_x_perturbations": (
-        "spline_x_perturb",
-        (
-            "spline_degree",
-            "perturbation_density",
-            "perturbation_range_min",
-            "perturbation_range_max",
-        ),
-    ),
-    "augmentation.splines.spline_y_perturbations": (
-        "spline_y_perturb",
-        ("spline_points", "perturbation_intensity"),
-    ),
-    "augmentation.splines.spline_x_simplification": (
-        "spline_x_simplify",
-        ("spline_points", "uniform"),
-    ),
-    "augmentation.splines.spline_curve_simplification": (
-        "spline_curve_simplify",
-        ("spline_points", "uniform"),
-    ),
-}
+METHODS = (
+    "augmentation.noise.gaussian_noise",
+    "augmentation.noise.multiplicative_noise",
+    "augmentation.noise.spike_noise",
+    "augmentation.noise.hetero_noise",
+    "augmentation.drift.linear_drift",
+    "augmentation.drift.path_length",
+    "augmentation.spectral.band_perturb",
+    "augmentation.spectral.band_mask",
+    "augmentation.spectral.channel_dropout",
+    "augmentation.spectral.gauss_jitter",
+    "augmentation.spectral.unsharp_mask",
+    "augmentation.spectral.local_clip",
+    "augmentation.random.rotate_translate",
+    "augmentation.random.random_x_op",
+    "augmentation.scattering.scatter_sim_msc",
+    "augmentation.scattering.dead_band",
+    "augmentation.scattering.batch_effect",
+    "augmentation.splines.spline_smoothing",
+    "augmentation.splines.spline_x_perturbations",
+    "augmentation.splines.spline_y_perturbations",
+    "augmentation.splines.spline_x_simplification",
+    "augmentation.splines.spline_curve_simplification",
+)
 DAG = {
     "folds": 3,
     "learner": {"learner": "nirs4all_pls", "n_components": 2, "root_seed": 1},
 }
 
 
-def r_values(method: str, params: dict) -> list[float]:
-    """Positional n4m values of a named role configuration (enum = choice index)."""
-    factory = roles.method_class(method)
-    effective = factory(**params).get_params()
-    values = []
-    for name in POSITIONAL[method][1]:
-        value, kind = effective[name], factory._param_types[name]
-        if kind == "enum":
-            value = factory._enum_choices[name].index(value)
-        values.append(float(value))
-    return values
-
-
 def cohort_witnesses(methods: list[str]):
-    """The seeded qualification witnesses of the R-dispatchable augmentations."""
-    selected = methods or list(POSITIONAL)
+    """The seeded qualification witnesses of the cohort augmentations."""
+    selected = methods or list(METHODS)
     for witness in starter_witnesses():
         if witness.method in selected:
             yield witness
@@ -197,31 +105,27 @@ def cohort_witnesses(methods: list[str]):
 
 
 def r_recipe(method: str, params: dict, workflow: str) -> dict:
-    kind, _ = POSITIONAL[method]
     node = {
         "id": "augmenter",
         "kind": "train_augmentation",
         "host": "nirs4all-r-sdk",
         "method": method,
-        "operator": "nirs4all::nirs4all_native_augmentation",
+        "operator": f"n4m:{method}",
         "params": params,
-        "r_kind": kind,
-        "r_values": r_values(method, params),
-        "seed": params["seed"],
         "workflow": workflow,
     }
     if workflow == "fit_predict":
         observer = {
             "id": "observe",
-            "kind": "learner_input_observer",
-            "operator": "nirs4all::nirs4all_fit+nirs4all_predict capture controller",
+            "kind": "augmented_rows_observer",
+            "operator": "nirs4all::nirs4all_run+nirs4all_transform",
         }
     else:
         node |= DAG
         observer = {
             "id": "observe",
             "kind": "fold_contract_observer",
-            "operator": "nirs4all::nirs4all_dag_cv_refit_predict",
+            "operator": "nirs4all::nirs4all_run",
         }
     return {
         "language": "r",
@@ -388,41 +292,6 @@ def run_case(witness, settings: dict, native: dict, sdk: dict) -> tuple[dict, di
     return matched, fold_scope
 
 
-def host_availability(settings: dict) -> dict:
-    """Record the live capability responses of the R SDK driver."""
-    covered = set(POSITIONAL)
-    others = sorted(
-        path.stem
-        for path in CATALOG.glob("augmentation.*.yaml")
-        if path.stem not in covered
-    )
-    route = {
-        "id": "r-sdk-capabilities",
-        "recipe": {
-            "pipeline": [
-                {
-                    "workflow": "host_capabilities",
-                    "kinds": [method.rsplit(".", 1)[1] for method in others],
-                }
-            ]
-        },
-    }
-    # The driver loads a dataset for every plan; this probe does not use it.
-    unused = {"sample_ids": ["unused"], "x": [[0.0]], "y": [0.0], "axis": [1.0]}
-    (run,) = run_r(settings["r"], {"fit": unused, "evaluate": unused}, [route])["runs"]
-    return {
-        "r_sdk": {
-            "unsupported_methods": dict(
-                zip(others, run["observations"]["refusals"], strict=True)
-            ),
-            "filter_exports": run["observations"]["filter_exports"],
-            "augmentation_exports": run["observations"]["augmentation_exports"],
-            **run["runtime"],
-            **settings["r"]["provenance"],
-        },
-    }
-
-
 def experiment(args: argparse.Namespace) -> int:
     library = Path(os.environ["N4M_LIB_PATH"]).resolve()
     if library != args.native_library.resolve():
@@ -467,7 +336,6 @@ def experiment(args: argparse.Namespace) -> int:
                         }
                     )
     write_json(args.out / "augmentation-cohort.json", summary)
-    write_json(args.out / "host-availability.json", host_availability(settings))
     return int(any(row["status"] != "pass" for row in summary))
 
 
@@ -520,7 +388,7 @@ def main() -> int:
     parser.add_argument("--dag-cli", required=True, type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument(
-        "--method", choices=sorted(POSITIONAL), action="append", default=[]
+        "--method", choices=sorted(METHODS), action="append", default=[]
     )
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()

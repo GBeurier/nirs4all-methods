@@ -189,6 +189,7 @@ def r_environment(native, source, revision):
     """
     return os.environ | {
         "LD_PRELOAD": str(native),
+        "N4M_LIBRARY_PATH": str(native),
         "N4M_QUALIFICATION_R_SDK_SOURCE": str(source),
         "N4M_QUALIFICATION_R_SDK_REVISION": revision,
         "N4M_QUALIFICATION_R_SDK_HASH": source_sha256(source),

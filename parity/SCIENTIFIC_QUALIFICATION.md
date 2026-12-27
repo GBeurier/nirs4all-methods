@@ -2234,17 +2234,16 @@ inputs, parameters and seeds:
   Lloyd iterations from shared starting centroids. SPlit runs `twinning::twin`
   from a shared starting row. The other five methods use repo-authored
   controls.
-- `r-sdk-native-split`: the nirs4all R SDK runs the same splitter through
-  `nirs4all_native_split` and the n4m R binding.
-- `r-sdk-dag-cv`, for the three fold splitters: the R SDK call
-  `nirs4all_dag_cv_refit_predict(splitter = ...)` computes the folds with
-  Methods. DAG-ML then runs CV, out-of-fold prediction and refit on that
+- `r-sdk-native-split`: `nirs4all_run` of the nirs4all R SDK runs the same
+  splitter as the only step of a recipe.
+- `r-sdk-dag-cv`, for the three fold splitters: `nirs4all_run` with the
+  splitter and a PLS model computes the folds with Methods. DAG-ML then runs CV, out-of-fold prediction and refit on that
   fold set. The runner reads membership from the DAG fold contract and checks
   that the out-of-fold predictions cover the cohort. DAG-ML does not execute
   the splitter.
-- `r-sdk-portable` and `python-core-portable`, for Kennard-Stone: the portable
-  `KennardStoneSplitter -> SNV -> PLS` pipeline in the R SDK and in
-  nirs4all-core Python. Both split with Methods.
+- `python-core-portable`, for Kennard-Stone: the portable
+  `KennardStoneSplitter -> SNV -> PLS` pipeline in nirs4all-core Python, which
+  splits with Methods.
 
 The R SDK native SPXY splitters preserve the full target matrix in the
 two-target fixtures. The DAG CV learner fixture uses a single target.
@@ -2399,13 +2398,11 @@ wire.
 
 ### Matched training-only augmentation across SDK hosts
 
-The R SDK accepts the 22 augmentations that `n4m_augmentation_run`
-dispatches. This cohort reuses every seeded witness of
+This cohort covers 22 augmentations of Methods. It reuses every seeded witness of
 `run_augmentation_qualification` for them: the six NumPy PCG64 profiles on
 three scenarios and the shared native oracles on tall and wide cohorts,
 including mode and variation-scope variants. Every route receives the same
-calibration and held-out cohorts, parameters and seed. The R routes receive
-the same parameters as positional n4m values, with enums as choice indices.
+calibration and held-out cohorts, parameters and seed.
 
 - `python-sdk-methods`: the owner run. The Python SDK `sample_augmentation`
   controller runs the `n4m.roles` augmenter. Each generated row records its
@@ -2415,16 +2412,15 @@ the same parameters as positional n4m values, with enums as choice indices.
   equation. It draws from NumPy PCG64 with the same seed and draw order, so it
   is a matched replay within the existing binary32 tolerance `5e-7`. Spline
   smoothing is deterministic and has no draws.
-- `r-sdk-fit`: the nirs4all R SDK fits `nirs4all_pipeline(augmentations =
-  list(nirs4all_native_augmentation(...)))` with a capture controller. The
-  learner must receive the calibration cohort in order, with its row names,
-  targets and feature names. Prediction must receive the held-out rows
+- `r-sdk-fit`: `nirs4all_run` of the nirs4all R SDK runs the Methods augmenter.
+  It must give one augmented row for each calibration row in order, with its
+  origin, target and feature names. The model must receive the held-out rows
   unchanged. After rounding to the Python SDK's binary32 storage, the R rows
   must equal the owner rows exactly. Both hosts call the same native kernel
   with the same seed on the same full calibration batch.
-- `r-sdk-dag-cv`: `nirs4all_dag_cv_refit_predict` runs three-fold DAG-ML CV
-  with two-component PLS and the same augmentation. The DAG model node must
-  carry the recipe's kind, values and seed. The out-of-fold predictions must
+- `r-sdk-dag-cv`: `nirs4all_run` runs three-fold DAG-ML CV with two-component
+  PLS and the same augmentation. The fitted augmentation step must carry the
+  recipe's operator, parameters and seed. The out-of-fold predictions must
   equal a fold-local R SDK refit on the DAG's training rows exactly. Each
   sample must be validated once. The runner also records the predictions
   without augmentation and with augmentation of the whole cohort before the
@@ -2434,9 +2430,7 @@ the same parameters as positional n4m values, with enums as choice indices.
 
 Core seals the matched runs and the fold-scope runs as two collections for
 each method. `--replay` reruns an archived route in a new process and
-requires the recorded outputs exactly. `host-availability.json` records the
-capability responses for the installed R SDK route. The generated calibration
-rows and fold-scope receipts cover the positional augmentation interface.
+requires the recorded outputs exactly.
 The host-specific augmentation and supervised mixture campaigns qualify the
 other SDK routes with their own executable receipts.
 

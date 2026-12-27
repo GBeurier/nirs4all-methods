@@ -110,24 +110,8 @@ def main():
             workflow = r_native_route(short, params)
             node = workflow["recipe"]["pipeline"][0]
             path = args.out / "inputs" / method / scenario / "r.pipeline.json"
-            recipe = {
-                "kind": node["r_kind"],
-                "params": node["r_params"],
-                "fold_count": params.get("n_splits", 1),
-            }
-            write_json(
-                path,
-                {
-                    "pipeline": [
-                        {
-                            "model": {
-                                "class": "r.qualification.splitter",
-                                "params": recipe,
-                            }
-                        }
-                    ]
-                },
-            )
+            step = {"method_id": method, "role": "splitter", "params": params}
+            write_json(path, {"steps": [step], "candidates": [{}]})
             node.update(workflow="recipe_split", pipeline_source=str(path))
             r_jobs.append((label, dataset, workflow))
     observations = []

@@ -68,7 +68,6 @@ def fold_comparison(route: dict, owner: dict, other: dict) -> dict:
     name = {
         "r-sdk-native-split": "Owner Methods vs R SDK native split",
         "r-sdk-dag-cv": "Owner Methods vs R SDK DAG-ML CV fold contract",
-        "r-sdk-portable": "Owner Methods vs R SDK portable pipeline",
         "python-core-portable": "Owner Methods vs Core Python portable pipeline",
         # Direct Methods binding calls (execution mode out-n4a), not SDK routes.
         "js-wasm-split-native": "Owner Methods vs Methods JS/WASM splitNative",
@@ -179,13 +178,7 @@ def dag_audit(inputs: dict, node: dict, observations: dict) -> dict:
             maxima[name] = max(
                 value, float(np.max(np.abs(dag - np.asarray(fold[name]))))
             )
-    (model,) = [
-        step for step in observations["augmentation_wire"] if step["kind"] == "model"
-    ]
-    (wire,) = model["params"]["augmentations"]
-    wire_values = (
-        wire["params"] if isinstance(wire["params"], list) else [wire["params"]]
-    )
+    step = observations["augmentation_step"]
     checks = {
         "folds_partition_cohort": partitions,
         "each_sample_validated_once": validated == Counter(ids),
@@ -193,8 +186,8 @@ def dag_audit(inputs: dict, node: dict, observations: dict) -> dict:
         "fit_cv_results_per_fold": observations["fit_cv_result_count"]
         == len(observations["folds"])
         == node["folds"],
-        "dag_wire_matches_recipe": (wire["kind"], wire_values, wire["seed"])
-        == (node["r_kind"], node["r_values"], node["seed"]),
+        "fitted_step_matches_recipe": step["operator"] == node["operator"]
+        and {name: step["params"].get(name) for name in node["params"]} == node["params"],
         "oof_equals_fold_local_training_only_augmentation": local_differences == 0,
     }
     return {
@@ -267,17 +260,13 @@ def _archive_links(folder: str, rows: list[tuple[str, dict]]) -> list[dict]:
 FOLD_HOSTS = {
     ("r", "native_split"): (
         "R SDK native split",
-        "nirs4all_native_split computes the split with Methods in the R SDK.",
+        "nirs4all_run computes the split with Methods in the R SDK.",
     ),
     ("r", "dag_cv_refit_predict"): (
         "R SDK DAG-ML CV fold set",
-        ("Methods computes the folds inside nirs4all_dag_cv_refit_predict. DAG-ML then schedules CV, "
+        ("Methods computes the folds inside nirs4all_run. DAG-ML then schedules CV, "
          "out-of-fold prediction and refit on that precomputed fold set. The DAG fold contract stores "
          "sorted IDs, so only membership is compared, and its learner predictions are not compared."),
-    ),
-    ("r", "portable_pipeline"): (
-        "R SDK portable pipeline",
-        "nirs4all_run_portable_pipeline runs the split, SNV and PLS steps. Only the split is compared.",
     ),
     ("python", "portable_pipeline"): (
         "Core Python portable pipeline",

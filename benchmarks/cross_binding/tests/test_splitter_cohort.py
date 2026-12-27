@@ -9,8 +9,6 @@ from sklearn.model_selection import StratifiedShuffleSplit
 
 from benchmarks.cross_binding.qualify_registry_splitters import sklearn_kbins
 from benchmarks.cross_binding.run_splitter_cohort import (
-    METHODS,
-    R_CODES,
     attach_fold_rows,
     cohort_cases,
     leakage_audit,
@@ -106,18 +104,6 @@ def test_native_split_routes_accept_two_targets_and_the_dag_learner_uses_one():
         "r-sdk-dag-cv",
     ]
     np.testing.assert_array_equal(one[0].y, two[0].y[:, :1])
-
-
-@pytest.mark.parametrize(
-    "method", ["spxy_g_fold", "binned_strat_group_kfold", "kbins_stratified"]
-)
-def test_r_enum_codes_follow_the_catalog_choice_order(method):
-    choices = METHODS[method]._enum_choices
-    for name, codes in R_CODES.items():
-        if name in choices:
-            assert [codes[choice] for choice in choices[name]] == list(
-                range(len(choices[name]))
-            )
 
 
 def test_leakage_audit_rejects_group_crossing_and_incomplete_validation():

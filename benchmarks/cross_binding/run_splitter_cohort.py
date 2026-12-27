@@ -9,15 +9,14 @@ from the deterministic splitter fixtures and runs these routes on it:
 * ``python-sdk-reference`` (reference): the same SDK pipeline with the
   independent splitter from ``run_splitter_qualification``. A third-party
   package (scikit-learn, prospectr or twinning) or a repo-authored control.
-* ``r-sdk-native-split`` (binding): the nirs4all R SDK runs the Methods
-  splitter through the n4m R binding, fold by fold.
-* ``r-sdk-dag-cv`` (binding, fold splitters): the R SDK runs
-  ``nirs4all_dag_cv_refit_predict`` with the Methods fold splitter. The R SDK
-  computes the folds with Methods in that call and DAG-ML runs CV, OOF and
-  refit on them. Membership is read from the DAG fold contract.
-* ``r-sdk-portable`` and ``python-core-portable`` (binding, Kennard-Stone):
-  the portable ``KennardStoneSplitter -> SNV -> PLS`` pipeline in the R SDK
-  and in nirs4all-core Python, both of which split with Methods.
+* ``r-sdk-native-split`` (binding): ``nirs4all_run`` of the R SDK runs the
+  Methods splitter as the only step of a recipe.
+* ``r-sdk-dag-cv`` (binding, fold splitters): ``nirs4all_run`` runs the Methods
+  fold splitter and a PLS model. DAG-ML runs CV, OOF and refit on its folds.
+  Membership is read from the DAG fold contract.
+* ``python-core-portable`` (binding, Kennard-Stone): the portable
+  ``KennardStoneSplitter -> SNV -> PLS`` pipeline in nirs4all-core Python,
+  which splits with Methods.
 
 The R SDK native SPXY split accepts the full target matrix. The DAG CV learner
 fixture uses a single target. Each run is audited
@@ -87,24 +86,7 @@ from benchmarks.cross_binding.run_splitter_qualification import (
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 PROFILE = "sdk-fold-membership-v1"
-R_KINDS = {
-    "kennard_stone": "kennard_stone",
-    "spxy": "spxy",
-    "spxy_fold": "spxy_fold",
-    "spxy_g_fold": "spxy_group_fold",
-    "kmeans": "kmeans",
-    "kbins_stratified": "kbins_stratified",
-    "binned_strat_group_kfold": "binned_strat_group_fold",
-    "systematic_circular": "systematic_circular",
-    "split_splitter": "data_twinning",
-}
 MULTIRESPONSE_METHODS = {"spxy", "spxy_fold", "spxy_g_fold"}
-# The R binding takes the native enum codes (catalog choice order).
-R_CODES = {
-    "y_metric": {"x_only": 0, "euclidean": 1, "hamming": 2},
-    "strategy": {"uniform": 0, "quantile": 1, "kmeans": 2},
-    "aggregation": {"mean": 0, "median": 1},
-}
 REFERENCE_KINDS = {
     "kbins_stratified": "third_party",
     "kennard_stone": "third_party",
@@ -166,18 +148,9 @@ def recipe(node: dict) -> dict:
     }
 
 
-def r_params(params: dict) -> dict:
-    return {
-        key: R_CODES[key][value] if key in R_CODES else value
-        for key, value in params.items()
-    }
-
-
 def r_native_route(method: str, params: dict) -> dict:
     node = {"host": "nirs4all-r-sdk", "method": method, "params": params,
-            "r_kind": R_KINDS[method], "r_params": r_params(params),
-            "r_uses_y": method not in X_ONLY_METHODS,
-            "workflow": "native_split", "operator": "nirs4all::nirs4all_native_split"}
+            "workflow": "native_split", "operator": "nirs4all::nirs4all_run"}
     return {"id": "r-sdk-native-split", "role": "binding", "node": node, "recipe": recipe(node)}
 
 
@@ -239,43 +212,27 @@ def plan_routes(
                 "node": {
                     **r_node,
                     "workflow": "dag_cv_refit_predict",
-                    "operator": "nirs4all::nirs4all_dag_cv_refit_predict",
+                    "operator": "nirs4all::nirs4all_run",
                     "learner": DAG_LEARNER,
                 },
             }
         )
     if method == "kennard_stone":
         definition = portable_definition(case.params["test_size"])
-        for route, host, operator in (
-            (
-                "r-sdk-portable",
-                "nirs4all-r-sdk",
-                "nirs4all::nirs4all_run_portable_pipeline",
-            ),
-            (
-                "python-core-portable",
-                "nirs4all-core-python",
-                "nirs4all_core.run_portable_pipeline",
-            ),
-        ):
-            if host == "nirs4all-r-sdk" and not r:
-                continue
-            node = (
-                r_node if host == "nirs4all-r-sdk" else {"host": host, "method": method}
-            )
-            routes.append(
-                {
-                    "id": route,
-                    "role": "binding",
-                    "node": {
-                        **node,
-                        "params": case.params,
-                        "workflow": "portable_pipeline",
-                        "operator": operator,
-                        "pipeline_definition": definition,
-                    },
-                }
-            )
+        routes.append(
+            {
+                "id": "python-core-portable",
+                "role": "binding",
+                "node": {
+                    "host": "nirs4all-core-python",
+                    "method": method,
+                    "params": case.params,
+                    "workflow": "portable_pipeline",
+                    "operator": "nirs4all_core.run_portable_pipeline",
+                    "pipeline_definition": definition,
+                },
+            }
+        )
     return [*routes, *hosts]
 
 

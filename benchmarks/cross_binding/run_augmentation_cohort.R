@@ -1,24 +1,25 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run planned Methods training-only augmentations through the nirs4all R SDK.
 #
-# Every route calls the R SDK, which applies the n4m augmentation in this
-# process. The driver observes the rows that the SDK passes to its learner:
+# Every route calls the R SDK, whose native recipe holds the augmenter as a step.
+# The augmenter adds one copy of each training row, with one draw for all of them.
 #
-# * fit_predict: nirs4all_fit() with a capture controller records the
-#   augmented training rows, their row names and targets, then
-#   nirs4all_predict() records the rows it receives for the held-out cohort.
-# * dag_cv_refit_predict: nirs4all_dag_cv_refit_predict() runs DAG-ML CV with a
-#   PLS learner. The driver reads the fold contract and OOF predictions and
-#   refits each fold through nirs4all_fit() on the DAG's own training rows.
-#   It also reports a no-augmentation and a pre-split augmentation variant,
-#   so a route that augmented held-out rows would be detected.
-# * host_capabilities: records the SDK refusal for the requested kinds and
-#   the exported sample filter and augmentation operations.
-args <-commandArgs(trailingOnly = TRUE)
+# * fit_predict: a run of the augmenter alone gives the generated rows, the rows
+#   they come from and their targets. A second run, with a Ridge after the
+#   augmenter, gives the held-out rows as its model reads them.
+# * dag_cv_refit_predict: a run with a PLS learner and declared folds. The driver
+#   reads the fold contract and OOF predictions and trains each fold alone on the
+#   run's own training rows. It also reports a no-augmentation and a pre-split
+#   augmentation variant, so a route that augmented held-out rows would be detected.
+args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) {
   stop("Usage: Rscript run_augmentation_cohort.R PLAN DATASET", call. = FALSE)
 }
-suppressPackageStartupMessages(library(nirs4all))
+suppressPackageStartupMessages({
+  library(n4m)
+  library(nirs4all)
+})
+source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "qualification_drivers", "sdk_fit.R"))
 native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
 entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
 mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
@@ -45,112 +46,81 @@ runtime <- list(
 
 rows <- function(X) unname(lapply(seq_len(nrow(X)), function(i) as.numeric(X[i, ])))
 
-fit_predict <- function(spec) {
-  seen <- new.env()
-  capture <- nirs4all_controller(
-    fit = function(X, y) {
-      seen$fit_x <- X
-      seen$fit_y <- y
-      list()
-    },
-    predict = function(state, X) {
-      seen$predict_x <- X
-      numeric(nrow(X))
-    },
-    name = "qualification_capture_augmented_rows")
-  fitted <- nirs4all_fit(nirs4all_pipeline(learner = capture, augmentations = list(spec)),
-                         fit$X, fit$y)
-  invisible(nirs4all_predict(fitted, evaluate$X))
+learner <- function(method, ...) list(method_id = method, role = "regressor", params = list(...))
+augmenter <- function(node) list(
+  method_id = node$method, role = "augmenter", params = node$params,
+  augmentation_policy = list(sample_scope = "train_only", feature_scope = "none"))
+recipe_of <- function(...) list(steps = list(...), candidates = list(structure(list(), names = character())))
+
+fit_predict <- function(node) {
+  alone <- fit_recipe(recipe_of(augmenter(node)), fit$X, fit$y, fit$ids)
+  block <- alone$blocks[[length(alone$blocks)]]
+  copies <- seq_along(fit$ids) + length(fit$ids)
+  stopifnot(identical(unlist(block$sample_ids[-copies]), fit$ids), length(block$values) == max(copies))
+  operator <- list(class = paste0("n4m:", node$method), params = node$params)
+  fitted <- fit_recipe(list(list(sample_augmentation = list(transformers = list(operator))),
+                            list(model = list(class = "n4m:models.regularized.ridge"))), fit$X, fit$y, fit$ids)
+  read <- nirs4all_transform(fitted, list(X = evaluate$X, sample_ids = evaluate$ids))[[1L]]
+  operators <- vapply(nirs4all_results(fitted, "steps"), `[[`, "", "operator")
   list(
     outputs = list(list(
       name = "augmented_training_rows", partition = "augmented_calibration",
-      origin_ids = as.list(rownames(seen$fit_x)),
-      feature_names = as.list(colnames(seen$fit_x)),
-      y = as.list(unname(as.numeric(seen$fit_y))),
-      values = rows(seen$fit_x))),
+      origin_ids = block$parents, feature_names = block$feature_ids,
+      y = as.list(as.numeric(unlist(block$targets[copies]))),
+      values = lapply(block$values[copies], as.numeric))),
     observations = list(
-      predict_ids = as.list(rownames(seen$predict_x)),
-      predict_feature_names = as.list(colnames(seen$predict_x)),
-      predict_values = rows(seen$predict_x),
-      fitted_augmentations = length(fitted$augmentations)))
+      predict_ids = as.list(read$sample_ids), predict_feature_names = as.list(colnames(read$values)),
+      predict_values = rows(read$values),
+      fitted_augmentations = sum(operators == paste0("n4m:", node$method))))
 }
 
-pls_predict <- function(X_train, y_train, X_test, n_components, augmentations) {
-  fitted <- nirs4all_fit(nirs4all_pipeline(learner = nirs4all_pls(n_components),
-                                           augmentations = augmentations),
-                         X_train, y_train)
-  as.numeric(nirs4all_predict(fitted, X_test))
-}
-
-dag_cv <- function(spec, node) {
-  workdir <- tempfile("augmentation-cohort-dag-")
-  on.exit(unlink(workdir, recursive = TRUE), add = TRUE)
-  k <- as.integer(node$learner$n_components)
-  outcome <- nirs4all_dag_cv_refit_predict(
-    nirs4all_pipeline(learner = nirs4all_pls(k), augmentations = list(spec)),
-    fit$X, unname(fit$y), folds = as.integer(node$folds), sample_ids = fit$ids,
-    root_seed = as.integer(node$learner$root_seed),
-    cli = Sys.getenv("N4M_QUALIFICATION_DAG_CLI"), workdir = workdir)
-  dsl <- jsonlite::read_json(file.path(outcome$workdir, "dsl.json"))
-  oof <- outcome$oof_average_results[[1L]]$aggregated_predictions[[1L]]
+dag_cv <- function(node) {
+  pls <- learner("models.pls.pls_regression", n_components = as.integer(node$learner$n_components))
+  fold_of <- (seq_along(fit$ids) - 1L) %% as.integer(node$folds)
+  folds <- lapply(seq_len(node$folds) - 1L, function(k) list(
+    fold_id = paste0("fold", k), train_sample_ids = fit$ids[fold_of != k], validation_sample_ids = fit$ids[fold_of == k]))
+  outcome <- nirs4all_run(recipe_of(augmenter(node), pls), nirs4all_dataset(fit$X, unname(fit$y), fit$ids, folds = folds),
+                          save_artifacts = FALSE, save_charts = FALSE)
+  oof <- outcome$outcome$oof_averages[[1L]]$predictions
   oof_ids <- vapply(oof$unit_ids, `[[`, "", "id")
-  oof_values <- stats::setNames(vapply(oof$values, function(value)
-    as.numeric(value[[1L]]), numeric(1)), oof_ids)
+  oof_values <- stats::setNames(as.numeric(unlist(oof$values)), oof_ids)
   # Pre-split augmentation of the whole cohort with the same draw contract.
-  leaked <- n4m::n4m_augmentation_apply(spec$kind, fit$X, spec$params, spec$seed)
+  leaked <- n4m_augment(do.call(n4m_constructor(node$method), node$params), fit$X)
+  if (is.list(leaked)) leaked <- leaked$X
   dimnames(leaked) <- dimnames(fit$X)
-  folds <- lapply(dsl$split_invocation$fold_set$folds, function(fold) {
-    train <- vapply(fold$train_sample_ids, identity, character(1))
-    test <- vapply(fold$validation_sample_ids, identity, character(1))
+  pls_predict <- function(X, y, query, ...) {
+    trained <- fit_recipe(recipe_of(..., pls), X, unname(y), paste0("row", seq_along(y)))
+    as.list(as.numeric(nirs4all_predict(trained, query)$y_pred))
+  }
+  scored <- lapply(outcome$outcome$effective_plan$fold_set$folds, function(fold) {
+    train <- unlist(fold$train_sample_ids)
+    test <- unlist(fold$validation_sample_ids)
+    held_out <- fit$X[test, , drop = FALSE]
     list(
       fold_id = fold$fold_id, train_ids = as.list(train), validation_ids = as.list(test),
       dag_oof = as.list(unname(oof_values[test])),
-      fold_local = as.list(pls_predict(fit$X[train, , drop = FALSE], fit$y[train],
-                                       fit$X[test, , drop = FALSE], k, list(spec))),
-      no_augmentation = as.list(pls_predict(fit$X[train, , drop = FALSE], fit$y[train],
-                                            fit$X[test, , drop = FALSE], k, list())),
-      pre_split_augmentation = as.list(pls_predict(leaked[train, , drop = FALSE], fit$y[train],
-                                                   leaked[test, , drop = FALSE], k, list())))
+      fold_local = pls_predict(fit$X[train, , drop = FALSE], fit$y[train], held_out, augmenter(node)),
+      no_augmentation = pls_predict(fit$X[train, , drop = FALSE], fit$y[train], held_out),
+      pre_split_augmentation = pls_predict(rbind(fit$X[train, , drop = FALSE], leaked[train, , drop = FALSE]),
+                                           fit$y[c(train, train)], leaked[test, , drop = FALSE]))
   })
+  phases <- vapply(Filter(function(task) startsWith(task$node_id, "model:"), outcome$outcome$lineage), `[[`, "", "phase")
+  steps <- nirs4all_results(outcome, "steps")
   list(
     outputs = list(),
     observations = list(
-      folds = folds, oof_sample_ids = as.list(oof_ids),
-      fit_cv_result_count = as.integer(outcome$fit_cv_result_count),
-      refit_result_count = as.integer(outcome$refit_result_count),
-      augmentation_wire = dsl$steps))
+      folds = scored, oof_sample_ids = as.list(oof_ids),
+      fit_cv_result_count = sum(phases == "FIT_CV"), refit_result_count = sum(phases == "REFIT"),
+      augmentation_step = list(operator = steps[[1L]]$operator, params = steps[[1L]]$params)))
 }
 
-run_route <- function(node) {
-  spec <- nirs4all_native_augmentation(node$r_kind, as.numeric(unlist(node$r_values)),
-                                       as.numeric(node$seed))
-  if (identical(node$workflow, "fit_predict")) return(fit_predict(spec))
-  if (identical(node$workflow, "dag_cv_refit_predict")) return(dag_cv(spec, node))
-  stop("Unsupported R augmentation workflow.", call. = FALSE)
-}
-
-# Record the exact SDK refusal for each requested kind and any exported
-# sample filter or exclusion operation.
-host_capabilities <- function(node) {
-  refusals <- lapply(node$kinds, function(kind) {
-    message <- tryCatch({
-      nirs4all_native_augmentation(kind, numeric(), 0)
-      NULL
-    }, error = function(error) conditionMessage(error))
-    list(kind = kind, refused = !is.null(message), message = message)
-  })
-  exports <- sort(getNamespaceExports("nirs4all"))
-  list(outputs = list(), observations = list(
-    refusals = refusals,
-    filter_exports = as.list(grep("filter|outlier|exclu", exports, value = TRUE)),
-    augmentation_exports = as.list(grep("augment|mixup", exports, value = TRUE))))
-}
+run_route <- function(node) switch(node$workflow,
+  fit_predict = fit_predict(node), dag_cv_refit_predict = dag_cv(node),
+  stop("Unsupported R augmentation workflow.", call. = FALSE))
 
 runs <- lapply(plan, function(route) {
   started <- proc.time()[["elapsed"]]
-  node <- route$recipe$pipeline[[1L]]
-  result <- if (identical(node$workflow, "host_capabilities"))
-    host_capabilities(node) else run_route(node)
+  result <- run_route(route$recipe$pipeline[[1L]])
   elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
   list(id = route$id, outputs = result$outputs, observations = result$observations,
        runtime = c(runtime, list(elapsed_ms = elapsed_ms)))
