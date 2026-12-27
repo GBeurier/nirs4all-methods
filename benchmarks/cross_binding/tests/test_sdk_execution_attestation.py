@@ -275,9 +275,9 @@ def test_a_claimed_reference_node_runs_the_claims_own_callable_inside_the_sdk_ru
         assert attestation["packages"][dist]["record_verified"] and attestation["packages"][dist]["version"] == metadata.version(dist)
     assert attestation["warnings"] == {}
     expected = claim["call"](None, block, params)
-    # The callable computes in binary64 on the stored binary32 block; the SDK dataset stores the result as binary32.
-    assert expected.dtype == np.float64 and output["dtype"] == "float32"
-    assert np.array_equal(np.asarray(output["values"]), expected.astype(np.float32))       # not a bit different from the claim
+    # The callable computes in binary64 on the stored block; the SDK dataset stores the result as binary64.
+    assert expected.dtype == np.float64 and output["dtype"] == "float64"
+    assert np.array_equal(np.asarray(output["values"]), expected)       # not a bit different from the claim
 
 
 def test_the_harness_keeps_no_equation_of_its_own_for_the_claimed_callables():
