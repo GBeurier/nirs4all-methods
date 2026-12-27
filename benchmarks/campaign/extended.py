@@ -71,6 +71,7 @@ BANDS = {
     "band_amplitudes": [0.4, 1.0, 0.7, -0.2, 0.5],
     "band_components": [0, 1, 2, 3, 3],
 }
+NORMAL = {"distribution": "normal", "seed": 5}
 SYNTHESIS = {
     "component_mixture": {501: BANDS, 502: BANDS | {"band_scale": "area"}},
     "concentration_sampler": {
@@ -96,7 +97,17 @@ SYNTHESIS = {
         542: {"path_length": 50.0, "polarization": "s", "angle": 60.0},
         543: {"path_length": 50.0, "polarization": "p", "crystal_index": 3.4},
     },
+    "linear_drift": {
+        561: NORMAL
+        | {"offset_mean": 0.1, "offset_std": 0.05, "slope_mean": 0.0, "slope_std": 1e-4}
+    },
+    "poly_drift": {562: NORMAL | {"coeff_std": [0.1, 0.05, 0.02]}},
+    "wavelength_shift": {563: NORMAL | {"shift_mean": 1.0, "shift_std": 4.0}},
+    "wavelength_stretch": {564: NORMAL | {"stretch_std": 0.02}},
+    "local_warp": {565: NORMAL | {"shift_std": 6.0}},
 }
+ON_SPECTRA = {"detector_noise", "to_atr", "linear_drift", "poly_drift"}
+ON_SPECTRA |= {"wavelength_shift", "wavelength_stretch", "local_warp"}
 SAMPLED = {"concentrations", "y", "labels"}
 # Seed: parameters of the choice for a second instrument. The queries are its spectra.
 TRANSFER = {
@@ -154,7 +165,7 @@ def design(name, package, seed):
         params = SYNTHESIS[name][seed]
         role = synthesis().output(name, params)
         x = heights
-        if name in {"detector_noise", "to_atr"}:
+        if name in ON_SPECTRA:
             return classify(spectra), params, role, spectra, None, None
         if name == "concentration_sampler":
             # The laws take the band heights of the spectra for their parameters.
@@ -256,8 +267,9 @@ def transfer():
 
 
 def wavelengths(name, x):
-    """The axis of the only case that needs one."""
-    return np.linspace(1000.0, 2500.0, x.shape[1]) if name == "to_atr" else None
+    """The axis of the cases on spectra that read one."""
+    read = name in ON_SPECTRA - {"detector_noise"}
+    return np.linspace(1000.0, 2500.0, x.shape[1]) if read else None
 
 
 def initial_centers(x, seed):
@@ -500,18 +512,18 @@ def native(method, role, params, x, y, query, **operands):
     from n4m.roles import method_class
 
     model = method_class(method)(**params)
+    axis = wavelengths(method.split(".")[-1], x)
     if role == "splitter":
         _, held_out = next(model.split(x))
         return np.isin(np.arange(len(x)), held_out)
     if role == "procedure":
         return model.run(x, y, X_target=query)["predictions"]
     if role == "augment":
-        return model.augment(x)
+        return model.augment(x, axis=axis)
     if role in SAMPLED:
         return model.run(x)[role]
     if role == "scores":
         return model.run(x, X_target=query)[role]
-    axis = wavelengths(method.split(".")[-1], x)
     model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
     if role == "predict_proba":
         return model.predict_proba(query)

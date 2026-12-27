@@ -111,6 +111,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
 Order 3, gain one, all coefficients in one symmetric interval. Replay each row with coeff_min and coeff_max set to its recorded coefficients in increasing-power order.
 
+- Secondary: numpy.random.Generator standard_normal coefficients and numpy.polynomial.polynomial.polyval 2.4.6 (`equivalent-on-domain`). distribution=normal with the same PCG64 seed and a wavelength axis.
+
 2 cases, maximum absolute 2.22e-16 and relative 4.80e-16.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 

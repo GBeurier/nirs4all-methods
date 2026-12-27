@@ -270,7 +270,21 @@
     "domain": "Order 1, gain one, symmetric polynomial coefficients with common scale s, at least two channels. Replay each row's offset and slope using equal lower and upper bounds. Convert the normalized slope by 2/(p-1).",
     "provenance": "2 cases, maximum absolute 4.44e-16 and relative 6.74e-15."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-linear-drift-normal-law",
+     "language": "Python",
+     "implementation": "numpy.random.Generator normal offsets and slopes, and a centered line",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "distribution=normal with the same PCG64 seed and a wavelength axis.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "numpy_reference.LinearDrift"
    ]
@@ -293,7 +307,21 @@
     "domain": "Order 3, gain one, all coefficients in one symmetric interval. Replay each row with coeff_min and coeff_max set to its recorded coefficients in increasing-power order.",
     "provenance": "2 cases, maximum absolute 2.22e-16 and relative 4.80e-16."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-poly-drift-normal-law",
+     "language": "Python",
+     "implementation": "numpy.random.Generator standard_normal coefficients and numpy.polynomial.polynomial.polyval",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "distribution=normal with the same PCG64 seed and a wavelength axis.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "numpy_reference.PolyDrift"
    ]
@@ -610,19 +638,61 @@
   "augmentation.wavelength.local_warp": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-local-warp-normal-law",
+     "language": "Python",
+     "implementation": "numpy.random.Generator normal control points and numpy.interp",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "distribution=normal with the same PCG64 seed and a wavelength axis.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_shift": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-wavelength-shift-normal-law",
+     "language": "Python",
+     "implementation": "numpy.random.Generator normal shifts and numpy.interp",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "distribution=normal with the same PCG64 seed and a wavelength axis.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_stretch": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-wavelength-stretch-normal-law",
+     "language": "Python",
+     "implementation": "numpy.random.Generator normal factors and numpy.interp",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "distribution=normal with the same PCG64 seed and a wavelength axis.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "no_reference": "No published implementation verified."
   },
   "diagnostics.adjusted_rand_index": {

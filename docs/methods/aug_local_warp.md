@@ -109,6 +109,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 No published implementation verified.
 
+- Secondary: numpy.random.Generator normal control points and numpy.interp 2.4.6 (`equivalent-on-domain`). distribution=normal with the same PCG64 seed and a wavelength axis.
+
 
 ---
 
