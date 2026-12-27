@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run typed Methods diagnostics through the nirs4all R SDK.
 #
-# Every route calls nirs4all_fit() on a pipeline whose learner is a
-# qualification nirs4all_controller. The SDK validates and delivers the
-# sample-aligned rows; the controller records exactly what it receives and
-# computes the diagnostic from those rows with the typed n4m R API (route
-# "binding") or with base R (route "reference"). Routes with an evaluation
-# role also call nirs4all_predict() on the held-out rows. The controller keeps
-# no fitted state, so nothing fitted reaches the archive.
+# Every route calls nirs4all_run() on a recipe whose model is a qualification
+# nirs4all_controller. The SDK validates and delivers the sample-aligned rows;
+# the controller writes exactly what it receives to a file and computes the
+# diagnostic from those rows with the typed n4m R API (route "binding") or with
+# base R (route "reference"). Routes with an evaluation role also call
+# nirs4all_predict() on the held-out rows. The controller keeps no fitted
+# state, so nothing fitted reaches the archive.
 #
 # Extended routes return the packed vector of the Python profile layout
 # (benchmarks/cross_binding/diagnostic_live_cases.py, binding()); preflight
@@ -16,6 +16,12 @@
 # When the SDK refuses the rows before fit, the binding route also calls its
 # adapter directly on the archived rows (outside the SDK) to record whether the
 # refusal belongs to the SDK contract.
+# Core sends the controllers' functions and their environment to other R processes, but not the global environment.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (identical(environment(), globalenv())) {
+  sys.source(script, new.env())
+  quit(save = "no")
+}
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript run_r_diagnostic_cohort.R PLAN", call. = FALSE)
 plan <- jsonlite::read_json(args[[1L]])
@@ -23,7 +29,7 @@ direct <- isTRUE(plan$kind %in% c("standalone", "multiblock_standalone"))
 if (direct) {
   suppressPackageStartupMessages(library(n4m))
 } else {
-  suppressPackageStartupMessages(library(nirs4all))
+  source(file.path(dirname(script), "qualification_drivers", "sdk_fit.R"), local = TRUE)
 }
 native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
 entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
@@ -31,16 +37,14 @@ mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
 if (!nzchar(native_path) || !identical(mapped, normalizePath(native_path, mustWork = TRUE))) {
   stop("The R binding did not load exactly the requested Methods library.", call. = FALSE)
 }
-driver <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
-source(file.path(dirname(normalizePath(driver, mustWork = TRUE)),
-                 "run_r_diagnostic_supplements.R"))
+source(file.path(dirname(script), "run_r_diagnostic_supplements.R"), local = TRUE)
 version_of <- function(package) as.character(utils::packageVersion(package))
 runtime <- list(
   R = paste(R.version$major, R.version$minor, sep = "."),
   sdk = if (direct) NULL else "nirs4all-r",
   sdk_version = if (direct) NULL else version_of("nirs4all"),
   sdk_library = if (direct) NULL else normalizePath(find.package("nirs4all"), mustWork = TRUE),
-  entrypoint = if (direct) "n4m public binding" else "nirs4all::nirs4all_fit",
+  entrypoint = if (direct) "n4m public binding" else "nirs4all::nirs4all_run",
   n4m_r_version = version_of("n4m"),
   n4m_r_library = normalizePath(find.package("n4m"), mustWork = TRUE),
   native_library = mapped,
@@ -397,11 +401,10 @@ reference_packed <- function(method, d, params) {
 
 # ---- SDK route ------------------------------------------------------------------
 
-sdk_block <- function(block, axis_names) {
+sdk_block <- function(block) {
   X <- decode(block$x)
   if (is.null(dim(X))) X <- matrix(X, ncol = 1L)
-  ids <- vapply(block$sample_ids, identity, character(1))
-  dimnames(X) <- list(ids, axis_names(ncol(X)))
+  rownames(X) <- vapply(block$sample_ids, identity, character(1))
   X
 }
 
@@ -414,20 +417,17 @@ run_survival <- function(route, fit_x, fit_y, evaluate_x) {
   node <- route$recipe$pipeline[[1L]]
   reference <- identical(node$role, "reference")
   if (reference) {
-    source(file.path(dirname(driver), "qualification_drivers/r_pls_cox_reference.R"), local = TRUE)
-    fit_reference <- function(X, y) fit_pls_cox_reference(
-      X, y[, 1L], y[, 2L], node$parameters$n_components)
-    predict_reference <- predict_pls_cox_reference
+    source(file.path(dirname(script), "qualification_drivers/r_pls_cox_reference.R"), local = TRUE)
+    fit_model <- function(X, y) fit_pls_cox_reference(X, y[, 1L], y[, 2L], node$parameters$n_components)
+    predict_model <- predict_pls_cox_reference
+  } else {
+    constructor <- n4m::n4m_constructor(sub("^n4m:", "", node$operator))
+    fit_model <- function(X, y) n4m::n4m_estimator_fit(do.call(constructor, node$parameters), X, y)
+    predict_model <- function(state, X) as.numeric(stats::predict(state, X))
   }
   started <- microbenchmark::get_nanotime()
   if (direct) {
-    if (reference) {
-      prediction <- predict_reference(fit_reference(fit_x, fit_y), evaluate_x)
-    } else {
-      constructor <- n4m::n4m_constructor(sub("^n4m:", "", node$operator))
-      fitted <- n4m::n4m_estimator_fit(do.call(constructor, node$parameters), fit_x, fit_y)
-      prediction <- as.numeric(predict(fitted, evaluate_x))
-    }
+    prediction <- predict_model(fit_model(fit_x, fit_y), evaluate_x)
     elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
     return(list(id = route$id, fit_ids = as.list(rownames(fit_x)), evaluate_ids = as.list(rownames(evaluate_x)),
                 fields = list(linear_risk = field(prediction)), elapsed_ms = elapsed_ms))
@@ -437,56 +437,39 @@ run_survival <- function(route, fit_x, fit_y, evaluate_x) {
     path <- tempfile(fileext = ".json")
     on.exit(unlink(path), add = TRUE)
   }
-  if (reference) {
-    key <- "r.qualification.pls_cox"
-    seen <- new.env()
-    params <- c(node$parameters, list(
-      event_sample_ids = as.list(rownames(fit_x)), events = as.list(fit_y[, 2L])))
-    recipe <- list(pipeline = list(list(model = list(class = key, params = params))))
-    jsonlite::write_json(recipe, path, auto_unbox = TRUE, digits = NA)
-    factory <- function(spec) {
-      if (as.integer(spec$n_components) != as.integer(params$n_components) ||
-          !identical(unlist(spec$event_sample_ids), unlist(params$event_sample_ids)) ||
-          !identical(as.double(unlist(spec$events)), as.double(unlist(params$events)))) {
-        stop("The R SDK changed the PLS-Cox recipe parameters", call. = FALSE)
-      }
-      events <- setNames(as.numeric(unlist(spec$events)), unlist(spec$event_sample_ids))
-      nirs4all_controller(name = key, predict = function(state, X) {
-        seen$predict_ids <- rownames(X)
-        predict_reference(state, X)
-      }, fit = function(X, y) {
-        ids <- rownames(X)
-        if (anyDuplicated(ids) || !setequal(ids, names(events))) {
-          stop("Survival events must match the SDK calibration identities", call. = FALSE)
-        }
-        seen$fit_ids <- ids
-        fit_pls_cox_reference(X, y, unname(events[ids]), spec$n_components)
-      })
+  # The target of the SDK is the time. A model with the two targets time and event must predict both.
+  key <- "r.qualification.pls_cox"
+  params <- c(node$parameters, list(
+    event_sample_ids = as.list(rownames(fit_x)), events = as.list(fit_y[, 2L])))
+  recipe <- list(pipeline = list(list(model = list(class = key, params = params))))
+  jsonlite::write_json(recipe, path, auto_unbox = TRUE, digits = NA)
+  factory <- function(spec) {
+    if (as.integer(spec$n_components) != as.integer(params$n_components) ||
+        !identical(unlist(spec$event_sample_ids), unlist(params$event_sample_ids)) ||
+        !identical(as.double(unlist(spec$events)), as.double(unlist(params$events)))) {
+      stop("The recipe file changed the PLS-Cox recipe parameters", call. = FALSE)
     }
-    pipeline <- nirs4all_r_pipeline_from_recipe(path, setNames(list(factory), key))
-    fitted <- nirs4all_fit(pipeline, fit_x, fit_y[, 1L])
-    entrypoint <- "nirs4all::nirs4all_r_pipeline_from_recipe"
-  } else {
-    recipe <- list(pipeline = list(list(class = node$operator, params = node$parameters)))
-    jsonlite::write_json(recipe, path, auto_unbox = TRUE, digits = NA)
-    fitted <- nirs4all_fit_role_recipe(path, fit_x, fit_y)
-    entrypoint <- "nirs4all::nirs4all_fit_role_recipe"
+    events <- setNames(as.numeric(unlist(spec$events)), unlist(spec$event_sample_ids))
+    library_controller(function(X, y) fit_model(X, cbind(y, unname(events[rownames(X)]))),
+                       predict_model, rownames(fit_x))
   }
-  prediction <- as.numeric(nirs4all_predict(fitted, evaluate_x))
+  fitted <- fit_recipe(with_controllers(path, setNames(list(factory), key)), fit_x, fit_y[, 1L], rownames(fit_x),
+                       task_type = "regression")
+  predicted <- nirs4all::nirs4all_predict(fitted, list(X = unname(evaluate_x), sample_ids = rownames(evaluate_x)))
+  prediction <- as.numeric(predicted$y_pred)
   elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
-  fit_ids <- if (reference) seen$fit_ids else fitted$fit_sample_ids
-  predict_ids <- if (reference) seen$predict_ids else rownames(evaluate_x)
-  stopifnot(identical(fit_ids, rownames(fit_x)), identical(predict_ids, rownames(evaluate_x)))
+  predict_ids <- as.character(predicted$sample_ids)
+  stopifnot(identical(predict_ids, rownames(evaluate_x)))
   list(
     id = route$id,
     fields = list(linear_risk = field(prediction)),
     observations = list(
-      fit_ids = as.list(fit_ids), fit_feature_names = as.list(colnames(fit_x)),
+      fit_ids = as.list(rownames(fit_x)),
       fit_x = rows(fit_x), fit_y = rows(fit_y), fitted_state_retained = FALSE,
-      predict_ids = as.list(predict_ids), predict_feature_names = as.list(colnames(evaluate_x)),
+      predict_ids = as.list(predict_ids),
       predict_x = rows(evaluate_x)
     ),
-    runtime = modifyList(runtime, list(elapsed_ms = elapsed_ms, entrypoint = entrypoint,
+    runtime = modifyList(runtime, list(elapsed_ms = elapsed_ms,
       sdk_execution = list(recipe_format = "json", recipe_sha256 = digest::digest(file = path, algo = "sha256"))))
   )
 }
@@ -519,10 +502,9 @@ run_route <- function(route) {
   dataset <- route$dataset
   auxiliary <- lapply(dataset$auxiliary, decode)
   params <- node$parameters
-  axis_names <- function(p) as.character(seq_len(p) - 1L)
-  fit_x <- sdk_block(dataset$fit, axis_names)
+  fit_x <- sdk_block(dataset$fit)
   if (identical(node$suite, "survival")) {
-    return(run_survival(route, fit_x, decode(dataset$fit$y), sdk_block(dataset$evaluate, axis_names)))
+    return(run_survival(route, fit_x, decode(dataset$fit$y), sdk_block(dataset$evaluate)))
   }
   sdk_y <- switch(node$sdk_y,
     target = auxiliary[["target"]],
@@ -531,8 +513,8 @@ run_route <- function(route) {
     stop("Unknown SDK target source", call. = FALSE))
   names(sdk_y) <- rownames(fit_x)
   evaluate <- !is.null(dataset$evaluate)
+  evaluate_x <- if (evaluate) sdk_block(dataset$evaluate) else NULL
   reference <- identical(node$role, "reference")
-  seen <- new.env()
   compute <- function(X, y, validation_x = NULL) {
     data <- c(list(X = unname(X)), auxiliary)
     if (identical(node$sdk_y, "target")) data$target <- unname(as.numeric(y))
@@ -558,7 +540,7 @@ run_route <- function(route) {
       binding_packed(node$entry, data, params))
   }
   if (identical(plan$kind, "standalone")) {
-    validation <- if (evaluate) sdk_block(dataset$evaluate, axis_names) else NULL
+    validation <- evaluate_x
     observe <- function() {
       if (!evaluate || identical(node$entry, "fanova")) compute(fit_x, sdk_y, validation) else
         compute(validation, sdk_y)
@@ -575,28 +557,28 @@ run_route <- function(route) {
                   evaluate_ids = if (evaluate) as.list(rownames(validation)) else NULL,
                   elapsed_ms = elapsed_ms), output_of(computed)))
   }
-  controller_args <- list(
-    fit = function(X, y) {
-      seen$fit_x <- X
-      seen$fit_y <- y
-      if (!evaluate) seen$result <- compute(X, y)
+  # The SDK calls these functions in other R processes: the files carry what they receive and what they compute.
+  fit_file <- tempfile(fileext = ".rds")
+  predict_file <- tempfile(fileext = ".rds")
+  on.exit(unlink(c(fit_file, predict_file)), add = TRUE)
+  controller <- library_controller(
+    function(X, y) {
+      saveRDS(list(x = X, y = y, result = if (!evaluate) compute(X, y)), fit_file)
       list()
     },
-    predict = function(state, X) {
-      seen$predict_x <- X
-      if (identical(node$entry, "fanova")) {
-        seen$result <- compute(seen$fit_x, seen$fit_y, X)
-        # The controller delivers the validation matrix to a cohort-level diagnostic.
-        # Only the named diagnostic fields are published.
-        return(rep(as.numeric(seen$result$fields$validation_rmse), nrow(X)))
-      }
-      seen$result <- compute(X, seen$fit_y)
-      as.numeric(seen$result$fields$predictions)
+    function(state, X) {
+      if (!evaluate) return(numeric(nrow(X)))
+      calibration <- readRDS(fit_file)
+      # The SDK also predicts the calibration rows with the final model.
+      if (!identical(X, unname(evaluate_x)) && identical(X, unname(calibration$x))) return(numeric(nrow(X)))
+      cohort <- identical(node$entry, "fanova")
+      result <- if (cohort) compute(calibration$x, calibration$y, X) else compute(X, calibration$y)
+      saveRDS(list(x = X, result = result), predict_file)
+      # The controller delivers the validation matrix to a cohort-level diagnostic.
+      # Only the named diagnostic fields are published.
+      if (cohort) rep(as.numeric(result$fields$validation_rmse), nrow(X)) else as.numeric(result$fields$predictions)
     },
-    name = "qualification_diagnostic")
-  if (isTRUE(node$allow_missing)) controller_args$allow_missing <- TRUE
-  if (isTRUE(node$allow_infinite)) controller_args$allow_infinite <- TRUE
-  controller <- do.call(nirs4all_controller, controller_args)
+    rownames(fit_x))
   pipeline_source <- route$pipeline_source
   if (is.null(pipeline_source)) {
     pipeline_source <- tempfile(fileext = ".json")
@@ -606,21 +588,20 @@ run_route <- function(route) {
                        pipeline_source, auto_unbox = TRUE, digits = NA)
   started <- microbenchmark::get_nanotime()
   refusal <- tryCatch({
-    pipeline <- nirs4all_r_pipeline_from_recipe(pipeline_source, list(r.qualification.diagnostic = function(params) {
+    pipeline <- with_controllers(pipeline_source, list(r.qualification.diagnostic = function(params) {
       if (!identical(params$entry, node$entry) || !identical(params$label, node$label))
         stop("The diagnostic recipe changed its registered operation", call. = FALSE)
       controller
     }))
-    fitted <- nirs4all_fit(pipeline, fit_x, sdk_y)
+    fitted <- fit_recipe(pipeline, unname(fit_x), unname(sdk_y), rownames(fit_x), task_type = "regression")
     if (evaluate) {
-      predicted <- nirs4all_predict(fitted, sdk_block(dataset$evaluate, axis_names))
-      seen$predicted <- as.numeric(predicted)
+      predicted <- nirs4all::nirs4all_predict(fitted, list(X = unname(evaluate_x), sample_ids = rownames(evaluate_x)))
     }
     NULL
   }, error = function(error) conditionMessage(error))
   elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
   if (!is.null(refusal)) {
-    received <- !is.null(seen$fit_x)
+    received <- file.exists(fit_file)
     direct <- NULL
     if (!received && !reference && !evaluate) {
       direct <- tryCatch(list(computed = TRUE, output = output_of(compute(fit_x, sdk_y))),
@@ -632,17 +613,18 @@ run_route <- function(route) {
                 direct_binding_probe = direct,
                 runtime = c(runtime, list(elapsed_ms = elapsed_ms))))
   }
-  output <- output_of(seen$result)
+  calibration <- readRDS(fit_file)
+  result <- if (evaluate) readRDS(predict_file)$result else calibration$result
+  output <- output_of(result)
   observations <- list(
-    fit_ids = as.list(rownames(seen$fit_x)), fit_feature_names = as.list(colnames(seen$fit_x)),
-    fit_x = rows(seen$fit_x), fit_y = encode(seen$fit_y),
-    fitted_state_retained = FALSE, native_message = seen$result$native_message)
-  operands <- attr(seen$result$packed, "effective_operands")
+    fit_ids = as.list(rownames(calibration$x)),
+    fit_x = rows(calibration$x), fit_y = encode(calibration$y),
+    fitted_state_retained = FALSE, native_message = result$native_message)
+  operands <- attr(result$packed, "effective_operands")
   if (!is.null(operands)) observations$effective_operands <- operands
   if (evaluate) observations <- c(observations, list(
-    predict_ids = as.list(rownames(seen$predict_x)),
-    predict_feature_names = as.list(colnames(seen$predict_x)),
-    predict_x = rows(seen$predict_x), sdk_predictions = encode(seen$predicted)))
+    predict_ids = as.list(predicted$sample_ids),
+    predict_x = rows(readRDS(predict_file)$x), sdk_predictions = encode(predicted$y_pred)))
   c(list(id = route$id, refused = NULL, observations = observations,
          runtime = c(runtime, list(elapsed_ms = elapsed_ms,
            sdk_execution = list(recipe_format = "json",
@@ -677,38 +659,41 @@ run_multiblock <- function(job) {
                            calibration_fitted = "predictions", stop("Unknown multiblock observation", call. = FALSE))
       values <- n4m::n4m_fit_result(fitted)[[diagnostic]]
     }
-    entrypoint <- runtime$entrypoint
   } else if (identical(operation, "heldout_predict")) {
-    model <- nirs4all_fit_role_recipe(list(pipeline = list(list(class = recipe$operator, params = recipe$params))),
-                                     X, Y, fit_inputs = list(blocks = blocks))
-    stopifnot(identical(model$fit_sample_ids, rownames(X)))
+    step <- list(method_id = sub("^n4m:", "", recipe$operator), role = "regressor", params = recipe$params,
+                 fit_inputs = list(blocks = blocks))
+    model <- fit_recipe(list(steps = list(step), candidates = list(setNames(list(), character()))),
+                        unname(X), Y, rownames(X), task_type = "regression")
     query <- partition(job$dataset$evaluate)
-    values <- nirs4all_predict(model, query)
-    entrypoint <- "nirs4all::nirs4all_fit_role_recipe"
+    predicted <- nirs4all::nirs4all_predict(model, list(X = unname(query), sample_ids = rownames(query)))
+    stopifnot(identical(as.character(predicted$sample_ids), rownames(query)))
+    values <- predicted$y_pred
   } else {
     diagnostic <- switch(operation, block_reconstruction_0 = "block_reconstruction_0",
                          calibration_fitted = "predictions", stop("Unknown multiblock observation", call. = FALSE))
     constructor <- n4m::n4m_constructor(sub("^n4m:", "", recipe$operator))
-    target <- if (is.null(Y)) seq_len(nrow(X)) else Y
-    controller <- nirs4all_controller(
-      name = "multiblock-calibration-observation",
-      fit = function(x, y) {
-        stopifnot(identical(x, X), identical(y, as.double(target)))
+    target <- if (is.null(Y)) as.double(seq_len(nrow(X))) else Y
+    observed <- tempfile(fileext = ".rds")
+    on.exit(unlink(observed))
+    controller <- library_controller(
+      function(x, y) {
+        stopifnot(identical(x, X), identical(as.double(y), target))
         fitted <- n4m::n4m_estimator_fit(do.call(constructor, recipe$params), x,
                                         if (is.null(Y)) NULL else y, blocks = blocks)
         n4m::n4m_fit_result(fitted)[[diagnostic]]
       },
-      predict = function(state, x) stop("Only a calibration observation was requested", call. = FALSE))
-    values <- nirs4all_fit(nirs4all_pipeline(learner = controller), X, target)$state
+      # Only the calibration observation is requested.
+      function(state, x) numeric(nrow(x)), rownames(X), observed)
+    fit_recipe(list(list(model = controller)), unname(X), target, rownames(X), task_type = "regression")
+    values <- readRDS(observed)$state
     query <- X
-    entrypoint <- "nirs4all::nirs4all_fit"
   }
   elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
   list(id = job$id, result = field(as.matrix(values)),
        fit_ids = as.list(rownames(X)), output_ids = as.list(rownames(query)),
        fit_x_sha256 = digest_rows(X), output_x_sha256 = digest_rows(query),
        fit_y_sha256 = if (is.null(Y)) NULL else digest_rows(Y),
-       entrypoint = entrypoint, elapsed_ms = elapsed_ms)
+       entrypoint = runtime$entrypoint, elapsed_ms = elapsed_ms)
 }
 
 # Public optional-backend entry points: report their state on this library.

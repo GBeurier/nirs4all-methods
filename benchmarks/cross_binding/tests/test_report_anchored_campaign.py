@@ -150,7 +150,7 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
             implementation="_IrivPathPlsReference", language="python"
         )
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
-        "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
+        "nirs4all::nirs4all_run / nirs4all::nirs4all_predict"
     )
     # The retired composed recipe cannot supply a stock IRIV verdict.
     scope = project_scope(fixture)
@@ -163,7 +163,7 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     [
         ("prospectr::kenStone with canonicalized initial pair", "nirs4all.run"),
         ("twinning::twin with shared starting row", "nirs4all.run"),
-        ("pkg::operator", "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit"),
+        ("pkg::operator", "nirs4all::nirs4all_run"),
     ],
 )
 def test_reference_rows_use_the_operator_language(symbol, entry_point):

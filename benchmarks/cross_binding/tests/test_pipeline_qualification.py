@@ -293,11 +293,11 @@ def test_staged_variant_verdict_and_link_are_replayed_from_core_results(tmp_path
 def test_alternative_changes_only_the_tested_node():
     source = recipe()
     [run] = recipe_alternatives(source, "fit", [
-        {"id": "n4m", "role": "binding", "implementation": {"call": "nirs4all_pls"}},
+        {"id": "n4m", "role": "binding", "implementation": {"call": "n4m:models.pls.pls_regression"}},
     ])
     assert run["recipe"]["pipeline"] == [
         source["pipeline"][0],
-        {"id": "fit", "kind": "model", "inputs": ["spectra"], "call": "nirs4all_pls"},
+        {"id": "fit", "kind": "model", "inputs": ["spectra"], "call": "n4m:models.pls.pls_regression"},
     ]
     assert source["pipeline"][1]["call"] == "pls::plsr"
     with pytest.raises(ValueError, match="changes the tested node's inputs"):

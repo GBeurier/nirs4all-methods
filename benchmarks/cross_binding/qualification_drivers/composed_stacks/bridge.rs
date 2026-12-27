@@ -91,7 +91,6 @@ pub unsafe extern "C" fn n4a_stack_run(
     input_len: usize,
     callback: Callback,
     user: *mut c_void,
-    sdk: c_int,
 ) -> Reply {
     let main_thread = std::thread::current().id();
     let user = user as usize;
@@ -108,7 +107,6 @@ pub unsafe extern "C" fn n4a_stack_run(
                 }
                 communicate(fit, callback, user)
             }),
-            sdk != 0,
         )
     });
     let text = match result {

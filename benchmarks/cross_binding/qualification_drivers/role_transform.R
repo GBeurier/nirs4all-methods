@@ -6,9 +6,6 @@
 # returns the spectra entering the terminal learner. The model is then exported, and the exported file must
 # reproduce those spectra exactly.
 #
-# A plan item with `axis_profile` is refused: the R SDK gives the coordinates of the transformed columns, but it does
-# not state which fitted step verified the held-out axis and unit.
-#
 # A plan item with `positional_profile` compares the held-out rows of a width-changing transform or of component
 # scores: the output has the width of the rows after the transformer step (`n_features_out`) and no axis, and
 # the driver labels nothing.
@@ -113,8 +110,6 @@ measure <- function(item) {
   }
   target <- if (target_count == 1L) fit$y else matrix(fit$y, nrow = length(fit$ids), byrow = TRUE)
   fit_inputs <- lapply(item$fit_inputs, unlist, use.names = FALSE)
-  if (isTRUE(item$axis_profile))
-    stop("The R SDK does not state which fitted step verified the held-out axis.", call. = FALSE)
   if (!is.null(item$fit_inputs$X_target)) {
     domain <- partition(data$target_domain)
     if (length(intersect(domain$ids, c(fit$ids, evaluate$ids))) || ncol(domain$x) != ncol(fit$x))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-/** Execute an archived Methods stack schedule through the DAG-ML WASM SDK. */
+/** Execute an archived Methods stack schedule through DAG-ML WASM. */
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -8,14 +8,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [dagPackage, methodsPackage, workload, corePath, mode] = process.argv.slice(2);
+const [dagPackage, methodsPackage, workload] = process.argv.slice(2);
 const moduleAt = (folder, name) => pathToFileURL(join(folder, name)).href;
 const methods = await import(moduleAt(methodsPackage, "index.js"));
 await methods.loadModule();
 
 const dag = await import(moduleAt(dagPackage, "dag_ml_wasm.js"));
 if (dag.initSync) dag.initSync({module: await readFile(join(dagPackage, 'dag_ml_wasm_bg.wasm'))});
-const core = await import(pathToFileURL(corePath).href);
 
 const { N4mWasmRegressionController, prepareLinearRidgeCandidates, refitMethodsNestedStack } =
   await import(moduleAt(dagPackage, "n4m_controller.mjs"));
@@ -126,19 +125,13 @@ async function execute(plan) {
   const recipe = JSON.stringify({...plan, request});
   const started = performance.now();
   let output;
-  if (mode === "sdk") {
-    output = await core.runNestedStackPipeline(recipe, () => ({
-      manifests, invoke, refit, close: () => controller.close(),
-    }), { dagMl: dag });
-  } else {
-    try {
-      const runtime = [JSON.stringify(manifests), JSON.stringify(plan.envelope), invoke, undefined];
-      const selection = JSON.parse(names.length === 1
-        ? dag.execute_nested_stack_selection_json(JSON.stringify(request), ...runtime)
-        : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));
-      output = refit(selection);
-    } finally { controller.close(); }
-  }
+  try {
+    const runtime = [JSON.stringify(manifests), JSON.stringify(plan.envelope), invoke, undefined];
+    const selection = JSON.parse(names.length === 1
+      ? dag.execute_nested_stack_selection_json(JSON.stringify(request), ...runtime)
+      : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));
+    output = refit(selection);
+  } finally { controller.close(); }
   return {...output, elapsed_ms: performance.now() - started, recipe_sha256: digest(recipe)};
 }
 
@@ -150,5 +143,5 @@ process.stdout.write(JSON.stringify({
   methods_version: methods.version(),
   sdk_version: dag.dag_ml_version(),
   observations,
-  entry_point: mode === "sdk" ? "nirs4all.runNestedStackPipeline" : "Node / n4m WASM",
+  entry_point: "Node / n4m WASM",
 }));

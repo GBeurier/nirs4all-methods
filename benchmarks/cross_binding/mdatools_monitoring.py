@@ -87,7 +87,7 @@ def library_rows(root, case, sdk, node):
             record["datasetSha256"] == cpp["datasetSha256"] == runtime["dataset_sha256"],
             runtime["cpp_reference_sha256"] == cpp["sha256"],
             runtime["source_archive_sha256"] == source["sha256"],
-            runtime["sdk"] == "nirs4all-r" and runtime["entrypoint"] == "nirs4all::nirs4all_fit",
+            runtime["sdk"] == "nirs4all-r" and runtime["entrypoint"] == "nirs4all::nirs4all_run",
             runtime["library"] == "mdatools" and bool(runtime["library_version"]),
         )
         if not all(checks):

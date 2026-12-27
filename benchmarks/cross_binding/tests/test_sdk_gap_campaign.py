@@ -1199,7 +1199,7 @@ def test_archived_spectra_runners_enable_named_axes_and_explicit_positional_outp
         args.positional_outputs = positional
         for name in ("wasm_transforms", "r_spectra", "rust_linked_spectra", "rust_dynamic_spectra"):
             argv, _ = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
-            assert "--named-axis" in argv, name
+            assert ("--named-axis" in argv) is (name != "r_spectra"), name
             assert ("--positional-outputs" in argv) is positional, name
         # The matched cohort collector measures the cohort's own archives and takes no positional option.
         argv, _ = campaign.FAMILIES["rust_linked_matched_spectra"].command(args, Path("/v"), Path("/r"), shard)

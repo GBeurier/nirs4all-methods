@@ -92,7 +92,7 @@ def identify_r_selector_reference(case):
     symbol = sdk["implementation"]
     entry_point = sdk.get("sdk_execution", {}).get("entry_point", "")
     r_sdk = entry_point.removeprefix("nirs4all::").startswith(
-        ("nirs4all_r_pipeline_from_recipe", "nirs4all_n4a_produce")
+        ("nirs4all_run", "nirs4all_command")
     )
     r_splitter = symbol.lower().startswith(("prospectr", "twinning"))
     if not (r_splitter or (r_sdk and ("::" in symbol or symbol in CANONICAL_CALLABLES))):
@@ -311,7 +311,7 @@ def merge_r_libraries(cases, root):
                         f"{key}: the R SDK executed different recipe bytes"
                     )
                 run["sdk_execution"] = {
-                    "entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                    "entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                     "recipe_format": "json",
                     "recipe_sha256": recipe,
                 }
@@ -524,7 +524,7 @@ def merge_r_selectors(cases, root):
             }
             if mode == "sdk":
                 run["sdk_execution"] = {
-                    "entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                    "entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                     "recipe_format": "json",
                     "recipe_sha256": recipe,
                 }
@@ -1022,7 +1022,7 @@ def merge_r_diagnostics(cases, build, directory, *, library=False):
             if mode == "sdk":
                 run["sdk_execution"] = {
                     **runtime["sdk_execution"],
-                    "entry_point": "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit",
+                    "entry_point": "nirs4all::nirs4all_run",
                 }
             add_diagnostic_comparison(case, run, anchor)
 
@@ -1071,8 +1071,8 @@ def merge_public_regression(cases, inventory, inputs, lanes):
 
     entry_points = {
         "python": "nirs4all.run / export / predict",
-        "r": "nirs4all::nirs4all_n4a_produce / nirs4all_n4a_predict",
-        "octave": "nirs4all.n4aProduce / n4aPredict",
+        "r": "nirs4all::nirs4all_command (n4a-produce, n4a-predict)",
+        "octave": "nirs4all.command (n4a-produce, n4a-predict)",
         "js-wasm": "nirs4all.produceN4aNative / predictN4aNative",
         "rust-linked": "nirs4all::produce_n4a_native / predict_n4a_native",
         "rust-dynamic": "nirs4all::produce_n4a_native / predict_n4a_native",

@@ -300,7 +300,7 @@ fn refit(
     Ok(json!({"sample_ids": query, "values": values, "calibration": features}))
 }
 
-pub fn execute(workload: &Value, backend: NumericBackend, sdk: bool) -> Result<Value> {
+pub fn execute(workload: &Value, backend: NumericBackend) -> Result<Value> {
     let dataset: Dataset = serde_json::from_value(workload["dataset"].clone())?;
     let mut features = row_map(dataset.fit.sample_ids.clone(), dataset.fit.x)?;
     for (id, values) in row_map(dataset.evaluate.sample_ids, dataset.evaluate.x)? {
@@ -320,45 +320,34 @@ pub fn execute(workload: &Value, backend: NumericBackend, sdk: bool) -> Result<V
         let (registry, runtime) = controllers(&manifest, x.clone(), y.clone(), &names, &backend)?;
         let recipe = serde_json::to_string(plan)?;
         let started = std::time::Instant::now();
-        let mut result = if sdk {
-            nirs4all::pipeline_workflow::run_nested_stack_pipeline(
-                &recipe,
+        let envelope = serde_json::from_value(plan["envelope"].clone())?;
+        let provider = InMemoryDataProvider::with_envelope(
+            ControllerId::new("controller:stack.qualifier.provider")?,
+            envelope,
+        )?;
+        let request = serde_json::from_value(plan["request"].clone())?;
+        let outcome = if names.len() == 1 {
+            serde_json::to_value(execute_nested_stack_selection(
+                &request,
                 &registry,
                 &runtime,
-                |_, selection| refit(plan, selection, &manifest, &x, &y, &names, &backend),
-            )?
+                &provider,
+                &BuiltinNestedSelectionMetrics,
+            )?)?
         } else {
-            let envelope = serde_json::from_value(plan["envelope"].clone())?;
-            let provider = InMemoryDataProvider::with_envelope(
-                ControllerId::new("controller:stack.qualifier.provider")?,
-                envelope,
-            )?;
-            let request = serde_json::from_value(plan["request"].clone())?;
-            let outcome = if names.len() == 1 {
-                serde_json::to_value(execute_nested_stack_selection(
-                    &request,
-                    &registry,
-                    &runtime,
-                    &provider,
-                    &BuiltinNestedSelectionMetrics,
-                )?)?
-            } else {
-                serde_json::to_value(execute_nested_response_stack_selection(
-                    &request,
-                    &names,
-                    &registry,
-                    &runtime,
-                    &provider,
-                    &BuiltinNestedSelectionMetrics,
-                )?)?
-            };
-            refit(plan, outcome, &manifest, &x, &y, &names, &backend)?
+            serde_json::to_value(execute_nested_response_stack_selection(
+                &request,
+                &names,
+                &registry,
+                &runtime,
+                &provider,
+                &BuiltinNestedSelectionMetrics,
+            )?)?
         };
+        let mut result = refit(plan, outcome, &manifest, &x, &y, &names, &backend)?;
         result["elapsed_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
         result["recipe_sha256"] = json!(format!("{:x}", Sha256::digest(recipe)));
         results.push(result);
     }
-    Ok(
-        json!({"observations": results, "entry_point": if sdk { "nirs4all::pipeline_workflow::run_nested_stack_pipeline" } else { "Rust / n4m" }}),
-    )
+    Ok(json!({"observations": results, "entry_point": "Rust / n4m"}))
 }

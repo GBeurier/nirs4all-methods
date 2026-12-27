@@ -153,9 +153,9 @@ N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
 
 The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
-node and `nirs4all_snv` into a Methods learner or an independent R learner.
-SIMPLS pairs `nirs4all_pls(algo = "pls_simpls")` with `pls::plsr(method = "simpls")`.
-PCR pairs `nirs4all_pls(algo = "pcr_svd")` with `pls::pcr(method = "svdpc")`. The learner
+node and `n4m:preprocessing.scatter.snv` into a Methods learner or an independent R learner.
+SIMPLS pairs `n4m:models.pls.pls_regression` (`solver = "simpls"`) with `pls::plsr(method = "simpls")`.
+PCR pairs `n4m:models.pls.pcr` with `pls::pcr(method = "svdpc")`. The learner
 node declares its library, installed version and complete parameters.
 Install the R SDK and the pinned `n4m`, `pls` and `jsonlite` packages before
 running it. The same command refits a saved R recipe when the plan has one
@@ -321,7 +321,7 @@ calibration folds. Four pipelines run per case:
   `pls::plsr` with SIMPLS. The R SDK has no step hook for an external
   selector, so one `nirs4all_controller` holds both steps. The archived
   recipe stores the R source and its SHA-256.
-- `r-methods`: `nirs4all_fit_role_recipe` fits the portable role recipe
+- `r-methods`: `nirs4all_run` fits the portable role recipe
   `n4m:<selector> -> n4m:models.pls.pls_regression`.
 - `octave-dag-mex`: DAG-ML 0.7.1 drives a calibration-only REFIT of the same
   recipe through the Octave `n4m.RolePipeline` MEX. A fresh, target-free
@@ -360,8 +360,7 @@ python -m benchmarks.cross_binding.run_selection_pipeline_qualification \
 ```
 
 Use `--profile` and `--design` to run a subset. The environment is the same
-as for the Octave MEX profile above. The R SDK must provide
-`nirs4all_fit_role_recipe`. The output holds one directory per catalog
+as for the Octave MEX profile above. The output holds one directory per catalog
 method with four archives per case, a `comparison-index.json`, and the
 cohort-wide `campaign.json` and `comparisons.json`.
 
@@ -1510,7 +1509,7 @@ with `stage_spectral_sdk_preview --prediction-host-replays`.
 Each matched case pairs the portable Python SDK pipeline with a canonical
 reference archive. When that reference has an exact R `pls` counterpart,
 the runner fits the external learner in the public nirs4all R SDK pipeline.
-The learner is a `nirs4all_controller` fitted by `nirs4all_fit`. It uses the
+The learner is a `nirs4all_controller` fitted by `nirs4all_run`. It uses the
 calibration rows of the reference archive and predicts its ordered held-out
 rows. The counterparts are:
 
@@ -1877,8 +1876,8 @@ WASM archives with Core. It passes the exact source dataset and the WASM role
 recipe, the tested transform followed by the terminal Ridge, to two hosts:
 
 - `r-sdk-role-pipeline`: the nirs4all R SDK fits the recipe with
-  `nirs4all_fit_role_recipe()`. The SDK returns the input of the terminal
-  learner through `nirs4all_preprocess()`.
+  `nirs4all_run()`. The SDK returns the input of the terminal learner through
+  `nirs4all_transform()`.
 - `octave-mex-role-pipeline`: `n4m.RolePipeline.transform` in Octave.
   Octave's `jsondecode` is not correctly rounded for long decimals, so the
   host reads the archived matrices from binary64 files.
@@ -1904,22 +1903,11 @@ The R process runs twice, and both runs must produce identical results before
 Core seals the new binding archive. Comparisons with binary32 SDK spectra
 round the R output to the archived storage precision.
 
-`--named-axis` adds the strict archived named-axis profile
-(`archived-python-sdk-named-axis-spectra-v1`, the same gate as the Core WASM
-route below) to this collector. The R SDK fits the archive's calibration rows
-with `nirs4all_fit_role_recipe(fit_inputs = list(axis = <archived axis>),
-axis_unit = <declared unit>)`. `nirs4all_spectral_axis()` then checks the
-held-out axis and unit against the fitted n4m states and states the
-coordinates and unit of the `nirs4all_preprocess()` columns; the driver labels
-nothing. The sealed archive records those steps in the R SDK's own terms
-(`owner_axis` or `column_aligned`, `fit_axis_verified`), the axis fingerprint
-beside the other inputs, and the digest of the trained envelope, not the
-envelope itself. The imported envelope must state the same output axis and
-reproduce the spectra. After Core seals the archives, a third, fresh R process
-replays each sealed archive's own recipe and dataset and must return its
-spectra, axis, unit and input fingerprints exactly. The stager attaches such an
-archive only with an `axis_basis` comparison and the shared named-axis
-verifier. Without the flag these methods stay `unsupported_fit_input_profile`.
+After Core seals the archives, a third, fresh R process replays each sealed
+archive's own recipe and dataset and must return its spectra and input
+fingerprints exactly. The R SDK does not state which fitted step verified the
+held-out axis, so the methods of the strict archived named-axis profile stay
+`unsupported_fit_input_profile` in this collector.
 
 Each host must load only the requested `libn4m`. Its input fingerprints must
 equal those of the archived operands, and an in-memory fitted-state round trip

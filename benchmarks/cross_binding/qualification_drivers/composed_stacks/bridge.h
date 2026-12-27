@@ -18,6 +18,6 @@ typedef int (*StackCallback)(
 );
 
 StackReply n4a_stack_run(
-    const unsigned char* input, size_t input_len, StackCallback callback, void* user, int sdk
+    const unsigned char* input, size_t input_len, StackCallback callback, void* user
 );
 void n4a_stack_reply_free(StackReply reply);

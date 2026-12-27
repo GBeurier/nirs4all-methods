@@ -50,9 +50,7 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
             step, = recipe["pipeline"]
             assert step["operator"] == f"n4m:{entry}"
             assert step["sdk_y"] == "fit_y" and reference is None
-            assert "nirs4all_fit_role_recipe(path, fit_x, fit_y)" in source
-            assert "nirs4all_r_pipeline_from_recipe(path" in source
-            assert "nirs4all_predict(fitted, evaluate_x)" in source
+            assert "library_controller(function(X, y) fit_model(X, cbind(y, unname(events[rownames(X)])))" in source
             continue
         if entry in supplemental:
             assert entry in driver_branches("supplemental_fields", SUPPLEMENTS), entry
@@ -144,7 +142,6 @@ def inputs():
 def observed(**changes):
     return {
         "fit_ids": ["a", "b", "c"],
-        "fit_feature_names": ["0", "1"],
         "fit_x": [[1.0, -0.0], [2.0, 3.0], [4.0, 5.0]],
         "fit_y": [0.1, 0.2, 0.3],
         "fitted_state_retained": False,
@@ -152,11 +149,10 @@ def observed(**changes):
     }
 
 
-def test_effective_input_audit_requires_exact_rows_identities_axis_and_target():
+def test_effective_input_audit_requires_exact_rows_identities_and_target():
     assert effective_input_audit(inputs(), "target", observed())["passed"]
     failures = {
         "fit_identities_in_order": observed(fit_ids=["b", "a", "c"]),
-        "fit_feature_axis_is_column_index": observed(fit_feature_names=["1", "2"]),
         "fit_rows_bitwise_equal": observed(fit_x=[[1.0, 0.0], [2.0, 3.0], [4.0, 5.0]]),
         "sdk_target_bitwise_equal": observed(fit_y=[0.0, 1.0, 2.0]),
         "no_fitted_state_retained": observed(fitted_state_retained=True),

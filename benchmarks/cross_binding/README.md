@@ -112,10 +112,8 @@ recipe, run metadata and results. These qualification records have empty
 container entrypoints and describe results without serializing fitted state.
 
 The Python SDK's strict DAG-ML full-training route requires a concrete model.
-The R SDK's `nirs4all_fit_role_recipe(recipe, X, y)` targets a terminal learner
-and does not forward the physical axis. The WASM SDK's
-`N4mRolePipeline.fit` forwards feature names and a training target without
-forwarding an axis. Those SDK routes do not execute this axis-aware
+The R SDK's `nirs4all_run(recipe, dataset)` does not state which fitted step
+verified the held-out axis. That SDK route does not execute this axis-aware
 transform-only profile. The Methods R and WASM binding-level tests are a
 separate qualification.
 
@@ -545,7 +543,7 @@ keep mask, mapped to the fit sample IDs by row):
 | --- | --- |
 | `wasm` | Core WASM `N4mRolePipeline.fitSpectra` + `calibrationRetention` |
 | `rust-dynamic`, `rust-linked` | Core Rust `N4mRolePipeline::fit_spectra` + `calibration_retention` (`rust_pls_qualification --retention`) |
-| `r` | R SDK `nirs4all_fit_role_recipe` + `nirs4all_calibration_retention` |
+| `r` | R SDK `nirs4all_run` on the retention recipe, and the row mask of its filter block |
 | `octave` | DAG-ML packaged REFIT of the retention recipe in the Octave Methods controller, typed data port `calibration_keep_mask` |
 
 Every route fits the same recipe: the archived filter alone (a retention recipe:
@@ -600,20 +598,20 @@ sample's archived index. It never reaches the transform, and no prediction
 is compared. EPO receives the measured D of each row as the row input
 `external_parameter` (Methods ABI 2.28), keyed by sample ID: the fit rows'
 D at fit, from `calibration_d`, and the evaluate rows' D at transform, from
-`all_d`. LVSE and GCU become the `spectral_encoding` role with `kind`
+`all_d`. The R SDK reads D at fit only: the fitted projection is the same for
+every row. LVSE and GCU become the `spectral_encoding` role with `kind`
 `lvse` or `gcu`.
 
 | Route | Pipeline and result |
 | --- | --- |
 | `wasm` | Core WASM `N4mRolePipeline.fitSpectra` with `rowInputs`, then `transformSpectra` or `componentScores` |
 | `rust-dynamic`, `rust-linked` | Core Rust `fit_spectra_with_rows`, then `transform_spectra_with_rows` or `component_scores` (`rust_pls_qualification --row-inputs`) |
-| `r` | R SDK `nirs4all_fit_role_recipe(row_inputs=)`, then `nirs4all_preprocess(row_inputs=)` or `nirs4all_component_scores` |
+| `r` | R SDK `nirs4all_run`, with the measured D as metadata of the fit rows, then `nirs4all_transform` |
 | `octave` | DAG-ML packaged REFIT on the fit rows, then a cold replay on the evaluate rows in a fresh, target-free Octave worker. The typed data port is `RolePipeline.transformWithInputs` |
 
 A spectra result is on the output axis stated by Methods. EPO is column
 aligned, so its output axis is the input axis. The R host checks the
-manifest `column_aligned` flags, because `nirs4all_spectral_axis()` certifies
-only a fit axis that a step publishes. Component scores are numbered from 1
+manifest `column_aligned` flags. Component scores are numbered from 1
 in the Methods output order (unit `component index`). Every value is
 compared with the archive exactly at the archived binary32 precision, in
 the archived evaluate order.

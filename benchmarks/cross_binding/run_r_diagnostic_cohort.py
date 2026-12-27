@@ -7,7 +7,7 @@ The cohort reads the Core-sealed Python SDK diagnostic evidence of
 each case whose operation has a typed n4m R API, it replays the archived
 dataset through the R SDK:
 
-* ``r-sdk-binding`` (binding): ``nirs4all::nirs4all_fit`` runs a pipeline whose
+* ``r-sdk-binding`` (binding): ``nirs4all::nirs4all_run`` runs a pipeline whose
   learner is a qualification ``nirs4all_controller``. The SDK validates and
   delivers the sample-aligned rows (and the held-out rows through
   ``nirs4all_predict`` for operations with an evaluation role). The controller
@@ -65,16 +65,16 @@ from benchmarks.cross_binding.pipeline_qualification import (
 
 PROFILE = "r-sdk-diagnostics-v1"
 SCOPE = (
-    "R SDK nirs4all_fit/nirs4all_predict with a qualification nirs4all_controller "
+    "R SDK nirs4all_run/nirs4all_predict with a qualification nirs4all_controller "
     "learner (local R host; not DAG-ML execution)"
 )
 DRIVER = Path(__file__).with_name("run_r_diagnostic_cohort.R")
 SUPPLEMENTS = Path(__file__).with_name("run_r_diagnostic_supplements.R")
 SUITES = ("initial", "extended", "supplemental")
 BINDING = "Methods R binding (n4m)"
-ROLE_FIT = "nirs4all::nirs4all_fit_role_recipe"
-ROLE_SCOPE = "R SDK role recipe fit and held-out predict"
-CONTROLLER_TIMING = "One nirs4all_fit (and nirs4all_predict) call through the qualification controller"
+ENTRYPOINT = "nirs4all::nirs4all_run"
+ROLE_SCOPE = "R SDK survival controller fit and held-out predict"
+CONTROLLER_TIMING = "One nirs4all_run (and nirs4all_predict) call through the qualification controller"
 
 # Operations routed through the R SDK: SDK target source and the independent
 # base R reference, when one exists. ``target`` sends a per-sample target
@@ -278,9 +278,6 @@ def effective_input_audit(inputs: dict, source: str, observations: dict, node: d
         checks[f"{role}_identities_in_order"] = (
             observations[f"{prefix}_ids"] == block["sample_ids"]
         )
-        checks[f"{role}_feature_axis_is_column_index"] = observations[
-            f"{prefix}_feature_names"
-        ] == [str(index) for index in range(x.shape[1])]
         checks[f"{role}_rows_bitwise_equal"] = same_bits(observations[f"{prefix}_x"], x)
         digests[f"{role}_x"] = fingerprint(x)
     target = sdk_target(inputs, source)
@@ -414,18 +411,10 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
     entry = node["entry"]
     source, reference = ROUTED[entry]
     role_fit = entry == supplements.COX
-    allows_missing = (suite == "initial" and entry == "summary") or entry in {
-        "utilities.finite_column_quantiles",
-        "utilities.signal_type_detector",
-    }
-    allows_infinite = entry in {
-        "diagnostics.linear_sum_assignment",
-        "utilities.finite_column_quantiles",
-    }
     return {
         "language": "R",
         "profile": PROFILE,
-        "engine": "nirs4all_fit",
+        "engine": "nirs4all_run",
         "scope": ROLE_SCOPE if role_fit else SCOPE,
         "pipeline": [
             {
@@ -440,8 +429,6 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
                 "parameters": node["parameters"],
                 "sdk_y": source,
                 **({"comparison_tolerance": node["comparison_tolerance"]} if role_fit else {}),
-                **({"allow_missing": True} if allows_missing else {}),
-                **({"allow_infinite": True} if allows_infinite else {}),
             }
         ],
     }

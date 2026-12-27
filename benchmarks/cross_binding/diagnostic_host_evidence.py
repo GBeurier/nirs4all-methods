@@ -17,8 +17,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
+    ENTRYPOINT,
     PROFILE,
-    ROLE_FIT,
     comparison,
 )
 from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
@@ -65,14 +65,13 @@ def host_archive(directory, method, identifier, run, anchored, sdk, node):
     observed = archive["run"]
     recipe = archive["recipe"]
     runtime = observed["runtime"]
-    entrypoint = ROLE_FIT if method == COX else "nirs4all::nirs4all_fit"
     if (
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, RUNS[run_id])
         or run["mode"] != "in-n4a"
         or runtime != run["runtime"]
-        or (recipe["language"], recipe["profile"], recipe["engine"]) != ("R", PROFILE, "nirs4all_fit")
+        or (recipe["language"], recipe["profile"], recipe["engine"]) != ("R", PROFILE, "nirs4all_run")
         or runtime["sdk"] != "nirs4all-r"
-        or runtime["entrypoint"] != entrypoint
+        or runtime["entrypoint"] != ENTRYPOINT
         or not runtime["effective_input_audit"]["passed"]
         or archive["datasetSha256"] != anchored["datasetSha256"]
     ):
@@ -90,7 +89,7 @@ def diagnostic_measurement(archive, edges, gate):
                  "tolerance": edge["rtol"] or edge["atol"]}
     else:
         delta = {"metric": "Diagnostic fields outside their tolerance", "value": failed, "tolerance": 0}
-    route = "role recipe fit and held-out predict" if runtime["entrypoint"] == ROLE_FIT else "registered diagnostic controller"
+    route = "survival controller fit and held-out predict" if archive["run"]["method"] == COX else "registered diagnostic controller"
     return {
         "name": operator["implementation"], "symbol": operator["operator"], "language": "R",
         "version": runtime["n4m_r_version"] if gate == "native" else runtime["stats_version"],

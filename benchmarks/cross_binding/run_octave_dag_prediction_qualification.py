@@ -67,10 +67,10 @@ def matched_reference(path, sdk, node):
     ):
         raise ValueError("Expected a pinned R SIMPLS or PCR cohort reference archive")
     n_fit, width, n_query, rank, scale, ddof, _ = scenarios[run["scenario"]]
-    algo, call, algorithm = PROFILES[method]
+    solver, call, algorithm = PROFILES[method]
     _, snv, model = recipe["pipeline"]
     if (
-        snv["call"] != "nirs4all_snv"
+        snv["call"] != "n4m:preprocessing.scatter.snv"
         or snv["params"] != {"ddof": ddof, "with_mean": True, "with_std": True}
         or model["call"] != call
         or model["library_version"] != "2.8.5"
@@ -110,10 +110,10 @@ def matched_reference(path, sdk, node):
         {"methodId": "preprocessing.scatter.snv", "params": snv["params"]},
         {
             "methodId": method,
-            "params": {**model_params, **({"solver": "simpls"} if method == SIMPLS else {})},
+            "params": {**model_params, **solver},
         },
     ]
-    r_model_params = {"algo": algo, "n_components": rank, **model_params}
+    r_model_params = {**solver, "n_components": rank, **model_params}
     return reference, methods_pipeline, r_model_params
 
 
@@ -530,7 +530,7 @@ def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
         or r_binding["run"]["role"] != "methods"
         or r_binding["run"]["scenario"] != scenario
         or r_binding["recipe"]["pipeline"][:2] != reference["recipe"]["pipeline"][:2]
-        or r_binding["recipe"]["pipeline"][2]["call"] != "nirs4all_pls"
+        or r_binding["recipe"]["pipeline"][2]["call"] != f"n4m:{method}"
         or r_binding["recipe"]["pipeline"][2]["params"] != r_model_params
     ):
         raise ValueError(

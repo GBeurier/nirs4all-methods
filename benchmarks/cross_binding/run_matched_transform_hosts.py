@@ -6,8 +6,8 @@ collector reopens the portable Python SDK archive and the Core WASM SDK archive
 with Core and passes the exact source dataset bytes and the WASM role recipe
 (tested transform, then the terminal Ridge) to two hosts:
 
-- the nirs4all R SDK, which fits the recipe with ``nirs4all_fit_role_recipe``
-  and returns the held-out spectra with ``nirs4all_preprocess``;
+- the nirs4all R SDK, which fits the recipe with ``nirs4all_run`` and
+  returns the held-out spectra with ``nirs4all_transform``;
 - the Octave ``n4m.RolePipeline`` MEX, with ``transform``.
 
 Both return the held-out spectra that enter the terminal learner. The collector
@@ -50,7 +50,6 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
 )
 from benchmarks.cross_binding.run_transform_qualification import spectra
 from benchmarks.cross_binding.spectral_replay_evidence import (
-    NAMED_AXIS_PROFILE,
     POSITIONAL_PROFILE,
     positional_output,
 )
@@ -278,22 +277,14 @@ def stage(
 def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     """Verify one host result against the archived case and type its spectra.
 
-    A case of the named-axis profile (``input_profile``) keeps the output axis and
-    unit that the host states from its fitted Methods state; a case of the positional
-    profile has the width its owner states and only the one-based output order; other
-    cases are labelled with the archived evaluation axis.
+    A case of the positional profile (``input_profile``) has the width its owner
+    states and only the one-based output order; other cases are labelled with the
+    archived evaluation axis.
     """
     evaluate = case["dataset"]["evaluate"]
     ids = evaluate["sample_ids"]
-    named = case.get("input_profile") == NAMED_AXIS_PROFILE
     positional = case.get("input_profile") == POSITIONAL_PROFILE
-    width = len(result["axis"]) if named else case["output_width"] if positional else len(evaluate["axis"])
-    if named and (
-        not result.get("axis_steps")
-        or any(step.get("fit_axis_verified") is not True for step in result["axis_steps"])
-        or not isinstance(result.get("axis_unit"), str) or not result["axis_unit"]
-    ):
-        raise ValueError(f"{host} {case['method']}/{case['id']}: the host did not state a verified output axis")
+    width = case["output_width"] if positional else len(evaluate["axis"])
     if (
         result["effective_input_raw_f64le_sha256"] != case["inputs"]["sha256"]
         or result["effective_input_shapes"] != case["inputs"]["shapes"]
@@ -332,16 +323,9 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     if positional:
         identity["owner_output_width"] = result["steps"][0]["n_features_out"]
         output = positional_output(case["output_kind"], ids, values)
-    elif named:
-        identity |= {key: result[key] for key in ("axis_steps", "axis_unit_basis", "axis_defined_by")}
-        output = spectra(ids, [float(value) for value in result["axis"]], values,
-                         "Methods fitted state (R SDK nirs4all_spectral_axis)")
-        output["axis_unit"] = result["axis_unit"]
     else:
         output = spectra(ids, evaluate["axis"], values, "Evaluation axis of the archived input")
     recipe = {"language": HOSTS[host]["language"], "pipeline": case["steps"]}
-    if named:
-        recipe["inputProfile"] = NAMED_AXIS_PROFILE
     if positional:
         recipe |= {"inputProfile": POSITIONAL_PROFILE, "outputKind": case["output_kind"]}
     return {

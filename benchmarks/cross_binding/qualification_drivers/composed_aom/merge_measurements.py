@@ -42,7 +42,8 @@ for linkage in ("linked", "dynamic"):
 by_host = defaultdict(dict)
 for host in ("r", "octave", "rust-linked", "rust-dynamic", "wasm", "native"):
     for mode in ("cli", "sdk"):
-        if host == "native" and mode == "cli":
+        # Only the Rust binding of Core runs a staged selection.
+        if mode == "sdk" and host in {"r", "octave", "wasm"} or host == "native" and mode == "cli":
             continue
         for build in builds[:1] if host == "wasm" else builds:
             path = probe / (

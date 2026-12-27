@@ -12,7 +12,7 @@ from pathlib import Path
 SCHEMA = "nirs4all-methods.reference-sdk-timings.v1"
 SDK_ENTRY_POINTS = {
     "python": "nirs4all.run",
-    "r": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+    "r": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
     "gnu octave": "nirs4all.runHostPipeline",
 }
 OPERATOR_SLOTS = {

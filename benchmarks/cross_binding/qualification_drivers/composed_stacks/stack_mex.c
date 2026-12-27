@@ -30,10 +30,10 @@ static int invoke(void* user, int operation, const unsigned char* recipe, size_t
 }
 
 void mexFunction(int nlhs, mxArray* out[], int nrhs, const mxArray* args[]) {
-    if (nlhs != 1 || nrhs != 3 || !mxIsChar(args[0]) || !mxIsClass(args[1], "function_handle"))
+    if (nlhs != 1 || nrhs != 2 || !mxIsChar(args[0]) || !mxIsClass(args[1], "function_handle"))
         mexErrMsgIdAndTxt("nirs4all:NestedStack", "Expected recipe text and a host controller.");
     char* text = mxArrayToString(args[0]);
-    StackReply reply = n4a_stack_run((const unsigned char*)text, strlen(text), invoke, (void*)args[1], mxIsLogicalScalarTrue(args[2]));
+    StackReply reply = n4a_stack_run((const unsigned char*)text, strlen(text), invoke, (void*)args[1]);
     mxFree(text);
     char* result = mxMalloc(reply.length + 1);
     memcpy(result, reply.bytes, reply.length);

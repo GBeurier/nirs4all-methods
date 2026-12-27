@@ -180,7 +180,7 @@ Run the same cases in R with
 `python -m benchmarks.cross_binding.run_affine_stack_r --help` and the
 matching `n4m` and `nirs4all` R packages on `R_LIBS`. The runner checks the
 loaded Methods library and the ordered binary64 inputs received by
-`nirs4all_fit` and `nirs4all_predict`. It reads each sealed recipe back and
+`nirs4all_run` and `nirs4all_predict`. It reads each sealed recipe back and
 repeats the fit and prediction in a new R process before publishing receipts.
 
 ## Release preflight

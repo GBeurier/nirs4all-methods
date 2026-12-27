@@ -1,4 +1,10 @@
 # Execute planned R SDK prediction alternatives from one materialized case.
+# Core sends the controllers' functions and their environment to other R processes, but not the global environment.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (identical(environment(), globalenv())) {
+  sys.source(script, new.env())
+  quit(save = "no")
+}
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 4L && !(length(args) == 5L && args[[5L]] %in% c("--with-direct", "--direct-only"))) {
   stop("Usage: Rscript run_pipeline_qualification.R PLAN DATASET METHOD SCENARIO [--with-direct|--direct-only]",
@@ -9,6 +15,7 @@ sdk_source <- Sys.getenv("N4M_QUALIFICATION_R_SDK_SOURCE")
 if (nzchar(sdk_source) && !direct_only) {
   pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
 }
+if (!direct_only) source(file.path(dirname(script), "qualification_drivers", "sdk_fit.R"), local = TRUE)
 native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
 provenance <- list()
 if (nzchar(native_path)) {
@@ -25,9 +32,9 @@ if (nzchar(native_path)) {
   )
 }
 profile <- switch(args[[3L]],
-  "models.pls.pls_regression" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
-  "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
-  "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
+  "models.pls.pls_regression" = list(call = "pls::plsr", method = "simpls"),
+  "models.pls.pls_fit_simple" = list(call = "pls::plsr", method = "simpls"),
+  "models.pls.pcr" = list(call = "pls::pcr", method = "svdpc"),
   "models.local.lw_pls" = list(call = "lwpls::lwpls_fit", library = "lwpls", fit_target_storage = "binary32"),
   "models.sparse.group_sparse_pls" = list(call = "sgPLS::gPLS", library = "sgPLS", fit_target_storage = "binary32"),
   "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
@@ -156,8 +163,7 @@ reference_operations <- function(params) {
       } else {
         as.numeric(predicted)
       }
-    },
-    name = paste0("pls:", profile$method)
+    }
   )
 }
 
@@ -176,8 +182,7 @@ mixomics_operations <- function(params) {
   list(
     fit = function(x, y) mixOmics::pls(named(x), matrix(y, ncol = 1L), ncomp = params$ncomp,
                                        scale = params$scale, mode = params$mode),
-    predict = function(state, x) as.numeric(predict(state, newdata = named(x))$predict[, 1L, params$ncomp]),
-    name = "mixOmics:pls"
+    predict = function(state, x) as.numeric(predict(state, newdata = named(x))$predict[, 1L, params$ncomp])
   )
 }
 
@@ -189,7 +194,8 @@ cpp_mbpls_operations <- function(params, sizes) {
   matrix_input <- function(x) {
     list(rows = nrow(x), cols = ncol(x), data = as.list(as.vector(t(x))))
   }
-  identity <- NULL
+  # The SDK predicts in another process.
+  identity_file <- tempfile(fileext = ".rds")
   list(
     fit = function(x, y) {
       list(X = matrix_input(x), Y = matrix_input(as.matrix(y)), blocks = as.list(sizes))
@@ -203,7 +209,8 @@ cpp_mbpls_operations <- function(params, sizes) {
       if (!is.null(attr(lines, "status")) || length(lines) != 2L) {
         stop("The C++ prediction runner did not return a result.", call. = FALSE)
       }
-      identity <<- jsonlite::fromJSON(lines[[1L]])$identity
+      identity <- jsonlite::fromJSON(lines[[1L]])$identity
+      saveRDS(identity, identity_file)
       result <- jsonlite::fromJSON(lines[[2L]])
       if (!identical(normalizePath(identity$library_path, mustWork = TRUE), mapped)) {
         stop("The C++ prediction runner used a different Methods library.", call. = FALSE)
@@ -217,12 +224,11 @@ cpp_mbpls_operations <- function(params, sizes) {
       }
       as.numeric(prediction$data)
     },
-    name = paste0("n4m:cpp-", args[[3L]]),
-    provenance = function() list(
-      library_revision = identity$git_revision,
-      build_capabilities = identity$build_info,
-      native_probe_sha256 = digest::digest(file = runner, algo = "sha256")
-    )
+    provenance = function() {
+      identity <- readRDS(identity_file)
+      list(library_revision = identity$git_revision, build_capabilities = identity$build_info,
+           native_probe_sha256 = digest::digest(file = runner, algo = "sha256"))
+    }
   )
 }
 
@@ -247,8 +253,7 @@ mbanalysis_operations <- function(params, sizes) {
                         name.block = paste0("block", seq_along(sizes)), ncomp = params$ncomp,
                         scale = params$scale, scale.block = params$scale_block, scale.Y = params$scale_y)
     },
-    predict = function(state, x) as.numeric(predict(state, newdata = named(x), ncomp = params$ncomp)),
-    name = "MBAnalysis:MBPLS"
+    predict = function(state, x) as.numeric(predict(state, newdata = named(x), ncomp = params$ncomp))
   )
 }
 
@@ -288,8 +293,7 @@ ade4_operations <- function(params, sizes) {
       coefficients <- as.matrix(state$model$XYcoef[[1L]][, params$ncomp])
       sweep((do.call(cbind, transformed) %*% coefficients) * sqrt(sum(state$response$eig)),
             2L, state$y_mean, "+")
-    },
-    name = "ade4:mbpls"
+    }
   )
 }
 
@@ -308,8 +312,7 @@ lwpls_operations <- function(params) {
     predict = function(state, x) {
       colnames(x) <- features
       as.numeric(as.matrix(stats::predict(state, x)))
-    },
-    name = "lwpls:lwpls_fit"
+    }
   )
 }
 
@@ -329,8 +332,7 @@ sgpls_operations <- function(params) {
     predict = function(state, x) {
       colnames(x) <- features
       as.numeric(stats::predict(state, x)$predict[, 1L, params$ncomp])
-    },
-    name = "sgPLS:gPLS"
+    }
   )
 }
 
@@ -351,8 +353,7 @@ rosa_operations <- function(params) {
       for (block in names(columns)) data[[block]] <- I(x[, columns[[block]], drop = FALSE])
       multiblock::rosa(formula, ncomp = params$ncomp, data = data, validation = "none", canonical = TRUE)
     },
-    predict = function(state, x) as.numeric(stats::predict(state, newdata = x, ncomp = params$ncomp)),
-    name = "multiblock:rosa"
+    predict = function(state, x) as.numeric(stats::predict(state, newdata = x, ncomp = params$ncomp))
   )
 }
 
@@ -373,8 +374,7 @@ mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
       fit = function(x, y) n4m::n4m_estimator_fit(
         getExportedValue("n4m", profile$native)(n_components = params$n_components),
         x, y, blocks = sizes),
-      predict = function(state, x) stats::predict(state, x),
-      name = paste0("n4m:", args[[3L]])
+      predict = function(state, x) stats::predict(state, x)
     ))
   }
   if (!setequal(names(params), c("ncomp", "blocks", "scale", "blockScale", "method")) ||
@@ -405,8 +405,7 @@ mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
       coefficients <- matrix(model$coefficients[, , params$ncomp], nrow = sum(sizes))
       sweep(sweep(do.call(cbind, transformed), 2L, model$Xmeans) %*% coefficients,
             2L, model$Ymeans, "+")
-    },
-    name = paste0("multiblock:", profile$method)
+    }
   )
 }
 
@@ -441,14 +440,14 @@ measure <- function(alternative) {
   snv <- NULL
   if (length(nodes) == 3L) {
     transform <- nodes[[2L]]
-    if (!identical(transform$call, "nirs4all_snv") || !identical(transform$library, "n4m") ||
+    if (!identical(transform$call, "n4m:preprocessing.scatter.snv") || !identical(transform$library, "n4m") ||
         !identical(transform$library_version, versions("n4m")) ||
         !setequal(names(transform$params), c("ddof", "with_mean", "with_std"))) {
       stop("Expected the installed n4m SNV transform with explicit parameters.", call. = FALSE)
     }
     snv <- transform$params
   }
-  native_call <- if (check_inputs) profile$native else "nirs4all_pls"
+  native_call <- if (check_inputs) profile$native else paste0("n4m:", args[[3L]])
   native <- cpp || identical(model$call, native_call)
   mixomics <- identical(model$call, mixomics_call) && identical(args[[3L]], "models.pls.pls_regression")
   mb_libraries <- c("MBAnalysis::MBPLS" = "MBAnalysis", "ade4::mbpls" = "ade4")
@@ -467,44 +466,30 @@ measure <- function(alternative) {
       "sgPLS::gPLS" = sgpls_operations(model$params),
       "multiblock::rosa" = rosa_operations(model$params),
       mbpls_operations(model$params, native, cpp, model$call))
-    if (!direct_only) learner <- nirs4all::nirs4all_controller(
+    if (!direct_only) learner <- library_controller(
       function(x, y) {
-        if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
-            raw_sha256(y) != input_digests$y_train) {
+        if (raw_sha256(t(x)) != input_digests$x_train || raw_sha256(y) != input_digests$y_train) {
           stop("The R SDK changed the calibration data.", call. = FALSE)
         }
         operations$fit(x, y)
       },
       function(state, x) {
-        if (!identical(rownames(x), evaluate$ids) || raw_sha256(t(x)) != input_digests$x_eval) {
+        # The SDK also predicts the calibration rows with the final model.
+        if (!raw_sha256(t(x)) %in% input_digests[c("x_eval", "x_train")]) {
           stop("The R SDK changed the held-out data.", call. = FALSE)
         }
         operations$predict(state, x)
       },
-      operations$name)
+      fit$ids)
   } else if (native) {
-    supported <- c("algo", "n_components", "center_x", "center_y", "scale_x", "scale_y")
-    if (!setequal(names(model$params), supported) || !identical(model$params$algo, profile$algo)) {
+    supported <- c(if (identical(profile$method, "simpls")) "solver",
+                   "n_components", "center_x", "center_y", "scale_x", "scale_y")
+    if (!setequal(names(model$params), supported) || !identical(model$params$solver, if ("solver" %in% supported) "simpls")) {
       stop("Expected explicit n4m learner parameters.", call. = FALSE)
     }
-    if (!direct_only) learner <- do.call(nirs4all::nirs4all_pls, model$params)
   } else {
     operations <- if (mixomics) mixomics_operations(model$params) else reference_operations(model$params)
-    # The SDK must hand the learner the calibration rows only, then the held-out rows.
-    if (!direct_only) learner <- nirs4all::nirs4all_controller(
-      function(x, y) {
-        if (!identical(rownames(x), fit$ids)) {
-          stop("The SDK fitted the learner on rows other than the calibration rows.", call. = FALSE)
-        }
-        operations$fit(x, y)
-      },
-      function(state, x) {
-        if (!identical(rownames(x), evaluate$ids)) {
-          stop("The SDK predicted rows other than the held-out rows.", call. = FALSE)
-        }
-        operations$predict(state, x)
-      },
-      operations$name)
+    if (!direct_only) learner <- library_controller(operations$fit, operations$predict, fit$ids)
   }
   responses <- if (is.matrix(fit$y)) ncol(fit$y) else 0L
   if (responses > 1L && (native || check_inputs || !identical(profile$method, "svdpc"))) {
@@ -539,33 +524,28 @@ measure <- function(alternative) {
   }
   runs <- list()
   if (!direct_only) {
-    steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
-    template <- nirs4all::nirs4all_pipeline(steps = steps, learner = nirs4all::nirs4all_pls())
-    executable <- jsonlite::fromJSON(nirs4all::nirs4all_export_pipeline(template, format = "json"),
-                                     simplifyVector = FALSE)
-    alias <- "r.qualification.reference"
-    executable$pipeline[[length(executable$pipeline)]] <- list(
-      model = list(class = alias, params = model$params))
+    steps <- if (is.null(snv)) list() else list(list(class = transform$call, params = snv))
+    class <- if (native && !check_inputs) model$call else "r.qualification.reference"
+    executable <- list(pipeline = c(steps, list(list(model = list(class = class, params = model$params)))))
     recipe_path <- tempfile(fileext = ".json")
     on.exit(unlink(recipe_path), add = TRUE)
     json <- jsonlite::toJSON(executable, auto_unbox = TRUE, digits = I(17), null = "null")
     writeLines(json, recipe_path, useBytes = TRUE)
-    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(recipe_path, controllers = setNames(list(
-      function(params) {
-        if (!identical(params, model$params))
-          stop("The R SDK changed the declared learner parameters.", call. = FALSE)
-        learner
-      }), alias))
+    pipeline <- with_controllers(recipe_path, list(r.qualification.reference = function(params) {
+      if (!identical(params, model$params))
+        stop("The recipe file changed the declared learner parameters.", call. = FALSE)
+      learner
+    }))
     runtime$sdk_execution <- list(
-      entry_point = "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+      entry_point = "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
       recipe_format = "json", recipe = paste0(as.character(json), "\n"),
       recipe_sha256 = digest::digest(file = recipe_path, algo = "sha256"))
     fit_predict <- function() {
       # One SDK pipeline per response column; a vector target is a single pipeline.
       columns <- if (responses) lapply(seq_len(responses), function(j) fit$y[, j]) else list(fit$y)
       do.call(cbind, lapply(columns, function(y) {
-        state <- nirs4all::nirs4all_fit(pipeline, fit$x, y, preprocessing = recipe$preprocessing)
-        nirs4all::nirs4all_predict(state, evaluate$x)
+        run <- fit_recipe(pipeline, fit$x, unname(y), fit$ids)
+        nirs4all::nirs4all_predict(run, list(X = evaluate$x, sample_ids = evaluate$ids))$y_pred
       }))
     }
     predictions <- fit_predict()
@@ -578,8 +558,8 @@ measure <- function(alternative) {
       x_evaluate <- if (is.null(snv)) evaluate$x else do.call(
         n4m::snv_transform, c(list(X = evaluate$x), snv))
       if (native && !multiblock) {
-        state <- do.call(n4m::n4m_fit, c(list(X = x_fit, Y = fit$y), model$params))
-        return(n4m::n4m_predict(state, x_evaluate))
+        estimator <- do.call(n4m::n4m_constructor(args[[3L]]), model$params)
+        return(stats::predict(n4m::n4m_estimator_fit(estimator, x_fit, unname(fit$y)), x_evaluate))
       }
       operations$predict(operations$fit(x_fit, fit$y), x_evaluate)
     }

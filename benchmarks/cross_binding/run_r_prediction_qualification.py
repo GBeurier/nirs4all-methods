@@ -26,8 +26,8 @@ MBPLS_PROFILES = {
     "models.multiblock.mb_pls_standardized_simpls": ("mb_pls_standardized_simpls", True, "sqrtnvar"),
 }
 PROFILES = {
-    "models.pls.pls_regression": ("pls_simpls", "pls::plsr", "simpls"),
-    "models.pls.pcr": ("pcr_svd", "pls::pcr", "svdpc"),
+    "models.pls.pls_regression": ({"solver": "simpls"}, "pls::plsr", "simpls"),
+    "models.pls.pcr": ({}, "pls::pcr", "svdpc"),
 }
 SCENARIOS = (
     ("tall-normal", 41, 12, 11, 3, False, 0, "normal"),
@@ -81,7 +81,7 @@ def prediction_preview(method, cases):
     return {"name": method, "scenarios": scenarios, "cases": paths}
 
 
-def make_case(scenario, profile, seed):
+def make_case(scenario, method_id, seed):
     label, n_fit, width, n_eval, rank, scale, ddof, distribution = scenario
     rng = np.random.default_rng(seed)
     n = n_fit + n_eval
@@ -109,16 +109,16 @@ def make_case(scenario, profile, seed):
     }
     template = {"language": "R", "preprocessing": "legacy", "pipeline": [
         {"id": "input", "kind": "input", "inputs": []},
-        {"id": "snv", "kind": "transform", "inputs": ["input"], "call": "nirs4all_snv",
+        {"id": "snv", "kind": "transform", "inputs": ["input"], "call": "n4m:preprocessing.scatter.snv",
          "library": "n4m", "library_version": "1.11.0",
          "params": {"ddof": ddof, "with_mean": True, "with_std": True}},
         {"id": "learner", "kind": "model", "inputs": ["snv"]},
     ]}
-    algo, call, method = profile
+    solver, call, method = PROFILES[method_id]
     plan = pipeline_qualification.recipe_alternatives(template, "learner", [
         {"id": "r-methods", "role": "methods", "implementation": {
-            "call": "nirs4all_pls", "library": "n4m", "library_version": "1.11.0",
-            "params": {"algo": algo, "n_components": rank, "center_x": True,
+            "call": f"n4m:{method_id}", "library": "n4m", "library_version": "1.11.0",
+            "params": {**solver, "n_components": rank, "center_x": True,
                        "center_y": True, "scale_x": scale, "scale_y": False}}},
         {"id": "r-reference", "role": "reference", "implementation": {
             "call": call, "library": "pls", "library_version": "2.8.5",
@@ -263,7 +263,7 @@ def main():
         destination = args.out / method
         designs = (
             mbpls_cases(method) if method in MBPLS_PROFILES else
-            [(seed, *make_case(scenario, PROFILES[method], seed))
+            [(seed, *make_case(scenario, method, seed))
              for seed, scenario in enumerate(SCENARIOS, start=20261203)]
         )
         for seed, label, inputs, plan in designs:
