@@ -1072,21 +1072,11 @@ The R SDK runs a closed set of stock package callables as pipeline steps
 ```sh
 python -m benchmarks.cross_binding.run_r_external_transforms owner \
   --preview "$PREVIEW" --lane "$OWNER_LANE" --out "$OUT/owner-verification.json"
-python -m benchmarks.cross_binding.run_r_external_transforms measure \
-  --preview "$PREVIEW" --lane "$OWNER_LANE" --owner-report "$OUT/owner-verification.json" \
-  --rscript "$RSCRIPT" --direct-libraries "$PACKAGE_ONLY_LIBS" --sdk-libraries "$SDK_FIRST_LIBS" \
-  --native-library "$LIBN4M" --scratch "$SCRATCH" --out "$OUT/measure"
 python -m benchmarks.cross_binding.run_r_external_transforms stage \
   --preview "$PREVIEW" --sealed "$OUT/measure/sealed" --attach --out "$OUT/mini-after"
 ```
 
-For a new Methods candidate, use `measure --sdk-source "$R_SDK_CHECKOUT"`
-in place of `--lane` and `--owner-report`. The command builds and installs the
-clean R SDK checkout in the campaign's scratch directory. Pass its dependency
-libraries through `--sdk-libraries`, including the `n4m` R binding for `LIBN4M`.
-The sealed archive records the checkout revision, the package and installed-code
-digests, and the original binding archive's digest. The stager checks that both
-SDK runs used the same archived dataset and exact Methods library.
+The present R SDK has no named external transform, so there is no command for a new run. These runs stay as records.
 
 `owner` checks every archive against the owner's checksum list, reads it through
 Core under its wire, checks the pinned SDK commit, library and package versions,
@@ -1142,7 +1132,6 @@ commit `7926d8e8`, R 4.3.3, mdatools 0.15.0 and stats 4.3.3.
 
 ```sh
 python -m benchmarks.cross_binding.run_r_external_transforms owner --family kubelka ...
-python -m benchmarks.cross_binding.run_r_external_transforms measure --family kubelka ...
 python -m benchmarks.cross_binding.run_r_external_transforms stage --family kubelka ... --attach \
     --sealed <out>/sealed --sealed <out>/sealed-raw-default
 python -m benchmarks.cross_binding.spectral_live_evidence --out <dir> \

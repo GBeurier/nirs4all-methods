@@ -1,46 +1,36 @@
-"""Run stock R package transforms through the public R SDK on the exact datasets of Methods scopes.
+"""Read the sealed runs of stock R package transforms through the R SDK on the exact datasets of Methods scopes.
 
 ``owner``    verify the owner's sealed archives (wire ``nirs4all-r.external-transform-qualification``) against the
              lane checksums and their own direct-process records, and report which Methods scope datasets they equal.
-``measure``  for each scope of a family in a preview (``--family scatter``: SNV and MSC; ``--family kubelka``: the
-             Kubelka-Munk forward and inverse), run the stock callable in a fresh process and the same callable through
-             the R SDK entry point on the scope's exact ``dataset.json``. A scope the callable can stand for is sealed as
-             a Methods ``third_party`` archive. The Kubelka-Munk forward runs under the named adapter ``epsilon_clip``
-             (the n4m role's own clamp, a recorded pipeline step before the external node); where that clamp changes the
-             held-out rows, the raw stock default is also sealed, as a separate external behaviour variant with its
-             documented difference. A scope the callable cannot stand for gets a refusal receipt.
 ``stage``    splice the sealed archives into a copy of the preview through the production stager's own verification.
 
+The runs come from SDK releases that had these transforms as named steps. The present SDK has none: a stock transform
+is a ``nirs4all_controller``, as in ``benchmarks/campaign/host_controllers.R``.
+
 Nothing here edits an archive, widens a tolerance or touches a numerical kernel. R, the SDK library and the native
-library are named on the command line; the evidence module pins what they must be.
+library of a run are in its record; the evidence module pins what they must be.
 """
 
 import argparse
-import ctypes
 import hashlib
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import zipfile
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 
 from benchmarks.cross_binding import r_external_transform_evidence as ev
 from benchmarks.cross_binding.pipeline_qualification import (
-    collect,
     read_archives,
     write_json,
 )
 
-DRIVER = Path(__file__).with_name("qualification_drivers") / "r_external_transform.R"
 FAMILIES = {
     "scatter": ("preprocessing.scatter.snv", "preprocessing.scatter.msc"),
     "kubelka": ("preprocessing.signal_conversion.kubelka_munk", "preprocessing.signal_conversion.from_kubelka_munk"),
 }
-THREAD_LIMITS = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
 
 
 def sha256_file(path: Path) -> str:
@@ -185,171 +175,6 @@ def owner(args: argparse.Namespace) -> None:
     print(json.dumps({"archives": len(archives), "joined_scopes": report["joined_scopes"]}))
 
 
-def r_run(args: argparse.Namespace, mode: str, libraries: str, *words: str, params: dict | None = None,
-          protocol: str | None = None) -> dict:
-    """One fresh R process of the driver; its JSON output is returned, and a failure is an error."""
-    out = args.scratch / f"{mode}-{len(list(args.scratch.glob('*.json')))}.json"
-    env = {key: value for key, value in os.environ.items()
-           if key not in {"LD_PRELOAD", "LD_LIBRARY_PATH", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE"}}
-    env.update(R_LIBS=libraries, TMPDIR=str(args.scratch), N4M_LIB_PATH=str(args.native_library),
-               N4M_QUALIFICATION_R_NATIVE_LIBRARY=str(args.native_library), PYTHONHASHSEED="0", **THREAD_LIMITS)
-    extra = [json.dumps(params)] if params is not None else []
-    extra += [protocol] if protocol is not None else []
-    subprocess.run([str(args.rscript), "--vanilla", str(DRIVER), mode, *words, str(out), *extra],
-                   check=True, env=env, cwd=args.scratch, stdout=subprocess.DEVNULL)
-    return json.loads(out.read_bytes())
-
-
-def r_measurement(args: argparse.Namespace, profile: str, scope: dict, protocol: str | None = None) -> dict:
-    # One file per method and scope: two methods can carry the same scope id with different rows.
-    dataset_file = args.scratch / f"{scope['method']}.{scope['id']}.dataset.json"
-    if not dataset_file.exists():
-        dataset_file.write_bytes(scope["dataset_bytes"])
-    if sha256_file(dataset_file) != scope["dataset_sha256"]:
-        raise ValueError(f"{scope['id']}: the dataset file differs from the sealed member")
-    km = ev.PROFILES[profile]["family"] == ev.KM_FAMILY
-    params = scope["params"] if km else None
-    protocol = protocol or (ev.km_protocols(profile)[-1] if km else None)
-    return {"dataset_file_sha256": scope["dataset_sha256"], "params": params, **({"protocol": protocol} if km else {}),
-            "direct": r_run(args, "direct", args.direct_libraries, str(dataset_file), profile, params=params, protocol=protocol),
-            "sdk": r_run(args, "sdk", args.sdk_libraries, str(dataset_file), profile, params=params, protocol=protocol)}
-
-
-def seal_run(measurement: dict, scope: dict, profile: str, proof: dict, tarball: str, note: str | None,
-             pins: ev.Pins) -> tuple[dict, dict]:
-    """The third-party run of one measured protocol and its comparison with the scope's reference."""
-    run = ev.external_reference_run(measurement, scope["dataset"], profile, owner_proof=proof, sdk_tarball_sha256=tarball,
-                             pins=pins)
-    protocol = ev.km_protocol(profile, measurement) if ev.PROFILES[profile]["family"] == ev.KM_FAMILY else None
-    comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], scope["reference"], atol=scope["atol"],
-                                     label=scope["reference_operator"], note=note, protocol=protocol)
-    comparison |= {"left": run["id"], "right": "python-reference"}
-    return run, comparison
-
-
-def install_candidate_sdk(args: argparse.Namespace, pins: ev.Pins) -> tuple[ev.Pins, str, dict]:
-    """Build and install an R SDK from its clean checkout into this campaign's private library."""
-    source = args.sdk_source.resolve(strict=True)
-    git = ["git", "-C", str(source)]
-    if subprocess.check_output([*git, "status", "--porcelain"], text=True).strip():
-        raise ValueError(f"The R SDK source has uncommitted changes: {source}")
-    commit = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
-    library = args.native_library.resolve(strict=True)
-    revision = ctypes.CDLL(str(library)).n4m_get_git_revision
-    revision.restype = ctypes.c_char_p
-    native_commit = revision().decode()
-    if len(native_commit) != 40:
-        raise ValueError("The candidate Methods library must record its full source revision")
-    build = args.scratch / "sdk-build"
-    installed = build / "library"
-    installed.mkdir(parents=True)
-    r = str(args.rscript.resolve(strict=True).with_name("R"))
-    env = {**os.environ, "R_LIBS": args.sdk_libraries}
-    subprocess.run([r, "CMD", "build", "--no-build-vignettes", "--no-manual", str(source)],
-                   cwd=build, env=env, check=True)
-    (package,) = build.glob("nirs4all_*.tar.gz")
-    subprocess.run([r, "CMD", "INSTALL", f"--library={installed}", str(package)], cwd=build, env=env, check=True)
-    args.sdk_libraries = os.pathsep.join((str(installed), args.sdk_libraries))
-    package_sha = sha256_file(package)
-    proof = {"kind": ev.SOURCE_INSTALL, "sdk_git_commit": commit, "sdk_tarball_sha256": package_sha}
-    return replace(pins, sdk_commit=commit, methods_revision=native_commit, library_sha256=sha256_file(library)), package_sha, proof
-
-
-def verify_owner_lane(args: argparse.Namespace, pins: ev.Pins) -> tuple[str, dict, list[dict]]:
-    lane = args.lane.resolve(strict=True)
-    if sha256_file(args.native_library) != pins.library_sha256:
-        raise ValueError("The native library is not the pinned Methods library")
-    tarball = sha256_file(lane / "build" / "nirs4all_0.8.0.tar.gz")
-    if tarball != checksums(lane)["build/nirs4all_0.8.0.tar.gz"]:
-        raise ValueError("The R SDK tarball differs from the lane checksum")
-    commit_file = lane / "logs" / "sdk-commit.txt"
-    if commit_file.exists() and commit_file.read_text(encoding="utf-8").strip() != pins.sdk_commit:
-        raise ValueError("The lane's SDK commit is not the pinned one")
-    owner_report = json.loads(args.owner_report.read_bytes())
-    owner_proof = {"wire": ev.WIRE, "lane": lane.name, "archives_verified": owner_report["archives"],
-                   "report_sha256": sha256_file(args.owner_report), "sdk_commit": pins.sdk_commit,
-                   "note": "the owner ran its own cases; this run repeats the entry point on the scope's exact dataset"}
-    return tarball, owner_proof, owner_report["cases"]
-
-
-def measure(args: argparse.Namespace) -> None:
-    preview = args.preview.resolve(strict=True)
-    methods, pins = FAMILIES[args.family], family_pins(args.family)
-    if args.out.exists():
-        raise FileExistsError(args.out)
-    args.native_library = args.native_library.resolve(strict=True)
-    args.rscript = args.rscript.resolve(strict=True)
-    args.scratch = args.scratch.resolve()
-    args.scratch.mkdir(parents=True, exist_ok=True)
-    if args.sdk_source:
-        pins, tarball, owner_proof = install_candidate_sdk(args, pins)
-        owner_cases = []
-    else:
-        tarball, owner_proof, owner_cases = verify_owner_lane(args, pins)
-    scopes = [scope for scope in scopes_of(preview, args.node, methods) if not args.only or scope["id"] in args.only]
-    profiles = [name for name, spec in ev.PROFILES.items() if spec["method"] in methods]
-    signatures = {profile: r_run(args, "signature", args.direct_libraries, profile) for profile in profiles}
-    receipts, measurements = [], {}
-    # The adapted run is the scope's third-party run. The raw stock default is another graph (no adapter step, another unit),
-    # so it is sealed in a second collection: one collection holds one graph per language.
-    sealed_cases, variant_cases = ({method: [] for method in methods} for _ in range(2))
-    for scope in scopes:
-        profile = ev.BY_METHOD[scope["method"]]
-        refusal = ev.scope_refusal(profile, scope["params"], scope["dataset"])
-        if refusal is None:
-            km = ev.PROFILES[profile]["family"] == ev.KM_FAMILY
-            forward = profile == "mdatools.prep.ref2km"
-            difference = ev.scope_difference(profile, scope["params"], scope["dataset"])
-            owners = [case for case in owner_cases if scope["id"] in case["equal_scopes"] and case["profile"] == profile] \
-                if args.family == "kubelka" else []
-            proof = owner_proof | ({"archive": owners[0]["archive"], "archive_sha256": owners[0]["archive_sha256"],
-                                    "dataset_blocks_identical": True} if owners else {})
-            if args.sdk_source:
-                binding = scope["binding"]
-                runtime = binding["run"]["runtime"]
-                if (binding["run"]["role"] != "binding" or runtime["library_revision"] != pins.methods_revision
-                        or runtime["native_library_sha256"] != pins.library_sha256):
-                    raise ValueError(f"{scope['id']}: the binding archive records another Methods library")
-                proof = {**proof, "binding_archive_sha256": binding["sha256"]}
-
-            # The forward runs under the named adapter; the stock default is a second run only where it differs.
-            measurement = r_measurement(args, profile, scope, ev.PROTOCOL_CLIP if forward else None)
-            run, comparison = seal_run(measurement, scope, profile, proof, tarball, None, pins)
-            sealed_cases[scope["method"]].append({"id": scope["id"], "inputs": scope["dataset"], "runs": [run],
-                                                  "comparisons": [comparison]})
-            record = {"protocol": ev.km_protocol(profile, measurement) if km else None,
-                      "verified": ev.verify_measurement(measurement, scope["dataset"], profile, pins),
-                      "comparison": comparison, "difference": None, "owner_archive": proof.get("archive")}
-            if forward and difference:
-                raw = r_measurement(args, profile, scope, ev.PROTOCOL_RAW)
-                raw_run, raw_comparison = seal_run(raw, scope, profile, proof, tarball, difference["reason"], pins)
-                variant_cases[scope["method"]].append({"id": scope["id"], "inputs": scope["dataset"], "runs": [raw_run],
-                                                       "comparisons": [raw_comparison]})
-                record["raw_default"] = {
-                    "verified": ev.verify_measurement(raw, scope["dataset"], profile, pins), "comparison": raw_comparison,
-                    "difference": difference, "pair": ev.verify_variant_pair(measurement, raw, scope["dataset"], profile, pins)}
-            # Two methods can carry the same scope id: the key names the method too.
-            measurements[f"{scope['method']}/{scope['id']}"] = record
-            continue
-        live = r_measurement(args, profile, scope) if refusal["kind"] == "domain" else None
-        receipts.append(ev.refusal_receipt(profile, scope["id"], scope["params"], refusal, live, signatures[profile]))
-    args.out.mkdir(parents=True)
-    for name, groups in (("sealed", sealed_cases), ("sealed-raw-default", variant_cases)):
-        scratch_out = args.scratch / name
-        scratch_out.mkdir(parents=True, exist_ok=True)
-        for method, cases in groups.items():
-            if cases:
-                collect({"method_id": method, "cases": cases}, "transform", scratch_out / method, runtime_paths(preview)[0],
-                        args.node)
-        if any(groups.values()):
-            shutil.copytree(scratch_out, args.out / name)
-    report = {"pins": pins.__dict__, "family": args.family, "owner_proof": owner_proof, "signatures": signatures,
-              "measured": measurements, "refusals": receipts}
-    write_json(args.out / "measurements.json", report)
-    print(json.dumps({"sealed_cases": sum(map(len, sealed_cases.values())), "refusals": len(receipts),
-                      "raw_default_variants": sum(map(len, variant_cases.values()))}))
-
-
 def stage(args: argparse.Namespace) -> None:
     """Attach sealed third-party archives to a copy of the preview, verified by the production stager."""
     from benchmarks.cross_binding.stage_spectral_sdk_preview import spectral_pair
@@ -414,32 +239,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node", default="node")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, handler in (("owner", owner), ("measure", measure), ("stage", stage)):
+    for name, handler in (("owner", owner), ("stage", stage)):
         sub = commands.add_parser(name)
         sub.set_defaults(handler=handler)
         sub.add_argument("--preview", type=Path, required=True)
         sub.add_argument("--out", type=Path, required=True)
-        sub.add_argument("--family", choices=sorted(FAMILIES), required=True, help="the methods to run")
+        sub.add_argument("--family", choices=sorted(FAMILIES), required=True, help="the methods to read")
         if name == "owner":
             sub.add_argument("--lane", type=Path, required=True, help="the owner's evidence directory")
-        if name == "measure":
-            origin = sub.add_mutually_exclusive_group(required=True)
-            origin.add_argument("--lane", type=Path, help="the owner's evidence directory")
-            origin.add_argument("--sdk-source", type=Path, help="build and install this clean R SDK checkout")
-            sub.add_argument("--owner-report", type=Path, help="the verified owner report for --lane")
-            sub.add_argument("--rscript", type=Path, required=True)
-            sub.add_argument("--direct-libraries", required=True, help="R_LIBS of the package-only process")
-            sub.add_argument("--sdk-libraries", required=True, help="R_LIBS of the SDK process, SDK library first")
-            sub.add_argument("--native-library", type=Path, required=True)
-            sub.add_argument("--scratch", type=Path, required=True)
-            sub.add_argument("--only", action="append", default=[], help="measure only these scope ids (smoke runs)")
         if name == "stage":
             sub.add_argument("--sealed", type=Path, action="append", required=True,
-                             help="a sealed directory of the measure step (sealed/, sealed-raw-default/); repeatable")
+                             help="a sealed directory (sealed/, sealed-raw-default/); repeatable")
             sub.add_argument("--attach", action="store_true", help="attach the sealed runs; without it, copy only")
     args = parser.parse_args()
-    if args.command == "measure" and bool(args.lane) != bool(args.owner_report):
-        parser.error("--lane and --owner-report must be used together")
     with packaged_yaml(args.preview):
         args.handler(args)
 

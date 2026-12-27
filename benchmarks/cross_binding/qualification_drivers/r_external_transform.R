@@ -5,12 +5,6 @@
 #       (SNV on each block; MSC fitted on the calibration rows, held-out rows through ref_spectrum; Kubelka-Munk
 #       forward as one whole-matrix call; Kubelka-Munk inverse as the Methods reference script, per value) and write
 #       the exact binary64 result.
-#   Rscript --vanilla r_external_transform.R sdk DATASET.json PROFILE OUT.json [PARAMS.json [PROTOCOL]]
-#       The public R SDK entry point: the R-native recipe of nirs4all_external_transform(PROFILE) is exported,
-#       read back with nirs4all_r_pipeline_from_recipe(), fitted with nirs4all_fit() on the calibration rows and
-#       applied to the held-out rows with nirs4all_predict() and nirs4all_preprocess(), with traced call counts of
-#       the package callables. The same SDK then runs the equivalent n4m C++ role on the same rows. A refusal of
-#       the SDK is recorded verbatim; nothing is retried or adapted.
 #   Rscript --vanilla r_external_transform.R signature PROFILE OUT.json
 #       The formal arguments of the stock callable: what options it can express at all.
 #
@@ -38,9 +32,8 @@ encode <- function(M) list(rows = nrow(M), cols = ncol(M), f64le_base64 = jsonli
 to_json <- function(x) jsonlite::toJSON(x, auto_unbox = TRUE, digits = I(17L), null = "null", pretty = FALSE)
 strip <- function(M) { attributes(M) <- list(dim = dim(M)); M }
 profiles <- list(
-  prospectr.standardNormalVariate = list(package = "prospectr", callable = "standardNormalVariate",
-                                         n4m = "nirs4all_snv(ddof = 1L)"),
-  prospectr.msc = list(package = "prospectr", callable = "msc", n4m = "nirs4all_msc()"),
+  prospectr.standardNormalVariate = list(package = "prospectr", callable = "standardNormalVariate"),
+  prospectr.msc = list(package = "prospectr", callable = "msc"),
   mdatools.prep.ref2km = list(package = "mdatools", callable = "prep.ref2km"),
   mdatools.prep.ref2km.uniroot_inverse = list(package = "mdatools", callable = "prep.ref2km"))
 if (is.null(profiles[[profile]])) stop("unknown profile ", profile)
@@ -85,8 +78,7 @@ attempt <- function(expr) tryCatch(list(value = strip(as.matrix(expr))), error =
   list(error = conditionMessage(e)))
 pack <- function(r) if (is.null(r$value)) list(error = r$error) else encode(r$value)
 rversion <- paste(R.version$major, R.version$minor, sep = ".")
-# The body of a stock function, as the process sees it before anything is traced: the same text in both processes
-# says the SDK called the function the direct process called.
+# The body of a stock function, as the process sees it before anything is traced.
 function_sha <- function(pkg, name) sha_raw(charToRaw(paste(deparse(getExportedValue(pkg, name)), collapse = "\n")))
 
 # Call counting on the stock functions of the Kubelka-Munk profiles (trace inserts a counter, bodies are unchanged).
@@ -135,16 +127,6 @@ km_inverse_one <- function(f) {
 }
 km_methods_script <- function(X) if (km_forward) matrix(vapply(X / stock_scale, km_one, 0.0), nrow(X)) else
   matrix(vapply(X, km_inverse_one, 0.0), nrow(X)) * scale
-km_n4m_step <- if (km_forward) sprintf("n4m::n4m_kubelka_munk(is_percent = %s, epsilon = %.17g)",
-                                       toupper(isTRUE(params$is_percent)), as.numeric(params$epsilon)) else
-  sprintf("n4m::n4m_from_kubelka_munk(is_percent = %s)", toupper(isTRUE(params$is_percent)))
-km_n4m <- function(X) {
-  estimator <- if (km_forward) n4m::n4m_kubelka_munk(is_percent = isTRUE(params$is_percent), epsilon = as.numeric(params$epsilon)) else
-    n4m::n4m_from_kubelka_munk(is_percent = isTRUE(params$is_percent))
-  tryCatch(strip(n4m::n4m_estimator_transform(n4m::n4m_estimator_fit(estimator, unname(X)), unname(X))),
-           error = function(e) conditionMessage(e))
-}
-km_n4m_pack <- function(M) if (is.character(M)) list(refusal = M) else encode(M)
 
 if (identical(mode, "direct") && km) {
   km_trace()
@@ -187,102 +169,3 @@ if (identical(mode, "direct")) {
   writeLines(to_json(result), out_path, useBytes = TRUE)
   quit(status = 0L)
 }
-
-suppressPackageStartupMessages(library(nirs4all))
-native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
-invisible(n4m::n4m_git_revision())
-entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
-mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
-if (!nzchar(native_path) || !identical(mapped, normalizePath(native_path, mustWork = TRUE)))
-  stop("The n4m R binding did not load exactly the requested Methods library.")
-
-calls <- new.env()
-count <- function(name) assign(name, get0(name, calls, ifnotfound = 0L) + 1L, envir = calls)
-if (km) km_trace() else
-  suppressMessages(trace(callable, where = asNamespace("prospectr"), print = FALSE,
-                         tracer = bquote(.(count)(.(callable)))))
-reset_calls <- function() if (km) km_reset() else for (n in ls(calls)) assign(n, 0L, envir = calls)
-calls_of <- function() if (km) km_now() else get0(callable, calls, ifnotfound = 0L)
-capture_learner <- function(seen) nirs4all_controller(
-  fit = function(X, y) { seen$fit <- X; list() },
-  predict = function(state, X) { seen$predict <- X; numeric(nrow(X)) },
-  name = "qualification_capture_transformed_rows")
-refusal <- function(expr) tryCatch({ force(expr); NULL }, error = conditionMessage)
-
-step <- if (km) nirs4all_external_transform(profile, reflectance_unit = stock_unit) else nirs4all_external_transform(profile)
-pipeline <- nirs4all_pipeline(list(step), nirs4all_pls(2L))
-recipe_text <- as.character(nirs4all_export_pipeline(pipeline, format = "json", name = profile, scope = "r_native"))
-recipe_path <- paste0(out_path, ".pipeline.json")
-writeChar(recipe_text, recipe_path, eos = NULL, useBytes = TRUE)
-started <- microbenchmark::get_nanotime()
-rebuilt <- nirs4all_r_pipeline_from_recipe(recipe_path)
-seen <- new.env()
-observed <- nirs4all_pipeline(rebuilt$steps, capture_learner(seen))
-reset_calls()
-fitted <- NULL
-fit_refusal <- refusal(fitted <- nirs4all_fit(observed, fit$input, fit$y))
-fit_calls <- calls_of()
-predict_refusal <- NULL; predict_calls <- if (km) list(prep.ref2km = 0L, uniroot = 0L) else 0L; heldout <- NULL; preprocess_equal <- NA
-if (is.null(fit_refusal)) {
-  reset_calls()
-  predict_refusal <- refusal(nirs4all_predict(fitted, evaluate$input))
-  predict_calls <- calls_of()
-  if (is.null(predict_refusal)) {
-    heldout <- seen$predict
-    preprocess_equal <- identical(nirs4all_preprocess(fitted, evaluate$input), heldout)
-  }
-}
-elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
-state <- if (is.null(fitted)) NULL else fitted$step_states[[1L]]
-labels_kept <- function(M, block) !is.null(M) && identical(rownames(M), block$ids) && identical(colnames(M), colnames(block$X))
-calibration_labels <- labels_kept(seen$fit, fit)
-heldout_labels <- labels_kept(heldout, evaluate)
-
-# The equivalent n4m C++ role through the same SDK, on the same rows.
-if (km) {
-  n4m_result <- list(step = km_n4m_step, calibration = km_n4m_pack(km_n4m(fit$X)), heldout = km_n4m_pack(km_n4m(evaluate$X)))
-} else {
-  n4m_step <- if (identical(profile, "prospectr.msc")) nirs4all_msc() else nirs4all_snv(ddof = 1L)
-  n4m_seen <- new.env()
-  n4m_fitted <- NULL
-  n4m_fit_refusal <- refusal(n4m_fitted <- nirs4all_fit(nirs4all_pipeline(list(n4m_step), capture_learner(n4m_seen)),
-                                                       fit$X, fit$y))
-  n4m_heldout <- if (is.null(n4m_fitted)) NULL else tryCatch(nirs4all_preprocess(n4m_fitted, evaluate$X),
-                                                               error = function(e) conditionMessage(e))
-  n4m_reference <- if (!is.null(n4m_fitted) && identical(profile, "prospectr.msc"))
-    as.numeric(n4m_fitted$step_states[[1L]]) else NULL
-  n4m_result <- list(step = profiles[[profile]]$n4m, fit_refusal = n4m_fit_refusal,
-             calibration = if (is.null(n4m_seen$fit)) NULL else encode(strip(n4m_seen$fit)),
-             heldout = if (is.null(n4m_heldout) || is.character(n4m_heldout)) NULL else encode(strip(n4m_heldout)),
-             heldout_refusal = if (is.character(n4m_heldout)) n4m_heldout else NULL,
-             reference = if (is.null(n4m_reference)) NULL else encode(matrix(n4m_reference, 1L)))
-}
-
-so <- file.path(find.package("n4m"), "libs", "n4m.so")
-sdk_root <- find.package("nirs4all")
-state_fields <- c("profile", "package", "callable", "operation", "fit_scope", "package_version", "n_features",
-                  "params", "solver", "package_versions")
-result <- list(
-  mode = "sdk", profile = profile, params = params, protocol = protocol, adapter = adapter,
-  dataset_sha256 = sha_file(dataset_path), recipe_text = recipe_text,
-  recipe_sha256 = sha_file(recipe_path), elapsed_ms = elapsed_ms,
-  rebuilt_profile = rebuilt$steps[[1L]]$profile, rebuilt_params = if (km) rebuilt$steps[[1L]]$params else NULL,
-  callable_sha256 = km_functions, fit_calls = fit_calls, predict_calls = predict_calls,
-  fit_refusal = fit_refusal, predict_refusal = predict_refusal,
-  calibration = if (is.null(seen$fit)) NULL else encode(strip(seen$fit)),
-  heldout = if (is.null(heldout)) NULL else encode(strip(heldout)),
-  preprocess_equals_predict_input = preprocess_equal,
-  calibration_labels_preserved = calibration_labels, heldout_labels_preserved = heldout_labels,
-  fitted_state = if (is.null(state)) NULL else state[intersect(state_fields, names(state))],
-  fitted_reference = if (is.null(state) || !identical(profile, "prospectr.msc")) NULL else
-    encode(matrix(as.numeric(state$state), 1L)),
-  n4m = n4m_result,
-  runtime = list(R = rversion, sdk = "nirs4all-r", sdk_version = as.character(utils::packageVersion("nirs4all")),
-                 sdk_path = sdk_root, sdk_rdb_sha256 = sha_file(file.path(sdk_root, "R", "nirs4all.rdb")),
-                 sdk_rdx_sha256 = sha_file(file.path(sdk_root, "R", "nirs4all.rdx")),
-                 stats = as.character(utils::packageVersion("stats")),
-                 external_package = package_files(package),
-                 n4m_r_version = as.character(utils::packageVersion("n4m")), n4m_r_so_sha256 = sha_file(so),
-                 library_revision = n4m::n4m_git_revision(), native_library = mapped,
-                 native_library_sha256 = sha_file(mapped)))
-writeLines(to_json(result), out_path, useBytes = TRUE)
