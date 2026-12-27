@@ -20,7 +20,7 @@ from functools import partial
 
 import numpy as np
 
-from benchmarks.cross_binding.model_references.common import Case, run_r, spectra
+from benchmarks.cross_binding.model_references.common import Case, SkipCell, run_r, spectra
 from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
 
 
@@ -73,7 +73,10 @@ def st_cases():
             shared: dict = {}
 
             def reference(X=X, y=y, params=params, shared=shared):
-                out = lane.run_plsvarsel("st", X, y, params, 7)
+                try:
+                    out = lane.run_plsvarsel("st", X, y, params, 7)
+                except lane.SkipCell as error:
+                    raise SkipCell(str(error)) from error
                 shared["draws"] = out["records"]
                 ns = len(params["shrink"])
                 press = np.asarray(

@@ -7,7 +7,6 @@ fit-integrity block, the explicit seed, the exact augmenter input, and the refus
 
 import json
 import re
-import shutil
 from copy import deepcopy
 
 import numpy as np
@@ -51,6 +50,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     R_AUGMENTATION_WIRE,
     R_MIXTURE_WIRE,
 )
+from benchmarks.cross_binding.tests.test_multi_target_prediction_identity import NODE
 from benchmarks.cross_binding.tests.test_augmentation_host_evidence import (
     READER,
     read_with,
@@ -817,7 +817,6 @@ def test_the_receipt_is_json_serialisable_and_carries_no_timing():
 
 # ---- the three mixture wires are read only when named, and only under their own owner ----
 
-NODE = shutil.which("node")
 MIXTURE_WIRE_OWNERS = {CORE_MIXTURE_WIRE: "nirs4all-core", R_MIXTURE_WIRE: "nirs4all-r", OCTAVE_MIXTURE_WIRE: "dag-ml"}
 
 
@@ -832,7 +831,7 @@ def test_the_python_and_javascript_readers_register_the_same_qualification_wires
              (OCTAVE_MIXTURE_WIRE, "OCTAVE_MIXTURE_WIRE"))} == MIXTURE_WIRE_OWNERS
 
 
-@pytest.mark.skipif(NODE is None, reason="node is required")
+@pytest.mark.skipif(NODE is None, reason="Node.js 18 or newer is required")
 @pytest.mark.parametrize(("wire", "owner"), sorted(MIXTURE_WIRE_OWNERS.items()))
 def test_a_mixture_archive_is_read_only_when_its_wire_is_named_and_only_under_its_owner(wire, owner):
     assert read_with(wire, artifacts_from=(wire, owner))["wire"] == wire

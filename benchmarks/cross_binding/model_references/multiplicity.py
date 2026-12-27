@@ -64,10 +64,11 @@ def cases():
 
 
 def _statsmodels(p: np.ndarray, method: str) -> dict:
+    version = py_version("statsmodels")
     from statsmodels.stats.multitest import multipletests
 
     adjusted = multipletests(p, alpha=0.05, method=method)[1]
     return {
         "outputs": {"adjusted": adjusted},
-        "versions": {"statsmodels": py_version("statsmodels")},
+        "versions": {"statsmodels": version},
     }

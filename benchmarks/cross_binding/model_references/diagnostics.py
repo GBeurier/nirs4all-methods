@@ -647,6 +647,7 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
         coef, intercept = model.coef_.T, model.intercept_
 
     def reference():
+        version = py_version("shap")
         import shap
 
         # The interventional estimator is the default; the keyword that selects
@@ -673,7 +674,7 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
                 "expected": np.tile(base, (X.shape[0], 1)),
                 "predictions": values.sum(axis=1) + base,
             },
-            "versions": {"shap": py_version("shap")},
+            "versions": {"shap": version},
         }
 
     def native():

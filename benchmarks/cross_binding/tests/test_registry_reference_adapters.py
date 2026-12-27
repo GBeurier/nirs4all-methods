@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from benchmarks.parity_timing.registry import (
+    IKPLS_NUMPY_MODULES,
     GprPlsSklearnReference,
     PlsIkplsReference,
     PlsSklearnReference,
@@ -13,9 +14,15 @@ from benchmarks.parity_timing.registry import (
 )
 
 
+pinned_ikpls = pytest.mark.skipif(
+    PlsIkplsReference.library_version not in IKPLS_NUMPY_MODULES,
+    reason=f"needs a pinned ikpls: {' or '.join(IKPLS_NUMPY_MODULES)}",
+)
+
+
+@pinned_ikpls
 @pytest.mark.parametrize("shape", [(54, 18), (18, 54)])
 def test_ikpls_matches_unscaled_pls_on_held_out_rows(shape):
-    pytest.importorskip("ikpls")
     rng = np.random.default_rng(763)
     train_rows, features = shape
     spectrum = rng.standard_t(5, size=(train_rows + 9, features))
@@ -50,8 +57,8 @@ def test_gpr_pls_reference_solves_only_the_declared_white_noise_diagonal():
     np.testing.assert_allclose(reference.predict(prediction).ravel(), expected, rtol=1e-11, atol=1e-12)
 
 
+@pinned_ikpls
 def test_ikpls_refuses_components_past_the_numerical_rank():
-    pytest.importorskip("ikpls.numpy")
     rng = np.random.default_rng(74)
     spectrum = (rng.standard_normal((32, 1)) @ rng.standard_normal((1, 80))).astype(np.float32)
     y = spectrum @ rng.standard_normal((80, 1))
@@ -152,6 +159,7 @@ def test_wide_di_pls_covariance_null_space(distribution):
     """Check all three seeds of the rank-deficient 32 by 96 DI-PLS sweep."""
     import pls4all
 
+    pytest.importorskip("diPLSlib")
     from benchmarks.cross_binding.qualification_scenarios import generate
     from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
     from benchmarks.cross_binding.synthetic_registry_campaign import DEFAULT_SEED, Case

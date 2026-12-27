@@ -32,21 +32,25 @@ def test_published_diagnostic(method, campaign_cases):
                 rscript,
                 "--vanilla",
                 "-e",
-                "quit(status=if (nzchar(system.file(package=commandArgs(TRUE)[1]))) 0L else 2L)",
+                "p <- commandArgs(TRUE); quit(status=if (nzchar(system.file(package=p[1]))"
+                " && utils::packageVersion(p[1]) == p[2]) 0L else 2L)",
                 reference.package,
+                reference.version,
             ],
             check=False,
             capture_output=True,
             timeout=30,
         )
         if check.returncode == 2:
-            pytest.skip(f"{reference.package} is absent")
+            pytest.skip(f"{reference.package} {reference.version} is absent")
         check.check_returncode()
     else:
         try:
-            version(reference.package)
+            installed = version(reference.package)
         except PackageNotFoundError:
-            pytest.skip(f"{reference.package} is absent")
+            installed = None
+        if installed != reference.version:
+            pytest.skip(f"{reference.package} {reference.version} is absent")
     results = [
         measure(*case, Path(lib._name).resolve(), rscript)
         for case in campaign_cases

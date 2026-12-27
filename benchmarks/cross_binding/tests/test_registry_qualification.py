@@ -1,9 +1,15 @@
 """Registry routes must retain the actual default and both paired arms."""
 
+from importlib import metadata
+
 import numpy as np
 import pytest
 
 from benchmarks.cross_binding import registry_qualification as q
+
+
+PINS = q.VERSIONS["randomization_select"]
+PINNED = all(metadata.version(name) == expected for name, expected in PINS.items())
 
 
 def sample(tmp_path, method, params):
@@ -40,6 +46,7 @@ def replay(root, row, values):
     )
 
 
+@pytest.mark.skipif(not PINNED, reason=f"needs the reference packages {PINS}")
 def test_primary_must_match_native_on_the_registered_draws(tmp_path):
     row, values = sample(
         tmp_path,

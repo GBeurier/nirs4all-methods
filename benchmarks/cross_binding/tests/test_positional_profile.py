@@ -1,7 +1,6 @@
 """The strict archived positional-output profile: kinds, inputs, planning, host runs and their verification."""
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
     verify_octave_positional,
     verify_positional_run,
 )
+from benchmarks.cross_binding.tests.test_multi_target_prediction_identity import NODE
 
 METHOD = "preprocessing.wavelets.haar"
 PARAMS = {"levels": 1}
@@ -53,12 +53,11 @@ def source(out=None, data=None):
 
 
 def test_the_sdk_and_harness_unit_tables_agree():
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("needs node")
+    if NODE is None:
+        pytest.skip("needs Node.js 18 or newer")
     module = Path(__file__).resolve().parents[1] / "sdk_pipeline_prediction.mjs"
     script = f"import({json.dumps(module.as_uri())}).then(m => console.log(JSON.stringify(m.POSITIONAL_OUTPUT_UNITS)))"
-    result = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+    result = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=False)
     if result.returncode:
         pytest.skip(f"the JS module needs its SDK dependencies: {result.stderr.strip().splitlines()[-1:]}")
     assert json.loads(result.stdout) == POSITIONAL_OUTPUT_UNITS

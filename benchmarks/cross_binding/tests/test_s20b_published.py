@@ -162,7 +162,7 @@ AXIS_PAIRS = list(itertools.permutations(["nm", "um", "cm-1"], 2))
     ],
 )
 def test_axis_conversion(source, target, density):
-    import astropy.units as u
+    u = pytest.importorskip("astropy.units")
 
     units = {"nm": u.nm, "um": u.um, "cm-1": u.cm**-1}
     axis = np.array([1010.0, 1600.0, 1341.0, 2102.0])
@@ -339,6 +339,7 @@ def test_transfer(op, width, radius, noise):
     print(external.versions)
     stock = external.outputs["corrected"]
     if op == "pds" and radius == 3:
+        pytest.importorskip("mpmath")
         from benchmarks.campaign.pds_precision import control, prediction_jacobian
         from benchmarks.campaign.rounding_controls import paired_control
 
@@ -359,6 +360,7 @@ def test_transfer(op, width, radius, noise):
 
 
 def test_pds_jacobian_includes_calibration_and_held_out_rows():
+    pytest.importorskip("mpmath")
     from benchmarks.campaign.pds_precision import control, prediction_jacobian
 
     rng = np.random.default_rng(5353)
