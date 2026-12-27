@@ -54,7 +54,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`OPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, pls_components=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4788).
+**Python (source-verified):** [`OPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, pls_components=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4830).
 
 ```python
 from n4m.roles import OPLS
@@ -67,7 +67,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1359).
+**R (source-verified):** [`n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1367).
 
 ```r
 library(n4m)
@@ -91,7 +91,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`OPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5148).
+**JavaScript / WASM (source-verified):** [`OPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5184).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

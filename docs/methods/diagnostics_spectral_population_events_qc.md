@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralPopulationEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, min_spectra=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3409).
+**Python (source-verified):** [`SpectralPopulationEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, min_spectra=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3451).
 
 ```python
 from n4m.roles import SpectralPopulationEventsQc
@@ -16,7 +16,7 @@ result = SpectralPopulationEventsQc().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1125).
+**R (source-verified):** [`n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1133).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.spectral_population_events_qc', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SpectralPopulationEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3659).
+**JavaScript / WASM (source-verified):** [`SpectralPopulationEventsQc.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3695).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

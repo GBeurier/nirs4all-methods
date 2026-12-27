@@ -13,6 +13,7 @@ import { checkSpectralConversions } from "./run_spectral_conversions.mjs";
 import { checkFiniteColumnQuantiles } from "./run_finite_column_quantiles.mjs";
 import { checkSynthesis } from "./run_synthesis.mjs";
 import { checkTransferChoice } from "./run_transfer_choice.mjs";
+import { checkPairedBootstrap } from "./run_paired_bootstrap.mjs";
 
 await n4m.loadModule();
 const freshFixture = process.env.N4M_ROLE_FIXTURE;
@@ -92,7 +93,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "selection.enpls_fs", "selection.swpa_pls"];
 const newProcedures = ["models.local.local_ridge", "models.pls.dynamic_pls", "aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "utilities.concentration_sampler", "utilities.target_sampler", "augmentation.noise.detector_noise",
-    "utilities.transfer_choice",
+    "utilities.transfer_choice", "diagnostics.paired_bootstrap",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
     "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc",
@@ -122,6 +123,7 @@ checkSpectralConversions();
 checkFiniteColumnQuantiles();
 checkSynthesis();
 checkTransferChoice();
+checkPairedBootstrap();
 
 {
     const scorer = new n4m.ClassificationMetrics();

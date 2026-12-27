@@ -89,6 +89,10 @@ _INPUTS = {
         "predicted",
         "Pair a column of predictions with observed values.",
     ),
+    "diagnostics.paired_bootstrap": (
+        "scores",
+        "scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.",
+    ),
     "diagnostics.regression_scores": (
         "predicted",
         "Pair a column of predictions with observed values.",

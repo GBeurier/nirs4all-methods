@@ -6,7 +6,7 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_hotelling_t2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L138) · [`n4m_outlier_detection_hotelling_t2_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HotellingT2(*, n_components=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9344).
+**Python (source-verified):** [`HotellingT2(*, n_components=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9386).
 
 ```python
 from n4m.roles import HotellingT2
@@ -16,7 +16,7 @@ result = HotellingT2().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hotelling_t2(n_components = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2175).
+**R (source-verified):** [`n4m_hotelling_t2(n_components = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2183).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.hotelling_t2', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`HotellingT2.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10108).
+**JavaScript / WASM (source-verified):** [`HotellingT2.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10144).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -84,7 +84,7 @@ The original campaign measured 22/24 direct agreements. After the sigmoid center
 
 **C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KernelPLS(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, gram_centering='double', solver='simpls', scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4645).
+**Python (source-verified):** [`KernelPLS(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, gram_centering='double', solver='simpls', scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4687).
 
 ```python
 from n4m.roles import KernelPLS
@@ -96,7 +96,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1341).
+**R (source-verified):** [`n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1349).
 
 ```r
 library(n4m)
@@ -120,7 +120,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KernelPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5025).
+**JavaScript / WASM (source-verified):** [`KernelPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5061).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

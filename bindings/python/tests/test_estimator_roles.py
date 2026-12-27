@@ -1466,6 +1466,7 @@ def test_conditional_input_requirements_from_the_manifest():
     assert epo["required_when"] == [{**r, "values": list(r["values"])} for r in (rule, group_rule)]
     assert {key for key, entry in entries.items() if entry["required_when"]} == {
         "diagnostics.local_density",
+        "diagnostics.paired_bootstrap",
         "diagnostics.permanova",
         "diagnostics.spectral_reference_qc",
         "preprocessing.orthogonalization.epo",

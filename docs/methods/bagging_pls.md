@@ -63,7 +63,7 @@ Two cases pass, maximum absolute 2.66e-15 and relative 1.10e-14. Elementwise ato
 
 **C ABI (ABI 2):** [`n4m_ensemble_bagging_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BaggingPLS(*, n_components=2, n_estimators=50, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4098).
+**Python (source-verified):** [`BaggingPLS(*, n_components=2, n_estimators=50, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4140).
 
 ```python
 from n4m.roles import BaggingPLS
@@ -75,7 +75,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_bagging_pls(n_components = 2L, n_estimators = 50L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1233).
+**R (source-verified):** [`n4m_bagging_pls(n_components = 2L, n_estimators = 50L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1241).
 
 ```r
 library(n4m)
@@ -99,7 +99,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`BaggingPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4412).
+**JavaScript / WASM (source-verified):** [`BaggingPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4448).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

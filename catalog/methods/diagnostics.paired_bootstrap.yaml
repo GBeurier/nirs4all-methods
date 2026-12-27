@@ -1,0 +1,113 @@
+catalog_version: 1
+method_id: "diagnostics.paired_bootstrap"
+family: "diagnostics.paired_bootstrap"
+category: "diagnostics"
+subcategory: "paired_bootstrap"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/paired_bootstrap.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu:
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/augmentation/aug_rng_utils.c"
+  - "cpp/src/core/utilities/q_residuals.c"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "stats.bootstrap with paired=True (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "metrics.root_mean_squared_error, mean_absolute_error, r2_score and accuracy_score (BSD-3-Clause)"
+      doi_or_url: "https://scikit-learn.org/stable/modules/model_evaluation.html"
+  tolerances: []
+  profiles:
+    - id: "scipy_stored_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "scipy.stats.bootstrap 1.17.1 with paired=True. With groups it draws the numbers of the groups, and the statistic joins the rows of the drawn groups (parity/paired_bootstrap_reference.py)."
+      scenario: "30 samples, and 14 groups of 2 to 5 samples. The metrics mean_score, rmse, mae, r2 and accuracy, the three intervals, 9999 and 1999 resamples, confidence 0.95 and 0.9. The five bindings read the same stored cases, parity/fixtures/paired_bootstrap_v1.json."
+      output: "Difference, interval and standard error."
+      metric: "Absolute 1e-12."
+      test: "bindings/python/tests/test_paired_bootstrap.py:test_stored_reference"
+    - id: "scipy_draws_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "scipy.stats.bootstrap 1.17.1, as above."
+      scenario: "Every metric with every interval, on samples and on 14 groups. 500 resamples."
+      output: "Difference, interval, standard error and each resampled difference in order."
+      metric: "Absolute 1e-12, measured 1.1e-14."
+      test: "bindings/python/tests/test_paired_bootstrap.py:test_draws_and_interval_of_scipy"
+    - id: "scikit_learn_scores_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 root_mean_squared_error, mean_absolute_error, r2_score and accuracy_score."
+      scenario: "30 samples, two models."
+      output: "The metric of each model."
+      metric: "Relative 1e-13."
+      test: "bindings/python/tests/test_paired_bootstrap.py:test_scores_of_scikit_learn"
+    - id: "coverage_v1"
+      operation: "run"
+      kind: "analytic_witness"
+      reference: "Two models of equal error: the true difference is zero."
+      scenario: "400 sets of 40 groups of 5 samples with an error shared in the group. RMSE, 999 resamples, interval at 95 %."
+      output: "Share of the intervals that contain zero."
+      metric: "Above 0.90 with the groups, below 0.75 without them. Measured on 2000 sets: 0.909 and 0.675."
+      test: "bindings/python/tests/test_paired_bootstrap.py:test_the_groups_give_the_coverage"
+bench:
+  bench_id: "diagnostics.paired_bootstrap"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Efron, B. (1987). Better Bootstrap Confidence Intervals. Journal of the American Statistical Association 82(397), 171-185. https://doi.org/10.1080/01621459.1987.10478410"
+  - "Field, C. A. and Welsh, A. H. (2007). Bootstrapping clustered data. Journal of the Royal Statistical Society Series B 69(3), 369-390. https://doi.org/10.1111/j.1467-9868.2007.00593.x"
+notes: "Confidence interval of the difference between two models scored on the same samples. X has two columns, one for each model, and y the reference values. The samples of a group are drawn together. The defaults are those of scipy.stats.bootstrap, with the same draws for the same seed."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "paired_bootstrap"
+  roles: "[generic]"
+  inputs:
+    y: "optional"
+    groups: "optional"
+  required_inputs_when:
+    - input: "y"
+      parameter: "metric"
+      values: "[rmse, mae, r2, accuracy]"
+  params:
+    - name: "metric"
+      type: "enum"
+      default: "mean_score"
+      choices: "[mean_score, rmse, mae, r2, accuracy]"
+    - name: "interval"
+      type: "enum"
+      default: "bca"
+      choices: "[bca, percentile, basic]"
+    - name: "confidence"
+      type: "double"
+      default: 0.95
+      min: 0.0
+      max: 1.0
+    - name: "n_resamples"
+      type: "int"
+      default: 9999
+      min: 2
+      max: 10000000
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
+fq_name: "n4m.stats.paired_bootstrap"
+leaf: "paired_bootstrap"
+legacy_ids:
+  - "diagnostics.paired_bootstrap"
+namespace: "stats"

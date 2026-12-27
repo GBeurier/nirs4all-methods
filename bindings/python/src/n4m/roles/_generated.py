@@ -3014,6 +3014,48 @@ class ModelSelection(NativeProcedure):
         pass
 
 
+class PairedBootstrap(NativeProcedure):
+    """Native ``diagnostics.paired_bootstrap`` (generic)."""
+
+    _method_id = "diagnostics.paired_bootstrap"
+    _param_types: ClassVar[dict[str, str]] = {
+        "metric": "enum",
+        "interval": "enum",
+        "confidence": "double",
+        "n_resamples": "int",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "mean_score",
+            "rmse",
+            "mae",
+            "r2",
+            "accuracy",
+        ),
+        "interval": (
+            "bca",
+            "percentile",
+            "basic",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        metric="mean_score",
+        interval="bca",
+        confidence=0.95,
+        n_resamples=9999,
+        seed=None,
+    ) -> None:
+        self.metric = metric
+        self.interval = interval
+        self.confidence = confidence
+        self.n_resamples = n_resamples
+        self.seed = seed
+
+
 class PCAMonitor(NativeProcedure):
     """Native ``diagnostics.pca_monitor`` (generic).
 
@@ -9824,6 +9866,7 @@ __all__ = [
     "PLSLogistic",
     "PLSMonitoring",
     "PLSRegression",
+    "PairedBootstrap",
     "ParticleSize",
     "PathLength",
     "PercentToFraction",

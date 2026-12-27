@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include "c_api/permutation_draws.hpp"
@@ -35,6 +36,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
+#include "core/paired_bootstrap.hpp"
 
 namespace n4m::estimator {
 
@@ -713,6 +715,60 @@ n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params,
         result->set_double_matrix("within_sd_lower", std::move(lower), cols, 1);
         result->set_double_matrix("within_sd_upper", std::move(upper), cols, 1);
     }
+    return finish(std::move(result), out);
+}
+
+// ---- Difference between two models --------------------------------------
+
+n4m_status_t run_paired_bootstrap(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                                  n4m_method_result_t** out) {
+    if (in.X->cols != 2) {
+        set_error(ctx, "X must have two columns, one for each model");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    const auto metric = static_cast<core::PairedMetric>(params.get_int("metric"));
+    const bool uses_y = metric != core::PairedMetric::mean_score;
+    if (in.Y != nullptr && !uses_y) {
+        set_error(ctx, "metric=mean_score averages the columns of X and has no use for y: "
+                       "choose rmse, mae, r2 or accuracy");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const double confidence = params.get_double("confidence");
+    if (!(confidence > 0.0 && confidence < 1.0)) {
+        set_error(ctx, "confidence must be between 0 and 1, both excluded");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    std::vector<double> y;
+    if (uses_y) {
+        const n4m_status_t st = column_of(ctx, *in.Y, "y", y);
+        if (st != N4M_OK) return st;
+    }
+    DenseCodes units;
+    if (in.groups != nullptr) {
+        units = dense_codes(in.groups, in.X->rows);
+    } else {
+        units.codes.resize(static_cast<std::size_t>(in.X->rows));
+        std::iota(units.codes.begin(), units.codes.end(), std::int64_t{0});
+    }
+    const std::int64_t n_units =
+        in.groups != nullptr ? static_cast<std::int64_t>(units.ids.size()) : in.X->rows;
+    std::vector<double> storage;
+    const n4m_matrix_view_t X = contiguous_view(*in.X, storage);
+    core::PairedBootstrap found;
+    const n4m_status_t st = core::paired_bootstrap(
+        ctx, static_cast<const double*>(X.data), uses_y ? y.data() : nullptr, units.codes, n_units,
+        metric, static_cast<core::BootstrapInterval>(params.get_int("interval")), confidence,
+        params.get_int("n_resamples"), seed_of(params), found);
+    if (st != N4M_OK) return st;
+    auto result = std::make_unique<n4m_method_result_s>();
+    result->set_double_matrix("scores", {found.first, found.second}, 1, 2);
+    result->set_scalar("difference", found.difference);
+    result->set_double_matrix("interval", {found.lower, found.upper}, 1, 2);
+    result->set_scalar("standard_error", found.standard_error);
+    result->set_scalar("n_units", static_cast<double>(n_units));
+    const auto count = static_cast<std::int64_t>(found.resampled.size());
+    result->set_scalar("n_valid_resamples", static_cast<double>(count));
+    result->set_double_matrix("resampled_differences", std::move(found.resampled), count, 1);
     return finish(std::move(result), out);
 }
 

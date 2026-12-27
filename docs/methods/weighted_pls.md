@@ -76,7 +76,7 @@ Held-out predictions for centered and uncentered regressions.
 
 **C ABI (ABI 2):** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WeightedPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, ddof=1, uncentered_scale='origin', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5076).
+**Python (source-verified):** [`WeightedPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, ddof=1, uncentered_scale='origin', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5118).
 
 ```python
 from n4m.roles import WeightedPLS
@@ -88,7 +88,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Supply one positive weight per calibration sample. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1407).
+**R (source-verified):** [`n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1415).
 
 ```r
 library(n4m)
@@ -112,7 +112,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Supply a positive weight for each training sample.
 
-**JavaScript / WASM (source-verified):** [`WeightedPLS.fit(X_train, y_train, { sampleWeight: sample_weight })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5477).
+**JavaScript / WASM (source-verified):** [`WeightedPLS.fit(X_train, y_train, { sampleWeight: sample_weight })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5513).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

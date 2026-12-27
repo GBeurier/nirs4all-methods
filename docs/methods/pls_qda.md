@@ -71,7 +71,7 @@ Held-out posterior matrix in sorted class order.
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSQDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4063).
+**Python (source-verified):** [`PLSQDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4105).
 
 ```python
 from n4m.roles import PLSQDA
@@ -83,7 +83,7 @@ classes = model.predict(X_new)
 
 Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_qda(n_components = 2L, solver = "simpls", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1227).
+**R (source-verified):** [`n4m_pls_qda(n_components = 2L, solver = "simpls", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1235).
 
 ```r
 library(n4m)
@@ -107,7 +107,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PLSQDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4369).
+**JavaScript / WASM (source-verified):** [`PLSQDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4405).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

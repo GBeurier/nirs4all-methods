@@ -16,7 +16,7 @@ result = AdjustedRandIndex().run(X, labels=labels, groups=groups)
 
 Use one sample per row. Assign an integer label to each row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L951).
+**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L953).
 
 ```r
 library(n4m)

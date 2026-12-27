@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **285**. Additional Python reference
+_Total catalogued native methods_: **286**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -107,6 +107,7 @@ diagnostics_hdbscan
 diagnostics_holm_adjust
 diagnostics_linear_sum_assignment
 diagnostics_local_density
+diagnostics_paired_bootstrap
 diagnostics_pca_monitor
 diagnostics_pca_reference_qc
 diagnostics_permanova
@@ -700,6 +701,7 @@ wvc_threshold_select
 |--------|----------------------|-----------|------|
 | [`energy_distance`](diagnostics_energy_distance.md) | `n4m.stats.energy_distance` | `n4m.stats` | C, Py, ref |
 | [`group_means`](diagnostics_group_means.md) | `n4m.stats.group_means` | `n4m.stats` | C, ref |
+| [`paired_bootstrap`](diagnostics_paired_bootstrap.md) | `n4m.stats.paired_bootstrap` | `n4m.stats` | ref |
 | [`pca_monitor`](diagnostics_pca_monitor.md) | `n4m.stats.pca_monitor` | `n4m.stats` | C, Py, ref |
 | [`permanova`](diagnostics_permanova.md) | `n4m.stats.permanova` | `n4m.stats` | C, Py |
 | [`permdisp`](diagnostics_permdisp.md) | `n4m.stats.permdisp` | `n4m.stats` | C, Py, ref |

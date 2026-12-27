@@ -33,7 +33,7 @@ X_aug = SplineCurveSimplification().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spline_curve_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L903).
+**R (source-verified):** [`n4m_spline_curve_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L905).
 
 ```r
 library(n4m)

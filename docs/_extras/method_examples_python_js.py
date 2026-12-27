@@ -138,6 +138,11 @@ _DATA = {
         "observed",
         "Align held-out predictions with measured values in sample order.",
     ),
+    "diagnostics.paired_bootstrap": (
+        "scores",
+        "",
+        "scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.",
+    ),
     "diagnostics.regression_scores": (
         "predictions",
         "observed",

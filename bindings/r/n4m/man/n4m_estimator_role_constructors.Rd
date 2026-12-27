@@ -79,6 +79,7 @@
 \alias{n4m_linear_sum_assignment}
 \alias{n4m_local_density}
 \alias{n4m_model_selection}
+\alias{n4m_paired_bootstrap}
 \alias{n4m_pca_monitor}
 \alias{n4m_pca_reference_qc}
 \alias{n4m_permanova}
@@ -358,6 +359,7 @@ n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")
 n4m_model_selection()
+n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)
 n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
 n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
@@ -656,6 +658,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{component_shrinkage_gamma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{compute_trust}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{confidence}{Native parameter (double); defaults come from the n4m manifest.}
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{consensus_threshold}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{constant_feature}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -786,6 +789,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{initial_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{initial_variables_mean}{Native parameter (double); defaults come from the n4m manifest.}
 \item{input_matrix}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{interval}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{interval_output}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{interval_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
@@ -930,6 +934,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_random_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_regions}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_repeats}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_resamples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_runs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_sample_runs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_samples}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1303,6 +1308,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_linear_sum_assignment}: \code{diagnostics.linear_sum_assignment} (generic)
 \item \code{n4m_local_density}: \code{diagnostics.local_density} (generic)
 \item \code{n4m_model_selection}: \code{diagnostics.model_selection} (generic)
+\item \code{n4m_paired_bootstrap}: \code{diagnostics.paired_bootstrap} (generic)
 \item \code{n4m_pca_monitor}: \code{diagnostics.pca_monitor} (generic)
 \item \code{n4m_pca_reference_qc}: \code{diagnostics.pca_reference_qc} (generic)
 \item \code{n4m_permanova}: \code{diagnostics.permanova} (generic)

@@ -19,7 +19,7 @@ Element-wise logarithm with optional fit-time auto-offset.
 
 **C ABI (ABI 2):** [`n4m_transform_log_transform_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L59) · [`n4m_transform_log_transform_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L62) · [`n4m_transform_log_transform_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L49) · [`n4m_transform_log_transform_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L65) · [`n4m_transform_log_transform_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L67). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LogTransform(*, base=0, offset=0, auto_offset=True, min_value=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6527).
+**Python (source-verified):** [`LogTransform(*, base=0, offset=0, auto_offset=True, min_value=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6569).
 
 ```python
 from n4m.roles import LogTransform
@@ -31,7 +31,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_log_transform(base = 0.0, offset = 0.0, auto_offset = TRUE, min_value = 1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1695).
+**R (source-verified):** [`n4m_log_transform(base = 0.0, offset = 0.0, auto_offset = TRUE, min_value = 1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1703).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`LogTransform.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7087).
+**JavaScript / WASM (source-verified):** [`LogTransform.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7123).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

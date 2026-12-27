@@ -58,7 +58,7 @@ Compare to the stated analytic result within the tolerance asserted by the witne
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSLogistic(*, n_components=2, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4041).
+**Python (source-verified):** [`PLSLogistic(*, n_components=2, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4083).
 
 ```python
 from n4m.roles import PLSLogistic
@@ -70,7 +70,7 @@ classes = model.predict(X_new)
 
 Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_logistic(n_components = 2L, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1221).
+**R (source-verified):** [`n4m_pls_logistic(n_components = 2L, max_iter = 500L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1229).
 
 ```r
 library(n4m)
@@ -94,7 +94,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PLSLogistic.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4327).
+**JavaScript / WASM (source-verified):** [`PLSLogistic.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4363).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

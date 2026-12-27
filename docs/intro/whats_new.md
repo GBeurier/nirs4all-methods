@@ -46,6 +46,11 @@ print(model.predict_proba(spectra[~train]).round(2))
 regular intervals. It fits a PLS, describes how its scores move from one step to the next, and predicts the
 response `horizon` steps later. Without a forecast it gives the predictions of PLS regression.
 
+## Is one model better than the other?
+
+[`paired_bootstrap`](../methods/diagnostics_paired_bootstrap.md) (`PairedBootstrap` in Python) gives the confidence
+interval of the difference between two models scored on the same samples. Repeated scans of one sample stay together.
+
 ## The preprocessing for a second instrument
 
 [`transfer_choice`](../methods/utilities_transfer_choice.md) (`TransferChoice` in Python) ranks 18 usual preprocessing

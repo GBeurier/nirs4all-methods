@@ -37,7 +37,7 @@ X_aug = SplineSmoothing().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spline_smoothing(seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L909).
+**R (source-verified):** [`n4m_spline_smoothing(seed = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L911).
 
 ```r
 library(n4m)

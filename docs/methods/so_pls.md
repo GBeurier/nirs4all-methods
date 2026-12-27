@@ -57,7 +57,7 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_estimators_so_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SOPLS(*, n_components_per_block=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4509).
+**Python (source-verified):** [`SOPLS(*, n_components_per_block=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4551).
 
 ```python
 from n4m.roles import SOPLS
@@ -69,7 +69,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_so_pls(n_components_per_block = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1317).
+**R (source-verified):** [`n4m_so_pls(n_components_per_block = NULL, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1325).
 
 ```r
 library(n4m)
@@ -94,7 +94,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block. Specify the number of components for each block.
 
-**JavaScript / WASM (source-verified):** [`SOPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4857).
+**JavaScript / WASM (source-verified):** [`SOPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4893).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

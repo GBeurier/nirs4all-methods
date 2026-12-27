@@ -100,6 +100,7 @@ add_library(n4m_core OBJECT
     core/utilities/concentration_sampler.cpp
     core/utilities/target_sampler.cpp
     core/utilities/transfer_choice.cpp
+    core/paired_bootstrap.cpp
     core/estimator/intrinsic_diagnostics.cpp
 core/estimator/statistics_procedures.cpp
     core/estimator/aom_adapters.cpp

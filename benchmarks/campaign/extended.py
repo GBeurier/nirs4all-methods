@@ -131,6 +131,14 @@ FRACTIONAL = {
         "kernel": "grunwald_letnikov",
     },
 }
+# Seed: groups (0: samples) and parameters of the difference between two models.
+PAIRED = {
+    571: (0, {"metric": "rmse"}),
+    572: (0, {"metric": "accuracy", "interval": "percentile", "seed": 3}),
+    573: (25, {"metric": "rmse", "seed": 4}),
+    574: (25, {"metric": "r2", "interval": "basic", "seed": 5}),
+    575: (25, {"metric": "mae", "confidence": 0.9, "seed": 6}),
+}
 # The seed that blends the local ridge with the global one.
 LOCAL_BLEND = 407
 
@@ -168,6 +176,9 @@ def design(name, package, seed):
     if name == "transfer_choice":
         x, query = transfer().instruments(seed, 121)
         return classify(x), TRANSFER[seed], "scores", x, None, query
+    if name == "paired_bootstrap":
+        x, y, _ = models(seed)
+        return classify(derived=True), PAIRED[seed][1], "interval", x, y[:, None], None
     if name == "koopman_pls":
         x, y, _, _ = koopman_rows(seed)
         return classify(x[:60]), KOOPMAN[seed][-1], "predict", x[:60], y[:60], x[60:]
@@ -265,6 +276,8 @@ def koopman_rows(seed):
 
 def fit_operands(name, seed):
     """Inputs of the fit beside X and y."""
+    if name == "paired_bootstrap" and PAIRED[seed][0]:
+        return {"groups": models(seed)[2]}
     if name != "koopman_pls":
         return {}
     _, _, groups, time = koopman_rows(seed)
@@ -281,6 +294,17 @@ def transfer():
     """The NumPy, SciPy and PyWavelets reference of the choice for a second instrument."""
     sys.path.insert(0, str(HERE.parents[1] / "parity"))
     return import_module("transfer_choice_reference")
+
+
+def paired():
+    """The SciPy reference of the difference between two models."""
+    sys.path.insert(0, str(HERE.parents[1] / "parity"))
+    return import_module("paired_bootstrap_reference")
+
+
+def models(seed):
+    n_groups, params = PAIRED[seed]
+    return paired().two_models(seed, n_groups, params["metric"] == "accuracy")
 
 
 def wavelengths(name, x):
@@ -308,6 +332,8 @@ def python_stock(name, package, x, y, query, params, **operands):
         )["predictions"]
     if name in SYNTHESIS:
         return synthesis().reference(name, params, x, wavelengths(name, x))
+    if name == "paired_bootstrap":
+        return paired().reference(x, y, operands.get("groups"), params)["interval"]
     if name == "transfer_choice":
         ranking, _, _ = transfer().choose(x, query, params)
         return np.array([score for _, score, _ in ranking])
@@ -554,6 +580,8 @@ def native(method, role, params, x, y, query, **operands):
         return model.run(x)[role]
     if role == "scores":
         return model.run(x, X_target=query)[role]
+    if role == "interval":
+        return model.run(x, y, **operands)[role]
     model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
     if role == "predict_proba":
         return model.predict_proba(query)
@@ -644,6 +672,8 @@ def designs(spec):
             return tuple(seeds)
     if spec["id"] == "python-koopman-pls-composed":
         return tuple(KOOPMAN)
+    if spec["id"] == "python-paired-bootstrap-scipy":
+        return tuple(PAIRED)
     if spec["id"] == "python-differint-glcoeffs":
         return tuple(FRACTIONAL)
     if spec["id"] == "python-transfer-choice-composed":
@@ -717,7 +747,7 @@ def executor(sdk, stack, bundle):
         axis = wavelengths(method.split(".")[-1], x)
         if axis is not None:
             inputs["axis"] = axis.tolist()
-        run = role in {"augment", "scores"} or role in SAMPLED
+        run = role in {"augment", "scores", "interval"} or role in SAMPLED
         request = dict(inputs=inputs, params=params, roles=["procedure" if run else role])
         if query is not None:
             if role in {"predict", "predict_proba"}:

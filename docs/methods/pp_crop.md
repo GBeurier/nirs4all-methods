@@ -17,7 +17,7 @@ Slice wavelength columns in the half-open interval ``[start, end)``.
 
 **C ABI (ABI 2):** [`n4m_transform_crop_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L35) · [`n4m_transform_crop_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L37) · [`n4m_transform_crop_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L38) · [`n4m_transform_crop_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CropTransformer(*, start=None, end=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6353).
+**Python (source-verified):** [`CropTransformer(*, start=None, end=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6395).
 
 ```python
 from n4m.roles import CropTransformer
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_crop(start = NULL, end = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1653).
+**R (source-verified):** [`n4m_crop(start = NULL, end = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1661).
 
 ```r
 library(n4m)
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CropTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6872).
+**JavaScript / WASM (source-verified):** [`CropTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6908).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

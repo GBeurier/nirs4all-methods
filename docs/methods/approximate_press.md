@@ -55,7 +55,7 @@ result = ApproximatePress().run(X, y)
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_approximate_press(max_components = 10L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L957).
+**R (source-verified):** [`n4m_approximate_press(max_components = 10L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L959).
 
 ```r
 library(n4m)

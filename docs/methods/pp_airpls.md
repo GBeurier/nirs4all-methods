@@ -32,7 +32,7 @@ airPLS as the authors' airPLS.m (Zhang, Chen and Liang 2010).
 
 **C ABI (ABI 2):** [`n4m_transform_airpls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L49) · [`n4m_transform_airpls_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L54) · [`n4m_transform_airpls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L58) · [`n4m_transform_airpls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AirPLS(*, lam=1000000, max_iter=50, tol=0.001, edge_fraction=0.1, edge_weight=0.05, endpoint_mode='edge_window', difference_order=2, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5668).
+**Python (source-verified):** [`AirPLS(*, lam=1000000, max_iter=50, tol=0.001, edge_fraction=0.1, edge_weight=0.05, endpoint_mode='edge_window', difference_order=2, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5710).
 
 ```python
 from n4m.roles import AirPLS
@@ -44,7 +44,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1521).
+**R (source-verified):** [`n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1529).
 
 ```r
 library(n4m)
@@ -68,7 +68,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`AirPLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6137).
+**JavaScript / WASM (source-verified):** [`AirPLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6173).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

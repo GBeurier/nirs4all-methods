@@ -45,6 +45,10 @@ methods return `N4M_ERR_UNSUPPORTED`. A `normalize` state with `feature_min` equ
 `feature_max` returns `N4M_ERR_NUMERICAL_FAILURE`. N4ME states do not change, and states
 of earlier releases have the inverse too.
 
+The manifest adds the procedure `diagnostics.paired_bootstrap`, without a C function of its own, and the
+parameters `kernel` and `preset` of `preprocessing.specialized.fck_static`. Their defaults are not written in
+the N4ME state, so the states of this method do not change.
+
 The manifest adds the procedure `utilities.transfer_choice`. Eight functions of
 `n4m/domain_adaptation.h` run its search on the candidates of the caller:
 `n4m_transfer_choice_options_init_v1`, `_create_v1`, `_destroy`, `_next_v1`, `_submit_v1`,

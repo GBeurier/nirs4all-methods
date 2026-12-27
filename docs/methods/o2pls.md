@@ -49,7 +49,7 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`O2PLS(*, n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4430).
+**Python (source-verified):** [`O2PLS(*, n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4472).
 
 ```python
 from n4m.roles import O2PLS
@@ -61,7 +61,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Use a multivariate response block y_train with at least three columns. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1299).
+**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1307).
 
 ```r
 library(n4m)
@@ -85,7 +85,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Use at least three columns in the paired second block.
 
-**JavaScript / WASM (source-verified):** [`O2PLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4772).
+**JavaScript / WASM (source-verified):** [`O2PLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4808).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

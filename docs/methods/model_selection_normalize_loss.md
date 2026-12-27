@@ -6,7 +6,7 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 **C ABI (ABI 2):** [`n4m_component_normalize_loss_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/component_analysis.h#L11). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`NormalizeLoss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3872).
+**Python (source-verified):** [`NormalizeLoss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3914).
 
 ```python
 from n4m.roles import NormalizeLoss
@@ -16,7 +16,7 @@ result = NormalizeLoss().run(losses, baseline)
 
 Match each loss to a positive baseline loss in the same row.
 
-**R (source-verified):** [`n4m_normalize_loss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1185).
+**R (source-verified):** [`n4m_normalize_loss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1193).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.normalize_loss', losses, struct(), [], b
 
 Pair each loss with its positive baseline loss.
 
-**JavaScript / WASM (source-verified):** [`NormalizeLoss.run(losses, baseline)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4101).
+**JavaScript / WASM (source-verified):** [`NormalizeLoss.run(losses, baseline)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4137).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -308,6 +308,13 @@ fit result holds the new `axis` and the `component_spectra`.
 `preprocessing.signal_conversion.to_atr` needs the `axis` in nm.
 `augmentation.noise.detector_noise` is an augmenter without inputs of its own.
 
+### Difference between two models
+
+`diagnostics.paired_bootstrap` takes one column of X for each model. With `metric="mean_score"` the columns are
+scores, and `y` is refused. With the other metrics they are predictions, and `y` holds the reference values.
+`groups` names the samples that are drawn together. The result has `scores` (1 × 2), `difference` (first model minus
+second), `interval` (1 × 2), `standard_error`, `n_units`, `n_valid_resamples` and `resampled_differences`.
+
 ### Choice for a second instrument
 
 `utilities.transfer_choice` takes the spectra of the first instrument as X and those of the second one as

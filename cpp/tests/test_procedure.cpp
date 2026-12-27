@@ -689,7 +689,8 @@ const std::set<std::string> kStatisticsRoles = {
     "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
     "diagnostics.energy_distance", "diagnostics.factor_association_exact",
     "diagnostics.group_means", "diagnostics.hdbscan", "diagnostics.holm_adjust",
-    "diagnostics.linear_sum_assignment", "diagnostics.pca_monitor", "diagnostics.permanova",
+    "diagnostics.linear_sum_assignment", "diagnostics.paired_bootstrap", "diagnostics.pca_monitor",
+    "diagnostics.permanova",
     "diagnostics.preflight_pca", "diagnostics.preflight_repeatability", "diagnostics.preflight_snv",
     "diagnostics.preflight_noise_proxy", "diagnostics.preflight_factor_association",
     "diagnostics.permdisp", "diagnostics.regression_scores", "diagnostics.variance_components"};

@@ -72,7 +72,7 @@ Selected-variable support and held-out class labels, including prediction after 
 
 **C ABI (ABI 2):** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L22). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SparsePLSDA(*, n_components=2, sparsity_lambda=0.05, select='simpls', classifier='lda')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5185).
+**Python (source-verified):** [`SparsePLSDA(*, n_components=2, sparsity_lambda=0.05, select='simpls', classifier='lda')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5227).
 
 ```python
 from n4m.roles import SparsePLSDA
@@ -84,7 +84,7 @@ classes = model.predict(X_new)
 
 Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "lda")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1425).
+**R (source-verified):** [`n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "lda")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1433).
 
 ```r
 library(n4m)
@@ -108,7 +108,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`SparsePLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5583).
+**JavaScript / WASM (source-verified):** [`SparsePLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5619).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

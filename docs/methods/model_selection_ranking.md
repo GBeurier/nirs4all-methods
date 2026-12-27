@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.rank` · _Cata
 
 **C ABI (ABI 2):** [`n4m_ranking_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L37) · [`n4m_ranking_compute_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Ranking(*, method='average_rank', higher_is_better=False, tie_tolerance=0, initial_mean=25, k_factor=32, elo_scale=400, prior_sigma=8.333333333333334, beta=4.166666666666667, dynamics=0, draw_margin=0.740466587452148, regularization=1, convergence_tolerance=1e-08, max_iterations=10000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3882).
+**Python (source-verified):** [`Ranking(*, method='average_rank', higher_is_better=False, tie_tolerance=0, initial_mean=25, k_factor=32, elo_scale=400, prior_sigma=8.333333333333334, beta=4.166666666666667, dynamics=0, draw_margin=0.740466587452148, regularization=1, convergence_tolerance=1e-08, max_iterations=10000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3924).
 
 ```python
 from n4m.roles import Ranking
@@ -16,7 +16,7 @@ result = Ranking().run(scores)
 
 Use one row per comparison block and one column per candidate.
 
-**R (source-verified):** [`n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1191).
+**R (source-verified):** [`n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1199).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.ranking', scores);
 
 Use one row per comparison block and one column per candidate.
 
-**JavaScript / WASM (source-verified):** [`Ranking.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4148).
+**JavaScript / WASM (source-verified):** [`Ranking.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4184).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -2956,6 +2956,25 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO
         + "cpp/tests/test_group_means.cpp",
     ),
+    "diagnostics_paired_bootstrap": _entry(
+        "Interval of the difference between two models",
+        "Efron, B. (1987). Better Bootstrap Confidence Intervals. Journal of the American Statistical "
+        "Association 82(397), 171-185. [DOI](https://doi.org/10.1080/01621459.1987.10478410). For groups: "
+        "Field, C. A. and Welsh, A. H. (2007). Bootstrapping clustered data. Journal of the Royal Statistical "
+        "Society Series B 69(3), 369-390. [DOI](https://doi.org/10.1111/j.1467-9868.2007.00593.x).",
+        "Draw the samples, or complete groups of samples, with replacement and with both models together. "
+        "Compute the metric of each model on each resample. The interval comes from the distribution of the "
+        "differences, first model minus second.",
+        "Comparison of two models on one test set or on out-of-fold predictions, with repeated scans or "
+        "samples of one origin kept together.",
+        "The interval holds for the two fitted models, not for another training set. With 10 to 40 groups, "
+        "an interval at 95 % contains the true difference 86 to 92 times in 100. Without the groups it does "
+        "so 64 to 68 times in 100 when the samples of a group share an error.",
+        "The defaults and the draws are those of `scipy.stats.bootstrap`, so the same seed gives the same "
+        "resamples. A resample without a defined $R^2$ is left out and counted.",
+        _REPO + "cpp/src/core/paired_bootstrap.cpp; " + _REPO + "parity/paired_bootstrap_reference.py; "
+        + _REPO + "bindings/python/tests/test_paired_bootstrap.py",
+    ),
     "diagnostics_regression_scores": _entry(
         "RMSE, MAE and R² from explicit residuals",
         "Standard regression scores, summed with the error-free TwoSum transformation of "

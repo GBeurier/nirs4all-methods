@@ -80,7 +80,7 @@ Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_uve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L123) · [`n4m_feature_selection_uve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L712). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`UVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, min_features=0, cv=0, resampling='plan', n_runs=3, ratio=0.75, stability_threshold=-1, small_support_fallback=False, threshold_percentile=-1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8752).
+**Python (source-verified):** [`UVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, min_features=0, cv=0, resampling='plan', n_runs=3, ratio=0.75, stability_threshold=-1, small_support_fallback=False, threshold_percentile=-1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8794).
 
 ```python
 from n4m.roles import UVE
@@ -92,7 +92,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2073).
+**R (source-verified):** [`n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2081).
 
 ```r
 library(n4m)
@@ -116,7 +116,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`UVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9497).
+**JavaScript / WASM (source-verified):** [`UVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9533).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

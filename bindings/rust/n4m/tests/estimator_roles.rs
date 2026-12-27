@@ -1080,6 +1080,43 @@ fn synthesis_methods_give_the_stored_references() {
     }
 }
 
+/// The stored intervals come from `scipy.stats.bootstrap`.
+#[test]
+fn paired_bootstrap_gives_the_stored_intervals() {
+    let ctx = Context::new().unwrap();
+    let id = "diagnostics.paired_bootstrap";
+    let doc: Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/paired_bootstrap_v1.json"
+    ))
+    .unwrap();
+    let tolerance = doc["tolerance"].as_f64().unwrap();
+    for (name, case) in doc["cases"].as_object().unwrap() {
+        let params = params_for(&ctx, id, &case["params"]);
+        let x = Dense::new(&case["X"]);
+        let y = case.get("y").map(Dense::new);
+        let groups = case.get("groups").map(ints);
+        let mut inputs = FitInputs::new(x.view());
+        if let Some(y) = &y {
+            inputs = inputs.y(y.view());
+        }
+        if let Some(groups) = &groups {
+            inputs = inputs.groups(groups);
+        }
+        let result = roles::run_procedure(&ctx, id, Some(&params), &inputs).unwrap();
+        let interval = result.double_matrix("interval").unwrap().data;
+        let expected = floats(&case["interval"]);
+        let scalar = |entry: &str| (result.scalar(entry).unwrap(), floats(&case[entry])[0]);
+        for (found, stored) in [
+            scalar("difference"),
+            scalar("standard_error"),
+            (interval[0], expected[0]),
+            (interval[1], expected[1]),
+        ] {
+            assert!((found - stored).abs() <= tolerance, "{name}: {found} vs {stored}");
+        }
+    }
+}
+
 /// AOM-PLS-DA postdates the frozen fixture. Its stored reference is an enumeration by
 /// `pls::simpls.fit` and scikit-learn.
 #[test]

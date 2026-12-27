@@ -197,6 +197,7 @@ HEADLINE_OUTPUTS = {
     "diagnostics.pca_monitor": "monitored_q",
     "diagnostics.pca_reference_qc": "q",
     "diagnostics.permanova": "pseudo_f",
+    "diagnostics.paired_bootstrap": "interval",
     "diagnostics.permdisp": "f_statistic",
     "diagnostics.pls_diagnostics": "dmodx",
     "diagnostics.pls_monitoring": "t2",

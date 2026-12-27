@@ -16,7 +16,7 @@ Resize spectra to a fixed column count.
 
 **C ABI (ABI 2):** [`n4m_transform_resample_transformer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L46) · [`n4m_transform_resample_transformer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L48) · [`n4m_transform_resample_transformer_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L49) · [`n4m_transform_resample_transformer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ResampleTransformer(*, num_samples=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6424).
+**Python (source-verified):** [`ResampleTransformer(*, num_samples=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6466).
 
 ```python
 from n4m.roles import ResampleTransformer
@@ -28,7 +28,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_resample_transformer(num_samples = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1671).
+**R (source-verified):** [`n4m_resample_transformer(num_samples = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1679).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`ResampleTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6954).
+**JavaScript / WASM (source-verified):** [`ResampleTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6990).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

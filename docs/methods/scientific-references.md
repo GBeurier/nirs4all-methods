@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **290**
+- Curated records: **291**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -18,7 +18,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `cc7d3f02ed6bae0756d9333e66fa07140bb66d6aa5939b024e134000a70c7b75`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `6c6ab9023de475056816bfb4f67fa2d2313bba8b187a5adcd7a7d1febb77200b`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `1ef43af604b35e947bdc2f8394d4b143a61a2556c76c80cace83ce99f9a6761e`
@@ -27,7 +27,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `b6c436ad54c6eea1a15ac3782e288d532a00237032aa195fa28a1e58e358cca9`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `19e47024ea5163e8588e8e4a61603863aaba2b24175a0892d4a8d1679f0b91e3`
 
 ## References by documentation page
 
@@ -579,6 +579,12 @@ Breunig, Kriegel, Ng and Sander (2000), *LOF: identifying density-based local ou
 Reference implementations: R `dbscan::lof` 1.3.0, Hahsler, Piekenbrock and Doran (2019), *dbscan: Fast Density-Based Clustering with R*, Journal of Statistical Software 91(1), 1–30, https://doi.org/10.18637/jss.v091.i01; scikit-learn 1.9.1 `sklearn.neighbors.LocalOutlierFactor`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
+
+### [`diagnostics_paired_bootstrap`](diagnostics_paired_bootstrap.md) — Interval of the difference between two models
+
+Efron, B. (1987). Better Bootstrap Confidence Intervals. Journal of the American Statistical Association 82(397), 171-185. [DOI](https://doi.org/10.1080/01621459.1987.10478410). For groups: Field, C. A. and Welsh, A. H. (2007). Bootstrapping clustered data. Journal of the Royal Statistical Society Series B 69(3), 369-390. [DOI](https://doi.org/10.1111/j.1467-9868.2007.00593.x).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/paired_bootstrap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/paired_bootstrap_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_paired_bootstrap.py
 
 ### [`diagnostics_pca_monitor`](diagnostics_pca_monitor.md) — PCA monitoring with out-of-fold empirical control limits
 

@@ -20,7 +20,7 @@ SciPy-compatible 1-D Gaussian filter along the wavelength axis.
 
 **C ABI (ABI 2):** [`n4m_transform_gaussian_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L158) · [`n4m_transform_gaussian_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L163) · [`n4m_transform_gaussian_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L164). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Gaussian(*, sigma=1, order=0, mode='reflect', cval=0, truncate=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7274).
+**Python (source-verified):** [`Gaussian(*, sigma=1, order=0, mode='reflect', cval=0, truncate=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7316).
 
 ```python
 from n4m.roles import Gaussian
@@ -32,7 +32,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_gaussian(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, truncate = 4.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1863).
+**R (source-verified):** [`n4m_gaussian(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, truncate = 4.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1871).
 
 ```r
 library(n4m)
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Gaussian.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7956).
+**JavaScript / WASM (source-verified):** [`Gaussian.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7992).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

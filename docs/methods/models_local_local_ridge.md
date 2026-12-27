@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.local`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LocalRidge(*, k=50, alpha=1, local_weight_beta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4269).
+**Python (source-verified):** [`LocalRidge(*, k=50, alpha=1, local_weight_beta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4311).
 
 ```python
 from n4m.roles import LocalRidge
@@ -16,7 +16,7 @@ result = LocalRidge().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1269).
+**R (source-verified):** [`n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1277).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('models.local.local_ridge', X_train, struct(), X_target, 
 
 Use training spectra and their measured responses. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`LocalRidge.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4610).
+**JavaScript / WASM (source-verified):** [`LocalRidge.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4646).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

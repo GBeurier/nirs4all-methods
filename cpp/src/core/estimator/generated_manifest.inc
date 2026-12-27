@@ -1232,6 +1232,24 @@ const AlignmentRule kAlign_diagnostics_local_density[] = {
 };
 const PresetValue kPresetValues_diagnostics_local_density_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(0), 1e-10, true}};
 const PresetSpec kPresets_diagnostics_local_density[] = {{"sklearn", "scikit-learn 1.9 LocalOutlierFactor", kPresetValues_diagnostics_local_density_0, 2}};
+const std::int64_t kDefault_diagnostics_paired_bootstrap_metric[] = {0};
+const char* const kChoices_diagnostics_paired_bootstrap_metric[] = {"mean_score", "rmse", "mae", "r2", "accuracy"};
+const std::int64_t kDefault_diagnostics_paired_bootstrap_interval[] = {0};
+const char* const kChoices_diagnostics_paired_bootstrap_interval[] = {"bca", "percentile", "basic"};
+const double kDefault_diagnostics_paired_bootstrap_confidence[] = {0.95};
+const std::int64_t kDefault_diagnostics_paired_bootstrap_n_resamples[] = {9999};
+const std::int64_t kDefault_diagnostics_paired_bootstrap_seed[] = {0};
+const ParamSpec kParams_diagnostics_paired_bootstrap[] = {
+    {"metric", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_paired_bootstrap_metric, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_paired_bootstrap_metric, 5, false, false},
+    {"interval", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_paired_bootstrap_interval, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_paired_bootstrap_interval, 3, false, false},
+    {"confidence", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_diagnostics_paired_bootstrap_confidence, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"n_resamples", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_paired_bootstrap_n_resamples, nullptr, 1, 2.0, 10000000.0, nullptr, 0, false, false},
+    {"seed", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_paired_bootstrap_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+};
+const std::int64_t kConditionValues_diagnostics_paired_bootstrap_0[] = {1, 2, 3, 4};
+const InputCondition kConditions_diagnostics_paired_bootstrap[] = {
+    {0, 0, kConditionValues_diagnostics_paired_bootstrap_0, 4},
+};
 const std::int64_t kDefault_diagnostics_pca_monitor_max_components[] = {5};
 const std::int64_t kDefault_diagnostics_pca_monitor_n_folds[] = {5};
 const double kDefault_diagnostics_pca_monitor_alpha[] = {0.05};
@@ -4001,6 +4019,7 @@ const MethodSpec kMethods[] = {
     {"diagnostics.linear_sum_assignment", "n4m.optimize.linear_sum_assignment", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_linear_sum_assignment, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_linear_sum_assignment},
     {"diagnostics.local_density", "n4m.diagnostics.local_density", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_local_density, 6, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_local_density, kConditions_diagnostics_local_density, 1, nullptr, kPresets_diagnostics_local_density, 1, 5, kAlign_diagnostics_local_density, 1, nullptr},
     {"diagnostics.model_selection", "n4m.metrics.scoring.one_se_rule", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_one_se_rule},
+    {"diagnostics.paired_bootstrap", "n4m.stats.paired_bootstrap", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_paired_bootstrap, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_paired_bootstrap, kConditions_diagnostics_paired_bootstrap, 1},
     {"diagnostics.pca_monitor", "n4m.stats.pca_monitor", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pca_monitor, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pca_monitor, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_diagnostics_pca_monitor, 1, nullptr},
     {"diagnostics.pca_reference_qc", "n4m.diagnostics.pca_reference_qc", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pca_reference_qc, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pca_reference_qc, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_diagnostics_pca_reference_qc, 1, nullptr},
     {"diagnostics.permanova", "n4m.stats.permanova", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permanova, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permanova, kConditions_diagnostics_permanova, 1},

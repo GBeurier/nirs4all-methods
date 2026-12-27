@@ -64,7 +64,7 @@ Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14. Elementwise ato
 
 **C ABI (ABI 2):** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4190).
+**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4232).
 
 ```python
 from n4m.roles import RandomSubspacePLS
@@ -76,7 +76,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1251).
+**R (source-verified):** [`n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1259).
 
 ```r
 library(n4m)
@@ -100,7 +100,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RandomSubspacePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4516).
+**JavaScript / WASM (source-verified):** [`RandomSubspacePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4552).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

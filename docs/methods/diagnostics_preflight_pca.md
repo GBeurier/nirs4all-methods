@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI (ABI 2):** [`n4m_preflight_pca_compute_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L23). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightPCA(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3262).
+**Python (source-verified):** [`PreflightPCA(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3304).
 
 ```python
 from n4m.roles import PreflightPCA
@@ -16,7 +16,7 @@ result = PreflightPCA().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_pca(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1083).
+**R (source-verified):** [`n4m_preflight_pca(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1091).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.preflight_pca', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`PreflightPCA.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3468).
+**JavaScript / WASM (source-verified):** [`PreflightPCA.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3504).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

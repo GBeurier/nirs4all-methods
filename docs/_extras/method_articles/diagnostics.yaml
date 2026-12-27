@@ -856,6 +856,54 @@ diagnostics.regression_scores:
 
     The `ieee` option gives scikit-learn's `force_finite=False` convention including NaN for singleton scores.
 
+diagnostics.paired_bootstrap:
+  purpose: Give the confidence interval of the difference between two models scored on the same samples.
+  when_to_use: |-
+    Use it to know whether one model is better than another on a test set, or on out-of-fold predictions. Both models must have a prediction for each sample. An interval that contains zero does not show a difference.
+
+    Give `groups` when samples are not independent: repeated scans of one sample, or samples of one field or one day. Without them the interval is too narrow.
+
+    The interval holds for the two fitted models and for new samples of the same kind. It does not contain the variation of the training: another training set gives other models. With few units all bootstrap intervals are too narrow. If one of the models was chosen on these samples, the difference is too favourable to it.
+  principle: |-
+    The units are the samples, or the groups. Each resample draws as many units as there are, with replacement, and takes the values of both models and the reference of all samples of a drawn unit. The metric of each model is computed on the resample, and the difference is the first model minus the second. For an error such as RMSE, a negative difference is in favour of the first model.
+
+    The interval comes from the distribution of these differences. `bca` corrects its bias and its skewness, `percentile` takes its quantiles, and `basic` reflects them about the difference.
+  mathematics: |-
+    Let $\hat\theta$ be the difference of the metrics on all samples, $\hat\theta^*_1,\dots,\hat\theta^*_B$ the differences of the $B$ resamples (`n_resamples`), $q(p)$ their quantile at $p$ by linear interpolation, and $\alpha$ one minus `confidence`. The percentile interval is $[q(\alpha/2),\,q(1-\alpha/2)]$ and the basic one $[2\hat\theta-q(1-\alpha/2),\,2\hat\theta-q(\alpha/2)]$.
+
+    The BCa interval is $[q(\alpha_1),q(\alpha_2)]$. With $\Phi$ the normal distribution function and $z_p=\Phi^{-1}(p)$,
+
+    $$
+    \alpha_j=\Phi\!\left(z_0+\frac{z_0+z}{1-a(z_0+z)}\right),\quad z=z_{\alpha/2}\text{ for }\alpha_1,\;z=z_{1-\alpha/2}\text{ for }\alpha_2 .
+    $$
+
+    The bias correction $z_0$ is $\Phi^{-1}$ of the share of the resampled differences below $\hat\theta$, where a value equal to $\hat\theta$ counts for one half. With $\hat\theta_{(u)}$ the difference without the unit $u$ and $\bar\theta$ their mean, the acceleration is
+
+    $$
+    a=\frac{\sum_u(\bar\theta-\hat\theta_{(u)})^3}{6\left[\sum_u(\bar\theta-\hat\theta_{(u)})^2\right]^{3/2}} .
+    $$
+  quantitative: true
+  parameters:
+    metric: Metric of each model. mean_score averages the columns of X, which are then scores and need no y. The others compare the predictions in X with y. accuracy counts equal values.
+    interval: Kind of the interval. bca is the default of scipy.stats.bootstrap.
+    confidence: Confidence level of the interval.
+    n_resamples: Number of resamples.
+    seed: Seed of the draws. The same seed gives the draws of numpy.random.default_rng in scipy.stats.bootstrap.
+  reference_notes: |-
+    The units of a group have no weight of their own: a group of ten samples counts for ten samples in the metric, as it does on the whole set.
+
+    A resample whose drawn references are all equal has no $R^2$. It is left out, and `n_valid_resamples` gives the number that remains. When both models have the same difference in every resample, the interval is this value.
+  validation: |-
+    With the same seed, each resampled difference and the interval agree with `scipy.stats.bootstrap` within 1.1e-14, with `paired=True` for samples and with a statistic that joins the rows of the drawn groups. The scores are those of scikit-learn.
+
+    Coverage of the interval at 95 % for the RMSE of two models of equal error, with 5 samples in a group and an error shared by the group (2000 sets, 999 resamples):
+
+    | Groups | bca | percentile | basic | bca on samples, without the groups |
+    |---|---|---|---|---|
+    | 10 | 0.860 | 0.877 | 0.877 | 0.636 |
+    | 20 | 0.887 | 0.913 | 0.918 | 0.658 |
+    | 40 | 0.909 | 0.923 | 0.923 | 0.675 |
+
 diagnostics.spectral_events_qc:
   purpose: Detect local spectral spikes, step changes and occupancy at sensor limits.
   when_to_use: |-

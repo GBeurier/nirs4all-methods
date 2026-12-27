@@ -618,6 +618,15 @@
     "name": "One-SE rule for component selection"
   },
   {
+    "id": "diagnostics.paired_bootstrap",
+    "family": "diagnostics",
+    "page": "diagnostics_paired_bootstrap",
+    "name": "paired bootstrap",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "diagnostics.pca_monitor",
     "family": "diagnostics",
     "page": "diagnostics_pca_monitor",

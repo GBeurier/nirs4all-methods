@@ -3197,6 +3197,42 @@ export class ModelSelection extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.model_selection", ModelSelection);
 
+/** Parameters of PairedBootstrap; unset values take the native defaults. */
+export interface PairedBootstrapParams {
+    /** Default "mean_score". */
+    metric?: "mean_score" | "rmse" | "mae" | "r2" | "accuracy";
+    /** Default "bca". */
+    interval?: "bca" | "percentile" | "basic";
+    /** Default 0.95. */
+    confidence?: number;
+    /** Default 9999. */
+    n_resamples?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `diagnostics.paired_bootstrap` (generic). */
+export class PairedBootstrap extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.paired_bootstrap";
+    readonly paramTypes = {
+        metric: "enum",
+        interval: "enum",
+        confidence: "double",
+        n_resamples: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: PairedBootstrapParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.paired_bootstrap", PairedBootstrap);
+
 /** Parameters of PCAMonitor; unset values take the native defaults. */
 export interface PCAMonitorParams {
     /** Default 5. */

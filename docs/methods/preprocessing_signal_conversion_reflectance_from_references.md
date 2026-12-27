@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ReflectanceFromReferences(*, white_reference=None, dark_reference=(), as_percent=False, clip='none', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7127).
+**Python (source-verified):** [`ReflectanceFromReferences(*, white_reference=None, dark_reference=(), as_percent=False, clip='none', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7169).
 
 ```python
 from n4m.roles import ReflectanceFromReferences
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Supply a white reference value for each channel. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1839).
+**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1847).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply a white reference value for each channel.
 
-**JavaScript / WASM (source-verified):** [`ReflectanceFromReferences.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7812).
+**JavaScript / WASM (source-verified):** [`ReflectanceFromReferences.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7848).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

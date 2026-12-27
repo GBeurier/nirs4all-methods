@@ -1047,6 +1047,22 @@
     "NumPy fold means and sample standard error at the first optimum"
    ]
   },
+  "diagnostics.paired_bootstrap": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-paired-bootstrap-scipy",
+    "language": "Python",
+    "implementation": "scipy.stats.bootstrap (paired=True)",
+    "package": "scipy",
+    "version": "1.17.1",
+    "basis": "established-package",
+    "draws": "shared-draws",
+    "domain": "Two models on the same samples, or on groups of samples drawn together. The metrics rmse, mae, r2, accuracy and the mean of given scores, with the intervals bca, percentile and basic.",
+    "provenance": "parity/paired_bootstrap_reference.py. Stored cases in parity/fixtures/paired_bootstrap_v1.json. No n4m code is imported.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "diagnostics.pca_monitor": {
    "stochastic": false,
    "primary": {

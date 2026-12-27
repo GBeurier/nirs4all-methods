@@ -59,7 +59,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_x_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L216) · [`n4m_outlier_detection_x_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L198) · [`n4m_outlier_detection_x_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L208) · [`n4m_outlier_detection_x_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L209) · [`n4m_outlier_detection_x_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L211). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`XOutlierFilter(*, method='mahalanobis', threshold=None, n_components=0, contamination=0.1, seed=None, n_estimators=100, max_samples=256, mcd_schedule='paper', mcd_start='elemental', mcd_h_rounding='floor', mcd_raw_ddof=0, mcd_exact_fit_support='subspace', mcd_correct_trivial_fits=False, mcd_raw_consistency='median', mcd_cutoff='inclusive', mcd_reweight_ddof=1, mcd_reweight_consistency='none', mcd_input='permutations', mcd_h=0, mcd_support_fraction=None, mcd_alpha=0.5, mcd_nsamp=500, mcd_max_c_steps=0, mcd_nmini=300, mcd_kmini=5, mcd_assume_centered=False, mcd_finite_sample_correction=False, lof_neighbourhood='k_distance', lof_n_neighbors=20, lof_density_offset=0, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3664).
+**Python (source-verified):** [`XOutlierFilter(*, method='mahalanobis', threshold=None, n_components=0, contamination=0.1, seed=None, n_estimators=100, max_samples=256, mcd_schedule='paper', mcd_start='elemental', mcd_h_rounding='floor', mcd_raw_ddof=0, mcd_exact_fit_support='subspace', mcd_correct_trivial_fits=False, mcd_raw_consistency='median', mcd_cutoff='inclusive', mcd_reweight_ddof=1, mcd_reweight_consistency='none', mcd_input='permutations', mcd_h=0, mcd_support_fraction=None, mcd_alpha=0.5, mcd_nsamp=500, mcd_max_c_steps=0, mcd_nmini=300, mcd_kmini=5, mcd_assume_centered=False, mcd_finite_sample_correction=False, lof_neighbourhood='k_distance', lof_n_neighbors=20, lof_density_offset=0, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3706).
 
 ```python
 from n4m.roles import XOutlierFilter
@@ -71,7 +71,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1173).
+**R (source-verified):** [`n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1181).
 
 ```r
 library(n4m)
@@ -95,7 +95,7 @@ model.close();
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`XOutlierFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4009).
+**JavaScript / WASM (source-verified):** [`XOutlierFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4045).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

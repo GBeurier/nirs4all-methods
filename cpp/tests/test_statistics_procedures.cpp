@@ -232,6 +232,7 @@ void test_manifest(n4m_context_t*) {
         {"diagnostics.hdbscan", N, N, N, N},
         {"diagnostics.holm_adjust", N, N, N, N},
         {"diagnostics.linear_sum_assignment", N, N, N, N},
+        {"diagnostics.paired_bootstrap", O, N, O, N},
         {"diagnostics.pca_monitor", N, N, N, R},
         {"diagnostics.permanova", N, R, O, N},
         {"diagnostics.permdisp", N, N, R, N},
@@ -375,6 +376,33 @@ void test_adjustments(n4m_context_t* ctx) {
 }
 
 // ---- Paired vectors ------------------------------------------------------------
+
+void test_paired_bootstrap(n4m_context_t* ctx) {
+    current_ = "diagnostics.paired_bootstrap";
+    const std::vector<double> models = {1.0, 1.5, 2.0, 1.75, 3.25, 2.5, 3.75, 4.5, 5.5, 4.75, 6.0, 6.25};
+    const std::vector<double> truth = {1, 2, 3, 4, 5, 6};
+    const n4m_matrix_view_t X = rowmajor(models, 6, 2), Y = rowmajor(truth, 6, 1);
+    n4m_fit_inputs_v1_t in = inputs_of(&X);
+    in.Y = &Y;
+    ParamsHandle params;
+    make_params(ctx, current_.c_str(), params);
+    CHECK(n4m_params_set_enum(params.p, "metric", "rmse") == N4M_OK);
+    CHECK(n4m_params_set_int(params.p, "n_resamples", 199) == N4M_OK);
+    CHECK(n4m_params_set_int(params.p, "seed", 9) == N4M_OK);
+    const Outcome o = run_role(ctx, current_.c_str(), &params, in);
+    CHECK(o.status == N4M_OK);
+    // scipy.stats.bootstrap 1.17.1, paired=True, default_rng(9).
+    const auto& interval = o.result->double_arrays.at("interval");
+    CHECK(std::fabs(interval[0] + 0.28867513459481287) < 1e-14 &&
+          std::fabs(interval[1] - 0.10213224560583888) < 1e-14);
+    CHECK(std::fabs(o.result->scalars.at("standard_error") - 0.10482000418315196) < 1e-14);
+    check_repeatable(ctx, current_.c_str(), &params, in, models, 6, 2, o);
+    // One group for each row, with other codes in the same order: the same units.
+    const std::vector<int64_t> codes = {-4, 0, 3, 8, 50, 1000};
+    in.groups = codes.data();
+    in.n_groups = 6;
+    CHECK(same_result(*o.result, *run_role(ctx, current_.c_str(), &params, in).result));
+}
 
 void test_regression_scores(n4m_context_t* ctx) {
     current_ = "diagnostics.regression_scores";
@@ -1638,6 +1666,7 @@ int main() {
     r.run("preflight", test_preflight);
     r.run("adjustments", test_adjustments);
     r.run("regression_scores", test_regression_scores);
+    r.run("paired_bootstrap", test_paired_bootstrap);
     r.run("regression_metrics_descriptive", test_regression_metrics_descriptive);
     r.run("classification_metrics", test_classification_metrics);
     r.run("classification_scores", test_classification_scores);

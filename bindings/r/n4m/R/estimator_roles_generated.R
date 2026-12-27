@@ -81,6 +81,7 @@
   "diagnostics.linear_sum_assignment" = c("generic"),
   "diagnostics.local_density" = c("generic"),
   "diagnostics.model_selection" = c("generic"),
+  "diagnostics.paired_bootstrap" = c("generic"),
   "diagnostics.pca_monitor" = c("generic"),
   "diagnostics.pca_reference_qc" = c("generic"),
   "diagnostics.permanova" = c("generic"),
@@ -361,6 +362,7 @@
   "diagnostics.linear_sum_assignment" = "n4m_linear_sum_assignment",
   "diagnostics.local_density" = "n4m_local_density",
   "diagnostics.model_selection" = "n4m_model_selection",
+  "diagnostics.paired_bootstrap" = "n4m_paired_bootstrap",
   "diagnostics.pca_monitor" = "n4m_pca_monitor",
   "diagnostics.pca_reference_qc" = "n4m_pca_reference_qc",
   "diagnostics.permanova" = "n4m_permanova",
@@ -1028,6 +1030,12 @@ n4m_local_density <- function(valid_mask = c(), mode = "training", n_neighbors =
 #' @export
 n4m_model_selection <- function() {
   .n4m_estimator("diagnostics.model_selection", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_paired_bootstrap <- function(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL) {
+  .n4m_estimator("diagnostics.paired_bootstrap", c("generic"), list(metric = metric, interval = interval, confidence = confidence, n_resamples = n_resamples, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
