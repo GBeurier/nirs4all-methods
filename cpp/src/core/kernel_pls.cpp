@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+#include "core/component_count.hpp"
 #include "core/kernel_pls.hpp"
 
 #include <algorithm>
@@ -184,7 +185,8 @@ double squared_norm(const std::vector<double>& v) {
     const std::vector<double>& Y_c,   // n x q row-major (already y-centered)
     std::size_t n, std::size_t q,
     std::size_t a_requested, double floor,
-    std::vector<double>& coefficients) {  // n x q row-major
+    std::vector<double>& coefficients,  // n x q row-major
+    std::int32_t& used) {
     (void)ctx;  // currently no error-message channel used inside SIMPLS
     coefficients.assign(n * q, 0.0);
     if (a_requested == 0U) {
@@ -345,6 +347,7 @@ double squared_norm(const std::vector<double>& v) {
         a_used = comp + 1;
     }
 
+    used = static_cast<std::int32_t>(a_used);
     if (a_used == 0U) {
         // Nothing useful extracted — coefficients stay zero, predictions
         // collapse to y_mean (the analytic best when no signal is found).
@@ -534,6 +537,7 @@ double squared_norm(const std::vector<double>& v) {
         }
     }
     out.n_components = static_cast<std::int32_t>(scores.size());
+    out.n_components_used = out.n_components;
     if (response_only) {
         const auto status = response_only_coefficients(scores, directions, original_response,
                                                        n, q, out.alpha);
@@ -794,6 +798,8 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         std::unique_ptr<Model> fitted;
         status = fit_model(ctx, pls, gram, target, fitted);
         if (status != N4M_OK) return status;
+        out.n_components_used = components_used(
+            fitted->weights_w, static_cast<std::size_t>(fitted->n_components));
         out.alpha = std::move(fitted->coefficients);
         restore_units();
         out.K_train_row_means = std::move(fitted->x_mean);
@@ -849,13 +855,14 @@ n4m_status_t fit_kernel_pls(Context& ctx,
                            raw_norm + x_floor;
     const double y_floor = rounding_error(Y_buf, out.y_mean, scales, steps);
     if (fit == KernelPlsFit::Orthogonal) {
+        out.n_components_used = cfg.n_components;
         status = orthogonal_kernel_coefficients(ctx, K, Y_buf, n, q, a_req,
                                                 static_cast<std::size_t>(orthogonal), out.alpha);
     } else if (fit == KernelPlsFit::GramSimpls) {
         status = simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req,
                                         k_floor * std::sqrt(squared_norm(Y_buf)) +
                                             y_floor * std::sqrt(squared_norm(K)),
-                                        out.alpha);
+                                        out.alpha, out.n_components_used);
     } else {
         status = rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out,
                                             fit == KernelPlsFit::ResponseOnly, k_floor, y_floor);

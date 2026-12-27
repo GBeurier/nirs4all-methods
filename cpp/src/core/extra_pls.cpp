@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
 #include "core/extra_pls.hpp"
+#include "core/component_count.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -339,7 +340,8 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
                                        std::size_t a,
                                        std::vector<double>& coefficients,
                                        std::vector<std::vector<double>>* prefixes = nullptr,
-                                       double covariance_floor = 0.0) {
+                                       double covariance_floor = 0.0,
+                                       std::int32_t* used = nullptr) {
     coefficients.assign(p * q, 0.0);
     if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
@@ -535,6 +537,7 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
         nipals_coefficients(W, P_load, Q_load, a, k, p, q, prefixes->back());
     }
     nipals_coefficients(W, P_load, Q_load, a, a, p, q, coefficients);
+    if (used != nullptr) *used = components_used(W, a);
     return N4M_OK;
 }
 
@@ -612,7 +615,8 @@ template <bool LegacyDirection = false>
                                        std::size_t n, std::size_t p, std::size_t q,
                                        std::size_t a,
                                        std::vector<double>& coefficients,
-                                       std::vector<double>* weights_w = nullptr) {
+                                       std::vector<double>* weights_w = nullptr,
+                                       std::int32_t* used = nullptr) {
     coefficients.assign(p * q, 0.0);
     if (weights_w != nullptr) weights_w->assign(p * a, 0.0);
     // A component is computed only while the deflated cross-covariance is
@@ -772,6 +776,7 @@ template <bool LegacyDirection = false>
         }
     }
     if (weights_w != nullptr) *weights_w = W;
+    if (used != nullptr) *used = components_used(W, a);
     // R = W (P' W)^{-1}
     std::vector<double> pw(a * a, 0.0);
     for (std::size_t i = 0; i < a; ++i) {
@@ -1250,7 +1255,8 @@ n4m_status_t fit_simpls_with_group_shrinkage(Context& ctx,
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
     std::vector<double> coefs;
-    status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+    status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr,
+                           &out.n_components_used);
     if (status != N4M_OK) return status;
     std::vector<std::int32_t> group_ids = group_assignment;
     std::sort(group_ids.begin(), group_ids.end());
@@ -1425,7 +1431,7 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
                        double gamma,
                        std::size_t n, std::size_t p, std::size_t q,
                        std::size_t a,
-                       std::vector<double>& coefficients) {
+                       std::vector<double>& coefficients, std::int32_t& used) {
     coefficients.assign(p * q, 0.0);
     if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
@@ -1516,6 +1522,8 @@ static n4m_status_t cppls_nipals_pls1(std::vector<double> xk,
             Q_load[c * a + comp] = q_a[c];
         }
     }
+
+    used = components_used(W, a);
 
     // B = W * (P' W)^{-1} * Q'    (the per-component reconstruction
     // pls::cppls.fit performs internally, collapsed here to the final k.)
@@ -1631,7 +1639,8 @@ n4m_status_t fit_cppls(Context& ctx,
                 X_scaled[r * p + f] /= scale;
             }
         }
-        status = simple_simpls(ctx, X_scaled, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_scaled, Y_buf, n, p, q, a, coefs, nullptr,
+                               &out.n_components_used);
         if (status != N4M_OK) return status;
         // Undo the scaling so coefficients are in original X space.
         for (std::size_t f = 0; f < p; ++f) {
@@ -1644,7 +1653,8 @@ n4m_status_t fit_cppls(Context& ctx,
         }
     } else {
         status = cppls_nipals_pls1(X_buf, Y_buf, cfg.cppls_responses_as_given ? Y_raw : Y_buf,
-                                   out.x_mean, out.y_mean, gamma, n, p, q, a, coefs);
+                                   out.x_mean, out.y_mean, gamma, n, p, q, a, coefs,
+                                   out.n_components_used);
         if (status != N4M_OK) {
             ctx.set_error("CPPLS: the canonical correlation step failed");
             return status;
@@ -1720,9 +1730,11 @@ n4m_status_t fit_weighted_pls(Context& ctx,
     // NIPALS (default) and SIMPLS coincide for one response; for several,
     // NIPALS gives the exact NIPALS PLS2 directions.
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
-        status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr,
+                               &out.n_components_used);
     } else {
-        status = simple_nipals(ctx, X_buf, Y_buf, n, p, q, a, coefs);
+        status = simple_nipals(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr, 0.0,
+                               &out.n_components_used);
     }
     if (status != N4M_OK) return status;
     unscale_coefficients(coefs, p, q, x_scale, y_scale);
@@ -2102,6 +2114,7 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = 1;
     out.n_components = static_cast<std::int32_t>(a);
+    out.n_components_used = components_used(U, a);
     ctx.clear_error();
     return N4M_OK;
 }
@@ -2256,13 +2269,15 @@ n4m_status_t fit_ridge_pls(Context& ctx,
     }
     std::vector<double> coefs;
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
-        status = simple_simpls(ctx, X_buf, Y_buf, rows, width, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, Y_buf, rows, width, q, a, coefs, nullptr,
+                               &out.n_components_used);
     } else {
         // Once the fit equals the ridge solution, X'Y holds only rounding errors. A
         // component taken from them can spoil the coefficients.
         const double floor = std::numeric_limits<double>::epsilon() *
                              std::sqrt(squared_norm(X_buf)) * std::sqrt(squared_norm(Y_buf));
-        status = simple_nipals(ctx, X_buf, Y_buf, rows, width, q, a, coefs, prefixes, floor);
+        status = simple_nipals(ctx, X_buf, Y_buf, rows, width, q, a, coefs, prefixes, floor,
+                               &out.n_components_used);
     }
     if (status != N4M_OK) return status;
     const auto restore = [&](std::vector<double>& b) {
@@ -2863,6 +2878,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
         }
     }
     out.n_components = static_cast<std::int32_t>(fitted);
+    out.n_components_used = out.n_components;
     ctx.clear_error();
     return N4M_OK;
 }
@@ -3038,7 +3054,7 @@ void gaussian_weights(const std::vector<double>& resid, std::size_t n, std::size
 n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::size_t n,
                               std::size_t p, std::size_t nt, GlmFamily family,
                               std::int32_t max_iter, double tol, const std::vector<double>& y,
-                              std::vector<double>& coef, double& intercept) {
+                              std::vector<double>& coef, double& intercept, std::int32_t& used) {
     std::vector<double> resid = X;
     std::vector<double> W, P, T;  // component-major: W[k * p + f], T[k * n + i]
     std::vector<double> ww(p), design, beta, t(n), pl(p), floor(p, 0.0), t_error;
@@ -3096,6 +3112,7 @@ n4m_status_t fit_glm_response(Context& ctx, const std::vector<double>& X, std::s
         P.insert(P.end(), pl.begin(), pl.end());
         T.insert(T.end(), t.begin(), t.end());
     }
+    used = std::max(used, static_cast<std::int32_t>(k));
     const std::size_t m = k + 1;
     design.assign(n * m, 1.0);
     for (std::size_t i = 0; i < n; ++i) {
@@ -3181,7 +3198,7 @@ n4m_status_t fit_pls_glm(Context& ctx,
     for (std::size_t j = 0; j < q; ++j) {
         for (std::size_t i = 0; i < n; ++i) y[i] = Y_buf[i * q + j];
         status = fit_glm_response(ctx, X_buf, n, p, nt, family, max_iter, tol, y, coef,
-                                  out.intercept[j]);
+                                  out.intercept[j], out.n_components_used);
         if (status != N4M_OK) return status;
         for (std::size_t f = 0; f < p; ++f) out.coefficients[f * q + j] = coef[f];
     }
@@ -3989,7 +4006,8 @@ n4m_status_t fit_mir_pls(Context& ctx,
         std::min(n - 1, q));
     // Forward SIMPLS: predict X from Y.
     std::vector<double> coefs_yx;
-    status = simple_simpls(ctx, Y_buf, X_buf, n, q, p, a, coefs_yx, nullptr);
+    status = simple_simpls(ctx, Y_buf, X_buf, n, q, p, a, coefs_yx, nullptr,
+                           &out.n_components_used);
     if (status != N4M_OK) return status;
     // B is the Moore-Penrose pseudoinverse of the (q × p) coefficients. Their
     // rank is below q with fewer components than targets, or when the centred
@@ -4270,6 +4288,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
     out.n_components = static_cast<std::int32_t>(m);
+    out.n_components_used = out.n_components;
     ctx.clear_error();
     return N4M_OK;
 }
@@ -4980,6 +4999,7 @@ n4m_status_t fit_gpls(Context& ctx,
         }
     }
     out.n_components = static_cast<std::int32_t>(a);
+    out.n_components_used = out.n_components;
     ctx.clear_error();
     return N4M_OK;
 }

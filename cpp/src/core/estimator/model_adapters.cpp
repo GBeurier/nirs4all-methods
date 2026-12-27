@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/estimator/components_result.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/extra_pls.hpp"
@@ -89,8 +90,11 @@ class CoreRegressor : public Adapter {
         if (st != N4M_OK) return st;
         n_features_ = in.X->cols;
         n_outputs_ = fitted_outputs(in);
+        const std::int32_t used = components_used();
+        if (used >= 0) result_ = components_result(used);
         return N4M_OK;
     }
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
 
     n4m_status_t predict(n4m_context_t* ctx, const n4m_matrix_view_t& X,
                          n4m_matrix_view_t& out) const override {
@@ -115,6 +119,7 @@ class CoreRegressor : public Adapter {
                             const std::vector<StateBlock>& blocks) override {
         n_features_ = 0;
         n_outputs_ = 0;
+        result_.reset();
         if (blocks.size() != 1 || blocks[0].tag != kTagRegressor) return N4M_ERR_CORRUPT_BUFFER;
         n4m_state_reader_t r(blocks[0].bytes.data(), blocks[0].bytes.size());
         std::int64_t p = 0, q = 0;
@@ -138,6 +143,8 @@ class CoreRegressor : public Adapter {
     // so load already refuses most contradictions; this checks the rest.
     virtual n4m_status_t check_kernel(n4m_context_t*, const Params&) const { return N4M_OK; }
     virtual std::int64_t fitted_outputs(const FitInputs& in) const { return in.Y->cols; }
+    // -1: the method has no such number.
+    virtual std::int32_t components_used() const { return -1; }
     virtual n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                                     const FitInputs& in) = 0;
     virtual n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
@@ -152,6 +159,7 @@ class CoreRegressor : public Adapter {
     std::uint64_t caps_;
     std::int64_t n_features_ = 0;
     std::int64_t n_outputs_ = 0;
+    std::unique_ptr<n4m_method_result_t> result_;
 };
 
 // Both kernel PLS fits predict with a centered kernel against the retained training rows.
@@ -161,6 +169,9 @@ class KernelPlsRegressor final : public CoreRegressor {
         : CoreRegressor(N4M_CAP_RETAINS_TRAINING_ROWS), rosipal_trejo_(rosipal_trejo) {}
 
   protected:
+    std::int32_t components_used() const override {
+        return model_.n_components_used;
+    }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         core::Config cfg;
@@ -250,6 +261,10 @@ class GprPlsRegressor final : public CoreRegressor {
     GprPlsRegressor() : CoreRegressor(N4M_CAP_RETAINS_TRAINING_ROWS) {}
 
   protected:
+    std::int32_t components_used() const override {
+        return core::components_used(model_.rotation_r,
+                                     static_cast<std::size_t>(model_.n_components));
+    }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         core::Config cfg;
@@ -362,6 +377,9 @@ class MissingAwareNipalsRegressor final : public CoreRegressor {
     MissingAwareNipalsRegressor() : CoreRegressor(0) {}
 
   protected:
+    std::int32_t components_used() const override {
+        return model_.n_components_used;
+    }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         core::Config cfg;
@@ -401,6 +419,9 @@ class PlsGlmRegressor final : public CoreRegressor {
     PlsGlmRegressor() : CoreRegressor(0) {}
 
   protected:
+    std::int32_t components_used() const override {
+        return model_.n_components_used;
+    }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         return core::fit_pls_glm(ctx, to_i32(params.get_int("n_components")),
@@ -529,6 +550,8 @@ class KoopmanPlsRegressor final : public CoreRegressor {
         result_->set_double_matrix("intercept", model_.intercept, 1, model_.n_targets);
         if (!model_.dynamics.empty()) result_->set_double_matrix("dynamics", model_.dynamics, k, k);
         result_->set_int64_vector("n_pairs", {model_.n_pairs});
+        result_->set_scalar(core::kComponentsUsed,
+                            core::components_used(model_.rotation, static_cast<std::size_t>(k)));
     }
 
     core::KoopmanPlsModel model_;
@@ -542,6 +565,9 @@ class PlsCoxRegressor final : public CoreRegressor {
     PlsCoxRegressor() : CoreRegressor(0) {}
 
   protected:
+    std::int32_t components_used() const override {
+        return model_.n_components;
+    }
     std::int64_t fitted_outputs(const FitInputs&) const override { return 1; }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {

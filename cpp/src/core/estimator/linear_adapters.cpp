@@ -16,6 +16,7 @@
 
 #include "c_api/ensemble_draws.hpp"
 #include "core/componentwise_boosting.hpp"
+#include "core/estimator/components_result.hpp"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
@@ -213,8 +214,10 @@ class ModelFitAdapter final : public ModelAdapter {
         if (st != N4M_OK) return st;
         n4m_model_t* model = nullptr;
         st = n4m_model_fit(ctx, cfg.get(), in.X, in.Y, &model);
-        if (st == N4M_OK) model_.reset(model);
-        return st;
+        if (st != N4M_OK) return st;
+        model_.reset(model);
+        result_.reset(components_result(*model_).release());
+        return N4M_OK;
     }
 
     n4m_status_t check_params(n4m_context_t* ctx, const Params& params) const override {
@@ -385,8 +388,10 @@ class RecursivePlsAdapter final : public ModelAdapter {
         Y.rows = window;
         n4m_model_t* model = nullptr;
         st = n4m_model_fit(ctx, cfg.get(), &X, &Y, &model);
-        if (st == N4M_OK) model_.reset(model);
-        return st;
+        if (st != N4M_OK) return st;
+        model_.reset(model);
+        result_.reset(components_result(*model_).release());
+        return N4M_OK;
     }
 };
 

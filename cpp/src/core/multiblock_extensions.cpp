@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+#include "core/component_count.hpp"
 #include "core/multiblock_extensions.hpp"
 
 #include <algorithm>
@@ -1225,6 +1226,7 @@ n4m_status_t fit_so_pls(Context& ctx,
                 Y_residual[i * q + target] -= s;
             }
         }
+        out.n_components_used.push_back(components_used(T, k_b));
         // Store scores for orthogonalization of the next block.
         block_scores.push_back(T);
         score_maps.push_back(std::move(map));
@@ -1697,6 +1699,14 @@ void publish_on_pls_fit_result(n4m_method_result_t& result,
     }
     result.set_scalar("n_blocks", static_cast<double>(fit.n_blocks));
     result.set_scalar("n_joint", static_cast<double>(fit.n_joint));
+    result.set_scalar("n_joint_used", components_used(fit.joint_weights_per_block[0],
+                                                      static_cast<std::size_t>(fit.n_joint)));
+    std::vector<std::int32_t> unique_used;
+    for (std::size_t block = 0; block < fit.x_mean_per_block.size(); ++block) {
+        unique_used.push_back(static_cast<std::int32_t>(
+            fit.unique_weights_per_block[block].size() / fit.x_mean_per_block[block].size()));
+    }
+    result.set_int_vector("n_unique_used", std::move(unique_used));
 }
 
 n4m_status_t fit_on_pls(Context& ctx,
@@ -2325,6 +2335,7 @@ n4m_status_t fit_rosa(Context& ctx,
         previous_scores.push_back(best_t);
         score_maps.push_back(std::move(score_map));
     }
+    out.n_components_used = static_cast<std::int32_t>(previous_scores.size());
 
     ctx.clear_error();
     return N4M_OK;

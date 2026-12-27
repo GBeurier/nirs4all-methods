@@ -44,6 +44,7 @@ struct SparsePlsDaResult {
 struct GroupSparsePlsResult {
     std::int32_t n_features{0};
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};      // fewer when the data hold no further one
     std::int32_t n_targets{0};
     std::int32_t n_groups{0};
     std::vector<double> coefficients;       // p × q
@@ -87,6 +88,7 @@ struct CpplsResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};      // fewer when the data hold no further one
     double gamma{0.5};
     std::vector<double> coefficients;
     std::vector<double> x_mean;
@@ -107,6 +109,7 @@ struct WeightedPlsResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};      // fewer when the data hold no further one
     std::vector<double> coefficients;
     std::vector<double> x_mean;
     std::vector<double> y_mean;
@@ -188,6 +191,7 @@ struct PlsGlmResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_components{0};           // min(n_components, n - 1, p)
+    std::int32_t n_components_used{0};      // of the target that uses the most
     std::vector<double> coefficients;       // p × q, linear-predictor scale
     std::vector<double> intercept;          // q
 };
@@ -333,6 +337,7 @@ struct DsResult {
     std::vector<double>& out);
 
 struct MirPlsResult {
+    std::int32_t n_components_used{0};      // of the regression of X on Y
     std::vector<double> coefficients;       // p × q  (X → Y mapping)
     std::vector<double> x_mean;
     std::vector<double> y_mean;

@@ -53,6 +53,7 @@ struct O2PlsResult {
 struct SoPlsResult {
     std::int32_t n_blocks{0};
     std::vector<std::int32_t> n_components_per_block;
+    std::vector<std::int32_t> n_components_used;  // of each block
     std::vector<double> y_mean;
     std::vector<double> x_mean;        // sum(p_b)
     std::vector<double> coefficients;  // sum(p_b) × n_targets, row-major
@@ -124,6 +125,7 @@ void publish_on_pls_fit_result(n4m_method_result_t& result,
 // y_mean + (x - x_mean) coefficients over the concatenated blocks.
 struct RosaResult {
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};
     std::vector<std::int32_t> selected_block_per_component;
     std::vector<double> y_mean;
     std::vector<double> x_mean;        // sum(p_b)

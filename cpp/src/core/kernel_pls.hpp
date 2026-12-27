@@ -31,6 +31,7 @@ struct KernelPlsResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};
 
     KernelType kernel_type{KernelType::LINEAR};
     double gamma{0.0};

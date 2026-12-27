@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+#include "core/component_count.hpp"
 #include "core/common/column_stats.hpp"
 #include "core/mb_pls.hpp"
 
@@ -321,6 +322,8 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     out.n_features = static_cast<std::int32_t>(X.cols);
     out.n_targets = static_cast<std::int32_t>(Y.cols);
     out.n_components = cfg.n_components;
+    out.n_components_used =
+        ::n4m::core::components_used(model->weights_w, static_cast<std::size_t>(model->n_components));
     out.n_blocks = static_cast<std::int32_t>(n_blocks);
     return N4M_OK;
 }

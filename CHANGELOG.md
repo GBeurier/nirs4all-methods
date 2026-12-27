@@ -81,6 +81,11 @@ of an earlier release is refused, the message now says to fit it again. Models s
 Every language: `preprocessing.derivatives.savitzky_golay` with a window larger
 than the spectra is refused when it is fitted, and the message gives both numbers.
 
+Every language: the fit results of the PLS models have `n_components_used`, the number of
+components of the fit. A fit stops before `n_components` when the spectra or the targets hold
+no further one, and said nothing. `models.multiblock.so_pls` gives one number for each block,
+`models.multiblock.on_pls` gives `n_joint_used` and `n_unique_used`. No other result changes.
+
 JavaScript: `defaultGroupWidth`, `groupsBySource`, `backgroundRows` and `affineForm` prepare an
 explanation, and `transferChoice` runs the choice of the preprocessing for a second instrument with
 the steps of the caller. The seed of `explainModel` takes a bigint up to 2^64 - 1.

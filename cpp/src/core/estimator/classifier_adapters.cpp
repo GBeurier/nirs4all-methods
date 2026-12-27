@@ -16,6 +16,7 @@
 #include "core/aom_selection.hpp"
 #include "core/aom_superblock.hpp"
 #include "core/config.hpp"
+#include "core/estimator/components_result.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/operator_bank_params.hpp"
 #include "core/estimator/state_io.hpp"
@@ -261,6 +262,8 @@ class PlsHeadClassifier : public ClassifierAdapter {
     PlsHeadClassifier(bool probabilities, n4m_algorithm_t algorithm)
         : ClassifierAdapter(probabilities), algorithm_(algorithm) {}
 
+    const n4m_method_result_t* fit_result() const noexcept override { return used_.get(); }
+
   protected:
     n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              const std::vector<std::int32_t>& labels) override {
@@ -293,6 +296,7 @@ class PlsHeadClassifier : public ClassifierAdapter {
         st = n4m_model_fit(ctx, raw_cfg, in.X, &Y, &raw_model);
         if (st != N4M_OK) return st;
         model_.reset(raw_model);
+        used_ = components_result(*model_);
         std::vector<double> train_scores;
         st = latent_scores(ctx, *in.X, train_scores);
         return st != N4M_OK ? st : fit_head(ctx, params, train_scores, labels, n, k);
@@ -318,6 +322,7 @@ class PlsHeadClassifier : public ClassifierAdapter {
     n4m_status_t load_head(n4m_context_t* ctx, const Params& params,
                            n4m_state_reader_t* r) override {
         n4m_status_t st = import_model(ctx, r, model_);
+        used_.reset();
         if (st == N4M_OK) st = check_model_shape(model_.get());
         return st != N4M_OK ? st : load_head_params(params, r);
     }
@@ -354,6 +359,7 @@ class PlsHeadClassifier : public ClassifierAdapter {
 
     n4m_algorithm_t algorithm_;
     ModelPtr model_;
+    std::unique_ptr<n4m_method_result_t> used_;
 };
 
 class PlsLdaClassifier final : public PlsHeadClassifier {
@@ -442,6 +448,8 @@ class PlsQdaClassifier final : public ClassifierAdapter {
   public:
     PlsQdaClassifier() : ClassifierAdapter(true) {}
 
+    const n4m_method_result_t* fit_result() const noexcept override { return used_.get(); }
+
   protected:
     n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              const std::vector<std::int32_t>& labels) override {
@@ -451,7 +459,11 @@ class PlsQdaClassifier final : public ClassifierAdapter {
             cfg.solver = N4M_SOLVER_SVD;
             cfg.tol = 1e-14;
         }
-        return core::fit_pls_qda(*ctx, cfg, *in.X, labels, model_);
+        const n4m_status_t st = core::fit_pls_qda(*ctx, cfg, *in.X, labels, model_);
+        if (st != N4M_OK) return st;
+        used_ = components_result(core::components_used(
+            model_.rotations_r, static_cast<std::size_t>(model_.n_components)));
+        return N4M_OK;
     }
 
     n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
@@ -479,6 +491,7 @@ class PlsQdaClassifier final : public ClassifierAdapter {
     }
 
     n4m_status_t load_head(n4m_context_t*, const Params&, n4m_state_reader_t* r) override {
+        used_.reset();
         std::int64_t k = 0;
         if (!n4m_state_read_i64(r, &k) || k <= 0 || k > (std::int64_t{1} << 16)) {
             return N4M_ERR_CORRUPT_BUFFER;
@@ -504,6 +517,7 @@ class PlsQdaClassifier final : public ClassifierAdapter {
 
   private:
     core::PlsQdaResult model_;
+    std::unique_ptr<n4m_method_result_t> used_;
 };
 
 // One score per class from an N4MM model. The scores of the indicator and
@@ -534,6 +548,8 @@ class IndicatorClassifier final : public ClassScoreModel {
   public:
     explicit IndicatorClassifier(bool orthogonal) : orthogonal_(orthogonal) {}
 
+    const n4m_method_result_t* fit_result() const noexcept override { return used_.get(); }
+
   protected:
     n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              const std::vector<std::int32_t>& labels) override {
@@ -559,8 +575,10 @@ class IndicatorClassifier final : public ClassScoreModel {
         if (st != N4M_OK) return st;
         n4m_model_t* model = nullptr;
         st = n4m_model_fit(ctx, raw, in.X, &y, &model);
-        if (st == N4M_OK) model_.reset(model);
-        return st;
+        if (st != N4M_OK) return st;
+        model_.reset(model);
+        used_ = components_result(*model_);
+        return N4M_OK;
     }
 
     n4m_status_t check_params(n4m_context_t* ctx, const Params& params) const override {
@@ -573,8 +591,15 @@ class IndicatorClassifier final : public ClassScoreModel {
         return st;
     }
 
+    n4m_status_t load_head(n4m_context_t* ctx, const Params& params,
+                           n4m_state_reader_t* r) override {
+        used_.reset();
+        return ClassScoreModel::load_head(ctx, params, r);
+    }
+
   private:
     bool orthogonal_;
+    std::unique_ptr<n4m_method_result_t> used_;
 };
 
 // Sparse PLS-DA: affine class scores from the kernel's coefficients.

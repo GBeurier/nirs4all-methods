@@ -353,6 +353,12 @@ N4M_API n4m_status_t n4m_estimator_apply_mask(n4m_context_t* ctx, const n4m_esti
 /* Borrowed fit diagnostics; valid until the next fit, import or destroy of
  * this estimator. N4M_ERR_UNSUPPORTED when the method keeps none (for
  * example after import).
+ * The PLS models publish "n_components_used", the number of components of the
+ * fit: fewer than n_components when the spectra or the targets hold no further
+ * one. It is the number of the target that uses the most when each target has
+ * its own components. so_pls gives one int32 for each block, and on_pls gives
+ * "n_joint_used" and "n_unique_used" (one int32 for each block). A model that
+ * chooses its number publishes "selected_n_components".
  * Spectral coordinates: the transformers that take the `axis` fit input
  * (resampler, axis_unit_conversion, splice_correction) publish, after fit
  * and after an N4ME import, "fit_axis" (1 x k double matrix: the axis values

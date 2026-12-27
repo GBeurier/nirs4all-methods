@@ -25,6 +25,7 @@ struct MbPlsResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_components{0};
+    std::int32_t n_components_used{0};
     std::int32_t n_blocks{0};
 
     std::vector<double> predictions;   // row-major n_samples x n_targets

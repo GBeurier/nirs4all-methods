@@ -31,6 +31,7 @@
 #include "core/bipls_selection.hpp"
 #include "core/bve_selection.hpp"
 #include "core/common/draws.hpp"
+#include "core/component_count.hpp"
 #include "core/selection_pls.hpp"
 #include "c_api/selection_draws.hpp"
 #include "core/cars_selection.hpp"
@@ -1365,6 +1366,8 @@ N4M_API n4m_status_t n4m_estimators_sparse_simpls_fit(
         handle->set_double_matrix("predictions", std::move(predictions),
                                    pred_rows, pred_cols);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed,
+                            ::n4m::core::components_used(model->weights_w, static_cast<std::size_t>(k)));
 
         *out_result = handle.release();
         return N4M_OK;
@@ -1429,6 +1432,8 @@ N4M_API n4m_status_t n4m_estimators_pcr_fit(
         handle->set_double_matrix("predictions", std::move(predictions),
                                   pred_rows, pred_cols);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed,
+                            ::n4m::core::components_used(model->weights_w, static_cast<std::size_t>(k)));
         handle->set_scalar("n_components", static_cast<double>(k));
 
         *out_result = handle.release();
@@ -1609,6 +1614,7 @@ void pack_weighted_result(n4m_method_result_s& handle,
     handle.set_double_matrix("predictions", std::move(predictions),
                               pred_rows, pred_cols);
     handle.set_scalar("rmse", rmse);
+    handle.set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
 }
 
 }  // namespace
@@ -1649,6 +1655,7 @@ N4M_API n4m_status_t n4m_estimators_cppls_fit(
         handle->set_double_matrix("predictions", std::move(predictions),
                                    pred_rows, pred_cols);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
         handle->set_scalar("gamma", res.gamma);
         handle->set_scalar("affine_predictor", 1.0);
 
@@ -2026,6 +2033,9 @@ N4M_API n4m_status_t n4m_estimators_n_pls_fit(
         handle->set_double_matrix("predictions", std::move(predictions),
                                    n, q);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed,
+                            ::n4m::core::components_used(res.w_j_per_component,
+                                                         static_cast<std::size_t>(k)));
 
         *out_result = handle.release();
         return N4M_OK;
@@ -2209,6 +2219,7 @@ void pack_group_sparse_result(
     handle.set_double_matrix("predictions", std::move(predictions),
                               pred_rows, pred_cols);
     handle.set_scalar("rmse", rmse);
+    handle.set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
     handle.set_scalar("n_groups", static_cast<double>(res.n_groups));
     handle.set_scalar("affine_predictor", 1.0);
 }
@@ -2547,6 +2558,7 @@ N4M_API n4m_status_t n4m_estimators_so_pls_fit(
                             static_cast<double>(res.n_blocks));
         const double rmse = in_sample_rmse(res.predictions, *Y);
         handle->set_scalar("rmse", rmse);
+        handle->set_int_vector(::n4m::core::kComponentsUsed, std::move(res.n_components_used));
 
         *out_result = handle.release();
         return N4M_OK;
@@ -2656,6 +2668,7 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit_v2(
                             static_cast<double>(res.n_components));
         const double rmse = in_sample_rmse(res.predictions, *Y);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
 
         *out_result = handle.release();
         return N4M_OK;
@@ -3253,6 +3266,7 @@ N4M_API n4m_status_t n4m_estimators_mir_pls_fit(
         handle->set_double_matrix("predictions", std::move(predictions),
                                    pred_rows, pred_cols);
         handle->set_scalar("rmse", rmse);
+        handle->set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
 
         *out_result = handle.release();
         return N4M_OK;
@@ -3534,6 +3548,7 @@ n4m_status_t n4m::core::mb_pls_result(
         handle->set_scalar("n_blocks", static_cast<double>(res.n_blocks));
         handle->set_scalar("n_components",
                             static_cast<double>(res.n_components));
+        handle->set_scalar(::n4m::core::kComponentsUsed, res.n_components_used);
         handle->set_scalar("rmse",
                             in_sample_rmse(
                                 handle->double_arrays.at("predictions"),

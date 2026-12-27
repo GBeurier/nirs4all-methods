@@ -243,3 +243,69 @@ def test_pls_glm_fits_spectra_with_bands_that_are_almost_zero(components):
         new = np.ravel(roles.PLSGLM(n_components=components).fit(x[:60], y[:60]).predict(x[60:]))
         # Six bands without noise: six components are exact.
         assert np.abs(new - y[60:]).max() < (0.6 if components < 6 else 1e-9) * np.ptp(y)
+
+
+BLOCKS = {"blocks": [30, 30]}
+COUNTED = {
+    "PLSRegression": {},
+    "SimplePLS": {},
+    "PCR": {},
+    "CPPLS": {},
+    "ExponentialPLS": {},
+    "RecursivePLS": {"window_size": 30},
+    "RidgePLS": {"ridge_lambda": 0.0},
+    "WeightedPLS": {},
+    "RobustPLS": {},
+    "ContinuumRegression": {},
+    "SparseSIMPLS": {},
+    "FusedSparsePLS": {},
+    "GroupSparsePLS": {},
+    "KernelPLS": {"kernel": "linear"},
+    "KernelRosipalTrejo": {"kernel": "linear"},
+    "GPRPLS": {},
+    "KoopmanPLS": {},
+    "MissingAwareNIPALS": {},
+    "PLSGLM": {},
+    "MBPLS": {},
+    "MBPLSStandardizedSIMPLS": {},
+    "ROSA": {},
+    "PLSDA": {},
+    "PLSLDA": {},
+    "PLSQDA": {},
+    "PLSLogistic": {},
+}
+INPUTS = {
+    "GroupSparsePLS": {"feature_groups": np.arange(60) // 5},
+    "MBPLS": BLOCKS,
+    "MBPLSStandardizedSIMPLS": BLOCKS,
+    "ROSA": BLOCKS,
+}
+
+
+@pytest.mark.parametrize("name", COUNTED)
+def test_the_fit_gives_the_number_of_components_that_it_used(name):
+    """Six components asked: spectra of rank 3 hold three of them, noisy spectra all six."""
+    x, y, rng = low_rank(3, 60, 0.5, small=0.4)
+    y = y + 0.05 * rng.normal(size=y.size)
+    if name.startswith("PLS") and name not in ("PLSRegression", "PLSGLM"):
+        y = (y > np.median(y)).astype(int)
+    noisy = x + 0.05 * rng.normal(size=x.shape)
+    for spectra, used in ((x, 3), (noisy, 6)):
+        model = getattr(roles, name)(n_components=6, **COUNTED[name])
+        model.fit(spectra, y, **INPUTS.get(name, {}))
+        assert model.fit_result_["n_components_used"] == used
+
+
+def test_the_blocks_give_their_number_of_components():
+    x, y, rng = low_rank(2, 60, 0.5, small=0.4)
+    both = np.hstack((x, rng.normal(size=(40, 10))))
+    model = roles.SOPLS(n_components_per_block=[4, 3]).fit(both, y, blocks=[60, 10])
+    # The target depends on the two factors of the first block only.
+    np.testing.assert_array_equal(model.fit_result_["n_components_used"], [2, 0])
+    tensor = np.einsum("ir,jr,kr->ijk", *(rng.normal(size=(m, 2)) for m in (30, 5, 4)))
+    model = roles.NPLS(n_components=4, mode_j=5, mode_k=4).fit(tensor.reshape(30, -1), tensor[:, 0, 0])
+    assert model.fit_result_["n_components_used"] == np.count_nonzero(
+        np.any(model.fit_result_["w_j"] != 0, axis=0))
+    on_pls = roles.OnPLS(n_joint=3, n_unique_per_block=[1, 1]).fit(np.hstack((x, 2 * x)), blocks=[60, 60])
+    assert on_pls.fit_result_["n_joint_used"] == 2
+    np.testing.assert_array_equal(on_pls.fit_result_["n_unique_used"], [0, 0])
