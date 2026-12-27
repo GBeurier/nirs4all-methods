@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.sweep`** · _Fully-qualified_: `n4m.model_se
 
 **C ABI (ABI 2):** [`n4m_model_selection_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9465).
+**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9479).
 
 ```python
 from n4m.roles import Sweep
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.sweep', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10275).
+**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10281).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

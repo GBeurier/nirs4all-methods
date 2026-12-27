@@ -61,7 +61,7 @@ The aligned stage has equal support and max absolute 1.40e-12, max relative 1.06
 
 **C ABI (ABI 2):** [`n4m_feature_selection_emcuve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L408) · [`n4m_feature_selection_emcuve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L722). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EMCUVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, n_ensembles=10, vote_threshold=0.5, sample_size=0, n_runs=100, threshold_mode='abs_max')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7864).
+**Python (source-verified):** [`EMCUVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, n_ensembles=10, vote_threshold=0.5, sample_size=0, n_runs=100, threshold_mode='abs_max')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7878).
 
 ```python
 from n4m.roles import EMCUVE
@@ -97,7 +97,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`EMCUVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8525).
+**JavaScript / WASM (source-verified):** [`EMCUVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8531).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

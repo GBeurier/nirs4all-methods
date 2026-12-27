@@ -7988,6 +7988,10 @@ export interface FCKStaticTransformerParams {
     mode?: "nearest" | "reflect" | "mirror" | "constant" | "wrap";
     /** Default 3. */
     sigma?: number;
+    /** Default "gaussian". */
+    kernel?: "gaussian" | "grunwald_letnikov";
+    /** Default "none". */
+    preset?: "none" | "differint";
 }
 
 /** Native `preprocessing.specialized.fck_static` (transformer). */
@@ -8000,6 +8004,8 @@ export class FCKStaticTransformer extends NativeEstimator implements Transformer
         additional_kernel_sizes: "int_array",
         mode: "enum",
         sigma: "double",
+        kernel: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: FCKStaticTransformerParams = {}) {

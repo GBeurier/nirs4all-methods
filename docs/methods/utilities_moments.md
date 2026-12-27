@@ -6,7 +6,7 @@ _Namespace_: **`n4m.lowlevel.moments`** · _Fully-qualified_: `n4m.lowlevel.mome
 
 **C ABI (ABI 2):** [`n4m_lowlevel_moments_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subset_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subtract`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L14). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9349).
+**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9363).
 
 ```python
 from n4m.roles import Moments
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.moments', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10125).
+**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10131).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -70,7 +70,7 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 
 **C ABI (ABI 2):** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7774).
+**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7788).
 
 ```python
 from n4m.roles import CARS
@@ -106,7 +106,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8465).
+**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8471).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

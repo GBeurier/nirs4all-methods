@@ -78,6 +78,8 @@ struct FittedKernel {
     const char* row_failure = nullptr;
     // Inverse of `transform`; the factory declares N4M_CAP_INVERSE_TRANSFORM with it.
     std::function<n4m_status_t(const H*, n4m_matrix_view_t, n4m_matrix_view_t)> inverse = {};
+    // Why the parameters are refused; nullptr when they are accepted.
+    std::function<const char*(const Params&)> refusal = {};
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -206,6 +208,10 @@ class FittedTransformAdapter final : public Adapter {
     }
 
     n4m_status_t create(n4m_context_t* ctx, const Params& params) {
+        if (const char* why = kernel_.refusal ? kernel_.refusal(params) : nullptr) {
+            set_error(ctx, why);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         H* raw = nullptr;
         const n4m_status_t st = kernel_.create(&raw, params);
         if (st != N4M_OK) {

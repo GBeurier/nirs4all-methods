@@ -64,7 +64,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L658). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomFrog(*, top_k=None, n_components=10, pretreatment='center', n_iterations=10000, initial_size=2, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=3, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8297).
+**Python (source-verified):** [`RandomFrog(*, top_k=None, n_components=10, pretreatment='center', n_iterations=10000, initial_size=2, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=3, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8311).
 
 ```python
 from n4m.roles import RandomFrog
@@ -101,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RandomFrog.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8989).
+**JavaScript / WASM (source-verified):** [`RandomFrog.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8995).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

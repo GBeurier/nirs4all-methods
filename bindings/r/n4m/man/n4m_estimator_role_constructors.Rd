@@ -497,7 +497,7 @@ n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multipli
 n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)
 n4m_to_atr(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0)
 n4m_gaussian(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, truncate = 4.0)
-n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0)
+n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0, kernel = "gaussian", preset = "none")
 n4m_direct_standardization(fit_intercept = TRUE, ridge = 0.0)
 n4m_piecewise_direct_standardization(window_size = 5L, fit_intercept = TRUE, ridge = 0.0)
 n4m_robust_direct_standardization(fit_intercept = TRUE, ridge = 0.0, trim_quantile = 0.9, max_iter = 3L)

@@ -66,7 +66,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L550). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IRF(*, n_components=10, pretreatment='center', n_iterations=1000, window_size=10, initial_intervals=20, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=10, interval_output='best_prefix_union', n_intervals_to_select=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8145).
+**Python (source-verified):** [`IRF(*, n_components=10, pretreatment='center', n_iterations=1000, window_size=10, initial_intervals=20, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=10, interval_output='best_prefix_union', n_intervals_to_select=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8159).
 
 ```python
 from n4m.roles import IRF
@@ -103,7 +103,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`IRF.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8834).
+**JavaScript / WASM (source-verified):** [`IRF.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8840).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

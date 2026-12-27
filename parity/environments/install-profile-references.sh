@@ -3,6 +3,7 @@
 set -euo pipefail
 python -m pip install --no-deps --require-hashes -r parity/environments/trendfitter.lock
 python -m pip install --no-deps --require-hashes -r parity/environments/pydmd.lock
+python -m pip install --no-deps --require-hashes -r parity/environments/differint.lock
 # Voigt lines, detector noise and attenuated total reflection of the synthesis methods.
 python -m pip install --no-deps --require-hashes -r parity/environments/synthesis-references.lock
 

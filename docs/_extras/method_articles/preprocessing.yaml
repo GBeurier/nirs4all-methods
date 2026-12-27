@@ -1799,23 +1799,44 @@ preprocessing.specialized.fck_static:
     Fixed multiscale, fractional-order feature expansion before a linear or sparse model.
 
     Output dimensionality grows multiplicatively with the kernel bank. Edge clamping and the fixed kernel parameterization may not suit every wavelength grid; it is not a learned convolutional model.
-  principle: >-
-    At construction, one length-`kernel_size` kernel is generated for every Cartesian pair of fractional
-    order `alpha` and scale. Each row is convolved with all kernels using nearest-edge extension, and
-    the bands are concatenated into `n_kernels * n_features` outputs.
-  mathematics: >-
+
+    Take `kernel="grunwald_letnikov"` for a fractional derivative in the published sense, between the first and the second derivative for instance. It needs equally spaced channels. It has no smoothing, so it raises the noise as a finite difference does: smooth the spectra first.
+  principle: |-
+    At construction, one length-`kernel_size` kernel is generated for every Cartesian pair of fractional order `alpha` and scale. Each row is convolved with all kernels, extended at its edges as `mode` says, and the bands are concatenated into `n_kernels * n_features` outputs.
+
+    The kernels of `kernel="gaussian"` are centred on the channel. Those of `kernel="grunwald_letnikov"` read the channel and the `kernel_size - 1` channels before it, as in the definition of the derivative from the first channel on.
+  mathematics: |-
     With odd width $W$, scale $s$ and centre index $(W-1)/2$, use $u_j=s(j-(W-1)/2)$ and Gaussian envelope
     $g_j=\exp[-u_j^2/(2\sigma^2)]$ with $\sigma=3$. For $\alpha<0.1$ use $g_j$ alone. Otherwise multiply
     it by $\operatorname{sgn}(u_j)(|u_j|+\epsilon)^\alpha$ and subtract the mean. Normalize the resulting
     weights by their L1 norm plus the small floor $\epsilon$ before convolution.
+
+    The Grünwald-Letnikov derivative of order $\alpha$ of the spectrum $x$, with the step $h$ between two channels
+    (`sigmas`), is
+
+    $$
+    (D^\alpha x)_i=\frac{1}{h^\alpha}\sum_{k=0}^{K-1}w_k\,x_{i-k},\qquad
+    w_k=(-1)^k\binom{\alpha}{k},\qquad w_0=1,\quad w_k=w_{k-1}\,\frac{k-1-\alpha}{k},
+    $$
+
+    where $K$ is `kernel_size`. The published sum stops at the first channel: it is `mode="constant"` with
+    $K$ at least the number of channels, and a smaller $K$ keeps the nearest channels only. The order 1 gives
+    $(x_i-x_{i-1})/h$ and the order 2 the second difference. A negative order is an integral. These weights are not
+    normalized.
   quantitative: true
   parameters:
-    sigma: Positive standard deviation of the common Gaussian envelope in scaled index units.
+    preset: Conventions of a package. differint takes the weights of its function GLcoeffs and the published sum over the channels of the spectrum.
+    kernel: Family of the kernels. gaussian is the original bank of this package. grunwald_letnikov has the weights of the published fractional derivative.
+    sigma: Positive standard deviation of the common Gaussian envelope in scaled index units. Only for the gaussian kernel.
     mode: Boundary convention as in scipy.ndimage.convolve1d. Constant uses zero.
-    additional_kernel_sizes: Additional odd widths after kernel_size, evaluated for each order and coordinate scale. Supports share a center.
+    additional_kernel_sizes: Additional odd widths after kernel_size, evaluated for each order and coordinate scale. Supports share a center, or their last channel with grunwald_letnikov.
     alphas: Fractional orders evaluated by the spectral filter bank.
-    sigmas: Factors scaling the filter coordinate in each convolution branch.
-    kernel_size: Odd number of channels in the centred filter.
+    sigmas: Factors scaling the filter coordinate in each convolution branch. With grunwald_letnikov, the step between two channels.
+    kernel_size: Odd number of channels in the filter.
+  validation: |-
+    The Grünwald-Letnikov weights are compared with the binomial series in exact fractions and with `GLcoeffs` of `differint` 1.0.0, at orders from -0.5 to 2.7: the largest relative difference is 2.4e-15. The derivative of $t^2$ of order 0.5 and 1.5 approaches its known value $2t^{2-\alpha}/\Gamma(3-\alpha)$, and the error is divided by two when the step is.
+
+    The function `GL` of `differint` 1.0.0 gives other values: it multiplies Fourier transforms without padding, so the end of the signal enters its first channels.
 
 preprocessing.transfer.direct_standardization:
   purpose: >-

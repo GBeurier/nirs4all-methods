@@ -65,7 +65,7 @@ Selected-variable set and direct VIP scores.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8800).
+**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8814).
 
 ```python
 from n4m.roles import VariableSelect
@@ -102,7 +102,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9535).
+**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9541).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

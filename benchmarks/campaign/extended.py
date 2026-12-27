@@ -115,6 +115,22 @@ TRANSFER = {
     552: {"depth": 3, "keep": 3, "n_components": 4},
     553: {"depth": 2, "centroid_weight": 0.1, "spread_weight": 0.6, "evr_weight": 0.3},
 }
+# Seed: parameters of the Grünwald-Letnikov derivative. The first is the published sum over
+# all channels, the second a bank of short kernels.
+FRACTIONAL = {
+    431: {
+        "kernel_size": 121,
+        "alphas": [0.5, 1.5],
+        "sigmas": [1.0],
+        "preset": "differint",
+    },
+    432: {
+        "kernel_size": 21,
+        "alphas": [0.5, 1.0, 1.5],
+        "sigmas": [0.5, 2.0],
+        "kernel": "grunwald_letnikov",
+    },
+}
 # The seed that blends the local ridge with the global one.
 LOCAL_BLEND = 407
 
@@ -211,6 +227,7 @@ def design(name, package, seed):
         "flexible_pca": {"n_components": 2},
         "flexible_svd": {"n_components": 2, "algorithm": "full"},
         "osc": {"scale": False},
+        "fck_static": FRACTIONAL.get(seed),
     }.get(name, {})
     if name in INDICATORS:
         y = (y[:, 0] > np.median(y)).astype(int)
@@ -346,6 +363,19 @@ def python_stock(name, package, x, y, query, params, **operands):
     if name in SCORES:
         a = x - x.mean(0) if name == "flexible_pca" else x
         return a @ np.linalg.svd(a, full_matrices=False)[2][:2].T
+    if name == "fck_static":
+        from differint.differint import GLcoeffs
+        from scipy.signal import lfilter
+
+        before = params["kernel_size"] - 1
+        edge = "constant" if params.get("preset") == "differint" else "edge"
+        padded = np.pad(x, ((0, 0), (before, 0)), mode=edge)
+        bands = [
+            lfilter(GLcoeffs(order, before) / step**order, 1.0, padded)[:, before:]
+            for order in params["alphas"]
+            for step in params["sigmas"]
+        ]
+        return np.hstack(bands)
     if name == "to_absorbance":
         return -np.log10(x)
     if name == "from_absorbance":
@@ -614,6 +644,8 @@ def designs(spec):
             return tuple(seeds)
     if spec["id"] == "python-koopman-pls-composed":
         return tuple(KOOPMAN)
+    if spec["id"] == "python-differint-glcoeffs":
+        return tuple(FRACTIONAL)
     if spec["id"] == "python-transfer-choice-composed":
         return tuple(TRANSFER)
     for name, seeds in SYNTHESIS.items():

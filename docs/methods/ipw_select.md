@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L485) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L625). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IPW(*, n_components=10, n_iterations=10, threshold=0.01, scale=True, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8117).
+**Python (source-verified):** [`IPW(*, n_components=10, n_iterations=10, threshold=0.01, scale=True, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8131).
 
 ```python
 from n4m.roles import IPW
@@ -84,7 +84,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`IPW.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8776).
+**JavaScript / WASM (source-verified):** [`IPW.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8782).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

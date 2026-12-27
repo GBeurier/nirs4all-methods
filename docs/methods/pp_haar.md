@@ -14,7 +14,7 @@ This operation has no declared tuning parameters.
 
 **C ABI (ABI 2):** [`n4m_transform_haar_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L59) · [`n4m_transform_haar_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L60) · [`n4m_transform_haar_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L61) · [`n4m_transform_haar_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L63). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Haar()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7436).
+**Python (source-verified):** [`Haar()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7450).
 
 ```python
 from n4m.roles import Haar
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Haar.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8132).
+**JavaScript / WASM (source-verified):** [`Haar.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8138).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

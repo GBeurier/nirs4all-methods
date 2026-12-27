@@ -6,7 +6,7 @@ _Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feat
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7910).
+**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7924).
 
 ```python
 from n4m.roles import EnplsFs
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8573).
+**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8579).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

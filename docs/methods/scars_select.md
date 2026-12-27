@@ -52,7 +52,7 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 
 **C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L700). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SCARS(*, n_components=2, n_folds=5, pretreatment='center', n_loops=50, n_monte_carlo=100, sample_ratio=0.7, lv_rule='one_sd', cv_order='sorted', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8414).
+**Python (source-verified):** [`SCARS(*, n_components=2, n_folds=5, pretreatment='center', n_loops=50, n_monte_carlo=100, sample_ratio=0.7, lv_rule='one_sd', cv_order='sorted', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8428).
 
 ```python
 from n4m.roles import SCARS
@@ -88,7 +88,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SCARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9121).
+**JavaScript / WASM (source-verified):** [`SCARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9127).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -49,7 +49,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L387) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L790). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WVCThreshold(*, n_components=2, normalize=True, threshold=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8968).
+**Python (source-verified):** [`WVCThreshold(*, n_components=2, normalize=True, threshold=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8982).
 
 ```python
 from n4m.roles import WVCThreshold
@@ -85,7 +85,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`WVCThreshold.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9719).
+**JavaScript / WASM (source-verified):** [`WVCThreshold.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9725).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

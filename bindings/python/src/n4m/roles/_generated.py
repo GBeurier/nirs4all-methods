@@ -7319,6 +7319,8 @@ class FCKStaticTransformer(NativeTransformer):
         "additional_kernel_sizes": "int_array",
         "mode": "enum",
         "sigma": "double",
+        "kernel": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "mode": (
@@ -7327,6 +7329,14 @@ class FCKStaticTransformer(NativeTransformer):
             "mirror",
             "constant",
             "wrap",
+        ),
+        "kernel": (
+            "gaussian",
+            "grunwald_letnikov",
+        ),
+        "preset": (
+            "none",
+            "differint",
         ),
     }
 
@@ -7339,6 +7349,8 @@ class FCKStaticTransformer(NativeTransformer):
         additional_kernel_sizes=(),
         mode="nearest",
         sigma=3,
+        kernel="gaussian",
+        preset="none",
     ) -> None:
         self.kernel_size = kernel_size
         self.alphas = alphas
@@ -7346,6 +7358,8 @@ class FCKStaticTransformer(NativeTransformer):
         self.additional_kernel_sizes = additional_kernel_sizes
         self.mode = mode
         self.sigma = sigma
+        self.kernel = kernel
+        self.preset = preset
 
 
 class DirectStandardization(NativeTransformer):

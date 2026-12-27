@@ -20,7 +20,7 @@ Multi-level DWT summary features.
 
 **C ABI (ABI 2):** [`n4m_transform_wavelet_features_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L80) · [`n4m_transform_wavelet_features_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L85) · [`n4m_transform_wavelet_features_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L91) · [`n4m_transform_wavelet_features_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L93) · [`n4m_transform_wavelet_features_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletFeatures(*, family='haar', mode='periodization', max_level=3, entropy='energy', n_coeffs_per_level=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7544).
+**Python (source-verified):** [`WaveletFeatures(*, family='haar', mode='periodization', max_level=3, entropy='energy', n_coeffs_per_level=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7558).
 
 ```python
 from n4m.roles import WaveletFeatures
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletFeatures.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8235).
+**JavaScript / WASM (source-verified):** [`WaveletFeatures.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8241).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

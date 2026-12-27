@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeu
 
 **C ABI (ABI 2):** [`n4m_feature_selection_rep_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L472) · [`n4m_feature_selection_rep_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L614). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`REP(*, n_components=10, ratio=0.75, vip_threshold=0.5, n_repeats=3, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8386).
+**Python (source-verified):** [`REP(*, n_components=10, ratio=0.75, vip_threshold=0.5, n_repeats=3, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8400).
 
 ```python
 from n4m.roles import REP
@@ -84,7 +84,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`REP.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9073).
+**JavaScript / WASM (source-verified):** [`REP.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9079).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

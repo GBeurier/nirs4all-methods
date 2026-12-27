@@ -24,7 +24,11 @@ parity:
     reason: "The fixed-sigma fractional kernel bank is defined by this operator's spatial equation and switch from even Gaussian to odd fractional kernels. Its historical same-lineage replay is a regression fixture."
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "differint"
+      version: "1.0.0"
+      function: "GLcoeffs (MIT)"
+      doi_or_url: "https://github.com/differint/differint"
   tolerances: []
   profiles:
     - id: "analytic_preprocessing_v1"
@@ -35,13 +39,46 @@ parity:
       output: "Complete transformed spectra with bands flattened in fractional-order-major, scale-minor order."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_fck_static_spatial_kernel_bank"
+    - id: "grunwald_letnikov_series_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "The published weights (-1)^k binomial(alpha, k) / h^alpha, evaluated with exact fractions."
+      scenario: "kernel=grunwald_letnikov, response to an impulse, 101 weights, orders -0.5, 0, 0.3, 0.5, 1, 1.5, 2 and 2.7, steps 0.25, 1 and 2. The signs and values of the first five weights at 0.5 and 1.5."
+      output: "The weights of the bank."
+      metric: "Relative 2e-14, measured 2.4e-15. The first five weights are equal to the bit."
+      test: "bindings/python/tests/test_grunwald_letnikov.py:test_weights_are_the_binomial_series"
+    - id: "differint_glcoeffs_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "differint 1.0.0 GLcoeffs."
+      scenario: "101 weights at the orders 0.3, 0.5, 1, 1.5 and 2.7, step 1. GL of the package is not a reference: it convolves without padding, so the end of the signal enters its first values."
+      output: "The weights of the bank."
+      metric: "Relative 2e-14, measured 1.3e-15."
+      test: "bindings/python/tests/test_grunwald_letnikov.py:test_weights_of_differint"
+    - id: "grunwald_letnikov_bank_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scipy.ndimage.convolve1d with the exact weights, placed on the channel and those before it."
+      scenario: "5 spectra of 17 channels, orders 0.5 and 1.5, steps 0.5 and 2, widths 3, 9 and 15, the five boundary modes."
+      output: "Complete transformed spectra."
+      metric: "Absolute 2e-14."
+      test: "bindings/python/tests/test_grunwald_letnikov.py:test_bank_reads_the_channel_and_those_before"
+    - id: "fractional_derivative_of_a_power_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "The derivative of t^2 of order alpha from 0, 2 t^(2 - alpha) / gamma(3 - alpha)."
+      scenario: "preset=differint, 201 and 401 channels on [0, 1], as many weights as channels, orders 0.5 and 1.5."
+      output: "The derivative on the second half of the interval."
+      metric: "The error is below 0.01 and is divided by 2 when the step is divided by 2, as expected for a method of first order."
+      test: "bindings/python/tests/test_grunwald_letnikov.py:test_derivative_of_a_power"
 bench:
   bench_id: "preprocessing.specialized.fck_static"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on Mathematical Analysis 17(3), 704-719. https://doi.org/10.1137/0517050"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_fck_static_create"
@@ -77,6 +114,19 @@ estimator:
       type: "double"
       default: 3.0
       min: 0
+      active_when:
+        parameter: "kernel"
+        values: "[gaussian]"
+    - name: "kernel"
+      elided: true
+      type: "enum"
+      default: "gaussian"
+      choices: "[gaussian, grunwald_letnikov]"
+  presets:
+    - id: "differint"
+      reference: "Weights of differint 1.0.0 GLcoeffs over the channels of the spectrum, as in the published finite sum"
+      fixed: "[kernel=grunwald_letnikov, mode=constant]"
+      defaults: "[]"
 fq_name: "n4m.transform.specialized.fck_static"
 leaf: "fck_static"
 legacy_ids:

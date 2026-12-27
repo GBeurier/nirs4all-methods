@@ -25,6 +25,7 @@
 #include "core/estimator/core_state.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/common/fck_kernel.h"
 #include "core/common/padding.h"
 #include "core/preprocessing/specialized/fck_static.h"
 #include "core/preprocessing/scaling/normalize.h"
@@ -704,23 +705,53 @@ std::unique_ptr<Adapter> make_tr_simple_scale(const MethodSpec&) {
 
 // ---- specialized -----------------------------------------------------------
 
+namespace {
+
+std::vector<std::int32_t> fck_sizes(const Params& p) {
+    std::vector<std::int32_t> sizes{to_i32(p.get_int("kernel_size"))};
+    for (auto k : p.get_ints("additional_kernel_sizes")) sizes.push_back(to_i32(k));
+    return sizes;
+}
+
+const char* fck_refusal(const Params& p) {
+    const auto sizes = fck_sizes(p);
+    for (auto k : sizes) {
+        if (k < 3 || k % 2 == 0) return "kernel_size and additional_kernel_sizes must be odd and at least 3";
+    }
+    const auto orders = p.get_doubles("alphas");
+    const auto scales = p.get_doubles("sigmas");
+    if (orders.empty() || scales.empty()) return "alphas and sigmas need at least one value";
+    for (double scale : scales) if (!(scale > 0.0)) return "sigmas must be positive";
+    if (!(p.get_double("sigma") > 0.0)) return "sigma must be positive";
+    if (p.get_int("kernel") == N4M_FCK_GAUSSIAN) return nullptr;
+    std::vector<double> weights(static_cast<std::size_t>(*std::max_element(sizes.begin(), sizes.end())));
+    for (double order : orders) {
+        for (double scale : scales) {
+            if (n4m_grunwald_letnikov_weights(order, scale, to_i32(static_cast<std::int64_t>(weights.size())),
+                                              weights.data()) != 0) {
+                return "a Grünwald-Letnikov weight is too large for a 64-bit number: "
+                       "take a smaller order in alphas or a larger step in sigmas";
+            }
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
 std::unique_ptr<Adapter> make_tr_fck_static(const MethodSpec&) {
     using H = n4m_pp_fck_static_state_t;
-    return with_traits(fitted(width_only<H>(
+    auto kernel = width_only<H>(
         {[](H** h, const Params& p) {
              const auto orders = p.get_doubles("alphas");
              const auto scales = p.get_doubles("sigmas");
              const auto sigma = p.get_double("sigma");
-             std::vector<std::int32_t> sizes{to_i32(p.get_int("kernel_size"))};
-             for (auto k : p.get_ints("additional_kernel_sizes")) sizes.push_back(to_i32(k));
-             for (auto k : sizes) if (k < 3 || k % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
-             for (double scale : scales) if (!(scale > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
-             if (orders.empty() || scales.empty() || !(sigma > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
+             const auto sizes = fck_sizes(p);
              constexpr n4m_pad_mode_t modes[] = {N4M_PAD_NEAREST, N4M_PAD_REFLECT,
                  N4M_PAD_MIRROR, N4M_PAD_CONSTANT, N4M_PAD_WRAP};
              *h = n4m_pp_fck_static_bank(sizes.data(), to_i32(static_cast<std::int64_t>(sizes.size())), orders.data(),
                  to_i32(static_cast<std::int64_t>(orders.size())), scales.data(), to_i32(static_cast<std::int64_t>(scales.size())), sigma,
-                 modes[p.get_int("mode")]);
+                 modes[p.get_int("mode")], static_cast<n4m_fck_family_t>(p.get_int("kernel")));
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          {},
@@ -733,7 +764,9 @@ std::unique_ptr<Adapter> make_tr_fck_static(const MethodSpec&) {
              *out = n4m_pp_fck_static_state_n_kernels(h) * in;
              return N4M_OK;
          },
-         {}, {}})), kAffine);
+         {}, {}});
+    kernel.refusal = fck_refusal;
+    return with_traits(fitted(std::move(kernel)), kAffine);
 }
 
 }  // namespace n4m::estimator

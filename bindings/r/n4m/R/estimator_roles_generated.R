@@ -1866,8 +1866,8 @@ n4m_gaussian <- function(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_fck_static <- function(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0) {
-  .n4m_estimator("preprocessing.specialized.fck_static", c("transformer"), list(kernel_size = kernel_size, alphas = alphas, sigmas = sigmas, additional_kernel_sizes = additional_kernel_sizes, mode = mode, sigma = sigma))
+n4m_fck_static <- function(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0, kernel = "gaussian", preset = "none") {
+  .n4m_estimator("preprocessing.specialized.fck_static", c("transformer"), list(kernel_size = kernel_size, alphas = alphas, sigmas = sigmas, additional_kernel_sizes = additional_kernel_sizes, mode = mode, sigma = sigma, kernel = kernel, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 **C ABI (ABI 2):** [`n4m_outlier_detection_q_residuals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L178). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`QResiduals(*, n_components=5, alpha=0.05, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9359).
+**Python (source-verified):** [`QResiduals(*, n_components=5, alpha=0.05, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9373).
 
 ```python
 from n4m.roles import QResiduals
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.q_residuals', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10152).
+**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10158).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -21,13 +21,13 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `94460956959f13eaaeb0c615a4a7c6a835764b3aa519068386a4a4e8962f5961`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `bb3389c19f241e5428bd6832643298bfc75705527d976e5f79c9cf32f0177119`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `1ef43af604b35e947bdc2f8394d4b143a61a2556c76c80cace83ce99f9a6761e`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `1dfba12f97cf6b0b3d810ee6f0eba1f8a5b6c95a697a6083bb86db5d51f89f9f`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `b6c436ad54c6eea1a15ac3782e288d532a00237032aa195fa28a1e58e358cca9`
 
 ## References by documentation page
 
@@ -1220,9 +1220,9 @@ Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogona
 
 ### [`pp_fck_static`](pp_fck_static.md) — Static fractional convolutional-kernel bank
 
-No canonical paper uniquely defines this n4m operator. It is an implementation-specific bank of fractional convolutional kernels; its generated kernel equation and fixed $\sigma=3$ are defined by `fck_kernel.h` and `fck_static.c`.
+No canonical paper uniquely defines this n4m operator. It is an implementation-specific bank of fractional convolutional kernels; its generated kernel equation and fixed $\sigma=3$ are defined by `fck_kernel.h` and `fck_static.c`. The Grünwald-Letnikov weights are those of Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on Mathematical Analysis 17(3), 704-719. [DOI](https://doi.org/10.1137/0517050). On NIR spectra: Schmitt, J. M. (1998). Fractional derivative analysis of diffuse reflectance spectra. Applied Spectroscopy 52(6), 840-846. [DOI](https://doi.org/10.1366/0003702981944580).
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/specialized/fck_static.c; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/common/fck_kernel.h
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/specialized/fck_static.c; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/common/fck_kernel.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_grunwald_letnikov.py
 
 ### [`pp_first_derivative`](pp_first_derivative.md) — Shape-preserving first numerical derivative
 

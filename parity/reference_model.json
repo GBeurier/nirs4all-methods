@@ -5416,7 +5416,21 @@
     "provenance": "Composed stock primitives. scipy.ndimage.convolve1d (fractional filter bank).",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [],
+   "additional_primaries": [
+    {
+     "id": "python-differint-glcoeffs",
+     "language": "Python",
+     "implementation": "differint.GLcoeffs",
+     "package": "differint",
+     "version": "1.0.0",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "kernel=grunwald_letnikov, equally spaced channels. scipy.signal.lfilter sums the weighted channels over the extended spectra.",
+     "provenance": "PyPI differint 1.0.0 (MIT), function GLcoeffs. Its function GL is not used: it convolves without padding.",
+     "lane": "extended"
+    }
+   ]
   },
   "preprocessing.transfer.direct_standardization": {
    "stochastic": false,

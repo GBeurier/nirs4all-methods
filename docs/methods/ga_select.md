@@ -68,7 +68,7 @@ Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeur
 
 **C ABI (ABI 2):** [`n4m_feature_selection_ga_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L248) · [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L672). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GA(*, autoscaling='autoscaling', n_deletion_groups=5, population_size=30, initial_variables_mean=5, max_variables=30, mutation_probability=0.01, crossover_probability=0.5, backward_frequency=100, n_runs=100, max_components=15, n_evaluations=200, seed=0, procedure='hybrid_stepwise', binary_population_size=100, generations=5, zero_to_one_ratio=10, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7950).
+**Python (source-verified):** [`GA(*, autoscaling='autoscaling', n_deletion_groups=5, population_size=30, initial_variables_mean=5, max_variables=30, mutation_probability=0.01, crossover_probability=0.5, backward_frequency=100, n_runs=100, max_components=15, n_evaluations=200, seed=0, procedure='hybrid_stepwise', binary_population_size=100, generations=5, zero_to_one_ratio=10, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7964).
 
 ```python
 from n4m.roles import GA
@@ -104,7 +104,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`GA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8639).
+**JavaScript / WASM (source-verified):** [`GA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8645).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

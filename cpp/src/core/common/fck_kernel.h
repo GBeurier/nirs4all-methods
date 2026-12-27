@@ -68,6 +68,11 @@ extern "C" {
 int n4m_fck_kernel_1d(double alpha, double scale, double sigma,
                        int32_t kernel_size, double* out);
 
+/* Grünwald-Letnikov weights of the derivative of order `alpha` for channels
+ * `step` apart: out[k] = (-1)^k binomial(alpha, k) / step^alpha, the weight of
+ * the channel k places before. Returns 0, or -1 when a weight is not finite. */
+int n4m_grunwald_letnikov_weights(double alpha, double step, int32_t count, double* out);
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

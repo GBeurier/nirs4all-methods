@@ -56,6 +56,10 @@ rows with a seed, `default_group_width` and `groups_by_source` give groups of co
 join two sources, and `affine_form` finds the coefficients of a model that only predicts, for
 linear SHAP. See `docs/EXPLAIN.md`.
 
+Every language: `preprocessing.specialized.fck_static` has `kernel="grunwald_letnikov"`, the published
+fractional derivative of any order, with `sigmas` as the step between two channels. The default kernel
+does not change, and a refused parameter is now named.
+
 Rust: `n4m::explain::model_agnostic_shap` also gives LIME (`ShapMethod::Lime`, with the options
 `lime_kernel_width` and `lime_ridge`) and occlusion (`ShapMethod::Occlusion`). A `match` on
 `ShapMethod` or a `ShapOptions` written field by field needs the new names.

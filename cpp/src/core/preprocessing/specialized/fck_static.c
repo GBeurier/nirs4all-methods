@@ -38,6 +38,7 @@
 
 struct n4m_pp_fck_static_state_t {
     int32_t kernel_size;     /* maximum K */
+    int32_t before;          /* channels that a kernel reads before its own */
     n4m_pad_mode_t mode;
     int32_t n_kernels;       /* L = n_orders * n_scales */
     double* kernels;         /* reversed kernels, shape (L, K) row-major */
@@ -48,12 +49,12 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_state_new(
     const double* alphas, int32_t n_orders,
     const double* scales, int32_t n_scales) {
     return n4m_pp_fck_static_bank(&kernel_size, 1, alphas, n_orders, scales, n_scales,
-                                  N4M_FCK_STATIC_SIGMA, N4M_PAD_NEAREST);
+                                  N4M_FCK_STATIC_SIGMA, N4M_PAD_NEAREST, N4M_FCK_GAUSSIAN);
 }
 
 n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
     const int32_t* sizes, int32_t count, const double* alphas, int32_t n_orders,
-    const double* scales, int32_t n_scales, double sigma, int32_t mode) {
+    const double* scales, int32_t n_scales, double sigma, int32_t mode, n4m_fck_family_t family) {
     if (!sizes || !alphas || !scales || n_orders < 1 || n_scales < 1 || count < 1 ||
         !(sigma > 0) || n_orders > INT32_MAX / n_scales / count) return NULL;
     int32_t kernel_size = 0;
@@ -70,6 +71,7 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
         return NULL;
     }
     s->kernel_size = kernel_size;
+    s->before = family == N4M_FCK_GRUNWALD_LETNIKOV ? kernel_size - 1 : (kernel_size - 1) / 2;
     s->mode = (n4m_pad_mode_t)mode;
     s->n_kernels   = n_kernels;
     s->kernels     = (double*)malloc((size_t)n_kernels *
@@ -93,13 +95,17 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
             for (int32_t b = 0; b < count; ++b) {
                 const int32_t l = (a * n_scales + v) * count + b;
                 const int32_t width = sizes[b];
-                if (n4m_fck_kernel_1d(alphas[a], scales[v], sigma, width, scratch) != 0) {
+                const int built = family == N4M_FCK_GRUNWALD_LETNIKOV
+                    ? n4m_grunwald_letnikov_weights(alphas[a], scales[v], width, scratch)
+                    : n4m_fck_kernel_1d(alphas[a], scales[v], sigma, width, scratch);
+                if (built != 0) {
                     free(scratch); free(s->kernels); free(s);
                     return NULL;
                 }
                 double* dst = s->kernels + (size_t)l * (size_t)kernel_size;
                 if (width < kernel_size) memset(dst, 0, (size_t)kernel_size * sizeof(double));
-                const int32_t start = (kernel_size - width) / 2;
+                /* The last place of a Grünwald-Letnikov row is the channel itself. */
+                const int32_t start = s->before - (family == N4M_FCK_GRUNWALD_LETNIKOV ? width - 1 : (width - 1) / 2);
                 for (int32_t k = 0; k < width; ++k)
                     dst[start + k] = scratch[width - 1 - k];
             }
@@ -140,7 +146,7 @@ int n4m_pp_fck_static_state_apply(const n4m_pp_fck_static_state_t* state,
     }
     const int32_t K = state->kernel_size;
     const int32_t L = state->n_kernels;
-    const int32_t lw = (K - 1) / 2;
+    const int32_t lw = state->before;
     const double* kernels = state->kernels;
 
     for (int64_t r = 0; r < rows; ++r) {

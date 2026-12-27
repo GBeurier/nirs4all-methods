@@ -61,3 +61,15 @@ int n4m_fck_kernel_1d(double alpha, double scale, double sigma,
 
     return 0;
 }
+
+int n4m_grunwald_letnikov_weights(double alpha, double step, int32_t count, double* out) {
+    if (out == NULL || count < 1 || !(step > 0.0)) return -1;
+    const double scale = pow(step, -alpha);
+    double weight = 1.0;
+    for (int32_t k = 0; k < count; ++k) {
+        if (k > 0) weight *= ((double)(k - 1) - alpha) / (double)k;
+        out[k] = weight * scale;
+        if (!isfinite(out[k])) return -1;
+    }
+    return 0;
+}

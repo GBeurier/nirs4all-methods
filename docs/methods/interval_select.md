@@ -85,7 +85,7 @@ Selected variables, interval path and CV outputs.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L90). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IntervalSelect(*, n_components=2, interval_width=10, interval_step=1, cv=3, search='single_window', component_selection='minimum', max_steps=1, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8048).
+**Python (source-verified):** [`IntervalSelect(*, n_components=2, interval_width=10, interval_step=1, cv=3, search='single_window', component_selection='minimum', max_steps=1, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8062).
 
 ```python
 from n4m.roles import IntervalSelect
@@ -121,7 +121,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`IntervalSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8730).
+**JavaScript / WASM (source-verified):** [`IntervalSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8736).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
