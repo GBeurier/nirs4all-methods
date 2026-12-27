@@ -173,8 +173,8 @@ def test_grouped_split_adapter_preserves_sdk_group_ids() -> None:
     y = np.arange(5.0)
     groups = [100, 101, 102, 103, 104]
     adapter = GroupedMethodsSplitter(roles.BinnedStratifiedGroupKFold(), groups)
-    sdk_groups = np.array([str(group) for group in groups], dtype=object)
+    sdk_groups = np.array([3, 0, 4, 1, 2])  # Core gives a code for each group
     folds = list(adapter.split(y[:, None], y, sdk_groups))
     assert [test.tolist() for _, test in folds] == [[0], [1], [2], [3], [4]]
-    with pytest.raises(ValueError, match="different calibration group IDs"):
-        list(adapter.split(y[:, None], y, sdk_groups[::-1]))
+    with pytest.raises(ValueError, match="different calibration groups"):
+        list(adapter.split(y[:, None], y, np.array([0, 0, 1, 2, 3])))

@@ -26,6 +26,7 @@ from time import perf_counter
 
 import numpy as np
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures
 
@@ -77,6 +78,7 @@ def instrumented(clock, estimator_types):
     # target bookkeeping), so a binary64-adapted operator only counts the calls
     # made through the adapter that wraps it.
     adapted = [0]
+    running = [False]  # After the run, the driver transforms the held-out rows again.
     adapter = not issubclass(estimator_types[0], transforms.SpectraTransformerMixin)
     for kind in estimator_types:
         for name in ("fit", "transform"):
@@ -84,7 +86,7 @@ def instrumented(clock, estimator_types):
             restore.append(
                 _wrap(
                     owner, name, clock, f"operator.{name}", _shape,
-                    when=(lambda: adapted[0] > 0) if adapter else None,
+                    when=lambda: running[0] and (adapted[0] > 0 or not adapter),
                 )
             )
     for name in ("fit", "transform"):
@@ -104,36 +106,25 @@ def instrumented(clock, estimator_types):
             )
         )
         restore.append(
-            _wrap(transforms.Float64Transformer, name, clock, f"adapter.{name}", _shape)
+            _wrap(transforms.Float64Transformer, name, clock, f"adapter.{name}", _shape, when=lambda: running[0])
         )
-    restore.append(
-        _wrap(transforms.CaptureSpectra, "execute", clock, "observer.capture")
-    )
+    for name in ("fit", "predict"):
+        restore.append(_wrap(python_sdk.CaptureRows, name, clock, "observer.capture"))
     original_run = nirs4all.run
 
     def run(*args, **kwargs):
+        running[0] = True
         started = perf_counter()
         try:
             return original_run(*args, **kwargs)
         finally:
+            running[0] = False
             clock.add("nirs4all.run", (perf_counter() - started) * 1000)
 
     nirs4all.run = run
-    original_directory = transforms.TemporaryDirectory
-
-    class TimedDirectory(original_directory):
-        def __exit__(self, *exc):
-            started = perf_counter()
-            try:
-                return super().__exit__(*exc)
-            finally:
-                clock.add("workspace.cleanup", (perf_counter() - started) * 1000)
-
-    transforms.TemporaryDirectory = TimedDirectory
     try:
         yield
     finally:
-        transforms.TemporaryDirectory = original_directory
         nirs4all.run = original_run
         for undo in reversed(restore):
             undo()
@@ -261,7 +252,6 @@ def measure(key, fixture, pair, runs, repetitions, profile_rows):
                     "sdk_orchestration_ms": (
                         run_ms - max(adapter_ms, operator_ms) - capture_ms
                     ),
-                    "workspace_cleanup_ms": clock.total("workspace.cleanup"),
                     "after_run_ms": elapsed - run_ms,
                 }
             )
@@ -272,7 +262,7 @@ def measure(key, fixture, pair, runs, repetitions, profile_rows):
             for field in (
                 "receipt_window_ms", "nirs4all_run_ms", "operator_ms",
                 "adapter_overhead_ms", "capture_ms",
-                "sdk_orchestration_ms", "workspace_cleanup_ms", "after_run_ms",
+                "sdk_orchestration_ms", "after_run_ms",
             )
         }
         summary["operator_calls"] = {

@@ -226,7 +226,7 @@ def _r_note(runtime: dict) -> str:
 
 
 def _js_note(runtime: dict) -> str:
-    return (f"{runtime['sdk']} {runtime['sdk_version']} · Node {runtime['node']} · DAG-ML {runtime['dag_ml_version']} · "
+    return (f"{runtime['sdk']} {runtime['sdk_version']} · Node {runtime['node']} · "
             f"Methods WASM sha256 {runtime['methodsWasmSha256'][:12]}")
 
 
@@ -274,17 +274,15 @@ FOLD_HOSTS = {
     ),
     ("javascript", "browser_cv_refit_replay"): (
         "Core JS/WASM SDK DAG-ML CV fold set",
-        ("runBrowserPipeline computes the folds with the Methods WASM splitter and DAG-ML signs them as a precomputed "
-         "fold set, then runs CV, out-of-fold selection and refit; the exported package is reloaded and replayed "
-         "without a fit. The signed train and validation IDs are compared in order. Its learner statistics are recorded, "
+        ("run of the JavaScript SDK computes the folds with the Methods WASM splitter, ranks two candidates on them and "
+         "refits; the exported model predicts without a fit. The signed train and validation IDs are compared in order. Its learner statistics are recorded, "
          "not compared."),
     ),
     ("javascript", "browser_holdout_refit_replay"): (
         "Core JS/WASM SDK DAG-ML holdout",
-        ("runBrowserHoldout computes the single split with the Methods WASM splitter. DAG-ML scores one fixed candidate "
-         "on the held-out rows, refits on the training rows only and the package is replayed on the held-out rows "
-         "without a fit. The signed train and validation IDs are compared in order. Its held-out statistics are "
-         "recorded, not compared."),
+        ("run of the JavaScript SDK computes the single split with the Methods WASM splitter, scores one fixed "
+         "candidate on the held-out rows and refits on all the rows; the exported model predicts without a fit. The "
+         "signed train and validation IDs are compared in order. Its held-out statistics are recorded, not compared."),
     ),
     ("rust", "core_rust_methods_split_pipeline"): (
         "Core Rust SDK DAG-ML fold set ({linkage})",

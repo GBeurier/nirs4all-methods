@@ -121,7 +121,7 @@ separate qualification.
 
 `python -m benchmarks.cross_binding.run_core_wasm_sdk` takes the installed Core
 and Methods JavaScript entry modules plus a fresh output directory. It fits the
-archived `n4m:<method id>` recipes through `N4mRolePipeline.fit` and runs eight
+archived `n4m:<method id>` recipes through `run` of the JavaScript SDK and runs eight
 held-out regression profiles and ten held-out spectral profiles. The same
 calibration and query inputs go to independent NumPy, SciPy or scikit-learn
 controls. Core verifies the archived dataset, recipe, run and result. The
@@ -541,7 +541,7 @@ keep mask, mapped to the fit sample IDs by row):
 
 | Route | Pipeline and result |
 | --- | --- |
-| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` + `calibrationRetention` |
+| `wasm` | JavaScript SDK `run` (keep mask of the fitted filter) |
 | `rust-dynamic`, `rust-linked` | Core Rust `N4mRolePipeline::fit_spectra` + `calibration_retention` (`rust_pls_qualification --retention`) |
 | `r` | R SDK `nirs4all_run` on the retention recipe, and the row mask of its filter block |
 | `octave` | DAG-ML packaged REFIT of the retention recipe in the Octave Methods controller, typed data port `calibration_keep_mask` |
@@ -604,7 +604,7 @@ every row. LVSE and GCU become the `spectral_encoding` role with `kind`
 
 | Route | Pipeline and result |
 | --- | --- |
-| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` with `rowInputs`, then `transformSpectra` or `componentScores` |
+| `wasm` | JavaScript SDK `run`, then `transform` |
 | `rust-dynamic`, `rust-linked` | Core Rust `fit_spectra_with_rows`, then `transform_spectra_with_rows` or `component_scores` (`rust_pls_qualification --row-inputs`) |
 | `r` | R SDK `nirs4all_run`, with the measured D as metadata of the fit rows, then `nirs4all_transform` |
 | `octave` | DAG-ML packaged REFIT on the fit rows, then a cold replay on the evaluate rows in a fresh, target-free Octave worker. The typed data port is `RolePipeline.transformWithInputs` |

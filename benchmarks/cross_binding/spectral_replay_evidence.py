@@ -247,6 +247,17 @@ def _named_axis_recipe(recipe: dict) -> tuple[str | None, list[dict]]:
     return recipe.get("inputProfile"), recipe["pipeline"]
 
 
+def owner_states_axis(recipe: dict, runtime: dict) -> bool:
+    """Whether the output axis is the owner's own: ``transform`` of the JavaScript SDK returns it with the rows,
+    and the other hosts record a verified basis for each step."""
+    if recipe.get("language") == "JavaScript" and runtime.get("entrypoint") == "run":
+        return True
+    bases, verified = {"Octave": (AXIS_STEP_BASES, "fit_axis_verified"), **AXIS_STEP_VOCABULARY}.get(
+        recipe.get("language"), (set(), None))
+    steps = runtime.get("axis_steps")
+    return bool(steps) and all(step.get("basis") in bases and step.get(verified) is True for step in steps)
+
+
 def verify_named_axis_run(method: str, native: dict, archived: dict, comparison: dict, terminal: dict) -> None:
     """Check a host run of the named-axis profile against its Core-verified source.
 
@@ -259,8 +270,6 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
     (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
     inputs = named_axis_inputs(native["dataset"], stored)
     raw = stored.get("raw_fitted_axis")
-    steps = runtime.get("axis_steps")
-    bases, verified = AXIS_STEP_VOCABULARY.get(recipe.get("language"), (set(), None))
     profile, pipeline = _named_axis_recipe(recipe)
     checks = {
         "the named-axis recipe": profile == NAMED_AXIS_PROFILE and pipeline == [
@@ -270,8 +279,7 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
         "the owner-stated output axis and unit": (
             sealed["axis"] == (stored["axis"] if raw is None else raw) and sealed["axis_unit"] == stored["axis_unit"]),
         "the recorded axis basis": comparison.get("axis_basis") == ("archived_axis" if raw is None else "raw_fitted_axis"),
-        "owner-verified axis steps": bool(steps) and all(
-            step.get("basis") in bases and step.get(verified) is True for step in steps),
+        "owner-verified axis steps": owner_states_axis(recipe, runtime),
     }
     if failed := [name for name, passed in checks.items() if not passed]:
         raise ValueError(f"{method}: the named-axis host run differs from its verified source: {failed}")

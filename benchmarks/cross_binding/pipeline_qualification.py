@@ -155,69 +155,34 @@ def write_json(path: Path, value: Any) -> None:
                     encoding="utf-8")
 
 
-def write_sdk_pipeline(path: Path, steps: list) -> dict[str, str]:
-    """Write the actual Python SDK recipe and record its bytes for the run receipt."""
-    from nirs4all.pipeline.config.component_serialization import serialize_component
-
-    text = json.dumps(serialize_component(steps), allow_nan=False)
-    encoded = text.encode("utf-8")
-    path.write_bytes(encoded)
-    return {
-        "entry_point": "nirs4all.run",
-        "recipe_format": "json",
-        "recipe": text,
-        "recipe_sha256": hashlib.sha256(encoded).hexdigest(),
-    }
-
-
 # ``in-n4a`` is actual DAG-ML execution through an SDK (parity/SCIENTIFIC_QUALIFICATION.md). The Python SDK attests the
 # backend that ran in ``RunResult.execution_engine``; only these engines may be sealed as ``in-n4a`` evidence.
 SDK_ENGINE = "dag-ml"
 IN_N4A_SDK_ENGINES = frozenset({"dag-ml", "native"})
-
-
-def run_sdk_strict(pipeline, dataset, *, engine: str = SDK_ENGINE, **options):
-    """Run ``nirs4all.run`` on the strict execution profile and attest the engine that executed it.
-
-    The strict profile refuses the legacy orchestrator, the dual oracle and fallback before any input is read. An owner
-    refusal propagates unchanged: the harness never retries a recipe through another engine.
-
-    Returns:
-        The SDK result and its engine receipt ``{"engine", "lane", "execution_profile"}``.
-    """
-    import nirs4all
-    from nirs4all.pipeline.engine import resolve_engine
-
-    if engine not in IN_N4A_SDK_ENGINES:
-        raise ValueError(f"in-n4a SDK runs execute through {sorted(IN_N4A_SDK_ENGINES)}, not {engine!r}")
-    selected = resolve_engine(engine, execution_profile="strict", allow_fallback=False)
-    result = nirs4all.run(pipeline, dataset, engine=selected, allow_fallback=False, **options)
-    observed = getattr(result, "execution_engine", None)
-    if observed != selected:
-        raise ValueError(f"nirs4all.run executed through {observed!r}, not the requested strict {selected!r} engine")
-    return result, {"engine": observed, "lane": getattr(result, "execution_lane", None), "execution_profile": "strict"}
+# The Python SDK, and the Core binding that it runs on.
+PYTHON_SDK_ENTRY_POINTS = frozenset({"nirs4all.run", "nirs4all_core.run_pipeline"})
 
 
 def strict_sdk_route_refusal(runtime: dict, receipt_key: str) -> str | None:
-    """Why a Python SDK runtime does not prove a strict DAG-ML or native ``nirs4all.run`` execution, or None."""
+    """Why a Python SDK runtime does not prove a strict DAG-ML or native execution, or None."""
     receipt = runtime.get(receipt_key) or {}
     engine = runtime.get("execution_engine")
-    if (runtime.get("entrypoint") != "nirs4all.run" or runtime.get("sdk") != "nirs4all"
+    if (runtime.get("entrypoint") not in PYTHON_SDK_ENTRY_POINTS or runtime.get("sdk") != "nirs4all"
             or engine not in IN_N4A_SDK_ENGINES or receipt.get("engine") != engine
             or receipt.get("execution_profile") != "strict"):
-        return "the run is not a strict DAG-ML or native execution entered through nirs4all.run"
+        return "the run is not a strict DAG-ML or native execution entered through nirs4all.run or nirs4all_core.run_pipeline"
     return None
 
 
 def is_python_sdk_runtime(runtime: dict) -> bool:
-    """Whether a run's runtime records an execution through the Python SDK ``nirs4all.run``."""
-    return runtime.get("entrypoint") == "nirs4all.run" or runtime.get("sdk") in {"nirs4all", "nirs4all.run"}
+    """Whether a run's runtime records an execution through the Python SDK."""
+    return runtime.get("entrypoint") in PYTHON_SDK_ENTRY_POINTS or runtime.get("sdk") in {"nirs4all", "nirs4all.run"}
 
 
 def require_in_n4a_engine(run: dict, where: str) -> None:
     """Refuse an ``in-n4a`` Python SDK run that did not record a DAG-ML or native execution.
 
-    A run whose runtime carries only the strict receipt of :func:`run_sdk_strict` (as ``engine_receipt`` or
+    A run whose runtime carries only the strict receipt of :func:`python_sdk.run` (as ``engine_receipt`` or
     ``route``) records that receipt's engine as its ``execution_engine``.
     """
     runtime = run.get("runtime") or {}

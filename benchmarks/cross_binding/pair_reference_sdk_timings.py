@@ -13,13 +13,14 @@ SCHEMA = "nirs4all-methods.reference-sdk-timings.v1"
 SDK_ENTRY_POINTS = {
     "python": "nirs4all.run",
     "r": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
-    "gnu octave": "nirs4all.runHostPipeline",
+    "gnu octave": "nirs4all.run",
 }
 OPERATOR_SLOTS = {
     "augmenter",
     "estimator",
     "exclude",
     "model",
+    "operator",
     "split",
     "splitter",
     "transformer",
@@ -40,10 +41,10 @@ ROLE_PARAMETERS = {
     "benchmarks.cross_binding.run_classification_qualification.QualifiedClassifier": "operand",
 }
 MULTIBLOCK_OPERATORS = {
-    "models.multiblock.on_pls": {("pls4all/on_pls_fit", "OnPLS/estimators/OnPLS")},
+    "models.multiblock.on_pls": {("pls4all.on_pls_fit", "OnPLS.estimators.OnPLS")},
     "models.multiblock.so_pls": {
-        ("pls4all/so_pls_fit", "numpy/sopls_holdout"),
-        ("n4m/roles/SOPLS", "numpy/sopls_holdout"),
+        ("pls4all.so_pls_fit", "numpy.sopls_holdout"),
+        ("n4m.roles.SOPLS", "numpy.sopls_holdout"),
     },
 }
 
@@ -91,11 +92,12 @@ def same_equal_blocks(binding, reference, method):
         or "estimator" not in reference
     ):
         return False
-    native = binding.get("fit_inputs")
+    name = "fit_operands" if "fit_operands" in binding else "fit_inputs"
+    native = binding.get(name)
     if (
         not isinstance(native, dict)
         or set(native) != {"blocks"}
-        or reference.get("fit_inputs") != {}
+        or reference.get(name) != {}
     ):
         return False
     blocks = native["blocks"]
@@ -167,7 +169,7 @@ def substitutions(binding, reference, method, slot=None):
     if isinstance(binding, dict) and isinstance(reference, dict):
         wrapper = binding.get("class")
         if (
-            slot == "model"
+            slot in {"model", "split"}
             and method == "splitters.kmeans"
             and (
                 wrapper
@@ -199,7 +201,7 @@ def substitutions(binding, reference, method, slot=None):
                     else None
                 )
         if slot == "params" and same_equal_blocks(binding, reference, method):
-            reference = {**reference, "fit_inputs": binding["fit_inputs"]}
+            reference = {**reference, **{key: binding[key] for key in ("fit_inputs", "fit_operands") if key in binding}}
     if slot == "node" and isinstance(binding, str) and isinstance(reference, str):
         try:
             binding, reference = json.loads(binding), json.loads(reference)
@@ -244,6 +246,26 @@ def substitutions(binding, reference, method, slot=None):
     return None if any(change is None for change in changes) else sum(changes)
 
 
+def plain_names(value):
+    """A recipe as the SDK records it, with plain dictionaries, and with the method identifier for a class of ``n4m.roles``."""
+    if isinstance(value, list):
+        return [plain_names(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if value.keys() == {"dict"}:
+        return {key: plain_names(item) for key, item in value["dict"]}
+    value = {key: plain_names(item) for key, item in value.items()}
+    name = value.get("class")
+    if isinstance(name, str):
+        name = name.removeprefix("python:")
+        if name.startswith("n4m.roles."):
+            from n4m import roles
+
+            name = f"n4m:{getattr(roles, name.removeprefix('n4m.roles.'))._method_id}"
+        value["class"] = name
+    return value
+
+
 def executed_recipe(run, recipes=None):
     receipt = run.get("sdk_execution", {})
     recipe = receipt.get("recipe")
@@ -253,7 +275,7 @@ def executed_recipe(run, recipes=None):
         return None
     if sha256(recipe.encode()) != receipt.get("recipe_sha256"):
         return None
-    return json.loads(recipe)
+    return plain_names(json.loads(recipe))
 
 
 def published_operand(published, original):

@@ -14,7 +14,7 @@
 //! `sample_ids` and `values`).
 use std::fs;
 
-use nirs4all::{ComponentScores, N4mRolePipeline, RoleTarget, RowInputs, RowValues, Spectra};
+use nirs4all::{N4mRolePipeline, RoleTarget, RowInputs, RowValues, Spectra};
 use serde_json::{json, Value};
 
 use crate::{attach_library, mapped_after_run, sha, CORE_REVISION, METHODS_RUNTIME_LINKAGE};
@@ -117,10 +117,10 @@ pub(crate) fn run(case_path: &str, library_path: &str, revision: &str) -> Result
         let scores = fitted.component_scores(&evaluate, None, &rows_in)?;
         (
             json!({
-                "name": ComponentScores::NAME, "sample_ids": scores.sample_ids,
+                "name": "component_scores", "sample_ids": scores.sample_ids,
                 "values": split(&scores.values, scores.components.len()),
-                "axis": scores.components, "axis_unit": ComponentScores::AXIS_UNIT,
-                "axis_provenance": ComponentScores::AXIS_PROVENANCE,
+                "axis": scores.components, "axis_unit": "component",
+                "axis_provenance": "One-based component index",
             }),
             "nirs4all::N4mRolePipeline::fit_spectra_with_rows/component_scores",
         )

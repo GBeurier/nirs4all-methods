@@ -27,8 +27,7 @@ The runner
    reaches the transform and no prediction is compared;
 3. fits and transforms in a fresh process of each route:
 
-   - ``wasm``: Core WASM ``N4mRolePipeline.fitSpectra`` + ``transformSpectra`` /
-     ``componentScores`` (``rowInputs.externalParameter``);
+   - ``wasm``: JavaScript SDK ``run`` + ``transform``;
    - ``rust-dynamic`` / ``rust-linked``: Core Rust ``fit_spectra_with_rows`` +
      ``transform_spectra_with_rows`` / ``component_scores`` (``--row-inputs`` of the
      Rust qualification host);
@@ -98,7 +97,7 @@ VARIANTS = {"archived": (EPO, ENCODING), "reversed": (EPO, ENCODING), "missing-d
             "invalid-rank": (ENCODING,)}
 # The owner refusal each negative must reach, per route.
 REFUSALS = {
-    "missing-d": {"wasm": "not aligned", "rust-dynamic": "not aligned", "rust-linked": "not aligned",
+    "missing-d": {"wasm": "missing requested operand", "rust-dynamic": "not aligned", "rust-linked": "not aligned",
                   "r": "missing requested operand", "octave": "external_parameter has no value for some sample IDs"},
     "invalid-rank": dict.fromkeys(ROUTES, "rank"),
 }

@@ -156,7 +156,7 @@ def octave_runs(root, expected_sha=None):
             }
             if mode == "sdk":
                 observation["sdk_execution"] = {
-                    "entry_point": "nirs4all.runHostPipeline",
+                    "entry_point": "nirs4all.run",
                     "recipe_format": "json",
                     "recipe_sha256": digest,
                 }

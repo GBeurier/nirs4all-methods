@@ -123,7 +123,7 @@ testthat::test_that("StandardScale fits population moments on training rows only
 })
 
 testthat::test_that("the OPLS role is the n4m_fit opls_nipals model", {
-  # Same kernel and configuration as nirs4all_pls(algo = "opls_nipals"):
+  # Same kernel and configuration as n4m_fit(algo = "opls_nipals"):
   # wiring parity, not an independent reference.
   role <- n4m_estimator_fit(n4m_opls(n_components = 3L, scale_x = FALSE, scale_y = FALSE),
                             fx$x_train, fx$y_train)

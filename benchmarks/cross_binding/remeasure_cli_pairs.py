@@ -182,7 +182,7 @@ def python_run(args, key, fixture):
     )
     if not native_learner["operator"].startswith("n4m.roles."):
         raise ValueError("This timing profile requires a native prediction role")
-    data, _ = materialize_prediction_dataset(scenario, inputs, binding)
+    data = materialize_prediction_dataset(scenario, inputs, binding)
     x, y, query = prediction_fit_arrays(data).values()
     target = (
         np.asarray(inputs["target_domain"]["x"], dtype=np.float64)

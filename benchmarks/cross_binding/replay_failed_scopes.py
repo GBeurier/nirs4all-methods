@@ -91,7 +91,6 @@ def python_sdk(scope, fixture):
                 inputs,
                 recipe,
                 record_refit_inputs=True,
-                require_recipe_file=True,
             )
             field = result["outputs"][0]
             outputs[arm] = {key: field[key] for key in ("sample_ids", "values")}
@@ -154,7 +153,7 @@ def python_cli(scope, fixture, probe):
         }
     else:
         native, reference = (recipe["pipeline"][-1] for recipe in recipes.values())
-        dataset, _ = materialize_prediction_dataset(
+        dataset = materialize_prediction_dataset(
             scope["scenario"], inputs, recipes["methods"]
         )
         x, y, query = prediction_fit_arrays(dataset).values()

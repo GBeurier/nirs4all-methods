@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run typed diagnostic alternatives through a registered Python SDK controller."""
+"""Run typed diagnostic alternatives in the last step of a Python SDK recipe."""
 
 from __future__ import annotations
 
@@ -9,26 +9,21 @@ import importlib.metadata
 import json
 import os
 import platform
-import sys
-import warnings
 from collections import defaultdict
-from contextlib import redirect_stdout
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import nirs4all
 import numpy as np
 from n4m import build_info, component_analysis, explain
 from n4m._ffi import lib, library_path
 from n4m.metrics import preflight
-from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
 from benchmarks.cross_binding import diagnostic_external_boundaries as boundaries
 from benchmarks.cross_binding import (
     live_preflight_cases,
+    python_sdk,
     sdk_diagnostic_profiles,
     stock_fanova,
 )
@@ -55,9 +50,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     diagnostic_fields,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
     write_json,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_binding_roles import capture
 from benchmarks.cross_binding.qualify_predict import digest
@@ -79,7 +72,7 @@ REF_GENERATORS = {
     **{generator.__name__: generator for generator in live_preflight_cases.CASES},
     "pca_resolved": live_preflight_cases.pca,
     "tree_shap": tree_cases,
-    # Pairs the controller's inputs with the archived design; the reference itself is the stock fANOVA (``independent``).
+    # Pairs the inputs of the step with the archived design; the reference itself is the stock fANOVA (``independent``).
     "fanova": fanova_control_cases,
     "mixed": mixed_cases,
 }
@@ -342,7 +335,7 @@ def independent(entry: str, label: str, data: dict, params: dict) -> dict:
             raise ValueError(f"{entry}/{label}: independent scenario inputs differ")
         for key, array in data.items():
             np.testing.assert_array_equal(array, source[key], err_msg=key)
-        # The stock package runs here, inside the SDK controller; the generator's NumPy integration is only a control.
+        # The stock package runs here, inside the SDK run; the generator's NumPy integration is only a control.
         return stock_fanova.reference(data, params) if entry == "fanova" else result
     raise ValueError(f"Unknown independent diagnostic scenario {entry}/{label}")
 
@@ -400,7 +393,7 @@ def supports_native_diagnostic(entry: str, params: dict) -> bool:
 
 
 def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
-    """Run the standalone C ABI probe on the arrays read by the SDK controller."""
+    """Run the standalone C ABI probe on the arrays read by the SDK step."""
     if config.get("route", "probe") != "probe":
         raise ValueError(f"{entry}: the C++ probe was given a {config['route']} configuration")
     completed = native_run(Path(config["executable"]), entry, encode(entry, arrays, params), os.environ)
@@ -450,7 +443,7 @@ def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> di
 
 
 def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
-    """Run the public C calls of the standalone role runner on the arrays read by the SDK controller."""
+    """Run the public C calls of the standalone role runner on the arrays read by the SDK step."""
     from benchmarks.cross_binding.run_standalone_originals import (
         mat,
         matrix_of,
@@ -652,48 +645,29 @@ def evaluate_diagnostic(node, arrays, partitions, *, native=None):
     }
 
 
-@register_controller
-class DiagnosticController(OperatorController):
-    captured = None
+class DiagnosticStep(python_sdk.Observation):
+    """Evaluate a diagnostic on the typed rows that the metadata of the samples carry."""
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == NODE
-
-    @classmethod
-    def use_multi_source(cls):
-        return True
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        config = step_info.original_step[NODE]
-        node = json.loads(config["node"])
-        auxiliary, contract = config["auxiliary"], config["data"]
+    def observe(self, fit, query):
+        node = json.loads(self.config["node"])
+        contract = self.config["data"]
         entry, label = node["entry"], node["label"]
-        arrays = {key: decode_tensor(value) for key, value in auxiliary.items()}
+        arrays = {key: decode_tensor(value) for key, value in self.config["auxiliary"].items()}
         for role, (x_name, y_name) in primary_roles(entry, label).items():
-            partition = "train" if role == "fit" else "test"
-            selector = context.with_partition(partition).selector
             expected = contract[role]
-            rows = dataset.metadata(
-                selector, columns=["sample_id", "qualification_x", "qualification_y"]
-            )
-            if rows["sample_id"].to_list() != expected["sample_ids"]:
-                raise ValueError(
-                    f"{entry}/{label}: SDK {role} sample identities differ"
-                )
+            rows = (fit if role == "fit" else query)["metadata"]
             for name, field in ((x_name, "x"), (y_name, "y")):
                 if name is None:
                     continue
                 stored = expected[field]
-                values = [json.loads(value) for value in rows[f"qualification_{field}"]]
+                values = [json.loads(row[f"qualification_{field}"]) for row in rows]
                 arrays[name] = np.asarray(values, dtype=stored["dtype"]).reshape(
                     stored["shape"]
                 )
                 np.testing.assert_array_equal(
                     arrays[name], decode_tensor(stored), err_msg=name
                 )
-        type(self).captured = evaluate_diagnostic(node, arrays, contract, native=config.get("native"))
-        return context, None
+        return evaluate_diagnostic(node, arrays, contract, native=self.config.get("native"))
 
 
 def is_stock_reference(node: dict) -> bool:
@@ -716,40 +690,39 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
         x = raw.reshape(len(raw), -1)
         partition = "train" if role == "fit" else "test"
         dataset.add_samples(
-            np.where(np.abs(x) <= np.finfo(np.float32).max, x, 0),
+            np.where(np.isfinite(x), x, 0),
             indexes={"partition": partition},
-            header_unit="index",
         )
-        # A target is required by the SDK even for operations without a target input.
-        if "y" in block:
-            y = decode_tensor(block["y"])
-        elif entry == supplements.COX:
-            y = np.full((len(raw), 2), np.nan)
-        else:
-            y = np.arange(len(raw), dtype=float)
-        dataset.add_targets(y)
-        # SpectroDataset stores ordinary feature values in binary32. Preserve
-        # qualification precision in sample-aligned SDK metadata.
+        y = decode_tensor(block["y"]) if "y" in block else None
+        # A run needs a target, and the operations read theirs from the metadata.
+        dataset.add_targets(np.arange(len(raw)) + 0.5)
+        # The metadata of the samples hold the exact typed rows, with their missing and infinite values.
         row_x = [
             json.dumps(tensor(row, input_data=True)["values"], allow_nan=False)
             for row in x
         ]
-        row_y = [
+        row_y = [""] * len(x) if y is None else [
             json.dumps(tensor(row, input_data=True)["values"], allow_nan=False)
             for row in y
         ]
-        metadata = np.column_stack((block["sample_ids"], row_x, row_y))
-        dataset.add_metadata(
-            metadata, ["sample_id", "qualification_x", "qualification_y"]
-        )
+        columns = {"sample_id": block["sample_ids"], "qualification_x": row_x, "qualification_y": row_y}
+        dataset.add_metadata(np.column_stack([np.asarray(v, dtype=object) for v in columns.values()]), list(columns))
+    if "evaluate" not in roles:
+        # Without a test row, the SDK would take the fold of the run as the test partition.
+        dataset.add_samples(np.zeros((1, x.shape[1])), indexes={"partition": "test"})
+        dataset.add_targets(np.zeros(1))
+        dataset.add_metadata(np.array([["unused", "", ""]], dtype=object), list(columns))
+    dataset.set_task_type("regression")
     config = {
         "node": json.dumps(node, allow_nan=False),
         "auxiliary": inputs["auxiliary"],
         "data": {role: inputs[role] for role in roles},
+        "fit_sample_ids": inputs["fit"]["sample_ids"],
     }
+    if "evaluate" in roles:
+        config["query_sample_ids"] = inputs["evaluate"]["sample_ids"]
     if native is not None:
         config["native"] = native
-    DiagnosticController.captured = None
     # The recorder counts the stock fANOVA calls while the SDK runs, for the reference role only.
     stock = is_stock_reference(node)
     if stock:
@@ -757,36 +730,10 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
     declared = {NODE: stock_fanova.CALLABLES} if stock else {}
     if call := boundaries.CALLS.get(node["implementation"]):
         declared[NODE] = (call,)
-    with (
-        attesting(declared),
-        observe_sdk_run(recipe) as observed,
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(work) / "pipeline.json"
-        execution = write_sdk_pipeline(path, [{NODE: config}])
-        start = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(path),
-            dataset,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or DiagnosticController.captured is None
-    ):
-        raise ValueError(f"{entry}: the SDK did not run the diagnostic extension")
-    route = {**receipt, "sdk_execution": execution}
+    with attesting(declared), observe_sdk_run(recipe) as observed:
+        output, route, elapsed = python_sdk.observe(DiagnosticStep(config), dataset, engine=recipe["engine"])
     observed.attach(route)
-    return DiagnosticController.captured, route, elapsed
+    return output, route, elapsed
 
 
 def runtime() -> dict:
@@ -924,7 +871,7 @@ def collect_all(
                             if entry in {supplements.COX, "mixed"}
                             else {}
                         ),
-                        "timing_scope": "One nirs4all.run call through the registered diagnostic controller",
+                        "timing_scope": "One nirs4all.run call with the diagnostic as its last step",
                     },
                 }
             )

@@ -66,7 +66,7 @@ ESTIMATOR_BOUNDARY = (
     "public SDK run, excluding SDK orchestration, binary64 adapters and capture"
 )
 FUNCTION_BOUNDARY = (
-    "Declared callable computing the arm's result inside the SDK controller, "
+    "Declared callable computing the arm's result inside the SDK step, "
     "excluding decoding, input checks, other generator scenarios and encoding"
 )
 SELECTOR_BOUNDARY = (
@@ -104,6 +104,7 @@ class Clock:
     def __init__(self):
         self.calls = defaultdict(list)
         self.depth = 0
+        self.closed = False  # after the run, a driver transforms the held-out rows again
         self.inside = 0  # adapter nesting, when the arm declares an adapter
         self.spawned = []  # processes started inside a clocked call
         self.precomputed = False  # a clocked reference closure returned stored values
@@ -114,7 +115,7 @@ class Clock:
     def wrap(self, function, label, gate=None, starts_case=False):
         @wraps(function)
         def clocked(*args, **kwargs):
-            if self.depth or (gate is not None and not gate(args)):
+            if self.closed or self.depth or (gate is not None and not gate(args)):
                 return function(*args, **kwargs)
             if starts_case:
                 self.reset()
@@ -227,7 +228,7 @@ def _splitter(inputs, recipe):
     from benchmarks.cross_binding import run_splitter_qualification as splitters
 
     operator = splitters.splitter_operator(inputs, recipe)
-    if isinstance(operator, splitters.XOnlyMethodsSplitter):
+    if hasattr(operator, "splitter"):  # An adapter of this repository around the splitter.
         operator = operator.splitter
     return _estimator([type(operator)], operator=recipe["pipeline"][0]["operator"])
 
@@ -457,10 +458,12 @@ def instrumented(clock, spec):
     original_run = nirs4all.run
 
     def run(*args, **kwargs):
+        clock.closed = False
         started = perf_counter()
         try:
             return original_run(*args, **kwargs)
         finally:
+            clock.closed = True
             clock.calls["nirs4all.run"].append(((perf_counter() - started) * 1000, None))
 
     nirs4all.run = run

@@ -1,6 +1,6 @@
 /**
- * Materialize an archived Python SDK regression with named Methods fit inputs for the public
- * Core `N4mRolePipeline.fit` route (`dataset.fitInputs`).
+ * Materialize an archived Python SDK regression with named Methods fit inputs for `run` of the JavaScript SDK
+ * (`fit_inputs` of the step, `operands` of the dataset).
  *
  * The recipe is one Methods role step plus the archived effective fit operands:
  *   fit_inputs.blocks          block sizes from the archived learner params   -> fitInputs.blocks
@@ -16,6 +16,8 @@
  * (staged next to sdk_pipeline_prediction.mjs) run the same validation and materialization, and
  * fingerprint the operands with Web Crypto.
  */
+
+import { fitRecipe, fittedSteps } from "./sdk_pipeline_prediction.mjs";
 
 export const NAMED_FIT_INPUT_PROFILE = "archived-python-sdk-named-fit-inputs-v1";
 
@@ -216,23 +218,40 @@ export function checkLocalDataset(recipe, archived, local, manifestEntry) {
   return planned;
 }
 
-/** Fit through the public Core route and predict the ordered held-out rows. */
-export async function namedInputPredictions(N4mRolePipeline, methods, recipe, dataset) {
-  // Core loads the module when it fits; the manifest that checks the named inputs needs it first.
+/** The fit inputs of the step in the recipe language, and the operands of the dataset that they name. */
+function stepInputs({ fitInputs, featureNames }, sampleIds) {
+  const { blocks, featureGroups, sampleWeight, XTarget } = fitInputs;
+  const byName = (names, values) => Object.fromEntries(names.map((name, i) => [name, values[i]]));
+  const step = {
+    ...(blocks && { blocks }),
+    ...(featureGroups && { feature_groups: { features: byName(featureNames, featureGroups) } }),
+    ...(sampleWeight && { sample_weight: { metadata: "sample_weight" } }),
+    ...(XTarget && { target_domain: "reference" }),
+  };
+  const operands = {
+    ...(sampleWeight && { metadata: { sample_weight: byName(sampleIds, sampleWeight) } }),
+    ...(XTarget && { domains: { reference: { mode: "independent", feature_ids: featureNames, rows: Object.fromEntries(
+      Array.from({ length: XTarget.rows }, (_, i) => [`target:${i + 1}`, Array.from(XTarget.data.slice(i * XTarget.cols, (i + 1) * XTarget.cols))])) } } }),
+  };
+  return { step: Object.keys(step).length ? { fit_inputs: step } : {}, operands: Object.keys(operands).length ? operands : undefined };
+}
+
+/** Train with the SDK and predict the ordered held-out rows. */
+export async function namedInputPredictions(core, methods, recipe, dataset) {
+  // The manifest that checks the named inputs needs the loaded module.
   if (typeof methods.loadModule === "function") await methods.loadModule();
   const entry = methods.manifest().methods.find(item => item.method_id === namedRecipe(recipe).methodId);
   const materialized = materialize(recipe, dataset, entry);
   const planned = { ...materialized, hashes: await fingerprint(materialized.operands) };
-  const pipeline = await N4mRolePipeline.fit(planned.config, planned.fit, { methods });
-  try {
-    const output = pipeline.predict(planned.evaluation);
-    if (output.rows !== planned.evaluation.rows || output.cols !== planned.targets || !output.data.every(Number.isFinite)) {
-      throw new Error("Prediction rows and columns do not match the archived held-out partition.");
-    }
-    const values = planned.targets === 1 ? Array.from(output.data)
-      : Array.from({ length: output.rows }, (_, row) => output.data.slice(row * planned.targets, (row + 1) * planned.targets));
-    return { values, planned, steps: pipeline.pipeline.stepsInfo().map(step => step.methodId) };
-  } finally {
-    pipeline.dispose();
+  const { config: { pipeline: [learner] }, fit, evaluation, targets } = planned;
+  const { featureNames } = fit;
+  const rows = ({ X: data, rows: count, cols }) => ({ data, rows: count, cols });
+  const { step, operands } = stepInputs(fit, dataset.fit.sample_ids);
+  const model = await fitRecipe(core, methods, [{ ...learner, ...step }], rows(fit), fit.y, dataset.fit.sample_ids, { featureNames, operands });
+  const { y_pred: values } = await core.predict(model, { X: rows(evaluation), sampleIds: dataset.evaluate.sample_ids, featureNames });
+  if (values.length !== evaluation.rows || !values.every(row => (targets === 1 ? Number.isFinite(row)
+    : row.length === targets && row.every(Number.isFinite)))) {
+    throw new Error("Prediction rows and columns do not match the archived held-out partition.");
   }
+  return { values, planned, steps: (await fittedSteps(core, model)).map(({ methodId }) => methodId) };
 }

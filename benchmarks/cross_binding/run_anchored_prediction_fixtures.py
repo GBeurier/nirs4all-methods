@@ -192,7 +192,6 @@ def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, bui
             pipeline,
             model_factory=native_estimator,
             record_refit_inputs=True,
-            require_recipe_file=True,
         )
     sdk = _observe_sdk(
         role, "n4m C++", "C++", ids, arrays, result, build=profile, version=version
@@ -243,7 +242,7 @@ def evaluate(method, fixture, inputs, recipes, builds):
         raise NotImplementedError(
             "The fixture needs an operation-specific prediction adapter"
         )
-    data, _ = materialize_prediction_dataset(fixture["id"], inputs, binding)
+    data = materialize_prediction_dataset(fixture["id"], inputs, binding)
     ids = inputs["evaluate"]["sample_ids"]
     arrays = prediction_fit_arrays(data)
     if binding.get("target_domain"):
@@ -294,7 +293,6 @@ def evaluate(method, fixture, inputs, recipes, builds):
             inputs,
             recipe,
             record_refit_inputs=True,
-            require_recipe_file=True,
             **model_options,
         )
         runs["sdk"].append(

@@ -5,11 +5,10 @@ The staged ``splitters.*`` cases hold the owner Python SDK run, its independent 
 routes. Core's JS/WASM SDK runs the same Methods splitter inside its own pipelines on the owner's sealed
 inputs (``qualification_drivers/core_wasm_folds.mjs``, one fresh process per execution profile):
 
-* ``core-wasm-dag-cv`` (owner folds > 1): ``runBrowserPipeline`` signs the Methods folds in DAG-ML, runs CV,
-  out-of-fold selection and refit, and replays the exported package without a fit.
-* ``core-wasm-dag-holdout`` (one owner fold): DAG-ML cannot cross-validate one fold, so ``runBrowserHoldout``
-  scores one fixed candidate on the held-out rows through its single resampled holdout bank, refits on the
-  training rows only and replays the package on the held-out rows without a fit.
+* ``core-wasm-dag-cv`` (owner folds > 1): ``run`` ranks two candidates on the Methods folds, refits, and the
+  exported model predicts without a fit.
+* ``core-wasm-dag-holdout`` (one owner fold): ``run`` scores one fixed candidate on the held-out rows, refits on
+  all the rows, and the exported model predicts without a fit.
 
 The recorded outputs are the folds the execution itself signed, not the owner's. They are compared with the
 owner in order by the cohort's own ``fold_comparison``, audited by its ``leakage_audit``, sealed by
@@ -65,27 +64,28 @@ from benchmarks.cross_binding.stage_spectral_sdk_preview import verify_staged_ma
 DRIVER = Path(__file__).with_name("qualification_drivers") / "core_wasm_folds.mjs"
 REQUEST_SCHEMA = "n4m.core-wasm-folds-request.v1"
 SEED = 91
-STEPS = [
-    {"method_id": "preprocessing.scaling.standard_scale", "role": "transformer", "params": {}},
-    {"method_id": "models.regularized.ridge", "role": "regressor", "params": {}},
-]
+SCALE = {"class": "n4m:preprocessing.scaling.standard_scale"}
+
+
+def ridge(alpha: float) -> dict:
+    return {"model": {"class": "n4m:models.regularized.ridge", "params": {"alpha": alpha}}}
+
+
 # CV ranks two ridge penalties; the one-fold holdout bank scores exactly one fixed candidate.
 PIPELINES = {
-    "cv": {"steps": STEPS, "candidates": [{"alpha": 0.1}, {"alpha": 1}]},
-    "holdout": {"steps": STEPS, "candidates": [{"alpha": 1}]},
+    "cv": [SCALE, {"_or_": [ridge(0.1), ridge(1)]}],
+    "holdout": [SCALE, ridge(1)],
 }
 ROUTES = {
-    "cv": {"id": "core-wasm-dag-cv", "workflow": "browser_cv_refit_replay", "entrypoint": "runBrowserPipeline"},
-    "holdout": {"id": "core-wasm-dag-holdout", "workflow": "browser_holdout_refit_replay",
-                "entrypoint": "runBrowserHoldout"},
+    "cv": {"id": "core-wasm-dag-cv", "workflow": "browser_cv_refit_replay", "entrypoint": "run"},
+    "holdout": {"id": "core-wasm-dag-holdout", "workflow": "browser_holdout_refit_replay", "entrypoint": "run"},
 }
 ROUTE_IDS = {route["id"] for route in ROUTES.values()}
 # The module identities every sealed route records; a replay must load the same bytes.
 IDENTITY_KEYS = (
     "coreSdkModuleSha256", "coreWasmModuleSha256", "coreWasmSha256", "methodsModuleSha256", "methodsWasmSha256",
-    "dagWasmSha256", "dagControllerSha256", "dagEstimatorControllerSha256", "ioModuleSha256",
 )
-RUNTIME_PATHS = ("core", "methods_dist", "io", "dag", "estimator_adapter", "pipeline_steps_adapter")
+RUNTIME_PATHS = ("core", "methods_dist")
 ARCHIVE_CHUNK = 16
 
 
@@ -179,7 +179,7 @@ def sealed_run(settings: dict, profile: str, method: str, owner: dict, measured:
         "sdk": "nirs4all-core-wasm", "sdk_version": identity["sdk_version"], "sdk_git_commit": settings["core_revision"],
         "entrypoint": route["entrypoint"], "node": identity["node"], "seed": SEED,
         "methods_version": identity["methods_version"], "methods_revision": settings["methods_revision"],
-        "abi_version": identity["abi_version"], "dag_ml_version": identity["dag_ml_version"],
+        "abi_version": identity["abi_version"],
         **{key: identity[key] for key in IDENTITY_KEYS},
         **harness_revision(),
         "qualification_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -502,10 +502,6 @@ def main() -> int:
     parser.add_argument("--case", action="append", help="only splitters.<method>/<scenario>")
     parser.add_argument("--wasm-core", required=True, type=Path, help="measured Core src/index.js")
     parser.add_argument("--methods-dist", required=True, type=Path, help="Methods npm dist directory")
-    parser.add_argument("--io", required=True, type=Path)
-    parser.add_argument("--dag", required=True, type=Path, help="dag_ml_wasm.js")
-    parser.add_argument("--estimator-adapter", required=True, type=Path)
-    parser.add_argument("--pipeline-steps-adapter", required=True, type=Path, help="DAG-ML n4m_controller.mjs")
     parser.add_argument("--core-revision", required=True, help="Core git revision of --wasm-core")
     parser.add_argument("--methods-revision", required=True, help="Methods revision of the owner runs and of the WASM")
     parser.add_argument("--expect", action="append", metavar="KEY=SHA256", help="pinned module identity")

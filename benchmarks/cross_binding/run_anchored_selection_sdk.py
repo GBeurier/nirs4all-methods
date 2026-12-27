@@ -23,7 +23,7 @@ from benchmarks.cross_binding.selection_host_evidence import expected_inputs, ho
 
 ENTRY_POINTS = {
     "r": "nirs4all::nirs4all_run / nirs4all::nirs4all_transform",
-    "js_wasm": "nirs4all.N4mRolePipeline.fit / transform",
+    "js_wasm": "nirs4all.run / transform",
     "rust_linked": "nirs4all::N4mRolePipeline::fit_recipe_with_inputs / transform",
     "rust_dynamic": "nirs4all::N4mRolePipeline::fit_recipe_with_inputs / transform",
 }
@@ -208,15 +208,10 @@ def direct_observations(args, jobs):
                 {
                     "pipeline": [
                         {
-                            "operator": role,
-                            "params": {
-                                "selector": selector["params"],
-                                "terminal": {
-                                    "method_id": terminal["class"].removeprefix("n4m:"),
-                                    "params": terminal["params"],
-                                },
-                            },
-                        }
+                            **selector,
+                            **({"fit_inputs": {"fold_ids": {"metadata": "fold_ids"}}} if folds else {}),
+                        },
+                        terminal,
                     ]
                 },
             )
@@ -293,7 +288,7 @@ def direct_observations(args, jobs):
                 row.update(
                     timing_scope="Public Octave SDK recipe and selected spectra capture",
                     sdk_execution={
-                        "entry_point": "nirs4all.runHostPipeline",
+                        "entry_point": "nirs4all.run",
                         "recipe_format": "json",
                         "recipe_sha256": sha,
                     },

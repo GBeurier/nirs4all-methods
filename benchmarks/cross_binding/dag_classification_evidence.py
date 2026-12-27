@@ -343,7 +343,7 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
             expected_inputs = native["run"]["runtime"]["effective_input_raw_f64le_sha256"]
             if (match["replay"] != {"archiveSha256": record["sha256"], "exactReplay": True}
                     or record["recipe"]["pipeline"] != [{"class": f"n4m:{method}", "params": step["params"]}]
-                    or record["recipe"]["language"] != "JavaScript" or runtime["sdk"] != "N4mRolePipeline"
+                    or record["recipe"]["language"] != "JavaScript" or runtime["sdk"] not in {"nirs4all JavaScript", "N4mRolePipeline"}
                     or runtime["methods_revision"] != portable["run"]["runtime"]["library_revision"]
                     or not HEX64.fullmatch(str(runtime.get("methodsWasmSha256")))
                     or runtime["effective_input_raw_f64le_sha256"] != expected_inputs

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import tempfile
 from pathlib import Path
 from time import perf_counter
 
@@ -12,15 +11,13 @@ import numpy as np
 from n4m.ensemble import LinearRidgeStackRegressor, MomentStack
 from sklearn.model_selection import KFold
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
-    SDK_ENGINE,
     collect,
-    run_sdk_strict,
     write_json,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_aom_sdk_qualification import stimulus
-from benchmarks.cross_binding.run_prediction_qualification import SpectroDataset
+from benchmarks.cross_binding.run_prediction_qualification import Float64Regressor
 from benchmarks.cross_binding.run_transform_qualification import (
     library_path,
     runtime_versions,
@@ -35,7 +32,6 @@ METHODS = {
 
 def measure(inputs: dict, recipe: dict, model_factory) -> dict:
     fit, evaluate = inputs["fit"], inputs["evaluate"]
-    sample_ids = fit["sample_ids"] + evaluate["sample_ids"]
     params = recipe["pipeline"][-1]["params"]
     folds = KFold(**recipe["pipeline"][0]["params"])
     width = len(inputs["response_names"])
@@ -45,74 +41,24 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
     truth = np.asarray(evaluate["y"], dtype=np.float64).reshape(len(query), width)
     runtime = {}
     if recipe["pipeline"][-1]["qualification_route"] == "dag-ml":
-        data = SpectroDataset("stack-qualification")
-        for block, partition in ((fit, "train"), (evaluate, "test")):
-            data.add_samples(
-                np.asarray(block["x"], dtype=np.float32),
-                indexes={"partition": partition},
-            )
-            data.add_targets(np.asarray(block["y"], dtype=np.float64))
-            data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-        data.set_task_type("regression")
-        with tempfile.TemporaryDirectory(prefix="stack-sdk-results-") as temporary:
-            path = Path(temporary) / "pipeline.json"
-            execution = write_sdk_pipeline(path, [folds, model_factory(**params)])
-            started = perf_counter()
-            result, receipt = run_sdk_strict(
-                str(path),
-                data,
-                engine=SDK_ENGINE,
-                verbose=0,
-                results_path=Path(temporary),
-                workspace_path=temporary,
-                save_artifacts=False,
-                save_charts=False,
-                random_state=0,
-            )
-            runtime = {
-                "elapsed_ms": (perf_counter() - started) * 1000,
-                "sdk_execution": execution,
-                "engine_receipt": receipt,
-                "execution_engine": receipt["engine"],
-            }
-            records = result.predictions.to_dicts(load_arrays=True)
+        result, receipt, elapsed_ms = python_sdk.run(
+            [folds, Float64Regressor(model_factory(**params))], python_sdk.dataset("stack-qualification", inputs), random_state=0
+        )
+        runtime = {
+            "elapsed_ms": elapsed_ms,
+            "sdk_execution": receipt.pop("sdk_execution"),
+            "engine_receipt": receipt,
+            "execution_engine": receipt["engine"],
+        }
         validation = [
             row
-            for row in records
-            if row["partition"] == "val" and str(row["fold_id"]).isdigit()
+            for row in result.predictions.filter_predictions(partition="val")
+            if row["fold_id"] not in {"avg", "w_avg"}
         ]
-        final = [
-            row
-            for row in records
-            if row["partition"] == "test" and row["fold_id"] == "final"
-        ]
-        if len(validation) != folds.n_splits or len(final) != 1:
-            raise ValueError(
-                "Expected each SDK validation fold and exactly one held-out refit"
-            )
-
-        def aligned(rows, ids):
-            mapped = {}
-            for row in rows:
-                indices = row["sample_indices"]
-                if isinstance(indices, str):
-                    import json
-
-                    indices = json.loads(indices)
-                values = np.asarray(row["y_pred"]).reshape(len(indices), width)
-                for index, value in zip(indices, values, strict=True):
-                    sample = sample_ids[index]
-                    if sample in mapped:
-                        raise ValueError(f"Repeated prediction for {sample}")
-                    mapped[sample] = value
-            if set(mapped) != set(ids):
-                raise ValueError(
-                    "SDK prediction identities differ from the declared cohort"
-                )
-            return np.asarray([mapped[sample] for sample in ids])
-
-        oof = aligned(validation, fit["sample_ids"])
-        predicted = aligned(final, evaluate["sample_ids"])
+        if len(validation) != folds.n_splits:
+            raise ValueError("Expected each SDK validation fold")
+        oof = python_sdk.aligned(validation, fit["sample_ids"])
+        predicted = python_sdk.aligned([python_sdk.final_row(result)], evaluate["sample_ids"])
     else:
         started = perf_counter()
         oof = np.empty_like(y)

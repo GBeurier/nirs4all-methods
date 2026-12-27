@@ -2266,16 +2266,14 @@ archive. The native split mode does not require the DAG CLI.
 cases. Core runs the Methods WASM splitter inside its own pipeline on the
 owner's sealed inputs, one fresh process per execution profile:
 
-- `core-wasm-dag-cv`, when the owner has two folds or more: `runBrowserPipeline`
-  signs the Methods folds in DAG-ML, runs CV, out-of-fold selection and refit,
-  and replays the exported package without a fit.
-- `core-wasm-dag-holdout`, for one fold: DAG-ML cannot cross-validate one fold,
-  so `runBrowserHoldout` scores one fixed candidate on the held-out rows with
-  the single resampled holdout bank, refits on the training rows only and
-  replays the package on the held-out rows without a fit. Two-target splits use
-  DAG-ML's per-target report profile.
+- `core-wasm-dag-cv`, when the owner has two folds or more: `run` ranks two
+  candidates on the Methods folds and refits, and the exported model predicts
+  without a fit.
+- `core-wasm-dag-holdout`, for one fold: `run` scores one fixed candidate on
+  the held-out rows and refits on all the rows, and the exported model predicts
+  without a fit.
 
-Both routes use the same explicit DAG seed, `StandardScale` then `Ridge`, and
+Both routes use the same explicit seed, `StandardScale` then `Ridge`, and
 the owner's splitter parameters and seeds. The sealed outputs are the folds
 the execution signed, not the owner's. `fold_comparison` compares them with
 the owner in order, `leakage_audit` audits them, and `attach_fold_run` seals
@@ -2288,10 +2286,8 @@ not an SDK pipeline and is not sealed.
 ```sh
 python -m benchmarks.cross_binding.run_wasm_fold_routes attach --out "$OUT" \
   --preview "$MATCHED_PREVIEW" --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" \
-  --wasm-core "$CORE/src/index.js" --methods-dist "$METHODS_JS_DIST" --io "$IO_JS" \
-  --dag "$DAG_ML_WASM_JS" --estimator-adapter "$DAG_ESTIMATOR_CONTROLLER" \
-  --pipeline-steps-adapter "$DAG_N4M_CONTROLLER" --core-revision "$CORE_REVISION" \
-  --methods-revision "$METHODS_REVISION" --expect coreWasmSha256="$CORE_WASM_SHA256"
+  --wasm-core "$CORE/src/index.js" --methods-dist "$METHODS_JS_DIST" \
+  --core-revision "$CORE_REVISION" --methods-revision "$METHODS_REVISION" --expect coreWasmSha256="$CORE_WASM_SHA256"
 ```
 
 `replay` reruns every attached route in a fresh process from its sealed
@@ -2301,9 +2297,7 @@ parameter in the Core request only, and no route may reproduce the owner's
 folds. Data Twinning rounds `1 / test_size` to an integer, so a small shift can
 leave the split unchanged (0.4 and 0.5 both give 2); the control halves
 `test_size` for that splitter so the integer moves. A request Methods refuses
-after the move counts as not reproducing the owner's folds. The two-target holdout needs a DAG-ML build that declares the per-target
-report profile. A runtime without it refuses before any fit. The pinned DAG-ML
-0.5.0 peer of Core refuses those cases.
+after the move counts as not reproducing the owner's folds.
 
 #### Core Rust and GNU Octave SDK routes on the staged fold cases
 

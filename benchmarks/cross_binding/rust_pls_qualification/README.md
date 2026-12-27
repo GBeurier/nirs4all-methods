@@ -76,8 +76,8 @@ prediction through `N4mRolePipeline`. The receipt identifies the recipe,
 the loaded Methods library, the Core revision and the linkage. Pass the
 linked and dynamic executables separately to the Python runner.
 
-The optional `qualify-folds` executable uses the Core `methods_split` SDK
-entry point. Build it with `--features split-pipeline --bin qualify-folds`
+The optional `qualify-folds` executable trains each splitter recipe with the
+Core `run_pipeline` entry point and reports the folds of the run. Build it with `--features split-pipeline --bin qualify-folds`
 and the selected Methods linkage, against a Core that exposes that entry
 point. `run_anchored_rust_folds` supplies the exact current WASM fixture
 plans and writes one JSON recipe and result per splitter fixture and linkage.

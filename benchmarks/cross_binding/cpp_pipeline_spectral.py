@@ -232,8 +232,8 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
                                                  native_runner=build["role_runner"])
             metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"]}
         elif recipe["pipeline"][2]["operator"] == SDK_MIXTURE_CAPTURE:
-            # The SDK's own supervised mixture controller runs unchanged; its one role call is
-            # executed by the standalone C ABI role runner and its arguments are recorded.
+            # The final model of the SDK run mixes its calibration rows with one call of the
+            # standalone C ABI role runner, whose arguments are recorded.
             from benchmarks.cross_binding.sdk_mixture_route import (
                 sdk_mixture as sdk_step_mixture,
             )
@@ -323,7 +323,12 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
     finally:
         Float64Transformer.input_digests = None
     fit = _fingerprint(inputs["fit"]["x"])
-    if [item for item in recorded_calls if item["call"] == "fit"] != [{"call": "fit", **fit}]:
+
+    def cohort_calls(name):
+        """The calls with the whole calibration cohort. The fold of the run leaves out its first row."""
+        return [item for item in recorded_calls if item["call"] == name and item["shape"][0] == fit["shape"][0]]
+
+    if cohort_calls("fit") != [{"call": "fit", **fit}]:
         raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration rows")
     if domain in {"qualification_paired_calibration", CPP_EXTERNAL_PARAMETER_CONTROLLER}:
         from benchmarks.cross_binding.run_domain_transform_qualification import (
@@ -337,32 +342,31 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
         ]:
             raise ValueError(f"{method}/{label}: SDK passed unexpected target calibration pairs")
     if domain == CPP_EXTERNAL_PARAMETER_CONTROLLER:
-        fit_ids = inputs["fit"]["sample_ids"]
-        apply_ids = fit_ids + inputs["evaluate"]["sample_ids"]
-        fitted = _target_matrix(aligned_values(fit_ids, inputs["calibration_d"], "values"))
-        applied = _target_matrix(aligned_values(apply_ids, inputs["all_d"], "values"))
-        if [item for item in recorded_calls if item["call"] in {"fit-target", "transform-condition"}] != [
-            {"call": "fit-target", **_fingerprint(fitted)}, {"call": "transform-condition", **_fingerprint(applied)}
-        ]:
+        fitted, applied = (
+            _target_matrix(aligned_values(inputs[role]["sample_ids"], inputs[block], "values"))
+            for role, block in (("fit", "calibration_d"), ("evaluate", "all_d"))
+        )
+        if (cohort_calls("fit-target") != [{"call": "fit-target", **_fingerprint(fitted)}]
+                or {"call": "transform-condition", **_fingerprint(applied)} not in recorded_calls):
             raise ValueError(f"{method}/{label}: SDK passed unexpected external parameter values")
-    if (splice or resampler or domain == "qualification_axis_conversion") and [
-        item for item in recorded_calls if item["call"] == "fit-axis"
-    ] != [{"call": "fit-axis", **_fingerprint(inputs["fit"]["axis"])}]:
+
+    def differs(name, values):
+        """Whether a call, of the fold or of the whole cohort, read another axis than ``values``, or none read one."""
+        return {item["raw_f64le_sha256"] for item in recorded_calls if item["call"] == name} != {
+            _fingerprint(values)["raw_f64le_sha256"]
+        }
+
+    if (splice or resampler or domain == "qualification_axis_conversion") and differs("fit-axis", inputs["fit"]["axis"]):
         raise ValueError(f"{method}/{label}: SDK passed unexpected fitted wavelengths")
-    if resampler and [item for item in recorded_calls if item["call"] == "fit-result-axis"] != [
-        {"call": "fit-result-axis", **_fingerprint(np.asarray(tested["params"]["target_wavelengths"]))}
-    ]:
+    if resampler and differs("fit-result-axis", np.asarray(tested["params"]["target_wavelengths"])):
         # The owner publishes the resampled grid; the recipe only requests it.
         raise ValueError(f"{method}/{label}: the owner published a different resampled axis than the request")
     if target is not None:
-        # The legacy SDK stores the numeric regression target in binary32
-        # before delivering it to the float64 transformer.
-        expected = {"call": "fit-target", **_fingerprint(_target_matrix(np.asarray(target, dtype=np.float32)))}
-        if [item for item in recorded_calls if item["call"] == "fit-target"] != [expected]:
+        expected = {"call": "fit-target", **_fingerprint(_target_matrix(target))}
+        if cohort_calls("fit-target") != [expected]:
             raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration targets")
     evaluation = _fingerprint(inputs["evaluate"]["x"])
-    combined = _fingerprint(inputs["fit"]["x"] + inputs["evaluate"]["x"])
-    if not any(item in recorded_calls for item in ({"call": "transform", **evaluation}, {"call": "transform", **combined})):
+    if {"call": "transform", **evaluation} not in recorded_calls:
         raise ValueError(f"{method}/{archive['run']['scenario']}: SDK never transformed the declared held-out inputs")
     return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime, recorded_calls,
                                  as_reference=as_reference, with_target=with_target)

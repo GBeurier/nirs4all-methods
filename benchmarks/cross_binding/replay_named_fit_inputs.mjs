@@ -24,7 +24,7 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
 }
 const { core, methods, runtime } = await nodePipelineSDK(resolve(values["core-sdk"]), resolve(values["methods-sdk"]));
 const archived = await readEvidence(core.openN4aContainer, await readFile(values.archive));
-const { values: predictions, planned } = await namedInputPredictions(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
+const { values: predictions, planned } = await namedInputPredictions(core, methods, archived.recipe, archived.dataset);
 const sameInputs = sameSealedInputs(planned.hashes, archived.run.runtime);
 const check = compare(archived.dataset.evaluate.sample_ids, predictions, archived, tolerance);
 console.log(JSON.stringify({

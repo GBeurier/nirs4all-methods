@@ -11,17 +11,13 @@ import os
 import platform
 import subprocess
 import sys
-import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from contextlib import redirect_stdout
 from contextvars import ContextVar
 from dataclasses import replace
 from functools import cache
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import n4m
 import nirs4all
@@ -29,7 +25,6 @@ import numpy as np
 from n4m import roles
 from n4m._ffi import lib, library_path
 from nirs4all.data import SpectroDataset
-from nirs4all.pipeline.config.component_serialization import serialize_component
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
@@ -38,6 +33,7 @@ from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import make_pipeline
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
     SDK_ENGINE,
@@ -45,7 +41,6 @@ from benchmarks.cross_binding.pipeline_qualification import (
     prediction_runtime_identity,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
 )
 from benchmarks.cross_binding.prediction_library_evidence import (
     BAGGING_SKLEARN,
@@ -865,12 +860,12 @@ def sdk_model(step: dict):
 class Float64Regressor(RegressorMixin, BaseEstimator):
     """Run both estimators with binary64 arithmetic on the same SDK input."""
 
-    def __init__(self, estimator, fit_inputs=None):
+    def __init__(self, estimator, fit_operands=None):
         self.estimator = estimator
-        self.fit_inputs = fit_inputs
+        self.fit_operands = fit_operands
 
     def fit(self, X, y, *, sample_weight=None):
-        fit_inputs = dict(self.fit_inputs or {})
+        fit_inputs = dict(self.fit_operands or {})
         if sample_weight is not None:
             fit_inputs["sample_weight"] = sample_weight
             receipts = _WEIGHT_RECEIPTS.get()
@@ -895,19 +890,16 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
         self.estimator_ = clone(self.estimator).fit(x_fit, y_fit, **fit_inputs)
         return self
 
-    def predict(self, X):
+    def predict(self, X, sample_ids=None):
         x_eval = np.asarray(X, dtype=np.float64)
+        values = self.estimator_.predict(x_eval)
         receipt = _REFIT_RECEIPT.get()
-        if (
-            receipt is not None
-            and receipt.get("estimator") is self
-            and len(x_eval) == receipt["eval_rows"]
-        ):
-            fingerprint = prediction_fit_fingerprints({"x_eval": x_eval})["x_eval"]
-            values = self.estimator_.predict(x_eval)
-            receipt["predictions"].append((fingerprint, values.copy()))
-            return values
-        return self.estimator_.predict(x_eval)
+        ids = list(sample_ids)
+        if receipt is not None and receipt.get("estimator") is self and sorted(ids) == sorted(receipt["eval_ids"]):
+            rows = [ids.index(identifier) for identifier in receipt["eval_ids"]]  # The SDK gives them in its order.
+            fingerprint = prediction_fit_fingerprints({"x_eval": x_eval[rows]})["x_eval"]
+            receipt["predictions"].append((fingerprint, values[rows]))
+        return values
 
 
 _REFIT_RECEIPT: ContextVar[dict | None] = ContextVar(
@@ -917,10 +909,9 @@ _REFIT_RECEIPT: ContextVar[dict | None] = ContextVar(
 
 def materialize_prediction_dataset(
     case: str, inputs: dict, recipe: dict
-) -> tuple[SpectroDataset, list[str]]:
+) -> SpectroDataset:
     """Materialize the recorded fit and evaluation partitions in the SDK."""
     data = SpectroDataset(case)
-    sample_ids: list[str] = []
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
         if block["x_dtype"] != "float32":
@@ -930,20 +921,16 @@ def materialize_prediction_dataset(
         data.add_targets(np.asarray(block["y"]))
         metadata = {"sample_id": block["sample_ids"]}
         if recipe.get("fit_influence"):
-            metadata.update(
-                physical_sample_id=block["physical_sample_ids"],
-                representation=["observation"] * len(block["sample_ids"]),
-            )
-        data.add_metadata(np.column_stack(list(metadata.values())), list(metadata))
-        sample_ids.extend(block["sample_ids"])
-        stored = data.x({"partition": partition})
-        if stored.dtype != values.dtype or not np.array_equal(
-            stored, values, equal_nan=True
-        ):
-            raise ValueError(f"{case}: SDK changed the {role} input values or dtype")
+            # Each physical sample has the same influence on the fit.
+            samples = block["physical_sample_ids"]
+            counts = Counter(samples)
+            metadata["fit_weight"] = [1.0 / counts[sample] for sample in samples]
+        data.add_metadata(np.column_stack([np.asarray(column, dtype=object) for column in metadata.values()]), list(metadata))
+        if not np.array_equal(data.x({"partition": partition}), values, equal_nan=True):
+            raise ValueError(f"{case}: SDK changed the {role} input values")
 
     data.set_task_type("regression")
-    return data, sample_ids
+    return data
 
 
 def prediction_fit_arrays(data: SpectroDataset) -> dict[str, np.ndarray]:
@@ -970,17 +957,16 @@ def sdk_predictions(
     model_factory: Callable = sdk_model,
     record_refit_inputs: bool = False,
     sdk_archive_path: Path | None = None,
-    require_recipe_file: bool = False,
 ) -> dict:
     """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
     if sdk_archive_path is not None and recipe["engine"] != "dag-ml":
         raise ValueError(f"{case}: SDK archive requires DAG-ML execution")
-    data, sample_ids = materialize_prediction_dataset(case, inputs, recipe)
+    data = materialize_prediction_dataset(case, inputs, recipe)
     refit = None
     if record_refit_inputs:
         refit = {
             "fit_rows": len(inputs["fit"]["sample_ids"]),
-            "eval_rows": len(inputs["evaluate"]["sample_ids"]),
+            "eval_ids": inputs["evaluate"]["sample_ids"],
             "inputs": {},
             "predictions": [],
         }
@@ -998,76 +984,37 @@ def sdk_predictions(
     if recipe.get("target_domain"):
         domain = inputs["target_domain"]
         ids = domain["sample_ids"]
-        if len(set(ids)) != len(domain["x"]) or set(ids) & set(sample_ids):
+        if len(set(ids)) != len(domain["x"]) or set(ids) & {
+            *inputs["fit"]["sample_ids"], *inputs["evaluate"]["sample_ids"]
+        }:
             raise ValueError(
                 f"{case}: target-domain calibration rows have invalid identities"
             )
         fit_inputs["X_target"] = domain["x"]
     model_config = {"model": Float64Regressor(model_factory(learner), fit_inputs)}
-    if recipe.get("na_policy"):
-        model_config["na_policy"] = recipe["na_policy"]
+    # The SDK gives the missing values of a recipe with ``na_policy`` "ignore" to the model.
     if recipe.get("fit_influence"):
-        model_config["fit_influence"] = recipe["fit_influence"]
-    steps = [KFold(**folds["params"]), model_config]
-    sdk_execution = {}
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        pipeline: list | str = steps
-        pipeline_path = (
-            sdk_archive_path.with_suffix(".pipeline.json")
-            if sdk_archive_path is not None else Path(work) / "pipeline.json"
+        model_config["fit_inputs"] = {"sample_weight": "fit_weight"}
+    weights = [] if recipe.get("fit_influence") else None
+    token = _WEIGHT_RECEIPTS.set(weights)
+    refit_token = _REFIT_RECEIPT.set(refit)
+    try:
+        result, engine_receipt, elapsed_ms = python_sdk.run(
+            [KFold(**folds["params"]), model_config], data, engine=recipe["engine"],
+            save_artifacts=sdk_archive_path is not None, random_state=0,
         )
-        if require_recipe_file or recipe["engine"] == "dag-ml":
-            executed_recipe = json.dumps(serialize_component(steps), allow_nan=False)
-            pipeline_path.parent.mkdir(parents=True, exist_ok=True)
-            pipeline_path.write_text(executed_recipe, encoding="utf-8")
-            pipeline = str(pipeline_path)
-            sdk_execution = {
-                "entry_point": "nirs4all.run",
-                "recipe_format": "json",
-                "recipe": executed_recipe,
-                "recipe_sha256": hashlib.sha256(executed_recipe.encode("utf-8")).hexdigest(),
-            }
-        started = perf_counter()
-        weights = [] if recipe.get("fit_influence") else None
-        token = _WEIGHT_RECEIPTS.set(weights)
-        refit_token = _REFIT_RECEIPT.set(refit)
-        try:
-            result, engine_receipt = run_sdk_strict(
-                pipeline,
-                data,
-                engine=recipe["engine"],
-                workspace_path=work,
-                save_artifacts=sdk_archive_path is not None,
-                save_charts=False,
-                refit=True,
-                verbose=0,
-            )
-        finally:
-            _WEIGHT_RECEIPTS.reset(token)
-            _REFIT_RECEIPT.reset(refit_token)
-        elapsed_ms = (perf_counter() - started) * 1000
-        records = result.predictions.filter_predictions(
-            partition="test", fold_id="final"
-        )
-        if sdk_archive_path is not None:
-            if engine_receipt["engine"] != "dag-ml":
-                raise ValueError(f"{case}: SDK archive requires DAG-ML execution")
-            result.export(sdk_archive_path)
-            sdk_execution["recipe_file"] = pipeline_path.name
-            with sdk_archive_path.open("rb") as archive:
-                sdk_execution["archive_sha256"] = hashlib.file_digest(archive, "sha256").hexdigest()
-    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught):
-        raise ValueError(f"{case}: the SDK reported a legacy execution during a strict DAG-ML run")
-    if len(records) != 1:
-        raise ValueError(
-            f"{case}: expected one full-calibration refit from the requested SDK route"
-        )
-    record = records[0]
+    finally:
+        _WEIGHT_RECEIPTS.reset(token)
+        _REFIT_RECEIPT.reset(refit_token)
+    sdk_execution = engine_receipt.pop("sdk_execution")
+    if sdk_archive_path is not None:
+        pipeline_path = sdk_archive_path.with_suffix(".pipeline.json")
+        pipeline_path.write_text(sdk_execution["recipe"], encoding="utf-8")
+        result.export(sdk_archive_path)
+        sdk_execution["recipe_file"] = pipeline_path.name
+        with sdk_archive_path.open("rb") as archive:
+            sdk_execution["archive_sha256"] = hashlib.file_digest(archive, "sha256").hexdigest()
+    record = python_sdk.final_row(result)
     if weights is not None:
         fit_ids = inputs["fit"]["physical_sample_ids"]
         expected = []
@@ -1082,22 +1029,8 @@ def sdk_predictions(
             raise ValueError(
                 f"{case}: observed fit weights differ from the recorded physical sample groups"
             )
-    indices = record["sample_indices"]
     expected_ids = inputs["evaluate"]["sample_ids"]
-    if (
-        len(indices) != len(expected_ids)
-        or len(set(indices)) != len(indices)
-        or any(index < 0 or index >= len(sample_ids) for index in indices)
-    ):
-        raise ValueError(f"{case}: the SDK returned invalid evaluation indices")
-    mapped_ids = [sample_ids[index] for index in indices]
-    if set(mapped_ids) != set(expected_ids):
-        raise ValueError(
-            f"{case}: the SDK returned rows outside the evaluation partition"
-        )
-    row_by_id = {key: position for position, key in enumerate(mapped_ids)}
-    values = np.asarray(record["y_pred"]).reshape(len(mapped_ids), -1)
-    ordered = values[[row_by_id[key] for key in expected_ids]]
+    ordered = python_sdk.aligned([record], expected_ids)
     expected = np.asarray(inputs["evaluate"]["y"])
     if ordered.shape != expected.shape or not np.isfinite(ordered).all():
         raise ValueError(f"{case}: unusable SDK prediction shape or values")
@@ -1106,7 +1039,7 @@ def sdk_predictions(
         fingerprints = {
             fingerprint
             for fingerprint, prediction in refit["predictions"]
-            if np.array_equal(prediction.reshape(values.shape), values)
+            if np.array_equal(prediction.reshape(ordered.shape), ordered)
         }
         if len(fingerprints) != 1 or "estimator" not in refit:
             raise ValueError(
@@ -1130,7 +1063,7 @@ def sdk_predictions(
         ],
         "metrics": {"heldout_rmse": float(np.sqrt(np.mean(np.square(residuals))))},
         "engine_receipt": engine_receipt,
-        **({"sdk_execution": sdk_execution} if sdk_execution else {}),
+        "sdk_execution": sdk_execution,
         "elapsed_ms": elapsed_ms,
     }
 

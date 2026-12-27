@@ -57,7 +57,7 @@ def direct_retention(inputs: dict, recipe: dict, *, native_runner=None) -> dict:
     method, params = step["method"], step["params"]
     if native_runner:
         operator = retention.CppSampleFilter(
-            method, params, native_runner, retention.calibration_sha256(x),
+            method, params, native_runner, len(x), retention.calibration_sha256(x),
             retention.calibration_sha256(y) if method == "filters.y_outlier" else None,
         )
     elif step["operand"] == "reference":

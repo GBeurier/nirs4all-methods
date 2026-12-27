@@ -47,7 +47,7 @@ const named = transform && archived.recipe.inputProfile === NAMED_AXIS_PROFILE;
 const positional = transform && archived.recipe.inputProfile === POSITIONAL_PROFILE;
 const execute = () => (classify ? sdkClassifications : named ? sdkNamedAxisSpectra : positional ? sdkPositionalOutput
   : transform ? sdkSpectra : sdkPredictions)(
-  core.N4mRolePipeline, methods, archived.recipe, archived.dataset,
+  core, methods, archived.recipe, archived.dataset,
 );
 const check = (observations, evidence = archived) => classify
   ? compareClassOutputs(observations, evidence, tolerance)

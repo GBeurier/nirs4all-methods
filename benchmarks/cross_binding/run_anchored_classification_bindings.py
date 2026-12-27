@@ -171,9 +171,7 @@ def sdk_requests(args, fixture, family):
     path = out / "pipeline.json"
     step = fixture["estimator"]
     params = step["params"]
-    operator = step["method"]
-    node = {"class": f"n4m:{operator}"} if family == "r" else {"operator": operator}
-    write_json(path, {"pipeline": [{**node, "params": params}]})
+    write_json(path, {"pipeline": [{"class": f"n4m:{step['method']}", "params": params}]})
     return [
         {
             **request,
@@ -247,7 +245,7 @@ def native_host_results(args, fixtures, available, family, mode):
                 api = (
                     "nirs4all::nirs4all_run"
                     if family == "r"
-                    else "nirs4all.runHostPipeline"
+                    else "nirs4all.run"
                 )
                 row["sdk_execution"] = {
                     "entry_point": api,

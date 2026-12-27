@@ -31,8 +31,13 @@ class StagedCampaign(RegressorMixin, BaseEstimator):
         self.x_digest = x_digest
         self.y_digest = y_digest
 
+    fitted = None
+
     def fit(self, X, y):
-        """Refuse any change of the calibration cohort before entering selection."""
+        """Refuse any change of the calibration cohort before entering selection. The model of the fold does nothing."""
+        self.model_ = None
+        if len(X) < len(self.sample_ids):
+            return self
         x = np.ascontiguousarray(X, dtype=np.float64)
         targets = np.asarray(y, dtype=np.float64).ravel()
         if (
@@ -44,8 +49,11 @@ class StagedCampaign(RegressorMixin, BaseEstimator):
         self.outcome_, self.model_ = fit_campaign(
             self.sample_ids, x, targets, self.request
         )
+        type(self).fitted = self
         return self
 
     def predict(self, X):
         """Predict through the model selected and refitted by the inner campaign."""
+        if self.model_ is None:
+            return np.zeros(len(X))
         return self.model_.predict(np.ascontiguousarray(X, dtype=np.float64)).ravel()

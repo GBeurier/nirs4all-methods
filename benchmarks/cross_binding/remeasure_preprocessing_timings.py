@@ -64,7 +64,6 @@ from benchmarks.cross_binding.run_domain_transform_qualification import (
 )
 from benchmarks.cross_binding.run_reference_transform_fixtures import (
     MethodsResampler,
-    Resampler,
     SpectraTransformerMixin,
     matrix,
     operands,
@@ -188,11 +187,6 @@ def prepared_spectral(inputs, recipe):
 
         def calculate(model):
             model.fit(train, y, axis=train_axis)
-            return model.transform(x)
-    elif isinstance(prototype, Resampler):
-
-        def calculate(model):
-            model.fit(train, y, wavelengths=train_axis)
             return model.transform(x)
     elif isinstance(prototype, SpectraTransformerMixin):
         if fit["axis_unit"] != query["axis_unit"] or not np.array_equal(

@@ -227,7 +227,7 @@ def merge_octave_predictions(cases, root):
                             f"{job['scenario']}: Octave ran a different pipeline"
                         )
                     run["sdk_execution"] = {
-                        "entry_point": "nirs4all.runHostPipeline",
+                        "entry_point": "nirs4all.run",
                         "recipe_format": "json",
                         "recipe_sha256": sha,
                     }

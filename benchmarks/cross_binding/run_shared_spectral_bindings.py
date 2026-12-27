@@ -137,7 +137,7 @@ def _prediction_scope(root, method, case, revision):
     owner, identity, portable, step, fingerprints = _prediction_operand(root, method, case, revision)
     if step.get("sdk_adapter") or "dag_recipe" in step:
         raise ValueError("the prediction requires a specialized solver invocation")
-    data, _ = materialize_prediction_dataset(case["id"], owner["dataset"], owner["recipe"])
+    data = materialize_prediction_dataset(case["id"], owner["dataset"], owner["recipe"])
     arrays = prediction_fit_arrays(data)
     actual = prediction_fit_fingerprints(arrays)
     inputs = {field: arrays[source] for field, source in (("X", "x_train"), ("X_eval", "x_eval"), ("y", "y_train"))}

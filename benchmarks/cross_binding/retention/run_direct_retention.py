@@ -65,6 +65,7 @@ def measure(root, method, case, runner, metadata):
         method,
         params,
         runner,
+        len(x),
         calibration_sha256(x),
         calibration_sha256(y) if method == "filters.y_outlier" else None,
     ).fit(x, y)

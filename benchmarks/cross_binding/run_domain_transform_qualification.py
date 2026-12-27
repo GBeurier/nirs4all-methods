@@ -1,29 +1,24 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run explicit paired-domain qualification controllers through the Python SDK."""
+"""Run explicit paired-domain qualification steps through the Python SDK."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
-import warnings
 from collections import defaultdict
-from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
 from n4m.decomposition import GCU, LVSE
 from n4m.domain_adaptation.orthogonalization import EPO
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
+from sklearn.base import BaseEstimator, OneToOneFeatureMixin, TransformerMixin
 from sklearn.decomposition import NMF, PCA
 from sklearn.linear_model import LinearRegression, Ridge
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_ENCODER_CONTROLLER,
     CPP_REFERENCE_OPERATOR,
@@ -33,13 +28,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
     CAPTURE,
     UNIT,
-    CaptureSpectra,
+    captured_spectra,
     compare,
     runtime_versions,
     sdk_run_runtime,
@@ -317,108 +310,92 @@ def domain_estimator(step, profile, native_probe=None):
     return estimator
 
 
-@register_controller
-class QualificationDomainController(OperatorController):
-    """Feed explicit, identity-aligned auxiliary inputs to a tested transform."""
+class DomainStep(TransformerMixin, BaseEstimator):
+    """Feed explicit, identity-aligned auxiliary inputs to a tested transform.
 
+    ``config`` holds the declared inputs of the ``route``. The tested transform learns from the ``rows`` of the whole
+    calibration cohort. The model of the fold reads its rows unchanged. Some transforms own a native handle that cannot
+    be saved, so the run keeps the fitted transform in this process.
+    """
+
+    fitted = None
     raw_axis = None
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword in {PAIRED, EXTERNAL, AXIS_CONVERSION, ENCODING}
+    def __init__(self, route, config, rows):
+        self.route = route
+        self.config = config
+        self.rows = rows
 
-    @classmethod
-    def use_multi_source(cls):
-        return False
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        config = step_info.original_step[step_info.keyword]
-        step = config["step"]
-        estimator = domain_estimator(step, step_info.keyword, config.get("native_probe"))
-        train = context.with_partition("train").selector
-        fit_ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
-        all_ids = dataset.metadata(context.selector, columns=["sample_id"])[
-            "sample_id"
-        ].to_list()
-        fit = np.asarray(dataset.x(train), dtype=np.float64)
-        source = np.asarray(dataset.x(context.selector), dtype=np.float64)
-        if step_info.keyword == PAIRED:
-            domain = config["domain"]
-            if (
-                domain["domain_id"] != "target_instrument"
-                or domain["axis"] != dataset.wavelengths_cm1().tolist()
-                or domain["axis_unit"] != dataset.header_unit(0)
-                or len(domain["sample_ids"]) != len(fit_ids)
-                or len(set(domain["sample_ids"])) != len(fit_ids)
-                or set(domain["sample_ids"]) & set(all_ids)
-            ):
-                raise ValueError("Invalid target-domain identity or physical axis")
-            target = aligned_values(fit_ids, domain, "x")
-            if target.shape != fit.shape:
+    def fit(self, X, y=None, sample_ids=None):
+        self.active_ = len(X) == self.rows
+        if not self.active_:
+            return self
+        step, route = self.config["step"], self.route
+        estimator = domain_estimator(step, route, self.config.get("native_probe"))
+        if route == PAIRED:
+            target = aligned_values(sample_ids, self.config["domain"], "x")
+            if target.shape != X.shape:
                 raise ValueError("Paired calibration spectra must share shape")
-            corrected = estimator.fit(fit, X_target=target).transform(source)
-        elif step_info.keyword == AXIS_CONVERSION:
-            params = step["params"]
-            unit = dataset.header_unit(0)
-            if unit != params["source_unit"]:
-                raise ValueError(
-                    f"Expected fitted input axis unit {params['source_unit']}, got {unit}"
-                )
-            axis = dataset.float_headers(0)
-            corrected = estimator.fit(fit, axis=axis).transform(source)
+            estimator.fit(X, X_target=target)
+        elif route == AXIS_CONVERSION:
+            estimator.fit(X, axis=np.asarray(self.config["axis"], dtype=np.float64))
             target_axis = np.asarray(
                 estimator.fit_result_["axis"], dtype=np.float64
             ).ravel()
-            if target_axis.shape != axis.shape or not np.all(np.diff(target_axis) > 0):
+            if target_axis.shape != (X.shape[1],) or not np.all(np.diff(target_axis) > 0):
                 raise ValueError(
                     "Axis conversion must emit ascending physical coordinates of the fitted width"
                 )
             type(self).raw_axis = target_axis.tolist()
-        elif step_info.keyword == ENCODING:
-            try:
-                estimator.fit(fit)
-                corrected = estimator.transform(source)
-                if isinstance(estimator, (LVSE, LocalVarianceReference)) or step.get("encoding_kind") == 0:
-                    calibration = estimator.transform(fit)
-                    peak = calibration[
-                        np.argmax(np.abs(calibration), axis=0),
-                        np.arange(calibration.shape[1]),
-                    ]
-                    corrected *= np.copysign(1, peak)
-            finally:
-                if isinstance(estimator, (LVSE, GCU)):
-                    estimator.close()
+        elif route == ENCODING:
+            estimator.fit(X)
+            self.signs_ = 1
+            if isinstance(estimator, (LVSE, LocalVarianceReference)) or step.get("encoding_kind") == 0:
+                calibration = estimator.transform(X)
+                self.signs_ = np.copysign(1, calibration[
+                    np.argmax(np.abs(calibration), axis=0),
+                    np.arange(calibration.shape[1]),
+                ])
         else:
-            d_fit = aligned_values(fit_ids, config["calibration_d"], "values")
-            d_all = aligned_values(all_ids, config["all_d"], "values")
-            all_rows = {identifier: index for index, identifier in enumerate(all_ids)}
-            if not np.array_equal(
-                d_fit, d_all[[all_rows[identifier] for identifier in fit_ids]]
-            ):
+            d_fit = aligned_values(sample_ids, self.config["calibration_d"], "values")
+            if not np.array_equal(d_fit, self._measured(sample_ids)):
                 raise ValueError(
                     "Calibration rows must have the same measured d at fit and apply"
                 )
-            corrected = estimator.fit(fit, d_fit).transform_with_d(source, d_all)
+            estimator.fit(X, d_fit)
+        type(self).fitted = estimator
+        return self
+
+    def _measured(self, sample_ids):
+        """The measured d of the rows of one call."""
+        block = self.config["all_d"]
+        values = dict(zip(block["source_sample_ids"], block["values"], strict=True))
+        return np.array([values[identifier] for identifier in sample_ids], dtype=np.float64)
+
+    def transform(self, X, sample_ids=None):
+        if not self.active_:
+            return X
+        if self.route == EXTERNAL:
+            corrected = self.fitted.transform_with_d(X, self._measured(sample_ids))
+        else:
+            corrected = self.fitted.transform(X)
+        if self.route == ENCODING:
+            corrected = corrected * self.signs_
         if (
             corrected.ndim != 2
-            or corrected.shape[0] != source.shape[0]
+            or corrected.shape[0] != X.shape[0]
             or not corrected.shape[1]
-            or (step_info.keyword != ENCODING and corrected.shape != source.shape)
+            or (self.route != ENCODING and corrected.shape != X.shape)
             or not np.isfinite(corrected).all()
         ):
             raise ValueError(
                 "Domain correction changed observation shape or emitted nonfinite values"
             )
-        processing = dataset.features_processings(0)
-        dataset.replace_features(processing, corrected, processing, source=0)
-        if step_info.keyword == AXIS_CONVERSION:
-            # Follow the SDK resampler's header update, retaining the raw fitted
-            # coordinates separately and using a common display precision.
-            headers = [f"{value:.12g}" for value in target_axis]
-            dataset._features.sources[0].set_headers(
-                headers, unit=params["target_unit"]
-            )
-        return context, None
+        return corrected
+
+
+class AlignedDomainStep(OneToOneFeatureMixin, DomainStep):
+    """A domain step with one column for each input column, so that the SDK keeps the spectral axis."""
 
 
 PAIRED_METHODS = {
@@ -444,68 +421,54 @@ REFERENCE_FACTORIES = {
 
 
 def sdk_run(scenario, inputs, recipe, *, native_probe=None):
-    data = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        data.add_samples(
-            np.asarray(block["x"], dtype=np.float32),
-            indexes={"partition": partition},
-            headers=[str(v) for v in block["axis"]],
-            header_unit=block["axis_unit"],
-        )
-        data.add_targets(np.arange(len(block["x"]), dtype=float))
-        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-
+    fit = inputs["fit"]
     step, observer = recipe["pipeline"]
     route = step["controller"]
     if route == PAIRED:
-        config = {"step": step, "domain": inputs["target_domain"]}
+        domain = inputs["target_domain"]
+        rows = {*fit["sample_ids"], *inputs["evaluate"]["sample_ids"]}
+        if (
+            domain["domain_id"] != "target_instrument"
+            or domain["axis"] != fit["axis"]
+            or domain["axis_unit"] != fit["axis_unit"]
+            or len(domain["sample_ids"]) != len(fit["sample_ids"])
+            or len(set(domain["sample_ids"])) != len(fit["sample_ids"])
+            or set(domain["sample_ids"]) & rows
+        ):
+            raise ValueError("Invalid target-domain identity or physical axis")
+        config = {"step": step, "domain": domain}
     elif route == EXTERNAL:
         config = {
             "step": step,
             "calibration_d": inputs["calibration_d"],
             "all_d": inputs["all_d"],
         }
-    elif route in {AXIS_CONVERSION, ENCODING}:
+    elif route == AXIS_CONVERSION:
+        if fit["axis_unit"] != step["params"]["source_unit"]:
+            raise ValueError(
+                f"Expected fitted input axis unit {step['params']['source_unit']}, got {fit['axis_unit']}"
+            )
+        config = {"step": step, "axis": fit["axis"]}
+    elif route == ENCODING:
         config = {"step": step}
     else:
         raise ValueError(f"Unknown SDK qualification controller {route}")
     if native_probe is not None:
         config["native_probe"] = native_probe
-    CaptureSpectra.captured = None
-    QualificationDomainController.raw_axis = None
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(work) / "pipeline.json"
-        steps = [{route: config}, {observer["operator"]: observer.get("output", True)}]
-        execution = write_sdk_pipeline(path, steps)
-        start = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(path),
-            data,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or CaptureSpectra.captured is None
-    ):
-        raise ValueError("The strict SDK route did not capture held-out spectra")
-    result = CaptureSpectra.captured
+    step_class = DomainStep if route == ENCODING else AlignedDomainStep
+    step_class.fitted = step_class.raw_axis = None
+    transform = step_class(route, config, len(fit["sample_ids"]))
+    run, _, _, receipt, elapsed = python_sdk.capture([transform], python_sdk.dataset(scenario, inputs), engine=recipe["engine"])
+    result = captured_spectra(run, observer.get("output", True), inputs)
     if route == AXIS_CONVERSION:
-        raw = QualificationDomainController.raw_axis
-        if raw is None or result["axis_unit"] != step["params"]["target_unit"]:
-            raise ValueError("Missing or unusable SDK output axis")
-        result["raw_fitted_axis"] = raw
+        # A step in Python does not name its output columns, so the axis is the one of the fitted step.
+        raw = AlignedDomainStep.raw_axis
+        if raw is None:
+            raise ValueError("Missing output axis of the fitted step")
+        result.update(
+            axis=[float(f"{value:.12g}") for value in raw], axis_unit=step["params"]["target_unit"],
+            axis_provenance="Output axis of the fitted step", raw_fitted_axis=raw,
+        )
     elif route == ENCODING:
         if (
             result["name"] != "component_scores"
@@ -521,7 +484,7 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
         raise ValueError("SDK correction changed held-out coordinates")
     if result["sample_ids"] != inputs["evaluate"]["sample_ids"]:
         raise ValueError("SDK correction changed held-out identities or coordinates")
-    return result, {**receipt, "sdk_execution": execution}, elapsed
+    return result, receipt, elapsed
 
 
 def observations(name, fit, evaluate):
@@ -807,12 +770,12 @@ def collect_campaign(out, core_sdk, node, *, axis_only, encoding_only):
                 )
             )
             check["basis_note"] = (
-                "The SDK qualification controller publishes the fitted physical coordinates in the new unit. "
+                "The SDK qualification step publishes the fitted physical coordinates in the new unit. "
                 "Raw axes are retained and compared within 2e-15 relative tolerance; SDK headers use 12 significant digits."
             )
         elif controller == ENCODING:
             check["basis_note"] = (
-                "The explicit SDK qualification controller fits and transforms in memory. "
+                "The explicit SDK qualification step fits and transforms in memory. "
                 "The archive records held-out component scores by nonphysical component index."
             )
             if name == "lvse-heldout-scores":

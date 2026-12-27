@@ -6,30 +6,23 @@ import argparse
 import hashlib
 import json
 import os
-import sys
-import warnings
 from collections.abc import Iterator
-from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
 from n4m.roles import PLSLDA, PLSQDA, PLSLogistic, SparsePLSDA
-from nirs4all.data.dataset import SpectroDataset
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.utils.metaestimators import available_if
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     IN_N4A_SDK_ENGINES,
     SDK_ENGINE,
     collect,
     compare_classification,
     read_archive,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_predictions import (
     classification_cases,
@@ -134,7 +127,7 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     """Use a matched owner or reference classifier without changing its observation field."""
 
     fit_data: tuple[np.ndarray, np.ndarray] | None = None
-    evaluation_data: np.ndarray | None = None
+    evaluation_ids: list | None = None
     captured_scores: np.ndarray | None = None
     observed_full_fit: bool = False
     # Fields observed on the held-out rows of the verified full refit.
@@ -193,25 +186,27 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
             self.estimator_.fit(x, np.eye(len(self.classes_))[labels], y_labels=labels)
         return self
 
-    def predict(self, X: np.ndarray) -> np.ndarray:
+    def predict(self, X: np.ndarray, sample_ids=None) -> np.ndarray:
         x = np.asarray(X, dtype=np.float64)
-        observed = self.is_full_refit_ and np.array_equal(x, type(self).evaluation_data)
+        ids, wanted = list(sample_ids), type(self).evaluation_ids
+        observed = self.is_full_refit_ and sorted(ids) == sorted(wanted)
+        rows = [ids.index(identifier) for identifier in wanted] if observed else None  # The SDK gives them in its order.
         if self.operand == "binding":
             labels = self.estimator_.predict(x)
             if observed:
-                type(self).effective_inputs["x_eval"] = x.copy()
+                type(self).effective_inputs["x_eval"] = x[rows]
                 if self.observation == "decision_scores":
-                    type(self).captured_scores = self.estimator_.decision_function(x)
+                    type(self).captured_scores = self.estimator_.decision_function(x)[rows]
                 for field in type(self).capture_fields:
                     type(self).captured_fields[field] = getattr(
                         self.estimator_, FIELD_TO_ROLE[field]
-                    )(x)
+                    )(x)[rows]
             return labels
         values = self.estimator_.predict(x)
         if observed and self.observation == "decision_scores":
-            type(self).captured_scores = values
+            type(self).captured_scores = values[rows]
         if observed and "prediction_probabilities" in type(self).capture_fields:
-            type(self).captured_fields["prediction_probabilities"] = values
+            type(self).captured_fields["prediction_probabilities"] = values[rows]
         # The reference's argmax rule supplies labels to the SDK; the
         # independent matrices remain in their declared score/probability field.
         return self.classes_[np.argmax(values, axis=1)]
@@ -239,17 +234,7 @@ def sdk_classify(
     builds the estimator for a legacy ``third_party`` operand: an installed
     package in its own language that returns the declared field.
     """
-    data = SpectroDataset(scenario)
-    sample_ids = []
-    for role, partition in (("fit", "train"), ("evaluate", "test")):
-        block = inputs[role]
-        values = np.asarray(block["x"], dtype=np.float32)
-        data.add_samples(values, indexes={"partition": partition})
-        data.add_targets(np.asarray(block["y"], dtype=np.int64))
-        data.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
-        sample_ids.extend(block["sample_ids"])
-        if not np.array_equal(data.x({"partition": partition}), values):
-            raise ValueError(f"{scenario}: SDK changed its input spectra")
+    data = python_sdk.dataset(scenario, inputs)
     data.set_task_type("multiclass_classification")
     class_order = inputs["classes"]
     if class_order != CLASSES:
@@ -272,16 +257,12 @@ def sdk_classify(
         np.array(inputs["fit"]["x"]),
         np.array(inputs["fit"]["y"]),
     )
-    QualifiedClassifier.evaluation_data = np.array(inputs["evaluate"]["x"])
+    QualifiedClassifier.evaluation_ids = inputs["evaluate"]["sample_ids"]
     QualifiedClassifier.captured_scores = None
     QualifiedClassifier.observed_full_fit = False
-    strict_probabilities = (
-        recipe["engine"] == "dag-ml" and declared == "prediction_probabilities"
-    )
-    # The callback SDK's final prediction row carries labels only. Capture the
-    # declared probability columns from that exact fitted estimator and query.
+    # Capture the declared probability columns from the exact fitted estimator and query.
     QualifiedClassifier.capture_fields = (
-        (*extra, declared) if strict_probabilities else extra
+        (*extra, declared) if declared == "prediction_probabilities" else extra
     )
     QualifiedClassifier.captured_fields = {}
     QualifiedClassifier.effective_inputs = None
@@ -292,57 +273,19 @@ def sdk_classify(
         raise ValueError(f"{scenario}: the C++ role runner replaces only the binding operand")
     if (step["operand"] == "third_party") != (library_factory is not None):
         raise ValueError(f"{scenario}: the third_party operand and its estimator factory go together")
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(work) / "pipeline.json"
-        execution = write_sdk_pipeline(path, [StratifiedKFold(**folds["params"]), {"model": classifier}])
-        started = perf_counter()
-        result, strict_receipt = run_sdk_strict(
-            str(path),
-            data,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=True,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - started) * 1000
-        predictions = result.predictions.filter_predictions(
-            partition="test", fold_id="final"
-        )
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
-    if receipts:
-        raise ValueError(f"{scenario}: the SDK reported a legacy execution during a strict run")
-    receipt = strict_receipt
-    if len(predictions) != 1 or not QualifiedClassifier.observed_full_fit:
+    result, receipt, elapsed = python_sdk.run(
+        [StratifiedKFold(**folds["params"]), {"model": classifier}], data, engine=recipe["engine"], random_state=0
+    )
+    if not QualifiedClassifier.observed_full_fit:
         raise ValueError(
             f"{scenario}: expected the requested SDK route and one verified full-calibration refit"
         )
-    [record] = predictions
+    record = python_sdk.final_row(result)
     expected_ids = inputs["evaluate"]["sample_ids"]
-    indices = record["sample_indices"]
-    if len(indices) != len(expected_ids) or any(
-        index < 0 or index >= len(sample_ids) for index in indices
-    ):
-        raise ValueError(f"{scenario}: invalid SDK evaluation indices")
-    observed_ids = [sample_ids[index] for index in indices]
-    if set(observed_ids) != set(expected_ids):
-        raise ValueError(f"{scenario}: SDK evaluation sample IDs differ")
-    index_by_id = {key: i for i, key in enumerate(observed_ids)}
-    order = [index_by_id[key] for key in expected_ids]
-    observed = np.asarray(record["y_true"]).reshape(-1)[order]
+    observed = python_sdk.aligned([record], expected_ids, "y_true").reshape(-1)
     if not np.array_equal(observed, inputs["evaluate"]["y"]):
         raise ValueError(f"{scenario}: SDK evaluation target identities differ")
-    labels = np.asarray(record["y_pred"]).reshape(-1)[order]
+    labels = python_sdk.aligned([record], expected_ids).reshape(-1)
     codes = labels.astype(np.int64)
     if (
         not np.array_equal(labels, codes)
@@ -359,24 +302,11 @@ def sdk_classify(
     ]
     for field in fields:
         if field == declared == "prediction_probabilities":
-            stored = record["y_proba"]
-            if strict_probabilities:
-                values = np.asarray(QualifiedClassifier.captured_fields.get(field))
-                probabilities = np.asarray(stored) if stored is not None else np.empty(0)
-                if probabilities.size and (
-                    probabilities.shape != values.shape
-                    or not np.array_equal(probabilities[order], values)
-                ):
-                    raise ValueError(
-                        f"{scenario}: SDK probabilities differ from full-refit inference"
-                    )
-            else:
-                probabilities = np.asarray(stored)
-                if probabilities.shape != (len(expected_ids), len(class_order)):
-                    raise ValueError(
-                        f"{scenario}: SDK final test record does not expose class probabilities"
-                    )
-                values = probabilities[order]
+            values = np.asarray(QualifiedClassifier.captured_fields.get(field))
+            if not np.array_equal(python_sdk.aligned([record], expected_ids, "y_proba"), values):
+                raise ValueError(
+                    f"{scenario}: SDK probabilities differ from full-refit inference"
+                )
         elif field == declared:
             # The SDK store has no decision-score field. These are the
             # classifier's raw scores observed during full-refit inference.
@@ -404,7 +334,7 @@ def sdk_classify(
                 "values": values.tolist(),
             }
         )
-    return blocks, {**receipt, "sdk_execution": execution}, elapsed
+    return blocks, receipt, elapsed
 
 
 def scenarios(method: str) -> Iterator:

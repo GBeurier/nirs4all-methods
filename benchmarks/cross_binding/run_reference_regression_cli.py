@@ -76,7 +76,7 @@ def run_case(method: str, fixture: dict, native: dict, reference: dict, profile:
     result = {"method": method, "scenario": scenario}
     if native["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{scenario}: the two SDK recipes used different fixtures")
-    materialized, _ = materialize_prediction_dataset(scenario, native["dataset"], native["recipe"])
+    materialized = materialize_prediction_dataset(scenario, native["dataset"], native["recipe"])
     arrays = prediction_fit_arrays(materialized)
     effective_inputs = prediction_fit_fingerprints(arrays)
     for record in (native, reference):

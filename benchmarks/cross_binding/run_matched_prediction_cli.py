@@ -154,7 +154,7 @@ def _measure(method, verified, builds, revision, host=None):
     if any(reference["run"]["runtime"].get(key) != value for key, value in versions.items()):
         return "installed reference routes differ from the archived package versions"
 
-    data, _ = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
+    data = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
     arrays = prediction_fit_arrays(data)
     inputs = prediction_fit_fingerprints(arrays)
     if set(inputs) != INPUT_KEYS or any(
@@ -250,7 +250,7 @@ def _measure_additional_builds(method, verified, builds, revision):
 
     primary = next(edge for edge in case["comparisons"] if edge["comparison_kind"] in PRIMARY_KINDS)
     native, reference = (verified["records"][primary[key]] for key in ("left", "right"))
-    inputs, _ = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
+    inputs = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
     arrays = prediction_fit_arrays(inputs)
     fingerprints = prediction_fit_fingerprints(arrays)
     weights, proof = _sample_weight(native, reference)

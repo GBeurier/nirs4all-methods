@@ -15,7 +15,7 @@ sample filter fitted on the fit partition, whose result is the
 3. fits the same fit-only retention recipe (the filter alone: no estimator) in
    a fresh process of each route:
 
-   - ``wasm``: Core WASM ``N4mRolePipeline.fitSpectra`` + ``calibrationRetention``;
+   - ``wasm``: JavaScript SDK ``run`` (keep mask of the fitted filter);
    - ``rust-dynamic`` / ``rust-linked``: Core Rust ``N4mRolePipeline::fit_spectra``
      + ``calibration_retention`` (``--retention`` of the Rust qualification host);
    - ``r``: R SDK ``nirs4all_run`` (keep mask of the fitted filter);

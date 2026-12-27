@@ -6,18 +6,12 @@ import argparse
 import hashlib
 import json
 import os
-import sys
-import warnings
 from collections.abc import Iterator
-from contextlib import redirect_stdout
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
-import polars as pl
 from n4m.roles import (
     SPXY,
     BinnedStratifiedGroupKFold,
@@ -29,20 +23,17 @@ from n4m.roles import (
     SPXYGroupFold,
     SystematicCircular,
 )
-from nirs4all.controllers.controller import OperatorController
-from nirs4all.controllers.registry import register_controller
-from nirs4all.data.dataset import SpectroDataset
 from scipy.spatial.distance import cdist
+from sklearn.model_selection._split import GroupsConsumerMixin
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
     SDK_ENGINE,
     collect,
     compare_fold_outputs,
     read_archive,
-    run_sdk_strict,
     splitter_group_sha256,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_splitters import (
     REFS,
@@ -144,73 +135,38 @@ class IndependentSplitter:
             raise ValueError(f"Unknown independent splitter {self.method}")
 
 
-@register_controller
-class CaptureFolds(OperatorController):
-    captured: list[dict] | None = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
-
-    @classmethod
-    def use_multi_source(cls):
-        return True
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        selector = {"partition": "train"}
-        row_ids = dataset.index_column("sample", selector)
-        sample_ids = dataset.metadata(selector, columns=["sample_id"])[
-            "sample_id"
-        ].to_list()
-        by_row = dict(zip(row_ids, sample_ids, strict=True))
-        outputs = []
-        for fold_index, (train, validation) in enumerate(dataset.folds):
-            ranks = {
-                by_row[row]: sign * rank
-                for rows, sign in ((train, 1), (validation, -1))
-                for rank, row in enumerate(rows, start=1)
-            }
-            if len(train) + len(validation) != len(by_row) or set(ranks) != set(
-                sample_ids
-            ):
-                raise ValueError("Fold must partition the candidate cohort")
-            outputs.append(
-                {
-                    "name": f"fold-{fold_index}",
-                    "input_partition": "fit",
-                    "sample_ids": sample_ids,
-                    "values": [ranks[sample_id] for sample_id in sample_ids],
-                }
-            )
-        type(self).captured = outputs
-        return context, None
-
-
 class XOnlyMethodsSplitter:
-    """Expose the owner splitter's X-only inputs to the SDK signature inspection."""
+    """Call an owner splitter that reads X only. The SDK also gives the target."""
 
     def __init__(self, splitter) -> None:
         self.splitter = splitter
 
-    def split(self, X: np.ndarray) -> Iterator[tuple]:
+    def split(self, X: np.ndarray, y=None) -> Iterator[tuple]:
         yield from self.splitter.split(X)
 
 
-class GroupedMethodsSplitter:
-    """Check the SDK group identities and pass their recorded int64 representation."""
+class GroupedMethodsSplitter(GroupsConsumerMixin):
+    """Pass the recorded int64 groups to an owner splitter. The SDK gives a number to each group."""
 
     def __init__(self, splitter, group_ids: list[int]) -> None:
         self.splitter = splitter
         self.group_ids = group_ids
 
-    def input_requirements(self) -> dict[str, str]:
-        return {"groups": "required"}
+    def split(self, X: np.ndarray, y=None, groups=None) -> Iterator[tuple]:
+        if not len(set(zip(groups, self.group_ids, strict=True))) == len(set(groups)) == len(set(self.group_ids)):
+            raise ValueError("The SDK supplied different calibration groups")
+        yield from self.splitter.split(X, y, np.asarray(self.group_ids, dtype=np.int64))
 
-    def split(self, X: np.ndarray, y: np.ndarray, groups: np.ndarray) -> Iterator[tuple]:
-        recorded = np.asarray(self.group_ids, dtype=np.int64)
-        if not np.array_equal(np.asarray(groups, dtype=str), recorded.astype(str)):
-            raise ValueError("The SDK supplied different calibration group IDs")
-        yield from self.splitter.split(X, y, recorded)
+
+class OneRowGroupsSplitter:
+    """Pass recorded groups of one row each. The SDK refuses them in ``group_by``, because they keep nothing together."""
+
+    def __init__(self, splitter, group_ids: list[int]) -> None:
+        self.splitter = splitter
+        self.group_ids = group_ids
+
+    def split(self, X: np.ndarray, y=None, groups=None) -> Iterator[tuple]:
+        yield from self.splitter.split(X, y, np.asarray(self.group_ids, dtype=np.int64))
 
 
 class CppMethodsSplitter:
@@ -224,9 +180,6 @@ class CppMethodsSplitter:
         self.x_sha256 = x_sha256
         self.y_sha256 = y_sha256
         self.groups_sha256 = groups_sha256
-
-    def input_requirements(self) -> dict[str, str]:
-        return {"groups": "none" if self.groups_sha256 is None else "required"}
 
     def split(self, X: np.ndarray, y=None, groups=None) -> Iterator[tuple]:
         actual_y = None if y is None else splitter_input_sha256(y)
@@ -368,7 +321,7 @@ def splitter_operator(inputs: dict, recipe: dict, *, native_runner: dict | None 
     split, _ = recipe["pipeline"]
     if native_runner:
         fit = inputs["fit"]
-        y = np.asarray(fit["y"], dtype=np.float32) if split["adapter"] != "x-only" else None
+        y = np.asarray(fit["y"], dtype=np.float64) if split["adapter"] != "x-only" else None
         groups = np.asarray(fit["groups"], dtype="<i8") if split.get("group_by") else None
         method = split["method"]
         if not method.startswith("splitters."):
@@ -389,8 +342,10 @@ def splitter_operator(inputs: dict, recipe: dict, *, native_runner: dict | None 
         }[split["operator"]]()
     if split["adapter"] == "x-only":
         operator = XOnlyMethodsSplitter(operator)
-    elif not native_runner and split.get("group_by") and split["operator"] == f"n4m.roles.{native.__name__}":
-        operator = GroupedMethodsSplitter(operator, inputs["fit"]["groups"])
+    elif split.get("group_by"):
+        groups = inputs["fit"]["groups"]
+        shared = len(set(groups)) < len(groups)
+        operator = (GroupedMethodsSplitter if shared else OneRowGroupsSplitter)(operator, groups)
     return operator
 
 
@@ -398,61 +353,38 @@ def sdk_split(
     scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
 ) -> tuple[list[dict], dict, float]:
     """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
-    split, observer = recipe["pipeline"]
+    split, _ = recipe["pipeline"]
     operator = splitter_operator(inputs, recipe, native_runner=native_runner)
-    dataset = SpectroDataset(scenario)
-    for role, partition in (("fit", "train"), ("evaluate", "test")):
-        block = inputs[role]
-        x = np.asarray(block["x"], dtype=np.float32)
-        y = np.asarray(block["y"], dtype=np.float32)
-        dataset.add_samples(x, indexes={"partition": partition})
-        dataset.add_targets(y)
-        metadata = {"sample_id": block["sample_ids"]}
-        if "groups" in block:
-            metadata["cv_group"] = block["groups"]
-        dataset.add_metadata(pl.DataFrame(metadata))
-        selector = {"partition": partition}
-        for saved, original in ((dataset.x(selector), x), (dataset.y(selector), y)):
-            if saved.dtype != original.dtype or not np.array_equal(saved, original):
-                raise ValueError(
-                    f"{scenario}: SDK changed the {partition} input {original.shape} {original.dtype} to {saved.shape} {saved.dtype}"
-                )
-    CaptureFolds.captured = None
-    with (
-        TemporaryDirectory() as workspace,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(workspace) / "pipeline.json"
-        execution = write_sdk_pipeline(path, [
-            {"split": operator, "group_by": split["group_by"]} if split.get("group_by") else operator,
-            {observer["operator"]: True},
-        ])
-        started = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(path),
-            dataset,
-            engine=recipe.get("engine", SDK_ENGINE),
-            workspace_path=workspace,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed_ms = (perf_counter() - started) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or not CaptureFolds.captured
-    ):
-        raise RuntimeError(
-            f"{scenario}: explicit SDK splitter did not produce any folds"
+    step = {"split": operator, "group_by": split["group_by"]} if isinstance(operator, GroupedMethodsSplitter) else operator
+    result, receipt, elapsed_ms = python_sdk.run(
+        [step, python_sdk.CaptureRows()], python_sdk.dataset(scenario, inputs), engine=recipe.get("engine", SDK_ENGINE),
+        random_state=0,
+    )
+    sample_ids = inputs["fit"]["sample_ids"]
+    fold_set = result.pipeline.outcome["effective_plan"]["campaign"]["split_invocation"]["fold_set"]
+    outputs = []
+    for fold_index, fold in enumerate(fold_set["folds"]):
+        train, validation = fold["train_sample_ids"], fold["validation_sample_ids"]
+        ranks = {
+            sample_id: sign * rank
+            for ids, sign in ((train, 1), (validation, -1))
+            for rank, sample_id in enumerate(ids, start=1)
+        }
+        if len(train) + len(validation) != len(sample_ids) or set(ranks) != set(sample_ids):
+            raise ValueError("Fold must partition the candidate cohort")
+        outputs.append(
+            {
+                "name": f"fold-{fold_index}",
+                "input_partition": "fit",
+                "sample_ids": sample_ids,
+                "values": [ranks[sample_id] for sample_id in sample_ids],
+            }
         )
     if split.get("group_by"):
         cohort = inputs["fit"]
         group_by_id = dict(zip(cohort["sample_ids"], cohort["groups"], strict=True))
         validation_counts = dict.fromkeys(group_by_id, 0)
-        for fold in CaptureFolds.captured:
+        for fold in outputs:
             train_groups, validation_groups = set(), set()
             for identifier, rank in zip(
                 fold["sample_ids"], fold["values"], strict=True
@@ -470,7 +402,7 @@ def sdk_split(
             raise ValueError(
                 f"{scenario}: grouped K-fold validation must cover every sample once"
             )
-    return CaptureFolds.captured, {**receipt, "sdk_execution": execution}, elapsed_ms
+    return outputs, receipt, elapsed_ms
 
 
 def split_cases(method: str) -> Iterator[Case]:

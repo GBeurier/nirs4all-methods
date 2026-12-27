@@ -126,7 +126,7 @@ def octave_spectral_runs(source):
                     "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",
                     octave,
                     {
-                        "entry_point": "nirs4all.runHostPipeline",
+                        "entry_point": "nirs4all.run",
                         "recipe_format": "json",
                         "recipe_sha256": octave["recipe_sha256"],
                     },

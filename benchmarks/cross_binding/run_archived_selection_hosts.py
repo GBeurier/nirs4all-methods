@@ -193,7 +193,7 @@ def run_r(args, jobs, work):
 
 
 def run_wasm(args, jobs, work):
-    """One fresh Node process over the same jobs, on Core's N4mRolePipeline and the Methods WASM module."""
+    """One fresh Node process over the same jobs, on the JavaScript SDK and the Methods WASM module."""
     plan = work / "wasm-plan.json"
     write_json(plan, [{"id": name, "dataset": str(data), "recipe": str(recipe), "fold_ids": folds, "record_refusal": True}
                       for name, data, recipe, folds in jobs])
@@ -512,7 +512,7 @@ def main():
     parser.add_argument("--r-sdk-revision")
     parser.add_argument("--r-library", type=Path)
     parser.add_argument("--rscript", default="Rscript")
-    parser.add_argument("--wasm-core-sdk", type=Path, help="Core JS SDK 0.7.0 entry module (fitInputs on N4mRolePipeline.fit)")
+    parser.add_argument("--wasm-core-sdk", type=Path, help="entry module of the JavaScript SDK")
     parser.add_argument("--rust-linked", type=Path)
     parser.add_argument("--rust-dynamic", type=Path)
     args = parser.parse_args()

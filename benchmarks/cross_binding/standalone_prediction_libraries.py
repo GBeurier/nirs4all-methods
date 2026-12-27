@@ -263,7 +263,7 @@ def run(args):
                         if archive["dataset_sha256"] != identity["datasetSha256"]:
                             raise ValueError("the SDK library uses a different fixture")
                         if arrays is None:
-                            data, _ = materialize_prediction_dataset(case["id"], owner["dataset"], owner["recipe"])
+                            data = materialize_prediction_dataset(case["id"], owner["dataset"], owner["recipe"])
                             candidate = prediction_fit_arrays(data)
                             if prediction_fit_fingerprints(candidate) != inputs:
                                 raise ValueError("the standalone library would use different fit inputs")

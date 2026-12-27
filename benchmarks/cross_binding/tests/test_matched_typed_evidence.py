@@ -250,7 +250,7 @@ def test_core_wasm_routes_project_as_ordered_js_wasm_bindings(tmp_path, archives
     case = fold_case(archives)
     wasm = {**R_WASM, "observations": {"split_kind": "precomputed", "fold_set_id": "folds:n4m:splitters.kennard_stone"}}
     case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-holdout", "binding", "JavaScript",
-                               [{"operator": "nirs4all.runBrowserHoldout", "workflow": "browser_holdout_refit_replay"}],
+                               [{"operator": "nirs4all.run", "workflow": "browser_holdout_refit_replay"}],
                                {**wasm, "leakage_audit": {"passed": True}}, OWNER_FOLD, {"fit": {"sample_ids": IDS}},
                                profile=FOLD_PROFILE, comparison_scope="matched"))
     run = {"id": "core-wasm-dag-holdout", "role": "binding"}
@@ -277,7 +277,7 @@ def test_core_wasm_route_cannot_claim_the_membership_only_dag_workflow(tmp_path,
     case = fold_case(archives)
     wasm = {**R_WASM, "leakage_audit": {"passed": True}}
     case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-cv", "binding", "JavaScript",
-                               [{"operator": "nirs4all.runBrowserPipeline", "workflow": "dag_cv_refit_predict"}], wasm,
+                               [{"operator": "nirs4all.run", "workflow": "dag_cv_refit_predict"}], wasm,
                                OWNER_FOLD, {"fit": {"sample_ids": IDS}}, profile=FOLD_PROFILE, comparison_scope="matched"))
     case["comparisons"].append(fold_comparison({"id": "core-wasm-dag-cv", "role": "binding"}, {"outputs": OWNER_FOLD},
                                                {"outputs": OWNER_FOLD, "runtime": wasm}))

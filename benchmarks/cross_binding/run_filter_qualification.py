@@ -6,13 +6,8 @@ import argparse
 import hashlib
 import json
 import os
-import sys
-import warnings
-from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import n4m.outlier_detection as native_filters
 import numpy as np
@@ -22,20 +17,16 @@ from n4m.roles import (
     XOutlierFilter,
     YOutlierFilter,
 )
-from nirs4all.controllers.controller import OperatorController
-from nirs4all.controllers.registry import register_controller
-from nirs4all.data.dataset import SpectroDataset
 from nirs4all.operators.filters.base import SampleFilter
 from scipy.stats import chi2, median_abs_deviation
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.filter_cases import filter_cases
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
     compare_retention,
     read_archive,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
@@ -195,17 +186,21 @@ class CompositeSampleFilter(SampleFilter):
 
 
 class CppSampleFilter(SampleFilter):
-    """Run the standalone C ABI filter on the SDK calibration partition."""
+    """Run the standalone C ABI filter on the ``rows`` of the SDK calibration partition. The model of the fold keeps its rows."""
 
-    def __init__(self, method: str, params: dict, runner: dict, input_sha256: str, target_sha256: str | None = None):
+    def __init__(self, method: str, params: dict, runner: dict, rows: int, input_sha256: str,
+                 target_sha256: str | None = None):
         super().__init__()
         self.method = method
         self.params = params
         self.runner = runner
+        self.rows = rows
         self.input_sha256 = input_sha256
         self.target_sha256 = target_sha256
 
     def fit(self, X, y=None):
+        if len(X) != self.rows:
+            return self
         self.check_calibration(X, y)
         self.calibration_ = X
         self.targets_ = y if self.target_sha256 is not None else None
@@ -232,6 +227,8 @@ class CppSampleFilter(SampleFilter):
         return {"mode": mode, "absolute_threshold": threshold, **quality}
 
     def get_mask(self, X, y=None) -> np.ndarray:
+        if len(X) != self.rows:
+            return np.ones(len(X), dtype=bool)
         self.check_calibration(X, y)
         probe = self.runner
         mask, _ = probe_transform(
@@ -250,32 +247,6 @@ def calibration_sha256(values) -> str:
     return hashlib.sha256(np.ascontiguousarray(values, dtype="<f8").tobytes()).hexdigest()
 
 
-@register_controller
-class CaptureRetention(OperatorController):
-    captured: dict | None = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
-
-    @classmethod
-    def use_multi_source(cls):
-        return True
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        type(self).captured = {}
-        for role, partition in (("fit", "train"), ("evaluate", "test")):
-            selector = context.with_partition(partition).selector
-            ids = dataset.metadata(
-                selector, columns=["sample_id"], include_augmented=False
-            )["sample_id"].to_list()
-            type(self).captured[role] = (
-                ids,
-                dataset.x(selector, include_augmented=False),
-            )
-        return context, None
-
-
 def sdk_filter(
     scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
 ) -> tuple[dict, dict, float]:
@@ -286,7 +257,7 @@ def sdk_filter(
             raise ValueError(f"{scenario}: the C++ probe requires a calibrated Methods filter route")
         fit = inputs["fit"]
         operator = CppSampleFilter(
-            method, params, native_runner, calibration_sha256(fit["x"]),
+            method, params, native_runner, len(fit["x"]), calibration_sha256(fit["x"]),
             calibration_sha256(fit["y"]) if method == "filters.y_outlier" else None,
         )
     elif step["operand"] == "reference":
@@ -296,42 +267,10 @@ def sdk_filter(
     else:
         operator = ROLES[method](**params)
 
-    dataset = SpectroDataset(scenario)
-    for role, partition in (("fit", "train"), ("evaluate", "test")):
-        data = inputs[role]
-        dataset.add_samples(
-            np.asarray(data["x"], dtype=np.float32), indexes={"partition": partition}
-        )
-        dataset.add_targets(np.asarray(data["y"], dtype=np.float32))
-        dataset.add_metadata(np.array(data["sample_ids"])[:, None], ["sample_id"])
-
-    CaptureRetention.captured = None
-    with (
-        TemporaryDirectory() as workspace,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(workspace) / "pipeline.json"
-        execution = write_sdk_pipeline(path, [{"exclude": operator}, {observer["operator"]: True}])
-        started = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(path),
-            dataset,
-            engine=recipe.get("engine", SDK_ENGINE),
-            workspace_path=workspace,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed_ms = (perf_counter() - started) * 1000
-    captured = CaptureRetention.captured
-    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught) or captured is None:
-        raise RuntimeError(
-            f"{scenario}: the SDK did not run the calibration exclusion recipe"
-        )
-    retained_ids, retained_rows = captured["fit"]
+    _, captured, held_out, receipt, elapsed_ms = python_sdk.capture(
+        [{"exclude": operator}], python_sdk.dataset(scenario, inputs), engine=recipe.get("engine", SDK_ENGINE)
+    )
+    retained_ids, retained_rows = captured["ids"], captured["x"]
     candidate_ids = inputs["fit"]["sample_ids"]
     retained = set(retained_ids)
     mask = [identifier in retained for identifier in candidate_ids]
@@ -350,10 +289,7 @@ def sdk_filter(
         raise ValueError(
             f"{scenario}: SDK exclusion changed or misaligned retained features"
         )
-    evaluate_ids, evaluate_rows = captured["evaluate"]
-    if evaluate_ids != inputs["evaluate"]["sample_ids"] or not np.array_equal(
-        evaluate_rows, inputs["evaluate"]["x"]
-    ):
+    if not np.array_equal(held_out["x"], inputs["evaluate"]["x"]):
         raise ValueError(
             f"{scenario}: SDK exclusion changed the declared test partition"
         )
@@ -365,7 +301,7 @@ def sdk_filter(
             "values": mask,
             "retained_ids": retained_ids,
         },
-        {**receipt, "sdk_execution": execution},
+        receipt,
         elapsed_ms,
     )
 
