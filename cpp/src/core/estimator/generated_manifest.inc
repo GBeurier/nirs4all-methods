@@ -2968,8 +2968,8 @@ const ParamSpec kParams_preprocessing_specialized_fck_static[] = {
     {"kernel", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_specialized_fck_static_kernel, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_specialized_fck_static_kernel, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_specialized_fck_static_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_specialized_fck_static_preset, 2, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_specialized_fck_static_0[] = {{6, INT64_C(1), 0.0, true}, {4, INT64_C(3), 0.0, true}};
-const PresetSpec kPresets_preprocessing_specialized_fck_static[] = {{"differint", "Weights of differint 1.0.0 GLcoeffs over the channels of the spectrum, as in the published finite sum", kPresetValues_preprocessing_specialized_fck_static_0, 2}};
+const PresetValue kPresetValues_preprocessing_specialized_fck_static_0[] = {{6, INT64_C(1), 0.0, true}, {4, INT64_C(4), 0.0, true}};
+const PresetSpec kPresets_preprocessing_specialized_fck_static[] = {{"differint", "Function GL of differint 1.0.0, with kernel_size equal to the number of channels, which is even. GL convolves without padding, so the end of the spectrum enters its first channels", kPresetValues_preprocessing_specialized_fck_static_0, 2}};
 const std::int64_t kDefault_preprocessing_transfer_direct_standardization_fit_intercept[] = {1};
 const double kDefault_preprocessing_transfer_direct_standardization_ridge[] = {0.0};
 const ParamSpec kParams_preprocessing_transfer_direct_standardization[] = {

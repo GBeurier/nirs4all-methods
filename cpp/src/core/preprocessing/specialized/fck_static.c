@@ -59,7 +59,8 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
         !(sigma > 0) || n_orders > INT32_MAX / n_scales / count) return NULL;
     int32_t kernel_size = 0;
     for (int32_t b = 0; b < count; ++b) {
-        if (sizes[b] < 3 || sizes[b] % 2 == 0) return NULL;
+        /* Only a centred kernel needs a middle place. */
+        if (sizes[b] < 3 || (family == N4M_FCK_GAUSSIAN && sizes[b] % 2 == 0)) return NULL;
         if (kernel_size < sizes[b]) kernel_size = sizes[b];
     }
     const int32_t n_kernels = n_orders * n_scales * count;
