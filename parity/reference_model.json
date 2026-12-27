@@ -5437,13 +5437,13 @@
     {
      "id": "python-differint-glcoeffs",
      "language": "Python",
-     "implementation": "differint.GLcoeffs",
+     "implementation": "differint.GL and differint.GLcoeffs",
      "package": "differint",
      "version": "1.0.0",
      "basis": "composed-primitives",
      "draws": "deterministic",
-     "domain": "kernel=grunwald_letnikov, equally spaced channels. scipy.signal.lfilter sums the weighted channels over the extended spectra.",
-     "provenance": "PyPI differint 1.0.0 (MIT), function GLcoeffs. Its function GL is not used: it convolves without padding.",
+     "domain": "kernel=grunwald_letnikov, equally spaced channels. GL runs as it is for preset=differint. Otherwise scipy.signal.lfilter sums the channels weighted by GLcoeffs over the extended spectra.",
+     "provenance": "PyPI differint 1.0.0 (MIT). Its function GL convolves without padding, so the end of the signal enters its first values.",
      "lane": "extended"
     }
    ]

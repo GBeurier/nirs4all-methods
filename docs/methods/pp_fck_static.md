@@ -10,14 +10,14 @@ Static fractional convolutional kernel bank transformer.
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `kernel_size` | `int` (required) | `—` | Odd number of channels in the filter. Minimum `3`. |
+| `kernel_size` | `int` (required) | `—` | Number of channels in the filter, odd with the gaussian kernel. Minimum `3`. |
 | `alphas` | `double_array` (required) | `—` | Fractional orders evaluated by the spectral filter bank. |
 | `sigmas` | `double_array` (required) | `—` | Factors scaling the filter coordinate in each convolution branch. With grunwald_letnikov, the step between two channels. |
-| `additional_kernel_sizes` | `int_array` | `[]` | Additional odd widths after kernel_size, evaluated for each order and coordinate scale. Supports share a center, or their last channel with grunwald_letnikov. |
+| `additional_kernel_sizes` | `int_array` | `[]` | Additional widths after kernel_size, odd with the gaussian kernel, evaluated for each order and coordinate scale. Supports share a center, or their last channel with grunwald_letnikov. |
 | `mode` | `enum` | `"nearest"` | Boundary convention as in scipy.ndimage.convolve1d. Constant uses zero. Values are `nearest`, `reflect`, `mirror`, `constant`, `wrap`. |
 | `sigma` | `double` | `3.0` | Positive standard deviation of the common Gaussian envelope in scaled index units. Only for the gaussian kernel. Minimum `0`. |
 | `kernel` | `enum` | `"gaussian"` | Family of the kernels. gaussian is the original bank of this package. grunwald_letnikov has the weights of the published fractional derivative. Values are `gaussian`, `grunwald_letnikov`. |
-| `preset` | `enum` | `"none"` | Conventions of a package. differint takes the weights of its function GLcoeffs and the published sum over the channels of the spectrum. Values are `none`, `differint`. |
+| `preset` | `enum` | `"none"` | Conventions of a package. differint gives the values of its function GL when kernel_size is the number of channels and this number is even. Values are `none`, `differint`. |
 
 ### Presets
 
@@ -25,7 +25,7 @@ Static fractional convolutional kernel bank transformer.
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `differint` | Weights of differint 1.0.0 GLcoeffs over the channels of the spectrum, as in the published finite sum | `kernel=grunwald_letnikov`, `mode=constant` | — |
+| `differint` | Function GL of differint 1.0.0, with kernel_size equal to the number of channels, which is even. GL convolves without padding, so the end of the spectrum enters its first channels | `kernel=grunwald_letnikov`, `mode=wrap` | — |
 
 ## API and bindings
 

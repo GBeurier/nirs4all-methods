@@ -116,19 +116,26 @@ TRANSFER = {
     553: {"depth": 2, "centroid_weight": 0.1, "spread_weight": 0.6, "evr_weight": 0.3},
 }
 # Seed: parameters of the Grünwald-Letnikov derivative. The first is the published sum over
-# all channels, the second a bank of short kernels.
+# all channels, the second a bank of short kernels, the third the function GL of differint.
 FRACTIONAL = {
     431: {
         "kernel_size": 121,
         "alphas": [0.5, 1.5],
         "sigmas": [1.0],
-        "preset": "differint",
+        "kernel": "grunwald_letnikov",
+        "mode": "constant",
     },
     432: {
         "kernel_size": 21,
         "alphas": [0.5, 1.0, 1.5],
         "sigmas": [0.5, 2.0],
         "kernel": "grunwald_letnikov",
+    },
+    433: {
+        "kernel_size": 120,
+        "alphas": [0.5, 1.5],
+        "sigmas": [0.5],
+        "preset": "differint",
     },
 }
 # Seed: groups (0: samples) and parameters of the difference between two models.
@@ -390,11 +397,15 @@ def python_stock(name, package, x, y, query, params, **operands):
         a = x - x.mean(0) if name == "flexible_pca" else x
         return a @ np.linalg.svd(a, full_matrices=False)[2][:2].T
     if name == "fck_static":
-        from differint.differint import GLcoeffs
+        from differint.differint import GL, GLcoeffs
         from scipy.signal import lfilter
 
         before = params["kernel_size"] - 1
-        edge = "constant" if params.get("preset") == "differint" else "edge"
+        if params.get("preset") == "differint":
+            end = before * params["sigmas"][0]
+            bands = [[GL(a, row, 0.0, end, len(row)) for row in x] for a in params["alphas"]]
+            return np.hstack(bands)
+        edge = "constant" if params.get("mode") == "constant" else "edge"
         padded = np.pad(x, ((0, 0), (before, 0)), mode=edge)
         bands = [
             lfilter(GLcoeffs(order, before) / step**order, 1.0, padded)[:, before:]

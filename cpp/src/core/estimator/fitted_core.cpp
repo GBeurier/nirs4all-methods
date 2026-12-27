@@ -715,15 +715,17 @@ std::vector<std::int32_t> fck_sizes(const Params& p) {
 
 const char* fck_refusal(const Params& p) {
     const auto sizes = fck_sizes(p);
+    const bool centred = p.get_int("kernel") == N4M_FCK_GAUSSIAN;
     for (auto k : sizes) {
-        if (k < 3 || k % 2 == 0) return "kernel_size and additional_kernel_sizes must be odd and at least 3";
+        if (k < 3) return "kernel_size and additional_kernel_sizes must be at least 3";
+        if (centred && k % 2 == 0) return "kernel_size and additional_kernel_sizes must be odd with kernel='gaussian'";
     }
     const auto orders = p.get_doubles("alphas");
     const auto scales = p.get_doubles("sigmas");
     if (orders.empty() || scales.empty()) return "alphas and sigmas need at least one value";
     for (double scale : scales) if (!(scale > 0.0)) return "sigmas must be positive";
     if (!(p.get_double("sigma") > 0.0)) return "sigma must be positive";
-    if (p.get_int("kernel") == N4M_FCK_GAUSSIAN) return nullptr;
+    if (centred) return nullptr;
     std::vector<double> weights(static_cast<std::size_t>(*std::max_element(sizes.begin(), sizes.end())));
     for (double order : orders) {
         for (double scale : scales) {
