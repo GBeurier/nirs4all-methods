@@ -22,7 +22,7 @@ refusal <- function(expr, expected) {
 
 captured <- new.env()
 stock_call <- function(x, target) {
-    stopifnot(identical(x, X), identical(as.numeric(target), as.numeric(y)))
+    stopifnot(identical(unname(x), unname(X)), identical(as.numeric(target), as.numeric(y)))
     if (press) {
       stopifnot(nrow(x) == 2L, ncol(x) == 1L, step$parameters$max_components == 1L)
       captured$messages <- vapply(seq_len(nrow(x)), function(row) {
@@ -39,24 +39,33 @@ stock_call <- function(x, target) {
 }
 direct <- identical(plan$mode, "direct")
 if (!direct) {
-  controller <- nirs4all::nirs4all_controller(
-    fit = stock_call,
-    predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
-    name = "stock_diagnostic_boundary"
-  )
+  source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
+  # Core calls these functions in another R process, which receives a copy of these objects and leaves its record in a file.
+  record <- tempfile(fileext = ".rds")
+  controller <- local({
+    environment(stock_call) <- environment()
+    nirs4all::nirs4all_controller(function(X, y) {
+      if (nrow(X) == length(fit$sample_ids)) {
+        stock_call(X, y)
+        saveRDS(as.list(captured), record)
+      }
+      list()
+    }, function(state, X) numeric(nrow(X)))
+  }, list2env(as.list(globalenv())))
 }
 started <- Sys.time()
 if (direct) {
   invisible(stock_call(X, y))
 } else {
-  invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), X, y))
+  invisible(fit_recipe(list(list(model = controller)), X, y, rownames(X)))
 }
 elapsed_ms <- as.double(difftime(Sys.time(), started, units = "secs")) * 1000
+if (!direct) captured <- readRDS(record)
 stopifnot(is.character(captured$messages))
 runtime <- list(
   sdk = if (direct) NULL else "nirs4all-r",
   sdk_version = if (direct) NULL else as.character(utils::packageVersion("nirs4all")),
-  entrypoint = if (direct) step$implementation else "nirs4all::nirs4all_fit",
+  entrypoint = if (direct) step$implementation else "nirs4all::nirs4all_run",
   language_version = as.character(getRversion()),
   library = "pls", library_version = as.character(utils::packageVersion("pls")),
   elapsed_ms = elapsed_ms, timing_scope = if (direct) "Stock diagnostic call" else "R SDK fit and stock diagnostic call"
