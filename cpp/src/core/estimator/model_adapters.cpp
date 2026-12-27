@@ -475,9 +475,20 @@ class KoopmanPlsRegressor final : public CoreRegressor {
     }
 
   protected:
-    n4m_status_t columns(n4m_context_t*, const Params& params, std::int64_t,
+    n4m_status_t columns(n4m_context_t* ctx, const Params& params, std::int64_t width,
                          Columns& out) const override {
-        out = exactly(params.get_int("n_components"));
+        const std::int64_t asked = params.get_int("n_components");
+        const std::int64_t mapped = core::koopman_map_width(
+            static_cast<core::KoopmanMap>(params.get_int("feature_map")), width,
+            params.get_int("degree"), params.get_bool("include_original"),
+            params.get_int("n_random_features"));
+        if (asked > mapped) {
+            static_cast<core::Context&>(*ctx).set_errorf(
+                "Koopman PLS: n_components upper bound is %lld; got %lld",
+                static_cast<long long>(mapped), static_cast<long long>(asked));
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        out = exactly(asked);
         return N4M_OK;
     }
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,

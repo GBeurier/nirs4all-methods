@@ -24,7 +24,8 @@ from its parameters and the number of input columns: an exact number, "at most" 
 data decide, or unknown. Too many PLS components for the spectra give the error of the
 fit at once. Python `output_columns(n)`, R `n4m_output_columns(object, n)`, JavaScript
 `outputColumns(n)`, MATLAB and Octave `n4m.output_columns(id, n, params)`, Rust
-`Params::output_columns`, C `n4m_params_output_columns`.
+`Params::output_columns`, C `n4m_params_output_columns`. Koopman PLS counts the columns of its feature
+map, and refuses more components than these.
 
 Every language: `preprocessing.resampling.kbins_discretizer` with `return_centers`
 also gives `bin_edges`, the edges that it compares with. Its bins do not change.

@@ -3547,6 +3547,18 @@ void test_output_columns_arguments(n4m_context_t* ctx) {
     CHECK(n4m_params_output_columns(ctx, nullptr, 80, &form, &n) == N4M_ERR_NULL_POINTER);
     CHECK(n4m_params_output_columns(ctx, params, 80, nullptr, &n) == N4M_ERR_NULL_POINTER);
     n4m_params_destroy(params);
+
+    // The feature map of Koopman PLS gives the bound: three columns, or six powers of them.
+    CHECK(n4m_method_find("models.specialized.koopman_pls", &index) == N4M_OK);
+    CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+    CHECK(n4m_params_set_int(params, "n_components", 5) == N4M_OK);
+    CHECK(n4m_params_set_enum(params, "feature_map", "identity") == N4M_OK);
+    CHECK(n4m_params_output_columns(ctx, params, 3, &form, &n) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(n4m_params_set_enum(params, "feature_map", "polynomial") == N4M_OK);
+    CHECK(n4m_params_set_int(params, "degree", 2) == N4M_OK);
+    CHECK(n4m_params_output_columns(ctx, params, 3, &form, &n) == N4M_OK);
+    CHECK(form == N4M_COLUMNS_EXACT && n == 5);
+    n4m_params_destroy(params);
 }
 
 }  // namespace
