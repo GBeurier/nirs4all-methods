@@ -16,7 +16,7 @@ result = Ranking().run(scores)
 
 Use one row per comparison block and one column per candidate.
 
-**R (source-verified):** [`n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1199).
+**R (source-verified):** [`n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1203).
 
 ```r
 library(n4m)

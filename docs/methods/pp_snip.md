@@ -18,7 +18,7 @@ Statistics-sensitive nonlinear iterative peak-clipping baseline.
 
 **C ABI (ABI 2):** [`n4m_transform_snip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L138) · [`n4m_transform_snip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L140) · [`n4m_transform_snip_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L141). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SNIP(*, max_half_window=20, decreasing=False, smooth_half_window=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6037).
+**Python (source-verified):** [`SNIP(*, max_half_window=20, decreasing=False, smooth_half_window=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6108).
 
 ```python
 from n4m.roles import SNIP
@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_snip(max_half_window = 20L, decreasing = FALSE, smooth_half_window = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1589).
+**R (source-verified):** [`n4m_snip(max_half_window = 20L, decreasing = FALSE, smooth_half_window = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1605).
 
 ```r
 library(n4m)
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SNIP.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6523).
+**JavaScript / WASM (source-verified):** [`SNIP.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6608).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -338,7 +338,9 @@ class PLSSVD(_PlsRegressorBase):
 
     Same shape contract as :class:`PLSCanonical` (k ≤ min(p, q)) but
     derives the latent rotations from a single SVD of ``X^T Y`` without
-    NIPALS-style deflation.
+    NIPALS-style deflation. The affine prediction from the native model is
+    a Methods extension. Scikit-learn PLSSVD and the Methods estimator role
+    expose scores only.
     """
 
     _algorithm = Algorithm.PLS_SVD

@@ -29,7 +29,7 @@ Interval correlation shifting with fixed-size intervals.
 
 **C ABI (ABI 2):** [`n4m_transform_icoshift_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L26) · [`n4m_transform_icoshift_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L29) · [`n4m_transform_icoshift_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L31) · [`n4m_transform_icoshift_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L36) · [`n4m_transform_icoshift_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L33). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IcoshiftAlignment(*, reference=(), interval_size=32, max_shift=5, tail_mode='align', lag_bounds='manual', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5646).
+**Python (source-verified):** [`IcoshiftAlignment(*, reference=(), interval_size=32, max_shift=5, tail_mode='align', lag_bounds='manual', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5717).
 
 ```python
 from n4m.roles import IcoshiftAlignment
@@ -41,7 +41,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1517).
+**R (source-verified):** [`n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1533).
 
 ```r
 library(n4m)
@@ -65,7 +65,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`IcoshiftAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6103).
+**JavaScript / WASM (source-verified):** [`IcoshiftAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6188).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

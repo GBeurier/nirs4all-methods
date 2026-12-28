@@ -32,7 +32,7 @@ X_aug = EdgeCurvature().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_edge_curvature(curvature_strength = 0.02, curvature_type = "random", asymmetry = 0.0, edge_focus = 0.7, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L743).
+**R (source-verified):** [`n4m_edge_curvature(curvature_strength = 0.02, curvature_type = "random", asymmetry = 0.0, edge_focus = 0.7, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L747).
 
 ```r
 library(n4m)

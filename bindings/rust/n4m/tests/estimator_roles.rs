@@ -306,6 +306,39 @@ fn manifest_is_typed_and_matches_json() {
 }
 
 #[test]
+fn two_block_pls_roles_replay_their_outputs() {
+    let ctx = Context::new().unwrap();
+    let x = [
+        3., 0., 0., -3., 0., 0., 0., 2., 0., 0., -2., 0., 0., 0., 1., 0., 0., -1.,
+    ];
+    let y = [3., 0., -3., 0., 0., 2., 0., -2., 0., 0., 0., 0.];
+    let fit = FitInputs::new(MatrixRef::row_major(&x, 6, 3).unwrap())
+        .y(MatrixRef::row_major(&y, 6, 2).unwrap());
+    let query = MatrixRef::row_major(&[1., -2., 4.], 1, 3).unwrap();
+    for id in ["models.pls.pls_canonical", "models.pls.pls_svd"] {
+        let mut params = Params::new(&ctx, id).unwrap();
+        params.set_bool("scale_x", false).unwrap();
+        params.set_bool("scale_y", false).unwrap();
+        let mut model = Estimator::new(&ctx, id, Some(&params)).unwrap();
+        model.fit(&ctx, &fit).unwrap();
+        let state = model.to_n4me(&ctx, false).unwrap();
+        let replay = Estimator::from_n4me(&ctx, &state).unwrap();
+        let scores = model.transform(&ctx, query).unwrap();
+        assert_eq!(scores, replay.transform(&ctx, query).unwrap());
+        assert!((scores.data[0] - 1.).abs() < 1e-12 && (scores.data[1] + 2.).abs() < 1e-12);
+        if id == "models.pls.pls_canonical" {
+            assert_eq!(
+                model.predict(&ctx, query).unwrap(),
+                replay.predict(&ctx, query).unwrap()
+            );
+        } else {
+            assert_eq!(model.capabilities().unwrap() & roles::CAP_PREDICT, 0);
+            assert!(model.predict(&ctx, query).is_err());
+        }
+    }
+}
+
+#[test]
 fn regressor_fit_predict_and_n4me_round_trip() {
     let ctx = Context::new().unwrap();
     let (x, y) = regression_data();

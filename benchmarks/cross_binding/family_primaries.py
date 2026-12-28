@@ -23,6 +23,8 @@ PRIMARY = {
     "models.pls.dynamic_pls": ("trendfitter", "predictions"),
     "models.pls.kernel_rosipal_trejo": ("rchemo", "predict"),
     "models.pls.kopls": ("ml-pls", "predict"),
+    "models.pls.pls_canonical": ("sklearn.cross_decomposition.PLSCanonical", "predict"),
+    "models.pls.pls_svd": ("sklearn.cross_decomposition.PLSSVD", "transform"),
     "models.specialized.exponential_pls": ("ikpls", "predict"),
     "models.specialized.koopman_pls": ("scikit-learn and PyDMD", "predict"),
     "models.sparse.sparse_pls_da": ("spls", "predict_labels"),

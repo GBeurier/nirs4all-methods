@@ -1008,6 +1008,12 @@
     "name": "Principal Components Regression"
   },
   {
+    "id": "models.pls.pls_canonical",
+    "family": "models",
+    "page": "models_pls_pls_canonical",
+    "name": "Canonical PLS (mode A)"
+  },
+  {
     "id": "models.pls.pls_fit_simple",
     "family": "models",
     "page": "pls",
@@ -1018,6 +1024,12 @@
     "family": "models",
     "page": "models_pls_pls_regression",
     "name": "pls regression"
+  },
+  {
+    "id": "models.pls.pls_svd",
+    "family": "models",
+    "page": "models_pls_pls_svd",
+    "name": "PLS-SVD"
   },
   {
     "id": "models.regularized.continuum_regression",

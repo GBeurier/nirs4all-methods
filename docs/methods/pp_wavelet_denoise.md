@@ -31,7 +31,7 @@ Multi-level DWT VisuShrink denoising.
 
 **C ABI (ABI 2):** [`n4m_transform_wavelet_denoise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L67) · [`n4m_transform_wavelet_denoise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L74) · [`n4m_transform_wavelet_denoise_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletDenoise(*, family='db4', mode='periodization', level=3, threshold_mode='soft', noise_estimator='median', mad_divisor=0.6745, exclude_zero_details=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7536).
+**Python (source-verified):** [`WaveletDenoise(*, family='db4', mode='periodization', level=3, threshold_mode='soft', noise_estimator='median', mad_divisor=0.6745, exclude_zero_details=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7607).
 
 ```python
 from n4m.roles import WaveletDenoise
@@ -43,7 +43,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", mad_divisor = 0.6745, exclude_zero_details = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1919).
+**R (source-verified):** [`n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", mad_divisor = 0.6745, exclude_zero_details = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1935).
 
 ```r
 library(n4m)
@@ -67,7 +67,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletDenoise.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8238).
+**JavaScript / WASM (source-verified):** [`WaveletDenoise.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8323).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

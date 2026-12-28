@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import pickle
 import typing
 from functools import cache
@@ -107,6 +108,9 @@ def reference_params(est):
 
 def build(cls):
     """Instance with values for the parameters its method requires."""
+    if cls is roles.PLSCanonical:
+        # One target, with the factor variances carrying the signal.
+        return cls(n_components=1, scale_x=False, scale_y=False)
     return cls(
         **{k: v for k, v in REQUIRED_MODEL_PARAMS.items() if k in cls._param_types}
     )
@@ -282,6 +286,59 @@ def test_matches_n4m_reference(cls, reference, data):
     est = cls().fit(X, y, **fit_kwargs(cls, X_target))
     expected = affine_reference(reference(X, y, X_target), X_test)
     np.testing.assert_allclose(est.predict(X_test), expected, rtol=1e-10, atol=1e-10)
+
+
+@pytest.fixture(scope="module")
+def paired_blocks():
+    rng = np.random.default_rng(37)
+    X = rng.normal(size=(60, 9)) * np.arange(1, 10) + 2
+    Y = X[:48, :3] + rng.normal(size=(48, 3))
+    return X[:48], Y, X[48:]
+
+
+@pytest.mark.parametrize("scale", [True, False])
+@pytest.mark.parametrize("solver", ["nipals", "svd"])
+def test_pls_canonical_reference(paired_blocks, solver, scale):
+    from sklearn.cross_decomposition import PLSCanonical
+
+    X, Y, query = paired_blocks
+    ref = PLSCanonical(algorithm=solver, scale=scale).fit(X, Y)
+    fit = roles.PLSCanonical(solver=solver, scale_x=scale, scale_y=scale).fit(X, Y)
+    restored = roles.NativeEstimator.from_n4me(fit.to_n4me())
+    for op in ("predict", "transform"):
+        actual = getattr(fit, op)(query)
+        expected = getattr(ref, op)(query)
+        np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=1e-10)
+        if os.getenv("N4M_FAMILY_INPUTS") and solver == "nipals" and scale and op == "predict":
+            from benchmarks.cross_binding.family_primaries import record
+
+            record("models.pls.pls_canonical", expected)
+        assert getattr(restored, op)(query).tobytes() == actual.tobytes()
+
+
+@pytest.mark.parametrize("scale", [True, False])
+def test_pls_svd_reference(paired_blocks, scale):
+    from sklearn.cross_decomposition import PLSSVD
+
+    X, Y, query = paired_blocks
+    ref = PLSSVD(scale=scale).fit(X, Y)
+    fit = roles.PLSSVD(scale_x=scale, scale_y=scale).fit(X, Y)
+    assert not hasattr(fit, "predict")
+    scores = fit.transform(query)
+    np.testing.assert_allclose(scores, ref.transform(query), atol=1e-12, rtol=1e-10)
+    if os.getenv("N4M_FAMILY_INPUTS") and scale:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.pls.pls_svd", ref.transform(query))
+    restored = roles.NativeEstimator.from_n4me(fit.to_n4me())
+    assert restored.transform(query).tobytes() == scores.tobytes()
+
+
+@pytest.mark.parametrize("cls", [roles.PLSCanonical, roles.PLSSVD])
+def test_two_block_component_bound(cls, data):
+    X, y, *_ = data
+    with pytest.raises(N4MError, match="n_components upper bound is 1; got 2"):
+        cls().fit(X, y)
 
 
 def test_continuum_regression_spans_ols_pls_and_pcr(data):
@@ -948,6 +1005,7 @@ TRANSFORMER_PARAMS = {
 # cow.m refuses a segment longer than the spectrum (default interval_size 32).
 # A mixture has one band or more for each column of X.
 CLASS_PARAMS = {
+    "PLSSVD": {"n_components": 1},
     "ComponentMixture": {
         "wavelengths": np.linspace(1000.0, 1100.0, 12),
         "band_centers": 1000.0 + 10.0 * np.arange(N_FEATURES),
@@ -1026,6 +1084,7 @@ def reference_transformer(cls, est):
 # parity lives in test_spectral_conversions.py and test_synthesis_references.py (the spectral encoder: in
 # test_spectral_encoding.py, and test_role_pipeline.py against n4m.decomposition).
 ROLE_ONLY_CLASSES = {
+    "PLSSVD",  # Checked against scikit-learn above.
     "AxisUnitConversion",
     "ComponentMixture",
     "FromKubelkaMunk",

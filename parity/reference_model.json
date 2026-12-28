@@ -2747,6 +2747,22 @@
     }
    ]
   },
+  "models.pls.pls_canonical": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-pls-canonical",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSCanonical",
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Held-out predictions with symmetric deflation, NIPALS or SVD, centered blocks with or without scaling.",
+    "provenance": "BSD-3-Clause. https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
   "models.pls.pls_fit_simple": {
    "stochastic": false,
    "primary": {
@@ -2886,6 +2902,22 @@
      "evidence": "campaign"
     }
    ]
+  },
+  "models.pls.pls_svd": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-pls-svd",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSSVD",
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "X scores from a single cross-product SVD, centered blocks with or without scaling.",
+    "provenance": "BSD-3-Clause. https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903",
+    "lane": "extended"
+   },
+   "secondaries": []
   },
   "models.regularized.continuum_regression": {
    "stochastic": false,

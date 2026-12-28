@@ -16,7 +16,7 @@ result = PreflightSNV().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_snv()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1103).
+**R (source-verified):** [`n4m_preflight_snv()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1107).
 
 ```r
 library(n4m)

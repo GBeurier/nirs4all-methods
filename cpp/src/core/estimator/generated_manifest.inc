@@ -1991,6 +1991,25 @@ const ParamSpec kParams_models_pls_pcr[] = {
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pcr_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pcr_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
 };
+const std::int64_t kDefault_models_pls_pls_canonical_n_components[] = {2};
+const std::int64_t kDefault_models_pls_pls_canonical_solver[] = {0};
+const char* const kChoices_models_pls_pls_canonical_solver[] = {"nipals", "svd"};
+const std::int64_t kDefault_models_pls_pls_canonical_center_x[] = {1};
+const std::int64_t kDefault_models_pls_pls_canonical_scale_x[] = {1};
+const std::int64_t kDefault_models_pls_pls_canonical_center_y[] = {1};
+const std::int64_t kDefault_models_pls_pls_canonical_scale_y[] = {1};
+const std::int64_t kDefault_models_pls_pls_canonical_max_iter[] = {500};
+const double kDefault_models_pls_pls_canonical_tol[] = {1e-06};
+const ParamSpec kParams_models_pls_pls_canonical[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_canonical_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
+    {"solver", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_pls_canonical_solver, nullptr, 1, kNaN, kNaN, kChoices_models_pls_pls_canonical_solver, 2, false, true},
+    {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_canonical_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_canonical_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_canonical_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_canonical_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_canonical_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
+    {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_pls_canonical_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
+};
 const std::int64_t kDefault_models_pls_pls_fit_simple_n_components[] = {2};
 const ParamSpec kParams_models_pls_pls_fit_simple[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_fit_simple_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
@@ -2018,6 +2037,18 @@ const ParamSpec kParams_models_pls_pls_regression[] = {
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_regression_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
     {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_pls_regression_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
     {"sparse_alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_pls_regression_sparse_alpha, 1, 0.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
+};
+const std::int64_t kDefault_models_pls_pls_svd_n_components[] = {2};
+const std::int64_t kDefault_models_pls_pls_svd_center_x[] = {1};
+const std::int64_t kDefault_models_pls_pls_svd_scale_x[] = {1};
+const std::int64_t kDefault_models_pls_pls_svd_center_y[] = {1};
+const std::int64_t kDefault_models_pls_pls_svd_scale_y[] = {1};
+const ParamSpec kParams_models_pls_pls_svd[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_svd_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
+    {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_svd_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_svd_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_svd_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_svd_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
 };
 const std::int64_t kDefault_models_regularized_continuum_regression_n_components[] = {2};
 const double kDefault_models_regularized_continuum_regression_alpha[] = {0.5};
@@ -4076,8 +4107,10 @@ const MethodSpec kMethods[] = {
     {"models.pls.kopls", "n4m.estimators.regression.latent.kopls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kopls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls, nullptr},
     {"models.pls.opls", "n4m.estimators.regression.latent.opls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_opls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_opls, nullptr},
     {"models.pls.pcr", "n4m.estimators.regression.latent.pcr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pcr, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pcr, nullptr},
+    {"models.pls.pls_canonical", "n4m.estimators.regression.latent.pls_canonical", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_canonical, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_canonical, nullptr},
     {"models.pls.pls_fit_simple", "n4m.estimators.regression.latent.pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_fit_simple, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_fit_simple, nullptr},
     {"models.pls.pls_regression", "n4m.estimators.regression.latent.pls_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_regression, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_regression, nullptr},
+    {"models.pls.pls_svd", "n4m.transform.specialized.pls_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_svd, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_svd, nullptr},
     {"models.regularized.continuum_regression", "n4m.estimators.regression.latent.continuum_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_continuum_regression, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_continuum_regression, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_continuum_regression, 1, 3},
     {"models.regularized.ridge", "n4m.estimators.regression.regularized.ridge", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge, nullptr},
     {"models.regularized.ridge_pls", "n4m.estimators.regression.regularized.ridge_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge_pls, nullptr},

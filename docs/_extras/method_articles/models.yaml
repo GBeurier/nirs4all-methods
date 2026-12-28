@@ -1027,6 +1027,97 @@ models.pls.pls_fit_simple:
   validation: |-
     Three cells pass, including tall and wide PLS1 and three-response PLS2. Maximum absolute 5.64e-14 and relative 1.92e-12.
 
+models.pls.pls_canonical:
+  title: Canonical PLS (mode A)
+  purpose: Extract paired directions of high covariance and predict a second block from the first.
+  when_to_use: |-
+    Use canonical PLS when two instruments or assays measure the same samples and both blocks should
+    influence the latent structure symmetrically. Check prediction error against ordinary PLS regression
+    on held-out samples. A direction shared by the instruments can carry little predictive information.
+  principle: |-
+    Mode A uses the leading singular pair of the current cross-product. Each block loses the variation
+    explained by its own score. The next component therefore depends on both deflations.
+  mathematics: |-
+    Let $X$ and $Y$ have $n$ matched rows and $p$ and $q$ columns. For block $A$ let $\mu_A$ be
+    its row of training column means and $D_A$ the diagonal matrix of sample standard deviations.
+    With centering off use zero means and scale each column by its norm divided by $\sqrt{n-1}$.
+    With scaling off use the identity. Define
+    $A_s=(A-\mu_A)D_A^{-1}$, subtracting the row from every observation.
+
+    Start with residuals $E=X_s$ and $F=Y_s$. At each of $k$ steps let $w,v$ be the leading
+    left and right singular vectors of $E^\top F$. Form scores $t=Ew$ and $u=Fv$ and loadings
+
+    $$
+    a=E^\top t/(t^\top t),\qquad b=F^\top u/(u^\top u),\qquad
+    E\leftarrow E-ta^\top,\qquad F\leftarrow F-ub^\top.
+    $$
+
+    Collect $w,a,b$ as columns of $W,P,Q$ in extraction order. The rotation is
+    $R=W(P^\top W)^{-1}$. A new row $x$ gives scores $z=(x-\mu_X)D_X^{-1}R$
+    and prediction $\hat y=\mu_Y+zQ^\top D_Y$.
+  quantitative: true
+  parameters:
+    n_components: Number of paired directions. Use one for a single response.
+    solver: NIPALS iterates the weights. SVD takes a singular pair at every deflation step.
+    max_iter: Maximum NIPALS iterations per component.
+    tol: Positive stopping threshold for the squared change in X weights in NIPALS.
+    center_x: Subtract training means from X.
+    scale_x: Scale each centered X column to unit sample variance. Without centering use the norm rule below.
+    center_y: Subtract training means from Y.
+    scale_y: Apply the same column scaling rule to Y.
+  reference_notes: |-
+    The reference is scikit-learn 1.9.1 PLSCanonical (BSD-3-Clause). Map solver to algorithm and
+    set both scale flags to its scale option. The R functions [plsdepot plsca](https://rdrr.io/cran/plsdepot/man/plsca.html)
+    and [mixOmics pls](https://rdrr.io/bioc/mixOmics/man/pls.html) in canonical mode also treat the
+    blocks symmetrically. Prediction here uses the scikit-learn loading convention.
+  validation: |-
+    Require $1\le k\le\min(n,p,q)$ and enough residual variation for every component. Refit both
+    blocks inside each fold. NIPALS can fall back to the dominant singular pair if iteration fails
+    or stops far from that direction. On 12 unseen rows with three responses, both solvers with and
+    without scaling agreed with scikit-learn within $5.93\times10^{-13}$ for predictions and
+    $3.47\times10^{-13}$ for scores in maximum absolute error.
+
+models.pls.pls_svd:
+  title: PLS-SVD
+  purpose: Project spectra onto axes that covary with a second set of measurements.
+  when_to_use: |-
+    Use this supervised transform to extract features for a downstream model. Supply paired X and Y
+    rows during training. New spectra require only X. Fit the transform inside each validation fold
+    to keep validation responses out of the projection.
+  principle: |-
+    Compute the singular directions of one cross-product. The two data blocks stay fixed throughout
+    extraction. Orthogonal weight vectors can still give correlated scores.
+  mathematics: |-
+    The matrices $X$ and $Y$ have $n$ matched rows and $p$ and $q$ columns. For either block $A$
+    subtract its row of training means $\mu_A$ from every row and divide by its diagonal matrix
+    $D_A$ of sample standard deviations. Disabled centering uses zero means and disabled scaling
+    uses the identity. When scaling without centering, each scale is the column norm divided by
+    $\sqrt{n-1}$. With $A_s=(A-\mu_A)D_A^{-1}$, write
+
+    $$
+    X_s^\top Y_s=U\Sigma V^\top,\qquad Z=(X_{\rm new}-\mu_X)D_X^{-1}U_k.
+    $$
+
+    The columns of $U$ and $V$ are left and right singular vectors. The diagonal of $\Sigma$
+    lists singular values in decreasing order. The first $k$ columns $U_k$ give one row of
+    $k$ scores in $Z$ per new spectrum in $X_{\rm new}$.
+  quantitative: true
+  parameters:
+    n_components: Number of left singular vectors to keep. Use one for a single response.
+    center_x: Subtract training means from X.
+    scale_x: Scale each centered X column to unit sample variance. Without centering use the norm rule below.
+    center_y: Subtract training means from Y.
+    scale_y: Apply the same column scaling rule to Y.
+  reference_notes: |-
+    The reference is scikit-learn 1.9.1 PLSSVD.transform(X) (BSD-3-Clause). Its optional Y scores
+    require Y at transformation time. The Methods role returns X scores only. The R package
+    [plsdepot](https://rdrr.io/cran/plsdepot/man/interbat.html) documents the related inter-battery analysis.
+  validation: |-
+    Require $1\le k\le\min(n,p,q)$. A vanishing singular value can rule out a component within
+    this bound. Tied singular values leave the basis ambiguous. Compare subspaces in that case.
+    Scaled and unscaled scores on 12 unseen rows agreed with scikit-learn within $1.23\times10^{-12}$
+    in maximum absolute error under the elementwise absolute and relative tolerances.
+
 models.pls.pls_regression:
   purpose: Build a spectral calibration from latent directions chosen for association with the response.
   when_to_use: |-

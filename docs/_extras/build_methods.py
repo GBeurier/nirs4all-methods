@@ -134,6 +134,8 @@ _METHOD_ARTICLE_PAGES = {
     "mb_pls": "models.multiblock.mb_pls",
     "models_ensembles_componentwise_boosting": "models.ensembles.componentwise_boosting",
     "models_pls_kernel_rosipal_trejo": "models.pls.kernel_rosipal_trejo",
+    "models_pls_pls_canonical": "models.pls.pls_canonical",
+    "models_pls_pls_svd": "models.pls.pls_svd",
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",
     "pp_snv": "preprocessing.scatter.snv",

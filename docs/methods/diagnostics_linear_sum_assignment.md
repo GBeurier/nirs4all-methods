@@ -16,7 +16,7 @@ result = LinearSumAssignment().run(costs)
 
 Each cell gives the cost of pairing its row and column.
 
-**R (source-verified):** [`n4m_linear_sum_assignment(maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1019).
+**R (source-verified):** [`n4m_linear_sum_assignment(maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1023).
 
 ```r
 library(n4m)

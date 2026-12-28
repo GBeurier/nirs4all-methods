@@ -87,7 +87,7 @@ Selected variables, interval path and CV outputs.
 
 **C ABI (ABI 2):** [`n4m_feature_selection_bipls_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L443) · [`n4m_feature_selection_bipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L604). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BiPLS(*, n_components=10, n_intervals=10, min_intervals=1, cv=3, procedure='nipals_segments', component_selection='minimum', max_steps=30, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7736).
+**Python (source-verified):** [`BiPLS(*, n_components=10, n_intervals=10, min_intervals=1, cv=3, procedure='nipals_segments', component_selection='minimum', max_steps=30, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7807).
 
 ```python
 from n4m.roles import BiPLS
@@ -99,7 +99,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1943).
+**R (source-verified):** [`n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1959).
 
 ```r
 library(n4m)
@@ -123,7 +123,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`BiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8400).
+**JavaScript / WASM (source-verified):** [`BiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8485).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

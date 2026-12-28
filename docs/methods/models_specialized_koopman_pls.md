@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`KoopmanPLS(*, n_components=2, standardize=True, feature_map='identity', degree=2, include_original=True, n_random_features=100, gamma=0, seed=None, horizon=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5359).
+**Python (source-verified):** [`KoopmanPLS(*, n_components=2, standardize=True, feature_map='identity', degree=2, include_original=True, n_random_features=100, gamma=0, seed=None, horizon=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5430).
 
 ```python
 from n4m.roles import KoopmanPLS
@@ -19,7 +19,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1463).
+**R (source-verified):** [`n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1479).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KoopmanPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5795).
+**JavaScript / WASM (source-verified):** [`KoopmanPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5880).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

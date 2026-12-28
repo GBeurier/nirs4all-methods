@@ -16,7 +16,7 @@ result = ClassificationMetrics().run(predicted_codes, observed_codes)
 
 Use one column of held-out integer predictions with observed codes in the same row order.
 
-**R (source-verified):** [`n4m_classification_metrics(prediction_kind = "labels")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L971).
+**R (source-verified):** [`n4m_classification_metrics(prediction_kind = "labels")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L975).
 
 ```r
 library(n4m)

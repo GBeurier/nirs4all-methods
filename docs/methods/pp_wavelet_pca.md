@@ -21,7 +21,7 @@ DWT coefficient projection through PCA scores.
 
 **C ABI (ABI 2):** [`n4m_transform_wavelet_pca_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L100) · [`n4m_transform_wavelet_pca_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L106) · [`n4m_transform_wavelet_pca_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L108) · [`n4m_transform_wavelet_pca_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L113) · [`n4m_transform_wavelet_pca_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L115) · [`n4m_transform_wavelet_pca_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L110). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletPCA(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False, whiten=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7647).
+**Python (source-verified):** [`WaveletPCA(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False, whiten=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7718).
 
 ```python
 from n4m.roles import WaveletPCA
@@ -33,7 +33,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE, whiten = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1931).
+**R (source-verified):** [`n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE, whiten = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1947).
 
 ```r
 library(n4m)
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletPCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8315).
+**JavaScript / WASM (source-verified):** [`WaveletPCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8400).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

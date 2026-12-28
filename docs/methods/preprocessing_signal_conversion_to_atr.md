@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ToAtr(*, crystal_index=2.42, sample_index=1.5, angle=45, reflections=1, polarization='unpolarized', path_length=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7275).
+**Python (source-verified):** [`ToAtr(*, crystal_index=2.42, sample_index=1.5, angle=45, reflections=1, polarization='unpolarized', path_length=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7346).
 
 ```python
 from n4m.roles import ToAtr
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List wavelengths in column order. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_to_atr(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1865).
+**R (source-verified):** [`n4m_to_atr(crystal_index = 2.42, sample_index = 1.5, angle = 45.0, reflections = 1.0, polarization = "unpolarized", path_length = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1881).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`ToAtr.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7955).
+**JavaScript / WASM (source-verified):** [`ToAtr.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8040).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -220,6 +220,18 @@ def design(name, package, seed):
         return classify(x), dict(test_size=0.92, seed=seed), "splitter", x, None, None
     domain = classify(x)
     y = (x[:, 3:4] + x[:, 8:9] - x[:, 5:6]) + rng.normal(0, 0.02, (42, 1))
+    if name in {"pls_canonical", "pls_svd"}:
+        # Two responses and the default rank, then one unscaled response.
+        params = {}
+        if seed == 819:
+            params = {"n_components": 1, "scale_x": False, "scale_y": False}
+        else:
+            y = np.column_stack((y, x[:, x.shape[1] // 2] + rng.normal(0, 0.02, len(x))))
+        if name == "pls_svd":
+            return domain, params, "transform", x, y, None
+        if seed == 404:
+            params["solver"] = "svd"
+        return domain, params, "predict", x, y, query
     params = {
         "standard_scale": {"ddof": 1},
         "resample_transformer": {"num_samples": 31},
@@ -476,8 +488,17 @@ def python_stock(name, package, x, y, query, params, **operands):
         )
         return model.predict(x, n_components=2)
     if package == "scikit-learn":
-        from sklearn.cross_decomposition import PLSRegression
+        from sklearn.cross_decomposition import PLSSVD, PLSCanonical, PLSRegression
 
+        if name in {"pls_canonical", "pls_svd"}:
+            options = {
+                "n_components": params.get("n_components", 2),
+                "scale": params.get("scale_x", True),
+            }
+            if name == "pls_svd":
+                return PLSSVD(**options).fit(x, y).transform(x)
+            model = PLSCanonical(algorithm=params.get("solver", "nipals"), **options)
+            return model.fit(x, y).predict(query)
         model = PLSRegression(
             n_components=params.get("n_components", 2), scale=name == "pls_da"
         )
@@ -676,6 +697,8 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
 
 
 def designs(spec):
+    if spec["id"] == "python-sklearn-pls-canonical":
+        return (403, 404, 819)
     if spec.get("package") == "fastPLS":
         return (121, 122, 123, 721, 722, 723)
     for name, seeds in ENUMERATED.items():

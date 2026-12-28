@@ -76,7 +76,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1313).
+**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1317).
 
 ```r
 library(n4m)

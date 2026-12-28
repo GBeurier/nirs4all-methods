@@ -863,6 +863,8 @@ N4M_API n4m_status_t n4m_model_from_method_result(
 N4M_API void         n4m_model_destroy(n4m_model_t* model);
 
 /* ---- Predict / transform (caller-provided output buffer) ---- */
+/* For PLS_SVD the affine prediction is a Methods extension. The estimator
+ * role exposes only the X scores, as in scikit-learn PLSSVD.transform(X). */
 N4M_API n4m_status_t n4m_model_predict(
     n4m_context_t* ctx, const n4m_model_t* model,
     const n4m_matrix_view_t* X, n4m_matrix_view_t* out);

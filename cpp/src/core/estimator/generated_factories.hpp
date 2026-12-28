@@ -120,12 +120,14 @@ n4m_status_t run_pca_reference_qc(n4m_context_t* ctx, const Params& params, cons
 std::unique_ptr<Adapter> make_pcr(const MethodSpec& spec);
 n4m_status_t run_permanova(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_permdisp(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_pls_canonical(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_pls_cox(const MethodSpec& spec);
 n4m_status_t run_pls_diagnostics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pls_fit_simple(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_pls_glm(const MethodSpec& spec);
 n4m_status_t run_pls_monitoring(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pls_regression(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_pls_svd(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_pop_pls(const MethodSpec& spec);
 n4m_status_t run_preflight_factor_association(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_preflight_noise_proxy(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);

@@ -1,0 +1,111 @@
+catalog_version: 1
+method_id: "models.pls.pls_canonical"
+family: "models.pls"
+category: "models"
+subcategory: "pls"
+since_abi: "2.32.0"
+abi_symbols:
+  - "n4m_model_fit"
+tu:
+  - "cpp/src/core/model.cpp"
+  - "cpp/src/c_api/c_api_model.cpp"
+headers:
+  - "cpp/include/n4m/n4m.h"
+carry_along_tu:
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "cross_decomposition.PLSCanonical"
+      doi_or_url: "https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660"
+      publication_ref: "https://doi.org/10.1214/19-SS125"
+  tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 (BSD-3-Clause), sklearn.cross_decomposition.PLSCanonical.predict"
+      scenario: "PCG64 seed 37, 48 calibration and 12 held-out rows, three responses, scaled and unscaled blocks, NIPALS and SVD."
+      output: "Held-out predictions."
+      metric: "Maximum absolute error 5.924e-13. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "bindings/python/tests/test_estimator_roles.py:test_pls_canonical_reference"
+    - id: "sklearn_transform"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 (BSD-3-Clause), sklearn.cross_decomposition.PLSCanonical.transform"
+      scenario: "PCG64 seed 37, 48 calibration and 12 held-out rows, three responses, scaled and unscaled blocks, NIPALS and SVD."
+      output: "Held-out X scores."
+      metric: "Maximum absolute error 3.464e-13. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "bindings/python/tests/test_estimator_roles.py:test_pls_canonical_reference"
+bench:
+  bench_id: "models.pls.pls_canonical"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Lafaye de Micheaux, P., Liquet, B. and Sutton, M. (2019). PLS for Big Data: A unified parallel algorithm for regularised group PLS. Statistics Surveys 13, 119-149. https://doi.org/10.1214/19-SS125"
+notes: "Mode A with symmetric deflation and a choice of NIPALS or SVD."
+c_surface:
+  - "n4m_model_fit"
+estimator:
+  kind: "estimator"
+  adapter: "pls_canonical"
+  roles: "[regressor, transformer]"
+  state: "n4mm"
+  inputs:
+    y: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+      recorded: true
+    - name: "solver"
+      type: "enum"
+      choices: "[nipals, svd]"
+      default: "nipals"
+      recorded: true
+    - name: "center_x"
+      type: "bool"
+      default: true
+      recorded: true
+    - name: "scale_x"
+      type: "bool"
+      default: true
+      recorded: true
+    - name: "center_y"
+      type: "bool"
+      default: true
+      recorded: true
+    - name: "scale_y"
+      type: "bool"
+      default: true
+      recorded: true
+    - name: "max_iter"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[nipals]"
+      type: "int"
+      default: 500
+      min: 1
+    - name: "tol"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[nipals]"
+      type: "double"
+      default: 1.0e-6
+      min: 0
+fq_name: "n4m.estimators.regression.latent.pls_canonical"
+leaf: "pls_canonical"
+legacy_ids:
+  - "models.pls.pls_canonical"
+namespace: "estimators.regression.latent"

@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **291**
+- Curated records: **293**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -20,14 +20,14 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `6c6ab9023de475056816bfb4f67fa2d2313bba8b187a5adcd7a7d1febb77200b`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `a07b6f72a97322763e2c4225ba7096a35123c3a27c3e30a3f8329c4c08dc0c75`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `c8525c3b9c2d5dcd12709e4c025ae912505a986a6dedb7f2d1e0a4898ed075f3`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `6a4dbfd3af1af14cd3ec90d73a3ca4251b6c5d310c1ac5ad2186c94fbf6f191d`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `19e47024ea5163e8588e8e4a61603863aaba2b24175a0892d4a8d1679f0b91e3`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `0efeda092466524f120982b924a783b0be2ca7eb3fc7305321494a492a7e81e3`
 
 ## References by documentation page
 
@@ -981,6 +981,12 @@ Rantalainen et al. (2007). Kernel-based orthogonal projections to latent structu
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
+### [`models_pls_pls_canonical`](models_pls_pls_canonical.md) — Canonical partial least squares (mode A)
+
+Lafaye de Micheaux, Liquet and Sutton (2019). PLS for Big Data. [DOI](https://doi.org/10.1214/19-SS125). See the two-block methods in section 2.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp and the [scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660).
+
 ### [`models_pls_pls_regression`](models_pls_pls_regression.md) — PLS regression with a selectable solver
 
 Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent Laboratory Systems 58(2), 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1 (the PLS regression model); Geladi & Kowalski (1986), *Partial least-squares regression: a tutorial*, Analytica Chimica Acta 185, 1–17, https://doi.org/10.1016/0003-2670(86)80028-9 (the NIPALS algorithm); de Jong (1993), *SIMPLS: an alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263, https://doi.org/10.1016/0169-7439(93)85002-X; Lindgren, Geladi & Wold (1993), *The kernel algorithm for PLS*, Journal of Chemometrics 7(1), 45–59, https://doi.org/10.1002/cem.1180070104 and Rännar, Lindgren, Geladi & Wold (1994), *A PLS kernel algorithm for data sets with many variables and fewer objects. Part 1: Theory and algorithm*, Journal of Chemometrics 8(2), 111–125, https://doi.org/10.1002/cem.1180080204 (the kernel solvers). The `svd`, `power` and `randomized_svd` solvers are n4m variants of NIPALS and cite no separate paper.
@@ -988,6 +994,12 @@ Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometric
 Reference implementations: R `pls::plsr`, Mevik & Wehrens (2007), *The pls Package: Principal Component and Partial Least Squares Regression in R*, Journal of Statistical Software 18(2), https://doi.org/10.18637/jss.v018.i02, and Liland, Mevik & Wehrens (2024), *pls: Partial Least Squares and Principal Component Regression*, R package version 2.8-5, https://CRAN.R-project.org/package=pls; R `mixOmics::pls` 6.26.0, Rohart, Gautier, Singh & Lê Cao (2017), *mixOmics: An R package for 'omics feature selection and multiple data integration*, PLOS Computational Biology 13(11), e1005752, https://doi.org/10.1371/journal.pcbi.1005752; Python `ikpls` 6.3.0, Engstrøm, Dreier, Jespersen & Pedersen (2024), *IKPLS: Improved Kernel Partial Least Squares and Fast Cross-Validation Algorithms for Python with CPU and GPU Implementations Using NumPy and JAX*, Journal of Open Source Software 9(99), 6533, https://doi.org/10.21105/joss.06533; scikit-learn 1.9.1 `PLSRegression`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 **Provenance:** https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/0003-2670(86)80028-9; https://doi.org/10.1016/0169-7439(93)85002-X; https://doi.org/10.1002/cem.1180070104; https://doi.org/10.1002/cem.1180080204; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp
+
+### [`models_pls_pls_svd`](models_pls_pls_svd.md) — Partial least squares by singular value decomposition (PLS-SVD)
+
+Lafaye de Micheaux, Liquet and Sutton (2019). PLS for Big Data. [DOI](https://doi.org/10.1214/19-SS125). Section 2 describes PLS-SVD.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp and the [scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903).
 
 ### [`models_regularized_ridge`](models_regularized_ridge.md) — Ridge regression
 

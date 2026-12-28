@@ -102,7 +102,9 @@ class ModelAdapter : public Adapter {
 
     std::uint64_t capabilities() const noexcept override { return caps_; }
     std::int64_t n_features_in() const noexcept override { return dim(n4m_model_get_n_features); }
-    std::int64_t n_outputs() const noexcept override { return dim(n4m_model_get_n_targets); }
+    std::int64_t n_outputs() const noexcept override {
+        return (caps_ & N4M_CAP_PREDICT) != 0 ? dim(n4m_model_get_n_targets) : 0;
+    }
     std::int64_t transform_cols() const noexcept override {
         return (caps_ & N4M_CAP_TRANSFORM) != 0 ? dim(n4m_model_get_n_components) : 0;
     }
@@ -164,7 +166,10 @@ class ModelAdapter : public Adapter {
         }
         const core::Model& m = *model_;
         n4m_status_t st = check_int(ctx, params, "n_components", m.n_components);
-        if (st == N4M_OK) st = check_int(ctx, params, "solver", m.solver);
+        // Canonical PLS exposes only [nipals, svd], unlike the full ABI solver enum.
+        const auto solver = m.algorithm == N4M_ALGO_PLS_CANONICAL && m.solver == N4M_SOLVER_SVD
+                                ? 1 : m.solver;
+        if (st == N4M_OK) st = check_int(ctx, params, "solver", solver);
         if (st == N4M_OK) st = check_int(ctx, params, "center_x", m.center_x);
         if (st == N4M_OK) st = check_int(ctx, params, "scale_x", m.scale_x);
         if (st == N4M_OK) st = check_int(ctx, params, "center_y", m.center_y);
@@ -204,8 +209,9 @@ class ModelFitAdapter final : public ModelAdapter {
     using Configure = std::function<n4m_status_t(const Params&, n4m_config_t*)>;
     explicit ModelFitAdapter(Configure configure,
                              std::optional<n4m_algorithm_t> required_algorithm = std::nullopt)
-        : ModelAdapter(N4M_CAP_PREDICT | N4M_CAP_TRANSFORM | N4M_CAP_AFFINE |
-                       N4M_CAP_SERIALIZABLE),
+        : ModelAdapter(N4M_CAP_TRANSFORM | N4M_CAP_SERIALIZABLE |
+                       (required_algorithm == N4M_ALGO_PLS_SVD
+                            ? 0 : N4M_CAP_PREDICT | N4M_CAP_AFFINE)),
           configure_(std::move(configure)),
           required_algorithm_(required_algorithm) {
         set_transform_traits(kAffine);  // latent scores ((x - mean) / scale) R
@@ -439,6 +445,30 @@ std::unique_ptr<Adapter> make_pls_regression(const MethodSpec&) {
         cfg->improved_kernel = narrow(p.get_int("kernel_variant"));
         return n4m_config_set_solver(cfg, static_cast<n4m_solver_t>(p.get_int("solver")));
     });
+}
+
+std::unique_ptr<Adapter> make_pls_canonical(const MethodSpec&) {
+    return std::make_unique<ModelFitAdapter>(
+        [](const Params& p, n4m_config_t* cfg) {
+            n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_CANONICAL);
+            if (st == N4M_OK) st = n4m_config_set_deflation(cfg, N4M_DEFLATION_CANONICAL);
+            if (st == N4M_OK) st = configure_nipals(cfg, p);
+            if (st != N4M_OK) return st;
+            return n4m_config_set_solver(cfg, p.get_int("solver") == 0 ? N4M_SOLVER_NIPALS
+                                                                       : N4M_SOLVER_SVD);
+        },
+        N4M_ALGO_PLS_CANONICAL);
+}
+
+std::unique_ptr<Adapter> make_pls_svd(const MethodSpec&) {
+    return std::make_unique<ModelFitAdapter>(
+        [](const Params&, n4m_config_t* cfg) {
+            n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_SVD);
+            if (st == N4M_OK) st = n4m_config_set_deflation(cfg, N4M_DEFLATION_CANONICAL);
+            if (st == N4M_OK) st = n4m_config_set_solver(cfg, N4M_SOLVER_SVD);
+            return st;
+        },
+        N4M_ALGO_PLS_SVD);
 }
 
 // Same model as n4m_estimators_pls_fit: SIMPLS with centered and scaled X/Y.

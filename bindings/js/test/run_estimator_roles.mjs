@@ -14,6 +14,7 @@ import { checkFiniteColumnQuantiles } from "./run_finite_column_quantiles.mjs";
 import { checkSynthesis } from "./run_synthesis.mjs";
 import { checkTransferChoice } from "./run_transfer_choice.mjs";
 import { checkPairedBootstrap } from "./run_paired_bootstrap.mjs";
+import { checkTwoBlockPLS } from "./run_two_block_pls.mjs";
 
 await n4m.loadModule();
 const freshFixture = process.env.N4M_ROLE_FIXTURE;
@@ -124,6 +125,7 @@ checkFiniteColumnQuantiles();
 checkSynthesis();
 checkTransferChoice();
 checkPairedBootstrap();
+checkTwoBlockPLS();
 
 {
     const scorer = new n4m.ClassificationMetrics();

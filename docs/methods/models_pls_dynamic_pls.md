@@ -16,7 +16,7 @@ result = DynamicPLS().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1343).
+**R (source-verified):** [`n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1347).
 
 ```r
 library(n4m)

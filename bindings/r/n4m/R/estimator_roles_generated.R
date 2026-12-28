@@ -138,8 +138,10 @@
   "models.pls.kopls" = c("regressor"),
   "models.pls.opls" = c("transformer", "regressor"),
   "models.pls.pcr" = c("transformer", "regressor"),
+  "models.pls.pls_canonical" = c("transformer", "regressor"),
   "models.pls.pls_fit_simple" = c("transformer", "regressor"),
   "models.pls.pls_regression" = c("transformer", "regressor"),
+  "models.pls.pls_svd" = c("transformer"),
   "models.regularized.continuum_regression" = c("regressor"),
   "models.regularized.ridge" = c("regressor"),
   "models.regularized.ridge_pls" = c("regressor"),
@@ -419,8 +421,10 @@
   "models.pls.kopls" = "n4m_kopls",
   "models.pls.opls" = "n4m_opls",
   "models.pls.pcr" = "n4m_pcr",
+  "models.pls.pls_canonical" = "n4m_pls_canonical",
   "models.pls.pls_fit_simple" = "n4m_pls_fit_simple",
   "models.pls.pls_regression" = "n4m_pls_regression",
+  "models.pls.pls_svd" = "n4m_pls_svd",
   "models.regularized.continuum_regression" = "n4m_continuum_regression",
   "models.regularized.ridge" = "n4m_ridge",
   "models.regularized.ridge_pls" = "n4m_ridge_pls",
@@ -1376,6 +1380,12 @@ n4m_pcr <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_pls_canonical <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06) {
+  .n4m_estimator("models.pls.pls_canonical", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, max_iter = max_iter, tol = tol))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_pls_fit_simple <- function(n_components = 2L) {
   .n4m_estimator("models.pls.pls_fit_simple", c("transformer", "regressor"), list(n_components = n_components))
 }
@@ -1384,6 +1394,12 @@ n4m_pls_fit_simple <- function(n_components = 2L) {
 #' @export
 n4m_pls_regression <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard", max_iter = 500L, tol = 1e-06, sparse_alpha = 0.0) {
   .n4m_estimator("models.pls.pls_regression", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, kernel_variant = kernel_variant, max_iter = max_iter, tol = tol, sparse_alpha = sparse_alpha))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_pls_svd <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
+  .n4m_estimator("models.pls.pls_svd", c("transformer"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors

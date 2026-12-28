@@ -16,7 +16,7 @@ result = PreflightPCA().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_pca(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1091).
+**R (source-verified):** [`n4m_preflight_pca(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1095).
 
 ```r
 library(n4m)

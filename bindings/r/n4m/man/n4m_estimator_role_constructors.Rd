@@ -136,8 +136,10 @@
 \alias{n4m_kopls}
 \alias{n4m_opls}
 \alias{n4m_pcr}
+\alias{n4m_pls_canonical}
 \alias{n4m_pls_fit_simple}
 \alias{n4m_pls_regression}
+\alias{n4m_pls_svd}
 \alias{n4m_continuum_regression}
 \alias{n4m_ridge}
 \alias{n4m_ridge_pls}
@@ -416,8 +418,10 @@ n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 =
 n4m_kopls(n_components = 1L, n_orthogonal = 1L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, scale_y = FALSE)
 n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
+n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06)
 n4m_pls_fit_simple(n_components = 2L)
 n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard", max_iter = 500L, tol = 1e-06, sparse_alpha = 0.0)
+n4m_pls_svd(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_continuum_regression(n_components = 2L, alpha = 0.5, root_stop = "roundoff", preset = "none")
 n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)
 n4m_ridge_pls(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
@@ -1365,8 +1369,10 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_kopls}: \code{models.pls.kopls} (regressor)
 \item \code{n4m_opls}: \code{models.pls.opls} (transformer, regressor)
 \item \code{n4m_pcr}: \code{models.pls.pcr} (transformer, regressor)
+\item \code{n4m_pls_canonical}: \code{models.pls.pls_canonical} (transformer, regressor)
 \item \code{n4m_pls_fit_simple}: \code{models.pls.pls_fit_simple} (transformer, regressor)
 \item \code{n4m_pls_regression}: \code{models.pls.pls_regression} (transformer, regressor)
+\item \code{n4m_pls_svd}: \code{models.pls.pls_svd} (transformer)
 \item \code{n4m_continuum_regression}: \code{models.regularized.continuum_regression} (regressor)
 \item \code{n4m_ridge}: \code{models.regularized.ridge} (regressor)
 \item \code{n4m_ridge_pls}: \code{models.regularized.ridge_pls} (regressor)

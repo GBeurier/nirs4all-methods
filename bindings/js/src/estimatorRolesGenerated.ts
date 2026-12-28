@@ -5247,6 +5247,55 @@ export class PCR extends NativeEstimator implements Regressor, Transformer {
 }
 NativeMethod.register("models.pls.pcr", PCR);
 
+/** Parameters of PLSCanonical; unset values take the native defaults. */
+export interface PLSCanonicalParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default "nipals". */
+    solver?: "nipals" | "svd";
+    /** Default true. */
+    center_x?: boolean;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    center_y?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+    /** Default 500. */
+    max_iter?: number;
+    /** Default 1e-06. */
+    tol?: number;
+}
+
+/** Native `models.pls.pls_canonical` (transformer, regressor). */
+export class PLSCanonical extends NativeEstimator implements Regressor, Transformer {
+    readonly methodId = "models.pls.pls_canonical";
+    readonly paramTypes = {
+        n_components: "int",
+        solver: "enum",
+        center_x: "bool",
+        scale_x: "bool",
+        center_y: "bool",
+        scale_y: "bool",
+        max_iter: "int",
+        tol: "double",
+    } as const;
+
+    constructor(params: PLSCanonicalParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("models.pls.pls_canonical", PLSCanonical);
+
 /** Parameters of SimplePLS; unset values take the native defaults. */
 export interface SimplePLSParams {
     /** Default 2. */
@@ -5329,6 +5378,42 @@ export class PLSRegression extends NativeEstimator implements Regressor, Transfo
     }
 }
 NativeMethod.register("models.pls.pls_regression", PLSRegression);
+
+/** Parameters of PLSSVD; unset values take the native defaults. */
+export interface PLSSVDParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default true. */
+    center_x?: boolean;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    center_y?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+}
+
+/** Native `models.pls.pls_svd` (transformer). */
+export class PLSSVD extends NativeEstimator implements Transformer {
+    readonly methodId = "models.pls.pls_svd";
+    readonly paramTypes = {
+        n_components: "int",
+        center_x: "bool",
+        scale_x: "bool",
+        center_y: "bool",
+        scale_y: "bool",
+    } as const;
+
+    constructor(params: PLSSVDParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("models.pls.pls_svd", PLSSVD);
 
 /** Parameters of ContinuumRegression; unset values take the native defaults. */
 export interface ContinuumRegressionParams {

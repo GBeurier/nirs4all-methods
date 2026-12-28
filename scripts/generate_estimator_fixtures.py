@@ -131,6 +131,8 @@ def survival(y) -> np.ndarray:
 TARGETS = {
     "models.heads.pls_cox": "survival_train",
     "models.multiblock.o2pls": "o2pls_train",
+    "models.pls.pls_canonical": "o2pls_train",
+    "models.pls.pls_svd": "o2pls_train",
 }
 
 

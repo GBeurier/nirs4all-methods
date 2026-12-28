@@ -16,7 +16,7 @@ result = PCAReferenceQc().run(X, X_target=X_target)
 
 Use one sample per row. Use query spectra in X and frozen calibration spectra in X_target.
 
-**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1049).
+**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1053).
 
 ```r
 library(n4m)

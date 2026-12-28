@@ -116,7 +116,9 @@ struct Inputs {
         if (wants(N4M_FIT_INPUT_Y)) {
             in.Y = &Y;
             if (std::strcmp(info.method_id, "models.heads.pls_cox") == 0) in.Y = &Ysurv;
-            if (std::strcmp(info.method_id, "models.multiblock.o2pls") == 0) in.Y = &Yjoint;
+            if (std::strcmp(info.method_id, "models.multiblock.o2pls") == 0 ||
+                std::strcmp(info.method_id, "models.pls.pls_canonical") == 0 ||
+                std::strcmp(info.method_id, "models.pls.pls_svd") == 0) in.Y = &Yjoint;
         }
         if (wants(N4M_FIT_INPUT_FEATURE_GROUPS)) {
             in.feature_groups = feature_groups.data();

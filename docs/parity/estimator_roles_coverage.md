@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**278 of 286 catalog entries covered.**
+**280 of 288 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -16,7 +16,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | augmentation | 40 | 40 |
 | diagnostics | 27 | 31 |
 | filters | 7 | 7 |
-| models | 49 | 50 |
+| models | 51 | 52 |
 | preprocessing | 73 | 73 |
 | selection | 29 | 29 |
 | splitters | 9 | 9 |
@@ -167,8 +167,10 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `models.pls.kopls` | estimator | regressor | manifest only |
 | `models.pls.opls` | estimator | transformer, regressor | manifest only |
 | `models.pls.pcr` | estimator | transformer, regressor | Python, R, JS/WASM |
+| `models.pls.pls_canonical` | estimator | transformer, regressor | manifest only |
 | `models.pls.pls_fit_simple` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.pls.pls_regression` | estimator | transformer, regressor | Python, R, JS/WASM |
+| `models.pls.pls_svd` | estimator | transformer | manifest only |
 | `models.regularized.continuum_regression` | estimator | regressor | Python, R, JS/WASM |
 | `models.regularized.ridge` | estimator | regressor | Python, R, JS/WASM |
 | `models.regularized.ridge_pls` | estimator | regressor | Python, R, JS/WASM |

@@ -16,7 +16,7 @@ result = PreflightFactorAssociation().run(X, y, labels=labels)
 
 Use one sample per row. Put the corresponding measured responses in y. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1079).
+**R (source-verified):** [`n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1083).
 
 ```r
 library(n4m)

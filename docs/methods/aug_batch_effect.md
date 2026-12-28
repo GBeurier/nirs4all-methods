@@ -32,7 +32,7 @@ X_aug = BatchEffect().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L827).
+**R (source-verified):** [`n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L831).
 
 ```r
 library(n4m)

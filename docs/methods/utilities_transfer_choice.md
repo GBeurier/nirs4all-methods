@@ -6,7 +6,7 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 **C ABI (ABI 2):** [`n4m_transfer_choice_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L169) · [`n4m_transfer_choice_create_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L177) · [`n4m_transfer_choice_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L181) · [`n4m_transfer_choice_next_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L186) · [`n4m_transfer_choice_submit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L194) · [`n4m_transfer_choice_leave_out_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L199) · [`n4m_transfer_choice_result_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L208) · [`n4m_transfer_choice_default_candidates_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TransferChoice(*, n_components=10, depth=1, keep=5, centroid_weight=0.4, covariance_weight=0.3, spread_weight=0.2, evr_weight=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9614).
+**Python (source-verified):** [`TransferChoice(*, n_components=10, depth=1, keep=5, centroid_weight=0.4, covariance_weight=0.3, spread_weight=0.2, evr_weight=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9685).
 
 ```python
 from n4m.roles import TransferChoice
@@ -16,7 +16,7 @@ result = TransferChoice().run(X, X_target=X_target)
 
 Use one sample per row. Use X and X_target for the two populations with the same columns.
 
-**R (source-verified):** [`n4m_transfer_choice(n_components = 10L, depth = 1L, keep = 5L, centroid_weight = 0.4, covariance_weight = 0.3, spread_weight = 0.2, evr_weight = 0.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2225).
+**R (source-verified):** [`n4m_transfer_choice(n_components = 10L, depth = 1L, keep = 5L, centroid_weight = 0.4, covariance_weight = 0.3, spread_weight = 0.2, evr_weight = 0.1, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2241).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.transfer_choice', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`TransferChoice.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10408).
+**JavaScript / WASM (source-verified):** [`TransferChoice.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10493).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

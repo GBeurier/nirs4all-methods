@@ -517,6 +517,35 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         _REPO + "cpp/src/core/spectral_encoding.cpp; "
         + _REPO + "docs/methods/spectral_encoding.md",
     ),
+    "models_pls_pls_canonical": _entry(
+        "Canonical partial least squares (mode A)",
+        "Lafaye de Micheaux, Liquet and Sutton (2019). PLS for Big Data. "
+        "[DOI](https://doi.org/10.1214/19-SS125). See the two-block methods in section 2.",
+        "Extract the leading pair of singular vectors of the residual cross-product. "
+        "Remove each block's projection onto its own score before extracting the next pair. "
+        "For a new row, the X rotations give scores and the Y loadings map those scores to predictions.",
+        "Study the common variation of paired spectra and assays. Validate predictions on unseen samples.",
+        "Fit at most one component per target column. Scale choices affect the directions. "
+        "Refit both blocks in each validation fold.",
+        "The PLS model adapter calls n4m_model_fit with canonical deflation. NIPALS is the default. "
+        "The SVD solver recomputes a singular pair at each step. The saved N4ME contains an N4MM model.",
+        _REPO + "cpp/src/core/model.cpp and the "
+        "[scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660).",
+    ),
+    "models_pls_pls_svd": _entry(
+        "Partial least squares by singular value decomposition (PLS-SVD)",
+        "Lafaye de Micheaux, Liquet and Sutton (2019). PLS for Big Data. "
+        "[DOI](https://doi.org/10.1214/19-SS125). Section 2 describes PLS-SVD.",
+        "Compute the leading left singular vectors of the cross-product of the two training blocks. "
+        "Project new X rows onto these axes using the training means and scales.",
+        "Extract features associated with paired responses before fitting a downstream predictor.",
+        "The scores may be correlated. Repeated singular values leave individual directions ambiguous. "
+        "Fit the projection inside every training fold and keep the component count within the target width.",
+        "The PLS adapter saves the rotation in N4MM inside N4ME. The estimator returns X scores only. "
+        "The affine prediction in the low-level C model and pls4all.sklearn is a Methods extension.",
+        _REPO + "cpp/src/core/model.cpp and the "
+        "[scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903).",
+    ),
     "models_pls_pls_regression": _entry(
         "PLS regression with a selectable solver",
         "Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of "

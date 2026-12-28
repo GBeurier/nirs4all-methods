@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **286**
-- Curated scientific records: **291**
-- Resolved documentation pages: **286**
+- Catalog entries: **288**
+- Curated scientific records: **293**
+- Resolved documentation pages: **288**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -151,8 +151,10 @@ This generated report records the documentation source used for each catalog ent
 | `models.pls.kopls` | [models_pls_kopls](models_pls_kopls.md) | curated |
 | `models.pls.opls` | [opls](opls.md) | curated |
 | `models.pls.pcr` | [pcr](pcr.md) | curated |
+| `models.pls.pls_canonical` | [models_pls_pls_canonical](models_pls_pls_canonical.md) | curated |
 | `models.pls.pls_fit_simple` | [pls](pls.md) | curated |
 | `models.pls.pls_regression` | [models_pls_pls_regression](models_pls_pls_regression.md) | curated |
+| `models.pls.pls_svd` | [models_pls_pls_svd](models_pls_pls_svd.md) | curated |
 | `models.regularized.continuum_regression` | [continuum_regression](continuum_regression.md) | curated |
 | `models.regularized.ridge` | [models_regularized_ridge](models_regularized_ridge.md) | curated |
 | `models.regularized.ridge_pls` | [ridge_pls](ridge_pls.md) | curated |
