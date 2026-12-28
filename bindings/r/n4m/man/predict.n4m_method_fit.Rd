@@ -11,7 +11,7 @@
 
 \item{newdata}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 
-\item{...}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{...}{Extra prediction inputs are rejected.}
 }
 \description{
 Predict from a MethodResult-based n4m fit.

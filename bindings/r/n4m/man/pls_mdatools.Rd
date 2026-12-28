@@ -51,7 +51,7 @@ them from new rows that still have them.}
 \code{x.test} and by \code{predict()} to new rows. Give \code{predict()} the
 untreated rows.}
 \item{fit_components}{Logical; fit component prefixes 1:ncomp.}
-\item{...}{Reserved for compatibility.}
+\item{...}{Extra fit inputs are rejected.}
 }
 \value{
 A \code{n4m_mdatools_pls} object with calibration results in

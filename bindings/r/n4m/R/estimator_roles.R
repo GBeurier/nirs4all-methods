@@ -137,8 +137,25 @@
   })
 }
 
+.n4m_check_keys <- function(given, known, what) {
+  unknown <- setdiff(given, known)
+  if (length(unknown)) {
+    stop(what, " '", unknown[[1L]], "', known names: ",
+         if (length(known)) paste(known, collapse = ", ") else "none", call. = FALSE)
+  }
+}
+
+.n4m_check_dots <- function(what, known, ...) {
+  given <- ...names()
+  if (is.null(given) || any(!nzchar(given))) stop(what, " without a name", call. = FALSE)
+  .n4m_check_keys(given, known, what)
+}
+
 # Optional fit inputs checked against X; NULL entries are dropped.
 .n4m_fit_inputs <- function(X, inputs) {
+  .n4m_check_keys(names(inputs), c("labels", "sample_weight", "groups", "feature_groups",
+                                  "blocks", "axis", "X_target", "fold_ids",
+                                  "external_parameter", "draws"), "unknown fit input")
   inputs <- inputs[!vapply(inputs, is.null, logical(1))]
   n <- nrow(X)
   p <- ncol(X)
@@ -254,8 +271,7 @@ n4m_estimator_fit <- function(object, X, y = NULL, ...) {
   }
   if (!is.null(fit)) {
     given <- names(match.call(expand.dots = FALSE)$...)
-    unknown <- setdiff(given[nzchar(given)], names(formals(fit)))
-    if (length(unknown)) stop("unknown fit input '", unknown[[1L]], "'", call. = FALSE)
+    .n4m_check_keys(given[nzchar(given)], setdiff(names(formals(fit)), "..."), "unknown fit input")
   }
   UseMethod("n4m_estimator_fit")
 }
@@ -315,6 +331,7 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
 #' @rdname n4m_estimator_roles
 #' @export
 predict.n4m_regressor <- function(object, newdata, ...) {
+  if (...length()) .n4m_check_dots("unexpected prediction input", character(), ...)
   out <- .Call("r_n4m_estimator_predict", .n4m_pointer(object), .n4m_as_matrix(newdata),
                PACKAGE = "n4m")
   if (isTRUE(object$state$y_vector) && ncol(out) == 1L) out[, 1L] else out
@@ -324,6 +341,7 @@ predict.n4m_regressor <- function(object, newdata, ...) {
 #' @export
 predict.n4m_classifier <- function(object, newdata, type = c("class", "prob", "decision"),
                                    ...) {
+  if (...length()) .n4m_check_dots("unexpected prediction input", "type", ...)
   type <- match.arg(type)
   pointer <- .n4m_pointer(object)
   X <- .n4m_as_matrix(newdata)
@@ -369,6 +387,7 @@ n4m_estimator_transform <- function(object, X, ...) UseMethod("n4m_estimator_tra
 #' @rdname n4m_estimator_roles
 #' @export
 n4m_estimator_transform.n4m_transformer <- function(object, X, ...) {
+  if (...length()) .n4m_check_dots("unexpected transform input", character(), ...)
   .Call("r_n4m_estimator_transform", .n4m_pointer(object), .n4m_as_matrix(X), PACKAGE = "n4m")
 }
 
@@ -381,6 +400,7 @@ n4m_estimator_inverse_transform <- function(object, X, ...) {
 #' @rdname n4m_estimator_roles
 #' @export
 n4m_estimator_inverse_transform.n4m_transformer <- function(object, X, ...) {
+  if (...length()) .n4m_check_dots("unexpected transform input", character(), ...)
   .Call("r_n4m_estimator_inverse_transform", .n4m_pointer(object), .n4m_as_matrix(X),
         PACKAGE = "n4m")
 }
@@ -388,6 +408,7 @@ n4m_estimator_inverse_transform.n4m_transformer <- function(object, X, ...) {
 #' @rdname n4m_estimator_roles
 #' @export
 n4m_estimator_transform.n4m_selector <- function(object, X, ...) {
+  if (...length()) .n4m_check_dots("unexpected transform input", character(), ...)
   .Call("r_n4m_estimator_transform", .n4m_pointer(object), .n4m_as_matrix(X), PACKAGE = "n4m")
 }
 

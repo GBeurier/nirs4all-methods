@@ -16,6 +16,7 @@ import {
     type NativeMethod,
     type ParamValue,
     cString,
+    checkKeys,
     methodClass,
     nativeParams,
     readI64,
@@ -339,6 +340,7 @@ export class RolePipeline {
      * regression-mode EPO applies the same fitted projection.
      */
     transform(X: Matrix, featureNames?: string[], inputs: TransformInputs = {}): Matrix {
+        checkKeys(inputs, ["externalParameter"], "transform input");
         if (inputs.externalParameter === undefined) {
             return this.matrixOp("n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X, featureNames);
         }

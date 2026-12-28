@@ -23,7 +23,7 @@
 #' @param gamma CPPLS gamma, used when `method = "cppls"`.
 #' @param sparsity_lambda Sparse-SIMPLS soft threshold used for
 #'   `method = "simpls"`; default 0 gives a dense SIMPLS-compatible path.
-#' @param ... Reserved for compatibility with `pls::plsr`.
+#' @param ... Extra fit inputs are rejected.
 #' @return A `n4m_mvr` object.
 #' @export
 plsr <- function(formula, ncomp = 2L, data, subset,
@@ -34,6 +34,7 @@ plsr <- function(formula, ncomp = 2L, data, subset,
                   segments = 10L, center = TRUE,
                   fit_components = TRUE, gamma = 0.5,
                   sparsity_lambda = 0.0, ...) {
+    if (...length()) .n4m_check_dots("unexpected fit input", setdiff(names(formals(sys.function())), "..."), ...)
     method <- match.arg(method)
     validation <- match.arg(validation)
     cl <- match.call()
@@ -62,6 +63,7 @@ pcr <- function(formula, ncomp = 2L, data, subset,
                  scale = FALSE, validation = c("none", "CV"),
                  segments = 10L, center = TRUE,
                  fit_components = TRUE, ...) {
+    if (...length()) .n4m_check_dots("unexpected fit input", setdiff(names(formals(sys.function())), "..."), ...)
     method <- match.arg(method)
     validation <- match.arg(validation)
     cl <- match.call()
@@ -94,6 +96,7 @@ mvr <- function(formula, ncomp = 2L, data, subset,
                  model = c("plsr", "pcr"),
                  fit_components = TRUE, gamma = 0.5,
                  sparsity_lambda = 0.0, ...) {
+    if (...length()) .n4m_check_dots("unexpected fit input", setdiff(names(formals(sys.function())), "..."), ...)
     method <- match.arg(method)
     model <- match.arg(model)
     if (identical(method, "pcr")) model <- "pcr"
@@ -219,6 +222,7 @@ mvr <- function(formula, ncomp = 2L, data, subset,
 #' @export
 predict.n4m_mvr <- function(object, newdata = NULL, ncomp = object$ncomp,
                                   type = c("response"), ...) {
+    if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
     type <- match.arg(type)
     ncomp <- as.integer(ncomp)
     if (any(ncomp < 1L | ncomp > object$ncomp)) {

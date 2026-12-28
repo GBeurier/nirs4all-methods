@@ -198,11 +198,13 @@ expose native kernels, scikit-learn-compatible PLS estimators and the
 single-estimator `finetune_estimator(...)` selection trace, but they do not own
 the higher-level `nirs4all` statistical lifecycle.
 
-Use `nirs4all.run(tuning=...)` when the workflow needs final winner projection,
-workspace persistence, `.n4a` packaging, optional `nirs4all.calibrate()` /
-`predict_calibrated()` semantics, `CalibratedRunResult`, or
-`nirs4all.robustness()` / `RobustnessReport` artifacts. Those guarantees and
-invalidation reasons are produced by `nirs4all`, not by `n4m` or `pls4all`.
+Use `nirs4all.run(pipeline, dataset, tuning=...)` for final winner projection,
+workspace persistence and `.n4a` packaging. The SDK provides
+`nirs4all.calibrate(model, data)` and
+`nirs4all.predict_calibrated(calibration, prediction)` for conformal learning.
+Use `nirs4all.robustness(model, data)` or
+`nirs4all.robustness_report(data, reference, scenarios)` for robustness.
+The SDK records guarantees and invalidation reasons.
 
 Binding consumers must not reimplement tuning/conformal/robustness guarantees
 from raw native predictions. A UI, Studio panel or alternate language binding

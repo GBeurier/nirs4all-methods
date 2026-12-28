@@ -99,6 +99,19 @@ export interface FitInputs {
     draws?: Array<Float64Array | number[]>;
 }
 
+const FIT_KEYS = [
+    "labels", "sampleWeight", "groups", "featureGroups", "blocks", "axis", "XTarget",
+    "foldIds", "externalParameter", "draws",
+] satisfies (keyof FitInputs)[];
+
+export function checkKeys(values: object, known: readonly string[], kind: string): void {
+    for (const key of Object.keys(values)) {
+        if (!known.includes(key)) {
+            throw new TypeError(`unknown ${kind} '${key}'; known keys: ${known.join(", ") || "none"}`);
+        }
+    }
+}
+
 // n4m_fit_inputs_v1_t on wasm32 (pointers 4 bytes, int64 8-aligned); checked
 // against offsetof() of the C header when the layout was written.
 const FIT_INPUTS_SIZE = 168;
@@ -179,6 +192,7 @@ function validateSnvParams(method: MethodParams): void {
 
 /** Validated native parameters of a method; the caller destroys them. */
 export function nativeParams(ctx: number, method: MethodParams): number {
+    checkKeys(method.params, Object.keys(method.paramTypes), "parameter");
     validateSnvParams(method);
     const m = getModule();
     const indexPtr = m._malloc(4);
@@ -196,7 +210,6 @@ export function nativeParams(ctx: number, method: MethodParams): number {
             for (const [name, value] of Object.entries(method.params)) {
                 if (value === undefined) continue;
                 const type = method.paramTypes[name];
-                if (type === undefined) throw new Error(`${method.methodId}: unknown parameter '${name}'`);
                 const key = cString(name);
                 allocs.push(key);
                 let status: number;
@@ -282,6 +295,7 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
     const m = getModule();
     const allocs: Alloc[] = [];
     const hold = (a: Alloc) => (allocs.push(a), a.ptr);
+    checkKeys(inputs, FIT_KEYS, "fit input");
     const struct = m._malloc(FIT_INPUTS_SIZE);
     try {
         m.HEAPU8.fill(0, struct, struct + FIT_INPUTS_SIZE);

@@ -29,7 +29,7 @@
 #' @param prep Optional preprocessing function applied to `x`, to `x.test` and
 #'   by `predict()` to new rows. Give `predict()` the untreated rows.
 #' @param fit_components Logical; fit component prefixes 1:ncomp.
-#' @param ... Reserved for compatibility.
+#' @param ... Extra fit inputs are rejected.
 #' @return A `n4m_mdatools_pls` object.
 #' @export
 pls_mdatools <- function(x, y,
@@ -44,6 +44,7 @@ pls_mdatools <- function(x, y,
                           lim.type = "ddmoments", alpha = 0.05,
                           gamma = 0.5, cv.scope = "local",
                           prep = NULL, fit_components = TRUE, ...) {
+    if (...length()) .n4m_check_dots("unexpected fit input", setdiff(names(formals(sys.function())), "..."), ...)
     cl <- match.call()
     method <- match.arg(method)
     X <- as.matrix(x)
@@ -141,6 +142,7 @@ pls_mdatools <- function(x, y,
 predict.n4m_mdatools_pls <- function(object, newdata = NULL,
                                           x = NULL, ncomp = object$ncomp,
                                           ...) {
+    if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
     if (!is.null(x) && is.null(newdata)) {
         newdata <- x
     }

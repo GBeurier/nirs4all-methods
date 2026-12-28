@@ -21,7 +21,11 @@
     stop("a role pipeline step needs one method id", call. = FALSE)
   }
   params <- if (is.null(step$params)) list() else as.list(step$params)
-  list(method_id = sub("^n4m:", "", id), params = params[!vapply(params, is.null, logical(1))])
+  id <- sub("^n4m:", "", id)
+  if (length(params) && id %in% names(.n4m_method_constructors)) {
+    .n4m_check_keys(names(params), names(formals(n4m_constructor(id))), "unknown parameter")
+  }
+  list(method_id = id, params = params[!vapply(params, is.null, logical(1))])
 }
 
 .n4m_role_ids <- function(steps) vapply(steps, `[[`, "", "method_id")
@@ -292,7 +296,7 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
 #' @export
 predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob", "decision"),
                                       ...) {
-  if (...length()) stop("unexpected prediction input", call. = FALSE)
+  if (...length()) .n4m_check_dots("unexpected prediction input", "type", ...)
   .n4m_role_pointer(object)
   if (!.n4m_role_classifier(object)) {
     out <- .n4m_role_op(object, newdata, 0L)
@@ -313,7 +317,7 @@ predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob",
 #' @rdname n4m_role_pipeline
 #' @export
 n4m_estimator_transform.n4m_role_pipeline <- function(object, X, external_parameter = NULL, ...) {
-  if (...length()) stop("unexpected transform input", call. = FALSE)
+  if (...length()) .n4m_check_dots("unexpected transform input", "external_parameter", ...)
   .n4m_role_op(object, X, 1L, external_parameter)
 }
 

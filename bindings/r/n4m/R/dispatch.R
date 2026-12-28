@@ -10,6 +10,33 @@
 # cppls, mb_pls, …); n4m_method is the escape hatch for new
 # algorithms not yet wrapped or for advanced usage.
 
+# Keys read by r_n4m_dispatch_fit. The dispatcher takes scale_x separately.
+.n4m_dispatch_parameters <- function(algo) {
+    if (algo %in% names(.n4m_affine_methods))
+        return(setdiff(.n4m_affine_methods[[algo]], "scale_x"))
+    switch(algo,
+        weighted_pls = "sample_weights",
+        recursive_pls = "window_size",
+        kernel_pls = c("kernel_type", "gamma", "coef0", "degree"),
+        o2pls = c("n_predictive", "n_x_orthogonal", "n_y_orthogonal"),
+        sparse_pls_da = c("y_labels", "sparsity_lambda"),
+        so_pls = c("block_sizes", "n_components_per_block"),
+        rosa = "block_sizes",
+        on_pls = c("block_sizes", "n_joint", "n_unique_per_block"),
+        gpr_pls = c("length_scale", "noise_level", "seed"),
+        pls_glm = "poisson",
+        pls_qda = "y_labels",
+        pls_cox = c("survival_times", "event_indicators"),
+        pds = c("X_target", "window_half_width"),
+        ds = "X_target",
+        lw_pls = "n_neighbors",
+        pls_lda = , pls_logistic = c("y_labels", "n_classes"),
+        aom_preprocess = c("n_operators", "gating_mode"),
+        aom_pls = , pop_pls = c("n_operators", "cv", "max_components"),
+        one_se_rule_compute = "fold_rmse_matrix",
+        character())
+}
+
 #' Low-level n4m method dispatcher.
 #'
 #' @param algo Character; algorithm name (see Details).
@@ -65,6 +92,10 @@ n4m_method <- function(algo, X, Y, n_components, params = list(),
         }
         if ("n_components" %in% names(spec$arguments)) params$n_components <- n_components
         return(.n4m_legacy_select(algo, X, Y, params))
+    }
+    if (length(params)) {
+        if (is.null(names(params))) stop("params must be named", call. = FALSE)
+        .n4m_check_keys(names(params), .n4m_dispatch_parameters(algo), "unknown parameter")
     }
     if (!is.matrix(X)) X <- as.matrix(X)
     if (is.null(dim(Y))) Y <- matrix(as.numeric(Y), ncol = 1L)

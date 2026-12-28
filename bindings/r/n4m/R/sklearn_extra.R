@@ -129,6 +129,7 @@ recursive_pls <- function(formula, data, ncomp = 2L, window_size = 50L,
 
 #' @export
 predict.n4m_recursive_fit <- function(object, newdata = NULL, ...) {
+    if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
     if (is.null(newdata)) {
         stop("predict.recursive_pls requires newdata")
     }
