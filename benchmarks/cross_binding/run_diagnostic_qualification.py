@@ -712,7 +712,7 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
         dataset.add_samples(np.zeros((1, x.shape[1])), indexes={"partition": "test"})
         dataset.add_targets(np.zeros(1))
         dataset.add_metadata(np.array([["unused", "", ""]], dtype=object), list(columns))
-    dataset.set_task_type("regression")
+    dataset.declare({"task_type": "regression", "forced": True})
     config = {
         "node": json.dumps(node, allow_nan=False),
         "auxiliary": inputs["auxiliary"],

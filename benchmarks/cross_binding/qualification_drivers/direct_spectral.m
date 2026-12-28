@@ -300,7 +300,7 @@ out = tables{1}.values;
 end
 
 function out = sdk_classify(item, params, X, Y, Xe, kind)
-fitted = sdk_fit(item.sdk_recipe, X, Y, 'taskType', 'classification');
+fitted = sdk_fit(item.sdk_recipe, X, Y, 'task_type', 'classification');
 predicted = nirs4all.predict(fitted, Xe);
 switch kind
   case 'predict_labels'

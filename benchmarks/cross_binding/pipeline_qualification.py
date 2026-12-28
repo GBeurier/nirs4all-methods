@@ -254,11 +254,11 @@ def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_y
             register("data:text/javascript," + encodeURIComponent(loader));
         }
         const { readEvidence } = await import(pathToFileURL(readerPath));
-        const { openN4aContainer } = await import(pathToFileURL(sdkPath));
+        const { open_n4a_container } = await import(pathToFileURL(sdkPath));
         for (const [index, archivePath] of archivePaths.entries()) {
             try {
                 console.log(JSON.stringify(
-                    await readEvidence(openN4aContainer, await readFile(archivePath), wires[index])));
+                    await readEvidence(open_n4a_container, await readFile(archivePath), wires[index])));
             } catch (error) {
                 throw new Error(`${archivePath}: ${error.message}`, { cause: error });
             }

@@ -24,9 +24,9 @@ writeFileSync(recipePath, JSON.stringify({
 }));
 const recipe = readFileSync(recipePath);
 const started = performance.now();
-core.useWasm({ methods });
+core.use_wasm({ methods });
 // JSON has no NaN: null is a missing value.
-const model = await core.run(JSON.parse(recipe), await core.dataset(fit.x, fit.y.map((row) => row[0]), { sampleIds: fit.sample_ids }));
+const model = await core.run(JSON.parse(recipe), await core.dataset(fit.x, fit.y.map((row) => row[0]), { sample_ids: fit.sample_ids }));
 const { mask } = model.blocks.at(-1);
 const kept = new Map(mask.sample_ids.map((id, i) => [id, mask.keep[i]]));
 const keep = fit.sample_ids.map((id) => kept.get(id));

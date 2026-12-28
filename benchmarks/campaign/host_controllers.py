@@ -186,9 +186,9 @@ def pipeline(nodes, x, y, fold):
     steps = [{"preprocessing": token(n)} for n in (FLOAT64, *nodes[:-1])]
     steps += [PredefinedSplit(fold[fold >= 0]), {"model": token(nodes[-1])}]
     with nirs4all.run(
-        steps, data, verbose=0, save_charts=False, save_artifacts=False
+        steps, data, save_charts=False, save_artifacts=False
     ) as result:
-        rows = result.predictions.filter_predictions(load_arrays=True)
+        rows = nirs4all.results(result, "query")
     outputs = []
     names = ("fold0", "fold1", "fold2", "final")
     for k, (_, query) in zip(names, split(fold), strict=True):

@@ -91,7 +91,7 @@ def run(scenario, half_window, smooth_half_window):
             for partition, values in (("train", fit), ("test", query)):
                 dataset.add_samples(values, indexes={"partition": partition})
                 dataset.add_targets(np.linspace(0.01, 1.2, len(values)))
-            dataset.set_task_type("regression")
+            dataset.declare({"task_type": "regression", "forced": True})
             pipeline = [
                 RollingBallCapture(
                     route, str(directory), half_window, smooth_half_window

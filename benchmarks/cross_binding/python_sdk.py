@@ -97,7 +97,7 @@ def dataset(name: str, inputs: dict, targets=None) -> SpectroDataset:
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
         x = np.asarray(block["x"], dtype=block.get("x_dtype"))
-        names = {"headers": [str(v) for v in block["axis"]], "header_unit": block["axis_unit"]} if "axis" in block else {}
+        names = {"wavelengths": [str(v) for v in block["axis"]], "unit": block["axis_unit"]} if "axis" in block else {}
         data.add_samples(x, {"partition": partition}, **names)
         y = block.get("y") if targets is None else targets[role]
         data.add_targets(np.arange(len(x)) + 0.5 if y is None else np.asarray(y, dtype=np.float64))
@@ -105,7 +105,7 @@ def dataset(name: str, inputs: dict, targets=None) -> SpectroDataset:
         if "groups" in block:
             columns["cv_group"] = block["groups"]
         data.add_metadata(np.column_stack([np.asarray(v, dtype=object) for v in columns.values()]), list(columns))
-    data.set_task_type("regression")
+    data.declare({"task_type": "regression", "forced": True})
     return data
 
 
@@ -117,7 +117,7 @@ def run(steps: list, data: SpectroDataset, *, engine: str = ENGINE, **options):
     """
     with redirect_stdout(sys.stderr):
         started = perf_counter()
-        result = nirs4all.run(steps, data, **{"save_artifacts": False, "save_charts": False, "verbose": 0, **options})
+        result = nirs4all.run(steps, data, **{"save_artifacts": False, "save_charts": False, **options})
         elapsed_ms = (perf_counter() - started) * 1000
     if result.execution_engine != engine:
         raise ValueError(f"nirs4all.run executed through {result.execution_engine!r}, not {engine!r}")
@@ -181,5 +181,5 @@ def aligned(rows: list[dict], ids: list, field: str = "y_pred") -> np.ndarray:
 
 def final_row(result) -> dict:
     """The prediction of the held-out rows by the model of all the calibration rows."""
-    (row,) = result.predictions.filter_predictions(partition="test", fold_id="final")
+    (row,) = nirs4all.results(result, "query", filters={"partition": "test", "fold_id": "final"})
     return row

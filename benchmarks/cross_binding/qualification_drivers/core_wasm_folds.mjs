@@ -23,7 +23,7 @@ const fileSha = path => sha(readFileSync(path));
 const [core, methods] = await Promise.all(
   [paths.core, join(paths.methods_dist, 'index.js')].map(path => import(pathToFileURL(path).href)));
 await methods.loadModule();
-core.useWasm({ methods });
+core.use_wasm({ methods });
 
 const coreRoot = join(dirname(paths.core), '..');
 const identity = {
@@ -42,23 +42,24 @@ const identity = {
 async function measure(fit, recipe) {
   const targets = fit.y.map(value => (Array.isArray(value) && value.length === 1 ? value[0] : value));
   const data = await core.dataset(fit.x, targets, {
-    sampleIds: fit.sample_ids, ...(fit.groups && { groups: fit.groups.map(String) }),
+    sample_ids: fit.sample_ids, ...(fit.groups && { groups: fit.groups.map(String) }),
   });
   const started = performance.now();
-  const model = await core.run(recipe, data, { randomState: seed });
+  const model = await core.run(recipe, data, { random_state: seed });
   const elapsed_ms = performance.now() - started;
   const { fold_set: foldSet, variants } = model.outcome.effective_plan;
-  const query = { X: fit.x.slice(0, 3), sampleIds: ['new:0', 'new:1', 'new:2'] };
+  const query = { X: fit.x.slice(0, 3), sample_ids: ['new:0', 'new:1', 'new:2'] };
   const live = await core.predict(model, query);
-  const replayed = await core.predict(await core.loadModel(await core.export(model)), query);
+  const replayed = await core.predict(await core.load_model(await core.export(model)), query);
   if (JSON.stringify(replayed.y_pred) !== JSON.stringify(live.y_pred)) throw new Error('The exported model predicts other values');
-  const rows = await core.results(model);
+  const rows = await core.results(model, 'query');
   return {
     folds: foldSet.folds.map(fold => ({ train: fold.train_sample_ids, test: fold.validation_sample_ids })),
     elapsed_ms,
     observations: {
       split_kind: 'native', fold_set_id: foldSet.id, partition_mode: foldSet.partition_mode ?? 'partition',
-      variants: variants.length, replay_shape: replayed.y_pred_shape ?? [query.X.length],
+      variants: variants.length,
+      replay_shape: Array.isArray(replayed.y_pred[0]) ? [replayed.y_pred.length, replayed.y_pred[0].length] : [replayed.y_pred.length],
     },
     held_out: { selection_metric: 'rmse', reports: rows.map(row => ({
       variant_id: row.variant_id, partition: row.partition, fold_id: row.fold_id, rmse: row.scores[row.partition].rmse })) },

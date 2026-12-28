@@ -98,7 +98,7 @@ in cm⁻¹. Each scenario compares the standalone C++ probe with an independent
 SciPy degree-one spline, then checks the Methods Python binding against C++.
 The SDK pair replaces
 only the transform in the same graph. It runs the SDK's built-in Resampler
-and a Methods role adapter through `nirs4all.run(engine="legacy")`. A terminal
+and a Methods role adapter through `nirs4all.run(pipeline, dataset)`. A terminal
 observer captures the held-out spectra, sample IDs and actual output axis.
 The SDK emits its expected no-predictions diagnostic for this model-free graph.
 
@@ -1699,8 +1699,8 @@ or POP operations by their catalog leaf. With no selector, the campaign
 covers the 20 AOM/POP prediction and affine-export operations. The
 `banks-intervals` transform profile separately covers AOM preprocessing.
 
-The binding recipes call public `nirs4all.run` with the explicit legacy
-engine, three SDK folds, full calibration refit and disabled artifact saving.
+The binding recipes call `nirs4all.run(pipeline, dataset, save_artifacts=False)`
+with three SDK folds and a full calibration refit.
 They check every held-out prediction on tall and wide synthetic designs.
 A second SDK run changes only the held-out targets and checks that every
 prediction is preserved.

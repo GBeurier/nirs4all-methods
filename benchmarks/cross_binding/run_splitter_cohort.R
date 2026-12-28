@@ -68,7 +68,7 @@ run_route <- function(node) {
   run <- nirs4all_run(recipe, data, random_state = node$learner$root_seed, save_artifacts = FALSE, save_charts = FALSE)
   outcome <- run$outcome
   # A recipe of a splitter alone gives its folds without a model outcome.
-  fold_set <- if (is.null(outcome)) jsonlite::parse_json(as.character(run$native_json))$split$fold_set else
+  fold_set <- if (is.null(outcome)) jsonlite::parse_json(nirs4all_native_json(run))$split$fold_set else
     outcome$effective_plan$fold_set
   outputs <- lapply(seq_along(fold_set$folds), function(index) {
     fold <- fold_set$folds[[index]]

@@ -23,7 +23,7 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
   throw new Error("Provide --core-sdk, --methods-sdk, --archive and a finite nonnegative --tolerance.");
 }
 const { core, methods, runtime } = await nodePipelineSDK(resolve(values["core-sdk"]), resolve(values["methods-sdk"]));
-const archived = await readEvidence(core.openN4aContainer, await readFile(values.archive));
+const archived = await readEvidence(core.open_n4a_container, await readFile(values.archive));
 const { values: predictions, planned } = await namedInputPredictions(core, methods, archived.recipe, archived.dataset);
 const sameInputs = sameSealedInputs(planned.hashes, archived.run.runtime);
 const check = compare(archived.dataset.evaluate.sample_ids, predictions, archived, tolerance);

@@ -37,10 +37,10 @@ async function sha256(bytes) {
     byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function readEvidence(openN4aContainer, bytes, wire = METHODS_WIRE) {
+export async function readEvidence(open_n4a_container, bytes, wire = METHODS_WIRE) {
   const owner = WIRE_OWNERS[wire];
   requireEvidence(owner !== undefined, `Unknown archive wire ${wire}.`);
-  const container = await openN4aContainer(bytes);
+  const container = await open_n4a_container(bytes);
   try {
     const { manifest } = container.view().readability;
     const records = {};
@@ -58,7 +58,7 @@ export async function readEvidence(openN4aContainer, bytes, wire = METHODS_WIRE)
         && artifact.identity.schema === artifact.content_type.id && artifact.identity.schema_version === 1
         && artifact.storage.member_paths.length === 1 && artifact.storage.member_paths[0] === artifact.storage.root_member),
       `Record identity differs from the ${wire} wire for ${artifact.id}.`);
-      const member = await container.readMember(artifact.storage.root_member);
+      const member = await container.read_member(artifact.storage.root_member);
       const memberSha256 = await sha256(member);
       requireEvidence(artifact.identity.fingerprint_profile === "sha256.raw.v1"
         && artifact.identity.fingerprint === memberSha256,

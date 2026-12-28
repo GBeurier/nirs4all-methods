@@ -929,7 +929,7 @@ def materialize_prediction_dataset(
         if not np.array_equal(data.x({"partition": partition}), values, equal_nan=True):
             raise ValueError(f"{case}: SDK changed the {role} input values")
 
-    data.set_task_type("regression")
+    data.declare({"task_type": "regression", "forced": True})
     return data
 
 

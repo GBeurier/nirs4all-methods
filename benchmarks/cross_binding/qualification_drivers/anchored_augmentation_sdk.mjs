@@ -5,7 +5,7 @@ import { nodePipelineSDK } from "../node_pipeline_sdk.mjs";
 
 const [, , corePath, methodsPath, planPath] = process.argv;
 const { core, methods, runtime } = await nodePipelineSDK(corePath, methodsPath);
-core.useWasm({ methods });
+core.use_wasm({ methods });
 const results = [];
 
 for (const item of JSON.parse(await readFile(planPath))) {
@@ -14,7 +14,7 @@ for (const item of JSON.parse(await readFile(planPath))) {
     const { fit } = JSON.parse(data);
     const recipe = JSON.parse(recipeBytes);
     const started = performance.now();
-    const rows = await core.dataset(fit.x, fit.y, { sampleIds: fit.sample_ids, wavelengths: fit.axis, unit: fit.axis_unit });
+    const rows = await core.dataset(fit.x, fit.y, { sample_ids: fit.sample_ids, wavelengths: fit.axis, unit: fit.axis_unit });
     const model = await core.run(recipe, rows);
     const elapsed_ms = performance.now() - started;
     // The block of a recipe without a model: the original rows, then one generated row for each of them.

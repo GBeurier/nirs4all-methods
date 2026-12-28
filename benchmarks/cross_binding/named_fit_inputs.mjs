@@ -247,8 +247,8 @@ export async function namedInputPredictions(core, methods, recipe, dataset) {
   const { featureNames } = fit;
   const rows = ({ X: data, rows: count, cols }) => ({ data, rows: count, cols });
   const { step, operands } = stepInputs(fit, dataset.fit.sample_ids);
-  const model = await fitRecipe(core, methods, [{ ...learner, ...step }], rows(fit), fit.y, dataset.fit.sample_ids, { featureNames, operands });
-  const { y_pred: values } = await core.predict(model, { X: rows(evaluation), sampleIds: dataset.evaluate.sample_ids, featureNames });
+  const model = await fitRecipe(core, methods, [{ ...learner, ...step }], rows(fit), fit.y, dataset.fit.sample_ids, { feature_names: featureNames, operands });
+  const { y_pred: values } = await core.predict(model, { X: rows(evaluation), sample_ids: dataset.evaluate.sample_ids, feature_names: featureNames });
   if (values.length !== evaluation.rows || !values.every(row => (targets === 1 ? Number.isFinite(row)
     : row.length === targets && row.every(Number.isFinite)))) {
     throw new Error("Prediction rows and columns do not match the archived held-out partition.");

@@ -13,7 +13,7 @@ if (!coreRoot || !cohort || !chartPath || !['run', 'replay', 'direct'].includes(
 const chart = await import(pathToFileURL(chartPath));
 const methodsDist = join(coreRoot, 'node_modules/@nirs4all/methods/dist');
 const core = mode === 'direct' ? null : await import(pathToFileURL(join(coreRoot, 'src/index.js')));
-const methods = core ? await core.loadMethodsWasm() : await import(pathToFileURL(join(methodsDist, 'index.js')));
+const methods = core ? await core.load_methods_wasm() : await import(pathToFileURL(join(methodsDist, 'index.js')));
 if (!core) await methods.loadModule();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const jobs = JSON.parse(readFileSync(join(cohort, 'initial-workload.json')));

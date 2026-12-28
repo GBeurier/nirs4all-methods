@@ -36,7 +36,7 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
 const { core, methods, runtime } = await nodePipelineSDK(
   resolve(values["core-sdk"]), resolve(values["methods-sdk"]),
 );
-const loadEvidence = async path => readEvidence(core.openN4aContainer, await readFile(path));
+const loadEvidence = async path => readEvidence(core.open_n4a_container, await readFile(path));
 const archived = await loadEvidence(values.archive);
 const references = await Promise.all(values.reference.map(loadEvidence));
 for (const reference of references) verifyReference(archived, reference);

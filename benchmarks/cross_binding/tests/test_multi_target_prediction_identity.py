@@ -49,7 +49,7 @@ const recipe = {
   pipeline: [{ class: "n4m:models.pls.pcr", params: { n_components: 1 } }],
 };
 const fake = (cols, fitted = {}) => ({
-  useWasm() {},
+  use_wasm() {},
   dataset: (X, y) => ({ y }),
   run: (config, { y }) => Object.assign(fitted, { config, y }),
   predict: (model, { X }) => ({ y_pred: X.map((_, i) => Array.from({ length: cols }, (_, j) => i * cols + j + 1)) }),

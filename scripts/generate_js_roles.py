@@ -172,21 +172,21 @@ def render(manifest: dict) -> str:
             out += [
                 "",
                 f"    {method}(X: Matrix): Matrix {{",
-                f"        return this.{helper}(X);",
+                f"        return this.{helper}(X, arguments[1]);",
                 "    }",
             ]
         if inverse:
             out += [
                 "",
                 "    inverseTransform(X: Matrix): Matrix {",
-                "        return this.inverseTransformMatrix(X);",
+                "        return this.inverseTransformMatrix(X, arguments[1]);",
                 "    }",
             ]
         if "classifier" in m["roles"]:
             out += [
                 "",
                 "    predictLabels(X: Matrix): number[] {",
-                "        return this.labelArray(X);",
+                "        return this.labelArray(X, arguments[1]);",
                 "    }",
                 "",
                 "    classes(): number[] {",
@@ -197,7 +197,7 @@ def render(manifest: dict) -> str:
                 out += [
                     "",
                     "    predictProba(X: Matrix): Matrix {",
-                    "        return this.probaMatrix(X);",
+                    "        return this.probaMatrix(X, arguments[1]);",
                     "    }",
                 ]
         if "selector" in m["roles"]:

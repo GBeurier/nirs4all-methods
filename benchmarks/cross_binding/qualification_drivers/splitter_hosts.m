@@ -49,15 +49,15 @@ try
     if isempty(Y), Y = (0:item.rows - 1).'; end
     if isfield(aux, 'groups'), beside = {'groups', aux.groups}; end
     ids = arrayfun(@(row) sprintf('r%d', row), 1:item.rows, 'UniformOutput', false);
-    run = nirs4all.run(item.sdk_recipe, nirs4all.dataset(X, Y, 'sampleIds', ids, beside{:}), ...
-                       'saveArtifacts', false, 'saveCharts', false);
+    run = nirs4all.run(item.sdk_recipe, nirs4all.dataset(X, Y, 'sample_ids', ids, beside{:}), ...
+                       'save_artifacts', false, 'save_charts', false);
   else
     native = n4m.procedure(item.method_id, X, decode_params(item.params), [], Y, aux);
   end
   elapsed_ms = toc(started) * 1000;
   if isfield(item, 'sdk_recipe')
     result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
-    result.fold_ranks = fold_ranks(jsondecode(run.native_json).split.fold_set.folds, item.rows);
+    result.fold_ranks = fold_ranks(jsondecode(nirs4all.native_json(run)).split.fold_set.folds, item.rows);
   else
     folds = cell(1, numel(native.folds));
     for f = 1:numel(native.folds)

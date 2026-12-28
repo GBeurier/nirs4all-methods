@@ -7,20 +7,20 @@ export const SDK_RUN = { sdk: "nirs4all JavaScript", entrypoint: "run" };
  * out the first row. The other options are those of `dataset`.
  */
 export async function fitRecipe(core, methods, pipeline, X, y, sampleIds, options) {
-  if (typeof core.useWasm !== "function") throw new Error("This Core package is earlier than 0.11. Measure the archive again on a present one.");
-  core.useWasm({ methods });
+  if (typeof core.use_wasm !== "function") throw new Error("This Core package is earlier than 0.11. Measure the archive again on a present one.");
+  core.use_wasm({ methods });
   await methods.loadModule?.();
   const retains = step => methods.manifest().methods.find(({ method_id: id }) => step.class === `n4m:${id}`)
     ?.capabilities.includes("retains_training_rows");
   const steps = pipeline.map(step => (retains(step)
     ? { ...step, params: { ...step.params, allow_training_rows_in_artifact: true } } : step));
   const folds = [{ fold_id: "fold0", train_sample_ids: sampleIds.slice(1), validation_sample_ids: sampleIds.slice(0, 1) }];
-  return core.run({ pipeline: steps }, await core.dataset(X, y, { sampleIds, folds, ...options }));
+  return core.run({ pipeline: steps }, await core.dataset(X, y, { sample_ids: sampleIds, folds, ...options }));
 }
 
 /** The table of the held-out rows as the terminal model reads them: `values`, and the columns in `sources`. */
 export async function transformedRows(core, model, X, sampleIds, options) {
-  const [table] = await core.transform(model, { X, sampleIds, ...options });
+  const [table] = await core.transform(model, { X, sample_ids: sampleIds, ...options });
   if (table.values.length !== sampleIds.length || table.sample_ids.some((id, row) => id !== sampleIds[row])
       || !table.values.every(row => row.every(Number.isFinite))) {
     throw new Error("The transform must give one finite row for each held-out sample.");
@@ -30,7 +30,7 @@ export async function transformedRows(core, model, X, sampleIds, options) {
 
 /** The fitted Methods steps of a model, in the order of the recipe: the node, the method and the N4ME bytes. */
 export async function fittedSteps(core, model) {
-  const container = await core.openN4aContainer(await core.export(model));
+  const container = await core.open_n4a_container(await core.export(model));
   try {
     const members = container.view().readability.manifest.members.map(({ path }) => path);
     const bundle = JSON.parse(new TextDecoder().decode(container.member("dagml/model.json"))).execution_bundle;
@@ -177,13 +177,13 @@ async function fittedEvaluation(core, methods, recipe, dataset) {
   const { featureNames } = fitInput;
   const { step, operands } = fitInputs ? pairedDomain(fit, featureNames, fitInputs) : {};
   const pipeline = config.pipeline.map((one, index) => (index ? one : { ...one, ...step }));
-  const model = await fitRecipe(core, methods, pipeline, fit.x, fit.y, fit.sample_ids, { featureNames, operands });
+  const model = await fitRecipe(core, methods, pipeline, fit.x, fit.y, fit.sample_ids, { feature_names: featureNames, operands });
   return { model, evaluation: { ...evaluation, sampleIds: evaluate.sample_ids }, targets };
 }
 
 export async function sdkPredictions(core, methods, recipe, dataset) {
   const { model, evaluation: { X, sampleIds, featureNames }, targets } = await fittedEvaluation(core, methods, recipe, dataset);
-  const { y_pred: values } = await core.predict(model, { X, sampleIds, featureNames });
+  const { y_pred: values } = await core.predict(model, { X, sample_ids: sampleIds, feature_names: featureNames });
   if (values.length !== sampleIds.length || !values.every(row => (targets === 1 ? Number.isFinite(row)
     : row.length === targets && row.every(Number.isFinite)))) {
     throw new Error("Prediction rows and columns do not match the qualification profile.");
@@ -213,7 +213,7 @@ export async function sdkSpectra(core, methods, recipe, dataset) {
       || (!qualifiedAxis && !method.capabilities.includes("column_aligned")))) {
     throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
   }
-  const { values } = await transformedRows(core, model, X, sampleIds, { featureNames });
+  const { values } = await transformedRows(core, model, X, sampleIds, { feature_names: featureNames });
   if (values.some(row => row.length !== cols)) throw new Error("The transform must retain the held-out feature axis.");
   return values;
 }
@@ -231,7 +231,7 @@ export async function sdkPositionalOutput(core, methods, recipe, dataset) {
   }
   if (recipe.pipeline?.length !== 2) throw new Error("The positional profile requires one transformer before the terminal learner.");
   const { model, evaluation: { X, sampleIds, featureNames } } = await fittedEvaluation(core, methods, recipe, dataset);
-  const { values, sources: [{ columns: width }] } = await transformedRows(core, model, X, sampleIds, { featureNames });
+  const { values, sources: [{ columns: width }] } = await transformedRows(core, model, X, sampleIds, { feature_names: featureNames });
   if (values.some(row => row.length !== width)) throw new Error("The transform must give rows of the width that Core states.");
   return {
     name: kind, sample_ids: sampleIds, axis: Array.from({ length: width }, (_, i) => i + 1),
@@ -315,9 +315,9 @@ export async function sdkClassifications(core, methods, recipe, dataset) {
     throw new Error("Invalid class order, fit coverage, feature width or held-out identities.");
   }
   const { featureNames, X, rows, cols } = evaluation;
-  const model = await fitRecipe(core, methods, config.pipeline, fit.x, fit.y, fit.sample_ids, { featureNames, taskType: "classification" });
+  const model = await fitRecipe(core, methods, config.pipeline, fit.x, fit.y, fit.sample_ids, { feature_names: featureNames, task_type: "classification" });
   const ids = evaluate.sample_ids;
-  const predicted = await core.predict(model, { X, sampleIds: ids, featureNames });
+  const predicted = await core.predict(model, { X, sample_ids: ids, feature_names: featureNames });
   const labels = predicted.y_pred.map(Number);
   if (labels.length !== rows || !labels.every(code => codes.includes(code))) throw new Error("Invalid predicted class codes.");
   const outputs = [{ name: "prediction_labels", sample_ids: ids, classes, values: labels.map(code => classes[code]) }];

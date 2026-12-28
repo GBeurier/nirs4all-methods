@@ -14,7 +14,7 @@ const moduleAt = (folder, name) => pathToFileURL(join(folder, name)).href;
 const methods = await import(moduleAt(methodsPackage, "index.js"));
 await methods.loadModule();
 const dag = require(join(dagPackage, "dag_ml_wasm.js"));
-const { N4mWasmRegressionController, prepareLinearRidgeCandidates, refitMethodsNestedStack } =
+const { N4mWasmRegressionController, prepare_linear_ridge_candidates, refit_methods_nested_stack } =
   await import(moduleAt(dagPackage, "n4m_controller.mjs"));
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -34,7 +34,7 @@ function dense(rows) {
 }
 
 function resolveRows(source, sampleIds) {
-  return { sampleIds, matrix: dense(sampleIds.map(id => source.get(id))) };
+  return { sample_ids: sampleIds, matrix: dense(sampleIds.map(id => source.get(id))) };
 }
 
 function rows(matrix) {
@@ -67,15 +67,15 @@ function selectMetaSteps(plan, calibration, outerFolds) {
   const request = structuredClone(plan.meta_search);
   const [node] = request.graph.nodes;
   delete node.params.method_id;
-  request.candidates = prepareLinearRidgeCandidates(methods, dense(calibration.values));
+  request.candidates = prepare_linear_ridge_candidates(methods, dense(calibration.values));
   const calibrationRows = new Map(calibration.sample_ids.map((id, index) => [id, calibration.values[index]]));
   const controller = new N4mWasmRegressionController({
     methods,
     digest,
     operators: { [node.id]: node.operator },
-    targetNames: plan.response_names,
-    resolveFeatures: ({ view }) => resolveRows(calibrationRows, view.sample_ids),
-    resolveTargets: ({ sampleIds }) => resolveRows(targets, sampleIds),
+    target_names: plan.response_names,
+    resolve_features: ({ view }) => resolveRows(calibrationRows, view.sample_ids),
+    resolve_targets: ({ sample_ids: sampleIds }) => resolveRows(targets, sampleIds),
   });
   try {
     const selection = JSON.parse(dag.select_parameters_for_full_fit_json(JSON.stringify(request),
@@ -102,9 +102,9 @@ function execute(plan) {
     methods,
     digest,
     operators,
-    targetNames: names,
-    resolveFeatures: ({ view }) => resolveRows(features, view.sample_ids),
-    resolveTargets: ({ sampleIds }) => resolveRows(targets, sampleIds),
+    target_names: names,
+    resolve_features: ({ view }) => resolveRows(features, view.sample_ids),
+    resolve_targets: ({ sample_ids: sampleIds }) => resolveRows(targets, sampleIds),
   });
   try {
     const runtime = [JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
@@ -115,18 +115,18 @@ function execute(plan) {
     const calibration = selection.calibration.features;
     assert.deepEqual(calibration.sample_ids, request.outer_folds.sample_ids);
     const metaSteps = selectMetaSteps(plan, calibration, request.outer_folds);
-    const fitted = refitMethodsNestedStack({
+    const fitted = refit_methods_nested_stack({
       methods,
       request,
       selection,
-      responseNames: names,
-      resolveTrainingFeatures: ({ sampleIds }) => resolveRows(features, sampleIds),
-      metaSteps,
+      response_names: names,
+      resolve_training_features: ({ sample_ids: sampleIds }) => resolveRows(features, sampleIds),
+      meta_steps: metaSteps,
     });
     try {
       return {
         sample_ids: plan.prediction_sample_ids,
-        values: rows(fitted.predict(plan.prediction_sample_ids, ({ sampleIds }) => resolveRows(features, sampleIds))),
+        values: rows(fitted.predict(plan.prediction_sample_ids, ({ sample_ids: sampleIds }) => resolveRows(features, sampleIds))),
         calibration: calibration.values,
         ...(plan.meta_search ? { meta_alpha: metaSteps[0].params.alpha } : {}),
       };

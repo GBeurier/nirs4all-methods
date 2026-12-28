@@ -7,6 +7,7 @@ import hashlib
 from pathlib import Path
 from time import perf_counter
 
+import nirs4all
 import numpy as np
 from n4m.ensemble import LinearRidgeStackRegressor, MomentStack
 from sklearn.model_selection import KFold
@@ -52,7 +53,7 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
         }
         validation = [
             row
-            for row in result.predictions.filter_predictions(partition="val")
+            for row in nirs4all.results(result, "query", filters={"partition": "val"})
             if row["fold_id"] not in {"avg", "w_avg"}
         ]
         if len(validation) != folds.n_splits:

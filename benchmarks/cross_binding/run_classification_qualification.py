@@ -235,7 +235,7 @@ def sdk_classify(
     package in its own language that returns the declared field.
     """
     data = python_sdk.dataset(scenario, inputs)
-    data.set_task_type("multiclass_classification")
+    data.declare({"task_type": "multiclass_classification", "forced": True})
     class_order = inputs["classes"]
     if class_order != CLASSES:
         raise ValueError("Unexpected class code order")

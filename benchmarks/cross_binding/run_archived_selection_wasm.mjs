@@ -45,17 +45,17 @@ async function measure(item) {
   const names = fit.axis.map(String);
   const y = flatten(fit.y);
   const fitInputs = item.fold_ids ? { foldIds: fit.fold_ids.map(Number) } : undefined;
-  const options = { featureNames: names, ...(fitInputs && { operands: { metadata: {
+  const options = { feature_names: names, ...(fitInputs && { operands: { metadata: {
     fold_ids: Object.fromEntries(fit.sample_ids.map((id, row) => [id, fitInputs.foldIds[row]])) } } }) };
   const pipeline = recipe.pipeline.map((step, index) => (index || !fitInputs ? step
     : { ...step, fit_inputs: { fold_ids: { metadata: "fold_ids" } } }));
   const ids = evaluate.sample_ids;
-  const held = { X: evaluate.x, sampleIds: ids, featureNames: names };
+  const held = { X: evaluate.x, sample_ids: ids, feature_names: names };
   const started = performance.now();
   const fitted = await fitRecipe(core, methods, pipeline, fit.x, y, fit.sample_ids, options);
   const steps = await fittedSteps(core, fitted);
   const selection = selectedOrder(steps[0]);
-  const { values: projected } = await transformedRows(core, fitted, evaluate.x, ids, { featureNames: names });
+  const { values: projected } = await transformedRows(core, fitted, evaluate.x, ids, { feature_names: names });
   const { y_pred: predicted } = await core.predict(fitted, held);
   const elapsedMs = performance.now() - started;
   const archive = await core.export(fitted);

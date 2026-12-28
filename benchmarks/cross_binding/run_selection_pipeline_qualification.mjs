@@ -31,7 +31,7 @@ if (recipe.language !== "JavaScript" || pipeline.length !== 2 || !pipeline[0].cl
 }
 const { fit, evaluate: { x: X, sample_ids: ids } } = dataset;
 const featureNames = fit.feature_names;
-const fitted = await fitRecipe(core, methods, pipeline, fit.x, fit.y, fit.sample_ids, { featureNames });
+const fitted = await fitRecipe(core, methods, pipeline, fit.x, fit.y, fit.sample_ids, { feature_names: featureNames });
 const steps = await fittedSteps(core, fitted);
 if (steps.map(step => `n4m:${step.methodId}`).join() !== pipeline.map(step => step.class).join()) {
   throw new Error("Unexpected fitted steps");
@@ -45,8 +45,8 @@ try {
   selector.dispose();
 }
 const columns = [...order].sort((a, b) => a - b);
-const { values: projected } = await transformedRows(core, fitted, X, ids, { featureNames });
-const { y_pred: predicted } = await core.predict(fitted, { X, sampleIds: ids, featureNames });
+const { values: projected } = await transformedRows(core, fitted, X, ids, { feature_names: featureNames });
+const { y_pred: predicted } = await core.predict(fitted, { X, sample_ids: ids, feature_names: featureNames });
 if (projected.some(row => row.length !== columns.length) || predicted.length !== ids.length || !predicted.every(Number.isFinite)) {
   throw new Error("The fitted model returned unexpected held-out shapes.");
 }
