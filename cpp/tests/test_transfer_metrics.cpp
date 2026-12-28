@@ -350,9 +350,9 @@ bool host_step(int64_t step, Rows& x) {
     if (step == 0)
         for (std::size_t i = 0; i < x.size(); i += kChannels) {
             double mean = 0.0, ss = 0.0;
-            for (int64_t j = 0; j < kChannels; ++j) mean += x[i + j] / kChannels;
-            for (int64_t j = 0; j < kChannels; ++j) ss += (x[i + j] - mean) * (x[i + j] - mean);
-            for (int64_t j = 0; j < kChannels; ++j)
+            for (std::size_t j = 0; j < kChannels; ++j) mean += x[i + j] / kChannels;
+            for (std::size_t j = 0; j < kChannels; ++j) ss += (x[i + j] - mean) * (x[i + j] - mean);
+            for (std::size_t j = 0; j < kChannels; ++j)
                 x[i + j] = (x[i + j] - mean) / std::sqrt(ss / kChannels);
         }
     return true;

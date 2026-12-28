@@ -211,9 +211,9 @@ void test_snv_variance_domain() {
 void test_snv_rows_are_independent() {
     constexpr std::int64_t rows = 15, cols = 131;
     std::vector<double> X(rows * cols), Y(rows * cols), one(cols);
-    for (std::int64_t i = 0; i < rows * cols; ++i) {
-        const std::int64_t row = i / cols;
-        X[i] = std::sin(static_cast<double>(i * i % 9973)) * std::pow(10.0, 25.0 * (row % 5) - 50.0);
+    for (std::size_t i = 0; i < X.size(); ++i) {
+        const std::size_t row = i / cols;
+        X[i] = std::sin(static_cast<double>(i * i % 9973)) * std::pow(10.0, 25.0 * static_cast<double>(row % 5) - 50.0);
         if (row == 9) X[i] = 2.5;
     }
     X[14 * cols + 3] = std::nan("");
