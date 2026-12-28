@@ -710,6 +710,34 @@ impl Estimator {
         )
     }
 
+    /// One value per input column of the fitted model, measured on the rows `x` of its
+    /// input space, usually the training rows. `output` does not change VIP.
+    pub fn importance(
+        &self,
+        ctx: &Context,
+        x: MatrixRef<'_>,
+        kind: explain::Importance,
+        output: usize,
+    ) -> Result<Vec<f64>, Error> {
+        let mut out = vec![0.; x.cols()];
+        let output = i64::try_from(output).map_err(|_| invalid("output exceeds C ABI range"))?;
+        check(
+            unsafe {
+                n4m_estimator_importance_v1(
+                    ctx.ptr(),
+                    self.ptr(),
+                    &x.raw(),
+                    kind as i32,
+                    output,
+                    out.as_mut_ptr(),
+                    out.len() as i64,
+                )
+            },
+            Some(ctx.ptr()),
+        )?;
+        Ok(out)
+    }
+
     /// Unfitted estimator of `method_id`; `None` uses every default.
     pub fn new(ctx: &Context, method_id: &str, params: Option<&Params>) -> Result<Self, Error> {
         let id = cstring(method_id, "method id")?;

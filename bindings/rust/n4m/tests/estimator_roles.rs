@@ -1145,7 +1145,10 @@ fn paired_bootstrap_gives_the_stored_intervals() {
             (interval[0], expected[0]),
             (interval[1], expected[1]),
         ] {
-            assert!((found - stored).abs() <= tolerance, "{name}: {found} vs {stored}");
+            assert!(
+                (found - stored).abs() <= tolerance,
+                "{name}: {found} vs {stored}"
+            );
         }
     }
 }
@@ -1779,4 +1782,48 @@ fn a_method_tells_its_number_of_columns_before_a_fit() {
     assert!(error
         .to_string()
         .contains("n_components upper bound is 20; got 50"));
+}
+
+/// X'X = 4 I and y = 2a - b: the unit PLS weight is (2, -1) / sqrt(5).
+#[test]
+fn importance_of_a_pls_model_follows_its_formulas() {
+    use n4m::explain::{aggregate_profile, Importance, ProfileAggregation};
+    let ctx = Context::new().unwrap();
+    let x = [1., 0., 0., 1., -1., 0., 0., -1.].repeat(2);
+    let y = [2., -1., -2., 1.].repeat(2);
+    let x = MatrixRef::row_major(&x, 8, 2).unwrap();
+    let id = "models.pls.pls_regression";
+    let mut params = Params::new(&ctx, id).unwrap();
+    params.set_int("n_components", 1).unwrap();
+    params.set_bool("scale_x", false).unwrap();
+    params.set_bool("scale_y", false).unwrap();
+    let mut model = Estimator::new(&ctx, id, Some(&params)).unwrap();
+    model
+        .fit(
+            &ctx,
+            &FitInputs::new(x).y(MatrixRef::row_major(&y, 8, 1).unwrap()),
+        )
+        .unwrap();
+    let deviation = (4.0_f64 / 7.).sqrt();
+    for (kind, expected) in [
+        (Importance::Vip, [2. * 0.4_f64.sqrt(), 0.4_f64.sqrt()]),
+        (Importance::SelectivityRatio, [4., 0.25]),
+        (
+            Importance::StandardizedCoefficients,
+            [2. * deviation, -deviation],
+        ),
+    ] {
+        let found = model.importance(&ctx, x, kind, 0).unwrap();
+        assert_eq!(found.len(), 2);
+        for (a, b) in found.iter().zip(expected) {
+            assert!((a - b).abs() < 1e-12, "{kind:?}: {found:?}");
+        }
+    }
+    assert!(model
+        .importance(&ctx, x, Importance::SelectivityRatio, 1)
+        .is_err());
+    let grouping: (&[i64], usize) = (&[0, 0, 1], 2);
+    let joined = |rule| aggregate_profile(&ctx, &[1., -3., f64::INFINITY], grouping, rule).unwrap();
+    assert_eq!(joined(ProfileAggregation::MeanAbs), [2., f64::INFINITY]);
+    assert_eq!(joined(ProfileAggregation::Sum), [-2., f64::INFINITY]);
 }

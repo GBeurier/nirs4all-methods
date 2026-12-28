@@ -78,6 +78,9 @@ fractional derivative of any order, with `sigmas` as the step between two channe
 gives the values of the function `GL` of that package, whose first channels hold the end of the spectrum.
 The default kernel does not change, and a refused parameter is now named.
 
+Rust: `Estimator::importance` gives VIP, selectivity ratios and standardized coefficients of
+a fitted model, and `n4m::explain::aggregate_profile` joins them by group.
+
 Rust: `n4m::explain::model_agnostic_shap` also gives LIME (`ShapMethod::Lime`, with the options
 `lime_kernel_width` and `lime_ridge`) and occlusion (`ShapMethod::Occlusion`). A `match` on
 `ShapMethod` or a `ShapOptions` written field by field needs the new names.

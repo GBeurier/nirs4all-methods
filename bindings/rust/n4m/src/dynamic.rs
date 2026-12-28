@@ -34,6 +34,8 @@ macro_rules! n4m_symbols {
             n4m_explain_session_create_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, groups: *const i64, n_groups: i64, options: *const ExplainOptionsRaw, out: *mut *mut ExplainSessionRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_session_destroy(session: *mut ExplainSessionRaw) -> () => ();
             n4m_explain_default_group_width_v1(ctx: *mut ContextRaw, method: i32, features: i64, width: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_aggregate_profile_v1(ctx: *mut ContextRaw, values: *const f64, features: i64, feature_group: *const i64, groups: i64, rule: i32, out: *mut f64, out_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_estimator_importance_v1(ctx: *mut ContextRaw, model: *const EstimatorRaw, input: *const MatrixView, kind: i32, output: i64, out: *mut f64, out_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_groups_by_source_v1(ctx: *mut ContextRaw, features: i64, width: i64, source_starts: *const i64, sources: i64, feature_group: *mut i64, feature_group_size: i64, groups: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_background_rows_v1(ctx: *mut ContextRaw, rows: *const i64, n_rows: i64, count: i64, seed: u64, out: *mut i64, out_size: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_explain_affine_probes_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, first: i64, count: i64, rows: *mut f64, rows_size: i64) -> i32 => RUNTIME_UNAVAILABLE;

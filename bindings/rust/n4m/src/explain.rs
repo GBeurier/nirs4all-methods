@@ -511,6 +511,60 @@ pub fn default_group_width(
     Ok(width as usize)
 }
 
+/// What [`roles::Estimator::importance`] measures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Importance {
+    /// Variable importance in projection of a latent model, for all its outputs together.
+    Vip = 0,
+    /// Explained over residual variation on the target-projected component of one output.
+    /// Infinite when the component reproduces a column exactly.
+    SelectivityRatio = 1,
+    /// Coefficient times the sample standard deviation of its column. Needs two rows.
+    StandardizedCoefficients = 2,
+}
+
+/// How [`aggregate_profile`] joins the values of one group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum ProfileAggregation {
+    Sum = 0,
+    Mean = 1,
+    SumAbs = 2,
+    MeanAbs = 3,
+    MaxAbs = 4,
+}
+
+/// Join one value per feature into one value per group. Infinite values are kept.
+pub fn aggregate_profile(
+    ctx: &Context,
+    values: &[f64],
+    (codes, groups): (&[i64], usize),
+    rule: ProfileAggregation,
+) -> Result<Vec<f64>, Error> {
+    if codes.len() != values.len() {
+        return Err(invalid("the grouping needs one code per feature"));
+    }
+    let size = count(groups, "group count")?;
+    let mut out = vec![0.; groups];
+    check(
+        unsafe {
+            n4m_explain_aggregate_profile_v1(
+                ctx.ptr(),
+                values.as_ptr(),
+                count(values.len(), "feature count")?,
+                codes.as_ptr(),
+                size,
+                rule as i32,
+                out.as_mut_ptr(),
+                size,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(out)
+}
+
 /// Groups of `width` neighbouring columns that never join two sources.
 /// `source_starts` holds the first column of each source, and is empty for one source.
 /// The answer is the grouping of [`model_agnostic_shap`]: one code per column, and the

@@ -481,6 +481,25 @@ extern "C" {
         features: i64,
         width: *mut i64,
     ) -> i32;
+    fn n4m_explain_aggregate_profile_v1(
+        ctx: *mut ContextRaw,
+        values: *const f64,
+        features: i64,
+        feature_group: *const i64,
+        groups: i64,
+        rule: i32,
+        out: *mut f64,
+        out_size: i64,
+    ) -> i32;
+    fn n4m_estimator_importance_v1(
+        ctx: *mut ContextRaw,
+        model: *const EstimatorRaw,
+        input: *const MatrixView,
+        kind: i32,
+        output: i64,
+        out: *mut f64,
+        out_size: i64,
+    ) -> i32;
     fn n4m_explain_groups_by_source_v1(
         ctx: *mut ContextRaw,
         features: i64,
