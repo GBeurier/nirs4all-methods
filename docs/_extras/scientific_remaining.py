@@ -542,7 +542,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "The scores may be correlated. Repeated singular values leave individual directions ambiguous. "
         "Fit the projection inside every training fold and keep the component count within the target width.",
         "The PLS adapter saves the rotation in N4MM inside N4ME. The estimator returns X scores only. "
-        "The affine prediction in the low-level C model and pls4all.sklearn is a Methods extension.",
+        "The low-level C model also gives an affine prediction, which is an extension of Methods.",
         _REPO + "cpp/src/core/model.cpp and the "
         "[scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903).",
     ),

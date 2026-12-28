@@ -128,7 +128,7 @@ in maximum absolute error under the elementwise absolute and relative tolerances
 
 ### Implementation
 
-The PLS adapter saves the rotation in N4MM inside N4ME. The estimator returns X scores only. The affine prediction in the low-level C model and pls4all.sklearn is a Methods extension.
+The PLS adapter saves the rotation in N4MM inside N4ME. The estimator returns X scores only. The low-level C model also gives an affine prediction, which is an extension of Methods.
 
 The reference is scikit-learn 1.9.1 PLSSVD.transform(X) (BSD-3-Clause). Its optional Y scores
 require Y at transformation time. The Methods role returns X scores only. The R package
