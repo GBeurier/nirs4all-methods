@@ -101,33 +101,18 @@ def main():
             "sample_ids": fit["sample_ids"],
             "y_cols": written["y_cols"],
         }
-        if args.r_sdk:
+        if args.r_sdk or args.octave_sdk:
             params = step["params"]
             if short == "kennard_stone" and "n_train" in params:
                 params = {
                     "test_size": holdout_fraction(len(fit["x"]), params["n_train"])
                 }
+            path = args.out / "inputs" / method / scenario / "sdk.pipeline.json"
+            step = {"method_id": method, "role": "splitter", "params": params}
+            write_json(path, {"steps": [step], "candidates": [{}]})
+        if args.r_sdk:
             workflow = r_native_route(short, params)
             node = workflow["recipe"]["pipeline"][0]
-            path = args.out / "inputs" / method / scenario / "r.pipeline.json"
-            recipe = {
-                "kind": node["r_kind"],
-                "params": node["r_params"],
-                "fold_count": params.get("n_splits", 1),
-            }
-            write_json(
-                path,
-                {
-                    "pipeline": [
-                        {
-                            "model": {
-                                "class": "r.qualification.splitter",
-                                "params": recipe,
-                            }
-                        }
-                    ]
-                },
-            )
             node.update(workflow="recipe_split", pipeline_source=str(path))
             r_jobs.append((label, dataset, workflow))
     observations = []
@@ -173,18 +158,7 @@ def main():
         sdk_work.mkdir()
         sdk_requests = []
         for request in requests:
-            path = args.out / "inputs" / request["id"] / "octave.pipeline.json"
-            write_json(
-                path,
-                {
-                    "pipeline": [
-                        {
-                            "operator": request["method_id"],
-                            "params": {"entries": request["params"]},
-                        }
-                    ]
-                },
-            )
+            path = args.out / "inputs" / request["id"] / "sdk.pipeline.json"
             sdk_requests.append({**request, "sdk_recipe": str(path)})
         execution = hosts.run_family(
             "octave",
@@ -231,7 +205,7 @@ def main():
                     elapsed_ms=raw["elapsed_ms"],
                     timing_scope="Public Octave SDK JSON recipe and fold capture",
                     sdk_execution={
-                        "entry_point": "nirs4all.runHostPipeline",
+                        "entry_point": "nirs4all.run",
                         "recipe_format": "json",
                         "recipe_sha256": digest,
                     },

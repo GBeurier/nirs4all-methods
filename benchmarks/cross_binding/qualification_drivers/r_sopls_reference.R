@@ -3,7 +3,10 @@ args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk"))
 mode <- args[[1L]]
 plan <- jsonlite::read_json(args[[2L]])
-if (mode == "sdk") suppressPackageStartupMessages(library(nirs4all))
+if (mode == "sdk") {
+  suppressPackageStartupMessages(library(nirs4all))
+  source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
+}
 stopifnot(as.character(utils::packageVersion("multiblock")) == "0.8.10")
 
 partition <- function(block) {
@@ -16,7 +19,7 @@ fit_reference <- function(X, y, widths, components) {
   boundaries <- c(0L, cumsum(widths))
   blocks <- paste0("block", seq_along(widths))
   frame <- function(X, y) {
-    data <- data.frame(row.names = rownames(X))
+    data <- data.frame(row.names = seq_len(nrow(X)))
     data$Y <- I(matrix(y, nrow(X)))
     for (i in seq_along(widths)) {
       data[[blocks[[i]]]] <- I(X[, (boundaries[[i]] + 1L):boundaries[[i + 1L]], drop = FALSE])
@@ -29,7 +32,8 @@ fit_reference <- function(X, y, widths, components) {
 }
 
 predict_reference <- function(model, query, calibration) {
-  values <- if (calibration) model$fitted$fitted else {
+  # The held-out row of the fold is not a calibration row.
+  values <- if (calibration && nrow(query) == nrow(model$fitted$fitted)) model$fitted$fitted else {
     response <- numeric(nrow(query))
     stats::predict(model$fitted, newdata = model$frame(query, response), ncomp = model$components)
   }
@@ -53,25 +57,27 @@ measure <- function(job) {
     key <- "r.qualification.multiblock.sopls"
     recipe <- list(pipeline = list(list(model = list(class = key, params = requested))))
     jsonlite::write_json(recipe, job$recipe, auto_unbox = TRUE, digits = NA)
-    seen <- new.env()
-    factory <- function(params) {
-      widths <- as.integer(unlist(params$widths))
-      components <- as.integer(unlist(params$components))
-      stopifnot(identical(widths, as.integer(requested$widths)),
-                identical(components, as.integer(requested$components)),
-                identical(params$calibration, requested$calibration))
-      nirs4all_controller(name = key, fit = function(X, y) {
-        seen$fit <- rownames(X)
-        fit_reference(X, y, widths, components)
-      }, predict = function(state, X) {
-        seen$query <- rownames(X)
-        predict_reference(state, X, params$calibration)
-      })
-    }
-    pipeline <- nirs4all_r_pipeline_from_recipe(job$recipe, setNames(list(factory), key))
-    fitted <- nirs4all_fit(pipeline, X, y)
-    values <- nirs4all_predict(fitted, query)
-    stopifnot(identical(seen$fit, rownames(X)), identical(seen$query, rownames(query)))
+    params <- jsonlite::read_json(job$recipe)$pipeline[[1L]]$model$params
+    widths <- as.integer(unlist(params$widths))
+    components <- as.integer(unlist(params$components))
+    stopifnot(identical(widths, as.integer(requested$widths)),
+              identical(components, as.integer(requested$components)),
+              identical(params$calibration, requested$calibration))
+    # Core runs these functions in other R processes, which do not receive the global environment.
+    fit_reference <- fit_reference
+    predict_reference <- predict_reference
+    model <- nirs4all_controller(function(X, y) {
+      stopifnot(nrow(X) < nrow(calibration) || identical(X, unname(calibration)))
+      fit_reference(X, y, widths, components)
+    }, function(state, X) {
+      loadNamespace("multiblock")
+      predict_reference(state, X, params$calibration)
+    })
+    calibration <- X
+    fitted <- fit_recipe(list(list(model = model)), X, y, rownames(X))
+    predicted <- nirs4all_predict(fitted, query, rownames(query))
+    stopifnot(identical(predicted$sample_ids, rownames(query)))
+    values <- predicted$y_pred
     digest <- digest::digest(file = job$recipe, algo = "sha256")
   }
   list(id = job$id, sample_ids = as.list(rownames(query)), values = as.list(as.numeric(values)),

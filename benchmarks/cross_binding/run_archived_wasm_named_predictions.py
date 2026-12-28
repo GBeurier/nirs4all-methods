@@ -3,8 +3,8 @@
 
 ``run_archived_wasm_predictions`` replays the archived regressions that the Core role pipelines
 can carry from X and y alone and reports the others as ``core_role_limitation``. This driver
-takes exactly those cases and fits them through the public ``N4mRolePipeline.fit`` route with
-``dataset.fitInputs``. It never runs a case of the existing route and changes nothing of it. It
+takes exactly those cases and fits them through ``run`` of the JavaScript SDK with
+``fit_inputs`` and ``operands``. It never runs a case of the existing route and changes nothing of it. It
 shares the existing route's reading, sealing, host-receipt and comparison components.
 
 ``named_fit_input_policy`` owns which archived operands are mapped to which fit inputs (blocks,
@@ -16,9 +16,7 @@ fit-input fingerprints, ordered held-out IDs), the results-only sealed archive
 (dataset/recipe/run/result members, no fitted state) and a fresh-process replay at tolerance 0
 that rebuilds the operands from the sealed recipe and dataset alone.
 
-This route needs a Core whose ``N4mRolePipeline.fit`` forwards ``dataset.fitInputs`` and that
-reads and replays what it seals, so it runs on its own pinned Core (``--core-revision``), not on
-the Core of the existing route.
+This route runs on its own pinned Core (``--core-revision``), which reads and replays what it seals.
 """
 
 from __future__ import annotations
@@ -91,7 +89,7 @@ def plan_case(method, archive, source, reference, manifest, roles, args):
 
 
 def run_named(args, method: str, dataset_path: Path, detail: dict) -> dict:
-    """Execute one planned case through ``N4mRolePipeline.fit`` and check what the build observed."""
+    """Execute one planned case through ``run`` of the JavaScript SDK and check what the build observed."""
     run = run_core_driver(
         args,
         DRIVER,

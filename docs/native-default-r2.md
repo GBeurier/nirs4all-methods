@@ -4,9 +4,8 @@ Use the Methods wire inspectors to check the N4MM payload produced by the
 R2 nirs4all native training profile. Consult the release manifest for the
 supported runtime versions and artifact digests.
 
-An R2 `nirs4all.run(..., engine="native")` result is a Core Archive V2. The
-archive manifest identifies a raw N4MM Methods payload; filename suffixes do
-not. Validate the complete payload before importing fitted state.
+Use `nirs4all.export(nirs4all.run(pipeline, dataset), path)` to write the R2
+archive. Its manifest identifies the raw N4MM Methods payload. Validate the complete payload before importing fitted state.
 
 ## Python inspection
 

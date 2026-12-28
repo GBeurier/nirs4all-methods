@@ -23,7 +23,7 @@ METHODS = ("models.transfer.ds", "models.transfer.pds")
 DRIVER = Path(__file__).with_name("qualification_drivers") / "calibration_transfer.R"
 ROUTE = "r-sdk-base-qr"
 SYMBOL = "base::qr + base::qr.coef"
-ENTRYPOINT = "nirs4all::nirs4all_fit + nirs4all::nirs4all_predict"
+ENTRYPOINT = "nirs4all::nirs4all_run + nirs4all::nirs4all_predict"
 RUNTIME_ID = ("R", "sdk_version", "sdk_rdb_sha256", "sdk_rdx_sha256")
 
 

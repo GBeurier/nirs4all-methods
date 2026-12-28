@@ -3,7 +3,7 @@
 
 For every Python SDK spectral case of a staged qualification preview, the
 collector reopens the ``python-binding`` archive with Core. A recipe made of
-one Methods role step becomes the Core ``N4mRolePipeline`` recipe of the
+one Methods role step becomes the JavaScript SDK recipe of the
 matched WASM transform route: the same catalog method with the same
 parameters, then the terminal Ridge whose input is the compared spectra. The
 WASM SDK fits it on the exact archived dataset with the targets of the
@@ -69,7 +69,7 @@ OBSERVER = "qualification_capture_spectra"
 SCOPE = "calibration fit and ordered held-out spectra"
 GAPS = {
     "generated_calibration_output": "The archived run outputs generated calibration rows of a "
-    "training-time augmentation, not transformed held-out spectra; N4mRolePipeline returns "
+    "training-time augmentation, not transformed held-out spectra; the SDK transform returns "
     "transformed input rows only.",
     "unsupported_fit_input_profile": "The archive requires named fit inputs beyond the qualified paired target domain.",
     "no_owner_role_recipe": "The archived recipe is not one Methods role step on the fit and "
@@ -563,13 +563,13 @@ def main() -> int:
     )
     parser.add_argument(
         "--named-axis", action="store_true",
-        help="Also run methods that require only the axis fit input through Core typed fitSpectra "
-        "(--core-sdk must provide it); the host states the output axis and unit",
+        help="Also run methods that require only the axis fit input; "
+        "the host states the output axis and unit",
     )
     parser.add_argument(
         "--positional-outputs", dest="positional", action="store_true",
         help="Also run archived positional outputs (component scores, wavelet coefficients, filter-bank and "
-        "positional features) through the Methods role pipeline's own transform; the host states only the "
+        "positional features) through the SDK transform; the host states only the "
         "one-based output order and the width its owner reports",
     )
     args = parser.parse_args()

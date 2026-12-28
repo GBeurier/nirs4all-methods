@@ -6,8 +6,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 
-const [dagPath, methodsPath, fixturePath, corePath, mode] = process.argv.slice(2);
-const core = await import(pathToFileURL(resolve(corePath)));
+const [dagPath, methodsPath, fixturePath] = process.argv.slice(2);
 
 const dag = await import(pathToFileURL(resolve(dagPath)));
 if (dag.initSync) dag.initSync({module: readFileSync(resolve(dagPath).replace(/\.js$/, "_bg.wasm"))});
@@ -97,9 +96,7 @@ async function run(fixture) {
     const recipe = JSON.stringify(fixture.request);
     const started = performance.now();
 
-    const actual = JSON.parse(mode === 'cli'
-        ? dag.execute_staged_selection_json(recipe, invoke)
-        : await core.runStagedSelectionPipeline(recipe, invoke, { dagMl: dag }));
+    const actual = JSON.parse(dag.execute_staged_selection_json(recipe, invoke));
 
 
     const expected = fixture.outcome;
@@ -146,7 +143,7 @@ async function run(fixture) {
         retained: actual.exact_scores.map(row => row.candidate_id),
         max_score_delta: maxScoreDelta,
         max_prediction_delta: Math.max(...deltas),
-        tolerance, elapsed_ms, entry_point: mode === 'cli' ? 'Node / n4m WASM' : 'nirs4all.runStagedSelectionPipeline',
+        tolerance, elapsed_ms, entry_point: 'Node / n4m WASM',
         scenario_key: fixture.scenario_key, partition: fixture.partition,
         recipe_sha256: (await import('node:crypto')).createHash('sha256').update(recipe).digest('hex'),
 

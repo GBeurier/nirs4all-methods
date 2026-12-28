@@ -5,11 +5,7 @@ calibration = jsondecode(fileread(getenv('AOM_CALIBRATION')));
 scope = '';
 x = []; y = []; fold_ids = []; cv = 0; model = [];
 start = tic();
-if strcmp(getenv('N4M_AOM_MODE'), 'sdk')
-  outcome = nirs4all.runStagedSelectionPipeline(fileread(request), @invoke);
-else
-  outcome = dagml_staged_selection_mex(fileread(request), @invoke);
-endif
+outcome = dagml_staged_selection_mex(fileread(request), @invoke);
 timing_stream = fopen(getenv('AOM_ELAPSED_MS'), 'w');
 fprintf(timing_stream, '%.17g', toc(start) * 1000);
 fclose(timing_stream);

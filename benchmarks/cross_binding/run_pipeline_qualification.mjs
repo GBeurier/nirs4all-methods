@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 import {
-  CLASS_CODE_PROFILE, isNamedAxisProfile, isPositionalProfile, sdkClassifications, sdkInputPartitions,
+  CLASS_CODE_PROFILE, SDK_RUN, isNamedAxisProfile, isPositionalProfile, sdkClassifications, sdkInputPartitions,
   sdkNamedAxisSpectra, sdkPositionalOutput, sdkPredictions, sdkSpectra,
 } from "./sdk_pipeline_prediction.mjs";
 
@@ -58,13 +58,13 @@ for (const { id, role, recipe, calibrationFolds = [] } of recipes) {
           rows.some(index => !Number.isSafeInteger(index) || index < 0 || index >= fit.x.length)) {
         throw new Error("Each calibration fold must partition the calibration rows exactly once.");
       }
-      await sdkClassifications(core.N4mRolePipeline, methods, recipe,
+      await sdkClassifications(core, methods, recipe,
         { classes: inputs.classes, fit: subset(train), evaluate: subset(test) });
     }
-    const outputs = await sdkClassifications(core.N4mRolePipeline, methods, recipe, inputs);
+    const outputs = await sdkClassifications(core, methods, recipe, inputs);
     const elapsed_ms = performance.now() - started;
     runs.push({
-      id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,
+      id, role, mode: "in-n4a", recipe, runtime: { ...SDK_RUN, ...runtime,
         elapsed_ms, recipe_sha256: createHash("sha256").update(planText).digest("hex"),
         effective_input_raw_f64le_sha256: {
           x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y), x_eval: hashBinary64(evaluate.x.flat()),
@@ -79,19 +79,18 @@ for (const { id, role, recipe, calibrationFolds = [] } of recipes) {
     if (!transform) throw new Error("Named-axis recipes use the transform operation.");
     const { fit, evaluate } = inputs;
     const started = performance.now();
-    const output = await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, recipe, inputs);
+    const output = await sdkNamedAxisSpectra(core, methods, recipe, inputs);
     const elapsed_ms = performance.now() - started;
-    const { axis_steps: axisSteps, ...record } = output;
     runs.push({
       id, role, mode: "in-n4a", recipe, runtime: {
-        sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fitSpectra/transformSpectra", ...runtime, axis_steps: axisSteps,
+        ...SDK_RUN, ...runtime,
         elapsed_ms,
         effective_input_raw_f64le_sha256: {
           x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64((fit.y ?? fit.x.map((_, row) => [row])).flat().map(Math.fround)),
           x_eval: hashBinary64(evaluate.x.flat()), axis: hashBinary64(fit.axis),
         },
       },
-      outputs: [record],
+      outputs: [output],
     });
     continue;
   }
@@ -100,7 +99,7 @@ for (const { id, role, recipe, calibrationFolds = [] } of recipes) {
   if (positional && !transform) throw new Error("Positional recipes use the transform operation.");
   const started = performance.now();
   const result = await (transform ? (positional ? sdkPositionalOutput : sdkSpectra) : sdkPredictions)(
-    core.N4mRolePipeline, methods, recipe, inputs);
+    core, methods, recipe, inputs);
   const elapsed_ms = performance.now() - started;
   const { ownerOutputWidth, ...labelled } = positional ? result : {};
   const output = positional ? labelled
@@ -113,10 +112,10 @@ for (const { id, role, recipe, calibrationFolds = [] } of recipes) {
   }
   const effective = recipe.inputProfile !== undefined ? {
     x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y.flat()), x_eval: hashBinary64(evaluate.x.flat()),
-    ...(fitInputs?.XTarget && { x_target: hashBinary64(fitInputs.XTarget.data) }),
+    ...(fitInputs?.XTarget && { x_target: hashBinary64(fitInputs.XTarget.flat()) }),
   } : undefined;
   runs.push({
-    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime, elapsed_ms,
+    id, role, mode: "in-n4a", recipe, runtime: { ...SDK_RUN, ...runtime, elapsed_ms,
       ...(effective && { effective_input_raw_f64le_sha256: effective }),
       ...(positional && { owner_output_width: ownerOutputWidth }),
     },

@@ -249,7 +249,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     fingerprint = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
     if fingerprint != source["datasetSha256"]:
         raise ValueError("Reopened dataset bytes do not match the Core fingerprint")
-    data, _ = materialize_prediction_dataset(scenario.id, inputs, recipe)
+    data = materialize_prediction_dataset(scenario.id, inputs, recipe)
     native_inputs = prediction_fit_arrays(data)
     effective = prediction_fit_fingerprints(native_inputs)
     evaluation = inputs["evaluate"]

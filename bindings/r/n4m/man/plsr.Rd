@@ -88,7 +88,7 @@ selectNcomp(object, method = c("min"), estimate = c("CV", "train"), ...)
 \item{model}{\code{"plsr"} or \code{"pcr"}.}
 \item{object}{A \code{n4m_mvr} object.}
 \item{estimate}{Metric source, \code{"train"} or \code{"CV"}.}
-\item{...}{Reserved for compatibility.}
+\item{...}{Extra fit inputs are rejected.}
 }
 \value{
 \code{plsr()}, \code{pcr()} and \code{mvr()} return a

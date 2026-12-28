@@ -56,36 +56,26 @@ qualify_calibration_transfer <- function(mode, request_path, output_path) {
             identical(data$fit$axis_unit, data$evaluate$axis_unit),
             identical(data$fit$axis_unit, data$target_domain$axis_unit))
   colnames(train) <- colnames(query) <- colnames(donor) <- features
-  capture <- new.env()
-
-  fit <- function(X, y) {
-    ids <- rownames(X)
-    if (anyDuplicated(ids) || anyDuplicated(rownames(donor)) ||
-        !setequal(ids, rownames(donor))) stop("Paired calibration sample IDs differ")
-    capture$fit_ids <- ids
-    fit_calibration_transfer(X, donor[ids, , drop = FALSE], params$half_width, params$ridge)
-  }
-  predict <- function(state, X) {
-    capture$rows <- predict_calibration_transfer(state, X)
-    capture$evaluate_ids <- rownames(X)
-    capture$features <- colnames(X)
-    # The SDK learner port is scalar. The qualification observer retains the spectra.
-    numeric(nrow(X))
-  }
+  if (anyDuplicated(rownames(train)) || anyDuplicated(rownames(donor)) ||
+      !setequal(rownames(train), rownames(donor))) stop("Paired calibration sample IDs differ")
+  paired <- donor[rownames(train), , drop = FALSE]
+  # Core runs these functions in other R processes, which do not receive the global environment.
+  fit_calibration_transfer <- fit_calibration_transfer
+  predict_calibration_transfer <- predict_calibration_transfer
+  fit <- function(X, y) fit_calibration_transfer(X, y, params$half_width, params$ridge)
   start <- proc.time()[["elapsed"]]
   if (identical(mode, "sdk")) {
-    controller <- nirs4all::nirs4all_controller(fit, predict, "base R QR calibration transfer")
-    pipeline <- nirs4all::nirs4all_pipeline(list(), controller)
-    fitted <- nirs4all::nirs4all_fit(pipeline, train, seq_len(nrow(train)))
-    invisible(nirs4all::nirs4all_predict(fitted, query))
+    # The paired spectra of the target instrument are the targets of the model.
+    controller <- nirs4all::nirs4all_controller(fit, predict_calibration_transfer, multi_output = TRUE)
+    fitted <- fit_recipe(list(list(model = controller)), train, paired, rownames(train))
+    predicted <- nirs4all::nirs4all_predict(fitted, query, rownames(query))
+    stopifnot(identical(predicted$sample_ids, data$evaluate$sample_ids))
+    rows <- predicted$y_pred
   } else {
-    invisible(predict(fit(train, NULL), query))
+    rows <- predict_calibration_transfer(fit(train, paired), query)
   }
   elapsed_ms <- 1000 * (proc.time()[["elapsed"]] - start)
-  stopifnot(identical(capture$fit_ids, data$fit$sample_ids),
-            identical(capture$evaluate_ids, data$evaluate$sample_ids),
-            identical(capture$features, features))
-  writeBin(as.double(t(capture$rows)), output_path, size = 8L, endian = "little")
+  writeBin(as.double(t(rows)), output_path, size = 8L, endian = "little")
   runtime <- list(R = as.character(getRversion()), elapsed_ms = elapsed_ms)
   if (identical(mode, "sdk")) {
     sdk <- find.package("nirs4all")
@@ -103,5 +93,6 @@ if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
   if (length(args) != 3L || !args[[1L]] %in% c("direct", "sdk"))
     stop("Expected direct or sdk, a request and an output path")
+  if (args[[1L]] == "sdk") source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
   qualify_calibration_transfer(args[[1L]], args[[2L]], args[[3L]])
 }

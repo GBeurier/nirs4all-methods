@@ -182,15 +182,14 @@ def generated_case(stored):
 
 
 def fold_scope_control(stored):
-    node = {"workflow": "dag_cv_refit_predict", "operator": "nirs4all::nirs4all_dag_cv_refit_predict",
-            "folds": 2, "r_kind": "gaussian_noise", "r_values": [0.1], "seed": 7}
+    node = {"workflow": "dag_cv_refit_predict", "operator": "n4m:augmentation.noise.gaussian_noise",
+            "folds": 2, "params": {"sigma": 0.1, "seed": 7}}
     folds = [{"train_ids": IDS[2:], "validation_ids": IDS[:2], "dag_oof": [1.0, 2.0], "fold_local": [1.0, 2.0],
               "no_augmentation": [1.5, 2.0], "pre_split_augmentation": [1.0, 2.5]},
              {"train_ids": IDS[:2], "validation_ids": IDS[2:], "dag_oof": [3.0, 4.0], "fold_local": [3.0, 4.0],
               "no_augmentation": [3.0, 4.0], "pre_split_augmentation": [3.0, 4.0]}]
     observations = {"folds": folds, "oof_sample_ids": IDS, "fit_cv_result_count": 2,
-                    "augmentation_wire": [{"kind": "model", "params": {"augmentations": [
-                        {"kind": "gaussian_noise", "params": 0.1, "seed": 7}]}}]}
+                    "augmentation_step": {"operator": node["operator"], "params": node["params"]}}
     audit = dag_audit(GENERATED_DATASET, node, observations)
     control_store = {}
     run = sealed(control_store, AUG_METHOD, AUG_CASE, "r-sdk-dag-cv", "binding", "r", [node],
@@ -251,7 +250,7 @@ def test_core_wasm_routes_project_as_ordered_js_wasm_bindings(tmp_path, archives
     case = fold_case(archives)
     wasm = {**R_WASM, "observations": {"split_kind": "precomputed", "fold_set_id": "folds:n4m:splitters.kennard_stone"}}
     case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-holdout", "binding", "JavaScript",
-                               [{"operator": "nirs4all.runBrowserHoldout", "workflow": "browser_holdout_refit_replay"}],
+                               [{"operator": "nirs4all.run", "workflow": "browser_holdout_refit_replay"}],
                                {**wasm, "leakage_audit": {"passed": True}}, OWNER_FOLD, {"fit": {"sample_ids": IDS}},
                                profile=FOLD_PROFILE, comparison_scope="matched"))
     run = {"id": "core-wasm-dag-holdout", "role": "binding"}
@@ -278,7 +277,7 @@ def test_core_wasm_route_cannot_claim_the_membership_only_dag_workflow(tmp_path,
     case = fold_case(archives)
     wasm = {**R_WASM, "leakage_audit": {"passed": True}}
     case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-cv", "binding", "JavaScript",
-                               [{"operator": "nirs4all.runBrowserPipeline", "workflow": "dag_cv_refit_predict"}], wasm,
+                               [{"operator": "nirs4all.run", "workflow": "dag_cv_refit_predict"}], wasm,
                                OWNER_FOLD, {"fit": {"sample_ids": IDS}}, profile=FOLD_PROFILE, comparison_scope="matched"))
     case["comparisons"].append(fold_comparison({"id": "core-wasm-dag-cv", "role": "binding"}, {"outputs": OWNER_FOLD},
                                                {"outputs": OWNER_FOLD, "runtime": wasm}))

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Measure the staged workflows in CLI and public Octave SDK routes."""
+"""Measure the staged workflows in the Octave CLI."""
 
 import json
 import os
@@ -13,17 +13,17 @@ import numpy as np
 from benchmarks.cross_binding.collect_portable_aom import observed_linkage
 
 probe, octave, daglib = map(Path, sys.argv[1:4])
-build, mode, native = sys.argv[4:7]
+build, native = sys.argv[4:6]
 native = Path(native)
 sha = sha256(native.read_bytes()).hexdigest()
 original = json.loads((probe / "full-fixtures.json").read_text())
-out = probe / f"octave-{mode}-{build}-full"
+out = probe / f"octave-cli-{build}-full"
 out.mkdir(exist_ok=True)
 rows = []
 for index, case in enumerate(original):
     stage = out / str(index)
     stage.mkdir(exist_ok=True)
-    env = dict(os.environ, LD_DEBUG="libs", LD_PRELOAD=str(native), N4M_AOM_MODE=mode)
+    env = dict(os.environ, LD_DEBUG="libs", LD_PRELOAD=str(native))
     for name in (
         "PREDICTIONS",
         "DAG_REQUEST",
@@ -79,9 +79,7 @@ for index, case in enumerate(original):
             "max_prediction_delta": delta,
             "elapsed_ms": float((stage / "elapsed_ms").read_text()),
             "native_library_sha256": sha,
-            "entry_point": "nirs4all.runStagedSelectionPipeline"
-            if mode == "sdk"
-            else "Octave CLI / n4m",
+            "entry_point": "Octave CLI / n4m",
             "recipe_sha256": sha256(recipe).hexdigest(),
         }
     )

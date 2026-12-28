@@ -83,7 +83,7 @@ All held-out wavelength predictions, including both window boundaries.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_pds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L302). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_pds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L303). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`PDS(*, window_half_width=2, local_model='least_squares', n_components=2, scale=True, blend=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5563).
 

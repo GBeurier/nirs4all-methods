@@ -199,7 +199,7 @@ def measure_stock_sopls(mode, scenario, inputs, step):
                 )
             execution = {
                 "sdk_execution": {
-                    "entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                    "entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                     "recipe_format": "json",
                     "recipe_sha256": sha,
                 }

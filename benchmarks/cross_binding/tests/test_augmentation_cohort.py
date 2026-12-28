@@ -1,73 +1,12 @@
 """Check the matched augmentation cohort protocol without running SDK hosts."""
 
-import re
-from pathlib import Path
-
 import numpy as np
-from n4m import roles
 
 from benchmarks.cross_binding.run_augmentation_cohort import (
-    POSITIONAL,
     dag_audit,
     fit_scope_audit,
     matched_comparison,
-    r_values,
 )
-
-R_BINDING = (
-    Path(__file__).resolve().parents[3] / "bindings/r/n4m/R/augmentation_native.R"
-)
-
-
-def test_positional_contract_follows_the_r_binding_and_role_parameters():
-    source = R_BINDING.read_text()
-    kinds = re.search(
-        r"\.n4m_native_augmentation_kinds <- c\((.*?)\)", source, re.DOTALL
-    )
-    counts = re.search(
-        r"\.n4m_native_augmentation_counts <- c\((.*?)\)", source, re.DOTALL
-    )
-    names = re.findall(r"(\w+) = \d+L", kinds.group(1))
-    arity = [int(value) for value in re.findall(r"(\d+)L", counts.group(1))]
-    assert [POSITIONAL[m][0] for m in POSITIONAL] == names
-    assert [len(POSITIONAL[m][1]) for m in POSITIONAL] == arity
-    for method, (_, parameters) in POSITIONAL.items():
-        role_params = roles.method_class(method)().get_params()
-        # Generic roles extend the fixed-arity positional profiles.
-        if method in {
-            "augmentation.noise.gaussian_noise", "augmentation.noise.multiplicative_noise",
-            "augmentation.noise.spike_noise", "augmentation.noise.hetero_noise",
-            "augmentation.drift.path_length", "augmentation.spectral.band_perturb",
-        }:
-            assert role_params.pop("variation_scope") == "sample"
-        if method == "augmentation.noise.gaussian_noise":
-            assert role_params.pop("smoothing_kernel_width") == 0
-        if method == "augmentation.noise.multiplicative_noise":
-            assert role_params.pop("per_wavelength") is False
-        if method == "augmentation.scattering.scatter_sim_msc":
-            assert role_params.pop("reference") == ()
-        if method == "augmentation.random.random_x_op":
-            # The dedicated positional ABI predates this generic role option.
-            assert role_params.pop("arithmetic") == "float64"
-        if method == "augmentation.splines.spline_smoothing":
-            # The positional R operation only implements the paper default.
-            assert role_params.pop("preset") == "none"
-        assert set(parameters) | {"seed"} == role_params.keys()
-
-
-def test_enum_and_boolean_parameters_use_native_codes():
-    assert r_values(
-        "augmentation.spectral.channel_dropout", {"dropout_prob": 0.3, "mode": "interp"}
-    ) == [0.3, 1.0]
-    assert r_values(
-        "augmentation.random.random_x_op",
-        {"op_kind": "add", "operator_range_min": 0.2, "operator_range_max": 1.3},
-    ) == [1.0, 0.2, 1.3]
-    assert r_values(
-        "augmentation.splines.spline_x_simplification",
-        {"spline_points": 6, "uniform": True},
-    ) == [6.0, 1.0]
-
 
 def cohort():
     fit = {
@@ -125,7 +64,8 @@ def test_matched_comparison_requires_binary32_identity_and_origin_order():
 
 
 def dag_case(dag_from):
-    node = {"folds": 2, "r_kind": "gaussian_noise", "r_values": [0.19], "seed": 107}
+    method = "n4m:augmentation.noise.gaussian_noise"
+    node = {"folds": 2, "operator": method, "params": {"sigma": 0.19, "seed": 107}}
     folds = []
     for train, test in ((["a", "b"], ["c"]), (["c"], ["a", "b"])):
         local = [float(len(train) + i) for i in range(len(test))]
@@ -144,16 +84,7 @@ def dag_case(dag_from):
         "folds": folds,
         "oof_sample_ids": ["c", "a", "b"],
         "fit_cv_result_count": 2,
-        "augmentation_wire": [
-            {
-                "kind": "model",
-                "params": {
-                    "augmentations": [
-                        {"kind": "gaussian_noise", "params": 0.19, "seed": 107}
-                    ]
-                },
-            }
-        ],
+        "augmentation_step": {"operator": method, "params": {"sigma": 0.19, "seed": 107}},
     }
     return node, observations
 
@@ -169,10 +100,10 @@ def test_dag_audit_rejects_out_of_fold_predictions_from_pre_split_augmentation()
     assert not audit["passed"]
 
 
-def test_dag_audit_rejects_overlapping_folds_and_changed_wire_seed():
+def test_dag_audit_rejects_overlapping_folds_and_changed_seed():
     inputs = cohort()
     node, observations = dag_case("local")
     observations["folds"][0]["train_ids"] = ["a", "b", "c"]
     assert not dag_audit(inputs, node, observations)["folds_partition_cohort"]
     node, observations = dag_case("local")
-    assert not dag_audit(inputs, {**node, "seed": 108}, observations)["passed"]
+    assert not dag_audit(inputs, {**node, "params": {"sigma": 0.19, "seed": 108}}, observations)["passed"]

@@ -10,34 +10,25 @@ import json
 import os
 import platform
 import subprocess
-import sys
-import warnings
 import zipfile
-from contextlib import redirect_stdout
 from importlib import metadata as importlib_metadata
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
 from n4m import roles
 from n4m.feature_selection import Selector
 from n4m.roles._base import NativeSelector
-from nirs4all.controllers.controller import OperatorController
-from nirs4all.controllers.registry import register_controller
-from nirs4all.data.dataset import SpectroDataset
 from scipy.stats import pearsonr
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_selection import VarianceThreshold
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
     compare_selection,
     read_archive,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_selectors import (
     INTERVAL_SELECTOR_METHOD,
@@ -271,42 +262,11 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
         return X[:, self.columns_]
 
 
-@register_controller
-class CaptureSelection(OperatorController):
-    captured: tuple[list[str], np.ndarray] | None = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
-
-    @classmethod
-    def use_multi_source(cls):
-        return True
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        selector = context.with_partition("test").selector
-        metadata = dataset.metadata(selector, columns=["sample_id"])
-        type(self).captured = (metadata["sample_id"].to_list(), dataset.x(selector))
-        return context, None
-
-
 def sdk_select(
     scenario: str, inputs: dict, recipe: dict, *, native_probe: dict[str, str] | None = None,
 ) -> tuple[dict, dict, float]:
     """Run one real SDK transform and verify calibration-only fit and held-out projection."""
     step, observer = recipe["pipeline"]
-    dataset = SpectroDataset(scenario)
-    for role, partition in (("fit", "train"), ("evaluate", "test")):
-        data = inputs[role]
-        dataset.add_samples(
-            np.asarray(data["x"], dtype=np.float32),
-            indexes={"partition": partition},
-            headers=[str(v) for v in data["axis"]],
-            header_unit=data["axis_unit"],
-        )
-        dataset.add_targets(np.asarray(data["y"], dtype=np.float32))
-        dataset.add_metadata(np.array(data["sample_ids"])[:, None], ["sample_id"])
-
     operand = MeasuredSelector(
         step["method"],
         step["registry_id"],
@@ -316,38 +276,13 @@ def sdk_select(
         step.get("alternative"),
         native_probe=native_probe,
     )
-    MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = MeasuredSelector.score_receipt = (
-        CaptureSelection.captured
-    ) = None
-    with (
-        TemporaryDirectory() as workspace,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(workspace) / "pipeline.json"
-        execution = write_sdk_pipeline(path, [operand, {observer["operator"]: True}])
-        started = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(path),
-            dataset,
-            engine=recipe.get("engine", SDK_ENGINE),
-            workspace_path=workspace,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed_ms = (perf_counter() - started) * 1000
+    MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = MeasuredSelector.score_receipt = None
+    _, _, held_out, receipt, elapsed_ms = python_sdk.capture(
+        [python_sdk.WholeCohort(operand, len(inputs["fit"]["x"]))], python_sdk.dataset(scenario, inputs), engine=recipe.get("engine", SDK_ENGINE)
+    )
     fitted = MeasuredSelector.fit_rows
     columns = MeasuredSelector.selected_columns
-    captured = CaptureSelection.captured
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or fitted is None
-        or columns is None
-        or captured is None
-    ):
+    if fitted is None or columns is None:
         raise RuntimeError(
             f"{scenario}: explicit SDK selector did not produce held-out observations"
         )
@@ -358,11 +293,9 @@ def sdk_select(
             raise ValueError(
                 f"{scenario}: selector fit did not receive exactly the archived calibration matrix and targets"
             )
-    ids, values = captured
     evaluate = inputs["evaluate"]
-    if ids != evaluate["sample_ids"] or not np.array_equal(
-        values, np.asarray(evaluate["x"])[:, columns]
-    ):
+    ids, values = evaluate["sample_ids"], held_out["x"]
+    if not np.array_equal(values, np.asarray(evaluate["x"])[:, columns]):
         raise ValueError(
             f"{scenario}: transformed SDK data differs from the selected input columns"
         )
@@ -378,7 +311,7 @@ def sdk_select(
             "selected_axis_unit": evaluate["axis_unit"],
             "axis_provenance": "Archived physical input coordinates indexed by fitted selector support",
         },
-        {**receipt, "sdk_execution": execution},
+        receipt,
         elapsed_ms,
     )
 

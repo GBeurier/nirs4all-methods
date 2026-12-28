@@ -218,7 +218,6 @@ def _r_spectra(a, view, result, shard):
                  ("--native-library", a.native_library), ("--r-sdk-source", a.r_sdk_source),
                  ("--core-sdk", a.core_sdk), ("--out", result), ("--revision", a.revision),
                  ("--r-sdk-revision", a.r_sdk_revision), ("--rscript", a.rscript), ("--node", a.node),
-                 ("--named-axis", True),
                  ("--positional-outputs", _positional(a)), ("--method", shard["method"])), {}
 
 

@@ -21,10 +21,16 @@ def observe(args, item, pipeline, seed, record):
     fit = dataset["fit"]
     ids = fit["sample_ids"]
     responses = [row if isinstance(row, list) else [row] for row in fit["y"]]
-    cohort = {key: fit[key] for key in ("sample_ids", "x", "groups") if key in fit}
-    cohort.update(
-        y=responses, target_names=[f"target_{i}" for i in range(len(responses[0]))]
-    )
+    splitter = item["splitter"]
+    split = {"class": f"n4m:{splitter['method_id']}", "params": splitter["params"]}
+    rows = {
+        "name": "dataset",
+        "sources": [{"name": "spectra"}],
+        "sample_ids": ids,
+        "targets": list(zip(*responses, strict=True)),
+        "target_names": [f"target_{i}" for i in range(len(responses[0]))],
+        **({"groups": [str(group) for group in fit["groups"]]} if "groups" in fit else {}),
+    }
     path = args.out / method / scenario / "pipeline.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     write_json(
@@ -33,13 +39,9 @@ def observe(args, item, pipeline, seed, record):
             "cases": [
                 {
                     "id": label,
-                    "request": {
-                        "schema_version": 1,
-                        "cohort": cohort,
-                        "seed": seed,
-                        "splitter": item["splitter"],
-                        "pipeline": pipeline,
-                    },
+                    "dataset": {"rows": rows, "matrices": [fit["x"]]},
+                    "pipeline": {"pipeline": [{"split": split}, *pipeline]},
+                    "random_state": seed,
                 }
             ]
         },
@@ -87,7 +89,7 @@ def observe(args, item, pipeline, seed, record):
             elapsed_ms=run["elapsed_ms"],
             timing_scope="Core Rust splitter, fold validation and SDK fit",
             sdk_execution={
-                "entry_point": "nirs4all::methods_split::run",
+                "entry_point": "nirs4all::pipeline_workflow::run_pipeline",
                 "recipe_format": "json",
                 "recipe_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             },

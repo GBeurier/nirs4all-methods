@@ -4,7 +4,7 @@
 For every portable ``python-dev-release`` regression archive of a staged matched
 preview, the collector reopens the archive with Core: the sealed input that the R
 and Rust hosts replay. The archived final fit of one Methods role becomes the Core
-``N4mRolePipeline`` recipe of the matched WASM prediction route, with the same
+JavaScript SDK recipe of the matched WASM prediction route, with the same
 catalog method and parameters. The WASM SDK fits the exact archived calibration
 rows and targets (binary32 storage, binary64 fit) and predicts the ordered
 held-out rows. The effective inputs must equal both the fingerprints that the

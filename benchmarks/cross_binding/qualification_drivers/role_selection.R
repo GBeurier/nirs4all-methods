@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Fit archived selector role recipes through the nirs4all R SDK.
 #
-# nirs4all_fit_role_recipe() parses each recipe file (one Methods selector, then a terminal learner) and fits
-# it as an n4m role pipeline on the calibration rows. The optional `fold_ids` fit input is the archived
-# calibration fold vector when the plan item says the selector declares it. The selected columns are read from
-# the Methods N4ME state of the fitted selector step (n4m_role_pipeline_export, n4m_estimator_import,
-# n4m_selected_indices). nirs4all_preprocess() returns the held-out spectra the selector emits and
-# nirs4all_predict() the terminal predictions. The SDK's trained-pipeline envelope is then exported and
-# imported in memory: its states, selection, spectra and predictions must reproduce the fit exactly.
+# nirs4all_run() reads the steps of each recipe file (one Methods selector, then a terminal learner) and fits
+# them on the calibration rows. The optional `fold_ids` fit input is the archived calibration fold vector when the
+# plan item says the selector declares it. The selected columns are read from the Methods N4ME state of the fitted
+# selector step in the exported model (n4m_estimator_import, n4m_selected_indices). nirs4all_transform() returns the
+# held-out spectra the selector emits and nirs4all_predict() the terminal predictions. The exported model must
+# reproduce the spectra and the predictions exactly.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript role_selection.R PLAN", call. = FALSE)
 sdk_source <- Sys.getenv("N4M_QUALIFICATION_R_SDK_SOURCE")
@@ -16,6 +15,7 @@ if (!nzchar(sdk_source) || !nzchar(native_path)) {
   stop("The R SDK source and Methods library must be given explicitly.", call. = FALSE)
 }
 pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
+source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
 plan <- jsonlite::read_json(args[[1L]])
 invisible(loadNamespace("n4m"))
 mapped_libraries <- function() {
@@ -31,9 +31,8 @@ runtime <- list(
   sdk = "nirs4all", sdk_version = version_of("nirs4all"),
   sdk_revision = Sys.getenv("N4M_QUALIFICATION_R_SDK_REVISION"),
   sdk_source_sha256 = Sys.getenv("N4M_QUALIFICATION_R_SDK_HASH"),
-  execution_api = paste("nirs4all::nirs4all_fit_role_recipe(fit_inputs = list(fold_ids));",
-                        "nirs4all::nirs4all_preprocess; nirs4all::nirs4all_predict;",
-                        "n4m::n4m_role_pipeline_export; n4m::n4m_estimator_import; n4m::n4m_selected_indices"),
+  execution_api = paste("nirs4all::nirs4all_run; nirs4all::nirs4all_transform; nirs4all::nirs4all_predict;",
+                        "nirs4all::nirs4all_export; n4m::n4m_estimator_import; n4m::n4m_selected_indices"),
   language_version = as.character(getRversion()), platform = R.version$platform,
   n4m_r_version = version_of("n4m"), native_version = n4m::n4m_version(),
   loaded_libn4m = mapped, native_sha256 = digest::digest(file = mapped, algo = "sha256"),
@@ -60,12 +59,10 @@ partition <- function(part) {
   list(ids = ids, x = x, y = unlist(part$y, use.names = FALSE))
 }
 decimal <- function(values) sprintf("%.17g", values)
-selected_order <- function(role_pipeline) {
-  states <- n4m::n4m_role_pipeline_export(role_pipeline)
-  selector <- n4m::n4m_estimator_import(states[[1L]]$n4me)
-  list(order = as.integer(n4m::n4m_selected_indices(selector)) - 1L,
-       state_sha256 = digest::digest(states[[1L]]$n4me, algo = "sha256", serialize = FALSE),
-       method_id = states[[1L]]$method_id)
+selected_order <- function(step) {
+  list(order = as.integer(n4m::n4m_selected_indices(n4m::n4m_estimator_import(step$n4me))) - 1L,
+       state_sha256 = digest::digest(step$n4me, algo = "sha256", serialize = FALSE),
+       method_id = step$method_id)
 }
 
 measure <- function(item) {
@@ -81,21 +78,24 @@ measure <- function(item) {
     if (length(folds) != length(fit$ids)) stop("Expected one fold ID per calibration row.", call. = FALSE)
     fit_inputs$fold_ids <- as.integer(folds)
   }
+  recipe <- jsonlite::read_json(item$recipe)$pipeline
+  if (length(fit_inputs)) recipe[[1L]]$fit_inputs <- list(fold_ids = list(metadata = "fold_ids"))
+  exported <- tempfile(fileext = ".n4a")
+  on.exit(unlink(exported), add = TRUE)
+  query <- list(X = evaluate$x, sample_ids = evaluate$ids)
   started <- proc.time()[["elapsed"]]
-  fitted <- if (length(fit_inputs))
-    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, fit$y, fit_inputs = fit_inputs) else
-    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, fit$y)
-  steps <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
-  selection <- selected_order(fitted$role_pipeline)
-  prediction <- as.matrix(nirs4all::nirs4all_predict(fitted, evaluate$x))
-  output <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
+  fitted <- fit_recipe(recipe, fit$x, fit$y, fit$ids,
+                       operands = if (length(fit_inputs)) list(metadata = list(
+                         fold_ids = stats::setNames(as.list(fit_inputs$fold_ids), fit$ids))))
+  nirs4all::nirs4all_export(fitted, exported)
+  steps <- fitted_steps(exported)
+  selection <- selected_order(steps[[1L]])
+  prediction <- as.matrix(nirs4all::nirs4all_predict(fitted, query)$y_pred)
+  output <- unname(nirs4all::nirs4all_transform(fitted, query)[[1L]]$values)
   elapsed_ms <- 1000 * (proc.time()[["elapsed"]] - started)
-  envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted)
-  restored <- nirs4all::nirs4all_import_trained_pipeline(envelope)
-  replay <- selected_order(restored$role_pipeline)
-  exact <- identical(replay$order, selection$order) && identical(replay$state_sha256, selection$state_sha256) &&
-    identical(nirs4all::nirs4all_predict(restored, evaluate$x), nirs4all::nirs4all_predict(fitted, evaluate$x)) &&
-    identical(nirs4all::nirs4all_preprocess(restored, evaluate$x), output)
+  exact <- identical(as.matrix(nirs4all::nirs4all_predict(exported, query)$y_pred), prediction) &&
+    identical(unname(nirs4all::nirs4all_transform(exported, query)[[1L]]$values), output)
+  widths <- c(ncol(fit$x), ncol(output), 1L)
   columns <- sort(selection$order)
   if (!identical(dim(output), c(nrow(evaluate$x), length(columns))) || !all(is.finite(output)) ||
       !identical(dim(prediction), c(nrow(evaluate$x), 1L))) {
@@ -112,12 +112,12 @@ measure <- function(item) {
     recipe_sha256 = digest::digest(file = item$recipe, algo = "sha256"),
     effective_input_raw_f64le_sha256 = fingerprint, effective_input_shapes = shapes,
     fit_inputs_passed = I(as.character(names(fit_inputs))),
-    steps = lapply(seq_len(nrow(steps)), function(k) list(
-      method_id = steps$method_id[k], role = steps$role[k],
-      n_features_in = steps$n_features_in[k], n_features_out = steps$n_features_out[k])),
+    steps = lapply(seq_along(steps), function(k) list(
+      method_id = steps[[k]]$method_id, role = steps[[k]]$role,
+      n_features_in = widths[[k]], n_features_out = widths[[k + 1L]])),
     selection_order = I(selection$order), selector_state_sha256 = selection$state_sha256,
     selector_method_id = selection$method_id,
-    fitted_envelope_sha256 = digest::digest(as.character(envelope), algo = "sha256", serialize = FALSE),
+    fitted_envelope_sha256 = digest::digest(file = exported, algo = "sha256"),
     fitted_state_replay_exact = exact,
     terminal_prediction_raw_f64le_sha256 = raw_sha256(t(prediction)),
     sample_ids = as.list(evaluate$ids), shape = dim(output),

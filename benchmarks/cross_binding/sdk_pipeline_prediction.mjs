@@ -1,4 +1,47 @@
-/** Shared Core SDK operations for held-out predictions and same-axis transformations. */
+/** Shared calls of the JavaScript SDK (Core and Methods on WebAssembly) for held-out predictions and transformations. */
+
+export const SDK_RUN = { sdk: "nirs4all JavaScript", entrypoint: "run" };
+
+/**
+ * Train a recipe on all the rows of `X`. The final model is the measurement. A run also needs one fold, which holds
+ * out the first row. The other options are those of `dataset`.
+ */
+export async function fitRecipe(core, methods, pipeline, X, y, sampleIds, options) {
+  if (typeof core.use_wasm !== "function") throw new Error("This Core package is earlier than 0.11. Measure the archive again on a present one.");
+  core.use_wasm({ methods });
+  await methods.loadModule?.();
+  const retains = step => methods.manifest().methods.find(({ method_id: id }) => step.class === `n4m:${id}`)
+    ?.capabilities.includes("retains_training_rows");
+  const steps = pipeline.map(step => (retains(step)
+    ? { ...step, params: { ...step.params, allow_training_rows_in_artifact: true } } : step));
+  const folds = [{ fold_id: "fold0", train_sample_ids: sampleIds.slice(1), validation_sample_ids: sampleIds.slice(0, 1) }];
+  return core.run({ pipeline: steps }, await core.dataset(X, y, { sample_ids: sampleIds, folds, ...options }));
+}
+
+/** The table of the held-out rows as the terminal model reads them: `values`, and the columns in `sources`. */
+export async function transformedRows(core, model, X, sampleIds, options) {
+  const [table] = await core.transform(model, { X, sample_ids: sampleIds, ...options });
+  if (table.values.length !== sampleIds.length || table.sample_ids.some((id, row) => id !== sampleIds[row])
+      || !table.values.every(row => row.every(Number.isFinite))) {
+    throw new Error("The transform must give one finite row for each held-out sample.");
+  }
+  return table;
+}
+
+/** The fitted Methods steps of a model, in the order of the recipe: the node, the method and the N4ME bytes. */
+export async function fittedSteps(core, model) {
+  const container = await core.open_n4a_container(await core.export(model));
+  try {
+    const members = container.view().readability.manifest.members.map(({ path }) => path);
+    const bundle = JSON.parse(new TextDecoder().decode(container.member("dagml/model.json"))).execution_bundle;
+    return bundle.refit_artifacts.map(({ node_id: node, artifact }) => {
+      const { method_id: methodId, artifact_sha256: sha256 } = artifact.native_estimator_descriptor;
+      return { node, methodId, n4me: container.member(members.find(path => path.endsWith(`/${sha256}.bin`))) };
+    }).sort((a, b) => Number(a.node.split(".").at(-1)) - Number(b.node.split(".").at(-1)));
+  } finally {
+    container.close();
+  }
+}
 
 function matrix(partition) {
   const { x, sample_ids: ids, feature_names: featureNames } = partition;
@@ -48,8 +91,7 @@ function pairedTarget(fit, evaluate, domain) {
       || !x.every(row => row.length === cols && row.every(value => Number.isFinite(value) && Math.fround(value) === value))) {
     throw new Error("Expected paired binary32 spectra on the archived axes and one target row per calibration ID.");
   }
-  const data = Float64Array.from(fit.sample_ids.flatMap(id => x[rows.get(id)]));
-  return { XTarget: { data, rows: ids.length, cols } };
+  return { XTarget: fit.sample_ids.map(id => x[rows.get(id)]) };
 }
 
 export function sdkInputPartitions(recipe, dataset) {
@@ -109,7 +151,14 @@ function recipeConfig(recipe) {
   return { inputProfile, config };
 }
 
-async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
+/** The step inputs and the dataset operands for a target domain whose row i is paired with calibration row i. */
+function pairedDomain(fit, featureNames, { XTarget }) {
+  return { step: { fit_inputs: { target_domain: "reference" } }, operands: { domains: { reference: {
+    mode: "paired", feature_ids: featureNames, rows: Object.fromEntries(fit.sample_ids.map((id, row) => [id, XTarget[row]])),
+  } } } };
+}
+
+async function fittedEvaluation(core, methods, recipe, dataset) {
   const { inputProfile, config } = recipeConfig(recipe);
   const { fit, evaluate, fitInputs } = sdkInputPartitions({ inputProfile }, dataset);
   const fitInput = matrix(fit);
@@ -125,25 +174,21 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
   if (fit.y.length !== fitInput.rows || (!inputProfile && !fit.y.every(Number.isFinite))) {
     throw new Error("Training targets do not match the qualification profile.");
   }
-
-  const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y, fitInputs }, { methods });
-  return { pipeline, evaluation, targets };
+  const { featureNames } = fitInput;
+  const { step, operands } = fitInputs ? pairedDomain(fit, featureNames, fitInputs) : {};
+  const pipeline = config.pipeline.map((one, index) => (index ? one : { ...one, ...step }));
+  const model = await fitRecipe(core, methods, pipeline, fit.x, fit.y, fit.sample_ids, { feature_names: featureNames, operands });
+  return { model, evaluation: { ...evaluation, sampleIds: evaluate.sample_ids }, targets };
 }
 
-export async function sdkPredictions(N4mRolePipeline, methods, recipe, dataset) {
-  const { pipeline, evaluation, targets } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
-  try {
-    const output = pipeline.predict(evaluation);
-    if (output.rows !== evaluation.rows || output.cols !== targets || !output.data.every(Number.isFinite)) {
-      throw new Error("Prediction rows and columns do not match the qualification profile.");
-    }
-    if (targets === 1) return Array.from(output.data);
-    return Array.from({ length: output.rows }, (_, row) => (
-      Array.from(output.data.slice(row * targets, (row + 1) * targets))
-    ));
-  } finally {
-    pipeline.dispose();
+export async function sdkPredictions(core, methods, recipe, dataset) {
+  const { model, evaluation: { X, sampleIds, featureNames }, targets } = await fittedEvaluation(core, methods, recipe, dataset);
+  const { y_pred: values } = await core.predict(model, { X, sample_ids: sampleIds, feature_names: featureNames });
+  if (values.length !== sampleIds.length || !values.every(row => (targets === 1 ? Number.isFinite(row)
+    : row.length === targets && row.every(Number.isFinite)))) {
+    throw new Error("Prediction rows and columns do not match the qualification profile.");
   }
+  return values;
 }
 
 function preservesAomAxis(step, fit, evaluate) {
@@ -157,69 +202,51 @@ function preservesAomAxis(step, fit, evaluate) {
     && fit.axis.every((value, col) => Number.isFinite(value) && value === evaluate.axis[col]);
 }
 
-export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
-  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
-  try {
-    const { X, rows, cols, featureNames } = evaluation;
-    const steps = pipeline.pipeline.stepsInfo();
-    const prefix = steps.slice(0, -1);
-    const qualifiedAxis = prefix.length === 1 && (recipe.inputProfile === PAIRED_SPECTRA_PROFILE
-      || (recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
-        && preservesAomAxis(recipe.pipeline[0], dataset.fit, dataset.evaluate)));
-    if (!prefix.length || prefix.some(step => step.role !== "transformer" || (!qualifiedAxis && !step.columnAligned))) {
-      throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
-    }
-    const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);
-    if (output.rows !== rows || output.cols !== cols || !output.data.every(Number.isFinite)) {
-      throw new Error("The transform must retain the held-out row and feature axes.");
-    }
-    return Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * cols, (i + 1) * cols)));
-  } finally {
-    pipeline.dispose();
+export async function sdkSpectra(core, methods, recipe, dataset) {
+  const { model, evaluation: { X, cols, sampleIds, featureNames } } = await fittedEvaluation(core, methods, recipe, dataset);
+  const prefix = recipe.pipeline.slice(0, -1).map(step => methods.manifest().methods
+    .find(({ method_id: id }) => step.class === `n4m:${id}`));
+  const qualifiedAxis = prefix.length === 1 && (recipe.inputProfile === PAIRED_SPECTRA_PROFILE
+    || (recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
+      && preservesAomAxis(recipe.pipeline[0], dataset.fit, dataset.evaluate)));
+  if (!prefix.length || prefix.some(method => !method.roles.includes("transformer")
+      || (!qualifiedAxis && !method.capabilities.includes("column_aligned")))) {
+    throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
   }
+  const { values } = await transformedRows(core, model, X, sampleIds, { feature_names: featureNames });
+  if (values.some(row => row.length !== cols)) throw new Error("The transform must retain the held-out feature axis.");
+  return values;
 }
 
 /**
- * Returns the held-out positional output of a one-transformer recipe, with the width its owner states.
+ * Returns the held-out positional output of a one-transformer recipe, with the width that Core states.
  *
- * The owner's own pipeline transform is the result; nothing is labelled from the evaluation axis. The output
+ * The rows as the terminal model reads them are the result; nothing is labelled from the evaluation axis. The output
  * carries the archived kind and the one-based output order, and no axis claim.
  */
-export async function sdkPositionalOutput(N4mRolePipeline, methods, recipe, dataset) {
+export async function sdkPositionalOutput(core, methods, recipe, dataset) {
   const kind = recipe.outputKind;
   if (!isPositionalProfile(recipe.inputProfile) || !Object.hasOwn(POSITIONAL_OUTPUT_UNITS, kind)) {
     throw new Error("Expected a positional recipe naming one of the SDK's positional output kinds.");
   }
-  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
-  try {
-    const { X, rows, cols, featureNames } = evaluation;
-    const steps = pipeline.pipeline.stepsInfo();
-    if (steps.length !== 2 || steps[0].role !== "transformer" || steps[1].role !== "regressor") {
-      throw new Error("The positional profile requires one transformer before the terminal learner.");
-    }
-    const width = steps[0].nFeaturesOut;
-    const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);
-    if (output.rows !== rows || output.cols !== width || !output.data.every(Number.isFinite)) {
-      throw new Error("The transform must give one finite row per held-out sample and the width its owner states.");
-    }
-    return {
-      name: kind, sample_ids: dataset.evaluate.sample_ids, axis: Array.from({ length: width }, (_, i) => i + 1),
-      axis_unit: POSITIONAL_OUTPUT_UNITS[kind], axis_provenance: "One-based output order", shape: [rows, width],
-      values: Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * width, (i + 1) * width))),
-      ownerOutputWidth: width,
-    };
-  } finally {
-    pipeline.dispose();
-  }
+  if (recipe.pipeline?.length !== 2) throw new Error("The positional profile requires one transformer before the terminal learner.");
+  const { model, evaluation: { X, sampleIds, featureNames } } = await fittedEvaluation(core, methods, recipe, dataset);
+  const { values, sources: [{ columns: width }] } = await transformedRows(core, model, X, sampleIds, { feature_names: featureNames });
+  if (values.some(row => row.length !== width)) throw new Error("The transform must give rows of the width that Core states.");
+  return {
+    name: kind, sample_ids: sampleIds, axis: Array.from({ length: width }, (_, i) => i + 1),
+    axis_unit: POSITIONAL_OUTPUT_UNITS[kind], axis_provenance: "One-based output order", shape: [values.length, width],
+    values, ownerOutputWidth: width,
+  };
 }
 
 // Methods that declare the `axis` fit input, fitted on archived spectra with their declared axis and
-// unit. Core's typed fitSpectra/transformSpectra state the output axis and unit from the fitted
-// Methods state; nothing is labelled from the held-out partition.
+// unit. Core states the output axis and unit with the transformed rows; nothing is labelled from the
+// held-out partition.
 export const NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1";
 
 /** Returns the held-out spectra output record, with the owner's output axis and unit. */
-export async function sdkNamedAxisSpectra(N4mRolePipeline, methods, recipe, dataset) {
+export async function sdkNamedAxisSpectra(core, methods, recipe, dataset) {
   const { inputProfile, config } = recipeConfig(recipe);
   const { fit, evaluate } = dataset;
   const unit = fit?.axis_unit;
@@ -229,36 +256,29 @@ export async function sdkNamedAxisSpectra(N4mRolePipeline, methods, recipe, data
   const accepts = native
     ? ({ x, x_dtype: dtype }) => dtype === "float64" && x.every(row => row.every(Number.isFinite))
     : binary32;
-  if (!isNamedAxisProfile(inputProfile) || typeof N4mRolePipeline.fitSpectra !== "function"
-      || Object.keys(dataset).length !== 2 || typeof unit !== "string" || !unit || evaluate.axis_unit !== unit
+  if (!isNamedAxisProfile(inputProfile) || Object.keys(dataset).length !== 2 || typeof unit !== "string" || !unit || evaluate.axis_unit !== unit
       || fit.axis.length !== evaluate.axis.length || fit.axis.some((value, i) => value !== evaluate.axis[i])
       || (native && fit.y !== undefined) || !accepts(fit) || !accepts(evaluate)
       || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
     throw new Error("Expected a named-axis recipe and one declared axis and unit with spectra in the profile's stated precision.");
   }
-  const typed = ({ sample_ids: sampleIds, x: X }) => ({ sampleIds, X, axis: fit.axis, axisUnit: unit });
   const y = fit.y === undefined ? fit.x.map((_, row) => [row])
     : fit.y.map(value => (Array.isArray(value) ? value : [value]).map(Math.fround));
-  const pipeline = await N4mRolePipeline.fitSpectra(config, { ...typed(fit), y }, { methods });
-  try {
-    const out = pipeline.transformSpectra(typed(evaluate));
-    if (!out.X.every(Number.isFinite)) throw new Error("The transformed spectra must be finite.");
-    return {
-      name: "spectra", sample_ids: out.sampleIds, axis: Array.from(out.axis), axis_unit: out.axisUnit,
-      axis_provenance: "Methods fitted state (typed Core transformSpectra)", shape: [out.rows, out.cols],
-      values: Array.from({ length: out.rows }, (_, i) => Array.from(out.X.slice(i * out.cols, (i + 1) * out.cols))),
-      axis_steps: out.axisSteps,
-    };
-  } finally {
-    pipeline.dispose();
-  }
+  const columns = { wavelengths: fit.axis, unit };
+  const model = await fitRecipe(core, methods, config.pipeline, fit.x, y, fit.sample_ids, columns);
+  const { values, sources: [source] } = await transformedRows(core, model, evaluate.x, evaluate.sample_ids, columns);
+  if (source.coordinates?.length !== values[0].length) throw new Error("Core states no output axis for this transform.");
+  return {
+    name: "spectra", sample_ids: evaluate.sample_ids, axis: source.coordinates, axis_unit: source.unit,
+    axis_provenance: "Output axis of the fitted steps (Core transform)", shape: [values.length, source.columns], values,
+  };
 }
 
 // Per-class outputs of a final classifier, in output order after the labels,
 // with the Methods manifest capability that exposes each one.
 const CLASS_FIELDS = [
-  ["decision_scores", "decision_function", "decisionFunction"],
-  ["prediction_probabilities", "predict_proba", "predictProba"],
+  ["decision_scores", "decision_function"],
+  ["prediction_probabilities", "predict_proba"],
 ];
 export const CLASS_CODE_PROFILE = "matched-float32-class-codes-v1";
 
@@ -266,7 +286,7 @@ export const CLASS_CODE_PROFILE = "matched-float32-class-codes-v1";
  * Fit a one-classifier recipe on archived class codes and return the held-out
  * labels and every per-class output that the method's manifest entry exposes.
  */
-export async function sdkClassifications(N4mRolePipeline, methods, recipe, dataset) {
+export async function sdkClassifications(core, methods, recipe, dataset) {
   const { language, inputProfile, ...config } = recipe;
   if (language !== "JavaScript" || inputProfile !== CLASS_CODE_PROFILE || Object.keys(config).length !== 1
       || !Array.isArray(config.pipeline) || config.pipeline.length !== 1
@@ -274,6 +294,7 @@ export async function sdkClassifications(N4mRolePipeline, methods, recipe, datas
     throw new Error("Expected a one-classifier JavaScript class-code recipe.");
   }
   const methodId = config.pipeline[0].class.replace(/^n4m:/, "");
+  await methods.loadModule?.();
   const entry = methods.manifest().methods.find(item => item.method_id === methodId);
   if (!entry?.roles.includes("classifier") || !entry.capabilities.includes("predict_labels")) {
     throw new Error(`${methodId} is not a label-predicting classifier in the Methods manifest.`);
@@ -293,31 +314,32 @@ export async function sdkClassifications(N4mRolePipeline, methods, recipe, datas
       || fitInput.cols !== evaluation.cols || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
     throw new Error("Invalid class order, fit coverage, feature width or held-out identities.");
   }
-  const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y }, { methods });
-  try {
-    const fitted = pipeline.pipeline.classes();
-    if (fitted.length !== codes.length || fitted.some((code, i) => code !== codes[i])
-        || pipeline.pipeline.labelNames() !== undefined) {
-      throw new Error("The fitted classifier does not keep the archived class-code order.");
-    }
-    const { labels, rows } = pipeline.predict(evaluation);
-    if (rows !== evaluation.rows || labels.length !== rows || !labels.every(code => codes.includes(code))) {
-      throw new Error("Invalid predicted class codes.");
-    }
-    const ids = evaluate.sample_ids;
-    const outputs = [{ name: "prediction_labels", sample_ids: ids, classes, values: labels.map(code => classes[code]) }];
-    const X = { data: Float64Array.from(evaluation.X.flat()), rows, cols: evaluation.cols };
-    for (const [name, capability, operation] of CLASS_FIELDS) {
-      if (!entry.capabilities.includes(capability)) continue;
-      const out = pipeline.pipeline[operation](X, evaluation.featureNames);
-      if (out.rows !== rows || out.cols !== classes.length || !out.data.every(Number.isFinite)) {
-        throw new Error(`Invalid ${name} shape.`);
+  const { featureNames, X, rows, cols } = evaluation;
+  const model = await fitRecipe(core, methods, config.pipeline, fit.x, fit.y, fit.sample_ids, { feature_names: featureNames, task_type: "classification" });
+  const ids = evaluate.sample_ids;
+  const predicted = await core.predict(model, { X, sample_ids: ids, feature_names: featureNames });
+  const labels = predicted.y_pred.map(Number);
+  if (labels.length !== rows || !labels.every(code => codes.includes(code))) throw new Error("Invalid predicted class codes.");
+  const outputs = [{ name: "prediction_labels", sample_ids: ids, classes, values: labels.map(code => classes[code]) }];
+  for (const [name, capability] of CLASS_FIELDS) {
+    if (!entry.capabilities.includes(capability)) continue;
+    let values;
+    if (capability === "predict_proba") {
+      if (predicted.class_names.some((code, i) => Number(code) !== codes[i])) throw new Error("The probabilities do not keep the archived class-code order.");
+      values = predicted.y_proba;
+    } else {
+      // A run gives labels and probabilities. The decision scores come from the fitted state of its model.
+      const [state] = await fittedSteps(core, model);
+      const classifier = methods.NativeEstimator.fromN4me(state.n4me);
+      try {
+        const { data } = classifier.decisionFunction({ data: Float64Array.from(X.flat()), rows, cols });
+        values = Array.from({ length: rows }, (_, i) => Array.from(data.slice(i * codes.length, (i + 1) * codes.length)));
+      } finally {
+        classifier.dispose();
       }
-      const values = Array.from({ length: rows }, (_, i) => Array.from(out.data.slice(i * out.cols, (i + 1) * out.cols)));
-      outputs.push({ name, sample_ids: ids, classes, values });
     }
-    return outputs;
-  } finally {
-    pipeline.dispose();
+    if (values.length !== rows || !values.every(row => row.length === codes.length && row.every(Number.isFinite))) throw new Error(`Invalid ${name} shape.`);
+    outputs.push({ name, sample_ids: ids, classes, values });
   }
+  return outputs;
 }

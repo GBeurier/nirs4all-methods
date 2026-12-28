@@ -5,7 +5,7 @@ Each matched case pairs the portable Python SDK pipeline with a canonical
 reference archive. When that reference has an exact counterpart in the selected stock R
 package (``pls``, ``mixOmics``, ``multiblock``, ``MBAnalysis`` or ``ade4``, ``--library``), the external learner runs inside the
 public nirs4all R SDK pipeline (a ``nirs4all_controller`` learner fitted by
-``nirs4all_fit``) on the reference archive's calibration rows and predicts its
+``nirs4all_run``) on the reference archive's calibration rows and predicts its
 ordered held-out rows. The run is sealed by Core as a host receipt naming the
 reference archive by SHA-256 and is compared with the canonical reference. A
 direct call to the same package outside the SDK and a fresh-process replay of
@@ -107,8 +107,7 @@ WESTERHUIS_VARIANTS = {
 }
 RUN_ID = PLS.run_id
 SCOPE = "final calibration refit and held-out predictions"
-EXECUTION_API = ("nirs4all::nirs4all_pipeline(nirs4all::nirs4all_controller) / "
-                 "nirs4all::nirs4all_fit / nirs4all::nirs4all_predict")
+EXECUTION_API = "nirs4all::nirs4all_run(nirs4all::nirs4all_controller) / nirs4all::nirs4all_predict"
 
 
 def sha(data: bytes) -> str:

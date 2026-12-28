@@ -134,3 +134,17 @@ test_that("the legacy dispatcher refuses ids it would truncate", {
   expect_true(is.list(n4m_method("pls_logistic", X, y, 2,
                                  params = list(y_labels = rep(c(0, 1), 10), n_classes = 2))))
 })
+
+testthat::test_that("a misspelled input is refused even when its value is NULL", {
+  testthat::expect_error(n4m::plsr(y ~ ., data = data.frame(), sampleWeight = NULL), "sampleWeight.*ncomp")
+  testthat::expect_error(predict(structure(list(), class = "n4m_fit"), neg$x_train, sampleWeight = NULL),
+                         "sampleWeight.*newdata")
+  testthat::expect_error(predict(n4m_ridge(), neg$x_train, sampleWeight = NULL), "sampleWeight.*none")
+  testthat::expect_error(n4m_estimator_transform(n4m_snv(), neg$x_train, axis = NULL), "axis.*none")
+  testthat::expect_error(n4m_run(n4m_regression_metrics(), neg$x_train, sampleWeight = NULL),
+                         "sampleWeight.*sample_weight")
+  testthat::expect_error(n4m_method("ridge", neg$x_train, NULL, 1L, params = list(ridge_lamda = 1)),
+                         "ridge_lamda.*ridge_lambda")
+  step <- list(method_id = "models.regularized.ridge", params = list(alhpa = NULL))
+  testthat::expect_error(n4m_role_pipeline(list(step)), "alhpa.*alpha")
+})

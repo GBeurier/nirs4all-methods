@@ -9,13 +9,13 @@ partition and evaluates one held-out partition through four pipelines:
   followed by ``pls::plsr`` inside one ``nirs4all_controller``.
 * ``r-methods``: the R SDK fits the portable n4m role recipe
   ``n4m:<selector> -> n4m:models.pls.pls_regression`` with
-  ``nirs4all_fit_role_recipe``.
+  ``nirs4all_run``.
 * ``octave-dag-mex``: DAG-ML drives one calibration-only REFIT of the same
   role recipe in an Octave worker through the public ``n4m.RolePipeline``
   MEX. A second, target-free Octave worker hydrates the exported states and
   predicts the held-out rows, which the host supplies in reverse order.
 * ``core-wasm``: the Core JavaScript SDK fits the same role recipe with
-  ``N4mRolePipeline.fit`` on the Methods WASM binding, then transforms and
+  ``run`` of the JavaScript SDK on the Methods WASM binding, then transforms and
   predicts the held-out rows.
 
 Profiles listed in ``THIRD_PARTY_DISCREPANCIES`` add an ``r-third-party-*``
@@ -233,9 +233,9 @@ def r_plan(method, params, policies):
             "role": "methods",
             "recipe": recipe(
                 {
-                    "entrypoint": "nirs4all_fit_role_recipe",
+                    "entrypoint": "nirs4all_run",
                     "library": "n4m",
-                    "library_version": "1.6.0",
+                    "library_version": "1.11.0",
                     "steps": [
                         {"class": f"n4m:{method}", "params": params},
                         {
@@ -303,7 +303,6 @@ def run_r(args, env, dataset, plan, method, scenario):
         runtime = run["runtime"]
         expected = {
             "language_version": "4.3.3",
-            "n4m": "1.6.0+abi.2.25.0",
             "pls": R_LIBRARIES["pls"],
             "mdatools": R_LIBRARIES["mdatools"],
             "native_sha256": args.native_sha256,
@@ -430,19 +429,8 @@ def run_wasm(args, dataset, method, params, scenario):
     recipe = {
         "language": "JavaScript",
         "pipeline": [
-            {
-                "id": TESTED_NODE,
-                "kind": "model",
-                "inputs": [],
-                "class": "N4mRolePipeline",
-                "steps": [
-                    {"class": f"n4m:{method}", "params": params},
-                    {
-                        "class": f"n4m:{PLS}",
-                        "params": {"n_components": COMPONENTS, **PLS_PARAMS},
-                    },
-                ],
-            }
+            {"class": f"n4m:{method}", "params": params},
+            {"class": f"n4m:{PLS}", "params": {"n_components": COMPONENTS, **PLS_PARAMS}},
         ],
     }
     with TemporaryDirectory(prefix="wasm-selection-") as directory:
@@ -469,7 +457,6 @@ def run_wasm(args, dataset, method, params, scenario):
     if (
         result["scenario"] != scenario
         or runtime["methods_revision"] != args.methods_revision
-        or runtime["methods_version"] != "1.6.0+abi.2.25.0"
     ):
         raise ValueError(f"{scenario}: unexpected Core WASM runtime {runtime}")
     return {

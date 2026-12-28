@@ -153,9 +153,9 @@ N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
 
 The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
-node and `nirs4all_snv` into a Methods learner or an independent R learner.
-SIMPLS pairs `nirs4all_pls(algo = "pls_simpls")` with `pls::plsr(method = "simpls")`.
-PCR pairs `nirs4all_pls(algo = "pcr_svd")` with `pls::pcr(method = "svdpc")`. The learner
+node and `n4m:preprocessing.scatter.snv` into a Methods learner or an independent R learner.
+SIMPLS pairs `n4m:models.pls.pls_regression` (`solver = "simpls"`) with `pls::plsr(method = "simpls")`.
+PCR pairs `n4m:models.pls.pcr` with `pls::pcr(method = "svdpc")`. The learner
 node declares its library, installed version and complete parameters.
 Install the R SDK and the pinned `n4m`, `pls` and `jsonlite` packages before
 running it. The same command refits a saved R recipe when the plan has one
@@ -321,7 +321,7 @@ calibration folds. Four pipelines run per case:
   `pls::plsr` with SIMPLS. The R SDK has no step hook for an external
   selector, so one `nirs4all_controller` holds both steps. The archived
   recipe stores the R source and its SHA-256.
-- `r-methods`: `nirs4all_fit_role_recipe` fits the portable role recipe
+- `r-methods`: `nirs4all_run` fits the portable role recipe
   `n4m:<selector> -> n4m:models.pls.pls_regression`.
 - `octave-dag-mex`: DAG-ML 0.7.1 drives a calibration-only REFIT of the same
   recipe through the Octave `n4m.RolePipeline` MEX. A fresh, target-free
@@ -360,8 +360,7 @@ python -m benchmarks.cross_binding.run_selection_pipeline_qualification \
 ```
 
 Use `--profile` and `--design` to run a subset. The environment is the same
-as for the Octave MEX profile above. The R SDK must provide
-`nirs4all_fit_role_recipe`. The output holds one directory per catalog
+as for the Octave MEX profile above. The output holds one directory per catalog
 method with four archives per case, a `comparison-index.json`, and the
 cohort-wide `campaign.json` and `comparisons.json`.
 
@@ -1072,21 +1071,11 @@ The R SDK runs a closed set of stock package callables as pipeline steps
 ```sh
 python -m benchmarks.cross_binding.run_r_external_transforms owner \
   --preview "$PREVIEW" --lane "$OWNER_LANE" --out "$OUT/owner-verification.json"
-python -m benchmarks.cross_binding.run_r_external_transforms measure \
-  --preview "$PREVIEW" --lane "$OWNER_LANE" --owner-report "$OUT/owner-verification.json" \
-  --rscript "$RSCRIPT" --direct-libraries "$PACKAGE_ONLY_LIBS" --sdk-libraries "$SDK_FIRST_LIBS" \
-  --native-library "$LIBN4M" --scratch "$SCRATCH" --out "$OUT/measure"
 python -m benchmarks.cross_binding.run_r_external_transforms stage \
   --preview "$PREVIEW" --sealed "$OUT/measure/sealed" --attach --out "$OUT/mini-after"
 ```
 
-For a new Methods candidate, use `measure --sdk-source "$R_SDK_CHECKOUT"`
-in place of `--lane` and `--owner-report`. The command builds and installs the
-clean R SDK checkout in the campaign's scratch directory. Pass its dependency
-libraries through `--sdk-libraries`, including the `n4m` R binding for `LIBN4M`.
-The sealed archive records the checkout revision, the package and installed-code
-digests, and the original binding archive's digest. The stager checks that both
-SDK runs used the same archived dataset and exact Methods library.
+The present R SDK has no named external transform, so there is no command for a new run. These runs stay as records.
 
 `owner` checks every archive against the owner's checksum list, reads it through
 Core under its wire, checks the pinned SDK commit, library and package versions,
@@ -1142,7 +1131,6 @@ commit `7926d8e8`, R 4.3.3, mdatools 0.15.0 and stats 4.3.3.
 
 ```sh
 python -m benchmarks.cross_binding.run_r_external_transforms owner --family kubelka ...
-python -m benchmarks.cross_binding.run_r_external_transforms measure --family kubelka ...
 python -m benchmarks.cross_binding.run_r_external_transforms stage --family kubelka ... --attach \
     --sealed <out>/sealed --sealed <out>/sealed-raw-default
 python -m benchmarks.cross_binding.spectral_live_evidence --out <dir> \
@@ -1521,7 +1509,7 @@ with `stage_spectral_sdk_preview --prediction-host-replays`.
 Each matched case pairs the portable Python SDK pipeline with a canonical
 reference archive. When that reference has an exact R `pls` counterpart,
 the runner fits the external learner in the public nirs4all R SDK pipeline.
-The learner is a `nirs4all_controller` fitted by `nirs4all_fit`. It uses the
+The learner is a `nirs4all_controller` fitted by `nirs4all_run`. It uses the
 calibration rows of the reference archive and predicts its ordered held-out
 rows. The counterparts are:
 
@@ -1888,8 +1876,8 @@ WASM archives with Core. It passes the exact source dataset and the WASM role
 recipe, the tested transform followed by the terminal Ridge, to two hosts:
 
 - `r-sdk-role-pipeline`: the nirs4all R SDK fits the recipe with
-  `nirs4all_fit_role_recipe()`. The SDK returns the input of the terminal
-  learner through `nirs4all_preprocess()`.
+  `nirs4all_run()`. The SDK returns the input of the terminal learner through
+  `nirs4all_transform()`.
 - `octave-mex-role-pipeline`: `n4m.RolePipeline.transform` in Octave.
   Octave's `jsondecode` is not correctly rounded for long decimals, so the
   host reads the archived matrices from binary64 files.
@@ -1915,22 +1903,11 @@ The R process runs twice, and both runs must produce identical results before
 Core seals the new binding archive. Comparisons with binary32 SDK spectra
 round the R output to the archived storage precision.
 
-`--named-axis` adds the strict archived named-axis profile
-(`archived-python-sdk-named-axis-spectra-v1`, the same gate as the Core WASM
-route below) to this collector. The R SDK fits the archive's calibration rows
-with `nirs4all_fit_role_recipe(fit_inputs = list(axis = <archived axis>),
-axis_unit = <declared unit>)`. `nirs4all_spectral_axis()` then checks the
-held-out axis and unit against the fitted n4m states and states the
-coordinates and unit of the `nirs4all_preprocess()` columns; the driver labels
-nothing. The sealed archive records those steps in the R SDK's own terms
-(`owner_axis` or `column_aligned`, `fit_axis_verified`), the axis fingerprint
-beside the other inputs, and the digest of the trained envelope, not the
-envelope itself. The imported envelope must state the same output axis and
-reproduce the spectra. After Core seals the archives, a third, fresh R process
-replays each sealed archive's own recipe and dataset and must return its
-spectra, axis, unit and input fingerprints exactly. The stager attaches such an
-archive only with an `axis_basis` comparison and the shared named-axis
-verifier. Without the flag these methods stay `unsupported_fit_input_profile`.
+After Core seals the archives, a third, fresh R process replays each sealed
+archive's own recipe and dataset and must return its spectra and input
+fingerprints exactly. The R SDK does not state which fitted step verified the
+held-out axis, so the methods of the strict archived named-axis profile stay
+`unsupported_fit_input_profile` in this collector.
 
 Each host must load only the requested `libn4m`. Its input fingerprints must
 equal those of the archived operands, and an in-memory fitted-state round trip
@@ -2234,17 +2211,16 @@ inputs, parameters and seeds:
   Lloyd iterations from shared starting centroids. SPlit runs `twinning::twin`
   from a shared starting row. The other five methods use repo-authored
   controls.
-- `r-sdk-native-split`: the nirs4all R SDK runs the same splitter through
-  `nirs4all_native_split` and the n4m R binding.
-- `r-sdk-dag-cv`, for the three fold splitters: the R SDK call
-  `nirs4all_dag_cv_refit_predict(splitter = ...)` computes the folds with
-  Methods. DAG-ML then runs CV, out-of-fold prediction and refit on that
+- `r-sdk-native-split`: `nirs4all_run` of the nirs4all R SDK runs the same
+  splitter as the only step of a recipe.
+- `r-sdk-dag-cv`, for the three fold splitters: `nirs4all_run` with the
+  splitter and a PLS model computes the folds with Methods. DAG-ML then runs CV, out-of-fold prediction and refit on that
   fold set. The runner reads membership from the DAG fold contract and checks
   that the out-of-fold predictions cover the cohort. DAG-ML does not execute
   the splitter.
-- `r-sdk-portable` and `python-core-portable`, for Kennard-Stone: the portable
-  `KennardStoneSplitter -> SNV -> PLS` pipeline in the R SDK and in
-  nirs4all-core Python. Both split with Methods.
+- `python-core-portable`, for Kennard-Stone: the portable
+  `KennardStoneSplitter -> SNV -> PLS` pipeline in nirs4all-core Python, which
+  splits with Methods.
 
 The R SDK native SPXY splitters preserve the full target matrix in the
 two-target fixtures. The DAG CV learner fixture uses a single target.
@@ -2290,16 +2266,14 @@ archive. The native split mode does not require the DAG CLI.
 cases. Core runs the Methods WASM splitter inside its own pipeline on the
 owner's sealed inputs, one fresh process per execution profile:
 
-- `core-wasm-dag-cv`, when the owner has two folds or more: `runBrowserPipeline`
-  signs the Methods folds in DAG-ML, runs CV, out-of-fold selection and refit,
-  and replays the exported package without a fit.
-- `core-wasm-dag-holdout`, for one fold: DAG-ML cannot cross-validate one fold,
-  so `runBrowserHoldout` scores one fixed candidate on the held-out rows with
-  the single resampled holdout bank, refits on the training rows only and
-  replays the package on the held-out rows without a fit. Two-target splits use
-  DAG-ML's per-target report profile.
+- `core-wasm-dag-cv`, when the owner has two folds or more: `run` ranks two
+  candidates on the Methods folds and refits, and the exported model predicts
+  without a fit.
+- `core-wasm-dag-holdout`, for one fold: `run` scores one fixed candidate on
+  the held-out rows and refits on all the rows, and the exported model predicts
+  without a fit.
 
-Both routes use the same explicit DAG seed, `StandardScale` then `Ridge`, and
+Both routes use the same explicit seed, `StandardScale` then `Ridge`, and
 the owner's splitter parameters and seeds. The sealed outputs are the folds
 the execution signed, not the owner's. `fold_comparison` compares them with
 the owner in order, `leakage_audit` audits them, and `attach_fold_run` seals
@@ -2312,10 +2286,8 @@ not an SDK pipeline and is not sealed.
 ```sh
 python -m benchmarks.cross_binding.run_wasm_fold_routes attach --out "$OUT" \
   --preview "$MATCHED_PREVIEW" --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" \
-  --wasm-core "$CORE/src/index.js" --methods-dist "$METHODS_JS_DIST" --io "$IO_JS" \
-  --dag "$DAG_ML_WASM_JS" --estimator-adapter "$DAG_ESTIMATOR_CONTROLLER" \
-  --pipeline-steps-adapter "$DAG_N4M_CONTROLLER" --core-revision "$CORE_REVISION" \
-  --methods-revision "$METHODS_REVISION" --expect coreWasmSha256="$CORE_WASM_SHA256"
+  --wasm-core "$CORE/src/index.js" --methods-dist "$METHODS_JS_DIST" \
+  --core-revision "$CORE_REVISION" --methods-revision "$METHODS_REVISION" --expect coreWasmSha256="$CORE_WASM_SHA256"
 ```
 
 `replay` reruns every attached route in a fresh process from its sealed
@@ -2325,9 +2297,7 @@ parameter in the Core request only, and no route may reproduce the owner's
 folds. Data Twinning rounds `1 / test_size` to an integer, so a small shift can
 leave the split unchanged (0.4 and 0.5 both give 2); the control halves
 `test_size` for that splitter so the integer moves. A request Methods refuses
-after the move counts as not reproducing the owner's folds. The two-target holdout needs a DAG-ML build that declares the per-target
-report profile. A runtime without it refuses before any fit. The pinned DAG-ML
-0.5.0 peer of Core refuses those cases.
+after the move counts as not reproducing the owner's folds.
 
 #### Core Rust and GNU Octave SDK routes on the staged fold cases
 
@@ -2399,13 +2369,11 @@ wire.
 
 ### Matched training-only augmentation across SDK hosts
 
-The R SDK accepts the 22 augmentations that `n4m_augmentation_run`
-dispatches. This cohort reuses every seeded witness of
+This cohort covers 22 augmentations of Methods. It reuses every seeded witness of
 `run_augmentation_qualification` for them: the six NumPy PCG64 profiles on
 three scenarios and the shared native oracles on tall and wide cohorts,
 including mode and variation-scope variants. Every route receives the same
-calibration and held-out cohorts, parameters and seed. The R routes receive
-the same parameters as positional n4m values, with enums as choice indices.
+calibration and held-out cohorts, parameters and seed.
 
 - `python-sdk-methods`: the owner run. The Python SDK `sample_augmentation`
   controller runs the `n4m.roles` augmenter. Each generated row records its
@@ -2415,16 +2383,15 @@ the same parameters as positional n4m values, with enums as choice indices.
   equation. It draws from NumPy PCG64 with the same seed and draw order, so it
   is a matched replay within the existing binary32 tolerance `5e-7`. Spline
   smoothing is deterministic and has no draws.
-- `r-sdk-fit`: the nirs4all R SDK fits `nirs4all_pipeline(augmentations =
-  list(nirs4all_native_augmentation(...)))` with a capture controller. The
-  learner must receive the calibration cohort in order, with its row names,
-  targets and feature names. Prediction must receive the held-out rows
+- `r-sdk-fit`: `nirs4all_run` of the nirs4all R SDK runs the Methods augmenter.
+  It must give one augmented row for each calibration row in order, with its
+  origin, target and feature names. The model must receive the held-out rows
   unchanged. After rounding to the Python SDK's binary32 storage, the R rows
   must equal the owner rows exactly. Both hosts call the same native kernel
   with the same seed on the same full calibration batch.
-- `r-sdk-dag-cv`: `nirs4all_dag_cv_refit_predict` runs three-fold DAG-ML CV
-  with two-component PLS and the same augmentation. The DAG model node must
-  carry the recipe's kind, values and seed. The out-of-fold predictions must
+- `r-sdk-dag-cv`: `nirs4all_run` runs three-fold DAG-ML CV with two-component
+  PLS and the same augmentation. The fitted augmentation step must carry the
+  recipe's operator, parameters and seed. The out-of-fold predictions must
   equal a fold-local R SDK refit on the DAG's training rows exactly. Each
   sample must be validated once. The runner also records the predictions
   without augmentation and with augmentation of the whole cohort before the
@@ -2434,9 +2401,7 @@ the same parameters as positional n4m values, with enums as choice indices.
 
 Core seals the matched runs and the fold-scope runs as two collections for
 each method. `--replay` reruns an archived route in a new process and
-requires the recorded outputs exactly. `host-availability.json` records the
-capability responses for the installed R SDK route. The generated calibration
-rows and fold-scope receipts cover the positional augmentation interface.
+requires the recorded outputs exactly.
 The host-specific augmentation and supervised mixture campaigns qualify the
 other SDK routes with their own executable receipts.
 

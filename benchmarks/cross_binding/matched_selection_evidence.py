@@ -87,7 +87,7 @@ def verify_selection_case(directory, method: str, case: dict, sdk, node, control
              f"{label}: unexpected route languages")
     native = _model(records[methods])
     (selector, _) = native["steps"]
-    _require(native["entrypoint"] == "nirs4all_fit_role_recipe" and selector["class"] == f"n4m:{method}",
+    _require(native["entrypoint"] == "nirs4all_run" and selector["class"] == f"n4m:{method}",
              f"{label}: the Methods route must be the R SDK role recipe of this selector")
     for run_id in bindings:
         (step, _) = _model(records[run_id])["steps"]

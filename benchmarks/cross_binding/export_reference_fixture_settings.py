@@ -38,7 +38,7 @@ INPUT_FIELDS = {
     "y",
 }
 OMITTED = object()
-# Fixed arguments of beads_apply in qualification_drivers/octave_reference.m.
+# Fixed arguments of beads_apply in qualification_drivers/octave_library_operator.m.
 BEADS_REFERENCE_ARGUMENTS = {
     "d": 1,
     "fc": 0.005,

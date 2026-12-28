@@ -21,6 +21,20 @@ from benchmarks.cross_binding.run_archived_selection_hosts import native_manifes
 from benchmarks.cross_binding.standalone_diagnostic_bindings import typed_host_outputs
 
 
+def sdk_recipe(entry, params, axis_unit):
+    """The recipe of one augmentation step in the present SDKs."""
+    step = {
+        "method_id": entry["method_id"],
+        "role": "augmenter",
+        # The run always records the parents of a mixed row.
+        "params": {k: v for k, v in params.items() if k != "return_lineage"},
+        "augmentation_policy": {"sample_scope": "train_only", "feature_scope": "none"},
+    }
+    if entry["inputs"].get("axis", "none") != "none":
+        step["fit_inputs"] = {"axis": {"source": True, "unit": axis_unit}}
+    return {"steps": [step], "candidates": [{}]}
+
+
 def stage(args, available):
     fixtures, requests, plan = {}, [], []
     for root in args.fixtures:
@@ -40,7 +54,7 @@ def stage(args, available):
                     continue
             elif steps[-1]["operator"] != "qualification_capture_augmented_calibration":
                 continue
-            control, step, _ = steps
+            _, step, _ = steps
             dataset = read_record(root, route["dataset"])
             fit = dataset["fit"]
             label = f"{method}/{scenario}"
@@ -48,9 +62,7 @@ def stage(args, available):
             fit["x"] = x.tolist()
             arrays = {"X": x}
             params = dict(step["params"])
-            sdk_params = dict(params)
             if args.mixture:
-                sdk_params.pop("return_lineage")
                 arrays["y"] = np.asarray(fit["y"], dtype=np.float64).reshape(len(x), 1)
             entry = available[method]
             if entry["inputs"].get("axis", "none") != "none":
@@ -69,27 +81,7 @@ def stage(args, available):
             directory.mkdir(parents=True)
             path, recipe = directory / "dataset.json", directory / "pipeline.json"
             write_json(path, dataset)
-            write_json(
-                recipe,
-                {
-                    "pipeline": [hosts.WASM_TERMINAL],
-                    "sample_augmentation": [
-                        {
-                            "class": f"n4m:{method}",
-                            "params": sdk_params,
-                            **(
-                                {
-                                    "count": 1,
-                                    "selection": "all",
-                                    "variation_scope": "batch",
-                                }
-                                if args.mixture
-                                else control["params"]
-                            ),
-                        }
-                    ],
-                },
-            )
+            write_json(recipe, sdk_recipe(entry, params, fit["axis_unit"]))
             plan.append({"id": label, "dataset": str(path), "recipe": str(recipe)})
             fixtures[label] = {
                 "method": method,
@@ -225,9 +217,9 @@ def direct_rows(args, requests, available, fixtures, sdk_family=None):
                             f"{request['id']}: the SDK executed a different recipe"
                         )
                     api = (
-                        "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit"
+                        "nirs4all::nirs4all_run"
                         if family == "r"
-                        else "nirs4all.runHostPipeline"
+                        else "nirs4all.run"
                     )
                     row.update(
                         timing_scope="Public language SDK recipe and training augmentation",
@@ -283,9 +275,9 @@ def spectral_sdk_row(args, fixture, measured, family):
     ):
         raise ValueError(f"{measured['id']}: the SDK changed the inherited targets")
     api = (
-        "nirs4all.N4mRolePipeline.fitSpectra"
+        "nirs4all.run"
         if family == "js_wasm"
-        else "nirs4all::N4mRolePipeline::fit_spectra"
+        else "nirs4all::pipeline_workflow::run_pipeline"
     )
     lineage = measured["lineage"]
     out = (
@@ -397,16 +389,15 @@ def host_sdk_requests(args, fixtures, available, family):
             args.out / f"inputs-{family}", cell, entry, arrays
         )
         recipe = fixture["recipe"].with_name(f"{family}.pipeline.json")
-        node = (
-            {"model": {"class": "r.qualification.augmentation", "params": params}}
-            if family == "r"
-            else {"operator": method, "params": params}
-        )
-        write_json(recipe, {"pipeline": [node]})
+        if family == "r":
+            write_json(recipe, sdk_recipe(entry, params, fit["axis_unit"]))
+        else:
+            write_json(recipe, {"pipeline": [{"operator": method, "params": params}]})
         yield {
             **request,
             "operation": "procedure" if args.mixture else "augment",
             "sdk_recipe": str(recipe),
+            "axis_unit": fit["axis_unit"],
             **({"sdk_path": str(args.octave_sdk)} if family == "octave" else {}),
         }
 

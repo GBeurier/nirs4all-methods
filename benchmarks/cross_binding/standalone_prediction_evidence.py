@@ -223,7 +223,7 @@ def _observe(root, method, case, build, revision, aom_runner=None, role_runner=N
         return _observe_stack(method, case, cpp, identity, build, role_runner)
     if cpp["recipe"].get("fit_influence"):
         raise ValueError(f"{method}/{case['id']}: requires a direct replay of the archived fit weights")
-    data, _ = materialize_prediction_dataset(case["id"], cpp["dataset"], cpp["recipe"])
+    data = materialize_prediction_dataset(case["id"], cpp["dataset"], cpp["recipe"])
     arrays = prediction_fit_arrays(data)
     effective = prediction_fit_fingerprints(arrays)
     if runtime["effective_input_sha256"] != effective:

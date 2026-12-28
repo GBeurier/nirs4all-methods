@@ -2,20 +2,12 @@
 # Fit archived spectral role recipes through the nirs4all R SDK and return the
 # held-out spectra after the tested transform, or predictions for a regression plan.
 #
-# nirs4all_fit_role_recipe() parses each recipe file and fits it as an n4m role
-# pipeline on the calibration rows. nirs4all_preprocess() returns the spectra
-# entering the terminal learner. The SDK's trained-pipeline envelope is then
-# exported and imported in memory and must reproduce those spectra exactly.
-#
-# A plan item with `axis_profile` fits through the typed R SDK route instead: the
-# archived calibration axis and its declared unit are the `axis` fit input and
-# `axis_unit` of nirs4all_fit_role_recipe(). nirs4all_spectral_axis() then checks
-# the held-out axis and unit against the fitted n4m states and states the
-# coordinates and unit of the nirs4all_preprocess() columns; the driver labels
-# nothing itself. The imported envelope must state the same output axis.
+# nirs4all_run() reads the steps of each recipe file and fits them on the calibration rows. nirs4all_transform()
+# returns the spectra entering the terminal learner. The model is then exported, and the exported file must
+# reproduce those spectra exactly.
 #
 # A plan item with `positional_profile` compares the held-out rows of a width-changing transform or of component
-# scores: the output has the width the owner reports for the transformer step (`n_features_out`) and no axis, and
+# scores: the output has the width of the rows after the transformer step (`n_features_out`) and no axis, and
 # the driver labels nothing.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript role_transform.R PLAN", call. = FALSE)
@@ -25,15 +17,9 @@ if (!nzchar(sdk_source) || !nzchar(native_path)) {
   stop("The R SDK source and Methods library must be given explicitly.", call. = FALSE)
 }
 pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
+source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
 plan <- jsonlite::read_json(args[[1L]])
 prediction_only <- all(vapply(plan, function(item) identical(item$operation, "predict"), logical(1)))
-if (!prediction_only && !"nirs4all_preprocess" %in% getNamespaceExports("nirs4all")) {
-  stop("The R SDK must export nirs4all_preprocess for transform qualification.", call. = FALSE)
-}
-axis_plan <- any(vapply(plan, function(item) isTRUE(item$axis_profile), logical(1)))
-if (axis_plan && (prediction_only || !"nirs4all_spectral_axis" %in% getNamespaceExports("nirs4all"))) {
-  stop("Named-axis transforms need an R SDK that exports nirs4all_spectral_axis.", call. = FALSE)
-}
 invisible(loadNamespace("n4m"))
 mapped_libraries <- function() {
   entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
@@ -48,10 +34,8 @@ runtime <- list(
   sdk = "nirs4all", sdk_version = version_of("nirs4all"),
   sdk_revision = Sys.getenv("N4M_QUALIFICATION_R_SDK_REVISION"),
   sdk_source_sha256 = Sys.getenv("N4M_QUALIFICATION_R_SDK_HASH"),
-  execution_api = if (prediction_only) "nirs4all::nirs4all_fit_role_recipe / nirs4all::nirs4all_predict" else
-    if (axis_plan) paste("nirs4all::nirs4all_fit_role_recipe(fit_inputs = list(axis), axis_unit);",
-                         "nirs4all::nirs4all_preprocess; nirs4all::nirs4all_spectral_axis") else
-    "nirs4all::nirs4all_fit_role_recipe; nirs4all::nirs4all_preprocess",
+  execution_api = if (prediction_only) "nirs4all::nirs4all_run / nirs4all::nirs4all_predict" else
+    "nirs4all::nirs4all_run; nirs4all::nirs4all_transform",
   language_version = as.character(getRversion()), platform = R.version$platform,
   n4m_r_version = version_of("n4m"), native_version = n4m::n4m_version(),
   loaded_libn4m = mapped, native_sha256 = digest::digest(file = mapped, algo = "sha256"),
@@ -81,15 +65,27 @@ partition <- function(part, allow_missing = FALSE) {
   list(ids = ids, x = x, y = unlist(part$y, use.names = FALSE))
 }
 decimal <- function(values) sprintf("%.17g", values)
-# The declared axis of one archived partition: one coordinate per column and one unit label.
-declared_axis <- function(part, width) {
-  values <- unlist(part$axis, use.names = FALSE)
-  unit <- part$axis_unit
-  if (!is.numeric(values) || length(values) != width || any(!is.finite(values)) ||
-      !is.character(unit) || length(unit) != 1L || is.na(unit) || !nzchar(unit)) {
-    stop("Expected one finite axis coordinate per column and one declared axis unit.", call. = FALSE)
-  }
-  list(values = as.double(values), unit = unit)
+# Whether the fitted state of a Methods role holds training rows, which its export must allow.
+methods_manifest <- jsonlite::parse_json(n4m::n4m_manifest_json())$methods
+retains_rows <- function(class) "retains_training_rows" %in% unlist(Filter(
+  function(method) paste0("n4m:", method$method_id) == class, methods_manifest)[[1L]]$capabilities)
+# The fit inputs of a step in the recipe language, and the operands of the dataset that they name.
+step_inputs <- function(inputs, ids, features, paired) {
+  sources <- list(
+    blocks = inputs$blocks,
+    feature_groups = if (!is.null(inputs$feature_groups))
+      list(features = stats::setNames(as.list(inputs$feature_groups), features)),
+    sample_weight = if (!is.null(inputs$sample_weight)) list(metadata = "sample_weight"),
+    target_domain = if (!is.null(inputs$X_target)) "reference")
+  domain <- if (!is.null(inputs$X_target)) list(domains = list(reference = list(
+    mode = if (paired) "paired" else "independent", feature_ids = features,
+    rows = stats::setNames(lapply(seq_len(nrow(inputs$X_target)), function(i) inputs$X_target[i, ]),
+                           if (paired) ids else sprintf("target:%d", seq_len(nrow(inputs$X_target)))))))
+  unmapped <- setdiff(names(inputs), c("blocks", "feature_groups", "sample_weight", "X_target"))
+  if (length(unmapped)) stop("Unmapped fit inputs: ", toString(unmapped), call. = FALSE)
+  list(step = Filter(Negate(is.null), sources), operands = c(domain,
+       if (!is.null(inputs$sample_weight)) list(metadata = list(
+         sample_weight = stats::setNames(as.list(inputs$sample_weight), ids)))))
 }
 
 measure <- function(item) {
@@ -114,11 +110,6 @@ measure <- function(item) {
   }
   target <- if (target_count == 1L) fit$y else matrix(fit$y, nrow = length(fit$ids), byrow = TRUE)
   fit_inputs <- lapply(item$fit_inputs, unlist, use.names = FALSE)
-  named <- isTRUE(item$axis_profile)
-  if (named) {
-    if (length(fit_inputs)) stop("A named-axis transform takes only the axis fit input.", call. = FALSE)
-    axes <- list(fit = declared_axis(data$fit, ncol(fit$x)), evaluate = declared_axis(data$evaluate, ncol(evaluate$x)))
-  }
   if (!is.null(item$fit_inputs$X_target)) {
     domain <- partition(data$target_domain)
     if (length(intersect(domain$ids, c(fit$ids, evaluate$ids))) || ncol(domain$x) != ncol(fit$x))
@@ -132,50 +123,48 @@ measure <- function(item) {
       fit_inputs$X_target <- domain$x
     }
   }
+  features <- sprintf("x%d", seq_len(ncol(fit$x)))
+  X <- structure(fit$x, dimnames = list(NULL, features))
+  query <- structure(evaluate$x, dimnames = list(NULL, features))
+  recipe <- jsonlite::read_json(item$recipe)$pipeline
+  inputs <- step_inputs(fit_inputs, fit$ids, features, isTRUE(item$paired_target))
+  if (length(inputs$step)) recipe[[1L]]$fit_inputs <- inputs$step
+  if (prediction_only && retains_rows(recipe[[1L]]$class)) recipe[[1L]]$allow_training_rows_in_artifact <- TRUE
   started <- microbenchmark::get_nanotime()
-  fitted <- if (named)
-    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = list(axis = axes$fit$values),
-                                       axis_unit = axes$fit$unit) else if (length(fit_inputs))
-    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = fit_inputs) else
-    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target)
+  fitted <- fit_recipe(recipe, X, target, fit$ids, operands = inputs$operands)
   fitted_ms <- (microbenchmark::get_nanotime() - started) / 1e6
-  steps <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
   started <- microbenchmark::get_nanotime()
-  prediction <- nirs4all::nirs4all_predict(fitted, evaluate$x)
+  prediction <- nirs4all::nirs4all_predict(fitted, query, evaluate$ids)
   elapsed_ms <- fitted_ms + (microbenchmark::get_nanotime() - started) / 1e6
-  envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted, allow_training_rows = prediction_only)
-  restored <- nirs4all::nirs4all_import_trained_pipeline(envelope)
-  predicted <- as.matrix(prediction)
+  exported <- tempfile(fileext = ".n4a")
+  on.exit(unlink(exported), add = TRUE)
+  nirs4all::nirs4all_export(fitted, exported)
+  steps <- fitted_steps(exported)
+  rows_after <- function(model, step = NULL) unname(nirs4all::nirs4all_transform(
+    model, list(X = query, sample_ids = evaluate$ids), step)[[1L]]$values)
+  widths <- c(ncol(fit$x), vapply(steps[-length(steps)], function(step) ncol(rows_after(fitted, step$node)), 1L),
+              target_count)
+  predicted <- as.matrix(prediction$y_pred)
   if (!identical(dim(predicted), c(length(evaluate$ids), target_count)) || !all(is.finite(predicted))) {
     stop("Expected one finite held-out prediction per sample and target.", call. = FALSE)
   }
   output <- predicted
-  exact <- identical(nirs4all::nirs4all_predict(restored, evaluate$x), prediction)
+  exact <- identical(nirs4all::nirs4all_predict(exported, query, evaluate$ids)$y_pred, prediction$y_pred)
   if (!prediction_only) {
     started <- microbenchmark::get_nanotime()
-    output <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
+    output <- rows_after(fitted)
     elapsed_ms <- fitted_ms + (microbenchmark::get_nanotime() - started) / 1e6
     width <- ncol(evaluate$x)
     if (isTRUE(item$positional_profile)) {
-      if (named || nrow(steps) != 2L || steps$role[[1L]] != "transformer" || steps$role[[2L]] != "regressor")
+      if (length(steps) != 2L || steps[[1L]]$role != "transformer" || steps[[2L]]$role != "regressor")
         stop("The positional profile requires one transformer before the terminal learner.", call. = FALSE)
-      width <- as.integer(steps$n_features_out[[1L]])
-    }
-    if (named) {
-      # The held-out rows' declared axis and unit, checked by the owner against the fitted states.
-      typed <- nirs4all::nirs4all_spectral_axis(fitted, axes$evaluate$values, axes$evaluate$unit)
-      if (is.null(typed$output)) stop("n4m defines no coordinates for the transformed spectra.", call. = FALSE)
-      width <- typed$width
-      if (length(typed$output$values) != width) stop("The stated axis differs from the output width.", call. = FALSE)
-      replayed <- nirs4all::nirs4all_spectral_axis(restored, axes$evaluate$values, axes$evaluate$unit)
-      exact <- exact && identical(replayed$output, typed$output) && identical(replayed$steps, typed$steps)
+      width <- widths[[2L]]
     }
     if (!identical(dim(output), c(nrow(evaluate$x), width)) || !all(is.finite(output))) {
-      stop(if (named) "Expected finite held-out spectra on the stated axis." else
-        if (isTRUE(item$positional_profile)) "Expected finite held-out rows of the width the owner states." else
+      stop(if (isTRUE(item$positional_profile)) "Expected finite held-out rows of the width of the transformer output." else
         "Expected finite same-axis held-out spectra.", call. = FALSE)
     }
-    exact <- exact && identical(nirs4all::nirs4all_preprocess(restored, evaluate$x), output)
+    exact <- exact && identical(rows_after(exported), output)
   }
   inputs <- list(
     effective_input_raw_f64le_sha256 = list(
@@ -183,28 +172,14 @@ measure <- function(item) {
       x_eval = raw_sha256(t(evaluate$x))),
     effective_input_shapes = list(x_train = dim(fit$x), y_train = c(length(fit$ids), target_count),
                                   x_eval = dim(evaluate$x)))
-  stated <- NULL
-  if (named) {
-    inputs$effective_input_raw_f64le_sha256$axis <- raw_sha256(axes$fit$values)
-    inputs$effective_input_shapes$axis <- I(length(axes$fit$values))
-    stated <- list(
-      axis = decimal(typed$output$values), axis_unit = typed$output$unit,
-      axis_unit_basis = I(typed$unit_basis), axis_defined_by = typed$defined_by,
-      axis_steps = lapply(seq_len(nrow(typed$steps)), function(k) list(
-        method_id = typed$steps$method_id[k], basis = typed$steps$basis[k],
-        fit_axis_verified = typed$steps$fit_axis_verified[k],
-        fit_axis_unit = if (is.na(typed$steps$fit_axis_unit[k])) NULL else typed$steps$fit_axis_unit[k])))
-  }
-  c(list(id = item$id), inputs, stated, list(
+  c(list(id = item$id), inputs, list(
     elapsed_ms = elapsed_ms,
     sdk_recipe_sha256 = digest::digest(file = item$recipe, algo = "sha256"),
     fit_input_raw_f64le_sha256 = lapply(fit_inputs, function(input) raw_sha256(if (is.matrix(input)) t(input) else input)),
-    steps = lapply(seq_len(nrow(steps)), function(k) list(
-      method_id = steps$method_id[k], role = steps$role[k],
-      n_features_in = steps$n_features_in[k], n_features_out = steps$n_features_out[k])),
-    preprocessing_owner = fitted$preprocessing_owner,
-    fitted_envelope_sha256 = digest::digest(as.character(envelope), algo = "sha256",
-                                            serialize = FALSE),
+    steps = lapply(seq_along(steps), function(k) list(
+      method_id = steps[[k]]$method_id, role = steps[[k]]$role,
+      n_features_in = widths[[k]], n_features_out = widths[[k + 1L]])),
+    fitted_envelope_sha256 = digest::digest(file = exported, algo = "sha256"),
     fitted_state_replay_exact = exact,
     terminal_prediction_raw_f64le_sha256 = raw_sha256(t(predicted)),
     sample_ids = as.list(evaluate$ids),

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -238,6 +240,10 @@ def test_the_role_manifest_and_the_binding_come_from_the_library_under_qualifica
     from n4m.roles._base import manifest as binding_manifest
 
     assert binding_manifest()["methods"] == list(manifest.values())
-    bound_binding_library(Path(LIBRARY))
+    # In a fresh process: a run of the Core SDK in another test maps its own copy of the library.
+    code = ("import sys; from pathlib import Path; from n4m.roles._base import manifest; "
+            "from benchmarks.cross_binding.run_archived_selection_hosts import bound_binding_library; "
+            "manifest(); bound_binding_library(Path(sys.argv[1]))")
+    subprocess.run([sys.executable, "-c", code, LIBRARY], check=True, cwd=Path(__file__).parents[3])
     with pytest.raises(ValueError, match="Python binding mapped"):
         bound_binding_library(Path(LIBRARY).parent / "another" / "libn4m.so")

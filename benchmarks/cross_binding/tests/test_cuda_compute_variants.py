@@ -79,7 +79,8 @@ def test_receipt_cells_that_do_not_identify_the_build_are_refused(change, messag
     assert any(message in issue for issue in issues(change))
 
 
-def test_only_the_cuda_variant_selects_a_device_and_the_cpu_variants_stay_as_published():
+def test_only_the_cuda_variant_selects_a_device_and_the_cpu_variants_stay_as_published(monkeypatch):
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     assert environment(CUDA_VARIANT, "GPU-1")["CUDA_VISIBLE_DEVICES"] == "GPU-1"
     assert all("CUDA_VISIBLE_DEVICES" not in environment(variant) for variant in VARIANTS.values())
     assert all(variant.cuda == 0 for variant in VARIANTS.values()) and CUDA_VARIANT.cuda == 1

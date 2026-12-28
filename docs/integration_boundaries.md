@@ -12,12 +12,13 @@ same engine. See the [Python binding guide](bindings/python.md) for entry points
   over an explicit validation plan and search space and returns the trial
   trace. DAG-ML owns graph execution, fold scheduling and selection scope.
 - The nirs4all Python SDK composes dataset and pipeline lifecycles in
-  `nirs4all.run(tuning=...)`. Its conformal API includes
-  `nirs4all.calibrate()`, `predict_calibrated()` and `CalibratedRunResult`.
+  `nirs4all.run(pipeline, dataset, tuning=...)`. Its conformal API includes
+  `nirs4all.calibrate(model, data)` and
+  `nirs4all.predict_calibrated(calibration, prediction)`.
   DAG-ML owns generic identity-aligned conformal score, quantile and
   application operations.
-- The Python SDK exposes `nirs4all.robustness()`,
-  `PredictResult.robustness()` and `RobustnessReport` for robustness
+- The Python SDK exposes `nirs4all.robustness(model, data)` and
+  `nirs4all.robustness_report(data, reference, scenarios)` for robustness
   assessment and export. Studio and other hosts consume the `nirs4all`
   artifact/schema surfaces for presentation and workspace operations.
 - Thin translation layers over the C ABI must not reimplement

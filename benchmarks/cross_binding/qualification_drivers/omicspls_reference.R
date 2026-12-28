@@ -9,9 +9,10 @@ request <- jsonlite::read_json(args[2L])
 runtime <- list(language_version = as.character(getRversion()), library = "OmicsPLS",
                 library_version = as.character(utils::packageVersion("OmicsPLS")))
 if (mode == "sdk") {
+  source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
   runtime$sdk <- "nirs4all-r"
   runtime$sdk_version <- as.character(utils::packageVersion("nirs4all"))
-  runtime$entrypoint <- "nirs4all::nirs4all_fit + nirs4all::nirs4all_predict"
+  runtime$entrypoint <- "nirs4all::nirs4all_run + nirs4all::nirs4all_predict"
 }
 
 calibrate <- function(job) {
@@ -22,20 +23,20 @@ calibrate <- function(job) {
   rownames(X) <- rownames(Y) <- unlist(job$calibration_ids, use.names = FALSE)
   rownames(evaluation) <- unlist(job$evaluation_ids, use.names = FALSE)
   fit <- function(x, y) {
-    stopifnot(identical(x, X), identical(y, Y))
+    stopifnot(nrow(x) < nrow(X) || identical(unname(x), unname(X)) && identical(unname(y), unname(Y)))
     params <- job$params
     OmicsPLS::o2m(x, y, n = params$n_predictive, nx = params$n_x_orthogonal,
                   ny = params$n_y_orthogonal, stripped = TRUE)
   }
   predict <- function(model, x) {
-    stopifnot(identical(x, evaluation))
+    loadNamespace("OmicsPLS")
     result <- stats::predict(model, x, XorY = "X")
     if (is.null(dim(result))) matrix(result, ncol = 1L) else result
   }
   if (mode == "sdk") {
-    learner <- nirs4all::nirs4all_controller(fit, predict, "OmicsPLS::o2m", multi_output = TRUE)
-    pipeline <- nirs4all::nirs4all_pipeline(learner = learner)
-    predictions <- nirs4all::nirs4all_predict(nirs4all::nirs4all_fit(pipeline, X, Y), evaluation)
+    learner <- nirs4all::nirs4all_controller(fit, predict, multi_output = TRUE)
+    fitted <- fit_recipe(list(list(model = learner)), X, Y, rownames(X))
+    predictions <- as.matrix(nirs4all::nirs4all_predict(fitted, evaluation, rownames(evaluation))$y_pred)
   } else {
     predictions <- predict(fit(X, Y), evaluation)
   }

@@ -113,7 +113,7 @@ def _run_prediction(method, owner, build, revision, stderr=None):
     learner = owner["recipe"]["pipeline"][-1]
     if owner["recipe"].get("fit_influence"):
         raise ValueError("the prediction requires its observed fit weights")
-    data, _ = materialize_prediction_dataset(owner["run"]["scenario"], owner["dataset"], owner["recipe"])
+    data = materialize_prediction_dataset(owner["run"]["scenario"], owner["dataset"], owner["recipe"])
     arrays = prediction_fit_arrays(data)
     if prediction_fit_fingerprints(arrays) != owner["run"]["runtime"]["effective_input_sha256"]:
         raise ValueError("variant would receive different estimator inputs")

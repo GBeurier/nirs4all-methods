@@ -38,11 +38,11 @@ def _cases() -> list[tuple[str, dict]]:
         if not conditional:
             continue
         cls = roles.method_class(method["method_id"])
-        # Required integers must respect the declared lower bound.
+        # Required integers must respect the declared lower bound; a required array holds one value.
         required = {
-            p["name"]: max(1, p.get("min") or 1)
+            p["name"]: max(1, p.get("min") or 1) if p["type"] == "int" else [1.0]
             for p in method["params"]
-            if p.get("default") is None and p["type"] == "int"
+            if p.get("default") is None and p["type"] in ("int", "double_array")
         }
         defaults = {
             p["name"]: p["default"] for p in method["params"] if p.get("default") is not None

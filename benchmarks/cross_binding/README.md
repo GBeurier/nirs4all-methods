@@ -98,7 +98,7 @@ in cm⁻¹. Each scenario compares the standalone C++ probe with an independent
 SciPy degree-one spline, then checks the Methods Python binding against C++.
 The SDK pair replaces
 only the transform in the same graph. It runs the SDK's built-in Resampler
-and a Methods role adapter through `nirs4all.run(engine="legacy")`. A terminal
+and a Methods role adapter through `nirs4all.run(pipeline, dataset)`. A terminal
 observer captures the held-out spectra, sample IDs and actual output axis.
 The SDK emits its expected no-predictions diagnostic for this model-free graph.
 
@@ -112,10 +112,8 @@ recipe, run metadata and results. These qualification records have empty
 container entrypoints and describe results without serializing fitted state.
 
 The Python SDK's strict DAG-ML full-training route requires a concrete model.
-The R SDK's `nirs4all_fit_role_recipe(recipe, X, y)` targets a terminal learner
-and does not forward the physical axis. The WASM SDK's
-`N4mRolePipeline.fit` forwards feature names and a training target without
-forwarding an axis. Those SDK routes do not execute this axis-aware
+The R SDK's `nirs4all_run(recipe, dataset)` does not state which fitted step
+verified the held-out axis. That SDK route does not execute this axis-aware
 transform-only profile. The Methods R and WASM binding-level tests are a
 separate qualification.
 
@@ -123,7 +121,7 @@ separate qualification.
 
 `python -m benchmarks.cross_binding.run_core_wasm_sdk` takes the installed Core
 and Methods JavaScript entry modules plus a fresh output directory. It fits the
-archived `n4m:<method id>` recipes through `N4mRolePipeline.fit` and runs eight
+archived `n4m:<method id>` recipes through `run` of the JavaScript SDK and runs eight
 held-out regression profiles and ten held-out spectral profiles. The same
 calibration and query inputs go to independent NumPy, SciPy or scikit-learn
 controls. Core verifies the archived dataset, recipe, run and result. The
@@ -543,9 +541,9 @@ keep mask, mapped to the fit sample IDs by row):
 
 | Route | Pipeline and result |
 | --- | --- |
-| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` + `calibrationRetention` |
+| `wasm` | JavaScript SDK `run` (keep mask of the fitted filter) |
 | `rust-dynamic`, `rust-linked` | Core Rust `N4mRolePipeline::fit_spectra` + `calibration_retention` (`rust_pls_qualification --retention`) |
-| `r` | R SDK `nirs4all_fit_role_recipe` + `nirs4all_calibration_retention` |
+| `r` | R SDK `nirs4all_run` on the retention recipe, and the row mask of its filter block |
 | `octave` | DAG-ML packaged REFIT of the retention recipe in the Octave Methods controller, typed data port `calibration_keep_mask` |
 
 Every route fits the same recipe: the archived filter alone (a retention recipe:
@@ -600,27 +598,27 @@ sample's archived index. It never reaches the transform, and no prediction
 is compared. EPO receives the measured D of each row as the row input
 `external_parameter` (Methods ABI 2.28), keyed by sample ID: the fit rows'
 D at fit, from `calibration_d`, and the evaluate rows' D at transform, from
-`all_d`. LVSE and GCU become the `spectral_encoding` role with `kind`
+`all_d`. The R SDK reads D at fit only: the fitted projection is the same for
+every row. LVSE and GCU become the `spectral_encoding` role with `kind`
 `lvse` or `gcu`.
 
 | Route | Pipeline and result |
 | --- | --- |
-| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` with `rowInputs`, then `transformSpectra` or `componentScores` |
+| `wasm` | JavaScript SDK `run`, then `transform` |
 | `rust-dynamic`, `rust-linked` | Core Rust `fit_spectra_with_rows`, then `transform_spectra_with_rows` or `component_scores` (`rust_pls_qualification --row-inputs`) |
-| `r` | R SDK `nirs4all_fit_role_recipe(row_inputs=)`, then `nirs4all_preprocess(row_inputs=)` or `nirs4all_component_scores` |
+| `r` | R SDK `nirs4all_run`, with the measured D as metadata of the fit rows, then `nirs4all_transform` |
 | `octave` | DAG-ML packaged REFIT on the fit rows, then a cold replay on the evaluate rows in a fresh, target-free Octave worker. The typed data port is `RolePipeline.transformWithInputs` |
 
 A spectra result is on the output axis stated by Methods. EPO is column
 aligned, so its output axis is the input axis. The R host checks the
-manifest `column_aligned` flags, because `nirs4all_spectral_axis()` certifies
-only a fit axis that a step publishes. Component scores are numbered from 1
+manifest `column_aligned` flags. Component scores are numbered from 1
 in the Methods output order (unit `component index`). Every value is
 compared with the archive exactly at the archived binary32 precision, in
 the archived evaluate order.
 
 `reversed` permutes the fit rows, the evaluate rows and their D. It must
 match by sample ID, and a positional comparison must be refused.
-`missing-d` drops the D of one evaluate row, and every route must refuse it.
+`missing-d` drops the D of one fit row, and every route must refuse it.
 `invalid-rank` sets `rank: 0`, below the manifest minimum of 1, and every
 route must refuse it. Each archived-variant run is sealed as a results-only
 Core archive and reopened. `--cold OUT` refits every sealed archive in a
@@ -1701,8 +1699,8 @@ or POP operations by their catalog leaf. With no selector, the campaign
 covers the 20 AOM/POP prediction and affine-export operations. The
 `banks-intervals` transform profile separately covers AOM preprocessing.
 
-The binding recipes call public `nirs4all.run` with the explicit legacy
-engine, three SDK folds, full calibration refit and disabled artifact saving.
+The binding recipes call `nirs4all.run(pipeline, dataset, save_artifacts=False)`
+with three SDK folds and a full calibration refit.
 They check every held-out prediction on tall and wide synthetic designs.
 A second SDK run changes only the held-out targets and checks that every
 prediction is preserved.

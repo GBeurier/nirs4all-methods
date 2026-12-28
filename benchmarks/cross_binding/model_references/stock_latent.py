@@ -6,14 +6,12 @@ from __future__ import annotations
 import hashlib
 import importlib
 import os
-import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
 
 from benchmarks.cross_binding.model_references.common import (
-    OCTAVE,
     Case,
     SkipCell,
     py_version,
@@ -100,7 +98,7 @@ def onpls_cases():
 
 
 def ecr_cases():
-    from benchmarks.parity_timing.registry import _EcrLibPlsReference
+    from benchmarks.parity_timing.registry import _EcrLibPlsReference, _resolve_octave
 
     for seed, n, p, k, alpha in (
         (331, 42, 8, 2, 0.0),
@@ -112,8 +110,8 @@ def ecr_cases():
         params = {"n_components": k, "alpha": alpha}
 
         def reference(X=X, y=y, Xt=Xt, p=params):
-            if not shutil.which(OCTAVE):
-                raise SkipCell(f"Octave executable is absent: {OCTAVE}")
+            if _resolve_octave()[0] is None:
+                raise SkipCell("GNU Octave is not installed")
             model = _EcrLibPlsReference(**p)
             model.fit(X, y)
             return {

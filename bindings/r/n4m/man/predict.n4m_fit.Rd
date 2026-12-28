@@ -12,7 +12,7 @@
 \item{newdata}{A `data.frame` (or matrix). If `NULL`, predictions on
 the training matrix are returned.}
 
-\item{...}{Ignored (for S3 generic compatibility).}
+\item{...}{Extra prediction inputs are rejected.}
 }
 \value{
 Numeric vector (for single-target regression) or matrix

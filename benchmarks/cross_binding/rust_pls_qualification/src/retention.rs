@@ -85,8 +85,8 @@ pub(crate) fn run(case_path: &str, library_path: &str, revision: &str) -> Result
         "{}",
         json!({
             "output": {
-                "name": CalibrationRetention::NAME,
-                "input_partition": CalibrationRetention::INPUT_PARTITION,
+                "name": "calibration-keep-mask",
+                "input_partition": "fit",
                 "sample_ids": sample_ids, "values": values, "retained_ids": retained_ids,
             },
             "retention_recipe": retention_recipe,

@@ -143,19 +143,7 @@ try
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
       result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
-      controllers = containers.Map();
-      if isfield(item, 'sdk_chart')
-        controllers(item.method_id) = @(options) struct( ...
-            'run', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'));
-        run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, [], controllers, 'operation', 'procedure');
-        raw = run.values;
-      else
-        controllers(item.method_id) = @(options) struct( ...
-            'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'), ...
-            'apply', @(generated, query) generated(strcmp({generated.name}, 'X')).value);
-        run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
-        raw = run.state;
-      end
+      raw = generated_mixture(item, X, Y, aux);
     else
       raw = n4m.procedure(item.method_id, X, params, [], Y, aux, 'typed');
     end
@@ -192,12 +180,7 @@ try
   elseif isfield(item, 'operation') && strcmp(item.operation, 'augment')
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
-      controllers = containers.Map();
-      controllers(item.method_id) = @(options) struct( ...
-          'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], [], aux), ...
-          'apply', @(generated, query) generated.X);
-      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
-      out = run.values;
+      out = generated_rows(item, X, Y, aux);
       result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
     else
       augmented = n4m.procedure(item.method_id, X, params, [], [], aux);
@@ -210,27 +193,11 @@ try
     end
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
-      controllers = containers.Map();
       if strcmp(kind, 'transform')
-        controllers(item.method_id) = @(params) struct( ...
-            'fit', @(x, y) fit_projection(item.method_id, params, x, y, aux), ...
-            'apply', @(model, query) apply_projection(model, query, evaluate_aux));
+        out = sdk_transform(item, X, Y, Xe, aux);
       else
-        controllers(item.method_id) = @(params) struct( ...
-            'fit', @(x, y) fit_classifier(item.method_id, params, x, y, numel(item.classes)), ...
-            'apply', @(model, query) classifier_output(model, query, kind));
+        out = sdk_classify(item, params, X, Y, Xe, kind);
       end
-      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, Xe, controllers);
-      out = run.values;
-      if isfield(item, 'observe_calibration') && item.observe_calibration
-        write_binary([item.output '.calibration'], run.state.transform(X).');
-      end
-      if isfield(item, 'observe_axis') && item.observe_axis
-        fitted_result = run.state.stepFitResult(0);
-        write_binary([item.output '.axis'], fitted_result.axis(:));
-        result.axis_unit = fitted_result.axis_unit;
-      end
-      run.state.close();
       write_binary(item.output, out.');
       result.status = 'ok';
       result.rows = size(out, 1);
@@ -300,43 +267,61 @@ catch err
 end
 end
 
-function model = fit_projection(method, params, x, y, aux)
-if isfield(params, 'steps')
-  steps = params.steps;
-  if isstruct(steps), steps = num2cell(steps); end
-else
-  steps = {struct('method_id', method, 'params', params.selector), params.terminal};
+function [values, block, made] = generated_rows(item, X, Y, aux)
+% The training rows come first in the block, then one new row for each of them.
+axes = {};
+if isfield(aux, 'axis'), axes = {'wavelengths', aux.axis, 'unit', item.axis_unit}; end
+[~, block] = sdk_fit(item.sdk_recipe, X, Y, axes{:});
+made = size(X, 1) + (1:size(X, 1));
+parents = arrayfun(@(row) sprintf('r%d', row), 1:size(X, 1), 'UniformOutput', false);
+if size(block.values, 1) ~= 2 * size(X, 1) || ~isequal(block.parents(:).', parents)
+  error('direct_spectral:parents', 'The SDK did not return one generated row for each training row.');
 end
-model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
-model.fit(x, y, aux);
-end
-
-function output = apply_projection(model, query, inputs)
-if isempty(fieldnames(inputs))
-  output = model.transform(query);
-else
-  output = model.transformWithInputs(query, inputs);
-end
+values = block.values(made, :);
 end
 
-function model = fit_classifier(method, params, x, y, classes)
-model = n4m.RolePipeline({struct('method_id', method, 'params', params)}, {}, struct('num_threads', 1));
-model.fit(x, [], struct('labels', int64(y(:))));
-actual = model.classes();
-if ~isequal(double(actual(:)).', 0:classes-1)
-  error('direct_spectral:classes', 'The classifier changed the declared class order.');
-end
+function raw = generated_mixture(item, X, Y, aux)
+[values, block, made] = generated_rows(item, X, Y, aux);
+partners = cellfun(@(id) sscanf(id, 'r%d') - 1, {block.mixing.partner});
+raw = struct('name', {'X', 'Y', 'partner_indices', 'primary_weights'}, ...
+             'kind', {'double_matrix', 'double_matrix', 'int64_vector', 'double_matrix'}, ...
+             'value', {values, block.targets(made, :), int64(partners(:)), [block.mixing.primary_weight].'});
 end
 
-function out = classifier_output(model, query, kind)
+function out = sdk_transform(item, X, Y, Xe, aux)
+beside = {};
+if isfield(aux, 'fold_ids')
+  names = arrayfun(@(row) sprintf('r%d', row), 1:size(X, 1), 'UniformOutput', false);
+  column = cell2struct(num2cell(double(aux.fold_ids(:))), names(:), 1);
+  beside = {'operands', struct('metadata', struct('fold_ids', column))};
+end
+tables = nirs4all.transform(sdk_fit(item.sdk_recipe, X, Y, beside{:}), Xe);
+out = tables{1}.values;
+end
+
+function out = sdk_classify(item, params, X, Y, Xe, kind)
+fitted = sdk_fit(item.sdk_recipe, X, Y, 'task_type', 'classification');
+predicted = nirs4all.predict(fitted, Xe);
 switch kind
   case 'predict_labels'
-    out = double(model.predictLabels(query));
-    out = out(:);
-  case 'decision_scores'
-    out = model.decisionFunction(query);
+    out = double(predicted.y_pred(:));
   case 'predict_probabilities'
-    out = model.predictProba(query);
+    out = predicted.y_proba;
+  case 'decision_scores'
+    % The SDK gives labels and probabilities. The scores come from the Methods state in the exported file.
+    folder = tempname();
+    file = nirs4all.export(fitted, [folder '.n4a']);
+    cleanup = onCleanup(@() delete(file));
+    members = unzip(file, folder);
+    state = fopen(fullfile(folder, members{~cellfun('isempty', regexp(members, '\.bin$'))}), 'r');
+    bytes = fread(state, Inf, '*uint8');
+    fclose(state);
+    confirm_recursive_rmdir(false, 'local');
+    rmdir(folder, 's');
+    model = n4m.RolePipeline({struct('method_id', item.method_id, 'params', params)});
+    model.importStates({bytes});
+    out = model.decisionFunction(Xe);
+    model.close();
   otherwise
     error('direct_spectral:output', 'Unsupported classifier output %s', kind);
 end

@@ -201,6 +201,8 @@ OBSERVATION_REFERENCES = {
     ("multiblock.sopls", "calibration_fitted"): (SO_PLS_R_CALIBRATION, "R {R}; multiblock {multiblock}"),
     ("numpy.sopls_holdout", "heldout_predict"): (SO_PLS_HOLDOUT_CONTROL, "numpy {numpy}"),
 }
+# The entry point of a JavaScript SDK run: the present one, and the one of the archives sealed before Core 0.11.
+WASM_ENTRYPOINTS = {"run", "N4mRolePipeline.fit"}
 
 
 def library_rows_match(expected, published):
@@ -427,12 +429,12 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             records[operand] = (evidence, output)  # its operand is verified against the binding run below
             continue
         if wasm and role == "binding":
-            if evidence["recipe"]["language"] != "JavaScript" or runtime.get("entrypoint") != "N4mRolePipeline.fit":
+            if evidence["recipe"]["language"] != "JavaScript" or runtime.get("entrypoint") not in WASM_ENTRYPOINTS:
                 raise ValueError(f"{method}/{identifier}: invalid WASM binding route")
             operands[operand] = {
                 "name": "n4m (Core WASM SDK)", "symbol": symbol, "version": runtime["methods_version"],
                 "language": "JavaScript", "status": "measured",
-                "note": f"Core {runtime['sdk_version']} · N4mRolePipeline",
+                "note": f"Core {runtime['sdk_version']} · {runtime['entrypoint']}",
             }
             records[operand] = (evidence, output)
             continue
@@ -917,11 +919,11 @@ def prediction_operand(record, role):
         return {"name": name, "symbol": node["call"], "version": version, "language": recipe["language"],
                 "status": "measured", "note": f"{runtime['sdk']} {runtime['sdk_version']} · {recipe['language']} {runtime['language_version']}"}
     if role == "native" and recipe["language"] == "JavaScript":
-        if runtime.get("entrypoint") != "N4mRolePipeline.fit" or "class" not in node:
+        if runtime.get("entrypoint") not in WASM_ENTRYPOINTS or "class" not in node:
             raise ValueError("Invalid Core WASM prediction route")
         return {"name": "n4m (Core WASM SDK)", "symbol": node["class"], "language": "JavaScript",
                 "status": "measured", "version": runtime["methods_version"],
-                "note": f"Core {runtime['sdk_version']} · N4mRolePipeline"}
+                "note": f"Core {runtime['sdk_version']} · {runtime['entrypoint']}"}
     symbol = node["operator"]
     prefix, _, operator = symbol.rpartition(".")
     language = recipe["language"]

@@ -1,17 +1,22 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run the declared R splitter or classifier directly or from an R SDK recipe.
+# Core sends the controllers' functions and their environment to other R processes, but not the global environment.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (identical(environment(), globalenv())) {
+  sys.source(script, new.env())
+  quit(save = "no")
+}
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 3L,
-          args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk", "paired-sdk-operator", "reference-cli-operator"))
-# paired-sdk-operator also clocks the fit and predict calls of each arm's
-# operator inside the SDK pipeline.
-operator_clock <- endsWith(args[[1L]], "-operator")
+          args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk", "reference-cli-operator"))
+# reference-cli-operator clocks the fit and predict calls of the reference.
 direct_operator <- identical(args[[1L]], "reference-cli-operator")
 mode <- sub("-operator$", "", args[[1L]])
 paired <- startsWith(mode, "paired-")
 sdk <- endsWith(mode, "sdk")
+if (sdk) source(file.path(dirname(script), "sdk_fit.R"), local = TRUE)
 jobs <- jsonlite::read_json(args[[2L]])
-if (paired && (!sdk || operator_clock)) {
+if (paired && !sdk) {
   loadNamespace("n4m")
   entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
   mapped <- unique(sub("^.*[[:space:]](/[^[:space:]]+)$", "\\1", entries))
@@ -140,24 +145,27 @@ measure <- function(job) {
   }
   execute <- function(x, target, q, options, recipe, arm, fit, predict) {
     if (!sdk) return(predict(fit(x, target), q))
-    observed <- NULL
+    task <- if (is_split || is_selection || is_survival) "regression" else "classification"
+    fitted <- tempfile(fileext = ".rds")
+    on.exit(unlink(fitted))
+    # The model of a run gives one value or one class for each row. The complete result of a selector or a classifier is
+    # computed with the state that the SDK trained.
+    answer <- if (is_split) function(state, X) numeric(nrow(X)) else
+      if (is_selection) function(state, X) rowSums(predict(state, X)$values) else
+      if (is_survival) predict else function(state, X) max.col(predict(state, X), ties.method = "first") - 1L
     factory <- function(params) {
       stopifnot(identical(params[sort(names(params))], options[sort(names(options))]))
-      if (is_split || is_survival) return(nirs4all::nirs4all_controller(fit, predict, name = "Qualification reference"))
-      if (is_selection) return(nirs4all::nirs4all_controller(fit, function(state, X) {
-        observed <<- predict(state, X)
-        rowSums(observed$values)
-      }, name = "Qualification reference"))
-      nirs4all::nirs4all_controller(fit, function(state, X) {
-        observed <<- predict(state, X)
-        factor(max.col(observed, ties.method = "first") - 1L, levels = 0:2)
-      }, name = "Qualification reference", task = "classification")
+      library_controller(fit, answer, rownames(x), fitted, task = task)
     }
     key <- if (is_survival && arm == "reference") "r.qualification.pls_cox" else paste0("r.qualification.", arm)
-    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(recipe, setNames(list(factory), key))
-    y <- if (is_split || is_selection || is_survival) target else factor(target, levels = 0:2)
-    result <- nirs4all::nirs4all_predict(nirs4all::nirs4all_fit(pipeline, x, y), q)
-    if (is_split || is_survival) result else observed
+    run <- fit_recipe(with_controllers(recipe, setNames(list(factory), key)), unname(x), target, rownames(x))
+    values <- nirs4all::nirs4all_predict(run, unname(q))$y_pred
+    if (is_survival) return(values)
+    for (package in c(packages, if (arm != "reference") "n4m")) loadNamespace(package)
+    result <- predict(readRDS(fitted)$state, q)
+    if (is_selection) stopifnot(identical(as.numeric(values), as.numeric(rowSums(result$values))))
+    if (task == "classification") stopifnot(as.numeric(as.character(values)) == max.col(result, ties.method = "first") - 1L)
+    result
   }
   clock <- new.env()
   clocked <- function(f, name) {
@@ -182,22 +190,16 @@ measure <- function(job) {
         result
       }), parent = environment(f))
     }
-    if (direct_operator) clocked(f, "fit")(...) else f(...)
+    clocked(f, "fit")(...)
   }
   record <- function(arm, recipe, configuration, fit_fn, predict_fn) {
-    if (operator_clock) {
+    if (direct_operator) {
       clock$ms <- list(fit = 0, predict = 0)
       clock$calls <- list(fit = 0L, predict = 0L)
       clock$forced_gc_ms <- 0
-      if (is_split && (direct_operator || (arm == "reference" && options$package == "prospectr"))) {
-        split_fit <- function(x, y) stats::setNames(fold_rank(x, options, clock_split), rownames(x))
-        fit_fn <- if (direct_operator) split_fit else clocked(split_fit, "fit")
-      } else {
-        fit_fn <- clocked(fit_fn, "fit")
-      }
-      if (!direct_operator || (!is_split && !is_selection)) {
-        predict_fn <- clocked(predict_fn, "predict")
-      }
+      fit_fn <- if (is_split) function(x, y) stats::setNames(fold_rank(x, options, clock_split), rownames(x)) else
+        clocked(fit_fn, "fit")
+      if (!is_split && !is_selection) predict_fn <- clocked(predict_fn, "predict")
     }
     started <- microbenchmark::get_nanotime()
     for (fold in job$folds) {
@@ -207,11 +209,11 @@ measure <- function(job) {
     }
     values <- execute(X, y, query, configuration, recipe, arm, fit_fn, predict_fn)
     elapsed <- (microbenchmark::get_nanotime() - started) / 1e6
-    if (operator_clock) clock$ms$fit <- clock$ms$fit - clock$forced_gc_ms
+    if (direct_operator) clock$ms$fit <- clock$ms$fit - clock$forced_gc_ms
     c(list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
            recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL),
-      if (operator_clock) list(operator_ms = clock$ms, operator_calls = clock$calls),
-      if (operator_clock && is_split && arm == "reference" && options$package == "prospectr") list(forced_gc_ms = clock$forced_gc_ms))
+      if (direct_operator) list(operator_ms = clock$ms, operator_calls = clock$calls),
+      if (direct_operator && is_split && arm == "reference" && options$package == "prospectr") list(forced_gc_ms = clock$forced_gc_ms))
   }
   if (direct_operator) {
     if (is_selection && any(grepl("scores_path|plot[[:space:]]*=[[:space:]]*TRUE|write[.]table|read[.]table",

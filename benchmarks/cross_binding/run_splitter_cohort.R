@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run planned Methods splitter workflows through the installed nirs4all R SDK.
 #
-# Every route calls the R SDK, which runs the n4m R binding in this process.
-# The driver only converts the resulting indices or DAG fold contract to
-# signed fold ranks: positive ranks are training rows, negative ranks are
-# validation rows, both in the order reported by the host.
+# Every route calls nirs4all_run(), whose recipe holds the Methods splitter.
+# The driver only converts the fold contract of the run to signed fold ranks:
+# positive ranks are training rows, negative ranks are validation rows, both in
+# the order reported by the host.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) {
   stop("Usage: Rscript run_splitter_cohort.R PLAN DATASET", call. = FALSE)
@@ -47,80 +47,42 @@ fold_output <- function(index, train, test) {
 }
 
 run_route <- function(node) {
-  kind <- node$r_kind
-  spec <- do.call(nirs4all_native_splitter, c(list(kind), node$r_params))
-  y <- if (!isTRUE(node$r_uses_y)) NULL else if (ncol(targets) == 1L)
-    stats::setNames(targets[, 1L], ids) else `rownames<-`(targets, ids)
-  folds <- if (is.null(node$r_params$n_splits)) 1L else as.integer(node$r_params$n_splits)
-  observations <- list()
   sdk_execution <- NULL
-  if (identical(node$workflow, "native_split")) {
-    outputs <- lapply(seq_len(folds), function(index) {
-      split <- nirs4all_native_split(spec, X, y, ids, groups, fold = index)
-      fold_output(index, split$train_sample_ids, split$test_sample_ids)
-    })
-  } else if (identical(node$workflow, "recipe_split")) {
-    source <- node$pipeline_source
-    key <- "r.qualification.splitter"
-    options <- list(kind = kind, params = node$r_params, fold_count = folds)
-    outputs <- NULL
-    factory <- function(params) {
-      stopifnot(identical(params$kind, options$kind), identical(params$params, options$params),
-                as.integer(params$fold_count) == folds)
-      nirs4all_controller(name = key, multi_output = TRUE, fit = function(x, target) {
-        stopifnot(identical(rownames(x), ids), identical(dim(x), dim(X)), identical(as.double(x), as.double(X)),
-                  identical(as.double(target), as.double(targets)))
-        splitter <- do.call(nirs4all_native_splitter, c(list(params$kind), params$params))
-        outputs <<- lapply(seq_len(folds), function(index) {
-          split <- nirs4all_native_split(splitter, x, y, ids, groups, fold = index)
-          fold_output(index, split$train_sample_ids, split$test_sample_ids)
-        })
-        list(length = length(outputs))
-      }, predict = function(state, x) rep(0, nrow(x)))
-    }
-    pipeline <- nirs4all_r_pipeline_from_recipe(source, setNames(list(factory), key))
-    nirs4all_fit(pipeline, X, if (ncol(targets) == 1L) targets[, 1L] else targets)
-    stopifnot(length(outputs) == folds)
-    sdk_execution <- list(entry_point = "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_native_split",
-                          recipe_format = "json", recipe_sha256 = digest::digest(file = source, algo = "sha256"))
-  } else if (identical(node$workflow, "dag_cv_refit_predict")) {
-    if (ncol(targets) != 1L)
-      stop("The DAG CV learner fixture requires a single target.", call. = FALSE)
-    workdir <- tempfile("splitter-cohort-dag-")
-    on.exit(unlink(workdir, recursive = TRUE), add = TRUE)
-    outcome <- nirs4all_dag_cv_refit_predict(
-      nirs4all_pipeline(learner = nirs4all_pls(as.integer(node$learner$n_components))),
-      X, targets[, 1L], folds = folds, sample_ids = ids, group_ids = groups,
-      root_seed = as.integer(node$learner$root_seed), splitter = spec,
-      cli = Sys.getenv("N4M_QUALIFICATION_DAG_CLI"), workdir = workdir)
-    dsl <- jsonlite::read_json(file.path(outcome$workdir, "dsl.json"))
-    fold_set <- dsl$split_invocation$fold_set
-    outputs <- lapply(seq_along(fold_set$folds), function(index) {
-      fold <- fold_set$folds[[index]]
-      fold_output(index, unlist(fold$train_sample_ids), unlist(fold$validation_sample_ids))
-    })
-    oof <- outcome$oof_average_results[[1L]]$aggregated_predictions[[1L]]
-    oof_ids <- vapply(oof$unit_ids, `[[`, "", "id")
-    observations <- list(
-      split_kind = dsl$split_invocation$params$kind, fold_set_id = fold_set$id,
-      fit_cv_result_count = as.integer(outcome$fit_cv_result_count),
-      refit_result_count = as.integer(outcome$refit_result_count),
-      oof_sample_ids = as.list(oof_ids),
-      oof_finite = all(is.finite(vapply(oof$values, function(value)
-        as.numeric(value[[1L]]), numeric(1)))))
-  } else if (identical(node$workflow, "portable_pipeline")) {
-    source <- tempfile(fileext = ".json")
-    on.exit(unlink(source), add = TRUE)
-    jsonlite::write_json(node$pipeline_definition, source, auto_unbox = TRUE, digits = NA)
-    result <- nirs4all_run_portable_pipeline(source, list(X = unname(X), y = targets[, 1L]))
-    if (!identical(result$split$kind, "KennardStone"))
-      stop("The portable pipeline did not run its Kennard-Stone splitter.", call. = FALSE)
-    outputs <- list(fold_output(1L, ids[result$split$trainIndices + 1L],
-                                ids[result$split$testIndices + 1L]))
-    observations <- list(selected_n_components = result$selected$n_components,
-                         prediction_count = length(result$selected$predictions))
+  if (identical(node$workflow, "recipe_split")) {
+    recipe <- node$pipeline_source
+    sdk_execution <- list(entry_point = "nirs4all_run", recipe_format = "json",
+                          recipe_sha256 = digest::digest(file = recipe, algo = "sha256"))
   } else {
-    stop("Unsupported R splitter workflow.", call. = FALSE)
+    if (!node$workflow %in% c("native_split", "dag_cv_refit_predict"))
+      stop("Unsupported R splitter workflow.", call. = FALSE)
+    recipe <- list(steps = list(list(method_id = node$method, role = "splitter", params = node$params)),
+                   candidates = list(structure(list(), names = character())))
+    if (identical(node$workflow, "dag_cv_refit_predict")) {
+      if (ncol(targets) != 1L) stop("The DAG CV learner fixture requires a single target.", call. = FALSE)
+      recipe <- list(list(split = list(class = paste0("n4m:", node$method), params = node$params)),
+                     list(model = list(class = "n4m:models.pls.pls_regression",
+                                       params = list(n_components = as.integer(node$learner$n_components)))))
+    }
+  }
+  data <- nirs4all_dataset(X, if (ncol(targets) == 1L) targets[, 1L] else targets, ids, groups = unname(groups))
+  run <- nirs4all_run(recipe, data, random_state = node$learner$root_seed, save_artifacts = FALSE, save_charts = FALSE)
+  outcome <- run$outcome
+  # A recipe of a splitter alone gives its folds without a model outcome.
+  fold_set <- if (is.null(outcome)) jsonlite::parse_json(nirs4all_native_json(run))$split$fold_set else
+    outcome$effective_plan$fold_set
+  outputs <- lapply(seq_along(fold_set$folds), function(index) {
+    fold <- fold_set$folds[[index]]
+    fold_output(index, unlist(fold$train_sample_ids), unlist(fold$validation_sample_ids))
+  })
+  observations <- list()
+  if (identical(node$workflow, "dag_cv_refit_predict")) {
+    oof <- outcome$oof_averages[[1L]]$predictions
+    phases <- vapply(Filter(function(task) startsWith(task$node_id, "model:"), outcome$lineage), `[[`, "", "phase")
+    observations <- list(
+      split_kind = node$method, fold_set_id = fold_set$id,
+      fit_cv_result_count = sum(phases == "FIT_CV"), refit_result_count = sum(phases == "REFIT"),
+      oof_sample_ids = as.list(vapply(oof$unit_ids, `[[`, "", "id")),
+      oof_finite = all(is.finite(as.numeric(unlist(oof$values)))))
   }
   list(outputs = outputs, observations = observations, sdk_execution = sdk_execution)
 }

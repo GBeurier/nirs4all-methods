@@ -146,6 +146,8 @@ def _octave_env() -> dict:
 
 
 def run_plsvarsel(method: str, X, y, params: dict, seed: int) -> dict:
+    if shutil.which(RSCRIPT) is None:
+        raise SkipCell(f"Rscript executable absent: {RSCRIPT}")
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp) / "in.json", Path(tmp) / "out.json"
         src.write_text(

@@ -7,26 +7,22 @@ import argparse
 import hashlib
 import json
 import sys
-import warnings
-from collections import Counter, defaultdict
-from contextlib import redirect_stdout
+from collections import defaultdict
 from dataclasses import dataclass
 from functools import partial
 from importlib.metadata import version
 from itertools import chain
 from pathlib import Path
 from subprocess import CalledProcessError
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from sklearn.base import BaseEstimator, TransformerMixin
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.augmentation_physical_references import (
     PHYSICAL_METHODS,
     physical_cases,
@@ -38,9 +34,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
     write_json,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -227,67 +221,32 @@ class CppAugmenter(SpectraTransformerMixin):
         return values
 
 
-@register_controller
-class CaptureAugmentedCalibration(OperatorController):
-    captured = None
+def augment_batch(operator, x, axis):
+    """Call an augmentation once on the complete calibration batch."""
+    if isinstance(operator, roles.NativeAugmenter):
+        requirements = operator.input_requirements()
+        return operator.augment(x, axis=axis if requirements["axis"] != "none" else None)
+    if isinstance(operator, SpectraTransformerMixin):
+        return operator.fit(x, wavelengths=axis).transform(x)
+    return operator.fit(x).transform(x)
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
 
-    @classmethod
-    def use_multi_source(cls):
-        return True
+class BatchAugmentation(TransformerMixin, BaseEstimator):
+    """One augmentation of the ``rows`` of the whole calibration cohort, with the seed of the recipe.
 
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        train = {"partition": "train"}
-        test = {"partition": "test"}
-        # The SDK persists row and origin IDs together in its dataset index.
-        indexer = dataset._indexer
-        rows = indexer.x_indices(train)
-        origins = indexer.y_indices(train)
-        generated = rows != origins
-        origin_labels = dataset.metadata(train, columns=["sample_id"])[
-            "sample_id"
-        ].to_list()
-        axis_unit = dataset.header_unit(0)
-        if axis_unit == UNIT:
-            axis, provenance = (
-                dataset.wavelengths_cm1(),
-                "SDK SpectroDataset.wavelengths_cm1()",
-            )
-        elif axis_unit == "nm":
-            axis, provenance = (
-                dataset.wavelengths_nm(),
-                "SDK SpectroDataset.wavelengths_nm()",
-            )
-        else:
-            raise ValueError(f"Unexpected augmented spectra unit {axis_unit}")
-        output = spectra(
-            [f"sample:{row}" for row in rows[generated]],
-            axis,
-            dataset.x(train)[generated],
-            provenance,
-        )
-        output["axis_unit"] = axis_unit
-        output.update(
-            partition="generated_calibration",
-            origin_ids=[
-                label
-                for label, keep in zip(origin_labels, generated, strict=True)
-                if keep
-            ],
-            origin_sample_indices=origins[generated].tolist(),
-            y=dataset.y(train)[generated].reshape(-1).tolist(),
-        )
-        type(self).captured = (
-            output,
-            dataset.x(train, include_augmented=False),
-            dataset.x(test),
-            dataset.metadata(test, columns=["sample_id"])["sample_id"].to_list(),
-            dataset.y(test).reshape(-1),
-        )
-        return context, None
+    The SDK would give an own seed to a step that names an ``n4m`` augmenter. The model of the fold reads copies of its rows.
+    """
+
+    def __init__(self, operator, axis, rows):
+        self.operator = operator
+        self.axis = axis
+        self.rows = rows
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return augment_batch(self.operator, X, np.asarray(self.axis)) if len(X) == self.rows else X
 
 
 def augmentation_estimator(scenario: str, inputs: dict, recipe: dict, *, native_probe=None):
@@ -343,15 +302,7 @@ def direct_augmentation(scenario: str, inputs: dict, recipe: dict) -> tuple[dict
     axis = np.asarray(fit["axis"])
     started = perf_counter()
     operator = augmentation_estimator(scenario, inputs, recipe)
-    if isinstance(operator, roles.NativeAugmenter):
-        requirements = operator.input_requirements()
-        values = operator.augment(x, axis=axis if requirements["axis"] != "none" else None)
-    elif isinstance(operator, SpectraTransformerMixin):
-        operator.fit(x, fit["y"], wavelengths=axis)
-        values = operator.transform(x)
-    else:
-        values = operator.fit(x, fit["y"]).transform(x)
-    values = np.asarray(values, dtype=np.float64)
+    values = np.asarray(augment_batch(operator, x, axis), dtype=np.float64)
     elapsed = (perf_counter() - started) * 1000
     return augmentation_output(inputs, values), elapsed
 
@@ -383,69 +334,27 @@ def sdk_augmentation(
 def _sdk_augmentation(
     scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
 ) -> tuple[dict, dict, float]:
-    data = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        data.add_samples(
-            np.asarray(block["x"], dtype=np.float32),
-            indexes={"partition": partition},
-            headers=[str(v) for v in block["axis"]],
-            header_unit=block["axis_unit"],
-        )
-        data.add_targets(np.asarray(block["y"], dtype=float))
-        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-    control, _, observer = recipe["pipeline"]
-    estimator = augmentation_estimator(scenario, inputs, recipe, native_probe=native_probe)
-    CaptureAugmentedCalibration.captured = None
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        source = Path(work) / "pipeline.json"
-        execution = write_sdk_pipeline(source, [
-            {control["operator"]: {"transformers": [estimator], **control["params"]}},
-            {observer["operator"]: True},
-        ])
-        start = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(source),
-            data,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or CaptureAugmentedCalibration.captured is None
-    ):
-        raise ValueError("The strict SDK route did not capture augmented rows")
-    output, base, test, test_ids, test_y = CaptureAugmentedCalibration.captured
     fit, evaluate = inputs["fit"], inputs["evaluate"]
+    control, _, _ = recipe["pipeline"]
+    operator = augmentation_estimator(scenario, inputs, recipe, native_probe=native_probe)
+    step = {control["operator"]: {
+        "transformers": [BatchAugmentation(operator, fit["axis"], len(fit["x"]))], **control["params"],
+    }}
+    _, fitted, query, receipt, elapsed = python_sdk.capture(
+        [step], python_sdk.dataset(scenario, inputs), engine=recipe["engine"]
+    )
+    size = len(fit["x"])
     if (
-        Counter(output["origin_ids"]) != Counter(fit["sample_ids"])
-        or output["axis"] != fit["axis"]
-        or output["axis_unit"] != fit["axis_unit"]
-        or not np.array_equal(base, fit["x"])
-        or not np.array_equal(test, evaluate["x"])
-        or test_ids != evaluate["sample_ids"]
-        or not np.array_equal(test_y, evaluate["y"])
+        fitted["ids"][:size] != fit["sample_ids"]
+        or fitted["origins"][size:] != fit["sample_ids"]
+        or not np.array_equal(fitted["x"][:size], fit["x"])
+        or not np.array_equal(fitted["y"], [*fit["y"], *fit["y"]])
+        or not np.array_equal(query["x"], evaluate["x"])
     ):
         raise ValueError(
             f"{scenario}: augmentation changed base rows, held-out rows or calibration origins"
         )
-    fit_targets = dict(zip(fit["sample_ids"], fit["y"], strict=True))
-    for origin, target in zip(output["origin_ids"], output["y"], strict=True):
-        if target != fit_targets[origin]:
-            raise ValueError(
-                f"{scenario}: augmented target does not belong to origin {origin}"
-            )
-    return output, {**receipt, "sdk_execution": execution}, elapsed
+    return augmentation_output(inputs, fitted["x"][size:]), receipt, elapsed
 
 
 def compare_augmentation(

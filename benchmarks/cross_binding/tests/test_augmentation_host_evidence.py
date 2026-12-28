@@ -1,7 +1,6 @@
 """Host SDK sample-augmentation runs (R SDK, Core WASM, Core Rust, Octave DAG-ML): the structural contract, the origin-lineage comparison and the wire reader."""
 
 import json
-import shutil
 import subprocess
 from copy import deepcopy
 from pathlib import Path
@@ -41,6 +40,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     RUST_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
 )
+from benchmarks.cross_binding.tests.test_multi_target_prediction_identity import NODE
 
 METHOD = "augmentation.noise.gaussian_noise"
 SCENARIO = "tiny-seed107"
@@ -345,7 +345,6 @@ def test_a_primary_digest_alone_does_not_link_a_run_that_names_no_recipe(monkeyp
 # The reader itself, with a stub container: no Core needed to exercise the wire rules.
 
 READER = Path(__file__).parents[1] / "pipeline_archive_evidence.mjs"
-NODE = shutil.which("node")
 
 
 def manifest(wire, owner, *, identity_owner=None, schema=None, fingerprint_ok=True):
@@ -392,7 +391,7 @@ def read_with(wire, *, artifacts_from, **options):
     return json.loads(done.stdout)
 
 
-@pytest.mark.skipif(NODE is None, reason="node is required")
+@pytest.mark.skipif(NODE is None, reason="Node.js 18 or newer is required")
 class TestWireReader:
     methods = (METHODS_WIRE, "nirs4all-methods")
     r = (R_AUGMENTATION_WIRE, "nirs4all-r")
@@ -696,7 +695,7 @@ def test_sub_ulp_binary64_differences_between_hosts_stay_identical_at_binary32_s
     assert result["status"] == "pass" and result["max_abs_error"] == 0.0
 
 
-@pytest.mark.skipif(NODE is None, reason="node is required")
+@pytest.mark.skipif(NODE is None, reason="Node.js 18 or newer is required")
 class TestWasmWireReader:
     wasm = (WASM_AUGMENTATION_WIRE, "nirs4all")
 
@@ -1251,7 +1250,7 @@ def test_the_octave_host_is_one_host_on_its_own_wire_and_names_its_library_by_sh
     assert {"dag_ml_version", "octave_executable", "procedure_mex_sha256", "role_pipeline_mex_sha256"} <= set(host.expected_keys)
 
 
-@pytest.mark.skipif(NODE is None, reason="node is required")
+@pytest.mark.skipif(NODE is None, reason="Node.js 18 or newer is required")
 class TestOctaveWireReader:
     octave = (OCTAVE_AUGMENTATION_WIRE, "dag-ml")
 

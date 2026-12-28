@@ -15,8 +15,6 @@ for index = 1:numel(request)
     try
         if strcmp(mode, 'paired-sdk')
             response{index} = measure_pair(job, 'sdk');
-        elseif strcmp(mode, 'paired-sdk-operator')
-            response{index} = measure_pair(job, 'sdk', true);
         elseif strcmp(mode, 'paired-cli')
             response{index} = measure_pair(job, 'cli', true);
         else
@@ -120,17 +118,15 @@ for a = 1:numel(arms)
         factory = @(p) clocked_controller(factory(p));
         N4M_OPERATOR_CLOCK = struct('fit', 0, 'apply', 0, 'fit_calls', 0, 'apply_calls', 0);
     end
-    operation = sprintf('octave.qualification.%s', arm);
-    registry = containers.Map({operation}, {factory});
     folds = cell(numel(job.folds), 1);
     started = tic();
     for f = 1:numel(job.folds)
         fold = job.folds(f);
         folds{f} = struct('indices', fold.validation(:).', ...
-            'values', execute(mode, recipe, factory, job.parameters.(arm), ...
-                              job.x(fold.train, :), job.y(fold.train, :), job.x(fold.validation, :), registry));
+            'values', execute(mode, recipe, factory, job, arm, ...
+                              job.x(fold.train, :), job.y(fold.train, :), job.x(fold.validation, :)));
     end
-    [values, recipe_text, state] = execute(mode, recipe, factory, job.parameters.(arm), job.x, job.y, job.query, registry);
+    [values, recipe_text, state] = execute(mode, recipe, factory, job, arm, job.x, job.y, job.query);
     elapsed = 1000 * toc(started);
     row.(arm) = struct('values', values, 'folds', {folds}, 'elapsed_ms', elapsed, ...
                        'recipe_sha256', '');
@@ -138,6 +134,7 @@ for a = 1:numel(arms)
         row.(arm).recipe_sha256 = hash('sha256', recipe_text);
     end
     if strcmp(job.operation, 'selection')
+        if isstruct(state), state = state.selected; end
         row.(arm).selected_columns = state(:).' - 1;
     end
     if operator_clock
@@ -169,18 +166,64 @@ function value = read_matrix(file, shape)
 value = fread(file, [shape(2), shape(1)], '*double').';
 end
 
-function [values, recipe_text, state] = execute(mode, path, factory, params, x, y, query, registry)
+function [values, recipe_text, state] = execute(mode, path, factory, job, arm, x, y, query)
 recipe_text = '';
 if strcmp(mode, 'sdk')
-    result = nirs4all.runHostPipeline(path, x, y, query, registry);
-    values = result.values;
-    recipe_text = result.recipe;
-    state = result.state;
+    recipe_text = fileread(path);
+    [values, state] = sdk_execute(job, arm, jsondecode(recipe_text).pipeline.params, x, y, query);
 else
-    controller = factory(params);
+    controller = factory(job.parameters.(arm));
     state = controller.fit(x, y);
     values = controller.apply(state, query);
 end
+end
+
+function [values, state] = sdk_execute(job, arm, params, x, y, query)
+% The step of the recipe file in nirs4all.run. A transformation needs a model after it: the ridge of the direct call.
+state = [];
+beside = {};
+if strcmp(arm, 'methods')
+    step = struct('class', ['n4m:' job.method], 'params', params);
+    if isfield(job, 'axis') && ~isempty(job.axis), beside = {'wavelengths', job.axis}; end
+    if isfield(job, 'fold_ids')
+        names = arrayfun(@(row) sprintf('r%d', row), 1:size(x, 1), 'UniformOutput', false);
+        column = cell2struct(num2cell(double(job.fold_ids(:))), names(:), 1);
+        beside = [beside, {'operands', struct('metadata', struct('fold_ids', column))}];
+        step.fit_inputs = struct('fold_ids', struct('metadata', 'fold_ids'));
+    end
+else
+    name = 'octave_library_operator';
+    if ~any(strcmp(job.operation, {'spectra', 'selection'})), name = 'octave_library_model'; end
+    step = nirs4all.operator(name, 'operation', job.operation, 'method', job.method, ...
+                             'settings', params);
+end
+if isempty(y), y = (0:size(x, 1) - 1).'; end
+if strcmp(job.operation, 'retention')
+    recipe = struct('steps', {{struct('method_id', job.method, 'role', 'sample_filter', 'params', params)}}, ...
+                    'candidates', {{struct()}});
+    [~, block] = sdk_fit(recipe, x, y, beside{:});
+    values = double(block.mask.keep(:));
+elseif any(strcmp(job.operation, {'spectra', 'native-spectra', 'selection', 'native-selection'}))
+    model = sdk_fit({step, struct('model', ridge_step(job.operation))}, x, y, beside{:});
+    tables = nirs4all.transform(model, query);
+    values = tables{1}.values;
+    if strcmp(job.operation, 'selection')
+        % The selected columns of a row that holds the number of each column.
+        tables = nirs4all.transform(model, 1:size(x, 2));
+        state = tables{1}.values;
+    end
+else
+    predicted = nirs4all.predict(sdk_fit({struct('model', step)}, x, y, beside{:}), query);
+    values = predicted.y_pred;
+end
+end
+
+function step = ridge_step(operation)
+params = struct('alpha', 1);
+if strcmp(operation, 'native-selection')
+    params = struct('alpha', 0.125, 'center_x', true, 'center_y', true, 'scale_x', false);
+end
+step = struct('class', 'n4m:models.regularized.ridge', 'params', params);
 end
 
 function controller = methods_controller(job, params)
@@ -206,10 +249,8 @@ end
 
 function model = spectral_fit(job, params, x, y)
 transform = struct('method_id', job.method, 'params', params);
-terminal = struct('method_id', 'models.regularized.ridge', 'params', struct('alpha', 1));
-if strcmp(job.operation, 'native-selection')
-    terminal.params = struct('alpha', 0.125, 'center_x', true, 'center_y', true, 'scale_x', false);
-end
+ridge = ridge_step(job.operation);
+terminal = struct('method_id', 'models.regularized.ridge', 'params', ridge.params);
 model = n4m.RolePipeline({transform, terminal}, {}, struct('num_threads', 1));
 aux = struct();
 if isfield(job, 'axis') && ~isempty(job.axis)
@@ -225,64 +266,9 @@ model.fit(x, y, aux);
 end
 
 function controller = reference_controller(job, params)
-if strcmp(job.operation, 'spectra')
-    controller = struct('fit', @(x, y) [], 'apply', @(state, query) beads_apply(query));
-elseif strcmp(job.operation, 'selection')
-    controller = struct('fit', @(x, y) libpls_selector(job.method, params, x, y), ...
-                        'apply', @(state, query) query(:, state));
-else
-    controller = struct('fit', @(x, y) ecr_fit(params, x, y), 'apply', @(model, query) ...
-                        (query - model.x_mean) * model.coefficients + model.y_mean);
-end
-end
-
-function selected = libpls_selector(method, params, X, Y)
-Y = Y(:, 1);
-switch method
-  case 'selection.cars'
-    rng(0, 'twister');
-    model = carspls(X, Y, double(params.n_components), 5, 'center', double(params.n_iterations), 1, 0, 0);
-    selected = model.vsel;
-  case 'selection.iriv'
-    pkg load statistics;
-    rng(params.seed, 'twister');
-    model = iriv(X, Y, params.n_components, params.fold, 'center');
-    selected = model.SelectedVariables;
-  case 'selection.random_frog'
-    rng(mod(params.seed, 2^32), 'twister');
-    model = randomfrog_pls(X, Y, params.n_components, 'center', params.n_iterations, params.initial_size, 'regcoef');
-    selected = model.Vrank(1:params.top_k);
-  case 'selection.irf'
-    rng(mod(params.seed, 2^32), 'twister');
-    model = irf(X, Y, params.n_iterations, params.window_size, params.initial_intervals, params.n_components, 'center');
-    ranking = model.Intervalsrank(1:params.top_k);
-    selected = bsxfun(@plus, ranking(:), 0:(params.window_size - 1));
-  otherwise
-    error('octave_reference:selector', 'Unsupported libPLS selector %s', method);
-end
-selected = sort(unique(selected(:)));
-end
-
-function model = ecr_fit(params, x, y)
-fit = ecr(x, y, params.n_components, 'center', params.alpha);
-model = struct('x_mean', mean(x, 1), 'y_mean', mean(y, 1), 'coefficients', fit.regcoef(:, end));
-end
-
-function corrected = beads_apply(x)
-[row_count, width] = size(x);
-corrected = zeros(row_count, width);
-coordinate = -1 + (2 / (width - 1)) * (0:width-1);
-for i = 1:row_count
-    signal = x(i, :);
-    ymin = min(signal);
-    left = signal(1) - ymin;
-    right = signal(end) - ymin;
-    c = 0.5 * (right + left);
-    b = c - left;
-    parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
-    [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
-    corrected(i, :) = signal - (baseline.' + parabola);
-end
+settings = struct('operation', job.operation, 'method', job.method, 'settings', params);
+controller = struct('fit', @(x, y) octave_library_operator('fit', x, y, settings), ...
+                    'apply', @(state, query) octave_library_operator('apply', state, query));
 end
 
 function beads_warm_session(request_path)
@@ -306,7 +292,7 @@ while true
     elapsed = zeros(calls, 1);
     for i = 1:calls
         started = tic();
-        values = beads_apply(query);
+        values = octave_library_operator('apply', struct('operation', 'spectra'), query);
         elapsed(i) = 1000 * toc(started);
     end
     fprintf(stdout, '%s\n', jsonencode(struct( ...

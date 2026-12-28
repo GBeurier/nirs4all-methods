@@ -36,8 +36,7 @@ fn main() -> Result<()> {
         .nth(1)
         .context("Expected a stack recipe file")?;
     let workload: Value = serde_json::from_slice(&std::fs::read(path)?)?;
-    let sdk = !std::env::args().any(|arg| arg == "--cli");
-    let result = stack::execute(&workload, Arc::new(native), sdk)?;
+    let result = stack::execute(&workload, Arc::new(native))?;
     println!("{}", serde_json::to_string(&result)?);
     Ok(())
 }

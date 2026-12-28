@@ -150,7 +150,7 @@ async function loadSdk(pin) {
   const load = (relative) => import(pathToFileURL(join(pin.base, relative)).href);
   const [core, n4a, index, chart] = await Promise.all([load(MODULES.core_procedure_charts), load(MODULES.core_n4a),
     load(MODULES.core_index), load(MODULES.dag_chart_host)]);
-  const [dag, methods] = await Promise.all([index.loadDagMlWasm(), index.loadMethodsWasm()]);
+  const [dag, methods] = await Promise.all([index.load_dag_ml_wasm(), index.load_methods_wasm()]);
   return { core, n4a, index, chart, dag, methods };
 }
 

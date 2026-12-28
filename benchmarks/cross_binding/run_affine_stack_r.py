@@ -98,7 +98,7 @@ def qualify(preview, core, node, rscript, library, out):
     for (item, (primary_path, _)), (primary, cpp, training_rows), result in zip(zip(items, paths, strict=True), sources,
                                                                                report, strict=True):
         identifier, prediction = item["id"], result["output"]
-        runtime = {**host, "sdk": "nirs4all", "engine": "nirs4all-r-sdk", "entrypoint": "nirs4all_fit+nirs4all_predict",
+        runtime = {**host, "sdk": "nirs4all", "engine": "nirs4all-r-sdk", "entrypoint": "nirs4all_run+nirs4all_predict",
                    "build_profile": "dev-release", "methods_revision": identity["revision"],
                    "methods_version": identity["version"], "native_library_sha256": identity["sha256"],
                    "cpp_archive_sha256": cpp["sha256"], "input_archive_sha256": primary["sha256"],
@@ -107,7 +107,7 @@ def qualify(preview, core, node, rscript, library, out):
         source = primary["recipe"]
         step = {**source["pipeline"][-1], "operator": f"n4m:{METHOD}"}
         recipe = {**source, "profile": R_PROFILE, "language": "R", "engine": runtime["engine"],
-                  "pipeline": [*source["pipeline"][:-1], step], "sdk_calls": ["nirs4all::nirs4all_fit", "nirs4all::nirs4all_predict"]}
+                  "pipeline": [*source["pipeline"][:-1], step], "sdk_calls": ["nirs4all::nirs4all_run", "nirs4all::nirs4all_predict"]}
         run = {"id": RUN, "mode": "in-n4a", "role": "binding", "recipe": recipe, "runtime": runtime, "outputs": [prediction]}
         left = primary_path.stem
         rule = {"left": left, "right": RUN, "metric": "max_abs", "tolerance": item["tolerance"]}
@@ -163,7 +163,7 @@ def measure_fixtures(args):
                 digest = sha256_file(Path(job["recipe"]))
                 if record["recipe_sha256"] != digest:
                     raise ValueError(f"{job['id']}: R SDK read a different recipe")
-                row["sdk_execution"] = {"entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                row["sdk_execution"] = {"entry_point": "nirs4all::nirs4all_run / nirs4all::nirs4all_predict",
                                         "recipe_format": "json", "recipe_sha256": digest}
             rows.append(row)
     write_json(args.out / "summary.json", {"observations": rows})

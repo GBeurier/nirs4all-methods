@@ -14,7 +14,7 @@ from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding.model_references.common import compare, py_version
 from benchmarks.cross_binding.model_references.rolling_ball import baseline_rolling_ball
-from benchmarks.cross_binding.pipeline_qualification import run_sdk_strict
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.published_references.baselines import pybaselines_baseline
 from benchmarks.cross_binding.published_references.scenarios import scenario_data
 
@@ -91,6 +91,7 @@ def run(scenario, half_window, smooth_half_window):
             for partition, values in (("train", fit), ("test", query)):
                 dataset.add_samples(values, indexes={"partition": partition})
                 dataset.add_targets(np.linspace(0.01, 1.2, len(values)))
+            dataset.declare({"task_type": "regression", "forced": True})
             pipeline = [
                 RollingBallCapture(
                     route, str(directory), half_window, smooth_half_window
@@ -98,15 +99,7 @@ def run(scenario, half_window, smooth_half_window):
                 KFold(n_splits=3),
                 {"model": Ridge(alpha=1.0)},
             ]
-            _, receipt = run_sdk_strict(
-                pipeline,
-                dataset,
-                workspace_path=str(root / f"work-{route}"),
-                save_artifacts=False,
-                save_charts=False,
-                refit=False,
-                verbose=0,
-            )
+            _, receipt, _ = python_sdk.run(pipeline, dataset, random_state=0)
             values, versions = _snapshots(directory)
             operators[route] = (values, versions, receipt)
     comparisons = []

@@ -35,11 +35,11 @@ static int invoke(void* user, int operation, const unsigned char* text, size_t l
     return status;
 }
 
-SEXP n4a_r_execute_nested_stack(SEXP source, SEXP controller, SEXP sdk) {
+SEXP n4a_r_execute_nested_stack(SEXP source, SEXP controller) {
     if (TYPEOF(source) != STRSXP || XLENGTH(source) != 1 || STRING_ELT(source, 0) == NA_STRING ||
         !Rf_isFunction(controller)) Rf_error("Expected recipe text and an R controller");
     const char* text = CHAR(STRING_ELT(source, 0));
-    StackReply result = n4a_stack_run((const unsigned char*)text, strlen(text), invoke, (void*)controller, Rf_asLogical(sdk));
+    StackReply result = n4a_stack_run((const unsigned char*)text, strlen(text), invoke, (void*)controller);
     if (result.length > INT_MAX) { n4a_stack_reply_free(result); Rf_error("Nested stack response exceeds R text capacity"); }
     SEXP value = PROTECT(Rf_ScalarString(Rf_mkCharLenCE((const char*)result.bytes, (int)result.length, CE_UTF8)));
     n4a_stack_reply_free(result);

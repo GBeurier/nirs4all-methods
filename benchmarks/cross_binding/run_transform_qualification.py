@@ -9,16 +9,12 @@ import hashlib
 import json
 import platform
 import subprocess
-import sys
-import warnings
 from collections.abc import Callable
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from importlib.metadata import version
 from itertools import product
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import n4m
 import nirs4all
@@ -90,8 +86,6 @@ from n4m.roles import (
     WeightedSNV,
 )
 from n4m.roles import Resampler as MethodsResampler
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.integrate import trapezoid
@@ -100,7 +94,12 @@ from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
 from scipy.signal import correlate, detrend, savgol_filter
 from scipy.stats import entropy, median_abs_deviation
-from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.base import (
+    BaseEstimator,
+    OneToOneFeatureMixin,
+    TransformerMixin,
+    clone,
+)
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA, TruncatedSVD
 from sklearn.linear_model import LinearRegression
@@ -114,14 +113,13 @@ from sklearn.preprocessing import (
 from sklearn.preprocessing import normalize as sklearn_normalize
 from sklearn.preprocessing import scale as sklearn_scale
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.matched_typed_evidence import compare
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.reference_identity_proof import worker_module
@@ -343,6 +341,10 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         type(self)._record("transform", values)
         values = self.transformer_.transform(values)
         return values * self.signs_ if self.orient_components else values
+
+
+class AlignedTransformer(OneToOneFeatureMixin, Float64Transformer):
+    """A transform with one column for each input column, so that the SDK keeps the spectral axis."""
 
 
 def gradient(X, *, order, delta, edge_order, axis):
@@ -914,49 +916,29 @@ REFERENCE_FUNCTIONS = {
 }
 
 
-@register_controller
-class CaptureSpectra(OperatorController):
-    captured = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
-
-    @classmethod
-    def use_multi_source(cls):
-        return True
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        selector = context.with_partition("test").selector
-        ids = dataset.metadata(selector, columns=["sample_id"])["sample_id"].to_list()
-        values = dataset.x(selector)
-        kind = step_info.original_step[CAPTURE]
-        if kind in POSITIONAL_OUTPUT_UNITS:
-            if kind == "component_scores":
-                if dataset.headers(0) is not None:
-                    raise ValueError(
-                        "Component scores must not inherit spectral coordinates"
-                    )
-            elif kind == "ordinal_bin_indices":
-                if not np.all((values >= 0) & (values == np.trunc(values))):
-                    raise ValueError("Ordinal bin indices must be nonnegative integers")
-            elif dataset.header_unit(0) != "index":
-                raise ValueError("Feature output requires a positional input axis")
-            output = positional_output(kind, ids, values)
-        else:
-            unit = dataset.header_unit(0)
-            if unit == UNIT:
-                axis, accessor = dataset.wavelengths_cm1(), "wavelengths_cm1"
-            elif unit == "nm":
-                axis, accessor = dataset.wavelengths_nm(), "wavelengths_nm"
-            else:
+def captured_spectra(result, kind, inputs: dict) -> dict:
+    """The held-out rows as the final model of an SDK run reads them, with the axis that the SDK gives them."""
+    query = inputs["evaluate"]
+    [rows] = nirs4all.transform(result, np.asarray(query["x"], dtype=np.float64), sample_ids=query["sample_ids"])
+    [source] = rows.sources or [{"unit": None, "coordinates": None}]
+    unit, axis = source["unit"], source["coordinates"]
+    if kind in POSITIONAL_OUTPUT_UNITS:
+        if kind == "component_scores":
+            if axis is not None:
                 raise ValueError(
-                    f"Expected physical spectral coordinates, found {unit}"
+                    "Component scores must not inherit spectral coordinates"
                 )
-            output = spectra(ids, axis, values, f"SDK SpectroDataset.{accessor}()")
-            output["axis_unit"] = unit
-        type(self).captured = output
-        return context, None
+        elif kind == "ordinal_bin_indices":
+            if not np.all((rows.values >= 0) & (rows.values == np.trunc(rows.values))):
+                raise ValueError("Ordinal bin indices must be nonnegative integers")
+        elif query["axis_unit"] != "index":
+            raise ValueError("Feature output requires a positional input axis")
+        return positional_output(kind, rows.sample_ids, rows.values)
+    if unit not in (UNIT, "nm") or axis is None:
+        raise ValueError(f"Expected physical spectral coordinates, found {unit}")
+    output = spectra(rows.sample_ids, axis, rows.values, "Columns of nirs4all.transform")
+    output["axis_unit"] = unit
+    return output
 
 
 def spectra(ids: list[str], axis, values, axis_provenance: str) -> dict:
@@ -1113,74 +1095,21 @@ def _sdk_transform(
     if "controller" in recipe["pipeline"][0]:
         # Paired-domain, external-parameter, axis-conversion and encoding
         # archives carry their SDK controller; replay them through its owner.
-        from benchmarks.cross_binding.run_domain_transform_qualification import (
-            sdk_run,
-        )
+        from benchmarks.cross_binding import run_domain_transform_qualification as domain
 
-        return sdk_run(scenario, inputs, recipe)
-    dataset = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        values = np.asarray(block["x"], dtype=block.get("x_dtype"))
-        dataset.add_samples(
-            values,
-            indexes={"partition": partition},
-            headers=[str(v) for v in block["axis"]],
-            header_unit=block["axis_unit"],
-        )
-        # Unsupervised graphs still require bookkeeping targets in the SDK.
-        target = block.get("y")
-        dataset.add_targets(
-            np.asarray(target, dtype=float)
-            if target is not None
-            else np.arange(len(block["x"]), dtype=float)
-        )
-        dataset.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
-        if "x_dtype" in block:
-            stored = dataset.x({"partition": partition})
-            if stored.dtype != values.dtype or not np.array_equal(stored, values):
-                raise ValueError(
-                    f"{scenario}: SDK changed the {role} input values or dtype"
-                )
-
+        return domain.sdk_run(scenario, inputs, recipe)
     transform, observer = recipe["pipeline"]
     estimator = estimator_factory(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
-    if recipe.get("compute_dtype") == "float64" and not isinstance(
-        estimator, (SpectraTransformerMixin, MethodsResampler)
-    ):
-        estimator = Float64Transformer(
+    if not isinstance(estimator, (SpectraTransformerMixin, MethodsResampler)):
+        wrapper = Float64Transformer if output_kind in POSITIONAL_OUTPUT_UNITS else AlignedTransformer
+        estimator = wrapper(
             estimator, orient_components=output_kind == "component_scores"
         )
-    CaptureSpectra.captured = None
-    with (
-        TemporaryDirectory() as workspace,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        recipe_path = Path(workspace) / "pipeline.json"
-        execution = write_sdk_pipeline(recipe_path, [estimator, {observer["operator"]: output_kind}])
-        started = perf_counter()
-        _, receipt = run_sdk_strict(
-            str(recipe_path),
-            dataset,
-            engine=recipe.get("engine", SDK_ENGINE),
-            workspace_path=workspace,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        # Stop before the harness removes its temporary workspace, as the other
-        # public SDK drivers do: that cleanup is not part of the SDK run.
-        elapsed_ms = (perf_counter() - started) * 1000
-    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught):
-        raise RuntimeError("The SDK reported a legacy execution during a strict DAG-ML run")
-    if CaptureSpectra.captured is None:
-        raise RuntimeError("The strict SDK route did not collect held-out spectra")
-    route = {**receipt, "sdk_execution": execution}
-    return CaptureSpectra.captured, route, elapsed_ms
+    # The model of the run needs a target, also after an unsupervised transform.
+    data = python_sdk.dataset(scenario, inputs)
+    result, _, _, route, elapsed_ms = python_sdk.capture([estimator], data, engine=recipe.get("engine", SDK_ENGINE))
+    return captured_spectra(result, output_kind, inputs), route, elapsed_ms
 
 
 def measure(
@@ -1540,13 +1469,15 @@ def selected_profiles(profiles: list) -> list:
 
 
 def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
+    entry_point = route["sdk_execution"]["entry_point"]
     return {
         **runtime,
+        "entrypoint": entry_point,
         "route": route,
         "execution_engine": route["engine"],
         "elapsed_ms": elapsed_ms,
         "timing_scope": (
-            "One nirs4all.run call including SDK setup, fitting, transform, "
+            f"One {entry_point} call including SDK setup, fitting, transform, "
             "capture and report generation; excludes dataset construction and archive I/O"
         ),
         **attestation_for(route),

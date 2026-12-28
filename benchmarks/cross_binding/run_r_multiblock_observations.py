@@ -21,6 +21,7 @@ from benchmarks.cross_binding.host_diagnostic_charts import (
 )
 from benchmarks.cross_binding.pipeline_qualification import collect, write_json
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
+    ENTRYPOINT,
     fingerprint,
     r_settings,
     read_verified,
@@ -46,7 +47,7 @@ def expected_inputs(dataset: dict, recipe: dict) -> dict:
         "fit_ids": fit["sample_ids"], "output_ids": query["sample_ids"],
         "fit_x_sha256": fingerprint(fit["x"]), "output_x_sha256": fingerprint(query["x"]),
         "fit_y_sha256": None if fit["y"] is None else fingerprint(fit["y"]),
-        "entrypoint": "nirs4all::nirs4all_fit_role_recipe" if holdout else "nirs4all::nirs4all_fit",
+        "entrypoint": ENTRYPOINT,
     }
 
 

@@ -28,7 +28,7 @@ def modern_node():
 
 NODE = modern_node()
 
-# Row-major output of a fake two-target role pipeline. A column-major reading
+# Row-major output of a fake two-target SDK. A column-major reading
 # would yield [[1, 3], [5, 2], [4, 6]] and must not compare equal.
 SCRIPT = r"""
 import { pathToFileURL } from "node:url";
@@ -49,25 +49,23 @@ const recipe = {
   pipeline: [{ class: "n4m:models.pls.pcr", params: { n_components: 1 } }],
 };
 const fake = (cols, fitted = {}) => ({
-  async fit(config, input) {
-    Object.assign(fitted, { config, y: input.y });
-    return {
-      predict: ({ rows }) => ({ rows, cols, data: Float64Array.from([1, 2, 3, 4, 5, 6].slice(0, rows * cols)) }),
-      dispose() { fitted.disposed = true; },
-    };
-  },
+  use_wasm() {},
+  dataset: (X, y) => ({ y }),
+  run: (config, { y }) => Object.assign(fitted, { config, y }),
+  predict: (model, { X }) => ({ y_pred: X.map((_, i) => Array.from({ length: cols }, (_, j) => i * cols + j + 1)) }),
 });
+const methods = { manifest: () => ({ methods: [] }) };
 const attempt = (f) => { try { return f(); } catch (error) { return `error: ${error.message}`; } };
 const stored = (ids, values) => ({ result: { outputs: [{ name: "prediction", sample_ids: ids, values }] } });
 
 const fitted = {};
-const observed = await sdkPredictions(fake(2, fitted), {}, recipe, dataset);
+const observed = await sdkPredictions(fake(2, fitted), methods, recipe, dataset);
 const ids = dataset.evaluate.sample_ids;
 const exact = stored(ids, [[1, 2], [3, 4], [5, 6]]);
 let singleColumn;
-try { await sdkPredictions(fake(1), {}, recipe, dataset); } catch (error) { singleColumn = error.message; }
+try { await sdkPredictions(fake(1), methods, recipe, dataset); } catch (error) { singleColumn = error.message; }
 console.log(JSON.stringify({
-  observed, fittedTargets: fitted.y, disposed: fitted.disposed, singleColumn,
+  observed, fittedTargets: fitted.y, singleColumn,
   exact: compare(ids, observed, exact, 0),
   permutedStorage: compare(ids, observed, stored(["e3", "e1", "e2"], [[5, 6], [1, 2], [3, 4]]), 0),
   swappedTargets: compare(ids, observed, stored(ids, [[2, 1], [4, 3], [6, 5]]), 0),
@@ -96,7 +94,6 @@ def test_two_target_replay_compares_each_target_by_sample_identity():
     result = json.loads(completed.stdout)
     assert result["observed"] == [[1, 2], [3, 4], [5, 6]]
     assert result["fittedTargets"] == [[1, 10], [2, 20], [3, 30], [4, 40]]
-    assert result["disposed"] is True
     assert "columns do not match" in result["singleColumn"]
     for key in ("exact", "permutedStorage"):
         assert result[key] == {"maxAbsoluteDifference": 0, "passed": True}

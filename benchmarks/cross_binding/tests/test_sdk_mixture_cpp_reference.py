@@ -193,25 +193,20 @@ def test_the_site_keeps_no_scientific_control_for_a_case_staged_with_its_cpp_ref
     assert case["comparison"] == {"metric": "Max absolute spectral difference", "value": 0.0, "status": "pass"}
 
 
-def test_the_sdk_role_call_is_executed_by_the_runner_with_the_recipe_arguments(monkeypatch):
+def test_the_runner_mixes_the_calibration_rows_of_the_sdk_run(monkeypatch):
     route = pytest.importorskip("benchmarks.cross_binding.sdk_mixture_route")
-    from n4m import roles
 
     data = inputs()
     x = np.asarray(data["fit"]["x"], dtype=np.float64)
     y = np.asarray(data["fit"]["y"], dtype=np.float64)[:, None]
-    answer = {"X": x, "Y": y, "partner_indices": np.asarray([1, 0, 1]), "primary_weights": np.full((3, 1), 0.5)}
+    partners, weights = np.asarray([1, 0, 1]), np.full((3, 1), 0.5)
+    answer = {"X": (x + x[partners]) / 2, "Y": (y + y[partners]) / 2, "partner_indices": partners, "primary_weights": weights}
     seen = []
     monkeypatch.setattr(route, "runner_lineage", lambda *args: seen.append(args) or answer)
-    original = roles.LocalMixup.run
-    with route.cpp_role_execution(METHOD, PARAMS, {"executable": "runner"}, data) as calls:
-        result = roles.LocalMixup(**PARAMS, return_lineage=True).run(x, y)
-    assert result is answer and len(seen) == 1 and seen[0][2] == PARAMS
+    output, receipt, _, calls = route.sdk_mixture(SCENARIO, data, recipe(CPP_AUGMENTATION_OPERATOR), native_runner={"executable": "runner"})
+    [(runner, method, params, rows, targets)] = seen
+    assert (runner, method, params) == ({"executable": "runner"}, METHOD, PARAMS)
+    assert np.array_equal(rows, x) and np.array_equal(targets, y)
     assert calls[0]["params"] == {**PARAMS, "return_lineage": True}
-    assert roles.LocalMixup.run is original
-    with pytest.raises(ValueError, match="role parameters"), route.cpp_role_execution(METHOD, PARAMS, {}, data):
-        roles.LocalMixup(**{**PARAMS, "seed": 2}, return_lineage=True).run(x, y)
-    with pytest.raises(ValueError, match="other calibration rows"), route.cpp_role_execution(METHOD, PARAMS, {}, data):
-        roles.LocalMixup(**PARAMS, return_lineage=True).run(x[::-1], y)
-    with pytest.raises(ValueError, match="0 role calls"), route.cpp_role_execution(METHOD, PARAMS, {}, data):
-        pass
+    assert output["parent_ids"] == [["cal-1", "cal-2"], ["cal-2", "cal-1"], ["cal-3", "cal-2"]]
+    assert receipt["sdk_execution"]["entry_point"] == "nirs4all.run"

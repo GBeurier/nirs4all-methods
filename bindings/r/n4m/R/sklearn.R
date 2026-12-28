@@ -67,6 +67,7 @@ pls <- function(formula, data, ncomp = 2L,
         if (is.null(dots$method)) args$method <- method
         return(do.call(pls_mdatools, c(args, dots)))
     }
+    if (...length()) .n4m_check_dots("unexpected fit input", setdiff(names(formals(sys.function())), "..."), ...)
     mf <- stats::model.frame(formula, data = data, na.action = na.action)
     tt <- stats::terms(mf)
     if (attr(tt, "response") == 0L) {
@@ -183,11 +184,12 @@ opls <- function(formula, data, ncomp = 2L,
 #' @param object A `n4m_fit` returned by [pls()].
 #' @param newdata A `data.frame` (or matrix). If `NULL`, predictions on
 #'   the training matrix are returned.
-#' @param ... Ignored (for S3 generic compatibility).
+#' @param ... Extra prediction inputs are rejected.
 #' @return Numeric vector (for single-target regression) or matrix
 #'   (multi-target).
 #' @export
 predict.n4m_fit <- function(object, newdata = NULL, ...) {
+    if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
     if (is.null(newdata)) {
         # Re-derive the training matrix from the original formula + data.
         # The model.frame from the original call is not retained

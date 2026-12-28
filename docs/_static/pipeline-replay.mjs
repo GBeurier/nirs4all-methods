@@ -66,9 +66,9 @@ async function replayBlocker(replay) {
 
 // Fit with the named inputs and predict the held-out rows. The archived dataset must hand Core exactly the
 // operands that the saved run fingerprinted; a local dataset differs by design and was admitted on its names.
-async function namedPredictions(N4mRolePipeline, methods, replay, dataset, local, evidence) {
+async function namedPredictions(core, methods, replay, dataset, local, evidence) {
   const named = await namedInputs();
-  const { values, planned } = await named.namedInputPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
+  const { values, planned } = await named.namedInputPredictions(core, methods, replay.recipe, dataset);
   evidence.requireEvidence(local || named.sameSealedInputs(planned.hashes, replay.run.runtime),
     "The named fit inputs differ from those that the saved run fingerprinted.");
   return values;
@@ -459,12 +459,12 @@ async function start(entry) {
     render();
     try {
       const { reference, replay, referenceValues, scenario } = archive;
-      const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk(scenario);
+      const [core, methods, { sdkPredictions }, evidence] = await sdk(scenario);
       const dataset = local?.dataset ?? replay.dataset;
       const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
       const predictions = replay.recipe.inputProfile === NAMED_FIT_INPUT_PROFILE
-        ? await namedPredictions(N4mRolePipeline, methods, replay, dataset, Boolean(local), evidence)
-        : await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
+        ? await namedPredictions(core, methods, replay, dataset, Boolean(local), evidence)
+        : await sdkPredictions(core, methods, replay.recipe, dataset);
       const comparisons = local ? undefined : [["Saved WASM run", replay], [recordedComparatorLabel(entry, scenario), archivedPrediction(reference, scenario.kind === "stack")]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
@@ -785,7 +785,7 @@ async function startSpectra(entry) {
             await requireMeasuredRuntime(current.wasmRuntime, replayBinding, evidence);
             const profile = replayBinding.recipe.inputProfile;
             if (sdk.POSITIONAL_PROFILE && profile === sdk.POSITIONAL_PROFILE) {
-              const output = await sdk.sdkPositionalOutput(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+              const output = await sdk.sdkPositionalOutput(core, methods, replayBinding.recipe, replayBinding.dataset);
               const saved = evidence.compareSpectra(output, output.values, replayBinding, 0);
               if (request === loadRequest) {
                 feedback.textContent = `Replayed ${ids.length} held-out samples · ${output.ownerOutputWidth} ${featureLabel} per sample · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run. ${saved.passed ? "The replay matches the saved run." : "The replay differs from the saved run."}`;
@@ -795,9 +795,9 @@ async function startSpectra(entry) {
             // A named-axis refit states its own output axis and unit through Core's typed spectra: the stored
             // spectra are compared with them, as the Node replay does.
             const typed = profile === sdk.NAMED_AXIS_PROFILE
-              ? await sdk.sdkNamedAxisSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset) : undefined;
+              ? await sdk.sdkNamedAxisSpectra(core, methods, replayBinding.recipe, replayBinding.dataset) : undefined;
             const values = typed?.values
-              ?? await sdk.sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+              ?? await sdk.sdkSpectra(core, methods, replayBinding.recipe, replayBinding.dataset);
             const evaluation = typed ?? replayBinding.dataset.evaluate;
             const saved = evidence.compareSpectra(evaluation, values, replayBinding, 0);
             const compareAtStoragePrecision = current.cppReference && current.spectralHostReceipt

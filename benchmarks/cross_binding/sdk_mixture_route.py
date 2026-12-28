@@ -1,38 +1,29 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Supervised Mixup and LocalMixup through the SDK ``sample_augmentation`` step.
+"""Supervised Mixup and LocalMixup as a step of a Core recipe.
 
-The recipe is ``[{sample_augmentation: {transformers: [n4m.roles.<Role>(...)], count: 1,
-selection: "all", variation_scope: "batch"}}, observer]`` run by ``nirs4all.run`` with the
-legacy engine. The SDK controller calls the role once with ``return_lineage=True`` on the
-non-excluded training rows and records each generated row with both parents, the primary
-weight and the mixed target. The observer only reads those rows back from the SDK dataset.
+``nirs4all_core.run_pipeline`` runs a recipe whose only step is the augmenter of Methods. Core mixes the training rows once
+and records each generated row with both parents, the primary weight and the mixed target. ``nirs4all.run`` gives the
+generator an own seed and does not return the parents, so it cannot give this observation.
 
-With the C++ operator, the same unchanged SDK controller runs, and the one role call it makes
-is executed by the standalone C ABI role runner instead of the Python binding. The parameters
-the SDK set and the matrices it passed are checked against the recipe and the archived rows.
+With the C++ operator, the final model of a ``nirs4all.run`` receives the calibration rows of the SDK and makes one call of
+the standalone C ABI role runner. The matrices it passed are checked against the archived rows.
 """
 
 from __future__ import annotations
 
 import hashlib
-import sys
-import warnings
-from contextlib import contextmanager, redirect_stdout
-from pathlib import Path
-from tempfile import TemporaryDirectory
+import json
 from time import perf_counter
-from unittest import mock
 
+import nirs4all_core
 import numpy as np
 from n4m import roles
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
+from sklearn.base import BaseEstimator, RegressorMixin
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_MIXTURE_CAPTURE as CAPTURE,
@@ -48,46 +39,31 @@ CONTROL = {"count": 1, "selection": "all", "variation_scope": "batch"}
 METHODS = ("augmentation.mixup.mixup", "augmentation.mixup.local_mixup")
 
 
-@register_controller
-class CaptureSdkMixture(OperatorController):
-    """Read generated rows, SDK lineage and targets back from the SDK dataset (no mutation)."""
+class RunnerMixture(RegressorMixin, BaseEstimator):
+    """Mix the ``rows`` of the whole calibration cohort with one call of the standalone C++ role runner."""
 
+    calls: list[dict] = []
     captured = None
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
+    def __init__(self, method, params, runner, rows):
+        self.method = method
+        self.params = params
+        self.runner = runner
+        self.rows = rows
 
-    @classmethod
-    def use_multi_source(cls):
-        return False
+    def fit(self, X, y, sample_ids=None):
+        if len(X) == self.rows:
+            target = y.reshape(-1, 1)
+            self.calls.append({
+                "call": "mixture", "params": {**self.params, "return_lineage": True},
+                "x_shape": list(X.shape), "y_shape": list(target.shape),
+                "x_raw_f64le_sha256": raw_sha256(X), "y_raw_f64le_sha256": raw_sha256(target),
+            })
+            type(self).captured = list(sample_ids), runner_lineage(self.runner, self.method, self.params, X, target)
+        return self
 
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        train, test = {"partition": "train"}, {"partition": "test"}
-        rows = dataset._indexer.x_indices(train).tolist()
-        base = dataset._indexer.x_indices(train, include_augmented=False).tolist()
-        lineage = dataset.mixture_lineage(rows)
-        names = dataset.metadata(train, columns=["sample_id"], include_augmented=False)["sample_id"].to_list()
-        labels = dict(zip(base, names, strict=True))
-        generated = [row for row, entry in zip(rows, lineage, strict=True) if entry is not None]
-        position = {row: i for i, row in enumerate(rows)}
-        picked = [position[row] for row in generated]
-        x, y = dataset.x(train), dataset.y(train).reshape(-1)
-        type(self).captured = {
-            "generated": generated,
-            "lineage": [entry for entry in lineage if entry is not None],
-            "labels": labels,
-            "x": x[picked],
-            "y": y[picked],
-            "axis": dataset.wavelengths_nm(),
-            "axis_unit": dataset.header_unit(0),
-            "base": (dataset.x(train, include_augmented=False),
-                     dataset.y(train, include_augmented=False).reshape(-1), [labels[b] for b in base]),
-            "test": (dataset.x(test), dataset.y(test).reshape(-1),
-                     dataset.metadata(test, columns=["sample_id"])["sample_id"].to_list()),
-            "untouched_rows": [row for row, entry in zip(rows, lineage, strict=True) if entry is None] == base,
-        }
-        return context, None
+    def predict(self, X):
+        return np.zeros(len(X))
 
 
 def mixture_ids(scenario: str, count: int) -> list[str]:
@@ -112,43 +88,8 @@ def runner_lineage(runner: dict, method: str, params: dict, x: np.ndarray, y: np
             "primary_weights": matrix_of(result["primary_weights"]["value"])}
 
 
-@contextmanager
-def cpp_role_execution(method: str, params: dict, runner: dict, inputs: dict):
-    """Execute the one role call of the SDK controller with the standalone C++ role runner.
-
-    The SDK controller selects supervised mixtures by the ``n4m.roles`` type of the role, so the
-    role keeps its type and only its native call is routed to the runner. The call must carry the
-    recipe parameters with ``return_lineage`` and the archived calibration rows and targets.
-    """
-    factory = roles.method_class(method)
-    fit = inputs["fit"]
-    expected = {"x": raw_sha256(np.asarray(fit["x"], dtype=np.float32)),
-                "y": raw_sha256(np.asarray(fit["y"], dtype=np.float32).reshape(-1, 1))}
-    calls: list[dict] = []
-
-    def run(role, X, y=None, **extra):
-        if calls or extra or type(role) is not factory:
-            raise ValueError(f"{method}: the SDK made an unexpected role call")
-        given = role.get_params()
-        if given != {**params, "return_lineage": True}:
-            raise ValueError(f"{method}: the SDK set role parameters {given}, not the recipe's")
-        x = np.asarray(X, dtype=np.float64)
-        target = np.asarray(y, dtype=np.float64).reshape(len(x), -1)
-        call = {"call": "mixture", "params": given, "x_shape": list(x.shape), "y_shape": list(target.shape),
-                "x_raw_f64le_sha256": raw_sha256(x), "y_raw_f64le_sha256": raw_sha256(target)}
-        if (call["x_raw_f64le_sha256"], call["y_raw_f64le_sha256"]) != (expected["x"], expected["y"]):
-            raise ValueError(f"{method}: the SDK passed other calibration rows or targets than the archive")
-        calls.append(call)
-        return runner_lineage(runner, method, params, x, target)
-
-    with mock.patch.object(factory, "run", run):
-        yield calls
-    if len(calls) != 1:
-        raise ValueError(f"{method}: the SDK made {len(calls)} role calls instead of one")
-
-
 def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None):
-    """Run the recipe through ``nirs4all.run``; return the mixture, engine receipt, time and role calls."""
+    """Run the recipe; return the mixture, engine receipt, time and role calls."""
     if [node["id"] for node in recipe["pipeline"]] != [
         "sample-control", "augmenter", "observer"
     ]:
@@ -163,53 +104,56 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
         raise ValueError(f"{scenario}: the recipe is not the supported supervised mixture step")
     if cpp and native_runner is None:
         raise ValueError(f"{scenario}: the C++ mixture requires the standalone role runner")
-    data = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        data.add_samples(np.asarray(block["x"], dtype=np.float32), indexes={"partition": partition},
-                         headers=[str(v) for v in block["axis"]], header_unit=block["axis_unit"])
-        data.add_targets(np.asarray(block["y"], dtype=np.float64))
-        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-    CaptureSdkMixture.captured = None
-    calls: list[dict] = []
-    with TemporaryDirectory() as work, warnings.catch_warnings(record=True) as caught, redirect_stdout(sys.stderr):
-        warnings.simplefilter("always")
-        steps = [{"sample_augmentation": {"transformers": [{"class": f"n4m.roles.{factory.__name__}",
-                                                           "params": transform["params"]}], **control["params"]}},
-                 {CAPTURE: True}]
-        path = Path(work) / "pipeline.json"
-        receipt = write_sdk_pipeline(path, steps)
-        start = perf_counter()
-        options = {"engine": recipe["engine"], "workspace_path": work, "save_artifacts": False, "save_charts": False,
-                   "refit": False, "verbose": 0}
-        if cpp:
-            with cpp_role_execution(method, transform["params"], native_runner, inputs) as calls:
-                _, engine_receipt = run_sdk_strict(str(path), data, **options)
-        else:
-            _, engine_receipt = run_sdk_strict(str(path), data, **options)
-        elapsed = (perf_counter() - start) * 1000
-    seen = CaptureSdkMixture.captured
-    if any(w.category.__name__ == "LegacyEngineUsageWarning" for w in caught) or seen is None:
-        raise ValueError(f"{scenario}: the strict SDK recipe did not capture mixed rows")
-    for (x, y, ids), role in ((seen["base"], "fit"), (seen["test"], "evaluate")):
-        block = inputs[role]
-        if ids != block["sample_ids"] or not np.array_equal(x, block["x"]) or not np.array_equal(y, block["y"]):
-            raise ValueError(f"{scenario}: the SDK step changed original {role} rows")
-    if not seen["untouched_rows"] or seen["axis_unit"] != inputs["fit"]["axis_unit"]:
-        raise ValueError(f"{scenario}: unexpected SDK row layout")
-    labels = seen["labels"]
-    output = spectra(mixture_ids(scenario, len(seen["generated"])), seen["axis"], seen["x"],
-                     "SDK SpectroDataset.wavelengths_nm()")
-    output.update(
-        axis_unit=seen["axis_unit"],
-        partition=MIXED_CALIBRATION,
-        parent_ids=[[labels[primary], labels[partner]] for primary, partner, _ in seen["lineage"]],
-        parent_weights=[[weight, 1 - weight] for _, _, weight in seen["lineage"]],
-        y=seen["y"].tolist(),
-        sdk_sample_ids=seen["generated"],
-        sdk_parent_sample_ids=[[primary, partner] for primary, partner, _ in seen["lineage"]],
-    )
-    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed, calls
+    fit = inputs["fit"]
+    params = transform["params"]
+    if cpp:
+        data = python_sdk.dataset(scenario, inputs)
+        RunnerMixture.calls, RunnerMixture.captured = [], None
+        model = RunnerMixture(method, params, native_runner, len(fit["x"]))
+        _, receipt, elapsed = python_sdk.run([python_sdk.one_fold(data), model], data, engine=recipe["engine"], random_state=0)
+        calls = RunnerMixture.calls
+        ids, result = RunnerMixture.captured
+        x, y = np.asarray(fit["x"], dtype=np.float64), np.asarray(fit["y"], dtype=np.float64).reshape(-1, 1)
+        if [(call["x_raw_f64le_sha256"], call["y_raw_f64le_sha256"]) for call in calls] != [(raw_sha256(x), raw_sha256(y))]:
+            raise ValueError(f"{scenario}: the SDK passed other calibration rows or targets than the archive")
+        mixed, targets, weights = result["X"], result["Y"], result["primary_weights"]
+        partners = result["partner_indices"]
+    else:
+        calls = []
+        ids, mixed, targets, partners, weights, receipt, elapsed = core_mixture(fit, method, params)
+    if ids != fit["sample_ids"]:
+        raise ValueError(f"{scenario}: the SDK step changed the order of the fit rows")
+    output = lineage_output(scenario, inputs, mixed, targets, partners, weights, "Calibration input spectral axis")
+    return output, receipt, elapsed, calls
+
+
+def core_mixture(fit: dict, method: str, params: dict) -> tuple:
+    """Run the augmenter in a Core recipe and read the generated rows, their parents and their weights."""
+    ids = fit["sample_ids"]
+    step = {"method_id": method, "role": "augmenter", "params": params,
+            "augmentation_policy": {"sample_scope": "train_only", "feature_scope": "none"}}
+    recipe = {"steps": [step], "candidates": [{}]}
+    x = np.asarray(fit["x"], dtype=np.float64)
+    data = nirs4all_core.dataset({"spectra": x}, y=np.asarray(fit["y"], dtype=np.float64), sample_ids=ids, task_type="regression")
+    fold = {"fold_id": "fold0", "train_sample_ids": ids[1:], "validation_sample_ids": ids[:1]}
+    start = perf_counter()
+    run = nirs4all_core.run_pipeline(data, recipe, folds=[fold])
+    elapsed = (perf_counter() - start) * 1000
+    block = run.to_dict()["blocks"][-1]
+    size = len(ids)
+    if (block["phase"] != "REFIT" or block["parents"] != ids or len(block["values"]) != 2 * size
+            or not np.array_equal(block["values"][:size], x)):
+        raise ValueError(f"{method}: the Core step changed the original fit rows")
+    text = json.dumps(recipe, allow_nan=False)
+    receipt = {
+        "engine": "dag-ml", "execution_profile": "strict",
+        "sdk_execution": {"entry_point": "nirs4all_core.run_pipeline", "recipe_format": "json", "recipe": text,
+                          "recipe_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()},
+    }
+    partners = [ids.index(row["partner"]) for row in block["mixing"]]
+    weights = [row["primary_weight"] for row in block["mixing"]]
+    return (block["sample_ids"][:size], np.asarray(block["values"][size:]), np.asarray(block["targets"][size:]),
+            partners, weights, receipt, elapsed)
 
 
 def lineage_output(scenario: str, inputs: dict, mixed, targets, partners, weights, provenance: str) -> dict:

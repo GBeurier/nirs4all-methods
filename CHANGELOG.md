@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.11.0] - Unreleased
 
+JavaScript and R now reject unknown estimator inputs and name the accepted keys, including `sampleWeight` in JavaScript.
+
 Every language: `preprocessing.resampling.resampler` accepts an axis from high to
 low, such as FT-NIR wavenumbers from 10000 to 4000 cm-1, for the spectra and for the
 target grid. The result is that of the same columns in rising order, as with scipy

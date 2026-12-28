@@ -4,7 +4,7 @@
 For each sealed ``python-binding`` archive of the supported SDK ``sample_augmentation`` mixture
 step, this runner (1) checks the archive against the two-parent contract and reruns its recipe,
 which must reproduce it exactly, (2) runs the same recipe with the standalone C ABI role runner as
-the augmenter inside the unchanged SDK controller (``cpp-sdk-reference``, sealed in-n4a), and
+the augmenter in the final model of an SDK run (``cpp-sdk-reference``, sealed in-n4a), and
 (3) records two controls outside the SDK: the role runner called directly and the independent
 two-parent equation. Only the C++ SDK run is sealed; the binding archives are never rewritten.
 """
@@ -50,9 +50,6 @@ def mixture_edge(runs: dict, left: str, right: str, kind: str, atol: float, *, b
     for key in ("name", "axis", "axis_unit", "sample_ids", "shape", "partition", "parent_ids"):
         if a[key] != b[key]:
             raise ValueError(f"{left} vs {right}: different {key}")
-    sdk_rows = all("sdk_sample_ids" in output for output in (a, b))
-    if sdk_rows and any(a[key] != b[key] for key in ("sdk_sample_ids", "sdk_parent_sample_ids")):
-        raise ValueError(f"{left} vs {right}: different SDK row identities")
     expected = np.asarray(b["values"], dtype=np.float64)
     if binary32_right:
         expected = expected.astype(np.float32).astype(np.float64)
@@ -62,7 +59,7 @@ def mixture_edge(runs: dict, left: str, right: str, kind: str, atol: float, *, b
         "max_weight_error": float(np.max(np.abs(np.asarray(a["parent_weights"]) - np.asarray(b["parent_weights"])))),
     }
     return {"left": left, "right": right, "comparison_kind": kind, "atol": atol, "rtol": 0.0,
-            "right_rounded_to_binary32": binary32_right, **errors, "sdk_row_identities_equal": sdk_rows,
+            "right_rounded_to_binary32": binary32_right, **errors,
             "status": "pass" if all(value <= atol for value in errors.values()) else "fail"}
 
 
@@ -134,8 +131,7 @@ def qualify(args) -> int:
                 validate_mixed_calibration(output, inputs, method_id=method)
                 # Fresh-process-equivalent rerun of the binding route of this module on the archived recipe.
                 rerun, receipt, _, _ = sdk_mixture(case["id"], inputs, recipe)
-                keys = ("sample_ids", "axis", "axis_unit", "values", "parent_ids", "parent_weights", "y",
-                        "sdk_sample_ids", "sdk_parent_sample_ids")
+                keys = ("sample_ids", "axis", "axis_unit", "values", "parent_ids", "parent_weights", "y")
                 rerun_exact = {key: rerun[key] == output[key] for key in keys}
                 if not all(rerun_exact.values()) or receipt != source["route"]:
                     raise ValueError(f"{method}/{case['id']}: this route does not reproduce the sealed archive {rerun_exact}")

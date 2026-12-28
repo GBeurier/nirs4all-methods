@@ -44,7 +44,6 @@ def replay(scenario, method, operation, inputs, recipe):
             inputs,
             recipe,
             record_refit_inputs=True,
-            require_recipe_file=True,
         )
         field = result["outputs"][0]
         payload = {key: field[key] for key in ("sample_ids", "values")}

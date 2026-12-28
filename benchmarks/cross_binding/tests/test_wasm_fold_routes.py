@@ -12,7 +12,7 @@ from benchmarks.cross_binding import run_wasm_fold_routes as routes
 
 IDS = ["s1", "s2", "s3", "s4"]
 IDENTITY = {**{key: f"{index:064x}" for index, key in enumerate(routes.IDENTITY_KEYS)},
-            "dag_ml_version": "0.7.1", "methods_version": "1.6.0+abi.2.26.0", "abi_version": [2, 26, 0],
+            "methods_version": "1.6.0+abi.2.26.0", "abi_version": [2, 26, 0],
             "node": "v22.21.1", "sdk_version": "0.7.0"}
 SETTINGS = {"core_revision": "c" * 40, "methods_revision": "m" * 40}
 OWNER = {
@@ -35,8 +35,8 @@ def test_the_profile_follows_the_owner_fold_design_and_each_has_its_own_route():
     assert routes.profile_of([{}]) == "holdout" and routes.profile_of([{}, {}]) == "cv"
     assert {spec["id"] for spec in routes.ROUTES.values()} == routes.ROUTE_IDS
     # DAG-ML ranks candidates by CV; the one-fold bank scores exactly one fixed candidate.
-    assert len(routes.PIPELINES["cv"]["candidates"]) > 1
-    assert len(routes.PIPELINES["holdout"]["candidates"]) == 1
+    assert len(routes.PIPELINES["cv"][-1]["_or_"]) > 1
+    assert "model" in routes.PIPELINES["holdout"][-1]
 
 
 def test_the_control_moves_one_fold_defining_parameter_and_leaves_the_case_untouched():
@@ -65,7 +65,7 @@ def test_a_sealed_run_records_the_signed_folds_recipe_seed_and_module_identity()
     step = run["recipe"]["pipeline"][0]
     assert run["recipe"]["language"] == "JavaScript" and run["recipe"]["profile"] == run_splitter_cohort.PROFILE
     assert step["params"] == {"n_splits": 2, "seed": 7} and step["group_by"] == "cv_group"
-    assert step["workflow"] == "browser_cv_refit_replay" and step["operator"] == "nirs4all.runBrowserPipeline"
+    assert step["workflow"] == "browser_cv_refit_replay" and step["operator"] == "nirs4all.run"
     assert step["learner"] == {"pipeline": routes.PIPELINES["cv"], "seed": routes.SEED}
     runtime = run["runtime"]
     assert (runtime["sdk"], runtime["seed"], runtime["sdk_git_commit"]) == ("nirs4all-core-wasm", 91, "c" * 40)

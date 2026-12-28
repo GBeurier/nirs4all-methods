@@ -151,6 +151,7 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
 #' @return Numeric vector for one target, otherwise a matrix.
 #' @export
 predict.n4m_affine_fit <- function(object, newdata, ...) {
+  if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
   if (!is.matrix(newdata) || !is.numeric(newdata) ||
       ncol(newdata) != object$n_features_in || anyNA(newdata) ||
       any(!is.finite(newdata)))

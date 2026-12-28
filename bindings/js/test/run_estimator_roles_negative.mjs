@@ -92,6 +92,14 @@ for (const c of fixture.cases) {
 
 // JS-side conversions name the argument before any native call.
 const y = Float64Array.from(fixture.x_train.map((r) => r[0]));
+const typo = { sample_weight: y };
+const ridge = new n4m.Ridge();
+assert.throws(() => ridge.fit(xTrain, y, typo), /sample_weight.*sampleWeight/);
+assert.throws(() => new n4m.Ridge({ alhpa: undefined }).fit(xTrain, y), /alhpa.*alpha/);
+const pipeline = n4m.RolePipeline.fromSteps(["models.regularized.ridge"]);
+assert.throws(() => pipeline.fit(xTrain, y, typo), /sample_weight.*sampleWeight/);
+assert.throws(() => pipeline.transform(xTest, undefined, { external_parameter: y }), /external_parameter.*externalParameter/);
+pipeline.dispose();
 assert.throws(() => new n4m.Ridge().fit(xTrain, y.subarray(0, 20)), /y must have length 40/);
 assert.throws(() => new n4m.Ridge().fit({ data: xTrain.data, rows: 40, cols: 7 }, y), /X must be/);
 assert.throws(() => new n4m.PLSLDA().fit(xTrain, new Array(40).fill(0.5)), /labels must contain integers/);

@@ -45,18 +45,19 @@ try
   end
   started = tic();
   if isfield(item, 'sdk_recipe')
-    controllers = containers.Map();
-    controllers(item.method_id) = @(params) struct( ...
-        'fit', @(x, y) n4m.procedure(item.method_id, x, decode_params(params.entries), [], y, aux), ...
-        'apply', @(state, query) fold_ranks(state.folds, size(query, 1)));
-    executed = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
+    beside = {};
+    if isempty(Y), Y = (0:item.rows - 1).'; end
+    if isfield(aux, 'groups'), beside = {'groups', aux.groups}; end
+    ids = arrayfun(@(row) sprintf('r%d', row), 1:item.rows, 'UniformOutput', false);
+    run = nirs4all.run(item.sdk_recipe, nirs4all.dataset(X, Y, 'sample_ids', ids, beside{:}), ...
+                       'save_artifacts', false, 'save_charts', false);
   else
     native = n4m.procedure(item.method_id, X, decode_params(item.params), [], Y, aux);
   end
   elapsed_ms = toc(started) * 1000;
   if isfield(item, 'sdk_recipe')
     result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
-    result.fold_ranks = executed.values;
+    result.fold_ranks = fold_ranks(jsondecode(nirs4all.native_json(run)).split.fold_set.folds, item.rows);
   else
     folds = cell(1, numel(native.folds));
     for f = 1:numel(native.folds)
@@ -78,8 +79,8 @@ end
 function values = fold_ranks(folds, n)
 values = zeros(n, numel(folds));
 for f = 1:numel(folds)
-    train = double(folds(f).train) + 1;
-    test = double(folds(f).test) + 1;
+    train = cellfun(@(id) sscanf(id, 'r%d'), folds(f).train_sample_ids);
+    test = cellfun(@(id) sscanf(id, 'r%d'), folds(f).validation_sample_ids);
     if ~isequal(sort([train(:); test(:)]), (1:n).')
         error('splitter_hosts:folds', 'The splitter did not partition the calibration rows.');
     end

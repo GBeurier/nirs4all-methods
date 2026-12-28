@@ -215,7 +215,7 @@ def library_rows(root, method, case, sdk, node):
                     or package["version"] != runtime["library_version"]
                     or attestation["callables"] != {CALLS[implementation]: 2 if implementation == SKLEARN_PRESS else 1}):
                 raise ValueError(f"{case['id']}: the Python SDK did not call the pinned stock function")
-        elif runtime["entrypoint"] != "nirs4all::nirs4all_fit" or not runtime.get("driver_sha256"):
+        elif runtime["entrypoint"] != "nirs4all::nirs4all_run" or not runtime.get("driver_sha256"):
             raise ValueError(f"{case['id']}: the R SDK did not execute the stock comparison")
         output, = record["result"]["outputs"]
         measured = {"name": runtime["library"], "symbol": implementation, "version": runtime["library_version"],

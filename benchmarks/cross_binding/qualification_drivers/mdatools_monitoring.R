@@ -38,7 +38,7 @@ if (params$n_components != 1L || params$center_x != params$center_y ||
 
 captured <- new.env()
 stock_call <- function(X, y) {
-    if (!identical(rownames(X), fit_ids) || !identical(unname(X), unname(fit_x)) ||
+    if (!identical(unname(X), unname(fit_x)) ||
         !identical(as.numeric(y), as.numeric(fit_y))) {
       stop("The R SDK changed the stored calibration operands.", call. = FALSE)
     }
@@ -77,24 +77,33 @@ stock_call <- function(X, y) {
 }
 direct <- identical(plan$mode, "direct")
 if (!direct) {
-  controller <- nirs4all::nirs4all_controller(
-    fit = stock_call,
-    predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
-    name = "mdatools_pls_monitoring"
-  )
+  source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))), "sdk_fit.R"))
+  # Core calls these functions in another R process, which receives a copy of these objects and leaves its record in a file.
+  record <- tempfile(fileext = ".rds")
+  controller <- local({
+    environment(stock_call) <- environment()
+    nirs4all::nirs4all_controller(function(X, y) {
+      if (nrow(X) == length(fit_ids)) {
+        stock_call(X, y)
+        saveRDS(as.list(captured), record)
+      }
+      list()
+    }, function(state, X) numeric(nrow(X)))
+  }, list2env(as.list(globalenv())))
 }
 started <- Sys.time()
 if (direct) {
   invisible(stock_call(fit_x, fit_y))
 } else {
-  invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), fit_x, fit_y))
+  invisible(fit_recipe(list(list(model = controller)), fit_x, fit_y, rownames(fit_x)))
 }
 elapsed_ms <- as.double(difftime(Sys.time(), started, units = "secs")) * 1000
+if (!direct) captured <- readRDS(record)
 stopifnot(is.list(captured$raw), is.list(captured$adapted))
 runtime <- list(
   sdk = if (direct) NULL else "nirs4all-r",
   sdk_version = if (direct) NULL else as.character(utils::packageVersion("nirs4all")),
-  entrypoint = if (direct) "mdatools::pls" else "nirs4all::nirs4all_fit",
+  entrypoint = if (direct) "mdatools::pls" else "nirs4all::nirs4all_run",
   language_version = as.character(getRversion()),
   library = "mdatools", library_version = as.character(utils::packageVersion("mdatools")),
   elapsed_ms = elapsed_ms,

@@ -271,6 +271,8 @@ def scenario_from_live(case, name: str) -> dict:
     reference = case.reference()
     external = None
     if case.external_reference:  # evaluated in a separate interpreter, which reports its versions
+        from benchmarks.cross_binding import diagnostic_live_cases
+
         reference, versions = reference
         interpreter = os.environ.get("N4M_SCIPY_FITPACK_PYTHON")
         if case.method == diagnostic_live_cases.RELATIVE_GAIN:

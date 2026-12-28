@@ -199,7 +199,7 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision, packa
     if learner.get("operator") == "OmicsPLS::o2m":
         driver = Path(__file__).with_name("qualification_drivers") / "omicspls_reference.R"
         if (runtime.get("sdk") != "nirs4all-r"
-                or runtime.get("entrypoint") != "nirs4all::nirs4all_fit + nirs4all::nirs4all_predict"
+                or runtime.get("entrypoint") != "nirs4all::nirs4all_run + nirs4all::nirs4all_predict"
                 or not runtime.get("sdk_revision") or not runtime.get("sdk_package_sha256")
                 or runtime.get("driver_sha256") != sha(driver.read_bytes())):
             raise ValueError(f"{method}/{identifier}: the R reference lacks its SDK and driver identity")

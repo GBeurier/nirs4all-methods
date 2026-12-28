@@ -6,21 +6,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sys
-import warnings
 from collections import defaultdict
-from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
+from sklearn.base import BaseEstimator, RegressorMixin
 
+from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
@@ -29,9 +24,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
     validate_mixed_calibration,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_mixup_law import nonself_neighbors
 from benchmarks.cross_binding.run_augmentation_qualification import augmentation_inputs
@@ -49,7 +42,6 @@ from benchmarks.cross_binding.run_transform_qualification import (
 
 MIX = "qualification_mix_calibration"
 CAPTURE = "qualification_capture_mixed_calibration"
-METADATA = ["sample_id", "parent_0", "parent_1", "weight_0", "weight_1"]
 METHODS = {
     "augmentation.mixup.mixup": roles.Mixup,
     "augmentation.mixup.local_mixup": roles.LocalMixup,
@@ -84,196 +76,98 @@ def independent_mix(
     )
 
 
-@register_controller
-class MixCalibration(OperatorController):
-    """Call the declared joint augmentation and append independent SDK records."""
+class MixCalibration(RegressorMixin, BaseEstimator):
+    """Mix the calibration rows and targets that the SDK gives to the final model.
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == MIX
-
-    @classmethod
-    def use_multi_source(cls):
-        return False
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        config = step_info.original_step[MIX]
-        train = context.with_partition("train").selector
-        x = np.asarray(dataset.x(train), dtype=np.float64)
-        y = np.asarray(dataset.y(train), dtype=np.float64).reshape(-1, 1)
-        ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
-        factory = METHODS[config["method"]]
-        if config["operator"] == CPP_AUGMENTATION_OPERATOR:
-            method = config["method"]
-            if (ids != config["fit_sample_ids"]
-                    or config.get("lineage_observation") != "joint-target-identity-basis-v1"):
-                raise ValueError(f"{method}: the SDK passed different mixture calibration identities")
-            # Jointly mixing a calibration identity basis exposes the native
-            # parent weights. Only the real first target enters SDK storage.
-            basis = np.column_stack((y, np.eye(len(x))))
-            request = {"id": method, "op": "procedure", "method_id": method,
-                       "params": config["params"], "inputs": {"X": mat(x), "Y": mat(basis)}}
-            result = run_role_request(config["native_runner"], request)["result"]
-            mixed, observation = (matrix_of(result[key]["value"]) for key in ("X", "Y"))
-            targets, parent_rows = observation[:, :1], observation[:, 1:]
-            if parent_rows.shape != (len(x), len(x)):
-                raise ValueError("The native mixture changed the shape of the calibration identity basis")
-            weights = parent_rows.diagonal()
-            partners = []
-            for row, lineage in enumerate(parent_rows):
-                nonzero = np.flatnonzero(lineage)
-                if (len(nonzero) != 2 or row not in nonzero
-                        or not np.isclose(lineage.sum(), 1, atol=1e-14, rtol=0)):
-                    raise ValueError("The native mixture must identify two distinct parents with unit total weight")
-                (partner,) = nonzero[nonzero != row]
-                partners.append(partner)
-        elif config["operator"] == f"n4m.roles.{factory.__name__}":
-            parameters = {**config["params"], "return_lineage": True}
-            result = factory(**parameters).run(x, y)
-            mixed, targets = result["X"], result["Y"]
-            partners = result["partner_indices"]
-            weights = result["primary_weights"].ravel()
-        elif config["operator"] in {
-            "numpy_reference.PCG64Mixup",
-            "scipy_reference.PCG64Mixup",
-        }:
-            mixed, targets, partners, weights = independent_mix(x, y, config["params"])
-        else:
-            raise ValueError(f"Unknown joint augmentation {config['operator']!r}")
-        meta = []
-        for row, (partner, weight) in enumerate(zip(partners, weights, strict=True)):
-            if not (0 <= partner < len(ids) and partner != row and 0 < weight < 1):
-                raise ValueError(
-                    "This witness requires two distinct parents with identifiable weights"
-                )
-            meta.append(
-                [
-                    f"mixture-{row + 1}",
-                    ids[row],
-                    ids[partner],
-                    float(weight).hex(),
-                    float(1 - weight).hex(),
-                ]
-            )
-        dataset.add_samples(mixed, indexes={"partition": "train"})
-        dataset.add_targets(targets[:, 0])
-        dataset.add_metadata(np.asarray(meta), METADATA)
-        return context, None
-
-
-@register_controller
-class CaptureMixedCalibration(OperatorController):
-    """Read appended calibration records back from SDK storage."""
+    A Python step cannot change the targets, so the mixture is a part of the model. ``config`` is the augmenter step of
+    the recipe. The model of the fold does nothing, because it does not read the ``rows`` of the whole cohort.
+    """
 
     captured = None
 
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CAPTURE
+    def __init__(self, config, rows):
+        self.config = config
+        self.rows = rows
 
-    @classmethod
-    def use_multi_source(cls):
-        return False
+    def fit(self, X, y, sample_ids=None):
+        if len(X) == self.rows:
+            type(self).captured = (X.copy(), np.array(y), list(sample_ids), *mix_calibration(self.config, X, y.reshape(-1, 1)))
+        return self
 
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        train, test = (
-            context.with_partition(part).selector for part in ("train", "test")
-        )
-        meta = dataset.metadata(train, columns=METADATA)
-        generated = np.asarray([bool(value) for value in meta["parent_0"]])
-        train_x, train_y = dataset.x(train), dataset.y(train).reshape(-1)
-        rows = list(meta.filter(generated).iter_rows())
-        ids, first, second, weight_0, weight_1 = zip(*rows, strict=True)
-        output = spectra(
-            list(ids),
-            dataset.wavelengths_nm(),
-            train_x[generated],
-            "SDK SpectroDataset.wavelengths_nm()",
-        )
-        output.update(
-            partition=MIXED_CALIBRATION,
-            axis_unit=dataset.header_unit(0),
-            parent_ids=[list(pair) for pair in zip(first, second, strict=True)],
-            parent_weights=[
-                [float.fromhex(a), float.fromhex(b)]
-                for a, b in zip(weight_0, weight_1, strict=True)
-            ],
-            y=train_y[generated].tolist(),
-        )
-        type(self).captured = (
-            output,
-            (
-                train_x[~generated],
-                train_y[~generated],
-                list(meta.filter(~generated)["sample_id"]),
-            ),
-            (
-                dataset.x(test),
-                dataset.y(test).reshape(-1),
-                dataset.metadata(test, columns=["sample_id"])["sample_id"].to_list(),
-            ),
-        )
-        return context, None
+    def predict(self, X):
+        return np.zeros(len(X))
+
+
+def mix_calibration(config: dict, x, y) -> tuple:
+    """The mixed rows, their targets, the partner of each row and the weight of the row itself."""
+    method = config["method"]
+    factory = METHODS[method]
+    if config["operator"] == CPP_AUGMENTATION_OPERATOR:
+        if config.get("lineage_observation") != "joint-target-identity-basis-v1":
+            raise ValueError(f"{method}: the C++ mixture requires its calibration identity basis")
+        # Jointly mixing a calibration identity basis exposes the native
+        # parent weights. Only the real first target is recorded.
+        basis = np.column_stack((y, np.eye(len(x))))
+        request = {"id": method, "op": "procedure", "method_id": method,
+                   "params": config["params"], "inputs": {"X": mat(x), "Y": mat(basis)}}
+        result = run_role_request(config["native_runner"], request)["result"]
+        mixed, observation = (matrix_of(result[key]["value"]) for key in ("X", "Y"))
+        targets, parent_rows = observation[:, :1], observation[:, 1:]
+        if parent_rows.shape != (len(x), len(x)):
+            raise ValueError("The native mixture changed the shape of the calibration identity basis")
+        weights = parent_rows.diagonal()
+        partners = []
+        for row, lineage in enumerate(parent_rows):
+            nonzero = np.flatnonzero(lineage)
+            if (len(nonzero) != 2 or row not in nonzero
+                    or not np.isclose(lineage.sum(), 1, atol=1e-14, rtol=0)):
+                raise ValueError("The native mixture must identify two distinct parents with unit total weight")
+            (partner,) = nonzero[nonzero != row]
+            partners.append(partner)
+        return mixed, targets, partners, weights
+    if config["operator"] == f"n4m.roles.{factory.__name__}":
+        parameters = {**config["params"], "return_lineage": True}
+        result = factory(**parameters).run(x, y)
+        return result["X"], result["Y"], result["partner_indices"], result["primary_weights"].ravel()
+    if config["operator"] in {
+        "numpy_reference.PCG64Mixup",
+        "scipy_reference.PCG64Mixup",
+    }:
+        return independent_mix(x, y, config["params"])
+    raise ValueError(f"Unknown joint augmentation {config['operator']!r}")
 
 
 def sdk_mixture(
     scenario: str, inputs: dict, recipe: dict, *, native_runner=None,
 ) -> tuple[dict, dict, float]:
-    data = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        data.add_samples(
-            np.asarray(block["x"], dtype=np.float32),
-            indexes={"partition": partition},
-            headers=[str(v) for v in block["axis"]],
-            header_unit=block["axis_unit"],
-        )
-        data.add_targets(np.asarray(block["y"], dtype=np.float64))
-        data.add_metadata(
-            np.asarray([[sid, "", "", "", ""] for sid in block["sample_ids"]]), METADATA
-        )
-    control, transform, observer = recipe["pipeline"]
+    _, transform, _ = recipe["pipeline"]
     if native_runner is not None:
-        transform = {**transform, "native_runner": native_runner, "fit_sample_ids": inputs["fit"]["sample_ids"]}
-    CaptureMixedCalibration.captured = None
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(work) / "pipeline.json"
-        receipt = write_sdk_pipeline(path, [{control["operator"]: transform}, {observer["operator"]: True}])
-        start = perf_counter()
-        _, engine_receipt = run_sdk_strict(
-            str(path),
-            data,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or CaptureMixedCalibration.captured is None
-    ):
+        transform = {**transform, "native_runner": native_runner}
+    fit = inputs["fit"]
+    data = python_sdk.dataset(scenario, inputs)
+    MixCalibration.captured = None
+    _, receipt, elapsed = python_sdk.run(
+        [python_sdk.one_fold(data), MixCalibration(transform, len(fit["x"]))], data, engine=recipe["engine"], random_state=0
+    )
+    x, y, ids, mixed, targets, partners, weights = MixCalibration.captured
+    if ids != fit["sample_ids"] or not np.array_equal(x, fit["x"]) or not np.array_equal(y, fit["y"]):
+        raise ValueError("The mixture recipe changed original fit rows")
+    if any(partner == row or not 0 < weight < 1 for row, (partner, weight) in enumerate(zip(partners, weights, strict=True))):
         raise ValueError(
-            "The strict SDK calibration recipe did not capture mixed rows"
+            "This witness requires two distinct parents with identifiable weights"
         )
-    output, base, test = CaptureMixedCalibration.captured
-    for (x, y, ids), role in ((base, "fit"), (test, "evaluate")):
-        block = inputs[role]
-        if (
-            ids != block["sample_ids"]
-            or not np.array_equal(x, block["x"])
-            or not np.array_equal(y, block["y"])
-        ):
-            raise ValueError(f"The mixture recipe changed original {role} rows")
+    output = spectra(
+        [f"mixture-{row + 1}" for row in range(len(mixed))], fit["axis"], mixed, "Calibration input spectral axis",
+    )
+    output.update(
+        partition=MIXED_CALIBRATION,
+        axis_unit=fit["axis_unit"],
+        parent_ids=[[ids[row], ids[partner]] for row, partner in enumerate(partners)],
+        parent_weights=[[float(weight), float(1 - weight)] for weight in weights],
+        y=np.asarray(targets)[:, 0].tolist(),
+    )
     validate_mixed_calibration(output, inputs)
-    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed
+    return output, receipt, elapsed
 
 
 def compare_mixtures(left: dict, right: dict, tolerance: float) -> dict:

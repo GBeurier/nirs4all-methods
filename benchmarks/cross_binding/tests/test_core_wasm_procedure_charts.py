@@ -11,19 +11,20 @@ import copy
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from benchmarks.cross_binding.tests.test_multi_target_prediction_identity import modern_node
+
 DRIVER = Path(__file__).resolve().parents[1] / "qualification_drivers" / "core_wasm_procedure_charts.mjs"
-NODE = os.environ.get("N4M_Q_NODE") or shutil.which("node")
+NODE = os.environ.get("N4M_Q_NODE") or modern_node()
 REAL = os.environ.get("N4M_Q_WASM_PROCEDURE_ENV")
 REQUEST = "n4m.core-wasm-procedure-charts-request.v1"
 RESULT = "n4m.core-wasm-procedure-charts-result.v1"
 
-pytestmark = pytest.mark.skipif(NODE is None or not DRIVER.is_file(), reason="needs node and the driver")
+pytestmark = pytest.mark.skipif(NODE is None or not DRIVER.is_file(), reason="needs Node.js 18 or newer and the driver")
 
 
 def node_eval(code: str) -> object:

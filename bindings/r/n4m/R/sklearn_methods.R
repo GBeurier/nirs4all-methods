@@ -243,9 +243,10 @@ mir_pls <- function(formula, data, ncomp = 2L,
 #' Predict from a MethodResult-based n4m fit.
 #' @param object Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param newdata Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param ... Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param ... Extra prediction inputs are rejected.
 #' @export
 predict.n4m_method_fit <- function(object, newdata = NULL, ...) {
+    if (...length()) .n4m_check_dots("unexpected prediction input", setdiff(names(formals(sys.function())), "..."), ...)
     if (is.null(newdata))
         stop("predict.n4m_method_fit requires newdata.")
     X <- .n4m_method_newdata(object, newdata)

@@ -6,23 +6,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sys
-import warnings
 from collections import defaultdict
-from contextlib import redirect_stdout
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import perf_counter
 
 import numpy as np
 from n4m._ffi import library_path
 from n4m.ensemble import MomentStack
 from n4m.roles import SOPLS
-from nirs4all.controllers import OperatorController, register_controller
-from nirs4all.data import SpectroDataset
 from pls4all import Config, Context, Solver, on_pls_fit, so_pls_fit
 
-from benchmarks.cross_binding import diagnostic_live_cases
+from benchmarks.cross_binding import diagnostic_live_cases, python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_MULTIBLOCK_OBSERVATIONS,
     CPP_MULTIBLOCK_OPERATOR,
@@ -30,8 +23,6 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
-    run_sdk_strict,
-    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_model_observations import ONPLS
 from benchmarks.cross_binding.qualify_model_observations import cases as model_cases
@@ -51,7 +42,6 @@ from benchmarks.parity_timing.registry import _OnPlsPythonReference
 
 SO_PLS = diagnostic_live_cases.SO_PLS
 MOMENT_STACK = "models.ensembles.moment_stack"
-CONTROLLER = "qualification_multiblock_observation"
 OPERATIONS = {
     "block_reconstruction_0": ("fit", "block_reconstruction", "block 0 feature index"),
     "calibration_fitted": ("fit", "calibration_fitted_values", "target index"),
@@ -65,40 +55,22 @@ FIT_RESULT_OBSERVATIONS = {
 }
 
 
-@register_controller
-class MultiblockObservation(OperatorController):
+class MultiblockObservation(python_sdk.Observation):
     """Fit the declared operator with calibration rows and read its named result."""
 
-    captured = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CONTROLLER
-
-    @classmethod
-    def use_multi_source(cls):
-        return False
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        config = step_info.original_step[CONTROLLER]
-        operation = config["operation"]
-        source, name, unit = OPERATIONS[operation]
-        fit = context.with_partition("train").selector
-        query = context.with_partition("train" if source == "fit" else "test").selector
-        fit_ids = dataset.metadata(fit, columns=["sample_id"])["sample_id"].to_list()
-        if fit_ids != config["fit_sample_ids"]:
-            raise ValueError("The SDK reordered or changed calibration identities")
-        x = np.asarray(dataset.x(fit), dtype=np.float64)
-        y = np.asarray(dataset.y(fit), dtype=np.float64).reshape(len(x), -1)
-        evaluate = np.asarray(dataset.x(query), dtype=np.float64)
-        ids = dataset.metadata(query, columns=["sample_id"])["sample_id"].to_list()
+    def observe(self, fit, query):
+        config = self.config
+        source, name, unit = OPERATIONS[config["operation"]]
+        ids = config["fit_sample_ids" if query is None else "query_sample_ids"]
+        x, y = fit["x"], fit["y"].reshape(len(fit["x"]), -1)
+        evaluate = x if query is None else query["x"]
         calibration = {}
-        if config["operator"].replace("/", ".") == diagnostic_live_cases.SO_PLS_R_PREDICT_OPERATOR:
+        if config["operator"] == diagnostic_live_cases.SO_PLS_R_PREDICT_OPERATOR:
             observed, predicted, fitted, reference_runtime = diagnostic_live_cases.sopls_r_predict(
                 x, y, config["blocks"], evaluate, config["params"]["n_components_per_block"]
             )
             calibration = {
-                "sample_ids": fit_ids,
+                "sample_ids": config["fit_sample_ids"],
                 "predicted": predicted.tolist(),
                 "fitted": fitted.tolist(),
             }
@@ -113,14 +85,13 @@ class MultiblockObservation(OperatorController):
         record.update(name=name, axis_unit=unit, input_partition=source)
         if calibration:
             record["stock_calibration"] = calibration
-        type(self).captured = record, reference_runtime
-        return context, None
+        return record, reference_runtime
 
 
 def observe(
     x: np.ndarray, y: np.ndarray, query: np.ndarray, config: dict
 ) -> tuple[np.ndarray, dict]:
-    operator, params = config["operator"].replace("/", "."), config["params"]
+    operator, params = config["operator"], config["params"]
     if operator == "n4m.ensemble.MomentStack":
         fitted = MomentStack(**params).fit(x, y.ravel())
         values = (
@@ -232,64 +203,18 @@ def inputs_for(name: str, train: np.ndarray, y: np.ndarray, query: np.ndarray) -
 def sdk_observe(
     name: str, inputs: dict, recipe: dict, *, native_probe=None, native_runner=None,
 ) -> tuple[dict, dict, float, dict]:
-    dataset = SpectroDataset(name)
-    for part, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        dataset.add_samples(
-            np.asarray(block["x"], dtype=np.float32), indexes={"partition": part}
-        )
-        # SDK setup uses a full target store. These placeholders remain
-        # absent from the archived data and are never passed to a fitted model.
-        target = block["y"]
-        if target is None:
-            target = np.linspace(0.125, 1.125, len(block["x"]))
-        dataset.add_targets(np.asarray(target, dtype=np.float64))
-        dataset.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-
     (step,) = recipe["pipeline"]
-    # This qualification controller owns dispatch; pass its identifier as a
-    # value the SDK serializer treats as data instead of a class to instantiate.
-    step = {
-        **step,
-        "operator": step["operator"].replace(".", "/"),
-        "fit_sample_ids": inputs["fit"]["sample_ids"],
-    }
+    config = {**step, "fit_sample_ids": inputs["fit"]["sample_ids"]}
+    if OPERATIONS[step["operation"]][0] == "evaluate":
+        config["query_sample_ids"] = inputs["evaluate"]["sample_ids"]
     if native_probe is not None:
-        step["native_probe"] = native_probe
+        config["native_probe"] = native_probe
     if native_runner is not None:
-        step["native_runner"] = native_runner
-    MultiblockObservation.captured = None
-    with (
-        TemporaryDirectory() as work,
-        warnings.catch_warnings(record=True) as caught,
-        redirect_stdout(sys.stderr),
-    ):
-        warnings.simplefilter("always")
-        path = Path(work) / "pipeline.json"
-        receipt = write_sdk_pipeline(path, [{CONTROLLER: step}])
-        start = perf_counter()
-        _, engine_receipt = run_sdk_strict(
-            str(path),
-            dataset,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=False,
-            verbose=0,
-        )
-        elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or MultiblockObservation.captured is None
-    ):
-        raise ValueError("The strict SDK recipe did not capture a multiblock result")
-    output, reference_runtime = MultiblockObservation.captured
-    if output["sample_ids"] != inputs[output["input_partition"]]["sample_ids"]:
-        raise ValueError(
-            "The SDK reordered or changed multiblock observation identities"
-        )
-    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed, reference_runtime
+        config["native_runner"] = native_runner
+    (output, reference_runtime), receipt, elapsed = python_sdk.observe(
+        MultiblockObservation(config), python_sdk.dataset(name, inputs), engine=recipe["engine"]
+    )
+    return output, receipt, elapsed, reference_runtime
 
 
 def observations():
@@ -453,7 +378,7 @@ def collect_observations(
                 outputs=[result],
                 runtime={
                     **sdk_run_runtime({**sdk, **versions}, receipt, elapsed),
-                    "qualification_controller": CONTROLLER,
+                    "qualification_controller": f"{MultiblockObservation.__module__}.{MultiblockObservation.__name__}",
                 },
             )
         reference, result = (run["outputs"][0] for run in runs[:2])
