@@ -75,7 +75,7 @@ def check_split(request, record_property):
 
 @pytest.mark.parametrize("shape", [(40, 8), (20, 20), (9, 60)])
 @pytest.mark.parametrize("distribution", ["normal", "student", "reflectance"])
-def test_kennard_stone_against_prospectr(shape, distribution, check_split):
+def test_kennard_stone_against_prospectr(shape, distribution, check_split, tmp_path):
     rscript = shutil.which("Rscript")
     if not rscript:
         pytest.skip("Rscript is required for the live prospectr comparison")
@@ -102,8 +102,10 @@ def test_kennard_stone_against_prospectr(shape, distribution, check_split):
       cat(paste(split$test - 1L, collapse=' '), '\\n', sep='')
     }
     """
+    script = tmp_path / "reference.R"
+    script.write_text(r_code, encoding="utf-8")
     comparison = subprocess.run(
-        [rscript, "--vanilla", "-e", r_code],
+        [rscript, "--vanilla", str(script)],
         input=stream.getvalue(),
         text=True,
         capture_output=True,
@@ -147,7 +149,7 @@ def _distance_inputs(n, p):
 @pytest.mark.parametrize("shape", [(48, 8), (25, 25), (13, 46)])
 @pytest.mark.parametrize("ratio", [0.25, 0.5])
 @pytest.mark.parametrize("seed", [0, 1])
-def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split):
+def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split, tmp_path):
     # twinning::twin takes an integer reciprocal r and selects ceil(n / r)
     # rows; these ratios give the same count as ceil(ratio * n).
     rscript = shutil.which("Rscript")
@@ -175,8 +177,10 @@ def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split):
     cat(paste(getRversion(), packageVersion('twinning')), '\\n', sep='')
     cat(twinning::twin(x, r=args[1], u1=args[2]) - 1L, sep=' ')
     """
+    script = tmp_path / "reference.R"
+    script.write_text(r_code, encoding="utf-8")
     result = subprocess.run(
-        [rscript, "--vanilla", "-e", r_code, str(round(1.0 / ratio)), str(start + 1)],
+        [rscript, "--vanilla", str(script), str(round(1.0 / ratio)), str(start + 1)],
         input=stream.getvalue(),
         text=True,
         capture_output=True,
