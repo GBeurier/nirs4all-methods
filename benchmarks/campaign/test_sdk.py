@@ -6,10 +6,30 @@ import numpy as np
 from cohort import digest
 from project_sdk import join
 from reference_tasks import fold_records, host
-from sdk_runner import extract, ordered_transport
+from sdk_runner import extract, ordered_transport, prepare
 
 
 class TestPairing(unittest.TestCase):
+    def test_resampler_preserves_descending_wavenumbers(self):
+        axis = [9800.0, 9000.0, 7600.0, 6900.0, 5800.0]
+        task = {
+            "method": "preprocessing.resampling.resampler",
+            "request": {
+                "params": {"axis_unit": "cm-1", "target_wavelengths": [9700.0, 6100.0]},
+                "inputs": {
+                    "X": {"rows": 4, "cols": 5, "data": list(range(20))},
+                    "axis": axis,
+                },
+                "roles": ["transform"],
+            },
+        }
+        case, _, _ = prepare(task, {"inputs": {"axis": "required"}})
+        source = case["dataset"]["dataset"]["sources"][0]
+        self.assertEqual(source["axis_coordinates"]["wavelength"], axis)
+        self.assertEqual(source["axis_units"]["wavelength"], "cm-1")
+        binding = case["pipeline"]["steps"][0]["fit_inputs"]["axis"]
+        self.assertEqual(binding, {"source": True, "unit": "cm-1"})
+
     def test_procedure_draws_survive_capture(self):
         from capture_host_inputs import measured, plan
         from n4m.roles import method_class

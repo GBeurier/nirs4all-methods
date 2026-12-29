@@ -184,9 +184,10 @@ def prepare(task, entry):
         if key in ("X", "Y"):
             continue
         if key == "axis":
+            unit = params.get("axis_unit", params.get("source_unit", "nm"))
             source["axis_coordinates"] = {"wavelength": v}
-            source["axis_units"] = {"wavelength": "nm"}
-            mapping["axis"] = {"source": True, "unit": "nm"}
+            source["axis_units"] = {"wavelength": unit}
+            mapping["axis"] = {"source": True, "unit": unit}
         elif key == "blocks":
             mapping[key] = v
         elif key == "feature_groups":
