@@ -40,10 +40,15 @@ void n4m_pp_msc_state_free(n4m_pp_msc_state_t* state);
  * otherwise. NULL-safe (returns 0 on NULL). */
 int n4m_pp_msc_state_is_fitted(const n4m_pp_msc_state_t* state);
 
+/* Compute the column means of a validated row-major matrix. The reference
+ * must differ from a constant by more than the rounding of these means. */
+n4m_status_t n4m_pp_msc_fit_reference(const double* X, size_t rows, size_t cols,
+                                       double* reference);
+
 /* Fit on X (rows x cols). Requires rows >= 1 and cols >= 2. Replaces any
  * prior fitted state. Returns N4M_OK on success, N4M_ERR_NULL_POINTER for
  * NULL state / X, N4M_ERR_INVALID_ARGUMENT for invalid shape,
- * N4M_ERR_NUMERICAL_FAILURE when the reference spectrum has zero variance
+ * N4M_ERR_NUMERICAL_FAILURE when the reference spectrum is numerically constant
  * (row-wise slopes undefined), and N4M_ERR_OUT_OF_MEMORY on alloc failure. */
 n4m_status_t n4m_pp_msc_state_fit(n4m_pp_msc_state_t* state,
                                    const double* X,

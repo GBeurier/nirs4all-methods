@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.11.0] - Unreleased
 
+MSC rejects a mean training spectrum indistinguishable from a constant at the
+precision of the column means, including the rounding left by column centering.
+The preprocessing pipeline uses the same relative check, so a resolved reference
+in small units remains usable.
+
 The method manifest now lists the fit results that describe each method's choices in `selection_outputs`.
 
 The logistic step of `PLSLogistic`, `AOMPLSDA` and `AOMRidgeClassifier` takes its last Newton step: probabilities move by up to 1e-10, to the exact optimum.

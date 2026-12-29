@@ -53,7 +53,8 @@ std::unique_ptr<Adapter> make_tr_msc(const MethodSpec&) {
          [](n4m_context_t* ctx, n4m_pp_msc_handle_t* h, const FitInputs& in) {
              const auto st = fit_x(n4m_transform_msc_fit, h, in);
              if (st == N4M_ERR_NUMERICAL_FAILURE) {
-                 set_error(ctx, "the MSC reference (mean training spectrum) is constant");
+                 set_error(ctx, "the MSC reference (mean training spectrum) is constant "
+                                "or numerically unresolved");
              }
              return st;
          },

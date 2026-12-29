@@ -59,6 +59,31 @@ int n4m_pp_msc_state_is_fitted(const n4m_pp_msc_state_t* state) {
     return (state != NULL && state->fitted) ? 1 : 0;
 }
 
+n4m_status_t n4m_pp_msc_fit_reference(const double* X, size_t rows, size_t cols,
+                                       double* reference) {
+    if (cols < 2) return N4M_ERR_INVALID_ARGUMENT;
+    double lower = -DBL_MAX;
+    double upper = DBL_MAX;
+    for (size_t j = 0; j < cols; ++j) {
+        double sum = 0.0;
+        double magnitude = 0.0;
+        for (size_t i = 0; i < rows; ++i) {
+            const double x = X[i * cols + j];
+            sum += x;
+            magnitude += fabs(x);
+        }
+        if (!isfinite(magnitude)) return N4M_ERR_NUMERICAL_FAILURE;
+        reference[j] = sum / (double)rows;
+        /* Summing n terms and dividing by n gives a first-order error of
+         * n * unit roundoff * sum(|x|) / n. Allow twice that error. If all
+         * intervals overlap, even a constant reference fits the data. */
+        const double error = DBL_EPSILON * magnitude;
+        if (reference[j] - error > lower) lower = reference[j] - error;
+        if (reference[j] + error < upper) upper = reference[j] + error;
+    }
+    return lower > upper ? N4M_OK : N4M_ERR_NUMERICAL_FAILURE;
+}
+
 n4m_status_t n4m_pp_msc_state_fit(n4m_pp_msc_state_t* state,
                                    const double* X,
                                    int64_t rows, int64_t cols) {
@@ -74,14 +99,11 @@ n4m_status_t n4m_pp_msc_state_fit(n4m_pp_msc_state_t* state,
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
-    for (int64_t i = 0; i < rows; ++i) {
-        const double* row = X + (size_t)i * (size_t)cols;
-        for (int64_t j = 0; j < cols; ++j) {
-            reference[j] += row[j];
-        }
-    }
-    for (int64_t j = 0; j < cols; ++j) {
-        reference[j] /= (double)rows;
+    const n4m_status_t status =
+        n4m_pp_msc_fit_reference(X, (size_t)rows, (size_t)cols, reference);
+    if (status != N4M_OK) {
+        free(reference);
+        return status;
     }
 
     double ref_mean = 0.0;
@@ -95,7 +117,7 @@ n4m_status_t n4m_pp_msc_state_fit(n4m_pp_msc_state_t* state,
         const double centered = reference[j] - ref_mean;
         ref_den += centered * centered;
     }
-    if (ref_den <= 0.0) {
+    if (!isfinite(ref_den) || ref_den <= 0.0) {
         free(reference);
         return N4M_ERR_NUMERICAL_FAILURE;
     }

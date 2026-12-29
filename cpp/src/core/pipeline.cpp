@@ -15,6 +15,7 @@
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 #include "core/preprocessing/derivatives/savitzky_golay.h"
+#include "core/preprocessing/scatter/msc.h"
 #include "core/preprocessing/scatter/snv.h"
 #include "n4m/n4m_version.h"
 
@@ -975,7 +976,7 @@ void norris_williams_filter(const NorrisWilliamsParams& params,
         const double centered = value - ref_mean;
         ref_ss += centered * centered;
     }
-    if (ref_ss <= std::numeric_limits<double>::epsilon() || !std::isfinite(ref_ss)) {
+    if (ref_ss <= 0.0 || !std::isfinite(ref_ss)) {
         ctx.set_error("MSC reference spectrum has zero variance");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
@@ -1611,7 +1612,14 @@ n4m_status_t Pipeline::fit(Context& ctx,
                     states_.clear();
                     return status;
                 }
-                fit_column_center(current, rows, cols, state.location);
+                state.location.resize(cols);
+                status = n4m_pp_msc_fit_reference(current.data(), rows, cols, state.location.data());
+                if (status != N4M_OK) {
+                    ctx.set_error(cols < 2U ? "MSC requires at least 2 columns"
+                                           : "MSC reference spectrum is numerically unresolved");
+                    states_.clear();
+                    return status;
+                }
                 status = apply_msc(ctx, current, state.location, rows, cols, next);
                 if (status != N4M_OK) {
                     states_.clear();
