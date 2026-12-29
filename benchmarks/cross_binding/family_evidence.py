@@ -402,8 +402,15 @@ def _profile_runtime(node: str) -> tuple[str, str]:
     r_lib = ""
     if suite in {"test_s17a_published", "test_published_diagnostics"}:
         r_lib = os.getenv("CAMPAIGN_R_MDAT016_LIBS", "")
-    if node.endswith("::test_weighted_ikpls"):
+    if node.endswith("::test_weighted_ikpls") or "/python-ikpls/" in node:
         python = os.getenv("N4M_IKPLS_PYTHON", python)
+    elif suite in {
+        "test_aom_pls_da", "test_aom_ridge_classifier", "test_training_projections",
+        "test_paired_bootstrap", "test_koopman_pls",
+    } or (suite == "test_model_references" and node.partition("[")[2].split("/")[0] in {
+        "diagnostics.classification_metrics", "augmentation.scattering.instrument_broaden",
+    }):
+        python = os.getenv("N4M_CURRENT_REFERENCES_PYTHON", os.getenv("CAMPAIGN_PYTHON", python))
     elif "models.transfer.di_pls/" in node:
         python = os.getenv("CAMPAIGN_DIPLS_PYTHON", python)
     elif "imgaug" in node or "random_x_op" in node:

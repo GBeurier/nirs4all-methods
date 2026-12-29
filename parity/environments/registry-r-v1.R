@@ -7,7 +7,8 @@ versions <- c(survival = "3.8-3", softImpute = "1.4-3",
               multiblock = "0.8.10", ade4 = "1.7-24", MBAnalysis = "2.1.1",
               baseline = "1.3-7", prospectr = "0.2.8", quadprog = "1.5-8",
               twinning = "1.1", JICO = "0.1", kernlab = "0.9-33",
-              sgPLS = "1.8.1", rchemo = "0.1-4", bigPLSR = "0.7.2")
+              sgPLS = "1.8.1", rchemo = "0.1-4", bigPLSR = "0.7.2",
+              yardstick = "1.5.0")
 bioc <- c(mixOmics = "6.26.0", ropls = "1.34.0")
 requested <- commandArgs(trailingOnly = TRUE)
 if (length(requested)) {
@@ -54,6 +55,7 @@ checksums <- c(
   MBAnalysis = "65f7998d706a32860f1dced815ce0b1f7e151f67c68bc93c18edf38260a24a8f",
   rchemo = "f41446301d238cd15ebc6c6a7cebd0426df75e03b39c0546d7765ffde5ad4391",
   bigPLSR = "ca46e6fbe94a5384e02a46b1221461f4b3c48e1b836defba8b91efdd805a34c7",
+  yardstick = "95ae54b1e94b9172369b447d072cfa8874b2f3d148f9f63a998c4ebdb53fe125",
   ropls = "fbdcde1abdf5169f549c645362c5f7fd2072a796f1913d320613ffab160b72cc"
 )
 # Direct references for the historical family profiles. The short PR job

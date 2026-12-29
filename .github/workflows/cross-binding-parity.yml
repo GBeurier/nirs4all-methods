@@ -55,7 +55,7 @@ jobs:
           r-version: "4.3.3"
 
       - name: Install locked R dependencies for the scientific witnesses
-        run: Rscript --vanilla parity/environments/registry-r-v1.R pls multiblock prospectr twinning MBAnalysis ropls mboost mdatools plsVarSel spls enpls rchemo bigPLSR
+        run: Rscript --vanilla parity/environments/registry-r-v1.R pls multiblock prospectr twinning MBAnalysis ropls mboost mdatools plsVarSel spls enpls rchemo bigPLSR yardstick
 
       - name: Check verdict and inventory regressions
         env:
@@ -64,7 +64,9 @@ jobs:
           python -m pytest benchmarks/cross_binding/tests/test_ci_parity_gate.py \
             benchmarks/cross_binding/tests/test_orchestrator_parity.py \
             benchmarks/cross_binding/tests/test_parity_comparator.py \
-            benchmarks/cross_binding/tests/test_per_method_parity.py -q
+            benchmarks/cross_binding/tests/test_per_method_parity.py \
+            benchmarks/cross_binding/tests/test_family_witness_measurements.py \
+            catalog/tests/test_profile_execution.py -q
 
       - name: Installed Python binding vs standalone native C ABI
         run: |

@@ -55,7 +55,9 @@ def required_tests() -> dict[tuple[str, str], set[str]]:
     return checks
 
 
-def passed(suite: str, key: str, rows: list[ElementTree.Element]) -> bool:
+def passed(
+    suite: str, key: str, rows: list[ElementTree.Element], methods: set[str]
+) -> bool:
     head, _, name = key.partition("::")
     if suite == "pytest":
         cases = [
@@ -64,6 +66,17 @@ def passed(suite: str, key: str, rows: list[ElementTree.Element]) -> bool:
             if row.get("classname", "").split(".")[-1] == head
             and row.get("name", "").split("[", 1)[0] == name
         ]
+        if key == "test_model_references::test_adapter_matches_its_declared_status":
+            # The shared adapter also collects historical methods with optional
+            # runtimes. Its parameter IDs start with method/reference/fixture.
+            by_method = {method: [] for method in methods}
+            for row in cases:
+                method = row.get("name", "").partition("[")[2].partition("/")[0]
+                if method in by_method:
+                    by_method[method].append(row)
+            if not all(by_method.values()):
+                return False
+            cases = [row for group in by_method.values() for row in group]
     else:
         cases = [row for row in rows if row.get("name") == head]
         if name:
@@ -96,7 +109,7 @@ def main() -> int:
         if suite != args.suite:
             continue
         count += 1
-        if not passed(suite, key, rows):
+        if not passed(suite, key, rows, methods):
             failures += 1
             print(
                 f"FAIL: {', '.join(sorted(methods))}: {key} missing, skipped or failed"

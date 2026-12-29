@@ -101,6 +101,27 @@ def test_published_profiles_split_by_required_runtime(monkeypatch):
     assert _profile_runtime(f"{key}[preprocessing.resampling.crop/seed]") == ("numpy1", "mdatools016")
 
 
+def test_current_references_use_their_own_python_without_replacing_the_registry(monkeypatch):
+    from benchmarks.cross_binding.family_evidence import _profile_runtime
+
+    monkeypatch.setenv("CAMPAIGN_PYTHON", "registry")
+    monkeypatch.setenv("N4M_CURRENT_REFERENCES_PYTHON", "current")
+    monkeypatch.setenv("N4M_IKPLS_PYTHON", "ikpls")
+    for node in (
+        "test_aom_pls_da.py::test_live_reference",
+        "test_aom_ridge_classifier.py::test_live_reference",
+        "test_koopman_pls.py::test_live_reference",
+        "test_paired_bootstrap.py::test_draws_and_interval_of_scipy",
+        "test_training_projections.py::test_bin_edges_are_the_edges_of_the_transform",
+    ):
+        assert _profile_runtime(node) == ("current", "")
+    key = "test_model_references.py::test_adapter_matches_its_declared_status"
+    assert _profile_runtime(f"{key}[diagnostics.classification_metrics/sklearn/seed]") == ("current", "")
+    assert _profile_runtime(f"{key}[augmentation.scattering.instrument_broaden/scipy/seed]") == ("current", "")
+    assert _profile_runtime(f"{key}[models.pls.pls_regression/python-ikpls/seed]") == ("ikpls", "")
+    assert _profile_runtime(f"{key}[models.pls.pls_regression/sklearn/seed]") == ("registry", "")
+
+
 def test_standalone_primary_requires_the_exact_build_and_both_operands(tmp_path, monkeypatch):
     import numpy as np
 
