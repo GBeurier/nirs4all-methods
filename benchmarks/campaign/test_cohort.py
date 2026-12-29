@@ -25,6 +25,21 @@ class TestCrossRuntime(unittest.TestCase):
         for invalid in (math.nan, math.inf, True, None, "0.95", [0.95]):
             self.assertIsNone(compare(invalid))
 
+    def test_detector_noise_accepts_the_last_digit_of_log10_only(self):
+        block = {"parents": ["a"], "sample_ids": ["a"], "values": [[0.7]]}
+
+        def compare(**change):
+            return runtime_comparison(
+                "augmentation.noise.detector_noise",
+                "cv_refit_data",
+                [block],
+                [block | change],
+            )
+
+        self.assertTrue(compare(values=[[0.7 + 2e-16]])["within_budget"])
+        self.assertFalse(compare(values=[[0.7 + 1e-14]])["within_budget"])
+        self.assertIsNone(compare(parents=["b"]))
+
     def test_only_named_numeric_fields(self):
         method = "utilities.sweep"
         native = [

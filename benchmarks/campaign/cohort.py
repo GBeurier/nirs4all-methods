@@ -40,12 +40,15 @@ def digest(obj):
 # following one-ulp examples (native first, then WASM).
 _QL = "QL rotations, libm hypot(153/128, 1) = 0x1.8ef6b241e7f2bp+0 vs 0x1.8ef6b241e7f2ap+0"
 _STRAY = "Stray-light pow/log10, libm log10(21/128) = -0x1.91ea4c38d73bep-1 vs -0x1.91ea4c38d73bfp-1"
+# The same draws on the intensity scale, without the last log10, are equal to the bit.
+_ELECTRONS = _STRAY.replace("Stray-light pow/log10", "Absorbance of the counted electrons")
 _RUNTIME = {
     "aom_pop.aom_chain_scores": ("procedure", "Ridge moments, " + _QL, 1e-12, 0),
     "utilities.sweep": ("procedure", "Ridge moments, " + _QL, 1e-14, 0),
     "diagnostics.pca_reference_qc": ("procedure", "Gram PCA, " + _QL, 1e-13, 1e-13),
     "augmentation.edge_artifacts.stray_light": ("cv_refit_data", _STRAY, 1e-15, 0),
     "augmentation.edge_artifacts.edge_artifacts": ("cv_refit_data", _STRAY, 1e-15, 0),
+    "augmentation.noise.detector_noise": ("cv_refit_data", _ELECTRONS, 1e-15, 0),
     "models.transfer.di_pls": (
         "cv_refit_predict",
         "Correction covariance, " + _QL,
