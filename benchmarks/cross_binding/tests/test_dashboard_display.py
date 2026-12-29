@@ -161,8 +161,22 @@ def check_unified_filters(page, published, method_ids):
         owner = json.load(stream)
     expected = {key: item["status"] for key, item in owner["methods"].items()}
     outside_campaign = method_ids - expected.keys()
-    # The sealed MF1 study predates the classification procedure.
-    assert outside_campaign <= {"diagnostics.classification_metrics"}
+    # These methods were added after the sealed MF1 study.
+    assert outside_campaign <= {
+        "aom_pop.aom_pls_da",
+        "aom_pop.aom_ridge_classifier",
+        "augmentation.noise.detector_noise",
+        "diagnostics.classification_metrics",
+        "diagnostics.paired_bootstrap",
+        "models.pls.pls_canonical",
+        "models.pls.pls_svd",
+        "models.specialized.koopman_pls",
+        "preprocessing.signal_conversion.component_mixture",
+        "preprocessing.signal_conversion.to_atr",
+        "utilities.concentration_sampler",
+        "utilities.target_sampler",
+        "utilities.transfer_choice",
+    }
     archived_note = "The method has no results in this archived campaign."
     expected.update(dict.fromkeys(outside_campaign, "unmeasured"))
 
