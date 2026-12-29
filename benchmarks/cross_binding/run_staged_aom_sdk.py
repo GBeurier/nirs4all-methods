@@ -7,14 +7,17 @@ import hashlib
 import json
 import subprocess
 import sys
+import warnings
+from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import dag_ml
 import numpy as np
 from n4m import library_path
 
-from benchmarks.cross_binding import python_sdk
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
@@ -41,7 +44,25 @@ def execute(ids, x, y, request, query):
 
 
 def sdk_run(name, data, step):
-    dataset = python_sdk.dataset(name, data)
+    from nirs4all import run
+    from nirs4all.data import SpectroDataset
+    from nirs4all.pipeline.engine import resolve_engine
+
+    dataset = SpectroDataset(name)
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        values = data[role]
+        dataset.add_samples(
+            np.asarray(values["x"], dtype=np.float32), indexes={"partition": partition}
+        )
+        dataset.add_targets(np.asarray(values["y"], dtype=np.float32))
+        dataset.add_metadata(np.asarray(values["sample_ids"])[:, None], ["sample_id"])
+    dataset.set_task_type("regression")
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        ids = dataset.metadata({"partition": partition}, columns=["sample_id"])[
+            "sample_id"
+        ].to_list()
+        if ids != data[role]["sample_ids"]:
+            raise ValueError(f"The SDK reordered or changed {role} identities")
     fit = data["fit"]
     estimator = StagedCampaign(
         step["params"]["request"],
@@ -49,12 +70,46 @@ def sdk_run(name, data, step):
         raw_f64le_sha256(fit["x"]),
         raw_f64le_sha256(fit["y"]),
     )
-    StagedCampaign.fitted = None
-    result, receipt, elapsed = python_sdk.run([python_sdk.one_fold(dataset), estimator], dataset, random_state=0)
-    values = python_sdk.aligned([python_sdk.final_row(result)], data["evaluate"]["sample_ids"]).ravel()
+    with (
+        TemporaryDirectory() as work,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
+        warnings.simplefilter("always")
+        start = perf_counter()
+        engine = resolve_engine(SDK_ENGINE, execution_profile="strict", allow_fallback=False)
+        result = run(
+            [{"model": estimator}],
+            dataset,
+            engine=engine,
+            allow_fallback=False,
+            workspace_path=work,
+            save_artifacts=False,
+            save_charts=False,
+            refit=False,
+            verbose=0,
+        )
+        elapsed = (perf_counter() - start) * 1000
+    if any(
+        warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught
+    ):
+        raise ValueError("The SDK executed the legacy engine")
+    if result.execution_engine != engine:
+        raise ValueError(f"The SDK executed {result.execution_engine!r}, expected {engine!r}")
+    receipt = {"engine": engine, "lane": result.execution_lane, "execution_profile": "strict"}
+    (model,) = result._dagml_refit_artifacts
+    (test,) = [
+        row
+        for row in result.predictions.filter_predictions(load_arrays=True)
+        if row["partition"] == "test"
+    ]
+    if list(test["sample_indices"]) != list(
+        dataset.index_column("sample", {"partition": "test"})
+    ):
+        raise ValueError("The SDK reordered or changed query predictions")
     return (
-        StagedCampaign.fitted.outcome_,
-        values,
+        model["estimator"].outcome_,
+        np.asarray(test["y_pred"]).ravel(),
         {
             "engine_receipt": receipt,
             "execution_engine": receipt["engine"],

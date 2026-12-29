@@ -229,6 +229,7 @@ jobs:
           "$aom_python" -m pip install -r parity/environments/portable-aom-python.lock
           npm install --prefix "$hosts/core" --omit=optional --ignore-scripts --legacy-peer-deps \
             "nirs4all@$AOM_CORE_NPM" yaml@2.9.0
+          cp benchmarks/cross_binding/portable_aom_core_0_5.mjs "$hosts/core/"
 
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
           mkdir -p /tmp/qualification-evidence
@@ -297,7 +298,7 @@ jobs:
             --dag-c-library "$hosts/dag/target/debug/libdag_ml_capi.so" \
             --dag-wasm "$hosts/dag-node/dag_ml_wasm.js" \
             --dag-wasm-binary "$hosts/dag-node/dag_ml_wasm_bg.wasm" \
-            --sdk-source "$hosts/sdk" --core-sdk "$hosts/core/node_modules/nirs4all/src/index.js" \
+            --sdk-source "$hosts/sdk" --core-sdk "$hosts/core/portable_aom_core_0_5.mjs" \
             --r-library "$R_LIBS_USER" --octave-methods "$PWD/bindings/matlab" \
             --cxx "$CXX" --out /tmp/qualification-evidence/portable-aom
 
