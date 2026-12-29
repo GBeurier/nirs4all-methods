@@ -89,6 +89,14 @@ def test_residual_reweighting(weighting, constant):
         )
 
 
+def test_a_partial_robust_fit_needs_two_rounds():
+    x = np.arange(9.0)[:, None]
+    with pytest.raises(Exception, match="max_irls_iter >= 2"):
+        roles.RobustPLS(n_components=1, max_irls_iter=1).fit(x, x[:, 0])
+    model = roles.RobustPLS(n_components=1, max_irls_iter=2).fit(x, x[:, 0])
+    np.testing.assert_allclose(model.predict(x).ravel(), x[:, 0], atol=1e-12)
+
+
 @pytest.mark.parametrize("given, decay", [({"lambda_in_similarity": 0.4}, 0.4), ({}, 1.0),
                                           ({"lambda_in_similarity": 0.0}, 2.0)])
 def test_local_decay(given, decay):

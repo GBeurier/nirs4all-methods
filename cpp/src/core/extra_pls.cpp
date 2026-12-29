@@ -1918,6 +1918,12 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
         ctx.set_error("partial robust M-regression requires a single y column");
         return N4M_ERR_INVALID_ARGUMENT;
     }
+    // chemometrics counts from 1, so a limit of 1 stops before the first fit.
+    const std::int32_t cap_iter = max_outer_iter > 0 ? max_outer_iter : 30;
+    if (cap_iter < 2) {
+        ctx.set_error("partial robust M-regression needs max_irls_iter >= 2: with 1 it makes no fit");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     if (n == 0 || p == 0) {
         ctx.set_error("X must be non-empty");
         return N4M_ERR_INVALID_ARGUMENT;
@@ -2015,7 +2021,6 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     std::vector<double> mt(a, 0.0);
     std::vector<double> r_resid(n, 0.0);
     std::vector<double> wt(n, 0.0);
-    const std::int32_t cap_iter = max_outer_iter > 0 ? max_outer_iter : 30;
     double ngamma = 1e5;
     double diff = 1.0;
     std::int32_t loops = 1;

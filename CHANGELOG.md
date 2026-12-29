@@ -10,6 +10,8 @@ The method manifest now lists the fit results that describe each method's choice
 
 The logistic step of `PLSLogistic`, `AOMPLSDA` and `AOMRidgeClassifier` takes its last Newton step: probabilities move by up to 1e-10, to the exact optimum.
 
+`RobustPLS` with the weights of partial robust M-regression (the default) refuses `max_irls_iter=1`, which made no fit and predicted a constant.
+
 `PolyDrift` puts the low end of the polynomial at the low end of the axis also when the axis falls. Equal rows have a variance of exactly zero in `TransferMetrics`, `TransferChoice`, the selectivity ratio and the standardized coefficients.
 
 All five bindings now expose canonical PLS for prediction and X scores, and PLS-SVD for X scores.
