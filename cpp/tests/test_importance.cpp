@@ -384,6 +384,16 @@ void latent_structure_and_importances() {
                                                  out.data(), p) == N4M_ERR_SHAPE_MISMATCH);
     N4M_TEST_REQUIRE(n4m_estimator_importance_v1(ctx.p, est, &X, 7, 0, out.data(), p) ==
                      N4M_ERR_INVALID_ARGUMENT);
+    // Three equal rows have no variance, also when the sum of their values is rounded.
+    const Values same(sz(3 * p), 0.1);
+    const auto equal = view(same.data(), 3, p);
+    N4M_TEST_REQUIRE(n4m_estimator_importance_v1(ctx.p, est, &equal,
+                                                 N4M_IMPORTANCE_SELECTIVITY_RATIO, 0, out.data(),
+                                                 p) == N4M_ERR_NUMERICAL_FAILURE);
+    N4M_TEST_REQUIRE(n4m_estimator_importance_v1(ctx.p, est, &equal,
+                                                 N4M_IMPORTANCE_STANDARDIZED_COEFFICIENTS, 0,
+                                                 out.data(), p) == N4M_OK);
+    for (double v : out) N4M_TEST_REQUIRE(v == 0.0);
     n4m_estimator_destroy(est);
     n4m_estimator_destroy(fitted);
 

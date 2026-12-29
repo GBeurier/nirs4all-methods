@@ -58,6 +58,10 @@ def test_irregular_drift():
     np.testing.assert_allclose(falling, result[:, ::-1])
     result = roles.PolyDrift(coeff_min=[0, 1], coeff_max=[0, 1]).augment(x, axis=w)
     np.testing.assert_allclose(result, x + 2 * (w - w.min()) / np.ptp(w) - 1)
+    falling = roles.PolyDrift(coeff_min=[0, 1], coeff_max=[0, 1]).augment(
+        x, axis=w[::-1]
+    )
+    np.testing.assert_allclose(falling, result[:, ::-1])
     result = roles.BatchEffect(slope_std=1, seed=8, variation_scope="batch").augment(
         x, axis=w
     )

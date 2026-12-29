@@ -894,7 +894,7 @@ diagnostics.paired_bootstrap:
 
     A resample whose drawn references are all equal has no $R^2$. It is left out, and `n_valid_resamples` gives the number that remains. When both models have the same difference in every resample, the interval is this value.
   validation: |-
-    With the same seed, each resampled difference and the interval agree with `scipy.stats.bootstrap` within 1.1e-14, with `paired=True` for samples and with a statistic that joins the rows of the drawn groups. The scores are those of scikit-learn.
+    With the same seed, each resampled difference and the interval agree with `scipy.stats.bootstrap` within 1.1e-14, with `paired=True` for samples and with a statistic that joins the rows of the drawn groups. One case can differ: `bca` counts the resamples that equal the estimate. Here equal sets of units have equal sums, while SciPy adds the units in the order of their draw and its rounding can separate them. For the paired scores 0.1, 0.2, 0.6, 0.7 and 0.9 against 0, the upper limit at 95 % is 0.76 here, as with exact fractions, and 0.74 in SciPy 1.17.1. The scores are those of scikit-learn.
 
     Coverage of the interval at 95 % for the RMSE of two models of equal error, with 5 samples in a group and an error shared by the group (2000 sets, 999 resamples):
 

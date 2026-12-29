@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 The method manifest now lists the fit results that describe each method's choices in `selection_outputs`.
 
+`PolyDrift` puts the low end of the polynomial at the low end of the axis also when the axis falls. Equal rows have a variance of exactly zero in `TransferMetrics`, `TransferChoice`, the selectivity ratio and the standardized coefficients.
+
 All five bindings now expose canonical PLS for prediction and X scores, and PLS-SVD for X scores.
 
 JavaScript and R now reject unknown estimator inputs and name the accepted keys, including `sampleWeight` in JavaScript.

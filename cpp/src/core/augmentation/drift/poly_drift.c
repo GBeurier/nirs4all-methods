@@ -88,8 +88,11 @@ n4m_status_t n4m_aug_poly_drift_state_apply(
     if (cols == 1) {
         lambdas[0] = -1.0;
     } else if (axis) {
+        /* -1 is the low end of the axis, also when it falls. */
+        const double low  = axis[0] < axis[cols - 1] ? axis[0] : axis[cols - 1];
+        const double high = axis[0] < axis[cols - 1] ? axis[cols - 1] : axis[0];
         for (int64_t j = 0; j < cols; ++j)
-            lambdas[j] = -1.0 + 2.0 * (axis[j] - axis[0]) / (axis[cols-1] - axis[0]);
+            lambdas[j] = -1.0 + 2.0 * (axis[j] - low) / (high - low);
     } else {
         const double step = 2.0 / (double)(cols - 1);
         for (int64_t j = 0; j < cols; ++j) {

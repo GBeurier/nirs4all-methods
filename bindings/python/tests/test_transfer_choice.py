@@ -54,6 +54,16 @@ def test_the_measures_are_those_of_transfer_metrics():
     assert json.loads(result["candidates"][0]) == {"method_id": "preprocessing.scatter.snv", "params": {}}
 
 
+def test_equal_rows_have_no_variance():
+    # Ten times 0.1 has a rounded sum. It must not give a variance to equal rows.
+    result = TransferChoice().run(np.full((10, 7), 0.1), X_target=np.full((10, 7), 0.2))
+    exact = TransferChoice().run(np.full((10, 7), 0.5), X_target=np.full((10, 7), 1.0))
+    names = result["measure_names"]
+    assert np.ravel(result["raw_measures"])[names.index("evr_source")] == 0
+    snv = [np.ravel(r["scores"])[chains(r).index((0,))] for r in (result, exact)]
+    assert snv == [pytest.approx(0.7)] * 2
+
+
 def test_five_measures_have_no_part_in_the_score():
     case = DOCUMENT["cases"]["defaults"]
     result = TransferChoice().run(np.array(case["source"]), X_target=np.array(case["target"]))

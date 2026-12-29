@@ -80,8 +80,9 @@ def projection(x, components):
 
 def measures(source, target, components):
     """The four measures of the score."""
+    evr = projection(source, min(components, len(source)))[1]
     components = min(components, len(source), len(target))
-    own, evr = projection(source, components)
+    own, _ = projection(source, components)
     other, _ = projection(target, components)
     a, b = np.cov(own.T), np.cov(other.T)
     alike = np.linalg.norm(a @ b) ** 2 / (np.linalg.norm(a @ a) * np.linalg.norm(b @ b))
@@ -171,12 +172,16 @@ CASES = {
     ),
     # The Savitzky-Golay windows of 11 and 15 channels are too wide.
     "narrow_spectra": (4, 9, {"n_components": 3, "keep": 2}),
+    # The second instrument has fewer spectra than the components of the first.
+    "three_spectra_of_the_second": (5, 61, {}),
 }
 
 
 def stored(name):
     seed, channels, params = CASES[name]
     source, target = (np.round(x, 6) for x in instruments(seed, channels))
+    if name == "three_spectra_of_the_second":
+        target = target[:3]
     ranking, left_out, raw = choose(source, target, params)
     scores = [value for _, value, _ in ranking]
     # The three orthogonal wavelets keep every distance, so their scores differ by rounding only. The first

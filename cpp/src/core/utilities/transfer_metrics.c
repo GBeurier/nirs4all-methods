@@ -82,6 +82,11 @@ static void column_mean(const double* X, int64_t n, int64_t p, double* mean) {
     const double inv = (n > 0) ? 1.0 / (double)n : 0.0;
     for (int64_t j = 0; j < p; ++j) {
         mean[j] *= inv;
+        /* A constant column has its value as mean: the rounding of the sum is
+         * not a variance. */
+        int64_t i = 1;
+        while (i < n && X[(size_t)i * (size_t)p + (size_t)j] == X[j]) ++i;
+        if (n > 0 && i == n) mean[j] = X[j];
     }
 }
 

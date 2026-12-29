@@ -191,7 +191,12 @@ n4m_status_t importance(n4m_context_t* ctx, const n4m_estimator_s& est,
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = 0; j < p; ++j) mean[j] += x[at(i, p, j)];
     }
-    for (double& v : mean) v /= static_cast<double>(n);
+    for (std::size_t j = 0; j < p; ++j) {
+        // A constant column has its value as mean: the rounding of the sum is not a variance.
+        std::size_t i = 1;
+        while (i < n && x[at(i, p, j)] == x[j]) ++i;
+        mean[j] = i == n ? x[j] : mean[j] / static_cast<double>(n);
+    }
 
     if (kind == N4M_IMPORTANCE_STANDARDIZED_COEFFICIENTS) {
         out.assign(p, 0.0);
