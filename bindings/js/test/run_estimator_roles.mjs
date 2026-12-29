@@ -451,11 +451,12 @@ assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
     const used = robust.getParams();
     assert.deepEqual([used.n_components, used.max_irls_iter, used.preset, used.center_x],
         [2, 30, "none", true]);
-    // The fixture was written up to ABI 2.31: its state holds the former defaults.
+    // The frozen state predates ABI 2.32. The nightly fixture uses current defaults.
     const item = fixture.cases.find((c) => c.method_id === "models.regularized.robust_pls");
     const stored = n4m.NativeEstimator.fromN4me(Buffer.from(item.n4me_base64, "base64"));
     const held = stored.getParams();
-    assert.deepEqual([held.max_irls_iter, held.huber_k, held.preset], [5, 1.345, "chemometrics_1_4_4"]);
+    assert.deepEqual([held.max_irls_iter, held.huber_k, held.preset],
+        freshFixture ? [30, 0, "none"] : [5, 1.345, "chemometrics_1_4_4"]);
     assert.deepEqual(new n4m.RobustPLS(held).getParams(), held);
     const lists = new n4m.AOMChainRidgePLS({ pls_components: [1, 2], ridge_lambdas: [0.1, 1.5] }).getParams();
     assert.deepEqual([lists.pls_components, lists.ridge_lambdas], [[1, 2], [0.1, 1.5]]);

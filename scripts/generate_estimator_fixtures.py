@@ -82,6 +82,7 @@ PROCEDURE_X = {
     "diagnostics.classification_metrics": "x_class_predictions",
     "diagnostics.correlation_test": "x_predictions",
     "diagnostics.holm_adjust": "x_probabilities",
+    "diagnostics.paired_bootstrap": "x_paired_scores",
     "diagnostics.regression_metrics": "x_predictions",
     "diagnostics.regression_scores": "x_predictions",
     "model_selection.normalize_loss": "x_losses",
@@ -207,17 +208,22 @@ def procedure_case(cls, data: dict) -> dict:
     else:
         y = kw.pop("y", None)
         out = proc.run(X, y, **kw)
-        # These two procedure outputs have defined missing positions. JSON
+        # Some procedure outputs have defined missing positions. JSON
         # stores the mask separately so every host can compare it exactly.
-        if cls in (roles.PreflightNoiseProxy, roles.PreflightRepeatability):
-            if cls is roles.PreflightNoiseProxy:
-                name = "band_noise"
-                mask = np.asarray(out["band_counts"]).reshape(-1, 1) == 0
-            else:
-                name = "icc"
-                mask = np.asarray(out["status"]).reshape(-1, 1) == 2  # unbalanced groups
+        masks = {}
+        if cls is roles.PreflightNoiseProxy:
+            masks["band_noise"] = np.asarray(out["band_counts"]).reshape(-1, 1) == 0
+        elif cls is roles.PreflightRepeatability:
+            masks["icc"] = np.asarray(out["status"]).reshape(-1, 1) == 2  # unbalanced groups
+        elif cls is roles.TransferChoice:
+            # CKA needs paired observations. TransferChoice compares unpaired domains.
+            cka = out["measure_names"].index("cka_similarity")
+            for name in ("measures", "raw_measures"):
+                masks[name] = np.zeros_like(out[name], dtype=bool)
+                masks[name][:, cka] = True
+        for name, mask in masks.items():
             np.testing.assert_array_equal(np.isnan(out[name]), mask)
-            case["nan_masks"] = {name: mask.astype(int).tolist()}
+            case.setdefault("nan_masks", {})[name] = mask.astype(int).tolist()
             out[name] = np.where(mask, 0.0, out[name])
         case["outputs"] = {
             k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in out.items()
@@ -252,6 +258,9 @@ def qualification_params(cls) -> dict:
         roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
         roles.ClusterJaccardMatrix: {"n_clusters_a": 3, "n_clusters_b": N_GROUPS},
         roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
+        # Both domains have two latent scores. Comparing ten directions after
+        # smoothing includes null-space directions that depend on rounding.
+        roles.TransferChoice: {"n_components": 2},
         roles.TransferMetrics: {"paired": True},
         roles.Ranking: {"method": "trueskill_1v1"},
     }
@@ -286,6 +295,8 @@ def build_fixture() -> dict:
         "y_class_observed": np.array([7, 7, 7, 7, high_code, high_code]),
         "x_probabilities": np.linspace(0.01, 0.99, y.size).reshape(-1, 1),
         "x_losses": losses.reshape(-1, 1),
+        # Default mean_score compares the two models on the same observations.
+        "x_paired_scores": np.column_stack((baselines, losses + 0.125)),
         "x_paired_losses": np.column_stack((baselines, losses + 0.125, variances)),
         "y_loss_baselines": baselines,
     }
@@ -357,6 +368,7 @@ def build_fixture() -> dict:
         "y_class_observed": data["y_class_observed"].tolist(),
         "x_probabilities": data["x_probabilities"].tolist(),
         "x_losses": data["x_losses"].tolist(),
+        "x_paired_scores": data["x_paired_scores"].tolist(),
         "x_paired_losses": data["x_paired_losses"].tolist(),
         "y_loss_baselines": data["y_loss_baselines"].tolist(),
         "cases": cases,
@@ -432,6 +444,7 @@ def render_r(doc: dict) -> str:
         f"  y_class_observed = {r_vector(doc['y_class_observed'])},",
         f"  x_probabilities = {r_matrix(doc['x_probabilities'])},",
         f"  x_losses = {r_matrix(doc['x_losses'])},",
+        f"  x_paired_scores = {r_matrix(doc['x_paired_scores'])},",
         f"  x_paired_losses = {r_matrix(doc['x_paired_losses'])},",
         f"  y_loss_baselines = {r_vector(doc['y_loss_baselines'])},",
         f"  y_test = {r_vector(doc['y_test'])},",
