@@ -1,4 +1,4 @@
-"""Submit fresh, language-matched reference fixtures to the Core catalog harness.
+"""Submit fresh, language-matched reference fixtures to the Methods catalog harness.
 
 Use the actual SDK result, never the direct binding result, for scientific scoring.
 A request contains only operands, parameters and identifiers, never expected arrays.
@@ -47,7 +47,7 @@ def ordered_transport(task):
 
 
 def prepare(task, entry):
-    from run import dataset
+    from catalog.run import dataset
 
     name = task["method"]
     request = task["request"]
@@ -377,7 +377,7 @@ def extract(blocks, role, expected):
 
 
 def probe_host(sdk, case, workers):
-    from hosts import Worker
+    from catalog.hosts import Worker
 
     if sdk not in workers:
         path = Path(__file__).resolve().parent
@@ -415,7 +415,7 @@ def probe_host(sdk, case, workers):
 
 
 def python_predict(case):
-    from catalog_runner import N4mRolePipeline, _fit, _replay, cell
+    from catalog.catalog_runner import _fit, _replay, apply_role, cell
 
     probe = case.pop("probe")
 
@@ -427,16 +427,12 @@ def python_predict(case):
             refit = record["blocks"][-1]
             if refit["prediction_names"] != case["prediction_names"]:
                 raise ValueError("prediction names changed")
-            model = N4mRolePipeline.from_json(json.dumps(refit["fitted"]))
-            x = np.asarray(probe["x"])
-            cold = dict(
-                sample_ids=probe["sample_ids"],
-                values=model.predict(x).reshape(len(x), -1).tolist(),
-            )
+            cold = apply_role(record, probe["x"])
+            cold["sample_ids"] = probe["sample_ids"]
             if "probabilities" in refit:
+                result = apply_role(record, probe["x"], True)
                 cold.update(
-                    classes=model.pipeline.classes_.tolist(),
-                    probabilities=model.pipeline.predict_proba(x).tolist(),
+                    classes=result["classes"], probabilities=result["probabilities"]
                 )
             return [cold]
         cold = _replay(record, probe["x"], probe["sample_ids"])
@@ -459,8 +455,8 @@ def main():
     entries = {m["method_id"]: m for m in manifest["methods"]}
     with ExitStack() as stack:
         if args.sdk == "python":
-            from catalog_runner import manifest as loaded
-            from catalog_runner import python_runner
+            from catalog.catalog_runner import manifest as loaded
+            from catalog.catalog_runner import python_runner
 
             if loaded()["methods"] != manifest["methods"]:
                 raise RuntimeError(
@@ -468,9 +464,9 @@ def main():
                 )
             invoke = stack.enter_context(python_runner(args.runner))
         else:
-            from catalog_host import installed_host
+            from catalog.hosts import Host
 
-            invoke = installed_host(args.sdk, args.runner, args.entry, manifest)
+            invoke = Host(args.sdk, args.runner, args.entry, manifest)
         with args.tasks.open() as inputs, args.out.open("w") as out:
             for line in inputs:
                 task = json.loads(line)

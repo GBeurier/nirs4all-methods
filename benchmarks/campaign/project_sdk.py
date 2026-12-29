@@ -239,7 +239,7 @@ def join(record, observations, revision, operands=None):
             for side, collection in (("native", actual), ("reference", reference))
         )
     entry = {
-        "python": "nirs4all_core.run_pipeline_json / run_procedure_json",
+        "python": "nirs4all.command",
         "r": "nirs4all_run / nirs4all_command",
         "octave": "nirs4all.run / command",
     }[sdk]

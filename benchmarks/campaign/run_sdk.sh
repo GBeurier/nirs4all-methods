@@ -83,7 +83,7 @@ sdk() (
     local entry=()
     case $host in
         r) entry=(--entry "$here/catalog_host.R");;
-        octave) entry=(--entry "$CORE/tests/parity/catalog/catalog_octave.m");;
+        octave) entry=(--entry "$here/catalog/catalog_octave.m");;
     esac
     "$SDKPY" "$here/sdk_runner.py" "$host" "$out/pairs/$label.tasks" "$out/hosts/$label.$host" \
       --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json" "${entry[@]}"

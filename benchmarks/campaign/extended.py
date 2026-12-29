@@ -741,14 +741,14 @@ def executor(sdk, stack, bundle):
     from sdk_runner import extract, prepare
 
     runner = Path(os.environ["CT"]) / "examples/catalog_runner"
-    catalog = Path(os.environ["CORE"]) / "tests/parity/catalog"
+    catalog = HERE / "catalog"
     manifest = read(Path(os.environ["B"]) / "manifest.json")
     entries = {item["method_id"]: item for item in manifest["methods"]}
     browser = None
     if sdk == "wasm":
         import atexit
 
-        from browser import Browser
+        from catalog.browser import Browser
 
         invoke = browser = Browser(runner, catalog / "catalog_wasm.mjs")
         atexit.unregister(browser.close)
@@ -757,17 +757,17 @@ def executor(sdk, stack, bundle):
             raise ValueError("WASM manifest differs from the native owner")
         browser.page.add_script_tag(content=bundle)
     elif sdk == "python":
-        from catalog_runner import manifest as loaded
-        from catalog_runner import python_runner
+        from catalog.catalog_runner import manifest as loaded
+        from catalog.catalog_runner import python_runner
 
         if loaded()["methods"] != manifest["methods"]:
             raise ValueError("Python manifest differs from the native owner")
         invoke = stack.enter_context(python_runner(runner))
     else:
-        from catalog_host import installed_host
+        from catalog.hosts import Host
 
         entry = HERE / "catalog_host.R" if sdk == "r" else catalog / "catalog_octave.m"
-        invoke = installed_host(sdk, runner, entry, manifest)
+        invoke = Host(sdk, runner, entry, manifest)
 
     def mat(a):
         return dict(data=a.ravel().tolist(), rows=len(a), cols=a.shape[1])
@@ -816,7 +816,7 @@ def executor(sdk, stack, bundle):
             recipe_format="json",
             entry_point={
                 "wasm": "run",
-                "python": "nirs4all_core.run_pipeline_json / run_procedure_json",
+                "python": "nirs4all.command",
                 "octave": "nirs4all.run",
                 "r": "nirs4all_run",
             }[sdk],

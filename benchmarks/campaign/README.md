@@ -48,21 +48,58 @@ name each changed lane with `--lane`. The driver verifies hashes, commands,
 fixtures, dependencies and owner revision before linking unchanged results.
 Keep the source directory for as long as a refreshed campaign uses it.
 
-The Core repository measures the Rust, Python, Octave and JavaScript hosts with
-its `tests/parity/catalog/run.py`. The R host is here: `RS=<R sources>
-python benchmarks/campaign/catalog_host.py CROSSWALK RUNNER "$catalog/r"` writes the same
-files, with the Core catalog directory on `PYTHONPATH`.
+## Measure the catalogue
+
+[The host driver](catalog_host.py) runs the same recipes in Rust, Python,
+R, Octave and a Chromium page. [The catalogue helpers](catalog/) build the
+inputs and check exact agreement with a direct call in each language.
+A method with two roles contributes two records. The additional option
+checks include the normal law for five augmenters. The driver regenerates
+the inventory from the Methods crosswalk and the loaded library manifest.
+Use the Methods revision of the installed products to render the crosswalk.
+The driver rejects a change of ABI, method IDs or roles.
+
+Set `CAMPAIGN_SDK_ENV` to a local script selecting the frozen installed
+SDKs. Set `SDKPY` to their Python interpreter, `CT` to the directory holding
+`examples/catalog_runner`, and `B` to a new evidence directory. Set
+`SDK_SRC` to the parent of the source checkouts and `CORE` to its
+`nirs4all-core` directory. Put the installed R libraries on `R_LIBS` and
+the two Octave bindings on `OCTAVE_PATH`. Set `PRODUCTS` to the build
+directory containing `node/client/node_modules`. The offline page loads
+`nirs4all` and `@nirs4all/methods` there. Use a Python interpreter with
+Playwright for that host. The catalogue needs no SDK test directories on
+`PYTHONPATH`.
+
+From the Methods checkout, after loading that environment, run the following
+commands. Point `N4M_LIB_PATH`, `N4M_LIBRARY_PATH` and `NIRS4ALL_METHODS_LIB`
+at the same native library. Set `N4M_EXPECTED_LIBRARY_SHA256` to its digest.
+Python passes the catalogue record to `nirs4all.command("run", …)` to retain
+the feature names, wavelength axis and fold IDs together.
+
+```bash
+runner="$CT/examples/catalog_runner"
+catalog=$B
+mkdir -p "$B"
+"$runner" --manifest > "$B/manifest.json"
+python catalog/scripts/render_profile_crosswalk.py --output "$B/crosswalk.json"
+for sdk in rust python r octave wasm; do
+    interpreter=python
+    output=$sdk
+    if [ "$sdk" = python ]; then interpreter=$SDKPY; output=python-final; fi
+    "$interpreter" benchmarks/campaign/catalog_host.py "$B/crosswalk.json" \
+        "$runner" "$B/$output" --sdk "$sdk" || exit 1
+done
+(cd "$B" && sha256sum */records.jsonl > evidence-sha.log)
+```
+
+For a short check, use a separate output directory and append
+`--methods models.regularized.ridge preprocessing.scatter.snv` to the
+host command. Only full runs write the supplementary checks and index.
 
 ## Measure through the SDKs
 
-Use `run_sdk.sh` with the CLI environment and `CAMPAIGN_SDK_ENV` pointing
-to a local script selecting the frozen installed SDKs. That script must set
-`SDKPY` (Python interpreter), `CORE` and `RS` (Core and R sources), `CT`
-(the directory containing `examples/catalog_runner`), and `B` (catalog
-evidence including `manifest.json`). Put the installed Python and Core
-catalog runners on its `PYTHONPATH`, the installed R libraries on
-`R_LIBS`, and the two Octave bindings on `OCTAVE_PATH`. Use the same
-native Methods library as the catalog measurement.
+Use `run_sdk.sh` with the CLI environment, the same `CAMPAIGN_SDK_ENV`
+and the catalogue evidence in `B`.
 
 ```bash
 printf '%s\n' "$owner" > "$sdk/owner"
@@ -137,8 +174,14 @@ scientific verdict. Preserve the licenses of the original sources and
 keep the raw outputs, datasets and work directories local.
 
 For additional direct WASM evidence, use the same Playwright browser,
-Core catalog runner and JS entry as the catalog qualification. Run
-`host_transfer.py "$runner" "$entry" "$catalog" "$sdk/catalog.json.gz" "$sdk/transfer.jsonl"`.
+Rust runner and JavaScript entry as in the catalogue.
+
+```bash
+entry=benchmarks/campaign/catalog/catalog_wasm.mjs
+python benchmarks/campaign/host_transfer.py "$runner" "$entry" "$catalog" \
+    "$sdk/catalog.json.gz" "$sdk/transfer.jsonl"
+```
+
 Repeat the cohort check with `--transfer "$sdk/transfer.jsonl"` and supply
 the same option to the CLI assembler. This records every attempted design.
 A match only establishes identity for the measured inputs. For Octave
