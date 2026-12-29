@@ -122,11 +122,14 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: bindings/r/${{ matrix.pkg }}
+          # BiocParallel 1.46.0 (via sgPLS) patches Boost 1.87 headers.
+          # BH 1.93 breaks its source build on Linux R release.
           extra-packages: |
             any::rcmdcheck
             any::knitr
             any::rmarkdown
             any::testthat
+            ${{ matrix.pkg == 'n4m' && matrix.cfg.label == 'linux-release' && 'BH@1.87.0-1' || '' }}
 
       # Populate src/vendor/ from the in-repo cpp/src (gitignored, empty at
       # checkout). N4M_R_VENDOR=1 is scoped to THIS step, where cpp/src is
@@ -192,7 +195,11 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: bindings/r/${{ matrix.pkg }}
-          extra-packages: any::knitr any::rmarkdown
+          # Match the Linux R release dependency set used by the check job.
+          extra-packages: |
+            any::knitr
+            any::rmarkdown
+            ${{ matrix.pkg == 'n4m' && 'BH@1.87.0-1' || '' }}
 
       - name: Vendor the libn4m core into src/vendor (self-contained tarball)
         working-directory: bindings/r/${{ matrix.pkg }}
