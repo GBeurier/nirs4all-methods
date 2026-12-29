@@ -5977,17 +5977,17 @@
   ],
   "schema": 1,
   "source_digests": {
-    "catalog/methods/selection.bipls.yaml": "fad03107863f368b8c1bea7a6b965bc73ab1e057c10e8779d7d0e809f545ba5e",
-    "catalog/methods/selection.interval_select.yaml": "c16971797aabc2c727fee441bf94e0f70d986dca4c3d3f8c519b530ede034d45",
-    "catalog/methods/selection.shaving.yaml": "675e26ed27f745edf176c12a605494043dfdcac7bc664c039507dae045469d78",
-    "catalog/methods/selection.sipls.yaml": "0ea6ebc5cce90080ebd262f61848bf4e8ba56382bab98737830ea18e40bc6380",
-    "catalog/methods/selection.spa.yaml": "970a5c7e5b08dc555caa97cae0e5a16e782f22bb35790a9ca5bb998237dd2afe",
-    "catalog/methods/selection.t2.yaml": "7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c",
-    "catalog/methods/selection.variable_select.yaml": "94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce",
-    "catalog/methods/selection.vip_spa.yaml": "8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901",
-    "catalog/methods/selection.wvc.yaml": "cc7d3f02ed6bae0756d9333e66fa07140bb66d6aa5939b024e134000a70c7b75",
-    "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
-    "docs/_extras/method_articles/diagnostics.yaml": "6c6ab9023de475056816bfb4f67fa2d2313bba8b187a5adcd7a7d1febb77200b",
+    "catalog/methods/selection.bipls.yaml": "609a18c421896abd1e8fd4130f56130185a369fc35509ac7954eec7498b5de3f",
+    "catalog/methods/selection.interval_select.yaml": "e0eea62f827382be1874a6340a450920921df5dcb248bfee06c06c53b3a3a679",
+    "catalog/methods/selection.shaving.yaml": "6298854698851228dc286f101fef1599c5e897acf075180ec6794bdc0d5317b7",
+    "catalog/methods/selection.sipls.yaml": "1ae6a1716721856dadf2f09c987ce332729411b408b70b2874f375b62d31ec71",
+    "catalog/methods/selection.spa.yaml": "7659654239dde6741a7d25de2ec9c13710392529738bbb9d6b46769892cea5da",
+    "catalog/methods/selection.t2.yaml": "3908b51ef971776c1335d0fd6f43dfc7160bcf21815b0797ff2127ee08b63aa5",
+    "catalog/methods/selection.variable_select.yaml": "c0ea28e749da55d86d1114265eb2cce287bb9eefe0baf0d49654dcf2fbc27da0",
+    "catalog/methods/selection.vip_spa.yaml": "f40b78578f215529c3b3e95c2422d701859f53e27228cc7b711bb1cef03d5ac5",
+    "catalog/methods/selection.wvc.yaml": "a9eab32a43ce844455ce5b16bc5ececb1b1ddbab17839ea4eec158c7eacb7ebd",
+    "catalog/methods/selection.wvc_threshold.yaml": "cd67efa220e75691754aec6023903bc7e9189985d4f40356bf50507d12a1a198",
+    "docs/_extras/method_articles/diagnostics.yaml": "ab45489920ee9ee134c81ef894e4c642396213374f593b79c987c7ec26c33992",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
     "docs/_extras/method_articles/models.yaml": "c8525c3b9c2d5dcd12709e4c025ae912505a986a6dedb7f2d1e0a4898ed075f3",
     "docs/_extras/method_articles/preprocessing.yaml": "6a4dbfd3af1af14cd3ec90d73a3ca4251b6c5d310c1ac5ad2186c94fbf6f191d",
@@ -5996,6 +5996,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152",
     "docs/_extras/scientific_legacy.py": "105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22",
-    "docs/_extras/scientific_remaining.py": "0efeda092466524f120982b924a783b0be2ca7eb3fc7305321494a492a7e81e3"
+    "docs/_extras/scientific_remaining.py": "85a692d9b1984221783b860a7085671dbac2731f2ce72ff1e7669f1337abd709"
   }
 }

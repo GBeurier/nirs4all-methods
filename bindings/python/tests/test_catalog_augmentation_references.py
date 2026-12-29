@@ -158,7 +158,7 @@ def test_drift_on_a_descending_axis_numpy(sample, name):
         lo, hi = (-0.3, -0.7, 0.1), (0.2, -0.1, 0.5)
         params = dict(coeff_min=lo, coeff_max=hi)
         coef = rng.uniform(np.array(lo)[:, None], np.array(hi)[:, None], (3, n))
-        position = -1 + 2 * (axis - axis[0]) / (axis[-1] - axis[0])
+        position = -1 + 2 * (axis - axis.min()) / np.ptp(axis)
         expected = x + np.polynomial.polynomial.polyval(position, coef)
     else:
         params = dict(offset_std=0.2, slope_std=0.3, gain_std=0.1, variation_scope="sample")
