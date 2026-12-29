@@ -13,6 +13,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import tempfile
 
 import numpy as np
 
@@ -95,14 +96,18 @@ def live_mixed_effects_reference(x, y, groups, reml):
             "reml": bool(reml),
         }
     )
-    out = subprocess.run(
-        [_rscript(), "--vanilla", "-e", _LME4_SCRIPT],
-        input=payload,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=300,
-    )
+    # Rscript on Windows can crash on the multiline expression passed via -e.
+    with tempfile.TemporaryDirectory() as folder:
+        script = pathlib.Path(folder) / "mixed_effects.R"
+        script.write_text(_LME4_SCRIPT, encoding="utf-8")
+        out = subprocess.run(
+            [_rscript(), "--vanilla", str(script)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=300,
+        )
     return json.loads(out.stdout)
 
 

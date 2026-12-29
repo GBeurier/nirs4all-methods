@@ -15,7 +15,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 import numpy as np
@@ -131,8 +131,8 @@ class RAdapter(ReferenceAdapter):
         self._Y: np.ndarray | None = None
         self._extras: dict = {}
 
-    def _r_script(self, x_path: Path, y_path: Path,
-                  pred_path: Path, x_predict_path: Path,
+    def _r_script(self, x_path: PurePosixPath, y_path: PurePosixPath,
+                  pred_path: PurePosixPath, x_predict_path: PurePosixPath,
                   n: int, p: int, q: int) -> str:
         raise NotImplementedError
 
@@ -169,8 +169,11 @@ class RAdapter(ReferenceAdapter):
         np.savetxt(y_path, self._Y, delimiter=",")
         np.savetxt(x_predict_path,
                     np.asarray(X, dtype=np.float64), delimiter=",")
-        script_body = self._r_script(x_path, y_path, pred_path,
-                                      x_predict_path, n_train, p, q)
+        # R string literals interpret Windows backslashes as escape sequences.
+        paths = (x_path, y_path, pred_path, x_predict_path)
+        script_body = self._r_script(
+            *(PurePosixPath(path.as_posix()) for path in paths), n_train, p, q
+        )
 
         if self._use_inproc:
             ro = _ensure_inproc_r()
@@ -3515,7 +3518,7 @@ class _PlsMaskReference(_DiagnosticRAdapter):
     def _r_selection(self) -> str:
         raise NotImplementedError
 
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+    def _r_inputs(self, directory: PurePosixPath, n: int, p: int) -> str:
         return ""
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
