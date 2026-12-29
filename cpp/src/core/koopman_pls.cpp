@@ -210,7 +210,8 @@ n4m_status_t fit_koopman_pls(Context& ctx, const KoopmanPlsOptions& options,
     if (st != N4M_OK) return st;
     const auto d = static_cast<std::size_t>(model.n_mapped);
     if (r > d) {
-        ctx.set_errorf("Koopman PLS: n_components upper bound is %zu; got %zu", d, r);
+        ctx.set_errorf("Koopman PLS: n_components upper bound is %llu; got %llu",
+                       static_cast<unsigned long long>(d), static_cast<unsigned long long>(r));
         return N4M_ERR_INVALID_ARGUMENT;
     }
     Pairs pairs;
@@ -219,8 +220,10 @@ n4m_status_t fit_koopman_pls(Context& ctx, const KoopmanPlsOptions& options,
     model.n_pairs = static_cast<std::int64_t>(pairs.rows.size());
     const bool enough = pairs.rows.size() > r;
     if (!enough && options.horizon > 0) {
-        ctx.set_errorf("Koopman PLS: the dynamics needs more than %zu pairs of rows (n_components) "
-                       "one time step apart in one series, found %zu%s", r, pairs.rows.size(),
+        ctx.set_errorf("Koopman PLS: the dynamics needs more than %llu pairs of rows (n_components) "
+                       "one time step apart in one series, found %llu%s",
+                       static_cast<unsigned long long>(r),
+                       static_cast<unsigned long long>(pairs.rows.size()),
                        time != nullptr ? "; external_parameter counts time steps" : "");
         return N4M_ERR_INVALID_ARGUMENT;
     }
