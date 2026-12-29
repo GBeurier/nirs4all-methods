@@ -397,6 +397,10 @@ struct HeadPenalty {
             max_step = std::max(max_step, std::fabs(value));
         }
         if (max_step <= kLogisticTol) {
+            // The last step is smaller than the tolerance, not than the rounding.
+            for (std::size_t param = 0; param < param_count; ++param) {
+                beta[param] -= step[param];
+            }
             converged = true;
             break;
         }
