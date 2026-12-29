@@ -675,6 +675,12 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_affine_probes_v1,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_affine_form_v1,
     n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, double, double*, int64_t, double*, int64_t, double*, int64_t, int32_t*)),
     "n4m_explain_affine_form_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_aggregate_profile_v1,
+    n4m_status_t (*)(n4m_context_t*, const double*, int64_t, const int64_t*, int64_t, int32_t, double*, int64_t)),
+    "n4m_explain_aggregate_profile_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_importance_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const n4m_matrix_view_t*, int32_t, int64_t, double*, int64_t)),
+    "n4m_estimator_importance_v1 signature drifted");
 _Static_assert(N4M_EXPLAIN_LINEAR == -1, "N4M_EXPLAIN_LINEAR drifted");
 _Static_assert(N4M_EXPLAIN_AFFINE_TOLERANCE == 1e-6, "N4M_EXPLAIN_AFFINE_TOLERANCE drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_create_v1,
