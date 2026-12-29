@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.11.0] - Unreleased
 
-MSC rejects a mean training spectrum indistinguishable from a constant at the
-precision of the column means, including the rounding left by column centering.
-The preprocessing pipeline uses the same relative check, so a resolved reference
-in small units remains usable.
+MSC rejects a mean training spectrum whose contrast is unresolved relative to
+the dispersion of the spectral shapes, including rounding left by column
+centering. A common shape with low contrast or small units remains usable.
+Both MSC entry points also reject constant spectra even with a tiny reference.
 
 The method manifest now lists the fit results that describe each method's choices in `selection_outputs`.
 

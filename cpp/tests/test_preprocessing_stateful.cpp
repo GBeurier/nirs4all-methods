@@ -157,6 +157,86 @@ void test_msc_rejects_unresolved_column_means() {
     }
 }
 
+void test_msc_after_column_centering() {
+    // Rounding the mean of the original columns happens before the MSC fit.
+    // Even in different units the true mean of the centered columns is zero.
+    for (double scale : {1.0, 100.0}) {
+        double x[] = {0.180, 0.191, 0.220, 0.181, 0.190, 0.220,
+                      0.179, 0.191, 0.221, 0.181, 0.191, 0.219};
+        for (double& value : x) value *= scale;
+        auto train = make_rowmajor_view(x, 4, 3);
+        for (auto op : {N4M_OP_CENTER, N4M_OP_AUTOSCALE, N4M_OP_PARETO_SCALE}) {
+            n4m_context_t* ctx = nullptr;
+            n4m_pipeline_t* pipeline = nullptr;
+            N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_pipeline_create(&pipeline) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_pipeline_add_operator(pipeline, op, nullptr, 0) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_pipeline_fit(ctx, pipeline, &train, nullptr) == N4M_OK);
+            double z[12] = {};
+            auto centered = make_rowmajor_view(z, 4, 3);
+            N4M_TEST_REQUIRE(n4m_pipeline_transform(ctx, pipeline, &train, &centered) == N4M_OK);
+            n4m_pp_msc_handle_t* msc = nullptr;
+            N4M_TEST_REQUIRE(n4m_transform_msc_create(&msc) == N4M_OK);
+            const auto status = n4m_transform_msc_fit(msc, centered);
+            n4m_transform_msc_destroy(msc);
+            N4M_TEST_REQUIRE(status == N4M_ERR_NUMERICAL_FAILURE);
+            N4M_TEST_REQUIRE(n4m_pipeline_add_operator(pipeline, N4M_OP_MSC, nullptr, 0) == N4M_OK);
+            const auto fit = n4m_pipeline_fit(ctx, pipeline, &train, nullptr);
+            n4m_pipeline_destroy(pipeline);
+            n4m_context_destroy(ctx);
+            N4M_TEST_REQUIRE(fit == N4M_ERR_NUMERICAL_FAILURE);
+        }
+    }
+}
+
+void test_msc_resolves_low_contrast_despite_offsets() {
+    const double d = std::ldexp(1.0, -40);
+    double x[] = {1, 1 + d, 1 - d, 3, 3 + d, 3 - d};
+    auto train = make_rowmajor_view(x, 2, 3);
+    n4m_pp_msc_handle_t* msc = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_msc_create(&msc) == N4M_OK);
+    // When the offsets cancel as well, the entire mean lies below the
+    // resolution of the observations, as in standardized gain-only data.
+    double centered[] = {-1, -1 + d, -1 - d, 1, 1 + d, 1 - d};
+    N4M_TEST_REQUIRE(n4m_transform_msc_fit(msc, make_rowmajor_view(centered, 2, 3))
+                     == N4M_ERR_NUMERICAL_FAILURE);
+    N4M_TEST_REQUIRE(n4m_transform_msc_fit(msc, train) == N4M_OK);
+    double result[6] = {};
+    N4M_TEST_REQUIRE(n4m_transform_msc_transform(msc, train, make_rowmajor_view(result, 2, 3))
+                     == N4M_OK);
+    n4m_transform_msc_destroy(msc);
+    for (int i = 0; i < 6; ++i) N4M_TEST_REQUIRE(result[i] == 1 + x[i % 3]);
+}
+
+void test_msc_tiny_reference_still_refuses_constant_rows() {
+    // Rounding 0.1 in the row mean creates a spurious nonzero slope when
+    // divided by the much smaller squared norm of the reference.
+    const double d = std::ldexp(1.0, -150);
+    double x[] = {0.1 * d, 0.2 * d, 0.4 * d, 0.2 * d, 0.4 * d, 0.8 * d};
+    double flat[] = {0.1, 0.1, 0.1};
+    double result[3] = {};
+    auto train = make_rowmajor_view(x, 2, 3);
+    auto row = make_rowmajor_view(flat, 1, 3);
+    auto out = make_rowmajor_view(result, 1, 3);
+    n4m_pp_msc_handle_t* msc = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_msc_create(&msc) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_msc_fit(msc, train) == N4M_OK);
+    const auto status = n4m_transform_msc_transform(msc, row, out);
+    n4m_transform_msc_destroy(msc);
+    N4M_TEST_REQUIRE(status == N4M_ERR_NUMERICAL_FAILURE);
+
+    n4m_context_t* ctx = nullptr;
+    n4m_pipeline_t* pipeline = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_pipeline_create(&pipeline) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_pipeline_add_operator(pipeline, N4M_OP_MSC, nullptr, 0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_pipeline_fit(ctx, pipeline, &train, nullptr) == N4M_OK);
+    const auto transform = n4m_pipeline_transform(ctx, pipeline, &row, &out);
+    n4m_pipeline_destroy(pipeline);
+    n4m_context_destroy(ctx);
+    N4M_TEST_REQUIRE(transform == N4M_ERR_NUMERICAL_FAILURE);
+}
+
 void test_msc_small_reference_is_resolved() {
     // The spectra differ only by a gain. Their mean remains identifiable
     // even when its sum of squared deviations is far below machine epsilon.
@@ -685,6 +765,9 @@ void register_preprocessing_stateful_tests(n4m_testing::Runner& r) {
     r.run("pp_msc_smoke",            test_msc_smoke);
     r.run("pp_msc_constant_row",     test_msc_refuses_a_constant_row);
     r.run("pp_msc_unresolved_means", test_msc_rejects_unresolved_column_means);
+    r.run("pp_msc_centered",         test_msc_after_column_centering);
+    r.run("pp_msc_low_contrast",     test_msc_resolves_low_contrast_despite_offsets);
+    r.run("pp_msc_tiny_flat_row",    test_msc_tiny_reference_still_refuses_constant_rows);
     r.run("pp_msc_small_reference",  test_msc_small_reference_is_resolved);
     r.run("pp_msc_reference_roundtrip", test_msc_reference_roundtrip);
     r.run("pp_msc_not_fitted",       test_msc_not_fitted);

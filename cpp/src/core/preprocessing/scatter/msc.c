@@ -64,6 +64,9 @@ n4m_status_t n4m_pp_msc_fit_reference(const double* X, size_t rows, size_t cols,
     if (cols < 2) return N4M_ERR_INVALID_ARGUMENT;
     double lower = -DBL_MAX;
     double upper = DBL_MAX;
+    const double threshold = DBL_EPSILON / (double)rows;
+    const double scale = sqrt(threshold);
+    double input_floor = 0.0;
     for (size_t j = 0; j < cols; ++j) {
         double sum = 0.0;
         double magnitude = 0.0;
@@ -71,6 +74,8 @@ n4m_status_t n4m_pp_msc_fit_reference(const double* X, size_t rows, size_t cols,
             const double x = X[i * cols + j];
             sum += x;
             magnitude += fabs(x);
+            const double scaled = scale * x;
+            input_floor += scaled * scaled;
         }
         if (!isfinite(magnitude)) return N4M_ERR_NUMERICAL_FAILURE;
         reference[j] = sum / (double)rows;
@@ -81,7 +86,41 @@ n4m_status_t n4m_pp_msc_fit_reference(const double* X, size_t rows, size_t cols,
         if (reference[j] - error > lower) lower = reference[j] - error;
         if (reference[j] + error < upper) upper = reference[j] + error;
     }
-    return lower > upper ? N4M_OK : N4M_ERR_NUMERICAL_FAILURE;
+    if (lower <= upper) return N4M_ERR_NUMERICAL_FAILURE;
+
+    /* A previous centering of much larger values can leave residuals well
+     * above the rounding of our own sums. Compare the energy of the mean
+     * spectral shape with the dispersion of the shapes between rows. */
+    double mean = 0.0;
+    double reference_ss = 0.0;
+    for (size_t j = 0; j < cols; ++j) {
+        mean += reference[j];
+        reference_ss += reference[j] * reference[j];
+    }
+    /* A gain-only series can become flat rows after standardization. Check
+     * that the reference itself is resolved before removing row offsets. */
+    if (reference_ss <= input_floor) return N4M_ERR_NUMERICAL_FAILURE;
+    mean /= (double)cols;
+    double contrast = 0.0;
+    for (size_t j = 0; j < cols; ++j) {
+        const double delta = reference[j] - mean;
+        contrast += delta * delta;
+    }
+    /* Total input energy bounds the dispersion. Only weak contrasts need
+     * the tighter comparison, which removes the row offsets fitted by MSC. */
+    if (contrast > input_floor) return N4M_OK;
+    double scatter = 0.0;
+    for (size_t i = 0; i < rows; ++i) {
+        const double* row = X + i * cols;
+        double offset = 0.0;
+        for (size_t j = 0; j < cols; ++j) offset += row[j] - reference[j];
+        offset /= (double)cols;
+        for (size_t j = 0; j < cols; ++j) {
+            const double delta = scale * ((row[j] - reference[j]) - offset);
+            scatter += delta * delta;
+        }
+    }
+    return contrast > scatter ? N4M_OK : N4M_ERR_NUMERICAL_FAILURE;
 }
 
 n4m_status_t n4m_pp_msc_state_fit(n4m_pp_msc_state_t* state,
@@ -164,8 +203,10 @@ n4m_status_t n4m_pp_msc_state_apply(n4m_pp_msc_state_t* state,
     for (int64_t i = 0; i < rows; ++i) {
         const size_t base = (size_t)i * (size_t)cols;
         double row_mean = 0.0;
+        int constant = 1;
         for (int64_t j = 0; j < cols; ++j) {
             row_mean += X[base + (size_t)j];
+            if (X[base + (size_t)j] != X[base]) constant = 0;
         }
         row_mean /= (double)cols;
 
@@ -176,7 +217,7 @@ n4m_status_t n4m_pp_msc_state_apply(n4m_pp_msc_state_t* state,
         }
         const double slope = numer / state->reference_den;
         /* As in EMSC: the slope of a constant row is a rounding error, not always 0. */
-        if (fabs(slope) <= DBL_EPSILON || !isfinite(slope)) {
+        if (constant || fabs(slope) <= DBL_EPSILON || !isfinite(slope)) {
             free(offsets);
             free(slopes);
             return N4M_ERR_NUMERICAL_FAILURE;

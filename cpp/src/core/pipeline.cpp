@@ -984,8 +984,10 @@ void norris_williams_filter(const NorrisWilliamsParams& params,
     out.assign(rows * cols, 0.0);
     for (std::size_t row = 0; row < rows; ++row) {
         double row_mean = 0.0;
+        bool constant = true;
         for (std::size_t col = 0; col < cols; ++col) {
             row_mean += values[idx(row, cols, col)];
+            if (values[idx(row, cols, col)] != values[row * cols]) constant = false;
         }
         row_mean /= static_cast<double>(cols);
 
@@ -995,7 +997,7 @@ void norris_williams_filter(const NorrisWilliamsParams& params,
                    (values[idx(row, cols, col)] - row_mean);
         }
         const double slope = cov / ref_ss;
-        if (std::fabs(slope) <= std::numeric_limits<double>::epsilon() ||
+        if (constant || std::fabs(slope) <= std::numeric_limits<double>::epsilon() ||
             !std::isfinite(slope)) {
             ctx.set_errorf("MSC slope vanished at row %llu", ull(row));
             return N4M_ERR_NUMERICAL_FAILURE;
@@ -1548,6 +1550,7 @@ n4m_status_t Pipeline::fit(Context& ctx,
     const std::size_t rows = static_cast<std::size_t>(X.rows);
     const std::size_t cols = static_cast<std::size_t>(X.cols);
     states_.reserve(entries_.size());
+    bool column_centered = false;
 
     for (const OperatorEntry& entry : entries_) {
         OperatorState state;
@@ -1611,6 +1614,12 @@ n4m_status_t Pipeline::fit(Context& ctx,
                 if (status != N4M_OK) {
                     states_.clear();
                     return status;
+                }
+                if (column_centered) {
+                    ctx.set_error("MSC needs a nonconstant reference, but column centering "
+                                  "makes the mean training spectrum zero");
+                    states_.clear();
+                    return N4M_ERR_NUMERICAL_FAILURE;
                 }
                 state.location.resize(cols);
                 status = n4m_pp_msc_fit_reference(current.data(), rows, cols, state.location.data());
@@ -1793,6 +1802,10 @@ n4m_status_t Pipeline::fit(Context& ctx,
                 return N4M_ERR_NOT_IMPLEMENTED;
         }
 
+        if (entry.kind != N4M_OP_IDENTITY) {
+            column_centered = entry.kind == N4M_OP_CENTER || entry.kind == N4M_OP_AUTOSCALE ||
+                              entry.kind == N4M_OP_PARETO_SCALE;
+        }
         states_.push_back(std::move(state));
         current.swap(next);
     }
