@@ -288,7 +288,13 @@ jobs:
 
       - name: Install R test dependencies
         run: |
-          Rscript -e 'install.packages(c("jsonlite", "testthat"), repos = "https://cloud.r-project.org")'
+          # Use the same CRAN snapshot as parity/environments/registry-r-v1.R.
+          # install.packages can return success after a failed download.
+          Rscript --vanilla - <<'RS'
+          packages <- c("jsonlite", "testthat")
+          install.packages(packages, repos = "https://packagemanager.posit.co/cran/2026-05-16")
+          stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
+          RS
 
       - name: R CMD INSTALL (standalone, prebuilt-link) + parity
         env:
