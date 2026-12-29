@@ -224,11 +224,16 @@ def test_robust_pls_resists_an_outlying_row():
 
 def test_robust_pls_beyond_the_rank_is_close_to_minimum_norm_least_squares():
     x, y, rng = low_rank(3, 60, 0.5)
-    new = 0.5 + rng.normal(size=(5, 3)) @ np.linalg.svd(x - x.mean(0))[2][:3]
+    # Two equal singular values allow arbitrary rotations of the SVD basis.
+    # Drawing in feature space keeps the same standard normal projections
+    # onto the three factors and also probes the null space.
+    new = 0.5 + rng.normal(size=(5, x.shape[1]))
     coefficients = np.linalg.pinv(x - x.mean(0), rcond=1e-10) @ (y - y.mean())
     expected = y.mean() + (new - x.mean(0)) @ coefficients
-    got = np.ravel(roles.RobustPLS(n_components=8).fit(x, y).predict(new))
-    # The fit passes through the medians, not the means: 0.009 off for predictions from -1 to 4.
+    model = roles.RobustPLS(n_components=8).fit(x, y)
+    assert model.fit_result_["n_components_used"] == 3
+    got = np.ravel(model.predict(new))
+    # Median centring and robust weighting allow a small difference from least squares.
     np.testing.assert_allclose(got, expected, rtol=0, atol=0.02)
 
 
