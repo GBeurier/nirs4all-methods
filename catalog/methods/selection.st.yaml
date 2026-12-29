@@ -62,6 +62,12 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "best_n_components"
+    - "best_shrink"
+    - "best_press"
+    - "cv_press"
   params:
     - name: "n_components"
       type: "int"

@@ -416,6 +416,8 @@ testthat::test_that("the manifest exports conditional input requirements", {
   testthat::expect_length(transfer$target_domain_alignment, 2L)
   temp <- manifest$methods[[match("augmentation.environmental.temperature", ids)]]
   testthat::expect_identical(temp$axis_unit_required, "nm")
+  rosa <- manifest$methods[[match("models.multiblock.rosa", ids)]]
+  testthat::expect_identical(rosa$selection_outputs, list("selected_block_per_component"))
 
   # The core applies the rule: regression mode needs y, groups mode does not.
   set.seed(3)

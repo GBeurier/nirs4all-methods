@@ -42,6 +42,16 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "best_loop"
+    - "best_rmsecv"
+    - "stability_by_loop"
+    - "subset_mask_by_loop"
+    - "n_variables_by_loop"
+    - "rmsecv_by_loop"
+    - "n_components_by_loop"
+    - "ratio_by_loop"
   params:
     - name: "n_components"
       type: "int"

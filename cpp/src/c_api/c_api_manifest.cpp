@@ -337,7 +337,12 @@ n4m_status_t render(std::string& o) {
         o += "],\"axis_unit_required\":";
         if (method.axis_unit_required) add_string(o, method.axis_unit_required);
         else o += "null";
-        o += ",\"target_domain_alignment\":[";
+        o += ",\"selection_outputs\":[";
+        for (int32_t k = 0; k < method.n_selection_outputs; ++k) {
+            if (k) o += ',';
+            add_string(o, method.selection_outputs[k]);
+        }
+        o += "],\"target_domain_alignment\":[";
         add_alignment(o, method);
         o += "],\"presets\":[";
         add_presets(o, method);

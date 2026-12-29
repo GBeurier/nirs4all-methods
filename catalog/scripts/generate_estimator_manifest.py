@@ -397,6 +397,14 @@ def load_specs() -> list[dict[str, Any]]:
         unit = block.get("axis_unit_required")
         if unit is not None and (unit != "nm" or inputs.get("axis") != "required"):
             raise ManifestError(f"{method_id}: axis_unit_required needs a required axis in nm")
+        outputs = block.get("selection_outputs", [])
+        if (
+            not isinstance(outputs, list)
+            or (outputs and kind != "estimator")
+            or any(not isinstance(n, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", n) for n in outputs)
+            or len(set(outputs)) != len(outputs)
+        ):
+            raise ManifestError(f"{method_id}: invalid selection_outputs {outputs!r}")
         # Public descriptors end at the preset selector. The remaining typed
         # slots participate in resolution and N4ME, never in constructor generation.
         public_count = len(params)
@@ -452,6 +460,7 @@ def load_specs() -> list[dict[str, Any]]:
                 "conditions": conditions,
                 "alignment": alignment,
                 "axis_unit": unit,
+                "selection_outputs": outputs,
                 "presets": presets,
                 "preset_param": public_count,
                 "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
@@ -557,6 +566,9 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"{len(c['values'])}}},"
                 )
             out.append("};")
+        if s["selection_outputs"]:
+            names = ", ".join(c_string(name) for name in s["selection_outputs"])
+            out.append(f"const char* const kSelectionOutputs_{ident}[] = {{{names}}};")
         if s["alignment"]:
             out.append(f"const AlignmentRule kAlign_{ident}[] = {{")
             for label, param, mask in s["alignment"]:
@@ -590,7 +602,7 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
-        metadata = bool(s["alignment"] or s["axis_unit"])
+        metadata = bool(s["alignment"] or s["axis_unit"] or s["selection_outputs"])
         if s["conditions"] or s["former_ids"] or s["presets"] or metadata:
             entry += (
                 f", kConditions_{ident}, {len(s['conditions'])}"
@@ -611,6 +623,8 @@ def render(specs: list[dict[str, Any]]) -> str:
             rules = f"kAlign_{ident}" if s["alignment"] else "nullptr"
             unit = c_string(s["axis_unit"]) if s["axis_unit"] else "nullptr"
             entry += f", {rules}, {len(s['alignment'])}, {unit}"
+        if s["selection_outputs"]:
+            entry += f", kSelectionOutputs_{ident}, {len(s['selection_outputs'])}"
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

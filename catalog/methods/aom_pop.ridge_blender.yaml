@@ -68,6 +68,16 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_candidate_id"
+    - "selected_chain_id"
+    - "selected_param"
+    - "selected_cv_rmse"
+    - "profile"
+    - "candidate_scores"
+    - "blend_oof_rmse"
+    - "regularizer"
+    - "cv"
   params:
     - name: "profile"
       type: "enum"

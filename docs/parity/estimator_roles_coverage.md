@@ -167,10 +167,10 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `models.pls.kopls` | estimator | regressor | manifest only |
 | `models.pls.opls` | estimator | transformer, regressor | manifest only |
 | `models.pls.pcr` | estimator | transformer, regressor | Python, R, JS/WASM |
-| `models.pls.pls_canonical` | estimator | transformer, regressor | manifest only |
+| `models.pls.pls_canonical` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.pls.pls_fit_simple` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.pls.pls_regression` | estimator | transformer, regressor | Python, R, JS/WASM |
-| `models.pls.pls_svd` | estimator | transformer | manifest only |
+| `models.pls.pls_svd` | estimator | transformer | Python, R, JS/WASM |
 | `models.regularized.continuum_regression` | estimator | regressor | Python, R, JS/WASM |
 | `models.regularized.ridge` | estimator | regressor | Python, R, JS/WASM |
 | `models.regularized.ridge_pls` | estimator | regressor | Python, R, JS/WASM |

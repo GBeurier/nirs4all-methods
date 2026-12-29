@@ -59,6 +59,13 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_candidate_id"
+    - "selected_alpha"
+    - "selected_cv_rmse"
+    - "candidate_scores"
+    - "selected_operator_indices"
+    - "active_scores"
   params:
     - name: "op_kinds"
       type: "int_array"

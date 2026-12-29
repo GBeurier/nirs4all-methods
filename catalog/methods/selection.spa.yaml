@@ -74,6 +74,25 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "phase2_indices"
+    - "start_index"
+    - "n_selected"
+    - "n_selected_phase2"
+    - "n_eliminated_kept"
+    - "chains"
+    - "elimination_order"
+    - "relevance"
+    - "press"
+    - "press_scree"
+    - "press_critical"
+    - "f_critical"
+    - "m_min"
+    - "m_max"
+    - "elimination"
+    - "cv_mse_by_start"
+    - "cv_mse"
   params:
     - name: "validation_fold"
       active_when:

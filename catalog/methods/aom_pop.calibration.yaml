@@ -63,6 +63,22 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_branch"
+    - "selected_chain_index"
+    - "selected_parameter_index"
+    - "selected_n_components"
+    - "selected_alpha"
+    - "branches"
+    - "chain_names"
+    - "chain_offsets"
+    - "operator_names"
+    - "operator_kinds"
+    - "operator_param_offsets"
+    - "operator_params"
+    - "alphas"
+    - "cv_scores"
+    - "screen_scores"
   params:
     - name: "head"
       type: "enum"

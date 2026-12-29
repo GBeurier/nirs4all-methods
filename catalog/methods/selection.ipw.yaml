@@ -54,6 +54,12 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "importance"
+    - "threshold"
+    - "n_components_by_iteration"
+    - "early_stop"
   params:
     - name: "n_components"
       type: "int"

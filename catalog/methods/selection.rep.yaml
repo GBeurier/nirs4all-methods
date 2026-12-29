@@ -54,6 +54,16 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "selected_iteration_by_split"
+    - "best_iteration_by_split"
+    - "selection_frequency"
+    - "frequency_cut"
+    - "vip_threshold"
+    - "first_split_test_error_by_iteration"
+    - "first_split_n_components_by_iteration"
+    - "first_split_retained_by_iteration"
   params:
     - name: "n_components"
       type: "int"

@@ -1816,6 +1816,60 @@ def test_conditional_reference_and_group_inputs(method, options, key):
     assert method(**options).fit_input_requirements()[key] == "required"
 
 
+def test_selection_outputs(data, labelled):
+    exceptions = {
+        "aom_pop.aom_chain_fixed_fit": "The caller already chose the chain and head.",
+        "aom_pop.aom_preprocessing": "Gating runs on transform, with no choice kept by fit.",
+        "aom_pop.aom_chain_scores": "One-shot scoring procedure without a fit.",
+        "utilities.sweep": "One-shot sweep procedure without a fit.",
+    }
+    # Some entries only exist for a particular search or scoring rule.
+    variants = {
+        "aom_pop.aom_chain_ridge_pls": [dict(policy="hard")],
+        "aom_pop.aom_pls_da": [dict(selection="per_component")],
+        "aom_pop.calibration": [dict(head="ridge", fast=True)],
+        "aom_pop.ridge_mkl_superblock": [dict(selection_rule="one_se")],
+        "aom_pop.ridge_superblock": [dict(selection_rule="one_se")],
+        "filters.x_outlier": [dict(method="robust_mahalanobis")],
+        "preprocessing.scatter.vsn": [dict(n_parameters=0, n_pairs=20, n_iterations=10)],
+        "selection.bipls": [
+            dict(procedure="simpls_stepwise", scoring="r2", combination_method="best", max_steps=1)
+        ],
+        "selection.cars": [
+            dict(procedure="independent_fixed_size_chains", top_k=3),
+            dict(procedure="replicate_path"),
+        ],
+        "selection.ga": [dict(procedure="elitist_binary")],
+        "selection.interval_select": [
+            dict(search="forward_stepwise", interval_width=3, scoring="r2",
+                 combination_method="best", max_steps=4)
+        ],
+        "selection.irf": [dict(procedure="mse_chain", interval_output="greedy_disjoint")],
+        "selection.random_frog": [dict(procedure="mse_chain")],
+        "selection.spa": [dict(procedure="fixed_length_pls", top_k=2)],
+        "selection.vip_spa": [dict(procedure="fixed_length_pls", top_k=2)],
+        "selection.vissa": [dict(procedure="frequency_top_k", top_k=3)],
+    }
+    X, y, _, X_target, _ = data
+    for method in roles.manifest()["methods"]:
+        name = method["method_id"]
+        outputs = method["selection_outputs"]
+        assert isinstance(outputs, list), name
+        params = {p["name"] for p in method["params"]}
+        if "selector" in method["roles"] or params & {"op_kinds", "cv"}:
+            assert outputs or name in exceptions, name
+        if not outputs:
+            continue
+        cls = roles.method_class(name)
+        target = labelled[1] if cls in CLASSIFIERS else y
+        observed = set()
+        for settings in [{}, *variants.get(name, [])]:
+            est = selector(cls) if cls in SELECTORS else build(cls)
+            est.set_params(**settings).fit(X, target, **fit_kwargs(cls, X_target))
+            observed.update(est.fit_result_ or {})
+        assert set(outputs) <= observed, (name, set(outputs) - observed)
+
+
 def test_alignment_and_axis_requirements():
     entries = {m["method_id"]: m for m in roles.manifest()["methods"]}
     assert entries["utilities.transfer_metrics"]["target_domain_alignment"] == [

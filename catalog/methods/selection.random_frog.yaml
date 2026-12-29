@@ -71,6 +71,14 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "variable_rank"
+    - "probability"
+    - "top_k"
+    - "n_variables_by_iteration"
+    - "rmsecv_by_iteration"
+    - "frequencies"
   params:
     - name: "top_k"
       type: "int"

@@ -60,6 +60,21 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_candidate_id"
+    - "selected_chain_id"
+    - "selected_sweep_candidate_id"
+    - "selected_head_id"
+    - "selected_param"
+    - "selected_cv_rmse"
+    - "chain_names"
+    - "chain_offsets"
+    - "operator_names"
+    - "op_kinds"
+    - "param_offsets"
+    - "chain_params"
+    - "candidate_scores"
+    - "cv"
   params:
     - name: "op_kinds"
       type: "int_array"

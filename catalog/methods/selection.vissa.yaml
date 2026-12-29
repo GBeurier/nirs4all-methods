@@ -72,6 +72,16 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "variable_mask_by_round"
+    - "rmsecv_by_round"
+    - "steps_by_round"
+    - "weights_by_step"
+    - "mean_rmsecv_by_step"
+    - "final_rmsecv"
+    - "frequencies"
+    - "cv_mse_by_iteration"
   params:
     - name: "n_components"
       type: "int"

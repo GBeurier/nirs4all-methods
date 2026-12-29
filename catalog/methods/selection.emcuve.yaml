@@ -69,6 +69,14 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "selected_count"
+    - "mean_real_stability_scores"
+    - "vote_frequencies"
+    - "noise_thresholds"
+    - "threshold_mode"
+    - "vote_threshold"
   params:
     - name: "n_components"
       type: "int"

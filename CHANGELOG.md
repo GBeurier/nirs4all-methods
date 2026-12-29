@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.11.0] - Unreleased
 
+The method manifest now lists the fit results that describe each method's choices in `selection_outputs`.
+
 All five bindings now expose canonical PLS for prediction and X scores, and PLS-SVD for X scores.
 
 JavaScript and R now reject unknown estimator inputs and name the accepted keys, including `sampleWeight` in JavaScript.

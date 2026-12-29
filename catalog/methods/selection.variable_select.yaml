@@ -53,6 +53,11 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
+  selection_outputs:
+    - "selected_indices"
+    - "method"
+    - "scores"
+    - "top_k"
   params:
     - name: "top_k"
       type: "int"

@@ -67,6 +67,16 @@ estimator:
   inputs:
     labels: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_operator_indices"
+    - "selected_n_components"
+    - "best_score"
+    - "operator_names"
+    - "operator_kinds"
+    - "operator_param_offsets"
+    - "operator_params"
+    - "rmse_curves"
+    - "component_scores"
   params:
     - name: "selection"
       type: "enum"

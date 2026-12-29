@@ -69,6 +69,22 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_stage"
+    - "selected_bank_chain"
+    - "selected_source_index"
+    - "selected_head_id"
+    - "selected_param"
+    - "selected_cv_rmse"
+    - "chain_names"
+    - "chain_offsets"
+    - "operator_names"
+    - "op_kinds"
+    - "param_offsets"
+    - "chain_params"
+    - "screen_scores"
+    - "exact_scores"
+    - "candidate_scores"
   params:
     - name: "chain_offsets"
       type: "int_array"

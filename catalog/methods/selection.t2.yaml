@@ -54,6 +54,21 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "selected_indices_min_set"
+    - "selected_mask"
+    - "selected_counts"
+    - "n_components_selected"
+    - "best_error_index"
+    - "best_rmse"
+    - "min_set_index"
+    - "min_set_rmse"
+    - "t2_scores"
+    - "ucl_by_alpha"
+    - "components_by_alpha"
+    - "rmse_by_alpha"
+    - "rmse_train_by_alpha"
   params:
     - name: "n_components"
       type: "int"

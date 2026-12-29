@@ -86,6 +86,16 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_operator_index"
+    - "selected_n_components"
+    - "best_score"
+    - "operator_names"
+    - "operator_kinds"
+    - "operator_param_offsets"
+    - "operator_params"
+    - "operator_scores"
+    - "rmse_curves"
   params:
     - name: "max_components"
       type: "int"

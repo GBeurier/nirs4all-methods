@@ -60,6 +60,12 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
+  selection_outputs:
+    - "selected_indices"
+    - "wvc_scores"
+    - "final_scores"
+    - "top_k"
+    - "normalize"
   params:
     - name: "top_k"
       type: "int"

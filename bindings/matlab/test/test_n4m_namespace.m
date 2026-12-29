@@ -23,6 +23,8 @@ if exist(cli, 'file')
     assert(numel(transfer.target_domain_alignment) == 2);
     temperature = manifest.methods(strcmp(ids, 'augmentation.environmental.temperature'));
     assert(strcmp(temperature.axis_unit_required, 'nm'));
+    rosa = manifest.methods(strcmp(ids, 'models.multiblock.rosa'));
+    assert(isequal(rosa.selection_outputs, {'selected_block_per_component'}));
 else
     fprintf('Skipping the manifest JSON check because N4M_CLI is unavailable.\n');
 end

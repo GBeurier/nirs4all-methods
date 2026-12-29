@@ -110,6 +110,9 @@ estimator:
   inputs:
     y: "optional"
     draws: "optional"
+  selection_outputs:
+    - "raw_support"
+    - "reweight_support"
   params:
     - name: "method"
       type: "enum"

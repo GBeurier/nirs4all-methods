@@ -57,6 +57,11 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "variable_order"
+    - "variable_importance"
+    - "n_components_by_run"
   params:
     - name: "top_k"
       type: "int"

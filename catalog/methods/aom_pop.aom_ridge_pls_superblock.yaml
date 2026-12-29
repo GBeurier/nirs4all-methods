@@ -61,6 +61,12 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_candidate_id"
+    - "selected_n_components"
+    - "selected_ridge_lambda"
+    - "selected_cv_rmse"
+    - "candidate_scores"
   params:
     - name: "op_kinds"
       type: "int_array"

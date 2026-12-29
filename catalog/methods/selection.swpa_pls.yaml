@@ -59,6 +59,14 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "p_values"
+    - "mean_error_increase"
+    - "window_membership"
+    - "n_components_by_run"
+    - "baseline_errors"
+    - "permuted_errors"
   params:
     - name: "n_components"
       type: "int"

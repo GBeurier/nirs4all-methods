@@ -54,6 +54,18 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "initial_rmsecv"
+    - "remaining_per_round"
+    - "round_variables"
+    - "p_values"
+    - "dmean"
+    - "significant"
+    - "rmsecv_origin"
+    - "rmsecv_replace"
+    - "backward_removed"
+    - "backward_rmsecv"
   params:
     - name: "n_components"
       type: "int"

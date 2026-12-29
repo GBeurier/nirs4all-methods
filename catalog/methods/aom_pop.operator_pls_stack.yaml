@@ -72,6 +72,19 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+  selection_outputs:
+    - "selected_spec_id"
+    - "selected_components"
+    - "selected_alpha"
+    - "selected_criterion"
+    - "selected_oof_rmse"
+    - "selected_train_rmse"
+    - "profile"
+    - "candidate_scores"
+    - "fold_scores"
+    - "std_penalty"
+    - "gap_penalty"
+    - "cv"
   params:
     - name: "profile"
       type: "enum"

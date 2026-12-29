@@ -279,6 +279,10 @@ fn manifest_is_typed_and_matches_json() {
         entry("augmentation.environmental.temperature")["axis_unit_required"],
         "nm"
     );
+    assert_eq!(
+        entry("models.multiblock.rosa")["selection_outputs"],
+        serde_json::json!(["selected_block_per_component"])
+    );
     let n_components = cppls
         .params
         .iter()

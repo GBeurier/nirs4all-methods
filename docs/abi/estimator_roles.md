@@ -28,6 +28,13 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the caller's buffer. If the fitted state contains training rows, its export
    requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
 
+The JSON manifest lists the names of selection results in `selection_outputs`.
+These entries of `n4m_estimator_fit_result` describe what the fit chose, the
+candidates, their scores and the criterion. Read the entries present for the
+current settings. For example, AOM-PLS-DA reports `rmse_curves` for global
+selection and `component_scores` for per-component selection. Methods without
+a choice have an empty list.
+
 ## Presets
 
 A method option names a convention: an algorithm variant, a numerical rule or

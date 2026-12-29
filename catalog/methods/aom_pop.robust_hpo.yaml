@@ -67,6 +67,14 @@ estimator:
   state: "n4mm"
   inputs:
     y: "required"
+  selection_outputs:
+    - "selected_chain_id"
+    - "selected_head_id"
+    - "selected_param"
+    - "selected_cv_rmse"
+    - "profile"
+    - "candidate_scores"
+    - "cv"
   params:
     - name: "profile"
       type: "enum"

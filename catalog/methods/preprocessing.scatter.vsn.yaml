@@ -94,6 +94,10 @@ estimator:
   inputs:
     y: "optional"
     draws: "optional"
+  selection_outputs:
+    - "n_parameters"
+    - "tolerance"
+    - "correction"
   params:
     - name: "n_parameters"
       type: "int"

@@ -79,6 +79,23 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "best_n_variables"
+    - "best_components"
+    - "best_response"
+    - "selection_frequency"
+    - "variable_order"
+    - "final_stepwise"
+    - "all_variables_components"
+    - "all_variables_response"
+    - "best_chromosome_by_run"
+    - "best_components_by_run"
+    - "best_response_by_run"
+    - "max_response_by_run"
+    - "population_by_generation"
+    - "fitness_by_generation"
+    - "best_fitness"
   params:
     - name: "autoscaling"
       active_when:

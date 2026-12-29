@@ -66,6 +66,8 @@ estimator:
   state: "selection"
   inputs:
     y: "optional"
+  selection_outputs:
+    - "selected_indices"
   params:
     - name: "threshold"
       type: "double"

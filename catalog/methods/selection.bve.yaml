@@ -55,6 +55,14 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "best_iteration"
+    - "best_test_error"
+    - "test_error_by_iteration"
+    - "n_components_by_iteration"
+    - "retained_by_iteration"
+    - "vip_threshold"
   params:
     - name: "n_components"
       type: "int"

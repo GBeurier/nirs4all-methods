@@ -58,6 +58,13 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "variable_rank"
+    - "sorted_variables"
+    - "stability_scores"
+    - "reliability_index"
+    - "top_k"
   params:
     - name: "top_k"
       type: "int"

@@ -202,6 +202,11 @@
           "type": "string", "enum": ["nm"],
           "description": "Required physical unit of the supplied axis. No automatic conversion."
         },
+        "selection_outputs": {
+          "type": "array", "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "description": "Names in fit_result that describe the selection, candidates, scores and criterion. Defaults to an empty list."
+        },
         "target_domain_alignment": {
           "type": "array",
           "description": "Row relationship of the target-domain input, optionally selected by the resolved parameter value.",

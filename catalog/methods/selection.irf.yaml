@@ -71,6 +71,19 @@ estimator:
   inputs:
     y: "required"
     draws: "optional"
+  selection_outputs:
+    - "selected_indices"
+    - "selected_intervals"
+    - "selected_window_starts"
+    - "best_size"
+    - "best_rmse"
+    - "interval_rank"
+    - "probability"
+    - "window_size"
+    - "n_intervals_by_iteration"
+    - "rmsecv_by_iteration"
+    - "rmsecv_by_size"
+    - "frequencies"
   params:
     - name: "n_components"
       type: "int"
