@@ -454,16 +454,21 @@ void test_transfer_choice_session() {
     N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(result, "chain_offsets", &at, &n) ==
                      N4M_OK);
     N4M_TEST_REQUIRE(n == 6);
+    int rank_zero = -1, rank_one_zero = -1;
     for (int i = 0; i < 5; ++i) {
         N4M_TEST_REQUIRE(i == 0 || scores[i] <= scores[i - 1]);
         const std::vector<int64_t> chain(ranked + at[i], ranked + at[i + 1]);
+        if (chain == std::vector<int64_t>{0}) rank_zero = i;
+        if (chain == std::vector<int64_t>{1, 0}) rank_one_zero = i;
         bool found = false;
         for (const auto& own : scored)
             found = found || (own.first == chain && std::abs(own.second - scores[i]) < 1e-14);
         N4M_TEST_REQUIRE(found);
     }
-    // Equal scores keep the order of the candidates. The spectra come last.
-    N4M_TEST_REQUIRE(at[1] == 1 && ranked[0] == 0);
+    // Scaling by four before standardization gives an exact tie. Standardizing
+    // twice in {0, 1, 0} can round differently, so it may rank ahead of both.
+    N4M_TEST_REQUIRE(rank_zero >= 0 && rank_zero < rank_one_zero);
+    N4M_TEST_REQUIRE(scores[rank_zero] == scores[rank_one_zero]);
     n4m_method_result_destroy(result);
     n4m_transfer_choice_destroy(choice);
 
