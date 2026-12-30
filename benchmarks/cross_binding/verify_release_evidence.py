@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding import diagnostic_live_cases
+from benchmarks.cross_binding import diagnostic_live_cases, live_role_references
 from benchmarks.cross_binding.adjustment_evidence import ADJUSTMENTS, adjustment_issues
 from benchmarks.cross_binding.adjustment_evidence import PROFILE as ADJUSTMENT_PROFILE
 from benchmarks.cross_binding.diagnostics_live_evidence import (
@@ -810,6 +810,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         (HDBSCAN_ARTIFACT, verify_hdbscan_reference),
         (DIAGNOSTICS_LIVE_ARTIFACT, verify_diagnostics_live),
         (SHAP_ARTIFACT, verify_shap_reference),
+        (live_role_references.ARTIFACT, live_role_references.verify),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)

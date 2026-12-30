@@ -539,6 +539,10 @@ jobs:
             --portable build/ci-linux-gcc12-release/bench/cpp/n4m_diagnostics_live_native \
             --analysis build/analysis-all/bench/cpp/n4m_diagnostics_live_native \
             --out /tmp/qualification-evidence
+      - name: Compare standalone synthesis, bootstrap and transfer roles with live references
+        env:
+          N4M_EVIDENCE_DIR: /tmp/qualification-evidence
+        run: env -u LD_LIBRARY_PATH "$N4M_SPECTRAL_PYTHON" -m benchmarks.cross_binding.live_role_references
       - name: Report executed catalog coverage
         run: |
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \

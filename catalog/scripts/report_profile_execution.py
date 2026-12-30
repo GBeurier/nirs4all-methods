@@ -14,6 +14,7 @@ from typing import Any
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from benchmarks.cross_binding.live_role_references import ARTIFACT as LIVE_ROLES
 from benchmarks.cross_binding.qualify_compute_variants import (
     CUDA_ARTIFACT,
     verify_cuda_receipt,
@@ -44,7 +45,7 @@ MODEL_OBSERVATIONS = "registry-model-observation-evidence-v1.json"
 HDBSCAN = "hdbscan-reference-evidence-v1.json"
 DIAGNOSTICS_LIVE = "diagnostics-live-evidence-v1.json"
 SHAP = "shap-reference-evidence-v1.json"
-SCOPED_RECEIPTS = (HELDOUT, SPECTRAL, SELECTORS, SPLITTERS, MODEL_OBSERVATIONS, HDBSCAN, DIAGNOSTICS_LIVE, SHAP)
+SCOPED_RECEIPTS = (HELDOUT, SPECTRAL, SELECTORS, SPLITTERS, MODEL_OBSERVATIONS, HDBSCAN, DIAGNOSTICS_LIVE, SHAP, LIVE_ROLES)
 REGISTRY = "registry-evidence-v1.json"
 SYNTHETIC = "synthetic-registry-evidence-v1.json"
 BINDINGS = "binding-role-evidence-v1.json"
