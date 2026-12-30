@@ -5264,7 +5264,8 @@ class _DiPlsLibReference(ReferenceAdapter):
     language = "python"
     notes = ("Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-"
              "Langerodi 2018 authors). Same di-PLS penalty applied "
-             "during deflation with target-mean rescaling.")
+             "during deflation with xt=[X_target], target_domain=1 "
+             "and target-mean rescaling.")
 
     def __init__(self, n_components: int, di_lambda: float) -> None:
         self._k = int(n_components)
@@ -5279,9 +5280,12 @@ class _DiPlsLibReference(ReferenceAdapter):
         if X_target is None:
             raise RuntimeError("DI-PLS reference requires X_target extra")
         Xt = np.ascontiguousarray(X_target, dtype=np.float64)
+        # The array path skips target deflation when a centred residual
+        # sums to zero. The one-element list keeps the paper projection.
+        # Domain 1 selects that target's mean (0 would use the source).
         self._model = DIPLS(A=self._k, l=self._l, centering=True,
-                              rescale="Target")
-        self._model.fit(X64, y64, xs=X64, xt=Xt)
+                            rescale="Target", target_domain=1)
+        self._model.fit(X64, y64, xs=X64, xt=[Xt])
 
     def predict(self, X):
         X64 = np.ascontiguousarray(X, dtype=np.float64)
@@ -5954,7 +5958,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         needs_x_target=True,
         rmse_rel_tol=1e-10,
-        notes="Stock diPLSlib DIPLS with target-mean rescaling. See the strict multi-component failures.",
+        notes="diPLSlib DIPLS with one target in a list and target_domain=1 for target-mean rescaling.",
     ),
     MethodSpec(
         name="recursive_pls",

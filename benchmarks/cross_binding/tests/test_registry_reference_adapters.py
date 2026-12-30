@@ -155,6 +155,30 @@ def test_singular_wvc_registry_cell():
     assert refusal.value.last_error == "WVC threshold 0.5 zeroes every weight of component 3"
 
 
+def test_di_pls_deflates_zero_sum_target_and_uses_its_mean():
+    """A centred, mirrored target has signal even when its sum is exactly zero."""
+    import pls4all
+
+    pytest.importorskip("diPLSlib")
+    rng = np.random.default_rng(344)
+    x = rng.normal(size=(20, 8))
+    y = (x[:, 0] + 0.5 * x[:, 1] + rng.normal(size=len(x)))[:, None]
+    half = rng.integers(-4, 5, size=(5, x.shape[1])).astype(float)
+    target = np.concatenate((half, -half)) + 2.0
+    method = get_method("di_pls")
+    params = dict(n_components=3, di_lambda=1.0, X_target=target)
+    oracle = method.python_reference(**params)
+    oracle.fit(x, y, X_target=target)
+    np.testing.assert_allclose(oracle.predict(target.mean(axis=0, keepdims=True)), y.mean(), atol=1e-12, rtol=0)
+    with pls4all.Context() as ctx, pls4all.Config() as cfg:
+        result = method.pls4all_fn(ctx, cfg, x, y, **params)
+        try:
+            actual = result.matrix(method.prediction_key).copy()
+        finally:
+            result.close()
+    np.testing.assert_allclose(actual, oracle.predict(x), atol=1e-12, rtol=method.rmse_rel_tol)
+
+
 @pytest.mark.parametrize("distribution", ["normal", "student_t", "latent_reflectance"])
 def test_wide_di_pls_covariance_null_space(distribution):
     """Check all three seeds of the rank-deficient 32 by 96 DI-PLS sweep."""

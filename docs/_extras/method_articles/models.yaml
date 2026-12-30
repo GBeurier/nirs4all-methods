@@ -1807,6 +1807,11 @@ models.transfer.di_pls:
     `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
     array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
     even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard.
+
+    For the default algorithm, the live registry passes the same block as `xt=[X_target]`
+    with `target_domain=1`. The list path deflates the target at every component and uses
+    its mean at prediction. In the 32 × 96 reflectance case (seed 24571), the array path
+    can skip the second deflation when the residual sum rounds to zero.
   validation: |-
     Seeds 341, 343 and 344 pass with maximum absolute error 4.45e-15. Seed 344 has a mirrored
     target with exact zero sum. On seed 342 only the package obtains a rounded zero after the

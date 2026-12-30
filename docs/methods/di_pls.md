@@ -7,7 +7,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
 
 Domain-invariant PLS
 
-> **Registry note** — Stock diPLSlib DIPLS with target-mean rescaling. See the strict multi-component failures.
+> **Registry note** — diPLSlib DIPLS with one target in a list and target_domain=1 for target-mean rescaling.
 
 ### Parameters
 
@@ -60,6 +60,11 @@ diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
 `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
 array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
 even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard.
+
+For the default algorithm, the live registry passes the same block as `xt=[X_target]`
+with `target_domain=1`. The list path deflates the target at every component and uses
+its mean at prediction. In the 32 × 96 reflectance case (seed 24571), the array path
+can skip the second deflation when the residual sum rounds to zero.
 
 ### Sources and provenance
 
