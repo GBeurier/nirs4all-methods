@@ -5176,15 +5176,10 @@ class _OnPlsPythonReference(ReferenceAdapter):
     def fit(self, X, Y, **_kwargs):
         if self._estimator is None:
             self._estimator = self._load_estimator()
-        # The native fit centers each block. Upstream expects centered inputs.
-        X = np.asarray(X, dtype=np.float64)
-        centered = X - X.mean(axis=0)
-        # Upstream nPLS stops at an absolute objective change of 5e-8.
-        # A single common unit makes that 1e-12 of the centered sum of
-        # squares without changing relative block weights or upstream code.
-        norm = np.linalg.norm(centered)
-        scale = np.sqrt(5e-8 / 1e-12) / norm if norm else 1.0
-        blocks = _split_into_blocks(centered * scale, self._n_blocks)
+        from benchmarks.cross_binding.model_references.stock_latent import onpls_calibration
+
+        calibration, scale = onpls_calibration(X)
+        blocks = _split_into_blocks(calibration, self._n_blocks)
         # pred_comp: pairwise components, all = n_joint off-diagonal,
         # 0 on diagonal.
         pc = np.zeros((self._n_blocks, self._n_blocks), dtype=np.int32)

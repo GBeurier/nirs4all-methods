@@ -16,6 +16,7 @@ def profiles(label):
     if label == "projected-onpls":
         from benchmarks.cross_binding.model_references.stock_latent import (
             ONPLS_REVISION,
+            onpls_calibration,
             onpls_cases,
             upstream_onpls,
         )
@@ -37,7 +38,8 @@ def profiles(label):
         for scenario, x, sizes, params in inputs():
 
             def scores(x=x, params=params, sizes=sizes):
-                blocks = np.split(x.copy(), np.cumsum(sizes)[:-1], axis=1)
+                calibration, scale = onpls_calibration(x)
+                blocks = np.split(calibration, np.cumsum(sizes)[:-1], axis=1)
                 k = params["n_joint"]
                 model = cls(
                     pred_comp=k * (1 - np.eye(len(sizes), dtype=np.int32)),
@@ -47,7 +49,7 @@ def profiles(label):
                     verbose=0,
                 )
                 model.fit(blocks)
-                return {"joint_scores": np.column_stack(model.T)}, {
+                return {"joint_scores": np.column_stack(model.T) / scale}, {
                     "OnPLS": f"0.0.1+{ONPLS_REVISION}"
                 }
 

@@ -52,6 +52,18 @@ def upstream_onpls():
     return module, digest
 
 
+def onpls_calibration(x: np.ndarray) -> tuple[np.ndarray, float]:
+    """Use one calibration unit for upstream joint scores and reconstruction."""
+    x = np.asarray(x, dtype=np.float64)
+    centered = x - x.mean(axis=0)
+    # Upstream nPLS uses an absolute objective change of 5e-8. One common
+    # scale maps it to 1e-12 of the centered sum of squares and preserves
+    # relative block weights. Both observables scale linearly with the input.
+    norm = np.linalg.norm(centered)
+    scale = float(np.sqrt(5e-8 / 1e-12) / norm) if norm else 1.0
+    return centered * scale, scale
+
+
 def onpls_cases():
     from benchmarks.parity_timing.registry import _OnPlsPythonReference
 
