@@ -472,10 +472,17 @@ def _same_reference_model(data, raw):
     return data.get("reference_model_sha256") == hashlib.sha256(raw).hexdigest()
 
 
+def _campaign_model(path):
+    """The five-host study carries the exact reference declarations used at measurement time."""
+    if path.resolve() == Path(__file__).resolve().parents[1] / "benchmarks/mf1" / PUBLIC_DATA:
+        return gzip.decompress(path.with_name("reference-model.json.gz").read_bytes())
+    return reference_model.PATH.read_bytes()
+
+
 def _load_campaign(path, *, browse_archive=False, register=None):
     """Scopes in the reference model, and the modes published as pending."""
     if not path.is_file():
-        return [], {}
+        return [], {}, {}
     raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
     data = json.loads(raw)
     if data["schema"] in LEGACY_VERSIONS:
@@ -485,12 +492,13 @@ def _load_campaign(path, *, browse_archive=False, register=None):
                     scope, legacy=True, preserve_retired_controls=True,
                 ))
                 for scope in data["scopes"]
-            ], {}
-        return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}
+            ], {}, {}
+        return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}, {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
     attributions = reference_model.discrepancy_index(register) if register is not None else None
-    preserve_controls = _same_reference_model(data, reference_model.PATH.read_bytes())
+    model = _campaign_model(path) if register is not None else reference_model.PATH.read_bytes()
+    preserve_controls = _same_reference_model(data, model)
     if register is not None:
         if not preserve_controls or not data.get("complete"):
             raise ValueError("Unsealed campaign or reference model mismatch")
@@ -501,13 +509,13 @@ def _load_campaign(path, *, browse_archive=False, register=None):
             ).hexdigest()
         ):
             raise ValueError("Campaign register digest mismatch")
-        return data["scopes"], {}
+        return data["scopes"], {}, json.loads(model)["methods"]
     return [
         _historical_verdicts(reference_model.qualify_scope_identities(
             scope, preserve_retired_controls=preserve_controls, attributions=attributions,
         ))
         for scope in data["scopes"]
-    ], data.get("pending_modes", {})
+    ], data.get("pending_modes", {}), {}
 
 
 def _load_cases(path):
@@ -960,9 +968,8 @@ def timed(item, *keys):
     return {**item, **{key: None for key in keys if key in item}}
 
 
-def reference_summary(identifier, canonical, versions, rows, cases):
+def reference_summary(declared, canonical, versions, rows, cases):
     """The primary reference and every declared or measured secondary reference of one method."""
-    declared = reference_model.declaration(identifier)
     primary = declared.get("primary")
     measured = defaultdict(lambda: {"comparisons": 0, "within": 0, "outside": 0, "contradicted": 0, "fixtures": set()})
     executed = {}
@@ -1273,7 +1280,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             timing_reviews, campaign.read_bytes(), (docs / "benchmarks" / SDK_TIMINGS).read_bytes(),
         )
     groups = defaultdict(list)
-    scopes, pending = _load_campaign(campaign, browse_archive=browse_archive, register=register)
+    scopes, pending, sealed_methods = _load_campaign(campaign, browse_archive=browse_archive, register=register)
     # The archived comparison site defaults to a pending SDK. An explicit
     # language-matched campaign supplies its own per-arm receipts.
     matched_sdk = any(case.get("sdk") for case in scopes)
@@ -1367,7 +1374,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 rows.append(row)
         score_rows = [row for row in rows if row["relation"] == reference_model.PRIMARY]
         matched_review = identifier.partition(".")[0] in reviewed
-        declared = reference_model.declaration(identifier)
+        declared = sealed_methods[identifier] if register is not None and cases else reference_model.declaration(identifier)
         headline = None
         if cohort:
             # One declared identity per card, even for multiple primary profiles.
@@ -1486,7 +1493,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             status, evidence = method_verdict.method_status(
                 verdict_rows,
                 has_primary=bool(
-                    declared_primary := reference_model.declaration(identifier)["primary"]
+                    declared_primary := declared["primary"]
                 ),
                 realistic={
                     case["fixture_sha256"]
@@ -1532,7 +1539,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             "original": original,
             "original_reason": original_reason,
             "scores": modes,
-            "references": reference_summary(identifier, canonical, versions, rows, cases),
+            "references": reference_summary(declared, canonical, versions, rows, cases),
             "reference_place": reference_place(rows),
             "pending": {mode: PENDING_LABEL.format(reason=reason) for mode, reason in pending.items()},
             "matrix": _matrix_cells(rows, cases),
@@ -1596,9 +1603,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             if run["role"] in {"reference", "control"}:
                 key = f'{run["language"]}\u0000{run["implementation"]}'
                 if key not in labels:
-                    declared = reference_model.declared_secondary(identifier, run)
+                    secondary = next((item for item in declared["secondaries"] if reference_model.matches(run, item)), None)
                     recorded = _reference(run, identifier) if run.get("reference_role") == "primary" else (
-                        run["language"], declared["implementation"] if declared else run["implementation"],
+                        run["language"], secondary["implementation"] if secondary else run["implementation"],
                     )
                     labels[key] = reference_identity(recorded)
         fixture_settings = {}

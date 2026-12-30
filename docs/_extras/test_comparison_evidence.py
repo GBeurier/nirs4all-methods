@@ -3515,3 +3515,17 @@ def test_prediction_preview_register_uses_the_sealed_study(monkeypatch):
                         lambda path: ({}, {**engine, "register": {"entries": []}}))
     with pytest.raises(ValueError, match="campaign and discrepancy register differ"):
         comparison_site._preview_register(docs)
+
+
+def test_sealed_study_uses_its_own_reference_declarations(monkeypatch):
+    import anchored_campaign as campaign
+
+    report = Path(__file__).resolve().parents[1] / "benchmarks/mf1" / campaign.PUBLIC_DATA
+    _, _, declarations = campaign._load_campaign(report, register=[])
+    method = "models.multiblock.on_pls"
+    assert "8.78e-14" in declarations[method]["primary"]["provenance"]
+    assert "50000" in campaign.reference_model.declaration(method)["primary"]["domain"]
+    original = campaign._campaign_model(report)
+    monkeypatch.setattr(campaign, "_campaign_model", lambda path: original + b" ")
+    with pytest.raises(ValueError, match="reference model mismatch"):
+        campaign._load_campaign(report, register=[])

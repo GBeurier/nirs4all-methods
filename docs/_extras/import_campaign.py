@@ -43,6 +43,8 @@ def main() -> int:
     target = REPO / "docs/benchmarks/mf1"
     for name in (*FILES, "SHA256SUMS"):
         shutil.copyfile(folder / name, target / name)
+    model = (REPO / "parity/reference_model.json").read_bytes()
+    (target / "reference-model.json.gz").write_bytes(gzip.compress(model, mtime=0))
     print(f"Imported {len(FILES)} files into {target.relative_to(REPO)}")
     return 0
 
