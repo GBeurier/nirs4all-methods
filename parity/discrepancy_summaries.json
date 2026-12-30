@@ -746,8 +746,8 @@
       "summary": "plsVarSel deliberately takes pre-split calibration and test data instead of drawing the split from a ratio and seed."
     },
     "onpls-common-centering": {
-      "summary": "OnPLS expects centred blocks and uses an absolute stopping threshold. On small inputs this shifts reconstruction by 0.48%. One common change of units aligns the stopping rules.",
-      "effect": "continuous"
+      "summary": "OnPLS fits the supplied blocks without centring them; on centred input the results agree to rounding.",
+      "effect": "rounding"
     },
     "ecr-libpls-dominant-eigenvector": {
       "summary": "libPLS's power method can stop on a non-dominant eigenvector; the observed difference is 3e-10.",
