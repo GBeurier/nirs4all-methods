@@ -5150,7 +5150,7 @@ class _OnPlsPythonReference(ReferenceAdapter):
     library_name = "OnPLS"
     library_version = "0.0.1"
     language = "python"
-    notes = "Upstream OnPLS on common centered calibration blocks."
+    notes = "Upstream OnPLS on centered blocks in a common unit (total sum of squares 50000), reconstruction in original units."
     # Declared OnPLS constructor options passed with every fit.
     eps = 1e-14
     max_iter = 1000
@@ -5178,7 +5178,13 @@ class _OnPlsPythonReference(ReferenceAdapter):
             self._estimator = self._load_estimator()
         # The native fit centers each block. Upstream expects centered inputs.
         X = np.asarray(X, dtype=np.float64)
-        blocks = _split_into_blocks(X - X.mean(axis=0), self._n_blocks)
+        centered = X - X.mean(axis=0)
+        # Upstream nPLS stops at an absolute objective change of 5e-8.
+        # A single common unit makes that 1e-12 of the centered sum of
+        # squares without changing relative block weights or upstream code.
+        norm = np.linalg.norm(centered)
+        scale = np.sqrt(5e-8 / 1e-12) / norm if norm else 1.0
+        blocks = _split_into_blocks(centered * scale, self._n_blocks)
         # pred_comp: pairwise components, all = n_joint off-diagonal,
         # 0 on diagonal.
         pc = np.zeros((self._n_blocks, self._n_blocks), dtype=np.int32)
@@ -5198,7 +5204,7 @@ class _OnPlsPythonReference(ReferenceAdapter):
         # X̂_0 = OnPLS.predict(blocks)[0] — shape (n, p_0).
         self._xhat_block0 = np.asarray(
             est.predict([Xi.copy() for Xi in blocks])[0],
-            dtype=np.float64)
+            dtype=np.float64) / scale
 
     def predict(self, X):
         return self._xhat_block0
@@ -6212,7 +6218,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         prediction_key="block_reconstruction_0",
         rmse_rel_tol=1e-10,
-        notes="Untouched upstream OnPLS block-zero reconstruction on common centered calibration inputs.",
+        notes="Upstream OnPLS block-zero reconstruction after common scaling of centered inputs to total sum of squares 50000.",
     ),
     MethodSpec(
         name="rosa",

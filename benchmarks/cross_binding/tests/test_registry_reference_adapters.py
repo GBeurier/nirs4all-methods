@@ -125,7 +125,8 @@ def test_onpls_adapter_centers_each_calibration_block():
 
         def fit(self, blocks):
             for block in blocks:
-                np.testing.assert_allclose(block.mean(axis=0), 0, atol=1e-14)
+                np.testing.assert_allclose(block.mean(axis=0), 0, atol=1e-13)
+            np.testing.assert_allclose(sum(np.sum(b**2) for b in blocks), 50000)
 
         def predict(self, blocks):
             return blocks
@@ -133,7 +134,7 @@ def test_onpls_adapter_centers_each_calibration_block():
     control = _OnPlsPythonReference(3, 2, [1, 1, 1])
     control._estimator = CenteredEstimator
     control.fit(x, None)
-    np.testing.assert_array_equal(control.predict(x), (x - x.mean(axis=0))[:, :4])
+    np.testing.assert_allclose(control.predict(x), (x - x.mean(axis=0))[:, :4], rtol=3e-16)
 
 
 def test_singular_wvc_registry_cell():
@@ -274,5 +275,60 @@ def test_on_pls_weak_orthogonal_signal():
     fit = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1]).fit(x, blocks=[8, 8, 8])
     reconstruction = fit.fit_result_["block_reconstruction_0"]
     # Independent 50- and 80-digit NIPALS, orthogonal filtering and joint
-    # reconstruction with the upstream stopping rules both round here.
-    assert abs(reconstruction[31, 6] - (-0.1157668045014599)) < 1e-11
+    # reconstruction with the relative nPLS stop both round here.
+    assert abs(reconstruction[31, 6] - (-0.11576680444226869)) < 1e-11
+
+
+def test_on_pls_two_joint_components_across_unit_sum_of_squares():
+    """Cross the old stopping threshold without changing relative block weights."""
+    from n4m.roles import OnPLS
+
+    from benchmarks.cross_binding.synthetic_registry_campaign import Case, generate
+
+    case = Case("tall", "normal", "small", scale=0.01)
+    x = generate(case.scenario(24570))["x_train"]
+
+    def fit(unit):
+        model = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1])
+        model.fit(x * unit, blocks=[8, 8, 8])
+        assert model.fit_result_["n_joint_used"] == 2
+        return model.fit_result_["block_reconstruction_0"] / unit, model.transform(x * unit) / unit
+
+    reconstruction, scores = fit(1)
+    # Independent 50- and 80-digit calculations at the relative stopping rule.
+    assert abs(reconstruction[31, 6] - (-0.0009192739424714803)) < 1e-14
+    threshold = 1 / np.linalg.norm(x - x.mean(axis=0))
+    for unit in (threshold * (1 - 1e-8), threshold * (1 + 1e-8), 100):
+        other, transformed = fit(unit)
+        np.testing.assert_allclose(other, reconstruction, rtol=1e-12, atol=1e-15)
+        np.testing.assert_allclose(transformed, scores, rtol=1e-12, atol=1e-15)
+
+
+def test_on_pls_raw_and_common_units_with_pinned_upstream():
+    """Keep the original small-amplitude divergence observable alongside parity."""
+    from benchmarks.cross_binding.model_references.common import SkipCell
+    from benchmarks.cross_binding.model_references.stock_latent import upstream_onpls
+    from benchmarks.cross_binding.synthetic_registry_campaign import Case, generate
+    from benchmarks.parity_timing.registry import _OnPlsPythonReference
+
+    try:
+        estimators, _ = upstream_onpls()
+    except SkipCell as exc:
+        pytest.skip(str(exc))
+    x = generate(Case("tall", "normal", "small", scale=0.01).scenario(24570))["x_train"]
+    blocks = np.hsplit(x - x.mean(axis=0), 3)
+    raw = estimators.OnPLS(
+        pred_comp=2 * (1 - np.eye(3, dtype=int)),
+        orth_comp=np.ones(3, dtype=int),
+        eps=1e-14,
+        max_iter=1000,
+        verbose=0,
+    )
+    raw.fit([block.copy() for block in blocks])
+    stock = raw.predict(blocks)[0]
+    control = _OnPlsPythonReference(3, 2, [1, 1, 1])
+    control.fit(x, None)
+    aligned = control.predict(x)
+    # Independent 50- and 80-digit controls for each stopping criterion.
+    assert abs(stock[31, 6] - (-0.0009295177439573285)) < 1e-14
+    assert abs(aligned[31, 6] - (-0.0009192739424714803)) < 1e-14

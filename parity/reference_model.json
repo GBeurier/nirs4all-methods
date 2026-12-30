@@ -2429,8 +2429,8 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e",
-    "domain": "Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.",
-    "provenance": "Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11."
+    "domain": "Center the calibration columns. For upstream OnPLS, scale all blocks by one factor to a combined sum of squares of 50000 and restore the original units after prediction. This maps its absolute nPLS stopping threshold of 5e-8 to a relative threshold of 1e-12. Set off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block, with eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.",
+    "provenance": "Three cells pass with maximum absolute error 6.56e-15 and maximum relative error 9.10e-13."
    },
    "secondaries": [],
    "retired_composed_references": [

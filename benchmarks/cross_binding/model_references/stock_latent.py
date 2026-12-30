@@ -92,7 +92,7 @@ def onpls_cases():
             native,
             {"reconstruction": "reconstruction"},
             {**params, "blocks": sizes},
-            "Both fits receive the same column-centered blocks. "
+            "Upstream uses one common scale for all centered blocks (total sum of squares 50000). Predictions return to the input units. "
             "Off-diagonal pred_comp=n_joint, orth_comp=n_unique_per_block, eps=1e-14.",
         )
 

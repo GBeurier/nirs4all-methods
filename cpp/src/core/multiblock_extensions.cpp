@@ -1289,16 +1289,11 @@ n4m_status_t fit_so_pls(Context& ctx,
 
 namespace {
 
-// Matches the Python reference's two-tier convergence:
-//   * `kOnPlsNplsTol` (= OnPLS.consts.TOLERANCE = 5e-8) controls the
-//     nPLS Gauss-Seidel break, for blocks of usual size; a sum of squares
-//     below 1 takes 1e-12 of itself. The reference also uses 5e-8 as the
-//     limit of a non-trivial vector, whatever the unit of the blocks; here
-//     that limit is the rounding error of the blocks.
-//   * `kOnPlsPcaEps` (= OnPLS init's `eps`) controls the NIPALS-PCA
-//     `||p - p_old||` break. We pass 1e-14 to match
-//     `_OnPlsPythonReference` (`eps=1e-14`).
-constexpr double kOnPlsNplsTol = 5e-8;
+// The nPLS objective is a sum of cross-products. Its stopping threshold
+// must scale quadratically with a common change of units, including at
+// unit sum of squares. PCA instead compares unit-length loading vectors.
+constexpr double kOnPlsRelativeTol = 1e-12;
+constexpr double kOnPlsWeightTol = 5e-8;
 constexpr double kOnPlsPcaEps = 1e-14;
 constexpr int kOnPlsMaxIter = 1000;
 constexpr double kOnPlsMinExplainedFraction = 0.01;
@@ -1477,8 +1472,8 @@ std::size_t on_pls_column_rank(const std::vector<double>& M,
 // Single-component nPLS via Gauss-Seidel iteration on the
 // sum-of-pairwise-scores objective. Initial w_i = ones(p_i)/sqrt(p_i);
 // update w_i ← X_i' Σ_{j : pred_comp[i][j]>0} X_j w_j and normalize.
-// Matches `OnPLS.estimators.nPLS._fit` exactly. A block whose update is not
-// larger than `floor`, its rounding error, gets a null component.
+// As in OnPLS.estimators.nPLS._fit, with a relative stopping criterion.
+// An update no larger than its rounding error gives a null component.
 void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
                    const std::vector<std::size_t>& pb,
                    std::size_t n,
@@ -1550,7 +1545,7 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
         const double new_f = func_value();
         const double err = (it >= 1) ? (new_f - prev_f) : new_f;
         prev_f = new_f;
-        if (!(std::fabs(err) >= tolerance)) break;
+        if (std::fabs(err) <= tolerance) break;
     }
     for (std::size_t i = 0; i < nb; ++i) {
         if (!(size[i] > floor[i])) std::fill(w_out[i].begin(), w_out[i].end(), 0.0);
@@ -1839,7 +1834,7 @@ n4m_status_t fit_on_pls(Context& ctx,
                 s += v * v;
             }
             const double nrm = std::sqrt(s);
-            const double denom = (nrm < kOnPlsNplsTol) ? 1.0 : nrm;
+            const double denom = (nrm < kOnPlsWeightTol) ? 1.0 : nrm;
             for (std::size_t r = 0; r < pb[i]; ++r) {
                 Wtrim[r * comps + c] /= denom;
             }
@@ -1935,7 +1930,7 @@ n4m_status_t fit_on_pls(Context& ctx,
     for (std::int32_t k = 0; k < n_joint; ++k) {
         std::vector<std::vector<double>> wk, tk, pk;
         on_pls_npls_1(Xc, pb, n, pred_comp, wk, tk, pk, joint_error,
-                      total_ss < 1.0 ? 1e-12 * total_ss : kOnPlsNplsTol);
+                      kOnPlsRelativeTol * total_ss);
         // A joint component after the first must explain at least 1% in
         // every block, relative to the original centered block. Keep
         // rejected columns zero in the fixed-width public results.

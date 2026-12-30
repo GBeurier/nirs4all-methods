@@ -72,7 +72,25 @@ The PLS scores and RBF Gram matrices of both arms agree to rounding. The first d
 
 The comparison uses reconstruction of the first **calibration** block. It uses the same block widths and sample IDs as the Python OnPLS reference. At the worst coordinate the reference is `-0.017628` and the absolute difference is `1.59e-11`. The first divergent fitted quantity is the globally joint weight matrix. The earlier reference stopped its NIPALS-PCA loops at `||p - p_old|| < 1e-12`. n4m stops the same loops at `1e-14`. At the looser tolerance, the reference weights lie up to `3.6e-13` from their converged values. The orthogonal loadings and joint scores carry this difference into the reconstruction. Iterating the reference to machine precision brings it within `2.5e-14` of the unchanged native output.
 
-The current reference adapter passes `eps=1e-14` to the same `OnPLS` constructor and records that option. Replaying the same fixture with the earlier native library gives a maximum absolute difference of `2.67e-13` and a score of `0.097`. Both CLI and n4a pass with the converged reference and reproduce the native output digest. <a href="../method-results.html?method=models.multiblock.on_pls">Run details</a>
+The reference adapter for this campaign passes `eps=1e-14` to the same `OnPLS` constructor and records that option. Replaying the same fixture with the earlier native library gives a maximum absolute difference of `2.67e-13` and a score of `0.097`. Both CLI and n4a pass with the converged reference and reproduce the native output digest. <a href="../method-results.html?method=models.multiblock.on_pls">Run details</a>
+
+### OnPLS at small amplitudes in Methods 1.11
+
+The synthetic registry case `tall-normal-small-seed24570-v1` exposed a second
+difference in the joint nPLS iterations. The authors’ Python code stops when
+the objective changes by less than `5e-8`. Multiplying every block by the
+same factor multiplies this objective by the square of that factor. On
+the original 96 × 24 matrix scaled by 0.01, the upstream iterations ended
+after 11 and 22 steps. The first-block reconstruction differed from the
+relative-stop fit by 0.00479 relative RMSE.
+
+Methods uses `1e-12` times the sum of squares across all centered blocks.
+The comparison supplies upstream with one common scale giving a total
+sum of squares of 50000 and converts the reconstruction back to the input
+units. This preserves relative block weights and aligns the stopping
+criteria. The two components took 19 and 48 iterations. All 12 synthetic
+cases met the registered relative RMSE limit of `1e-10` in the local replay.
+The raw-unit comparison remains a separate diagnostic.
 
 ## MomentStack
 

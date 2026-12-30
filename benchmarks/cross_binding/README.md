@@ -1752,7 +1752,9 @@ Both recipes run a qualification controller inside public `nirs4all.run`.
 Each archived output identifies its calibration or evaluation partition.
 
 - OnPLS compares the dedicated Methods joint-component reconstruction of
-  centered block zero with the vendored OnPLS implementation. The generic
+  centered block zero with the pinned upstream OnPLS implementation.
+  A single scale factor sets the total centered sum of squares to 50000
+  for upstream and is removed from its reconstruction. The generic
   OnPLS transform exposes joint scores as a separate operation.
 - SO-PLS compares calibration fitted responses with the full component
   slice of `multiblock::sopls` on two and three blocks. A separate

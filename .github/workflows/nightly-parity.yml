@@ -346,6 +346,14 @@ jobs:
           test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
           echo "N4M_ONPLS_SOURCE=$source_dir" >> "$GITHUB_ENV"
 
+      - name: Check OnPLS units and the separate RobustPLS default and preset
+        run: |
+          python -m pytest -q \
+            benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_on_pls_weak_orthogonal_signal \
+            benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_on_pls_two_joint_components_across_unit_sum_of_squares \
+            benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_on_pls_raw_and_common_units_with_pinned_upstream \
+            benchmarks/cross_binding/tests/test_registry_qualification.py::test_robust_pls_checks_default_and_preset_separately
+
       - name: Install the authors' selector references
         run: |
           archive="$RUNNER_TEMP/gui_spa.zip"

@@ -173,15 +173,17 @@ linear kernel. The kernel holds the squares of the component sizes: on spectra w
 mean near 1 or above, a component below 1e-6 of the first is not separated from
 rounding. An rbf fit with nearly as many components as rows can keep one more.
 
-Every language: `models.multiblock.on_pls`, `models.multiblock.rosa` and
-`models.multiblock.so_pls` give the same model in every unit. Their limits had fixed
-sizes. `on_pls` with unique components changed by 40 to 100 % on spectra near 1e-3; it
+In every language, `models.multiblock.on_pls` now stops joint iterations at
+an objective change of 1e-12 times the total centered sum of squares.
+This removes a jump at unit sum of squares and can change scores and
+reconstructions at ordinary scales too. The earlier fixed thresholds
+changed fits with unique components by 40 to 100 % on spectra near 1e-3. OnPLS
 kept no unique component there and stopped its iterations too early. With few rows the
 unique loadings move on spectra near 1 too: by up to 13 % with 12 rows. `rosa` and `so_pls`
 lost components on spectra or targets near 1e-5. On spectra with values near 1e4 and without
 noise, `so_pls` took components from rounding errors. `so_pls` now drops a score below
-5e-8 of its block, and `rosa` one that orthogonalization reduces to less than 1e-7. Spectra of
-usual size with a noise of 1e-4 or more keep their bytes; with less noise and many components,
+5e-8 of its block, and `rosa` one that orthogonalization reduces to less than 1e-7. For ROSA and SO-PLS, spectra of
+usual size with a noise of 1e-4 or more keep their bytes. With less noise and many components,
 the last ones can differ. A column 1e7 times larger than the rest of its block hides the rest:
 standardize such a block.
 

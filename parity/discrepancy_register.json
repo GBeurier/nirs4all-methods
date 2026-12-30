@@ -6695,17 +6695,17 @@
    },
    "reference_id": "python-onpls-estimators-onpls-stock",
    "cited_paper": "https://doi.org/10.1002/cem.1388",
-   "aspect": "calibration block centering",
+   "aspect": "calibration block centering and the nPLS stopping criterion",
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "The package manual does not describe this behavior. https://github.com/tomlof/OnPLS/tree/4ba52aa183eeadecd83edc4f56deb24a3d24d61e",
-   "paper_rule": "Native OnPLS centers each predictor block during calibration.",
-   "implemented_rule": "The stock estimator computes its component fit directly from the supplied blocks.",
+   "paper_rule": "Native OnPLS centers each predictor block and stops joint iterations at an objective change of 1e-12 times the total centered sum of squares.",
+   "implemented_rule": "The stock estimator fits the supplied blocks and stops joint iterations at an absolute objective change of 5e-8. Changing units can change the number of iterations.",
    "native_compatibility": {
-    "calibration_blocks": "column centered"
+    "calibration_blocks": "column centered, upstream total sum of squares 50000 across all blocks, reconstruction returned in original units"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Three common centered-input cases pass, max absolute 8.78e-14 and relative 1.13e-11.",
+   "magnitude": "Without unit alignment the small normal case at seed 24570 has relative RMSE 0.00479. With unit alignment all twelve synthetic cases pass at 1e-10.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.on_pls"
   },
   {

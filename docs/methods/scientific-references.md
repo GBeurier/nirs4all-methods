@@ -20,7 +20,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `cd67efa220e75691754aec6023903bc7e9189985d4f40356bf50507d12a1a198`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `ab45489920ee9ee134c81ef894e4c642396213374f593b79c987c7ec26c33992`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `c8525c3b9c2d5dcd12709e4c025ae912505a986a6dedb7f2d1e0a4898ed075f3`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `8985e38b25642c6601c2aa2045a1d95462b4cb552aa96cc3f2ee3234a411fbba`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `6a4dbfd3af1af14cd3ec90d73a3ca4251b6c5d310c1ac5ad2186c94fbf6f191d`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b`
