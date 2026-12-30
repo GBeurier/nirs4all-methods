@@ -7,7 +7,6 @@ import pytest
 
 from benchmarks.cross_binding import registry_qualification as q
 
-
 PINS = q.VERSIONS["randomization_select"]
 PINNED = all(metadata.version(name) == expected for name, expected in PINS.items())
 
@@ -86,7 +85,7 @@ def test_registry_route_inventory():
 
 
 def test_publication_requires_stricter_comparison_than_profile(tmp_path):
-    row, values = sample(tmp_path, "variable_select_coef", {"top_k": 2})
+    row, _ = sample(tmp_path, "variable_select_coef", {"top_k": 2})
     row["method"] = "continuum_regression"
     reference = q.store_array(tmp_path, np.array([1.0]))
     observed = q.store_array(tmp_path, np.array([1.0 + 1e-11]))
@@ -126,7 +125,60 @@ def test_standardized_heldout_inputs_use_fixed_order_before_scaling():
     scores = rng.normal(size=(60, 3))
     weights = rng.normal(size=(3, 10))
     signal = sum(np.outer(scores[:, i], weights[i]) for i in range(3))
-    expected = (signal + 0.3 * rng.normal(size=signal.shape) + 2.0) * np.geomspace(1e-2, 1e2, 10)
+    expected = (signal + 0.3 * rng.normal(size=signal.shape) + 2.0) * np.geomspace(
+        1e-2, 1e2, 10
+    )
     for case in cases:
         np.testing.assert_array_equal(case.train, expected[:50])
         np.testing.assert_array_equal(case.evaluate, expected[50:])
+
+
+def test_robust_pls_checks_default_and_preset_separately(tmp_path, monkeypatch):
+    from n4m import roles
+
+    from benchmarks.cross_binding import registry_primary
+
+    rng = np.random.default_rng(108)
+    x = rng.normal(size=(30, 8))
+    y = x[:, 2] - x[:, 6] + 0.1 * rng.normal(size=len(x))
+    params = {"n_components": 3, "huber_k": 4.0, "max_irls_iter": 30}
+    default = roles.RobustPLS(**params).fit(x, y).fit_result_["predictions"]
+    preset = (
+        roles.RobustPLS(**params, preset="chemometrics_1_4_4").fit(x, y).fit_result_
+    )
+    assert not np.allclose(default, preset["predictions"])
+    # Exercise receipt routing without requiring an R installation.
+    monkeypatch.setattr(
+        registry_primary,
+        "run_r",
+        lambda *_: {
+            "outputs": {
+                "calibration": preset["predictions"],
+                "coefficients": preset["coefficients"],
+            },
+            "versions": q.VERSIONS["robust_pls"],
+        },
+    )
+    row = {
+        "method": "robust_pls",
+        "catalog_id": "models.regularized.robust_pls",
+        "operation": "predictions",
+        "status": "native_invariant_required",
+        "scenario": {
+            "rows": len(x),
+            "parameters": params,
+            "inputs": {
+                "X": q.store_array(tmp_path, x),
+                "Y": q.store_array(tmp_path, y),
+            },
+        },
+        "operands": {
+            q.NATIVE: {"output": q.store_array(tmp_path, default.reshape(-1, 1))}
+        },
+    }
+    q.qualify(tmp_path, row, {})
+    assert replay(tmp_path, row, default.reshape(-1, 1))
+    proof = row["qualification"]
+    proof["default_calibration"] = proof["native"]["calibration"]
+    with pytest.raises(ValueError, match="Predictions differ"):
+        replay(tmp_path, row, default.reshape(-1, 1))

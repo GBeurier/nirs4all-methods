@@ -140,12 +140,14 @@ def compare(root, row, receipt, *, standalone=False):
         )
         if a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
             raise ValueError(f"Invalid primary arrays for {key}")
-        if (
-            not standalone
-            and key in {"calibration", "predictions"}
-            and not np.array_equal(b, default.ravel())
-        ):
-            raise ValueError("Predictions differ from the registry output")
+        if not standalone and key in {"calibration", "predictions"}:
+            measured = b
+            if m == "robust_pls":
+                if receipt.get("settings", {}).get("preset") != "chemometrics_1_4_4":
+                    raise ValueError("Missing RobustPLS primary preset")
+                measured = read_output(root, receipt["default_calibration"])
+            if not np.array_equal(measured, default.ravel()):
+                raise ValueError(f"{m}: Predictions differ from the registry output")
         if m == "randomization_select" and not np.array_equal(
             b, np.flatnonzero(default)
         ):
@@ -325,6 +327,10 @@ def qualify(root, row, passed):
                 key: store_array(root, np.asarray(value).ravel())
                 for key, value in result[side].items()
             }
+        if m == "robust_pls":
+            receipt["default_calibration"] = store_array(
+                root, np.asarray(result["default_calibration"]).ravel()
+            )
         checks = paired_checks(root, row, receipt)
         receipt["checks"] = checks
         row.update(

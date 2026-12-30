@@ -129,17 +129,24 @@ def measure(method, x, y, p, default):
             {"X": x, "Xt": x, "y": y},
             {"kind": "prm", "ncomp": k, "fairct": p["huber_k"]},
         )
-        fit = roles.RobustPLS(
-            n_components=k,
-            huber_k=p["huber_k"],
-            max_irls_iter=p["max_irls_iter"],
-            preset="chemometrics_1_4_4",
-        ).fit(x, y).fit_result_
-        return paired(
+        params = {
+            "n_components": k,
+            "huber_k": p["huber_k"],
+            "max_irls_iter": p["max_irls_iter"],
+        }
+        preset = "chemometrics_1_4_4"
+        fit = roles.RobustPLS(**params, preset=preset).fit(x, y).fit_result_
+        # The registry measures order-independent PRM. Only the paired fit
+        # reproduces the score-median recycling of chemometrics::prm.
+        default_fit = roles.RobustPLS(**params).fit(x, y).fit_result_
+        result = paired(
             {key: run["outputs"][key] for key in FIELDS[method]},
             {"coefficients": fit["coefficients"], "calibration": fit["predictions"]},
             run,
+            preset=preset,
         )
+        result["default_calibration"] = default_fit["predictions"]
+        return result
     if method == "continuum_regression":
         from benchmarks.cross_binding.model_references.partial_outputs import (
             continuum_cases,
