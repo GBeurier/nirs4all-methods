@@ -77,3 +77,15 @@ def test_mixed_score_replays_the_observed_fit_without_blas(index, monkeypatch):
     assert result["native"] == result["reference"]
     assert result["native"]["log_likelihood"] == expected["log_likelihood"]
     np.testing.assert_allclose(result["native"]["variance_score"], expected["variance_score"], atol=5e-11, rtol=0)
+
+
+@pytest.mark.parametrize("entry", ["pca", "pca_resolved"])
+def test_projector_receipt_rounds_products_before_accumulation(entry):
+    # (1 + delta) * (1 - delta) rounds to 1 in binary64. A fused multiply-add
+    # with -1 would retain -delta**2 and change the recorded maximum error.
+    delta = 2.0**-27
+    loadings = np.array([[-1.0, 1.0], [1 + delta, 1 - delta], [0.0, 0.0]])
+    fields = {"loadings": loadings, "scores": np.eye(3)}
+    native, reference = live.comparison_fields(entry, fields, fields)
+    for result in (native, reference):
+        assert result["loading_projector"][0, 1] == 0.0

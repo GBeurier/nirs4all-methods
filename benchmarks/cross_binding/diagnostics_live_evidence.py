@@ -419,7 +419,10 @@ def comparison_fields(entry: str, native: dict, expected: dict) -> tuple[dict, d
         expected["scores"] = expected["scores"] * signs
         for fields in (actual, expected):
             loadings = fields.pop("loadings")
-            fields["loading_projector"] = loadings.T @ loadings
+            # The receipt replays the exact maximum error on a different CPU.
+            # Form the three outer products separately so BLAS cannot fuse a
+            # multiply-add or reorder the reduction on one of the runners.
+            fields["loading_projector"] = sum(np.outer(row, row) for row in loadings)
     for fields in (actual, expected):
         if entry == "summary":
             fields["counts"] = fields["summary"][:1]
