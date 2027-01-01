@@ -44,22 +44,12 @@ n4m_status_t n4m_split_ks_apply_count(const double* X, int64_t rows, int64_t col
     if (cols < 1 || n_train < 2 || n_train >= rows) return N4M_ERR_INVALID_ARGUMENT;
     const int64_t n_test = rows - n_train;
 
-    double* D = (double*)malloc((size_t)rows * (size_t)rows * sizeof(double));
-    if (D == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    n4m_status_t st = n4m_split_dist(X, rows, cols, metric, D);
-    if (st != N4M_OK) {
-        free(D);
-        return st;
-    }
-
+    n4m_split_distances_t d;
+    n4m_status_t st = n4m_split_distances_init(&d, X, rows, cols, metric, 0, NULL, 0, N4M_SPLIT_X_ONLY);
+    if (st != N4M_OK) return st;
     st = n4m_split_result_alloc(out, n_train, n_test);
-    if (st != N4M_OK) {
-        free(D);
-        return st;
-    }
-    st = n4m_split_max_min_selection(D, rows, n_train,
-                                      out->train_idx, out->test_idx);
-    free(D);
+    if (st == N4M_OK) st = n4m_split_max_min_selection(&d, n_train, out->train_idx, out->test_idx);
+    n4m_split_distances_free(&d);
     if (st != N4M_OK) {
         n4m_split_result_free(out);
         return st;

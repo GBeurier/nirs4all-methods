@@ -196,11 +196,6 @@ static double rank_tol(int64_t m, int64_t n) {
 static inline double A_at(const double* A, int64_t n, int64_t i, int64_t j) {
     return A[(size_t)i * (size_t)n + (size_t)j];
 }
-static inline void A_set(double* A, int64_t n, int64_t i, int64_t j,
-                         double v) {
-    A[(size_t)i * (size_t)n + (size_t)j] = v;
-}
-
 /* Forward declaration: tall-matrix (m >= n) one-sided Jacobi. The public
  * entry point dispatches to this directly for m >= n and via transpose
  * for m < n. */
@@ -1112,11 +1107,16 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
     /* Precondition: m >= n >= 1. */
     const int64_t k = n;
 
-    /* V is accumulated as an n x n matrix; we later return the first
-     * k rows of V^T. Allocate scratch for V row-major. */
+    /* The sweeps work on pairs of columns. C holds the columns of A and V
+     * those of the right factor, each column contiguous in memory. */
+    double* C = (double*)malloc((size_t)n * (size_t)m * sizeof(double));
     double* V = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
-    if (V == NULL) {
+    if (C == NULL || V == NULL) {
+        free(C); free(V);
         return N4M_ERR_OUT_OF_MEMORY;
+    }
+    for (int64_t i = 0; i < m; ++i) {
+        for (int64_t j = 0; j < n; ++j) C[(size_t)j * (size_t)m + (size_t)i] = A_at(A, n, i, j);
     }
     /* Initialise V to the identity. */
     memset(V, 0, (size_t)n * (size_t)n * sizeof(double));
@@ -1134,12 +1134,14 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                 /* Compute three inner products: alpha = a_p^T a_p,
                  *                                beta  = a_q^T a_q,
                  *                                gamma = a_p^T a_q. */
+                double* const cp = C + (size_t)p * (size_t)m;
+                double* const cq = C + (size_t)q * (size_t)m;
                 double alpha = 0.0;
                 double beta  = 0.0;
                 double gamma = 0.0;
                 for (int64_t i = 0; i < m; ++i) {
-                    const double ap = A_at(A, n, i, p);
-                    const double aq = A_at(A, n, i, q);
+                    const double ap = cp[i];
+                    const double aq = cq[i];
                     alpha += ap * ap;
                     beta  += aq * aq;
                     gamma += ap * aq;
@@ -1189,18 +1191,20 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                  * i.e. a_p_new[i] =  c*a_p[i] + s*a_q[i]
                  *      a_q_new[i] = -s*a_p[i] + c*a_q[i] */
                 for (int64_t i = 0; i < m; ++i) {
-                    const double ap = A_at(A, n, i, p);
-                    const double aq = A_at(A, n, i, q);
-                    A_set(A, n, i, p,  c * ap + s * aq);
-                    A_set(A, n, i, q, -s * ap + c * aq);
+                    const double ap = cp[i];
+                    const double aq = cq[i];
+                    cp[i] =  c * ap + s * aq;
+                    cq[i] = -s * ap + c * aq;
                 }
                 /* Apply the same rotation to columns p and q of V to
                  * accumulate the right factor. */
+                double* const wp = V + (size_t)p * (size_t)n;
+                double* const wq = V + (size_t)q * (size_t)n;
                 for (int64_t i = 0; i < n; ++i) {
-                    const double vp = V[(size_t)i * (size_t)n + (size_t)p];
-                    const double vq = V[(size_t)i * (size_t)n + (size_t)q];
-                    V[(size_t)i * (size_t)n + (size_t)p] =  c * vp + s * vq;
-                    V[(size_t)i * (size_t)n + (size_t)q] = -s * vp + c * vq;
+                    const double vp = wp[i];
+                    const double vq = wq[i];
+                    wp[i] =  c * vp + s * vq;
+                    wq[i] = -s * vp + c * vq;
                 }
             }
         }
@@ -1211,7 +1215,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
     }
 
     if (!converged) {
-        free(V);
+        free(C); free(V);
         return N4M_ERR_CONVERGENCE_FAILED;
     }
 
@@ -1222,13 +1226,13 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
      * dividing the column by sigma_j (or zero-fill if sigma_j == 0). */
     double* sigmas = (double*)malloc((size_t)n * sizeof(double));
     if (sigmas == NULL) {
-        free(V);
+        free(C); free(V);
         return N4M_ERR_OUT_OF_MEMORY;
     }
     for (int64_t j = 0; j < n; ++j) {
         double s2 = 0.0;
         for (int64_t i = 0; i < m; ++i) {
-            const double v = A_at(A, n, i, j);
+            const double v = C[(size_t)j * (size_t)m + (size_t)i];
             s2 += v * v;
         }
         sigmas[j] = (s2 < floor2) ? 0.0 : sqrt(s2);
@@ -1237,7 +1241,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
     /* Build the permutation that sorts sigmas in descending order. */
     int64_t* perm = (int64_t*)malloc((size_t)n * sizeof(int64_t));
     if (perm == NULL) {
-        free(V);
+        free(C); free(V);
         free(sigmas);
         return N4M_ERR_OUT_OF_MEMORY;
     }
@@ -1264,7 +1268,8 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
         if (sj > 0.0) {
             const double inv = 1.0 / sj;
             for (int64_t i = 0; i < m; ++i) {
-                U[(size_t)i * (size_t)k + (size_t)j] = A_at(A, n, i, pj) * inv;
+                U[(size_t)i * (size_t)k + (size_t)j] =
+                    C[(size_t)pj * (size_t)m + (size_t)i] * inv;
             }
         } else {
             for (int64_t i = 0; i < m; ++i) {
@@ -1278,7 +1283,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
         const int64_t pj = perm[j];
         for (int64_t i = 0; i < n; ++i) {
             Vt[(size_t)j * (size_t)n + (size_t)i] =
-                V[(size_t)i * (size_t)n + (size_t)pj];
+                V[(size_t)pj * (size_t)n + (size_t)i];
         }
     }
 
@@ -1308,7 +1313,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
         }
     }
 
-    free(V);
+    free(C); free(V);
     free(sigmas);
     free(perm);
     return N4M_OK;

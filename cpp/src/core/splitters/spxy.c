@@ -41,32 +41,13 @@ n4m_status_t n4m_split_spxy_apply(const n4m_split_spxy_state_t* state,
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    const size_t mat = (size_t)rows * (size_t)rows;
-    double* DX = (double*)malloc(mat * sizeof(double));
-    double* DY = (double*)malloc(mat * sizeof(double));
-    if (DX == NULL || DY == NULL) {
-        free(DX); free(DY);
-        return N4M_ERR_OUT_OF_MEMORY;
-    }
-    st = n4m_split_dist(X, rows, cols_x, state->metric, DX);
-    if (st != N4M_OK) { free(DX); free(DY); return st; }
-    st = n4m_split_euclidean_dist(Y, rows, cols_y, DY);
-    if (st != N4M_OK) { free(DX); free(DY); return st; }
-    n4m_split_normalise_distance_matrix(DX, rows);
-    n4m_split_normalise_distance_matrix(DY, rows);
-    for (size_t i = 0; i < mat; ++i) {
-        DX[i] += DY[i];
-    }
-    free(DY);
-
+    n4m_split_distances_t d;
+    st = n4m_split_distances_init(&d, X, rows, cols_x, state->metric, 1, Y, cols_y,
+                                  N4M_SPLIT_Y_EUCLIDEAN);
+    if (st != N4M_OK) return st;
     st = n4m_split_result_alloc(out, n_train, n_test);
-    if (st != N4M_OK) {
-        free(DX);
-        return st;
-    }
-    st = n4m_split_max_min_selection(DX, rows, n_train,
-                                      out->train_idx, out->test_idx);
-    free(DX);
+    if (st == N4M_OK) st = n4m_split_max_min_selection(&d, n_train, out->train_idx, out->test_idx);
+    n4m_split_distances_free(&d);
     if (st != N4M_OK) {
         n4m_split_result_free(out);
         return st;

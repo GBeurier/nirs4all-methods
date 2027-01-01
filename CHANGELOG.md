@@ -8,7 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 
-`Ridge` and the other methods that use the shared QR factorization are faster on large data, with the same results to the last bit. The loops now follow the order of the matrix in memory.
+Several methods are faster on large data, with the same results to the last bit:
+
+- `Ridge` and the other methods that use the shared QR factorization, and `Ridge` with several targets and more variables than samples.
+- `PCR`, `WaveletPCA`, `WaveletSVD`, `EPO` and the others that use the exact singular value decomposition.
+- `DirectStandardization`, `RobustDirectStandardization` and `ScoreAugmentedProjectionStandardization` factor their system once for all the output columns.
+- `KennardStone`, `SPXY`, `SPXYFold` and `SPXYGroupFold` no longer keep a matrix of distances between all samples. Neither does the trustworthiness of `TransferMetrics`, which also sorts nothing any more.
 
 The method catalogue states the whole comparison budget, 1e-12 plus 1e-10 of the value. The OnPLS page says that the authors' program stops earlier on small values.
 

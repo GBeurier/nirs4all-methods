@@ -75,28 +75,6 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     }
 }
 
-// Solve A x = b for x where A is (m x m) row-major (square, full rank under
-// the ridge penalty). Reuses the shipped Householder QR primitives. A is
-// copied internally (the factorisation overwrites it). Returns status.
-[[nodiscard]] n4m_status_t solve_square_qr(const std::vector<double>& A,
-                                           std::size_t m,
-                                           const std::vector<double>& b,
-                                           std::vector<double>& x) {
-    std::vector<double> Af = A;        // QR overwrites
-    std::vector<double> tau(m, 0.0);
-    n4m_status_t st = n4m_householder_qr(
-        Af.data(), static_cast<std::int64_t>(m),
-        static_cast<std::int64_t>(m), tau.data());
-    if (st != N4M_OK) return st;
-    std::vector<double> rhs = b;       // Q^T applied in place
-    st = n4m_apply_qt(Af.data(), static_cast<std::int64_t>(m),
-                      static_cast<std::int64_t>(m), tau.data(), rhs.data());
-    if (st != N4M_OK) return st;
-    x.assign(m, 0.0);
-    return n4m_back_solve_R(Af.data(), static_cast<std::int64_t>(m),
-                            static_cast<std::int64_t>(m), rhs.data(), x.data());
-}
-
 // At zero penalty, centered one-hot columns and other valid designs need not
 // be full rank. Reuse the native compact SVD to obtain the minimum-norm least-
 // squares solution; never form X'X, which squares its condition number.
@@ -244,17 +222,21 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
         for (std::size_t i = 0; i < n; ++i) K[i * n + i] += lambda;
 
         std::vector<double> A(n * q, 0.0);
+        std::vector<double> tau(n, 0.0);
         std::vector<double> rhs(n, 0.0);
-        std::vector<double> sol;
-        for (std::size_t t = 0; t < q; ++t) {
+        std::vector<double> sol(n, 0.0);
+        const auto order = static_cast<std::int64_t>(n);
+        st = n4m_householder_qr(K.data(), order, order, tau.data());
+        for (std::size_t t = 0; t < q && st == N4M_OK; ++t) {
             for (std::size_t i = 0; i < n; ++i) rhs[i] = Yc[i * q + t];
-            st = solve_square_qr(K, n, rhs, sol);
-            if (st != N4M_OK) {
-                ctx.set_error("ridge dual solve failed "
-                              "(singular K+lambda*I; lambda=0 with rank-deficient X?)");
-                return st;
-            }
+            st = n4m_apply_qt(K.data(), order, order, tau.data(), rhs.data());
+            if (st == N4M_OK) st = n4m_back_solve_R(K.data(), order, order, rhs.data(), sol.data());
             for (std::size_t i = 0; i < n; ++i) A[i * q + t] = sol[i];
+        }
+        if (st != N4M_OK) {
+            ctx.set_error("ridge dual solve failed "
+                          "(singular K+lambda*I; lambda=0 with rank-deficient X?)");
+            return st;
         }
         // B = Xc' A  -> B[c,t] = sum_i Xc[i,c] * A[i,t]
         for (std::size_t c = 0; c < p; ++c) {

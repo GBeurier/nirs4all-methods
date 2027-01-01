@@ -43,6 +43,8 @@
 
 #include "transfer_metrics.h"
 
+#include "../common/pairwise.h"
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -738,128 +740,44 @@ static double procrustes_disparity(const double* Zs, int64_t ns,
  */
 static double trustworthiness(const double* Zs, const double* Zt,
                               int64_t n, int64_t r, int32_t k) {
-    /* Pairwise squared-Euclidean matrices (n × n), row-major. We only need
-     * them to compute ranks; sklearn computes one matrix per space. */
-    double* Ds = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
-    double* Dt = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
-    if (Ds == NULL || Dt == NULL) {
-        free(Ds); free(Dt);
-        return nan_value();
-    }
-    for (int kind = 0; kind < 2; ++kind) {
-        const double* Z = (kind == 0) ? Zs : Zt;
-        double*       D = (kind == 0) ? Ds : Dt;
-        for (int64_t i = 0; i < n; ++i) {
-            D[(size_t)i * (size_t)n + (size_t)i] = 0.0;
-            for (int64_t j = i + 1; j < n; ++j) {
-                double s = 0.0;
-                for (int64_t c = 0; c < r; ++c) {
-                    const double d = Z[(size_t)i * (size_t)r + (size_t)c] -
-                                     Z[(size_t)j * (size_t)r + (size_t)c];
-                    s += d * d;
-                }
-                D[(size_t)i * (size_t)n + (size_t)j] = s;
-                D[(size_t)j * (size_t)n + (size_t)i] = s;
-            }
-        }
-    }
-
-    /* Per-row ranking. ranks_s[i][v] = position of v in source-space ascending
-     * sort of neighbours of i (excluding i itself). We do an ascending argsort
-     * by stable mergesort-like ordering (ties broken by ascending index — match
-     * numpy.argsort kind='stable'). */
-    int32_t* idx_buf  = (int32_t*)malloc((size_t)n * sizeof(int32_t));
-    int32_t* ranks_s  = (int32_t*)malloc((size_t)n * (size_t)n * sizeof(int32_t));
-    int32_t* idx_tgt_row = (int32_t*)malloc((size_t)n * sizeof(int32_t));
-    if (idx_buf == NULL || ranks_s == NULL || idx_tgt_row == NULL) {
-        free(Ds); free(Dt); free(idx_buf); free(ranks_s); free(idx_tgt_row);
-        return nan_value();
-    }
-
-    /* Helper: stable argsort of D[i, :] (length n) excluding i itself. The
-     * resulting `idx_buf[0..n-2]` is the order of the (n - 1) non-self
-     * neighbours by ascending distance, ties broken by ascending index. We
-     * implement insertion sort since the row count we touch per call is
-     * small (n_samples in practice <= a few hundred). */
-    /* We need stable ordering with tie-break on the original column index.
-     * Insertion sort delivers stability with O(n^2) — n is small (per the
-     * Python reference's typical NIR scale). */
-
-    /* Build ranks_s: for each i, ranks_s[i, v] is v's rank in source neighbours
-     * of i (so ranks_s[i, i] is undefined and never read). */
-    for (int64_t i = 0; i < n; ++i) {
-        int64_t m = 0;
-        for (int64_t j = 0; j < n; ++j) {
-            if (j == i) continue;
-            idx_buf[m++] = (int32_t)j;
-        }
-        /* Insertion sort ascending by Ds[i, idx]. Ties broken by index (stable). */
-        for (int64_t a = 1; a < m; ++a) {
-            const int32_t cur = idx_buf[a];
-            const double  key = Ds[(size_t)i * (size_t)n + (size_t)cur];
-            int64_t b = a - 1;
-            while (b >= 0) {
-                const int32_t prev = idx_buf[b];
-                const double pk = Ds[(size_t)i * (size_t)n + (size_t)prev];
-                if (pk > key) {
-                    idx_buf[b + 1] = idx_buf[b];
-                    --b;
-                } else {
-                    break;
-                }
-            }
-            idx_buf[b + 1] = cur;
-        }
-        /* Assign ranks. */
-        for (int64_t pos = 0; pos < m; ++pos) {
-            ranks_s[(size_t)i * (size_t)n + (size_t)idx_buf[pos]] = (int32_t)pos;
-        }
-        ranks_s[(size_t)i * (size_t)n + (size_t)i] = -1; /* unused */
-    }
-
-    /* Compute trustworthiness penalty. For each i:
-     *   - argsort target distances (excluding i) and take the first k as Ui.
-     *   - source's top-k is the first k entries with rank < k in source.
-     *   - For each v in Ui not in source's top-k: penalty += rank_s[i, v] - (k - 1)
-     */
-    double penalty = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        /* Argsort target row, excluding i. */
-        int64_t m = 0;
-        for (int64_t j = 0; j < n; ++j) {
-            if (j == i) continue;
-            idx_tgt_row[m++] = (int32_t)j;
-        }
-        for (int64_t a = 1; a < m; ++a) {
-            const int32_t cur = idx_tgt_row[a];
-            const double  key = Dt[(size_t)i * (size_t)n + (size_t)cur];
-            int64_t b = a - 1;
-            while (b >= 0) {
-                const int32_t prev = idx_tgt_row[b];
-                const double pk = Dt[(size_t)i * (size_t)n + (size_t)prev];
-                if (pk > key) {
-                    idx_tgt_row[b + 1] = idx_tgt_row[b];
-                    --b;
-                } else {
-                    break;
-                }
-            }
-            idx_tgt_row[b + 1] = cur;
-        }
-        /* Top-k target neighbours of i: idx_tgt_row[0..k-1]. */
-        for (int32_t a = 0; a < k; ++a) {
-            const int32_t v = idx_tgt_row[a];
-            const int32_t rs = ranks_s[(size_t)i * (size_t)n + (size_t)v];
-            if (rs >= k) {
-                penalty += (double)(rs - (k - 1));
-            }
-        }
-    }
-
-    free(Ds); free(Dt); free(idx_buf); free(ranks_s); free(idx_tgt_row);
-
     const double Zn = (double)n * (double)k * (2.0 * (double)n - 3.0 * (double)k - 1.0);
-    if (Zn <= 0.0) return nan_value();
+    if (k < 1 || Zn <= 0.0) return nan_value();
+    n4m_packed_rows_t source = {0}, target = {0};
+    double* ds = (double*)malloc((size_t)(n + N4M_PACK) * sizeof(double));
+    double* dt = (double*)malloc((size_t)(n + N4M_PACK) * sizeof(double));
+    int64_t* nearest = (int64_t*)malloc((size_t)(k > 0 ? k : 1) * sizeof(int64_t));
+    double penalty = nan_value();
+    if (ds != NULL && dt != NULL && nearest != NULL &&
+        n4m_pack_rows(Zs, n, r, &source) == N4M_OK &&
+        n4m_pack_rows(Zt, n, r, &target) == N4M_OK) {
+        penalty = 0.0;
+        for (int64_t i = 0; i < n; ++i) {
+            for (int64_t b = 0; b < source.count; ++b) {
+                n4m_block_squared_distances(&source, b, Zs + i * r, ds + b * N4M_PACK);
+                n4m_block_squared_distances(&target, b, Zt + i * r, dt + b * N4M_PACK);
+            }
+            /* The k nearest in the target, ties by index. */
+            int32_t found = 0;
+            for (int64_t j = 0; j < n; ++j) {
+                if (j == i || (found == k && !(dt[j] < dt[nearest[k - 1]]))) continue;
+                int32_t at = found < k ? found++ : k - 1;
+                for (; at > 0 && dt[nearest[at - 1]] > dt[j]; --at) nearest[at] = nearest[at - 1];
+                nearest[at] = j;
+            }
+            /* Their rank in the source is the count of nearer rows, ties by index. */
+            for (int32_t a = 0; a < found; ++a) {
+                const int64_t v = nearest[a];
+                int64_t rank = 0;
+                for (int64_t j = 0; j < n; ++j) {
+                    rank += j != i && (ds[j] < ds[v] || (ds[j] == ds[v] && j < v));
+                }
+                if (rank >= k) penalty += (double)(rank - (k - 1));
+            }
+        }
+    }
+    free(ds); free(dt); free(nearest);
+    n4m_packed_rows_free(&source);
+    n4m_packed_rows_free(&target);
     return 1.0 - (2.0 / Zn) * penalty;
 }
 

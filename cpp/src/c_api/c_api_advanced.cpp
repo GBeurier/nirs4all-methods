@@ -86,15 +86,14 @@ double at(const MatrixIn& m, Row i, Col j) noexcept {
                             static_cast<std::size_t>(j))];
 }
 
+// Solves a x = b by elimination with pivoting for all the columns of b (n x q) at once.
 bool solve_linear(std::vector<double> a, std::vector<double> b,
-                  std::int64_t n, std::vector<double>& x) {
-    const std::size_t n_sz = to_index(n);
-    x.assign(n_sz, 0.0);
-    for (std::size_t k = 0; k < n_sz; ++k) {
+                  std::size_t n, std::size_t q, std::vector<double>& x) {
+    for (std::size_t k = 0; k < n; ++k) {
         std::size_t pivot = k;
-        double best = std::fabs(a[row_major(k, n_sz, k)]);
-        for (std::size_t i = k + 1; i < n_sz; ++i) {
-            const double v = std::fabs(a[row_major(i, n_sz, k)]);
+        double best = std::fabs(a[k * n + k]);
+        for (std::size_t i = k + 1; i < n; ++i) {
+            const double v = std::fabs(a[i * n + k]);
             if (v > best) {
                 best = v;
                 pivot = i;
@@ -102,88 +101,65 @@ bool solve_linear(std::vector<double> a, std::vector<double> b,
         }
         if (best <= std::numeric_limits<double>::epsilon()) return false;
         if (pivot != k) {
-            for (std::size_t j = k; j < n_sz; ++j) {
-                std::swap(a[row_major(k, n_sz, j)],
-                          a[row_major(pivot, n_sz, j)]);
-            }
-            std::swap(b[k], b[pivot]);
+            std::swap_ranges(a.data() + k * n + k, a.data() + (k + 1) * n, a.data() + pivot * n + k);
+            std::swap_ranges(b.data() + k * q, b.data() + (k + 1) * q, b.data() + pivot * q);
         }
-        const double diag = a[row_major(k, n_sz, k)];
-        for (std::size_t i = k + 1; i < n_sz; ++i) {
-            const double factor = a[row_major(i, n_sz, k)] / diag;
-            a[row_major(i, n_sz, k)] = 0.0;
-            for (std::size_t j = k + 1; j < n_sz; ++j) {
-                a[row_major(i, n_sz, j)] -= factor * a[row_major(k, n_sz, j)];
-            }
-            b[i] -= factor * b[k];
+        const double* const ak = &a[k * n];
+        const double* const bk = &b[k * q];
+        for (std::size_t i = k + 1; i < n; ++i) {
+            double* const ai = &a[i * n];
+            double* const bi = &b[i * q];
+            const double factor = ai[k] / ak[k];
+            for (std::size_t j = k + 1; j < n; ++j) ai[j] -= factor * ak[j];
+            for (std::size_t t = 0; t < q; ++t) bi[t] -= factor * bk[t];
         }
     }
-    for (std::size_t i = n_sz; i-- > 0; ) {
-        double s = b[i];
-        for (std::size_t j = i + 1; j < n_sz; ++j) {
-            s -= a[row_major(i, n_sz, j)] * x[j];
+    x = std::move(b);
+    for (std::size_t i = n; i-- > 0; ) {
+        const double* const ai = &a[i * n];
+        double* const xi = &x[i * q];
+        for (std::size_t j = i + 1; j < n; ++j) {
+            const double* const xj = &x[j * q];
+            for (std::size_t t = 0; t < q; ++t) xi[t] -= ai[j] * xj[t];
         }
-        const double diag = a[row_major(i, n_sz, i)];
-        if (diag == 0.0) return false;
-        x[i] = s / diag;
+        for (std::size_t t = 0; t < q; ++t) xi[t] /= ai[i];
     }
     return true;
 }
 
 std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
                             bool intercept, double ridge) {
-    const std::int64_t params = x.cols + (intercept ? 1 : 0);
-    const std::size_t params_sz = to_index(params);
-    const std::size_t y_cols_sz = to_index(y.cols);
-    std::vector<double> xtx(params_sz * params_sz, 0.0);
-    std::vector<double> coef(params_sz * y_cols_sz, 0.0);
-    std::vector<double> xty(params_sz, 0.0);
+    const std::size_t p = to_index(x.cols) + (intercept ? 1 : 0);
+    const std::size_t q = to_index(y.cols);
+    std::vector<double> xtx(p * p, 0.0);
+    std::vector<double> xty(p * q, 0.0);
+    std::vector<double> coef;
+    if (q == 0) return coef;
 
+    std::vector<double> row(p, 1.0);
     for (std::int64_t i = 0; i < x.rows; ++i) {
-        for (std::size_t a = 0; a < params_sz; ++a) {
-            const std::int64_t a_i = static_cast<std::int64_t>(a);
-            const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, a_i);
-            for (std::size_t b = 0; b < params_sz; ++b) {
-                const std::int64_t b_i = static_cast<std::int64_t>(b);
-                const double vb = (intercept && b_i == params - 1) ? 1.0 : at(x, i, b_i);
-                xtx[row_major(a, params_sz, b)] += va * vb;
-            }
+        for (std::int64_t c = 0; c < x.cols; ++c) row[to_index(c)] = at(x, i, c);
+        const double* const yi = y.data + to_index(i) * q;
+        for (std::size_t a = 0; a < p; ++a) {
+            const double va = row[a];
+            double* const upper = &xtx[a * p];
+            for (std::size_t b = a; b < p; ++b) upper[b] += va * row[b];
+            double* const cross = &xty[a * q];
+            for (std::size_t t = 0; t < q; ++t) cross[t] += va * yi[t];
         }
     }
-    if (ridge > 0.0) {
-        for (std::size_t a = 0; a < params_sz; ++a) {
-            xtx[row_major(a, params_sz, a)] += ridge;
-        }
+    for (std::size_t a = 0; a < p; ++a) {
+        for (std::size_t b = 0; b < a; ++b) xtx[a * p + b] = xtx[b * p + a];
+        if (ridge > 0.0) xtx[a * p + a] += ridge;
     }
-    for (std::size_t out_col = 0; out_col < y_cols_sz; ++out_col) {
-        const std::int64_t out_col_i = static_cast<std::int64_t>(out_col);
-        std::fill(xty.begin(), xty.end(), 0.0);
-        for (std::int64_t i = 0; i < x.rows; ++i) {
-            const double yy = at(y, i, out_col_i);
-            for (std::size_t a = 0; a < params_sz; ++a) {
-                const std::int64_t a_i = static_cast<std::int64_t>(a);
-                const double va = (intercept && a_i == params - 1) ? 1.0 : at(x, i, a_i);
-                xty[a] += va * yy;
-            }
-        }
-        std::vector<double> sol;
-        if (!solve_linear(xtx, xty, params, sol)) {
-            std::vector<double> regularized = xtx;
-            double diag_scale = 0.0;
-            for (std::size_t a = 0; a < params_sz; ++a) {
-                diag_scale += std::fabs(xtx[row_major(a, params_sz, a)]);
-            }
-            diag_scale = diag_scale > 0.0 ? diag_scale / static_cast<double>(params) : 1.0;
-            const double jitter = (ridge > 0.0 ? ridge * 1e-8 : 1e-12) * diag_scale;
-            for (std::size_t a = 0; a < params_sz; ++a) {
-                regularized[row_major(a, params_sz, a)] += jitter;
-            }
-            if (!solve_linear(regularized, xty, params, sol)) {
-                throw N4M_ERR_NUMERICAL_FAILURE;
-            }
-        }
-        for (std::size_t a = 0; a < params_sz; ++a) {
-            coef[row_major(a, y_cols_sz, out_col)] = sol[a];
+    if (!solve_linear(xtx, xty, p, q, coef)) {
+        double diag_scale = 0.0;
+        for (std::size_t a = 0; a < p; ++a) diag_scale += std::fabs(xtx[a * p + a]);
+        diag_scale = diag_scale > 0.0 ? diag_scale / static_cast<double>(p) : 1.0;
+        const double jitter = (ridge > 0.0 ? ridge * 1e-8 : 1e-12) * diag_scale;
+        for (std::size_t a = 0; a < p; ++a) xtx[a * p + a] += jitter;
+        if (!solve_linear(std::move(xtx), std::move(xty), p, q, coef)) {
+            throw N4M_ERR_NUMERICAL_FAILURE;
         }
     }
     return coef;

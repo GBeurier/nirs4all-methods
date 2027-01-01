@@ -15,6 +15,8 @@
 #include <stdint.h>
 
 #include "n4m/n4m.h"
+
+#include "../common/pairwise.h"
 #include "core/common/rng_pcg64.h"
 
 #ifdef __cplusplus
@@ -59,21 +61,62 @@ n4m_status_t n4m_split_compute_train_test_count(int64_t n_samples,
                                                 int64_t* out_n_train,
                                                 int64_t* out_n_test);
 
-/* ---------------------------------------------------------------------------
- * Pairwise Euclidean distance matrix.
- *
- * Computes D[i, j] = ||X[i, :] - X[j, :]||_2 for i, j in [0, rows). The
- * output buffer must be of length rows*rows. Memory layout: row-major,
- * D[i*rows + j].
- *
- * Returns N4M_OK or N4M_ERR_NULL_POINTER / N4M_ERR_INVALID_ARGUMENT.
- * ------------------------------------------------------------------------- */
 double n4m_split_pair_distance(const double* x, const double* y, int64_t cols, int32_t metric);
-n4m_status_t n4m_split_dist(const double* X, int64_t rows, int64_t cols,
-                            int32_t metric, double* D);
 
-n4m_status_t n4m_split_euclidean_dist(const double* X, int64_t rows,
-                                       int64_t cols, double* D);
+/* ---------------------------------------------------------------------------
+ * Distances between samples, computed when they are needed: no n x n matrix.
+ *
+ * The distance of X, plus the one of Y when the splitter uses it. With both,
+ * each part is divided by its largest value.
+ * ------------------------------------------------------------------------- */
+enum { N4M_SPLIT_X_ONLY = 0, N4M_SPLIT_Y_EUCLIDEAN = 1, N4M_SPLIT_Y_DIFFERS = 2 };
+
+typedef struct {
+    const double* X;
+    const double* Y;
+    n4m_packed_rows_t x, y;
+    double* norms; /* of the rows of X, for the cosine distance */
+    double scale_x, scale_y;
+    int64_t rows;
+    int32_t metric, use_y;
+} n4m_split_distances_t;
+
+/* `normalise` also divides a distance of X alone by its largest value. */
+n4m_status_t n4m_split_distances_init(n4m_split_distances_t* d, const double* X, int64_t rows,
+                                      int64_t cols_x, int32_t metric, int normalise,
+                                      const double* Y, int64_t cols_y, int32_t use_y);
+void n4m_split_distances_free(n4m_split_distances_t* d);
+
+/* Distances from the sample i to the eight samples of a block. */
+void n4m_split_block_distances(const n4m_split_distances_t* d, int64_t block, int64_t i,
+                               double out[N4M_PACK]);
+
+/* ---------------------------------------------------------------------------
+ * The sample farthest from a set that grows.
+ *
+ * The distance to the set is the smallest one to its members. It can only
+ * decrease, so an old value is an upper bound: a block is brought up to date
+ * only when its bound can still win. The choices are those of a full update.
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    double* bound;    /* of each sample */
+    double* top;      /* largest bound of each block among the free samples */
+    int64_t* seen;    /* members that the bounds of each block include */
+    int64_t* members;
+    int64_t size;
+} n4m_split_set_t;
+
+n4m_status_t n4m_split_set_init(n4m_split_set_t* set, int64_t rows, int64_t capacity);
+void n4m_split_set_free(n4m_split_set_t* set);
+void n4m_split_set_add(n4m_split_set_t* set, int64_t sample);
+
+/* After a change of `taken` for a sample of the block. */
+void n4m_split_set_refresh_top(n4m_split_set_t* set, int64_t rows, int64_t block,
+                               const char* taken);
+
+/* The first free sample at the largest distance, or -1 when none is free. */
+int64_t n4m_split_set_farthest(const n4m_split_distances_t* d, n4m_split_set_t* set,
+                               const char* taken);
 
 /* Compute Euclidean distances for a [rows x cols] X relative to a single
  * reference point r of length cols, writing into out[rows]. */
@@ -84,8 +127,8 @@ n4m_status_t n4m_split_euclidean_dist_to_point(const double* X,
 /* ---------------------------------------------------------------------------
  * Max-min distance subset selection.
  *
- * Implements the Kennard-Stone / SPXY core: from the n x n distance matrix
- * D, pick the two farthest points, then iteratively pick the next point that
+ * Implements the Kennard-Stone / SPXY core: from the distances between
+ * samples, pick the two farthest points, then iteratively pick the next point that
  * maximises the minimum distance to the already-selected set.
  *
  * Writes train_size indices to train_idx[0..train_size) and the remaining
@@ -94,14 +137,10 @@ n4m_status_t n4m_split_euclidean_dist_to_point(const double* X,
  *
  * Returns N4M_OK or N4M_ERR_INVALID_ARGUMENT for train_size < 2 or > n.
  * ------------------------------------------------------------------------- */
-n4m_status_t n4m_split_max_min_selection(const double* D, int64_t n,
+n4m_status_t n4m_split_max_min_selection(const n4m_split_distances_t* d,
                                           int64_t train_size,
                                           int64_t* train_idx,
                                           int64_t* test_idx);
-
-/* In-place normalise an n x n distance matrix so its max value becomes 1
- * (safe no-op when the max is already 0). */
-void n4m_split_normalise_distance_matrix(double* D, int64_t n);
 
 /* Uniform double in [0, 1) drawn from a PCG64 engine. Matches NumPy's
  * `next_double` callback `(u64 >> 11) * 2^-53`. */

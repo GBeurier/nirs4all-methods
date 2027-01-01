@@ -29,6 +29,7 @@
 
 extern "C" {
 #include "core/common/linalg.h"
+#include "core/splitters/split_common.h"
 }
 
 int run_internal_linalg_tests();
@@ -347,6 +348,67 @@ void test_rows_in_order_keep_the_bits() {
                                      static_cast<int64_t>(cols), tau.data()) == N4M_OK);
         LIN_CHECK(std::memcmp(A.data(), expected.data(), A.size() * sizeof(double)) == 0);
         LIN_CHECK(std::memcmp(tau.data(), expected_tau.data(), cols * sizeof(double)) == 0);
+    }
+}
+
+// The chosen samples are those of the plain algorithm on the full matrix of
+// distances. Rounded values give many equal distances.
+void test_farthest_samples_match_the_full_matrix() {
+    const int64_t cols = 3;
+    std::uint64_t s = 12345;
+    for (const int64_t n : {2, 9, 16, 61}) {
+        std::vector<double> X(static_cast<size_t>(n * cols));
+        for (double& value : X) {
+            s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+            value = static_cast<double>(s >> 61);
+        }
+        for (int32_t metric = 0; metric < 3; ++metric) {
+            std::vector<double> D(static_cast<size_t>(n * n), 0.0);
+            for (int64_t i = 0; i < n; ++i) {
+                for (int64_t j = 0; j < n; ++j) {
+                    if (i == j) continue;
+                    const double* a = &X[static_cast<size_t>(i * cols)];
+                    const double* b = &X[static_cast<size_t>(j * cols)];
+                    double value = 0.0;
+                    for (int64_t c = 0; c < cols; ++c) value += (a[c] - b[c]) * (a[c] - b[c]);
+                    D[static_cast<size_t>(i * n + j)] =
+                        metric == 0 ? std::sqrt(value) : n4m_split_pair_distance(a, b, cols, metric);
+                }
+            }
+            const int64_t train = n - n / 4;
+            std::vector<int64_t> expected = {0, 1};
+            double largest = 0.0;
+            for (int64_t k = 0; k < n * n; ++k) {
+                if (D[static_cast<size_t>(k)] > largest) {
+                    largest = D[static_cast<size_t>(k)];
+                    expected = {k / n, k % n};
+                }
+            }
+            while (static_cast<int64_t>(expected.size()) < train) {
+                int64_t best = -1;
+                double best_distance = -1.0;
+                for (int64_t j = 0; j < n; ++j) {
+                    double nearest = HUGE_VAL;
+                    for (const int64_t i : expected) {
+                        nearest = std::fmin(nearest, i == j ? -2.0 : D[static_cast<size_t>(i * n + j)]);
+                    }
+                    if (nearest > best_distance) {
+                        best = j;
+                        best_distance = nearest;
+                    }
+                }
+                expected.push_back(best);
+            }
+            n4m_split_distances_t d;
+            LIN_CHECK(n4m_split_distances_init(&d, X.data(), n, cols, metric, 0, nullptr, 0,
+                                               N4M_SPLIT_X_ONLY) == N4M_OK);
+            std::vector<int64_t> chosen(static_cast<size_t>(n));
+            LIN_CHECK(n4m_split_max_min_selection(&d, train, chosen.data(),
+                                                  chosen.data() + train) == N4M_OK);
+            n4m_split_distances_free(&d);
+            chosen.resize(static_cast<size_t>(train));
+            LIN_CHECK(chosen == expected);
+        }
     }
 }
 
@@ -692,6 +754,7 @@ int run_internal_linalg_tests() {
     test_rankdeficient_flagged();
     test_near_axis_orthonormal();
     test_rows_in_order_keep_the_bits();
+    test_farthest_samples_match_the_full_matrix();
     test_simpls_cgs2_reorthogonalisation();
 #if defined(N4M_USE_CUDA)
     test_cuda_build_moments_matches_host();
