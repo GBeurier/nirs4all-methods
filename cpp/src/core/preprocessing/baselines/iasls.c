@@ -118,6 +118,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
     double* d1_y     = (double*)malloc((size_t)n * sizeof(double));
     double* L_buf    = (double*)malloc((size_t)n * (size_t)2 * sizeof(double));
     double* D_buf    = (double*)malloc((size_t)n * sizeof(double));
+    double* y        = (double*)malloc((size_t)n * (size_t)4 * sizeof(double));
     /* Polynomial scratch. */
     double* V_orig = (double*)malloc((size_t)n * (size_t)pcoefs * sizeof(double));
     double* V_qr   = (double*)malloc((size_t)n * (size_t)pcoefs * sizeof(double));
@@ -125,12 +126,12 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
     double* qt_y   = (double*)malloc((size_t)n * sizeof(double));
     double* coefs  = (double*)malloc((size_t)pcoefs * sizeof(double));
     if (!pen_main || !pen_sup1 || !pen_sup2 || !main_d || !w || !w_new ||
-        !z || !rhs || !d1_y || !L_buf || !D_buf || !V_orig || !V_qr || !tau ||
+        !z || !rhs || !d1_y || !L_buf || !D_buf || !y || !V_orig || !V_qr || !tau ||
         !qt_y || !coefs) {
         free(pen_main); free(pen_sup1); free(pen_sup2);
         free(main_d); free(w); free(w_new); free(z); free(rhs);
         free(d1_y);
-        free(L_buf); free(D_buf);
+        free(L_buf); free(D_buf); free(y);
         free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
         return N4M_ERR_OUT_OF_MEMORY;
     }
@@ -150,13 +151,14 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
         free(pen_main); free(pen_sup1); free(pen_sup2);
         free(main_d); free(w); free(w_new); free(z); free(rhs);
         free(d1_y);
-        free(L_buf); free(D_buf);
+        free(L_buf); free(D_buf); free(y);
         free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
         return qrst;
     }
 
+    double* squared = y + n;
     for (int64_t r = 0; r < rows; ++r) {
-        const double* y = X + (size_t)r * (size_t)cols;
+        n4m_center_row(X + (size_t)r * (size_t)cols, n, y);
 
         /* Polynomial pre-fit z0. */
         memcpy(qt_y, y, (size_t)n * sizeof(double));
@@ -189,6 +191,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
         for (int32_t it = 0; it <= max_iter; ++it) {
             for (int64_t i = 0; i < n; ++i) {
                 const double w2 = w[i] * w[i];
+                squared[i] = w2;
                 main_d[i] = pen_main[i] + w2;
                 rhs[i]    = w2 * y[i] + d1_y[i];
             }
@@ -197,6 +200,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
             if (st != N4M_OK) { goto fail; }
             st = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
             if (st != N4M_OK) { goto fail; }
+            n4m_penalized_refine(L_buf, D_buf, n, lam, lam_1, 2, squared, y, z, y + 2 * n);
             for (int64_t i = 0; i < n; ++i) {
                 w_new[i] = (y[i] > z[i]) ? p : (1.0 - p);
             }
@@ -216,7 +220,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
         free(pen_main); free(pen_sup1); free(pen_sup2);
         free(main_d); free(w); free(w_new); free(z); free(rhs);
         free(d1_y);
-        free(L_buf); free(D_buf);
+        free(L_buf); free(D_buf); free(y);
         free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
         return st;
     }
@@ -224,7 +228,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
     free(pen_main); free(pen_sup1); free(pen_sup2);
     free(main_d); free(w); free(w_new); free(z); free(rhs);
     free(d1_y);
-    free(L_buf); free(D_buf);
+    free(L_buf); free(D_buf); free(y);
     free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
     return N4M_OK;
 }

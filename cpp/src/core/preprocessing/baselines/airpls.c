@@ -27,6 +27,7 @@
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "core/common/banded_solver.h"
 #include "core/common/pairwise_sum.h"
@@ -145,11 +146,12 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     double* rhs      = (double*)malloc((size_t)n * sizeof(double));
     double* L_buf    = (double*)malloc((size_t)n * (size_t)2 * sizeof(double));
     double* D_buf    = (double*)malloc((size_t)n * sizeof(double));
+    double* y        = (double*)malloc((size_t)n * (size_t)3 * sizeof(double));
     if (!pen_main || !pen_sup1 || !pen_sup2 || !main_d ||
-        !w || !z || !Az || !residual || !rhs || !L_buf || !D_buf) {
+        !w || !z || !Az || !residual || !rhs || !L_buf || !D_buf || !y) {
         free(pen_main); free(pen_sup1); free(pen_sup2);
         free(main_d); free(w); free(z); free(Az); free(residual); free(rhs);
-        free(L_buf); free(D_buf);
+        free(L_buf); free(D_buf); free(y);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
@@ -168,12 +170,17 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     const int64_t head_end = (int64_t)ceil(n_d * state->edge_fraction);   /* [0, head_end) */
     const int64_t tail_beg = (int64_t)floor(n_d - n_d * state->edge_fraction) - 1;
     const double edge_w    = state->edge_weight;
+    const int refined      = !state->subtract_residual && !state->cholesky_pivots;
     n4m_status_t status    = N4M_OK;
 
     for (int64_t r = 0; r < rows && status == N4M_OK; ++r) {
-        const double* y = X + (size_t)r * (size_t)cols;
+        const double* row = X + (size_t)r * (size_t)cols;
         double y_l1 = 0.0;
-        for (int64_t i = 0; i < n; ++i) y_l1 += fabs(y[i]);
+        for (int64_t i = 0; i < n; ++i) y_l1 += fabs(row[i]);
+        /* The options that reproduce the arithmetic of a published program
+         * keep the spectrum as given. */
+        if (refined) n4m_center_row(row, n, y);
+        else memcpy(y, row, (size_t)n * sizeof(double));
         for (int64_t i = 0; i < n; ++i) w[i] = 1.0;
 
         for (int32_t j = 1; j <= max_iter + 1; ++j) {
@@ -195,6 +202,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
                 if (status == N4M_OK) status = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
             }
             if (status != N4M_OK) break;
+            if (refined) n4m_penalized_refine(L_buf, D_buf, n, lam, 0.0, state->difference_order, w, y, z, y + n);
             /* W(y-z) = lam D'D z. Avoid subtracting nearly equal values
              * at heavily weighted channels when updating the weights. */
             if (!state->subtract_residual)
@@ -241,6 +249,6 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
 
     free(pen_main); free(pen_sup1); free(pen_sup2);
     free(main_d); free(w); free(z); free(Az); free(residual); free(rhs);
-    free(L_buf); free(D_buf);
+    free(L_buf); free(D_buf); free(y);
     return status;
 }

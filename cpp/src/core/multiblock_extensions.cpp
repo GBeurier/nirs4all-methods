@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <new>
 #include <string>
 #include <utility>
@@ -1521,106 +1522,64 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
     }
 }
 
-// Moore-Penrose pseudo-inverse of A (n × k) → A_pinv (k × n) via Jacobi
-// eigendecomposition of A'A.
+// Moore-Penrose pseudo-inverse of A (n × k) → A_pinv (k × n). Plane rotations
+// make the columns orthogonal (one-sided Jacobi), without the product A'A that
+// would square the condition number of scores from nearly identical blocks.
 void on_pls_pinv(const std::vector<double>& A,
                   std::size_t n, std::size_t k,
                   std::vector<double>& A_pinv) {
-    if (n == 0 || k == 0) {
-        A_pinv.assign(k * n, 0.0);
-        return;
-    }
-    std::vector<double> AtA(k * k, 0.0);
-    for (std::size_t i = 0; i < k; ++i) {
-        for (std::size_t j = i; j < k; ++j) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) {
-                s += A[r * k + i] * A[r * k + j];
-            }
-            AtA[i * k + j] = s;
-            AtA[j * k + i] = s;
-        }
-    }
-    std::vector<double> V(k * k, 0.0);
-    double size = 0.0;  // the limits below shrink with an A smaller than 1
-    for (std::size_t i = 0; i < k; ++i) V[i * k + i] = 1.0;
-    for (std::size_t i = 0; i < k; ++i) size += AtA[i * k + i];
-    size = std::min(size, 1.0);
-    for (int sweep = 0; sweep < 80; ++sweep) {
-        double off = 0.0;
-        for (std::size_t i = 0; i < k; ++i) {
-            for (std::size_t j = 0; j < k; ++j) {
-                if (i != j) off += AtA[i * k + j] * AtA[i * k + j];
-            }
-        }
-        if (off <= 1e-28 * size * size) break;
-        for (std::size_t p_idx = 0; p_idx + 1 < k; ++p_idx) {
-            for (std::size_t q_idx = p_idx + 1; q_idx < k; ++q_idx) {
-                const double apq = AtA[p_idx * k + q_idx];
-                if (std::fabs(apq) <= 1e-30 * size) continue;
-                const double app = AtA[p_idx * k + p_idx];
-                const double aqq = AtA[q_idx * k + q_idx];
-                const double tau = (aqq - app) / (2.0 * apq);
-                double t_val;
-                if (tau >= 0.0) {
-                    t_val = 1.0 / (tau + std::sqrt(1.0 + tau * tau));
-                } else {
-                    t_val = 1.0 / (tau - std::sqrt(1.0 + tau * tau));
-                }
-                const double cc = 1.0 / std::sqrt(1.0 + t_val * t_val);
-                const double ss = t_val * cc;
-                for (std::size_t r = 0; r < k; ++r) {
-                    const double a_rp = AtA[r * k + p_idx];
-                    const double a_rq = AtA[r * k + q_idx];
-                    AtA[r * k + p_idx] = cc * a_rp - ss * a_rq;
-                    AtA[r * k + q_idx] = ss * a_rp + cc * a_rq;
-                }
-                for (std::size_t r = 0; r < k; ++r) {
-                    const double a_pr = AtA[p_idx * k + r];
-                    const double a_qr = AtA[q_idx * k + r];
-                    AtA[p_idx * k + r] = cc * a_pr - ss * a_qr;
-                    AtA[q_idx * k + r] = ss * a_pr + cc * a_qr;
-                }
-                for (std::size_t r = 0; r < k; ++r) {
-                    const double v_rp = V[r * k + p_idx];
-                    const double v_rq = V[r * k + q_idx];
-                    V[r * k + p_idx] = cc * v_rp - ss * v_rq;
-                    V[r * k + q_idx] = ss * v_rp + cc * v_rq;
-                }
-            }
-        }
-    }
-    double max_lambda = 0.0;
-    for (std::size_t i = 0; i < k; ++i) {
-        const double v = AtA[i * k + i];
-        if (v > max_lambda) max_lambda = v;
-    }
-    const double thresh = max_lambda *
-        static_cast<double>(std::max(n, k)) *
-        std::numeric_limits<double>::epsilon();
-    std::vector<double> inv_lambda(k, 0.0);
-    for (std::size_t i = 0; i < k; ++i) {
-        const double v = AtA[i * k + i];
-        if (v > thresh) inv_lambda[i] = 1.0 / v;
-    }
-    std::vector<double> M(k * k, 0.0);
-    for (std::size_t i = 0; i < k; ++i) {
-        for (std::size_t j = 0; j < k; ++j) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < k; ++r) {
-                s += V[i * k + r] * inv_lambda[r] * V[j * k + r];
-            }
-            M[i * k + j] = s;
-        }
-    }
     A_pinv.assign(k * n, 0.0);
-    for (std::size_t i = 0; i < k; ++i) {
-        for (std::size_t r = 0; r < n; ++r) {
-            double s = 0.0;
-            for (std::size_t j = 0; j < k; ++j) {
-                s += M[i * k + j] * A[r * k + j];
+    if (n == 0 || k == 0) return;
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    double largest = 0.0;
+    for (const double value : A) largest = std::max(largest, std::fabs(value));
+    if (!(largest > 0.0)) return;
+    std::vector<double> U(k * n);  // one column of A per row
+    std::vector<double> V(k * k, 0.0);
+    for (std::size_t j = 0; j < k; ++j) {
+        V[j * k + j] = 1.0;
+        for (std::size_t r = 0; r < n; ++r) U[j * n + r] = A[r * k + j] / largest;
+    }
+    const auto rotate = [](double* a, double* b, std::size_t size, double c, double s) {
+        for (std::size_t r = 0; r < size; ++r) {
+            const double first = a[r];
+            a[r] = c * first - s * b[r];
+            b[r] = s * first + c * b[r];
+        }
+    };
+    bool rotated = true;
+    for (int sweep = 0; sweep < 80 && rotated; ++sweep) {
+        rotated = false;
+        for (std::size_t i = 0; i + 1 < k; ++i) {
+            for (std::size_t j = i + 1; j < k; ++j) {
+                double* a = U.data() + i * n;
+                double* b = U.data() + j * n;
+                const double aa = std::inner_product(a, a + n, a, 0.0);
+                const double bb = std::inner_product(b, b + n, b, 0.0);
+                const double ab = std::inner_product(a, a + n, b, 0.0);
+                if (!(std::fabs(ab) > eps * std::sqrt(aa) * std::sqrt(bb))) continue;
+                rotated = true;
+                const double tau = (bb - aa) / (2.0 * ab);
+                const double t = (tau >= 0.0 ? 1.0 : -1.0) / (std::fabs(tau) + std::hypot(1.0, tau));
+                const double c = 1.0 / std::hypot(1.0, t);
+                rotate(a, b, n, c, c * t);
+                rotate(V.data() + i * k, V.data() + j * k, k, c, c * t);
             }
-            A_pinv[i * n + r] = s;
+        }
+    }
+    std::vector<double> square(k);
+    double max_sigma = 0.0;
+    for (std::size_t j = 0; j < k; ++j) {
+        const double* u = U.data() + j * n;
+        square[j] = std::inner_product(u, u + n, u, 0.0);
+        max_sigma = std::max(max_sigma, std::sqrt(square[j]));
+    }
+    const double cutoff = max_sigma * static_cast<double>(std::max(n, k)) * eps;
+    for (std::size_t j = 0; j < k; ++j) {
+        if (!(std::sqrt(square[j]) > cutoff)) continue;
+        for (std::size_t i = 0; i < k; ++i) {
+            const double weight = V[j * k + i] / square[j] / largest;
+            for (std::size_t r = 0; r < n; ++r) A_pinv[i * n + r] += weight * U[j * n + r];
         }
     }
 }

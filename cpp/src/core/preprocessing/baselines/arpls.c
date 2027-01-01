@@ -87,18 +87,19 @@ n4m_status_t n4m_pp_arpls_state_apply(const n4m_pp_arpls_state_t* state,
     double* rhs      = (double*)malloc((size_t)n * sizeof(double));
     double* L_buf    = (double*)malloc((size_t)n * (size_t)2 * sizeof(double));
     double* D_buf    = (double*)malloc((size_t)n * sizeof(double));
+    double* y        = (double*)malloc((size_t)n * (size_t)3 * sizeof(double));
     if (!pen_main || !pen_sup1 || !pen_sup2 || !main_d ||
-        !w || !w_new || !z || !rhs || !L_buf || !D_buf) {
+        !w || !w_new || !z || !rhs || !L_buf || !D_buf || !y) {
         free(pen_main); free(pen_sup1); free(pen_sup2);
         free(main_d); free(w); free(w_new); free(z); free(rhs);
-        free(L_buf); free(D_buf);
+        free(L_buf); free(D_buf); free(y);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
     n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
 
     for (int64_t r = 0; r < rows; ++r) {
-        const double* y = X + (size_t)r * (size_t)cols;
+        n4m_center_row(X + (size_t)r * (size_t)cols, n, y);
         for (int64_t i = 0; i < n; ++i) w[i] = 1.0;
 
         for (int32_t it = 0; it <= max_iter; ++it) {
@@ -111,7 +112,7 @@ n4m_status_t n4m_pp_arpls_state_apply(const n4m_pp_arpls_state_t* state,
             if (fst != N4M_OK) {
                 free(pen_main); free(pen_sup1); free(pen_sup2);
                 free(main_d); free(w); free(w_new); free(z); free(rhs);
-                free(L_buf); free(D_buf);
+                free(L_buf); free(D_buf); free(y);
                 return fst;
             }
             const n4m_status_t sst = n4m_banded5_solve_into(
@@ -119,9 +120,10 @@ n4m_status_t n4m_pp_arpls_state_apply(const n4m_pp_arpls_state_t* state,
             if (sst != N4M_OK) {
                 free(pen_main); free(pen_sup1); free(pen_sup2);
                 free(main_d); free(w); free(w_new); free(z); free(rhs);
-                free(L_buf); free(D_buf);
+                free(L_buf); free(D_buf); free(y);
                 return sst;
             }
+            n4m_penalized_refine(L_buf, D_buf, n, lam, 0.0, 2, w, y, z, y + n);
             /* Collect negative residuals, compute mean and std (ddof=1). */
             int64_t neg_count = 0;
             double sum_neg = 0.0;
@@ -182,6 +184,6 @@ n4m_status_t n4m_pp_arpls_state_apply(const n4m_pp_arpls_state_t* state,
 
     free(pen_main); free(pen_sup1); free(pen_sup2);
     free(main_d); free(w); free(w_new); free(z); free(rhs);
-    free(L_buf); free(D_buf);
+    free(L_buf); free(D_buf); free(y);
     return N4M_OK;
 }

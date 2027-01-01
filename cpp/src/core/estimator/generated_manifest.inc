@@ -3833,7 +3833,7 @@ const std::int64_t kDefault_splitters_binned_strat_group_kfold_shuffle[] = {1};
 const std::int64_t kDefault_splitters_binned_strat_group_kfold_seed[] = {0};
 const ParamSpec kParams_splitters_binned_strat_group_kfold[] = {
     {"n_splits", N4M_METHOD_PARAM_INT, true, kDefault_splitters_binned_strat_group_kfold_n_splits, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
-    {"n_bins", N4M_METHOD_PARAM_INT, true, kDefault_splitters_binned_strat_group_kfold_n_bins, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"n_bins", N4M_METHOD_PARAM_INT, true, kDefault_splitters_binned_strat_group_kfold_n_bins, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"strategy", N4M_METHOD_PARAM_ENUM, true, kDefault_splitters_binned_strat_group_kfold_strategy, nullptr, 1, kNaN, kNaN, kChoices_splitters_binned_strat_group_kfold_strategy, 3, false, false},
     {"shuffle", N4M_METHOD_PARAM_BOOL, true, kDefault_splitters_binned_strat_group_kfold_shuffle, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_splitters_binned_strat_group_kfold_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
@@ -3846,7 +3846,7 @@ const char* const kChoices_splitters_kbins_stratified_strategy[] = {"uniform", "
 const ParamSpec kParams_splitters_kbins_stratified[] = {
     {"test_size", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_splitters_kbins_stratified_test_size, 1, 0.0, 1.0, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_splitters_kbins_stratified_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
-    {"n_bins", N4M_METHOD_PARAM_INT, true, kDefault_splitters_kbins_stratified_n_bins, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"n_bins", N4M_METHOD_PARAM_INT, true, kDefault_splitters_kbins_stratified_n_bins, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"strategy", N4M_METHOD_PARAM_ENUM, true, kDefault_splitters_kbins_stratified_strategy, nullptr, 1, kNaN, kNaN, kChoices_splitters_kbins_stratified_strategy, 3, false, false},
 };
 const double kDefault_splitters_kennard_stone_test_size[] = {0.25};

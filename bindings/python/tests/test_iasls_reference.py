@@ -37,12 +37,12 @@ def dense_iasls(row, lam, p, lam_1, max_iter, tol):
     return row - baseline
 
 
-# Rounding in the normal equations grows with lam. At lam 1e6 an 80-bit solution
-# lies 1.7e-7 from Methods, 1.4e-7 from pybaselines and 1.2e-10 from dense_iasls.
+# Rounding in the normal equations of pybaselines grows with lam: at lam 1e6 an
+# 80-bit solution lies 1.4e-7 from it and 1.2e-10 from dense_iasls.
 PROFILES = [
-    ({"lam": 1e6, "p": 0.01, "lam_1": 1e-4}, 1e-7, 5e-7),
-    ({"lam": 5e3, "p": 0.02, "lam_1": 1e-3}, 1e-9, 1e-9),
-    ({"lam": 1e2, "p": 0.05, "lam_1": 1e-4}, 1e-11, 1e-11),
+    ({"lam": 1e6, "p": 0.01, "lam_1": 1e-4}, 2e-7, 5e-10),
+    ({"lam": 5e3, "p": 0.02, "lam_1": 1e-3}, 1e-9, 1e-11),
+    ({"lam": 1e2, "p": 0.05, "lam_1": 1e-4}, 1e-11, 1e-12),
 ]
 STOP = {"max_iter": 50, "tol": 1e-3}
 

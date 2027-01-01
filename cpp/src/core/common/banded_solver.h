@@ -91,6 +91,21 @@ void n4m_second_diff_penalty_pent5(int64_t n, double lam,
                                     double* super1, double* super2);
 
 /* Multiply a symmetric pentadiagonal matrix by x. Output must be disjoint from x. */
+/* Improve z, the solution of
+ *   (diag(w) + lam D'D + lam_1 D1'D1) z = diag(w) y + lam_1 D1'D1 y
+ * computed from the factors L and D, where D takes differences of the given
+ * order (1 or 2) and D1 first differences. The residual is evaluated through
+ * the differences, so that the error follows the square root of the condition
+ * number of the system and no longer the condition number. Needs 2n values of
+ * scratch. Subtract the mean of y beforehand. */
+void n4m_penalized_refine(const double* L, const double* D, int64_t n,
+                          double lam, double lam_1, int32_t order,
+                          const double* w, const double* y, double* z,
+                          double* scratch);
+
+/* Subtract the mean of the n values of y and return it. */
+double n4m_center_row(const double* y, int64_t n, double* centered);
+
 void n4m_banded5_symmetric_matvec(int64_t n, const double* main_diag,
                                    const double* super1, const double* super2,
                                    const double* x, double* out);

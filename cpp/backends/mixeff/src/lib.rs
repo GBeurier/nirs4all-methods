@@ -198,6 +198,7 @@ fn refine(
     // Evaluate the starting ratios in this same orthonormal basis. Comparing
     // two factorizations of a poorly scaled X would hide small improvements.
     let mut previous = f64::INFINITY;
+    let mut last = f64::INFINITY;
     for _ in 0..(o.max_evaluations - result.summary.evaluations).min(5) {
         result.summary.evaluations += 1;
         for (g, b) in blocks.iter().enumerate() {
@@ -227,9 +228,11 @@ fn refine(
         let log_det = 2.0 * (0..terms).map(|j| l[(j, j)].ln()).sum::<f64>()
             + if o.reml == 1 { log_det_x } else { 0.0 };
         let objective = df * (1.0 + std::f64::consts::TAU.ln() + sigma2.ln()) + log_det;
-        // Allow objective ties to working precision as the score approaches zero.
+        // Allow objective ties to working precision as the score approaches
+        // zero. After a small step the objective is flatter than its rounding,
+        // and the decrease of the steps decides below.
         let roundoff = 64.0 * f64::EPSILON * (n as f64 + objective.abs());
-        if !objective.is_finite() || objective > previous + roundoff {
+        if !objective.is_finite() || (last > 1e-3 && objective > previous + roundoff) {
             break;
         }
         previous = objective;
@@ -304,6 +307,14 @@ fn refine(
         {
             break;
         }
+        let size = step
+            .iter()
+            .zip(ratios.iter())
+            .fold(0.0f64, |m, (s, r)| m.max(s.abs() / (1.0 + r)));
+        if last <= 1e-3 && size > 0.5 * last {
+            break;
+        }
+        last = size;
         ratios = (ratios + step).map(|v| v.max(0.0));
     }
 }
@@ -374,7 +385,17 @@ fn fit(
     let u = svd.u.expect("SVD requested fixed-effect left vectors");
     let y_max = y.iter().copied().map(f64::abs).fold(0.0, f64::max);
     let scaled_y = DVector::from_iterator(n, y.iter().map(|v| v / y_max));
-    let residual = &scaled_y - &u * (u.transpose() * &scaled_y);
+    // Fit the part of y outside the fixed effects: the variances, the
+    // covariance and the likelihood are the same, without the digits that a
+    // large mean takes from them. `start` returns to the coefficients below.
+    let first = u.transpose() * &scaled_y;
+    let mut residual = &scaled_y - &u * &first;
+    let second = u.transpose() * &residual;
+    residual -= &u * &second;
+    let v = svd.v_t.expect("SVD requested right vectors").transpose();
+    let inverse = svd.singular_values.map(|s| (1.0 / s) / maximum);
+    let back = v * DMatrix::from_diagonal(&inverse);
+    let start = &back * (first + second) * y_max;
     if residual.norm_squared() <= o.rank_tolerance.powi(2) * scaled_y.norm_squared() {
         return Ok(result.refuse(3, 6));
     }
@@ -382,8 +403,9 @@ fn fit(
         return Ok(result.refuse(3, 5));
     }
 
+    let response = residual * y_max;
     let mut data = DataFrame::new();
-    data.add_numeric("n4m_response", y.to_vec())
+    data.add_numeric("n4m_response", response.as_slice().to_vec())
         .map_err(|_| 255)?;
     let names: Vec<String> = (0..p).map(|j| format!("n4m_x{j:02}")).collect();
     let mut fixed = vec![FixedTerm::NoIntercept];
@@ -524,9 +546,6 @@ fn fit(
     result.standard_errors = se;
     result.variances = variances;
     if result.summary.evaluations < o.max_evaluations {
-        let v = svd.v_t.expect("SVD requested right vectors").transpose();
-        let inverse = svd.singular_values.map(|s| (1.0 / s) / maximum);
-        let back = v * DMatrix::from_diagonal(&inverse);
         let log_det_x = -2.0 * inverse.iter().map(|s| s.ln()).sum::<f64>();
         refine(
             &mut result,
@@ -535,9 +554,12 @@ fn fit(
             &u,
             &back,
             log_det_x,
-            &DVector::from_column_slice(y),
+            &response,
             o,
         );
+    }
+    for (value, offset) in result.beta.iter_mut().zip(start.iter()) {
+        *value += offset;
     }
     if !result
         .beta
@@ -806,8 +828,44 @@ mod tests {
             objectives.push(r.summary.objective);
             evaluations.push(r.summary.evaluations);
         }
-        assert!(objectives[1] <= objectives[0], "{objectives:?}");
+        assert!(objectives[1] <= objectives[0] + 1e-12, "{objectives:?}");
         assert!(evaluations[1] > evaluations[0], "{evaluations:?}");
+    }
+    #[test]
+    fn response_offset_changes_only_the_intercept() {
+        // Balanced crossed design with exact REML variances.
+        for (shift, size) in [(0.0, 8.0), (999000.0, 8.0), (60000.0, 256.0)] {
+            let (mut x, mut y, mut g) = (vec![], vec![], vec![]);
+            for a in 0..6i64 {
+                for b in 0..5i64 {
+                    for c in 0..4i64 {
+                        let (u, v) = ((2 * (c % 2) - 1) as f64, (2 * (c / 2) - 1) as f64);
+                        x.extend([1.0, u, v]);
+                        y.push(
+                            shift + size * (a as f64 - 2.5) + 0.75 * size * (b as f64 - 2.0)
+                                + 0.25 * u
+                                - 0.5 * v
+                                + 0.5 * u * v,
+                        );
+                        g.extend([a, b]);
+                    }
+                }
+            }
+            let mut o = options();
+            o.tolerance = 1e-10;
+            o.max_evaluations = 3000;
+            let r = fit(&x, &y, &g, 120, 3, 2, o).unwrap();
+            let residual = 30.0 / 108.0;
+            let exact = [
+                residual,
+                (70.0 * size * size - residual) / 20.0,
+                (33.75 * size * size - residual) / 24.0,
+            ];
+            for (got, want) in r.variances.iter().zip(exact) {
+                assert!((got / want - 1.0).abs() < 1e-7, "{shift} {got} {want}");
+            }
+            assert!((r.beta[0] - shift).abs() < 1e-9 * (1.0 + shift), "{:?}", r.beta);
+        }
     }
     #[test]
     fn genuine_boundary_and_fixed_absorbed_group() {

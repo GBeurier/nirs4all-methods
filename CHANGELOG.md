@@ -11,6 +11,10 @@ Fit models and pipelines again if you saved them with an earlier release of Meth
 These corrections change results:
 
 - Direct standardization, PDS, robust DS and SAPS no longer shrink the intercept with the ridge penalty. An offset between two instruments is now corrected completely.
+- `AsLS`, `ArPLS`, `IAsLS` and `AirPLS` keep their digits with a large background and a strong penalty. On a spectrum of 60,000 counts with `lam=1e9`, the corrected signal was wrong by 1 % to 4 %. The error is now below 1e-12.
+- The mixed model no longer depends on the mean of the response. With a mean near 1,000,000 it could report convergence with variances wrong by 30 %.
+- `OnPLS` keeps its precision when two blocks are almost identical.
+- Binned stratified splitters need at least two bins.
 - `Detrend`, `IAsLS`, `ModPoly` and `IModPoly` compute their polynomials on positions from -1 to 1. High degrees on long spectra keep their digits.
 - `Normalize` refuses `feature_min` equal to or above `feature_max`.
 - Piecewise MSC returns the mean of the reference window where the reference or the spectrum is flat. The alignment by segments chooses the shift with the largest correlation, as documented: it compared covariances, which favour strong bands.

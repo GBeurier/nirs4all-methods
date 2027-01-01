@@ -65,7 +65,7 @@ estimator:
     - name: "n_bins"
       type: "int"
       default: 5
-      min: 1
+      min: 2
     - name: "strategy"
       type: "enum"
       default: "uniform"

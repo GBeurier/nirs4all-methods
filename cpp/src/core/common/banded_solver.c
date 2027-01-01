@@ -272,6 +272,60 @@ void n4m_second_diff_penalty_pent5(int64_t n, double lam,
     }
 }
 
+void n4m_penalized_refine(const double* L, const double* D, int64_t n,
+                          double lam, double lam_1, int32_t order,
+                          const double* w, const double* y, double* z,
+                          double* scratch) {
+    double* g = scratch;
+    double* step = scratch + n;
+    for (int32_t pass = 0; pass < 5; ++pass) {
+        for (int64_t i = 0; i < n; ++i) g[i] = w[i] * (y[i] - z[i]);
+        if (order == 1) {
+            for (int64_t i = 0; i + 1 < n; ++i) {
+                const double u = lam * (z[i + 1] - z[i]);
+                g[i] += u;
+                g[i + 1] -= u;
+            }
+        } else {
+            for (int64_t i = 0; i + 2 < n; ++i) {
+                const double u = lam * ((z[i + 2] - z[i + 1]) - (z[i + 1] - z[i]));
+                g[i] -= u;
+                g[i + 1] += 2.0 * u;
+                g[i + 2] -= u;
+            }
+        }
+        if (lam_1 > 0.0) {
+            for (int64_t i = 0; i + 1 < n; ++i) {
+                const double u = lam_1 * ((y[i + 1] - y[i]) - (z[i + 1] - z[i]));
+                g[i] -= u;
+                g[i + 1] += u;
+            }
+        }
+        banded5_solve_kernel(L, D, n, g, step);
+        double largest = 0.0;
+        double change = 0.0;
+        for (int64_t i = 0; i < n; ++i) {
+            z[i] += step[i];
+            const double a = fabs(z[i]);
+            const double b = fabs(step[i]);
+            if (a > largest) largest = a;
+            if (b > change) change = b;
+        }
+        /* Each pass multiplies the error by the relative size of the first
+         * correction, so a small one leaves nothing to gain. */
+        if (!(change > 1e-8 * largest)) break;
+    }
+}
+
+double n4m_center_row(const double* y, int64_t n, double* centered) {
+    double mean = 0.0;
+    for (int64_t i = 0; i < n; ++i) mean += y[i];
+    mean /= (double)n;
+    if (!isfinite(mean)) mean = 0.0;
+    for (int64_t i = 0; i < n; ++i) centered[i] = y[i] - mean;
+    return mean;
+}
+
 void n4m_banded5_symmetric_matvec(int64_t n, const double* main_diag,
                                    const double* super1, const double* super2,
                                    const double* x, double* out) {

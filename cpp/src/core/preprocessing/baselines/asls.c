@@ -28,6 +28,8 @@
 
 #include "asls.h"
 
+#include "../../common/banded_solver.h"
+
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
@@ -344,7 +346,7 @@ n4m_status_t n4m_pp_asls_state_apply(const n4m_pp_asls_state_t* state,
     const double q        = 1.0 - p;
 
     const size_t nsz = (size_t)n;
-    const size_t scratch_count = nsz * 8u;
+    const size_t scratch_count = nsz * 11u;
     double* scratch = (double*)malloc(scratch_count * sizeof(double));
     if (scratch == NULL) {
         return N4M_ERR_OUT_OF_MEMORY;
@@ -356,6 +358,8 @@ n4m_status_t n4m_pp_asls_state_apply(const n4m_pp_asls_state_t* state,
     double* D_buf = scratch + offset; offset += nsz;
     double* L_init = scratch + offset; offset += nsz * 2u;
     double* D_init = scratch + offset; offset += nsz;
+    double* y = scratch + offset; offset += nsz;
+    double* work = scratch + offset; offset += nsz * 2u;
     (void)offset;
 
     n4m_status_t st = asls_factor_into(L_init, D_init, NULL, n, lam);
@@ -366,7 +370,7 @@ n4m_status_t n4m_pp_asls_state_apply(const n4m_pp_asls_state_t* state,
     asls_invert_diag(D_init, n);
 
     for (int64_t r = 0; r < rows; ++r) {
-        const double* y = X + (size_t)r * (size_t)cols;
+        n4m_center_row(X + (size_t)r * (size_t)cols, n, y);
         double* orow = out + (size_t)r * (size_t)cols;
         asls_solve_y_invdiag(L_init, D_init, n, y, z);
         double rdiff = asls_update_initial_weights(w, y, z, n, p, q);
@@ -378,6 +382,7 @@ n4m_status_t n4m_pp_asls_state_apply(const n4m_pp_asls_state_t* state,
                     return st;
                 }
                 asls_backsolve_weighted_y(L_buf, D_buf, n, z);
+                n4m_penalized_refine(L_buf, D_buf, n, lam, 0.0, 2, w, y, z, work);
                 rdiff = asls_update_weights(w, y, z, n, p, q);
                 if (rdiff < tol) {
                     break;
