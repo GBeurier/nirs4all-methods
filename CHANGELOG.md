@@ -10,6 +10,8 @@ UVE by folds no longer depends on the units of X and y. The stability of a coeff
 
 `Ridge` solves its system with a Cholesky factorization: 0.05 s instead of 2.7 s on 5,000 samples and 300 variables. Two steps of refinement keep the accuracy of the former QR, which remains for very small penalties. A grid of penalties computes the product of the matrices once. The AOM methods that fit `Ridge` or `RidgePLS` are 4 to 7 times faster on 400 samples and 120 variables. The QR factorization works by blocks when there are more than 64 columns. Only the last digits of these methods change.
 
+The singular value decomposition shared by PCR, Hotelling's T², Q residuals and the wavelet projections is about 10 times faster from 100 variables. The high leverage filter takes 0.03 s instead of 37 s on 300 samples and 800 variables. A filter saved by an earlier version must be fitted again. `AOMRobustHPO` is 7 times faster. Only the last digits change.
+
 `POPPLS`, `AOMOperatorPLSStack` and `AOMPLSSuperblock` are 10 to 25 times faster on 400 samples and 120 variables. Each fold keeps its first components instead of fitting them again for every operator, penalty or number of components. `AOMPLSSuperblock` no longer forms the covariances between all its variables. Only the last digits change.
 
 Several methods are faster on large data, with the same results to the last bit:

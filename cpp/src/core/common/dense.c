@@ -97,9 +97,53 @@ static int64_t smaller(int64_t a, int64_t b) {
     return a < b ? a : b;
 }
 
+/* The case of one column: no copy of A. */
+static void multiply_add_vector(int64_t m, int64_t depth, double sign, n4m_strided_t A,
+                                n4m_strided_t B, double* C, int64_t ldc) {
+    if (A.across != 1) {
+        /* A is read by columns. */
+        for (int64_t k = 0; k < depth; ++k) {
+            const double* a = A.data + k * A.across;
+            const double b = sign * B.data[k * B.down];
+            if (ldc == 1) {
+                for (int64_t i = 0; i < m; ++i) C[i] += a[i] * b;
+            } else {
+                for (int64_t i = 0; i < m; ++i) C[i * ldc] += a[i] * b;
+            }
+        }
+        return;
+    }
+    int64_t i = 0;
+    for (; i + 4 <= m; i += 4) {
+        const double* a = A.data + i * A.down;
+        double* c = C + i * ldc;
+        double s0 = c[0], s1 = c[ldc], s2 = c[2 * ldc], s3 = c[3 * ldc];
+        for (int64_t k = 0; k < depth; ++k) {
+            const double b = sign * B.data[k * B.down];
+            s0 += a[k] * b;
+            s1 += a[A.down + k] * b;
+            s2 += a[2 * A.down + k] * b;
+            s3 += a[3 * A.down + k] * b;
+        }
+        c[0] = s0;
+        c[ldc] = s1;
+        c[2 * ldc] = s2;
+        c[3 * ldc] = s3;
+    }
+    for (; i < m; ++i) {
+        for (int64_t k = 0; k < depth; ++k) {
+            C[i * ldc] += A.data[i * A.down + k] * (sign * B.data[k * B.down]);
+        }
+    }
+}
+
 n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, n4m_strided_t A,
                               n4m_strided_t B, double* C, int64_t ldc, int part) {
     if (m < 1 || n < 1 || depth < 1) return N4M_OK;
+    if (n == 1 && (A.across == 1 || A.down == 1)) {
+        multiply_add_vector(m, depth, sign, A, B, C, ldc);
+        return N4M_OK;
+    }
     if (m * n <= 4096 / depth) {
         /* Too small to be worth packing. */
         for (int64_t i = 0; i < m; ++i) {

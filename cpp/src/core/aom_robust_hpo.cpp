@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core/aom_operators.hpp"
+#include "core/component_coefficients.hpp"
 #include "core/model.hpp"
 #include "core/operator_entry.hpp"
 #include "core/ridge.hpp"
@@ -346,7 +347,8 @@ Config base_head_config(const Config& cfg) {
                                           std::int64_t cols,
                                           const std::vector<double>& y,
                                           double alpha,
-                                          FitResult& out) {
+                                          FitResult& out,
+                                          std::vector<double>* product = nullptr) {
     Config local = base_head_config(cfg);
     local.ridge_fit_intercept = 1;
     std::vector<double> X_copy = X;
@@ -356,7 +358,7 @@ Config base_head_config(const Config& cfg) {
     RidgeResult ridge;
     const n4m_status_t status =
         fit_ridge(ctx, local, Xv, Yv, alpha, RidgeSolver::kAuto,
-                  /*fit_intercept=*/true, ridge);
+                  /*fit_intercept=*/true, ridge, product);
     if (status != N4M_OK) {
         return status;
     }
@@ -401,6 +403,40 @@ Config base_head_config(const Config& cfg) {
     out.predictions.assign(static_cast<std::size_t>(rows), 0.0);
     n4m_matrix_view_t Pv = rowmajor_view(out.predictions, rows, 1);
     return predict_into(ctx, *model, Xv, Pv);
+}
+
+// The coefficients of each number of components, from one SIMPLS fit: the first
+// components do not depend on the next ones.
+[[nodiscard]] n4m_status_t fit_pls_heads(Context& ctx,
+                                         const Config& cfg,
+                                         std::vector<double>& X,
+                                         std::int64_t rows,
+                                         std::int64_t cols,
+                                         std::vector<double>& y,
+                                         const std::vector<double>& counts,
+                                         std::vector<FitResult>& out) {
+    const std::int64_t limit = std::min(cols, std::max<std::int64_t>(1, rows - 1));
+    Config local = base_head_config(cfg);
+    local.n_components = static_cast<std::int32_t>(std::min<std::int64_t>(
+        std::llround(*std::max_element(counts.begin(), counts.end())), limit));
+    std::unique_ptr<Model> model;
+    n4m_status_t status = fit_model(ctx, local, rowmajor_view(X, rows, cols),
+                                    rowmajor_view(y, rows, 1), model);
+    if (status != N4M_OK) return status;
+    std::vector<double> path;
+    status = compute_regression_coefficients_by_component(ctx, *model, path);
+    if (status != N4M_OK) return status;
+    out.assign(counts.size(), {});
+    for (std::size_t i = 0; i < counts.size(); ++i) {
+        const std::int64_t count = std::min<std::int64_t>(std::llround(counts[i]), limit);
+        const auto first = path.begin() + (count - 1) * cols;
+        out[i].coefficients.assign(first, first + cols);
+        out[i].intercept = model->y_mean.empty() ? 0.0 : model->y_mean[0];
+        for (std::size_t j = 0; j < out[i].coefficients.size(); ++j) {
+            out[i].intercept -= model->x_mean[j] * out[i].coefficients[j];
+        }
+    }
+    return N4M_OK;
 }
 
 [[nodiscard]] n4m_status_t fit_candidate(Context& ctx,
@@ -505,12 +541,17 @@ n4m_status_t fit_aom_robust_hpo(Context& ctx,
         transformed_cols = cols;
     }
 
-    for (std::size_t c = 0; c < candidates.size(); ++c) {
-        const Candidate& candidate = candidates[c];
-        const std::vector<double>& Xt =
-            transformed_by_chain[static_cast<std::size_t>(candidate.chain_id)];
-        double fold_sum = 0.0;
-        std::int32_t n_scored = 0;
+    // The candidates of a chain follow each other. In each fold, its penalties share
+    // one product of X and its numbers of components one fit.
+    const std::size_t per_chain = candidates.size() / chains.size();
+    std::vector<double> counts;
+    for (std::size_t c = 0; c < per_chain; ++c) {
+        if (candidates[c].head == AomRobustHpoHead::kPls) counts.push_back(candidates[c].param);
+    }
+    const std::size_t first_pls = per_chain - counts.size();
+    std::vector<double> fold_sums(candidates.size(), 0.0);
+    for (std::size_t chain = 0; chain < chains.size(); ++chain) {
+        const std::vector<double>& Xt = transformed_by_chain[chain];
         for (const Fold& fold : folds) {
             std::vector<double> X_train;
             std::vector<double> X_valid;
@@ -520,33 +561,47 @@ n4m_status_t fit_aom_robust_hpo(Context& ctx,
             subset_rows(Xt, transformed_cols, fold.valid, X_valid);
             subset_y(Y, fold.train, y_train);
             subset_y(Y, fold.valid, y_valid);
-            FitResult fitted;
-            n4m_status_t status =
-                fit_candidate(ctx, cfg, candidate, X_train,
-                              static_cast<std::int64_t>(fold.train.size()),
-                              transformed_cols, y_train, fitted);
-            if (status != N4M_OK) {
-                fold_sum = std::numeric_limits<double>::infinity();
-                n_scored = static_cast<std::int32_t>(folds.size());
+            const auto n_train = static_cast<std::int64_t>(fold.train.size());
+            std::vector<double> product;
+            std::vector<FitResult> pls_fits;
+            if (!counts.empty() &&
+                fit_pls_heads(ctx, cfg, X_train, n_train, transformed_cols, y_train, counts,
+                              pls_fits) != N4M_OK) {
+                pls_fits.clear();  // a shorter fit can still succeed
                 ctx.clear_error();
-                break;
             }
-            std::vector<double> pred_valid;
-            predict_linear(X_valid,
-                           static_cast<std::int64_t>(fold.valid.size()),
-                           transformed_cols,
-                           fitted.coefficients,
-                           fitted.intercept,
-                           pred_valid);
-            const double fold_rmse = rmse(y_valid, pred_valid);
-            fold_sum += fold_rmse;
-            ++n_scored;
+            for (std::size_t c = 0; c < per_chain; ++c) {
+                const Candidate& candidate = candidates[chain * per_chain + c];
+                double& fold_sum = fold_sums[chain * per_chain + c];
+                if (!std::isfinite(fold_sum)) continue;
+                FitResult fitted;
+                n4m_status_t status = N4M_OK;
+                if (c < first_pls) {
+                    status = fit_ridge_head(ctx, cfg, X_train, n_train, transformed_cols, y_train,
+                                            candidate.param, fitted, &product);
+                } else if (!pls_fits.empty()) {
+                    fitted = std::move(pls_fits[c - first_pls]);
+                } else {
+                    status = fit_candidate(ctx, cfg, candidate, X_train, n_train,
+                                           transformed_cols, y_train, fitted);
+                }
+                if (status != N4M_OK) {
+                    fold_sum = std::numeric_limits<double>::infinity();
+                    ctx.clear_error();
+                    continue;
+                }
+                std::vector<double> pred_valid;
+                predict_linear(X_valid, static_cast<std::int64_t>(fold.valid.size()),
+                               transformed_cols, fitted.coefficients, fitted.intercept,
+                               pred_valid);
+                fold_sum += rmse(y_valid, pred_valid);
+            }
         }
-        const double score =
-            (n_scored > 0) ? (fold_sum / static_cast<double>(n_scored))
-                           : std::numeric_limits<double>::infinity();
-        out.candidate_scores[c * 4U + 0U] =
-            static_cast<double>(candidate.chain_id);
+    }
+    for (std::size_t c = 0; c < candidates.size(); ++c) {
+        const Candidate& candidate = candidates[c];
+        const double score = fold_sums[c] / static_cast<double>(folds.size());
+        out.candidate_scores[c * 4U + 0U] = static_cast<double>(candidate.chain_id);
         out.candidate_scores[c * 4U + 1U] =
             static_cast<double>(static_cast<std::int32_t>(candidate.head));
         out.candidate_scores[c * 4U + 2U] = candidate.param;

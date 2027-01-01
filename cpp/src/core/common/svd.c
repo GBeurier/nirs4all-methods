@@ -63,6 +63,9 @@
  * orthogonalisation criterion within ~2 bits of the machine precision. */
 static const double N4M_SVD_EPS = 4.0 * DBL_EPSILON;
 
+/* Up to this many columns, the sweeps alone are fast enough. */
+enum { N4M_SVD_JACOBI_ONLY = 32 };
+
 /* Resolution floor of the Jacobi iteration, relative to the scaled input
  * (max|a| in [0.5, 1)): a column of norm below 2^N4M_SVD_FLOOR_EXP has a
  * squared norm below 2^-1000, where the rotation algebra no longer resolves
@@ -672,25 +675,17 @@ n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m,
     double* G = (double*)calloc((size_t)m * (size_t)m, sizeof(double));
     double* Ug = (double*)malloc((size_t)m * (size_t)m * sizeof(double));
     double* L = (double*)malloc((size_t)m * sizeof(double));
-    double* colbuf = (double*)malloc((size_t)m * sizeof(double));
-    if (G == NULL || Ug == NULL || L == NULL || colbuf == NULL) {
-        free(G); free(Ug); free(L); free(colbuf); free(scaled);
+    if (G == NULL || Ug == NULL || L == NULL) {
+        free(G); free(Ug); free(L); free(scaled);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
-    for (int64_t c = 0; c < n; ++c) {
-        for (int64_t i = 0; i < m; ++i) {
-            colbuf[i] = As[(size_t)i * (size_t)n + (size_t)c];
-        }
-        for (int64_t i = 0; i < m; ++i) {
-            const double ai = colbuf[i];
-            double* grow = G + (size_t)i * (size_t)m;
-            for (int64_t j = i; j < m; ++j) {
-                grow[j] += ai * colbuf[j];
-            }
-        }
+    const n4m_strided_t rows_of_A = {As, n, 1}, columns_of_A = {As, 1, n};
+    n4m_status_t st = n4m_multiply_add(m, m, n, 1.0, rows_of_A, columns_of_A, G, m, N4M_UPPER);
+    if (st != N4M_OK) {
+        free(G); free(Ug); free(L); free(scaled);
+        return st;
     }
-    free(colbuf);
     for (int64_t i = 1; i < m; ++i) {
         for (int64_t j = 0; j < i; ++j) {
             G[(size_t)i * (size_t)m + (size_t)j] =
@@ -698,7 +693,7 @@ n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m,
         }
     }
 
-    const n4m_status_t st = symmetric_eigh(G, m, L, Ug);
+    st = symmetric_eigh(G, m, L, Ug);
     free(G);
     if (st != N4M_OK) {
         free(Ug); free(L); free(scaled);
@@ -716,80 +711,17 @@ n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m,
         }
     }
 
-    if (k == 5) {
-        const double inv0 = (S[0] > 0.0) ? (1.0 / S[0]) : 0.0;
-        const double inv1 = (S[1] > 0.0) ? (1.0 / S[1]) : 0.0;
-        const double inv2 = (S[2] > 0.0) ? (1.0 / S[2]) : 0.0;
-        const double inv3 = (S[3] > 0.0) ? (1.0 / S[3]) : 0.0;
-        const double inv4 = (S[4] > 0.0) ? (1.0 / S[4]) : 0.0;
-        double* v0 = Vt;
-        double* v1 = Vt + (size_t)n;
-        double* v2 = Vt + (size_t)2 * (size_t)n;
-        double* v3 = Vt + (size_t)3 * (size_t)n;
-        double* v4 = Vt + (size_t)4 * (size_t)n;
-        memset(Vt, 0, (size_t)5 * (size_t)n * sizeof(double));
-        for (int64_t i = 0; i < m; ++i) {
-            const double* row = As + (size_t)i * (size_t)n;
-            const double* urow = U + (size_t)i * (size_t)k;
-            const double u0 = urow[0];
-            const double u1 = urow[1];
-            const double u2 = urow[2];
-            const double u3 = urow[3];
-            const double u4 = urow[4];
-            for (int64_t j = 0; j < n; ++j) {
-                const double aij = row[j];
-                v0[j] += aij * u0;
-                v1[j] += aij * u1;
-                v2[j] += aij * u2;
-                v3[j] += aij * u3;
-                v4[j] += aij * u4;
-            }
-        }
-        for (int64_t j = 0; j < n; ++j) {
-            v0[j] *= inv0;
-            v1[j] *= inv1;
-            v2[j] *= inv2;
-            v3[j] *= inv3;
-            v4[j] *= inv4;
-        }
-    } else if (k <= 8) {
-        double inv_s[8];
-        for (int64_t comp = 0; comp < k; ++comp) {
-            inv_s[comp] = (S[comp] > 0.0) ? (1.0 / S[comp]) : 0.0;
-        }
-        for (int64_t j = 0; j < n; ++j) {
-            double acc[8] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-            for (int64_t i = 0; i < m; ++i) {
-                const double aij = As[(size_t)i * (size_t)n + (size_t)j];
-                const double* urow = U + (size_t)i * (size_t)k;
-                for (int64_t comp = 0; comp < k; ++comp) {
-                    acc[comp] += aij * urow[comp];
-                }
-            }
-            for (int64_t comp = 0; comp < k; ++comp) {
-                Vt[(size_t)comp * (size_t)n + (size_t)j] =
-                    acc[comp] * inv_s[comp];
-            }
-        }
-    } else {
-        for (int64_t comp = 0; comp < k; ++comp) {
-            double* vrow = Vt + (size_t)comp * (size_t)n;
-            if (S[comp] > 0.0) {
-                const double inv_sigma = 1.0 / S[comp];
-                for (int64_t j = 0; j < n; ++j) {
-                    double acc = 0.0;
-                    for (int64_t i = 0; i < m; ++i) {
-                        acc += As[(size_t)i * (size_t)n + (size_t)j] *
-                               U[(size_t)i * (size_t)k + (size_t)comp];
-                    }
-                    vrow[j] = acc * inv_sigma;
-                }
-            } else {
-                for (int64_t j = 0; j < n; ++j) {
-                    vrow[j] = 0.0;
-                }
-            }
-        }
+    memset(Vt, 0, (size_t)k * (size_t)n * sizeof(double));
+    const n4m_strided_t scores = {U, 1, k};
+    st = n4m_multiply_add(k, n, m, 1.0, scores, rows_of_A, Vt, n, N4M_WHOLE);
+    if (st != N4M_OK) {
+        free(Ug); free(L); free(scaled);
+        return st;
+    }
+    for (int64_t comp = 0; comp < k; ++comp) {
+        const double inv_sigma = (S[comp] > 0.0) ? 1.0 / S[comp] : 0.0;
+        double* vrow = Vt + (size_t)comp * (size_t)n;
+        for (int64_t j = 0; j < n; ++j) vrow[j] *= inv_sigma;
     }
 
     for (int64_t comp = 0; comp < k; ++comp) {
@@ -847,15 +779,11 @@ n4m_status_t n4m_svd_truncated_tall_gram(const double* A, int64_t m,
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
-    for (int64_t r = 0; r < m; ++r) {
-        const double* row = As + (size_t)r * (size_t)n;
-        for (int64_t i = 0; i < n; ++i) {
-            const double ai = row[i];
-            double* grow = G + (size_t)i * (size_t)n;
-            for (int64_t j = i; j < n; ++j) {
-                grow[j] += ai * row[j];
-            }
-        }
+    const n4m_strided_t rows_of_A = {As, n, 1}, columns_of_A = {As, 1, n};
+    n4m_status_t st = n4m_multiply_add(n, n, m, 1.0, columns_of_A, rows_of_A, G, n, N4M_UPPER);
+    if (st != N4M_OK) {
+        free(G); free(V); free(L); free(scaled);
+        return st;
     }
     for (int64_t i = 1; i < n; ++i) {
         for (int64_t j = 0; j < i; ++j) {
@@ -864,7 +792,7 @@ n4m_status_t n4m_svd_truncated_tall_gram(const double* A, int64_t m,
         }
     }
 
-    const n4m_status_t st = symmetric_eigh(G, n, L, V);
+    st = symmetric_eigh(G, n, L, V);
     free(G);
     if (st != N4M_OK) {
         free(V); free(L); free(scaled);
@@ -873,24 +801,23 @@ n4m_status_t n4m_svd_truncated_tall_gram(const double* A, int64_t m,
     sort_eigpairs_desc(V, L, n);
 
     for (int64_t comp = 0; comp < k; ++comp) {
-        const double lambda = (L[comp] > 0.0) ? L[comp] : 0.0;
-        const double sigma = sqrt(lambda);
-        const double inv_sigma = (sigma > 0.0) ? (1.0 / sigma) : 0.0;
-        S[comp] = sigma;
-
-        double* vrow = Vt + (size_t)comp * (size_t)n;
+        S[comp] = sqrt((L[comp] > 0.0) ? L[comp] : 0.0);
         for (int64_t j = 0; j < n; ++j) {
-            vrow[j] = V[(size_t)j * (size_t)n + (size_t)comp];
+            Vt[(size_t)comp * (size_t)n + (size_t)j] = V[(size_t)j * (size_t)n + (size_t)comp];
         }
+    }
+    memset(U, 0, (size_t)m * (size_t)k * sizeof(double));
+    const n4m_strided_t components = {Vt, 1, n};
+    st = n4m_multiply_add(m, k, n, 1.0, rows_of_A, components, U, k, N4M_WHOLE);
+    if (st != N4M_OK) {
+        free(V); free(L); free(scaled);
+        return st;
+    }
 
-        for (int64_t r = 0; r < m; ++r) {
-            const double* row = As + (size_t)r * (size_t)n;
-            double acc = 0.0;
-            for (int64_t j = 0; j < n; ++j) {
-                acc += row[j] * vrow[j];
-            }
-            U[(size_t)r * (size_t)k + (size_t)comp] = acc * inv_sigma;
-        }
+    for (int64_t comp = 0; comp < k; ++comp) {
+        const double inv_sigma = (S[comp] > 0.0) ? (1.0 / S[comp]) : 0.0;
+        double* vrow = Vt + (size_t)comp * (size_t)n;
+        for (int64_t r = 0; r < m; ++r) U[(size_t)r * (size_t)k + (size_t)comp] *= inv_sigma;
 
         int64_t argmax = 0;
         double maxabs = 0.0;
@@ -1164,6 +1091,45 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
     memset(V, 0, (size_t)n * (size_t)n * sizeof(double));
     for (int64_t i = 0; i < n; ++i) {
         V[(size_t)i * (size_t)n + (size_t)i] = 1.0;
+    }
+
+    /* Eigenvectors of A'A as a first right factor: the columns of A V are then
+     * orthogonal up to the rounding of A'A, and few sweeps remain. */
+    if (n > N4M_SVD_JACOBI_ONLY) {
+        double* G = (double*)calloc((size_t)n * (size_t)n, sizeof(double));
+        double* values = (double*)malloc((size_t)n * sizeof(double));
+        double* vectors = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
+        const n4m_strided_t rows_of_A = {A, n, 1}, columns_of_A = {A, 1, n};
+        n4m_status_t st = (G != NULL && values != NULL && vectors != NULL) ? N4M_OK
+                                                                          : N4M_ERR_OUT_OF_MEMORY;
+        if (st == N4M_OK) {
+            st = n4m_multiply_add(n, n, m, 1.0, columns_of_A, rows_of_A, G, n, N4M_UPPER);
+        }
+        if (st == N4M_OK) {
+            for (int64_t i = 1; i < n; ++i) {
+                for (int64_t j = 0; j < i; ++j) {
+                    G[(size_t)i * (size_t)n + (size_t)j] = G[(size_t)j * (size_t)n + (size_t)i];
+                }
+            }
+            /* On failure, the sweeps start from the identity. */
+            if (symmetric_eigh(G, n, values, vectors) == N4M_OK) {
+                sort_eigpairs_desc(vectors, values, n);
+                for (int64_t i = 0; i < n; ++i) {
+                    for (int64_t j = 0; j < n; ++j) {
+                        V[(size_t)j * (size_t)n + (size_t)i] =
+                            vectors[(size_t)i * (size_t)n + (size_t)j];
+                    }
+                }
+                memset(C, 0, (size_t)n * (size_t)m * sizeof(double));
+                const n4m_strided_t right = {V, n, 1};
+                st = n4m_multiply_add(n, m, n, 1.0, right, columns_of_A, C, m, N4M_WHOLE);
+            }
+        }
+        free(values); free(vectors); free(G);
+        if (st != N4M_OK) {
+            free(C); free(V);
+            return st;
+        }
     }
 
     /* Jacobi sweeps. */
