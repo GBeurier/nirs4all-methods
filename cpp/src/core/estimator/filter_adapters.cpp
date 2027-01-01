@@ -262,15 +262,25 @@ n4m_status_t composite_apply(const CompositeState* s, const Rows& r, std::uint8_
                                         nullptr, nullptr, nullptr);
 }
 
+// PCA leverage has no default number of components (see high_leverage.c).
+n4m_status_t fit_leverage(n4m_filter_leverage_state_t* s, const Rows& r, n4m_context_t* ctx) {
+    const n4m_status_t st = n4m_filter_leverage_state_fit(s, r.data, r.rows, r.cols);
+    if (st == N4M_ERR_INVALID_ARGUMENT) {
+        ctx->set_error("give n_components: the leverage of a PCA, or of data with at least as many "
+                       "columns as rows, needs it");
+    }
+    return st;
+}
+
 }  // namespace
 
 std::unique_ptr<Adapter> make_filter_composite(const MethodSpec&) {
     using S = CompositeState;
     return sample_filter<S>(
         {[](const Params& p) { return composite_new(p); }, composite_free, false,
-         [](S* s, const Rows& r, const Params&, n4m_context_t*) {
+         [](S* s, const Rows& r, const Params&, n4m_context_t* ctx) {
              return s->leverage != nullptr
-                        ? n4m_filter_leverage_state_fit(s->leverage, r.data, r.rows, r.cols)
+                        ? fit_leverage(s->leverage, r, ctx)
                         : N4M_OK;
          },
          composite_apply, nullptr, nullptr, nullptr, nullptr,
@@ -412,7 +422,7 @@ std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {
                  p.get_bool("center") ? 1 : 0);
          },
          n4m_filter_leverage_state_free, false,
-         [](S* s, const Rows& r, const Params&, n4m_context_t*) { return n4m_filter_leverage_state_fit(s, r.data, r.rows, r.cols); },
+         [](S* s, const Rows& r, const Params&, n4m_context_t* ctx) { return fit_leverage(s, r, ctx); },
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_leverage_state_apply(s, r.data, r.rows, r.cols, mask, nullptr,
                                                     nullptr, nullptr);

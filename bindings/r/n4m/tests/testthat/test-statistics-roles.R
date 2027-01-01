@@ -153,7 +153,7 @@ test_that("monitoring and group tests follow the dedicated functions", {
   expect_error(n4m_run(n4m_permanova(), x, labels = term, groups = strata), "groups")
   expect_error(n4m_run(n4m_permanova(scheme = "stratified"), x, labels = term), "groups")
 
-  disp <- n4m_run(n4m_permdisp(n_permutations = 99L, seed = 3L), x, groups = term)
+  disp <- n4m_run(n4m_permdisp(n_permutations = 99L, seed = 3L, bias_adjust = FALSE), x, groups = term)
   dedicated <- n4m:::permdisp(x, term, 99L, 3L)
   same(disp$distances, dedicated$distances)
   same(disp$group_ids, sort(unique(term)))

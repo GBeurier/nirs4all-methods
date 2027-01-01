@@ -264,7 +264,7 @@ def _routes(alpha):
 
 def _composite(mode="any"):
     return dict(mode=mode, filters=[
-        filters.HighLeverageFilter(threshold_multiplier=1.0),
+        filters.HighLeverageFilter(threshold_multiplier=1.0, n_components=3),
         filters.SpectralQualityFilter(
             min_variance=float(np.median(X.var(axis=1)))),
     ])
@@ -361,7 +361,7 @@ CASES: dict[type, tuple[dict, dict, Transform]] = {
         dict(use_threshold=True, threshold=5.0, n_components=2),
         dict(threshold=1.0), MaskTraining()),
     F.HighLeverageFilter: (
-        dict(threshold_multiplier=1.0), dict(n_components=6), MaskTraining()),
+        dict(threshold_multiplier=1.0, n_components=3), dict(n_components=6), MaskTraining()),
     F.SpectralQualityFilter: (
         {}, dict(min_variance=float(np.median(X.var(axis=1)))), MaskTraining()),
     F.CompositeFilter: (_composite(), dict(mode="all"), MaskTraining()),

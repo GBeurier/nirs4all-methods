@@ -254,13 +254,22 @@ def test_permanova_schemes():
 
 def test_group_tests_and_means():
     x, term, _, _ = design()
-    out = roles.Permdisp(n_permutations=99, seed=3).run(x, groups=term)
+    out = roles.Permdisp(n_permutations=99, seed=3, preset="vegan_2_7_3").run(x, groups=term)
     expected = ref.permdisp(x, term, permutations=99, seed=3)
     same(out["distances"].ravel(), expected.distances)
     same(out["group_mean_distances"].ravel(), expected.group_mean_distances)
     same(out["group_ids"], np.sort(np.unique(term)))
     assert out["f"] == expected.f and out["p_value"] == expected.p_value
     assert out["distance_exponent"] == expected.distance_exponent
+    # By default a group of m rows has its distances multiplied by sqrt(m / (m - 1)).
+    adjusted = roles.Permdisp(n_permutations=99, seed=3).run(x, groups=term)
+    _, codes, sizes = np.unique(term, return_inverse=True, return_counts=True)
+    size = sizes[codes]
+    np.testing.assert_allclose(
+        adjusted["distances"].ravel() * 2.0 ** adjusted["distance_exponent"],
+        expected.distances * 2.0**expected.distance_exponent * np.sqrt(size / (size - 1)),
+        rtol=1e-14,
+    )
 
     groups = np.array([100, I64_MAX, 5] * 6, dtype=np.int64)
     dense = np.array([1, 2, 0] * 6)

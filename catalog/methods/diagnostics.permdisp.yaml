@@ -33,7 +33,7 @@ parity:
       operation: "run"
       kind: "independent_reference"
       reference: "vegan::betadisper and permutest 2.7.3."
-      scenario: "Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices."
+      scenario: "Euclidean centroid dispersions with bias.adjust=FALSE and bias.adjust=TRUE. Replay the package-generated permutation matrix using zero-based indices."
       output: "Distances, direct group means, F statistic, degrees of freedom and permutation p-value."
       metric: "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values and degrees of freedom. Permutation indices are recorded inputs."
       test: "benchmarks/cross_binding/tests/test_stochastic_diagnostic_references.py:test_vegan_permdisp_draws"
@@ -49,7 +49,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Anderson, M. J. (2006). Distance-Based Tests for Homogeneity of Multivariate Dispersions. Biometrics 62(1), 245-253. https://doi.org/10.1111/j.1541-0420.2005.00440.x"
-notes: "Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. Vegan is compared with type=centroid and bias.adjust=FALSE."
+notes: "Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. bias_adjust multiplies the distances of a group of m rows by sqrt(m/(m-1)), as vegan does with bias.adjust=TRUE. Without it, unequal groups with many columns give many false positives. The preset vegan_2_7_3 and the C function n4m_stats_permdisp leave the distances unadjusted."
 c_surface:
   - "n4m_stats_permdisp"
 estimator:
@@ -70,6 +70,14 @@ estimator:
       default: 0
       optional: true
       min: 0
+    - name: "bias_adjust"
+      type: "bool"
+      default: true
+  presets:
+    - id: "vegan_2_7_3"
+      reference: "vegan 2.7.3, betadisper(type = centroid) with its default bias.adjust = FALSE, and permutest"
+      fixed: "[bias_adjust=false]"
+      defaults: "[]"
 fq_name: "n4m.stats.permdisp"
 leaf: "permdisp"
 legacy_ids:

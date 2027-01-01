@@ -58,7 +58,7 @@ calculate <- function() switch(method,
     diagnostics.permanova =
         vegan::adonis2(X~labels, method = "euclidean", permutations = 19),
     diagnostics.permdisp =
-        vegan::permutest(vegan::betadisper(dist(X), as.factor(G)), permutations = 19),
+        vegan::permutest(vegan::betadisper(dist(X), as.factor(G), type = "centroid", bias.adjust = TRUE), permutations = 19),
     diagnostics.pls_diagnostics =
         predict(mdatools::pls(X, y, ncomp = 2, scale = TRUE, method = "simpls"), X),
     diagnostics.pls_monitoring =

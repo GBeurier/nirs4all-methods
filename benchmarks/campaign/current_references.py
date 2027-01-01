@@ -1559,11 +1559,12 @@ def diagnostics(args, sampled=None):
                 "groups": groups.tolist(),
                 "n_permutations": permutations,
                 "seed": 17,
+                "bias_adjust": count == 30,
             }
             result, ms = elapsed(run_draw_reference, "permdisp.R", inputs)
             for name in ("distances", "group_mean_distances"):
                 result["result"][name] = np.asarray(result["result"][name])[:, None]
-            options = {"n_permutations": permutations}
+            options = {"n_permutations": permutations, "bias_adjust": count == 30}
 
             def native():
                 fit = method_class(method)(**options).run(

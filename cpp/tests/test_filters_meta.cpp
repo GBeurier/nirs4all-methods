@@ -18,6 +18,7 @@
 //   * SpectralQuality   : exact mask equality   (pure thresholds)
 //   * Composite         : exact mask equality   (boolean combination)
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -287,8 +288,20 @@ void run_leverage_fixture(const std::string& filename) {
         const int use_abs = abs_null ? 0 : 1;
         const double abs_thr =
             params_get_double(c.params_json, "absolute_threshold", 0.0);
-        const int n_comp = static_cast<int>(
+        int n_comp = static_cast<int>(
             params_get_int(c.params_json, "n_components", 0));
+        if (n_comp == 0 && (method_id == 1 || fx.cols >= fx.rows)) {
+            // The PCA path has no default number of components. The reference
+            // took all of them, up to 50.
+            n4m_filter_leverage_handle_t* unset = nullptr;
+            std::vector<double> x = fx.input;
+            N4M_TEST_REQUIRE(n4m_outlier_detection_high_leverage_create(
+                &unset, method_id, mult, use_abs, abs_thr, 0, 1) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_outlier_detection_high_leverage_fit(
+                unset, make_rowmajor_view(x.data(), fx.rows, fx.cols)) == N4M_ERR_INVALID_ARGUMENT);
+            n4m_outlier_detection_high_leverage_destroy(unset);
+            n_comp = static_cast<int>(std::min<std::int64_t>({fx.rows - 1, fx.cols, 50}));
+        }
         const int center = static_cast<int>(
             params_get_int(c.params_json, "center", 1));
 

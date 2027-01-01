@@ -100,7 +100,7 @@ bool GpEiSampler::gather(std::vector<std::vector<double>>& X, std::vector<double
 
 double GpEiSampler::expected_improvement(double mu, double sigma, double y_best) const {
     if (sigma <= 1e-12) return 0.0;
-    const double xi = 0.01;  // small exploration margin
+    const double xi = 0.01;  // small exploration margin, in standard deviations of the scores
     // Cast to a minimization improvement: for MAXIMIZE, negate so "smaller is better".
     const bool maximize = direction() == N4M_OPT_MAXIMIZE;
     const double m = maximize ? -mu : mu;
@@ -125,9 +125,9 @@ bool GpEiSampler::sample(::n4m_trial_s& t,
         ymean /= static_cast<double>(n);
         double yvar = 0.0;
         for (double v : y) yvar += (v - ymean) * (v - ymean);
-        const double ystd = std::sqrt(yvar / static_cast<double>(n)) + 1e-12;
+        const double ystd = std::sqrt(yvar / static_cast<double>(n));
         std::vector<double> ys(n);
-        for (std::size_t i = 0; i < n; ++i) ys[i] = (y[i] - ymean) / ystd;
+        for (std::size_t i = 0; i < n; ++i) ys[i] = ystd > 0.0 ? (y[i] - ymean) / ystd : 0.0;
 
         // Median pairwise squared distance → RBF lengthscale (median heuristic).
         std::vector<double> d2;
@@ -154,9 +154,9 @@ bool GpEiSampler::sample(::n4m_trial_s& t,
         std::vector<std::vector<double>> L;
         if (cholesky(K, L)) {
             const std::vector<double> alpha = chol_solve(L, ys);
-            double ybest = y[0];
+            double ybest = ys[0];
             const bool maximize = direction() == N4M_OPT_MAXIMIZE;
-            for (double v : y) ybest = maximize ? std::max(ybest, v) : std::min(ybest, v);
+            for (double v : ys) ybest = maximize ? std::max(ybest, v) : std::min(ybest, v);
 
             // Random acquisition batch over the continuous axes; keep the max-EI point.
             std::vector<double> best_cont;
@@ -173,9 +173,7 @@ bool GpEiSampler::sample(::n4m_trial_s& t,
                 double var_s = 1.0;  // rbf(x,x) = 1
                 for (std::size_t i = 0; i < n; ++i) var_s -= kstar[i] * v[i];
                 if (var_s < 0.0) var_s = 0.0;
-                const double mu = ymean + ystd * mu_s;
-                const double sigma = ystd * std::sqrt(var_s);
-                const double ei = expected_improvement(mu, sigma, ybest);
+                const double ei = expected_improvement(mu_s, std::sqrt(var_s), ybest);
                 if (ei > best_ei) {
                     best_ei = ei;
                     best_cont = std::move(cand);

@@ -204,7 +204,10 @@ class XOutlierFilter(_NativeHandle):
 
 
 class HighLeverageFilter(_NativeHandle):
-    """Hat-matrix or PCA score-space leverage filter."""
+    """Hat-matrix or PCA score-space leverage filter.
+
+    Give ``n_components`` for a PCA, or when X has at least as many columns as rows.
+    """
 
     _C_PREFIX = "n4m_outlier_detection_high_leverage"
 
@@ -248,6 +251,11 @@ class HighLeverageFilter(_NativeHandle):
 
     def fit(self, X):
         X = as_f64_2d(X)
+        if self.n_components <= 0 and (self._method_int == 1 or X.shape[1] >= X.shape[0]):
+            raise ValueError(
+                "give n_components: the leverage of a PCA, or of data with at least as many "
+                "columns as rows, needs it"
+            )
         check(
             lib.n4m_outlier_detection_high_leverage_fit(self._fit_handle(), numpy_to_view(X)),
             "n4m_outlier_detection_high_leverage_fit",

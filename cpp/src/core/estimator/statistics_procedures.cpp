@@ -487,7 +487,7 @@ n4m_status_t run_permdisp(n4m_context_t* ctx, const Params& params, const FitInp
     auto draws = fit_draws(in, core::DrawSource::pcg64(seed_of(params)));
     const n4m_status_t st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
         return core::stats_permdisp(
-            ctx, &X, in.groups, int32_param(params, "n_permutations"), source,
+            ctx, &X, in.groups, params.get_bool("bias_adjust"), int32_param(params, "n_permutations"), source,
             distances.data(), group_means.data(), eight, two, &exponent);
     });
     if (st != N4M_OK) return st;

@@ -8,7 +8,7 @@
  *            reg = 1e-10 * trace(X_c^T X_c) / cols), then
  *                h_i = ||R^-T x_i||^2
  *
- *   - PCA  : the top k = (n_components or auto) principal directions of X_c,
+ *   - PCA  : the top k = n_components principal directions of X_c,
  *            from the smaller of ``X_c^T X_c`` and ``X_c X_c^T``, then
  *                scores_ij = (x_c_i) . V[:, j]
  *                h_i      = sum_j scores_ij^2 / (lambda_j + reg)
@@ -153,7 +153,7 @@ static n4m_status_t fit_hat(n4m_filter_leverage_state_t* state,
 static n4m_status_t fit_pca(n4m_filter_leverage_state_t* state,
                              const double* Xc, int64_t rows, int64_t cols, int64_t requested) {
     state->effective_method = N4M_FILTER_LEVERAGE_METHOD_PCA;
-    int64_t k = (requested > 0) ? requested : 50;
+    int64_t k = requested;
     if (k > rows - 1) k = rows - 1;
     if (k > cols)     k = cols;
     double* comps = (double*)calloc((size_t)k * (size_t)cols, sizeof(double));
@@ -228,6 +228,12 @@ n4m_status_t n4m_filter_leverage_state_fit(n4m_filter_leverage_state_t* state,
     if (rows < 2 || cols < 1) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
+    /* With rows - 1 components every calibration row has the same leverage,
+     * so there is no default number of components. */
+    const int pca = state->method == N4M_FILTER_LEVERAGE_METHOD_PCA || cols >= rows;
+    if (pca && state->n_components <= 0) {
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     /* Reset previous fit state. */
     free(state->mean);        state->mean = NULL;
     free(state->R);           state->R = NULL;
@@ -270,7 +276,7 @@ n4m_status_t n4m_filter_leverage_state_fit(n4m_filter_leverage_state_t* state,
 
     /* Decide effective method: PCA if requested or if rows <= cols. */
     n4m_status_t st;
-    if (state->method == N4M_FILTER_LEVERAGE_METHOD_PCA || cols >= rows) {
+    if (pca) {
         st = fit_pca(state, Xc, rows, cols, state->n_components);
     } else {
         st = fit_hat(state, Xc, rows, cols);
@@ -418,14 +424,13 @@ n4m_status_t n4m_filter_leverage_state_load(n4m_filter_leverage_state_t* state,
         st = N4M_ERR_CORRUPT_BUFFER;
     }
     /* The state agrees with the configuration: PCA was requested or is the
-     * hat fallback; a PCA keeps at most the requested (else at most 50)
-     * components, or all of them for a hat matrix; an absolute threshold is kept as is; no centring leaves a
+     * hat fallback; a PCA keeps at most the requested components, or all of them for a hat matrix; an absolute threshold is kept as is; no centring leaves a
      * zero mean. */
     if (st == N4M_OK &&
         ((state->method == N4M_FILTER_LEVERAGE_METHOD_PCA &&
           method != N4M_FILTER_LEVERAGE_METHOD_PCA) ||
          (method == N4M_FILTER_LEVERAGE_METHOD_PCA &&
-          k > (state->n_components > 0 ? state->n_components : 50) &&
+          k > state->n_components &&
           !(state->method == N4M_FILTER_LEVERAGE_METHOD_HAT && k == n_features)) ||
          (state->use_absolute && threshold != state->absolute_threshold))) {
         st = N4M_ERR_CORRUPT_BUFFER;

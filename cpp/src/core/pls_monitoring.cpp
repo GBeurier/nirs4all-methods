@@ -155,6 +155,7 @@ n4m_status_t pls_monitoring_fit(Context& ctx,
         out.t2_threshold = percentile(t2, quantile);
         out.q_threshold = percentile(q, quantile);
     } else {
+        out.joint_limit = limit_type == PlsLimitType::ddmoments || limit_type == PlsLimitType::ddrobust;
         status = distance_limits(ctx, model, X_reference, alpha, limit_type, out);
         if (status != N4M_OK) return status;
     }
@@ -195,8 +196,11 @@ n4m_status_t pls_monitoring_evaluate(Context& ctx,
         out.t2_alarms[i] =
             (out.t2[i] > thresholds.t2_threshold) ? 1 : 0;
         out.q_alarms[i] = (out.q[i] > thresholds.q_threshold) ? 1 : 0;
-        out.any_alarms[i] =
-            (out.t2_alarms[i] != 0 || out.q_alarms[i] != 0) ? 1 : 0;
+        const bool alarm =
+            thresholds.joint_limit
+                ? out.t2[i] / thresholds.t2_threshold + out.q[i] / thresholds.q_threshold > 1.0
+                : out.t2_alarms[i] != 0 || out.q_alarms[i] != 0;
+        out.any_alarms[i] = alarm ? 1 : 0;
     }
     ctx.clear_error();
     return N4M_OK;

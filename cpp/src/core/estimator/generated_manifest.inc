@@ -1300,10 +1300,17 @@ const InputCondition kConditions_diagnostics_permanova[] = {
 };
 const std::int64_t kDefault_diagnostics_permdisp_n_permutations[] = {999};
 const std::int64_t kDefault_diagnostics_permdisp_seed[] = {0};
+const std::int64_t kDefault_diagnostics_permdisp_bias_adjust[] = {1};
+const std::int64_t kDefault_diagnostics_permdisp_preset[] = {0};
+const char* const kChoices_diagnostics_permdisp_preset[] = {"none", "vegan_2_7_3"};
 const ParamSpec kParams_diagnostics_permdisp[] = {
     {"n_permutations", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_permdisp_n_permutations, nullptr, 1, 0.0, 1000000.0, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_permdisp_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+    {"bias_adjust", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_permdisp_bias_adjust, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_permdisp_preset, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_permdisp_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_diagnostics_permdisp_0[] = {{2, INT64_C(0), 0.0, true}};
+const PresetSpec kPresets_diagnostics_permdisp[] = {{"vegan_2_7_3", "vegan 2.7.3, betadisper(type = centroid) with its default bias.adjust = FALSE, and permutest", kPresetValues_diagnostics_permdisp_0, 1}};
 const std::int64_t kDefault_diagnostics_pls_diagnostics_n_components[] = {2};
 const std::int64_t kDefault_diagnostics_pls_diagnostics_center_x[] = {1};
 const std::int64_t kDefault_diagnostics_pls_diagnostics_scale_x[] = {1};
@@ -4121,7 +4128,7 @@ const MethodSpec kMethods[] = {
     {"diagnostics.pca_monitor", "n4m.stats.pca_monitor", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pca_monitor, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pca_monitor, nullptr, 0, nullptr, 0, -1, kAlign_diagnostics_pca_monitor, 1, nullptr},
     {"diagnostics.pca_reference_qc", "n4m.diagnostics.pca_reference_qc", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pca_reference_qc, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pca_reference_qc, nullptr, 0, nullptr, 0, -1, kAlign_diagnostics_pca_reference_qc, 1, nullptr},
     {"diagnostics.permanova", "n4m.stats.permanova", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permanova, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permanova, kConditions_diagnostics_permanova, 1},
-    {"diagnostics.permdisp", "n4m.stats.permdisp", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permdisp, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permdisp},
+    {"diagnostics.permdisp", "n4m.stats.permdisp", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permdisp, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permdisp, nullptr, 0, kPresets_diagnostics_permdisp, 1, 3},
     {"diagnostics.pls_diagnostics", "n4m.metrics.diagnostics.pls_diagnostics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pls_diagnostics, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pls_diagnostics, nullptr, 0, nullptr, 0, -1, kAlign_diagnostics_pls_diagnostics, 1, nullptr},
     {"diagnostics.pls_monitoring", "n4m.metrics.diagnostics.pls_monitoring", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pls_monitoring, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pls_monitoring, nullptr, 0, nullptr, 0, -1, kAlign_diagnostics_pls_monitoring, 1, nullptr},
     {"diagnostics.preflight_factor_association", "n4m.metrics.preflight.factor_association", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_preflight_factor_association, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_preflight_factor_association},

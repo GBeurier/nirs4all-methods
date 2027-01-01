@@ -173,7 +173,7 @@ same([within.pseudo_f, within.p_value], [withinDedicated.pseudoF, withinDedicate
 refuses(() => new n4m.Permanova().run(table, undefined, {labels: term, groups: strata}), /groups/);
 refuses(() => new n4m.Permanova({scheme: "stratified"}).run(table, undefined, {labels: term}), /groups/);
 
-const dispersion = new n4m.Permdisp({n_permutations: 99, seed: 3}).run(table, undefined, {groups: term});
+const dispersion = new n4m.Permdisp({n_permutations: 99, seed: 3, bias_adjust: false}).run(table, undefined, {groups: term});
 const dispersionDedicated = n4m.statsPermdisp(table, dense, 99, 3);
 same(matrixOf(dispersion.distances), dispersionDedicated.distances, "permdisp.distances");
 same([dispersion.f, dispersion.p_value], [dispersionDedicated.f, dispersionDedicated.pValue], "permdisp");

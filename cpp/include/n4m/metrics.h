@@ -651,7 +651,11 @@ N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
  * equivalent); the between and within SS of each draw are explicit sums of
  * squares around its own group means. Numerical domain as
  * n4m_stats_permanova (distances share one published exponent). Dispersion
- * differences do not validate exchangeability or a PERMANOVA. Same input
+ * differences do not validate exchangeability or a PERMANOVA. The distance
+ * to the centroid of its own group is too short by sqrt((m-1)/m) in a group
+ * of m rows. This function keeps the published distances (Anderson 2006),
+ * so unequal groups with many columns give false positives. The estimator
+ * role stats.permdisp corrects them (bias_adjust). Same input
  * limits as n4m_stats_permanova; work n(2k + 3(B + 1)) <= 250 million
  * operations.
  * distances has n elements; group_mean_distances has capacity n and

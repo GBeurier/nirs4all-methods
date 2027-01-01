@@ -3139,6 +3139,14 @@ class Permdisp(NativeProcedure):
     _param_types: ClassVar[dict[str, str]] = {
         "n_permutations": "int",
         "seed": "int",
+        "bias_adjust": "bool",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "preset": (
+            "none",
+            "vegan_2_7_3",
+        ),
     }
 
     def __init__(
@@ -3146,9 +3154,13 @@ class Permdisp(NativeProcedure):
         *,
         n_permutations=999,
         seed=None,
+        bias_adjust=True,
+        preset="none",
     ) -> None:
         self.n_permutations = n_permutations
         self.seed = seed
+        self.bias_adjust = bias_adjust
+        self.preset = preset
 
 
 class PLSDiagnostics(NativeProcedure):

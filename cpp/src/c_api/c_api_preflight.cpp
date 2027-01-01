@@ -2984,7 +2984,7 @@ namespace n4m::core {
 
 n4m_status_t stats_permdisp(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
-    int32_t n_permutations, DrawSource& draws, double* distances,
+    bool bias_adjust, int32_t n_permutations, DrawSource& draws, double* distances,
     double* group_mean_distances, double* out_eight, int64_t* out_two,
     int32_t* distance_exponent) {
     if (!ctx) return N4M_ERR_NULL_POINTER;
@@ -3030,6 +3030,9 @@ n4m_status_t stats_permdisp(
                 const long double d = ld(y[i * kk + j]) - centroid[static_cast<size_t>(group[i]) * kk + j];
                 d2 += d * d;
             }
+            // The distance to the centroid of its own group is too short by sqrt((m - 1) / m).
+            const auto m = static_cast<long double>(group_n[static_cast<size_t>(group[i])]);
+            if (bias_adjust && m > 1.0L) d2 *= m / (m - 1.0L);
             z[i] = std::sqrt(d2);
             zmean[static_cast<size_t>(group[i])] += z[i];
         }
@@ -3126,8 +3129,8 @@ N4M_API n4m_status_t n4m_stats_permdisp(
     double* group_mean_distances, double* out_eight, int64_t* out_two,
     int32_t* distance_exponent) {
     auto draws = n4m::core::DrawSource::pcg64(seed);
-    return n4m::core::stats_permdisp(ctx, X, group_codes, n_permutations, draws, distances,
-                                     group_mean_distances, out_eight, out_two, distance_exponent);
+    return n4m::core::stats_permdisp(ctx, X, group_codes, /*bias_adjust=*/false, n_permutations,
+                                     draws, distances, group_mean_distances, out_eight, out_two, distance_exponent);
 }
 
 N4M_API n4m_status_t n4m_stats_energy_distance(

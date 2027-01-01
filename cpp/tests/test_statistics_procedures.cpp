@@ -1421,6 +1421,7 @@ void test_permdisp(n4m_context_t* ctx) {
     make_params(ctx, id, params);
     CHECK(n4m_params_set_int(params.p, "n_permutations", 99) == N4M_OK);
     CHECK(n4m_params_set_int(params.p, "seed", 3) == N4M_OK);
+    CHECK(n4m_params_set_bool(params.p, "bias_adjust", 0) == N4M_OK);
     std::vector<double> distances(d.n), means(d.n);
     double eight[8];
     int64_t two[2];

@@ -604,6 +604,13 @@ bool snap_scalar_grid_value(const ParamSpec& p, double value, double* snapped) {
     return !p.is_int && snap_to_grid(p, value, snapped);
 }
 
+// Bounds of a log parameter. An integer stands for the values that round to it, so the end
+// values receive a whole interval too.
+std::pair<double, double> log_bounds(const ParamSpec& p) {
+    const double half = p.is_int ? 0.5 : 0.0;
+    return {std::log(p.low - half), std::log(p.high + half)};
+}
+
 double sorted_tuple_element(const ParamSpec& p, double u) {
     if (p.tuple_element_is_int) return p.low + std::floor(u * (p.high - p.low + 1.0));
     return p.low + u * (p.high - p.low);
@@ -628,8 +635,7 @@ double Optimizer::numeric_from_unit(const ParamSpec& p, double u) const {
     }
     double v;
     if (p.is_log && p.low > 0.0 && p.high > 0.0) {
-        const double lo = std::log(p.low);
-        const double hi = std::log(p.high);
+        const auto [lo, hi] = log_bounds(p);
         v = std::exp(lo + u * (hi - lo));
         if (p.is_int) v = std::round(v);
         if (v < p.low) {
@@ -648,13 +654,11 @@ double Optimizer::numeric_from_unit(const ParamSpec& p, double u) const {
 
 double Optimizer::unit_from_numeric(const ParamSpec& p, double value) const {
     if (p.high <= p.low) return 0.0;
-    double log_width = 0.0;
-    if (p.is_log && p.low > 0.0 && p.high > 0.0 && value > 0.0) {
-        log_width = std::log(p.high) - std::log(p.low);
-    }
+    std::pair<double, double> bounds{0.0, 0.0};
+    if (p.is_log && p.low > 0.0 && p.high > 0.0 && value > 0.0) bounds = log_bounds(p);
     double u;
-    if (log_width > 0.0) {
-        u = (std::log(value) - std::log(p.low)) / log_width;
+    if (bounds.second > bounds.first) {
+        u = (std::log(value) - bounds.first) / (bounds.second - bounds.first);
     } else {
         u = (value - p.low) / (p.high - p.low);
     }

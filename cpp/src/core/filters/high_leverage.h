@@ -9,7 +9,8 @@
  *     rows > cols; auto-falls back to PCA when rows <= cols (matches the
  *     nirs4all behaviour).
  *   - method == 1 (pca): explicit PCA / SVD-based score-space leverage
- *     computation. ``n_components <= 0`` selects min(rows - 1, cols, 50).
+ *     computation. The fit needs ``n_components >= 1`` on this
+ *     path: with rows - 1 components every calibration row has the same leverage.
  *
  * Threshold semantics (matches HighLeverageFilter in nirs4all):
  *

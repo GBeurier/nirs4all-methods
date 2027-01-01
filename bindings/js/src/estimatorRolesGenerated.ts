@@ -3320,6 +3320,10 @@ export interface PermdispParams {
     n_permutations?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default true. */
+    bias_adjust?: boolean;
+    /** Default "none". */
+    preset?: "none" | "vegan_2_7_3";
 }
 
 /** Native `diagnostics.permdisp` (generic). Required inputs: groups. */
@@ -3328,6 +3332,8 @@ export class Permdisp extends NativeProcedure implements Procedure {
     readonly paramTypes = {
         n_permutations: "int",
         seed: "int",
+        bias_adjust: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: PermdispParams = {}) {

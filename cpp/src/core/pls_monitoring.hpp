@@ -31,6 +31,9 @@ struct MonitoringThresholds {
     std::vector<double> t2_reference;    // training T2 values
     std::vector<double> q_reference;     // training Q-residuals
     PlsScoreScale score_scale{PlsScoreScale::centered_variance};
+    // The data-driven limits are the ends of one line: a row is an alarm when
+    // t2 / t2_threshold + q / q_threshold > 1.
+    bool joint_limit{false};
 };
 
 [[nodiscard]] n4m_status_t pls_monitoring_fit(

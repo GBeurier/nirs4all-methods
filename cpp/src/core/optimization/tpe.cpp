@@ -19,16 +19,57 @@
 namespace n4m::core::opt {
 
 namespace {
-double kde(double x, const std::vector<double>& centres, double h) {
-    if (centres.empty()) return 1e-12;
-    double s = 0.0;
-    const double inv = 1.0 / h;
-    for (const double c : centres) {
-        const double d = (x - c) * inv;
-        s += std::exp(-0.5 * d * d);
+// Adaptive Parzen estimator on [0, 1) of Bergstra et al. (2011): equal weights on a prior
+// N(1/2, 1) and on one Gaussian per observation, all truncated to the interval. The width of
+// each Gaussian is the larger distance to its neighbours, kept between 1/min(100, n + 1) and 1.
+class ParzenEstimator {
+  public:
+    explicit ParzenEstimator(const std::vector<double>& observed) {
+        std::vector<std::pair<double, bool>> centres{{0.5, true}};
+        for (const double u : observed) centres.emplace_back(u, false);
+        std::stable_sort(centres.begin(), centres.end(),
+                         [](const auto& a, const auto& b) { return a.first < b.first; });
+        const double narrowest = 1.0 / std::min(100.0, static_cast<double>(centres.size()));
+        for (std::size_t i = 0; i < centres.size(); ++i) {
+            const double centre = centres[i].first;
+            const double left = i > 0 ? centre - centres[i - 1].first : centre;
+            const double right = i + 1 < centres.size() ? centres[i + 1].first - centre : 1.0 - centre;
+            const double width =
+                centres[i].second ? 1.0 : std::clamp(std::max(left, right), narrowest, 1.0);
+            const double mass = 0.5 * (std::erf((1.0 - centre) / (width * kSqrt2)) +
+                                       std::erf(centre / (width * kSqrt2)));
+            parts_.push_back({centre, width, 1.0 / (width * mass)});
+        }
     }
-    return s / (static_cast<double>(centres.size()) * h) + 1e-12;
-}
+
+    double density(double u) const {  // up to the constant shared by all estimators
+        double sum = 0.0;
+        for (const Part& part : parts_) {
+            const double d = (u - part.centre) / part.width;
+            sum += part.height * std::exp(-0.5 * d * d);
+        }
+        return sum / static_cast<double>(parts_.size());
+    }
+
+    double draw(n4m_rng* rng) const {
+        const auto pick = static_cast<std::size_t>(n4m_rng_next_double(rng) *
+                                                   static_cast<double>(parts_.size()));
+        const Part& part = parts_[std::min(pick, parts_.size() - 1)];
+        double u;
+        // Each draw falls inside with a probability of at least one third.
+        do {
+            u = part.centre + part.width * n4m_rng_next_normal(rng);
+        } while (!(u >= 0.0 && u < 1.0));
+        return u;
+    }
+
+  private:
+    static constexpr double kSqrt2 = 1.4142135623730951;
+    struct Part {
+        double centre, width, height;
+    };
+    std::vector<Part> parts_;
+};
 }  // namespace
 
 TpeSampler::TpeSampler(const SearchSpace& space, const n4m_optimizer_options_t& opts)
@@ -64,22 +105,16 @@ bool TpeSampler::override_numeric(const ParamSpec& p, double* out) {
     for (int i = 0; i < n; ++i) {
         (i < n_good ? good : bad).push_back(hist[static_cast<std::size_t>(i)].first);
     }
-    const double h = std::max(0.05, 1.0 / std::sqrt(static_cast<double>(n)));  // KDE bandwidth (unit space)
-
-    // Draw n_ei candidates from l (a good centre + Gaussian noise) and keep the
-    // one maximising l/g.
+    const ParzenEstimator l(good), g(bad);
+    // Draw n_ei candidates from l and keep the one maximising l/g.
     double best_u = 0.5;
     double best_ratio = -1.0;
     for (std::int32_t e = 0; e < n_ei_; ++e) {
-        const int gi = static_cast<int>(n4m_rng_next_double(&rng_) * n_good);
-        double c = good[static_cast<std::size_t>(gi < n_good ? gi : n_good - 1)] +
-                   n4m_rng_next_normal(&rng_) * h;
-        if (c < 0.0) c = 0.0;
-        if (c >= 1.0) c = std::nextafter(1.0, 0.0);
-        const double ratio = kde(c, good, h) / kde(c, bad, h);
+        const double u = l.draw(&rng_);
+        const double ratio = l.density(u) / g.density(u);
         if (ratio > best_ratio) {
             best_ratio = ratio;
-            best_u = c;
+            best_u = u;
         }
     }
     *out = numeric_from_unit(p, best_u);

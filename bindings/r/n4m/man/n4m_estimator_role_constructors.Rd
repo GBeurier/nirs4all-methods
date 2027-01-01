@@ -365,7 +365,7 @@ n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95,
 n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
 n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
-n4m_permdisp(n_permutations = 999L, seed = NULL)
+n4m_permdisp(n_permutations = 999L, seed = NULL, bias_adjust = TRUE, preset = "none")
 n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")
 n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")
 n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)
@@ -615,6 +615,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{base_intercepts}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{beta}{Native parameter (double); defaults come from the n4m manifest.}
+\item{bias_adjust}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{binary_population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{blend}{Native parameter (double); defaults come from the n4m manifest.}
 \item{block_scaling}{Native parameter (enum); defaults come from the n4m manifest.}

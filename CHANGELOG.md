@@ -22,6 +22,12 @@ These corrections change results:
 - `OnPLS` no longer depends on the order of three blocks or more. `preset="onpls_0_0_1"` keeps the rule of the package of its authors.
 - `PLSLogistic` refuses a fit that has not converged within `max_iter`.
 - Robust PLS with Huber or Tukey weights uses the median of an even number of residuals, not the larger of the two middle values.
+- The `TPE` sampler follows the paper: densities truncated to the range, a prior, and one width per point. It was worse than random search on four of five test functions and is now better on all five.
+- The `GP_EI` sampler no longer depends on the unit of the score.
+- Integer parameters on a log scale draw their two end values as often as the others. From 1 to 8, the value 1 came in 21 % of the draws instead of 39 %.
+- `PLSMonitoring` with the limits `ddmoments` and `ddrobust` raises an alarm when the sum of T²/limit and Q/limit exceeds 1, as published. It found 2.4 % of ordinary rows at a level of 5 %.
+- `Permdisp` corrects the distances for the size of the group. Groups of 4 and 20 rows with the same spread were called different in half of the runs. `preset="vegan_2_7_3"` leaves them as they are.
+- `HighLeverageFilter` asks for `n_components` when it uses a PCA. With the former default it could not reject any row of wide data.
 
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 

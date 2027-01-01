@@ -552,6 +552,9 @@ def permdisp(
 ) -> Permdisp:
     """Compare Euclidean dispersions around centroids via ANOVA and residual permutations.
 
+    The distances have no small-sample correction. With unequal group sizes and many columns,
+    use ``n4m.roles.Permdisp``, which corrects them.
+
     Distances share the scale factor 2**distance_exponent.
     """
     array, view = _matrix(x)

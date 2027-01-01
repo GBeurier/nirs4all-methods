@@ -1062,8 +1062,8 @@ n4m_permanova <- function(scheme = "unrestricted", n_permutations = 999L, seed =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_permdisp <- function(n_permutations = 999L, seed = NULL) {
-  .n4m_estimator("diagnostics.permdisp", c("generic"), list(n_permutations = n_permutations, seed = seed))
+n4m_permdisp <- function(n_permutations = 999L, seed = NULL, bias_adjust = TRUE, preset = "none") {
+  .n4m_estimator("diagnostics.permdisp", c("generic"), list(n_permutations = n_permutations, seed = seed, bias_adjust = bias_adjust, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
