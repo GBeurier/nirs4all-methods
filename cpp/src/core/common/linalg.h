@@ -40,6 +40,9 @@ extern "C" {
 n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
                                 double* tau);
 
+/* Internal panel for rank_qr. Pre-scaled, possibly wide, tau and perm have cols entries. */
+void n4m_pivoted_panel(double* A, int64_t rows, int64_t cols, double* tau, int64_t* perm);
+
 /* Powers 0 .. terms - 1 of the channel position mapped to [-1, 1], in the
  * row-major (channels x terms) V. The mapping keeps high orders well
  * conditioned on wide spectra. */

@@ -26,6 +26,10 @@ set_property(SOURCE core/common/version.cpp APPEND PROPERTY COMPILE_DEFINITIONS
 # right.
 # ---------------------------------------------------------------------------
 add_library(n4m_core OBJECT
+    core/common/spd.cpp
+    core/common/rank_qr.cpp
+    core/mixed/reduce.cpp
+    core/mixed/reml.cpp
     core/clustering/_vendored/hdbscan.cpp
     core/optimization/_vendored/rectangular_lsap.cpp
     core/aom_operators.cpp
@@ -261,6 +265,22 @@ if(N4M_WITH_BLAS)
                     set(N4M_LAPACKE_LINK_LIBRARIES ${N4M_LAPACKE_LIBRARY})
                     target_include_directories(n4m_core PRIVATE ${N4M_LAPACKE_INCLUDE_DIR})
                 endif()
+            endif()
+        endif()
+        if(N4M_HAS_AOM_LAPACKE)
+            unset(N4M_HAS_SPD_LAPACKE CACHE)
+            check_cxx_source_compiles("#include <lapacke.h>
+                int main() {
+                    double a[1] = {1.0}, w[1], v[1];
+                    lapack_int found, support[2];
+                    return LAPACKE_dpotrf_work(LAPACK_COL_MAJOR, 'U', 1, a, 1)
+                         + LAPACKE_dpotri_work(LAPACK_COL_MAJOR, 'U', 1, a, 1)
+                         + LAPACKE_dsyevr(LAPACK_COL_MAJOR, 'V', 'A', 'U', 1, a, 1,
+                             0, 0, 0, 0, 0, &found, w, v, 1, support);
+                }" N4M_HAS_SPD_LAPACKE)
+            if(N4M_HAS_SPD_LAPACKE)
+                set_property(SOURCE core/common/spd.cpp APPEND PROPERTY
+                    COMPILE_DEFINITIONS N4M_SPD_USE_LAPACKE=1)
             endif()
         endif()
         cmake_pop_check_state()

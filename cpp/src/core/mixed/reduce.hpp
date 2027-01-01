@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#pragma once
+#include <cstddef>
+#include <vector>
+
+#include "core/common/dense.h"
+#include "core/common/rank_qr.hpp"
+
+namespace n4m::core::mixed {
+using std::size_t;
+using Vector = std::vector<double>;
+using Matrix = n4m_strided_t;
+// All views are borrowed. X is plots by columns (include an explicit constant
+// for an intercept), kernels are entities by entities in incidence order.
+// Vectors are contiguous. NaN responses are omitted, null weights mean ones.
+struct Data {
+    size_t plots, columns, entities;
+    Matrix x;
+    const double* y;
+    const size_t* entity;
+    const double* weight;
+    std::vector<Matrix> kernels;
+};
+
+struct Reduction {
+    size_t n = 0, intercept = 0;
+    std::vector<size_t> observed, dropped;
+    Vector d, origin, scale, offset;
+    RankQR design;
+    // Observed means first, then independent within contrasts. Columns of x
+    // are scaled and in pivot order. y is orthogonal to the fixed space.
+    Vector x, y;
+    double constant = 0, response_scale = 0, log_weight = 0, log_design = 0;
+};
+bool valid_view(Matrix a, size_t rows, size_t cols);
+inline double at(Matrix a, size_t i, size_t j) {
+    return a.data[i * static_cast<size_t>(a.down) + j * static_cast<size_t>(a.across)];
+}
+// O(entities * (columns+1) + columns^2) doubles, plus dropped indices.
+// Called inside the fit/evaluate exception boundary.
+n4m_status_t reduce(const Data& data, Reduction& out);
+}  // namespace n4m::core::mixed

@@ -23,8 +23,33 @@ enum { PANEL = 32 };
 /* Factors the columns first..last - 1 and applies their reflectors up to column
  * last - 1. */
 static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, int64_t last,
-                         double* tau) {
-    for (int64_t k = first; k < last; ++k) {
+                         double* tau, int64_t* perm) {
+    for (int64_t k = first; k < last && k < rows; ++k) {
+        if (perm != NULL) {
+            /* Recompute trailing norms. Downdating loses the last digits
+             * precisely where a nearly aliased column needs them. */
+            double best = -1.0;
+            int64_t pivot = k;
+            for (int64_t j = k; j < last; ++j) {
+                double norm = 0.0;
+                for (int64_t i = k; i < rows; ++i) {
+                    const double v = A[i * cols + j];
+                    norm += v * v;
+                }
+                if (norm > best) {
+                    best = norm;
+                    pivot = j;
+                }
+            }
+            const int64_t tmp = perm[k];
+            perm[k] = perm[pivot];
+            perm[pivot] = tmp;
+            for (int64_t i = 0; i < rows; ++i) {
+                const double v = A[i * cols + k];
+                A[i * cols + k] = A[i * cols + pivot];
+                A[i * cols + pivot] = v;
+            }
+        }
         /* Compute ||A[k:rows, k]||. */
         double sigma = 0.0;
         for (int64_t i = k; i < rows; ++i) {
@@ -148,6 +173,11 @@ void n4m_polynomial_basis(int64_t channels, int64_t terms, double* V) {
     }
 }
 
+void n4m_pivoted_panel(double* A, int64_t rows, int64_t cols, double* tau, int64_t* perm) {
+    for (int64_t j = 0; j < cols; ++j) perm[j] = j;
+    factor_panel(A, rows, cols, 0, cols, tau, perm);
+}
+
 n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* tau) {
     if (A == NULL || tau == NULL) {
         return N4M_ERR_NULL_POINTER;
@@ -159,7 +189,7 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* t
     const int64_t width = cols <= 2 * PANEL ? cols : PANEL;
     for (int64_t first = 0; first < cols; first += width) {
         const int64_t last = first + width < cols ? first + width : cols;
-        factor_panel(A, rows, cols, first, last, tau);
+        factor_panel(A, rows, cols, first, last, tau, NULL);
         if (last < cols) {
             const n4m_status_t st = apply_panel(A, rows, cols, first, last, tau, 1,
                                                 A + first * cols + last, cols, cols - last);
