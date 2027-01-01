@@ -746,7 +746,7 @@
       "summary": "plsVarSel deliberately takes pre-split calibration and test data instead of drawing the split from a ratio and seed."
     },
     "onpls-common-centering": {
-      "summary": "OnPLS fits the supplied blocks without centring them; on centred input the results agree to rounding.",
+      "summary": "OnPLS fits the supplied blocks without centring them. On centred input the results agree to rounding when the blocks have a large sum of squares: its stopping limit is absolute, so on small values it stops earlier (0.5 % apart on a matrix scaled by 0.01).",
       "effect": "rounding"
     },
     "ecr-libpls-dominant-eigenvector": {

@@ -4,6 +4,12 @@ All notable changes to `nirs4all-methods` (`n4m`) will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
+
+The method catalogue states the whole comparison budget, 1e-12 plus 1e-10 of the value. The OnPLS page says that the authors' program stops earlier on small values.
+
 ## [1.11.0] - 2026-12-30
 
 MSC rejects a mean training spectrum whose contrast is unresolved relative to

@@ -14,7 +14,7 @@ implementations of each method, then compares the outputs number by number.
   recorded random draws, so both sides make the same choices.
 - **How it is compared.** Each comparison is made directly, and where possible
   a second time with n4m running in R, Python, Octave or JavaScript with WASM.
-  The first check requires agreement within 1e-12 absolute plus 1e-12 relative, or exact equality for discrete outputs such as
+  The first check requires agreement within 1e-12 absolute plus 1e-10 relative, or exact equality for discrete outputs such as
   selected wavelengths or classes.
 - **Every language.** The same datasets run through every language that can
   call n4m and through each optional faster build, which must give the result

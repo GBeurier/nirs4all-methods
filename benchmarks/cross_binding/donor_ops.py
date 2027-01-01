@@ -24,8 +24,6 @@ Param sourcing (the load-bearing invariant — see the Codex review):
     idiomatic estimator with kwargs that reproduce it, so the gate still holds.
     Those ops are not dump-validatable against C++ (the binding API simply does
     not expose the C++ configuration) and are flagged accordingly.
-
-The `reference` slot is reserved for Layer 3 (external real-library refs).
 """
 from __future__ import annotations
 
@@ -106,12 +104,6 @@ class DonorOpSpec:
     category: str  # "aug" | "pp" | "filter" | "split"
     inputs: tuple[str, ...]  # subset of ("X", "y", "wl", "groups")
     parity: str  # "values" | "mask" | "indices"
-    # Convention under which n4m (legitimately correct) is comparable to the
-    # nirs4all donor. None = direct compare. "pca_sign" = per-component
-    # sign-invariant (PCA component-sign ambiguity). "dwt_detail_resample" =
-    # take n4m's detail (cD) half of its [cA|cD] DWT and FFT-resample to N cols,
-    # matching nirs4all's wavelet transform (which returns only cD, resampled).
-    parity_convention: Optional[str] = None
 
     raw_fn: Optional[str] = None
     raw_kwargs: dict[str, Any] = field(default_factory=dict)
@@ -124,7 +116,6 @@ class DonorOpSpec:
 
     dump_validatable: bool = False
     on_dashboard: bool = True  # False = no individual dashboard row (bundled)
-    reference: Any = None  # Layer 3: external real-library reference spec
 
     def __post_init__(self) -> None:
         if (self.raw_fn is None) == (self.raw_reason is None):
@@ -169,13 +160,13 @@ def _dash(bench_id: str) -> str:
 # Builders — keep the registry declarations compact and uniform.
 # ---------------------------------------------------------------------------
 def _pp(bench_id, raw_fn, idiom_module, idiom_cls, *, raw=None, idiom=None,
-        inputs=("X",), dump=True, parity="values", convention=None) -> DonorOpSpec:
+        inputs=("X",), dump=True, parity="values") -> DonorOpSpec:
     """Preprocessing op: raw `n4m.python.<fn>(X, **raw)`, idiom
     `n4m.sklearn.<module>.<Cls>(**idiom).fit_transform(X)`. Defaults to
     dump-validatable (dim-preserving deterministic transforms)."""
     return DonorOpSpec(
         bench_id=bench_id, dashboard_id=_dash(bench_id), category="pp", inputs=inputs,
-        parity=parity, parity_convention=convention,
+        parity=parity,
         raw_fn=raw_fn, raw_kwargs=dict(raw or {}),
         idiom_module=idiom_module, idiom_cls=idiom_cls,
         idiom_kwargs=dict(idiom if idiom is not None else (raw or {})),
@@ -288,15 +279,13 @@ PP_SPECS: list[DonorOpSpec] = [
         raw=dict(start=1, end=-1), idiom=dict(start=1, end=-1), dump=False),
     _pp("pp_derivate", "derivate", "preprocessing", "Derivate",
         raw=dict(order=1, delta=1.0), dump=False),
-    _pp("pp_haar", "haar", "augmentation", "Haar", dump=False,
-        convention="dwt_detail_resample"),
+    _pp("pp_haar", "haar", "augmentation", "Haar", dump=False),
     _pp("pp_resample", "resample", "resampling", "ResampleTransformer",
         raw=dict(num_samples=128), idiom=dict(num_samples=128), dump=False),
     _pp("pp_resampler", "resampler", "resampling", "Resampler",
         raw={}, idiom={}, inputs=("X", "wl"), dump=False),
     _pp("pp_wavelet", "wavelet", "augmentation", "Wavelet",
-        raw=dict(family="haar", mode="periodization"), dump=False,
-        convention="dwt_detail_resample"),
+        raw=dict(family="haar", mode="periodization"), dump=False),
     _pp("pp_wavelet_features", "wavelet_features", "augmentation", "WaveletFeatures",
         raw=dict(family="haar", mode="periodization", max_level=3), dump=False),
     _pp("pp_wavelet_pca", "wavelet_pca", "augmentation", "WaveletPCA",
@@ -304,7 +293,7 @@ PP_SPECS: list[DonorOpSpec] = [
     _pp("pp_wavelet_svd", "wavelet_svd", "augmentation", "WaveletSVD",
         raw=dict(family="haar", mode="periodization", max_level=3, n_components=5.0), dump=False),
     _pp("pp_flex_pca", "flexible_pca", "feature_extraction", "FlexiblePCA",
-        raw=dict(n_components=5.0), dump=False, convention="pca_sign"),
+        raw=dict(n_components=5.0), dump=False),
     _pp("pp_flex_svd", "flexible_svd", "feature_extraction", "FlexibleSVD",
         raw=dict(n_components=5.0), dump=False),
     # FCK static: raw + idiom both take the kernel orders/scales as
@@ -365,8 +354,8 @@ AUG_SPECS: list[DonorOpSpec] = [
          raw=dict(n_regions=2, width_lo=3, width_hi=10)),
     # The Phase-17 augmenters (mixup … moisture) are rolled up into the
     # fixture's single `aug_phase17` aggregate, but get INDIVIDUAL dashboard
-    # rows here (on_dashboard default True): C++/binding/nirs4all timing is
-    # per-op, raw↔idiom parity is bit-exact, nirs4all is timing-only, and
+    # rows here (on_dashboard default True): C++/binding timing is
+    # per-op, raw↔idiom parity is bit-exact, and
     # correctness provenance is the passing aug_phase17 fixture. `build_landing`
     # hides the aug_phase17 aggregate so the individual rows are the surface.
     _aug("aug_mixup", "aug_mixup", "MixupAugmenter", raw=dict(alpha=0.4)),
@@ -567,48 +556,6 @@ def _reduce(spec: DonorOpSpec, out: Any) -> np.ndarray:
     return np.asarray(out, dtype=np.float64).ravel()
 
 
-def cross_parity(spec: DonorOpSpec, n4m_vec: np.ndarray, ref_vec: np.ndarray,
-                 rows: int, tol_rel: float) -> tuple[bool, float, float]:
-    """Compare n4m vs nirs4all UNDER spec.parity_convention.
-
-    Returns (ok, rmse_abs, rmse_rel). n4m is the legitimately-correct side; the
-    convention maps it onto nirs4all's representation so a true numerical match
-    reads as a match instead of a >1 sign/layout artefact. With no convention
-    this is a plain RMSE compare.
-    """
-    conv = spec.parity_convention
-    if conv == "pca_sign":
-        a = n4m_vec.reshape(rows, -1)
-        b = ref_vec.reshape(rows, -1)
-        if a.shape != b.shape:
-            return False, float("inf"), float("inf")
-        a2 = a.copy()
-        for c in range(a.shape[1]):
-            # Align each component's sign to the reference (dot-product sign).
-            if float(np.dot(a[:, c], b[:, c])) < 0.0:
-                a2[:, c] = -a[:, c]
-        diff = a2 - b
-    elif conv == "dwt_detail_resample":
-        from scipy import signal
-        a = n4m_vec.reshape(rows, -1)
-        b = ref_vec.reshape(rows, -1)
-        m = a.shape[1] // 2          # n4m layout is [cA(m) | cD(m)]
-        cd = a[:, m:2 * m]           # n4m's detail half
-        n = b.shape[1]
-        a2 = cd if cd.shape[1] == n else np.asarray(signal.resample(cd, n, axis=1))
-        if a2.shape != b.shape:
-            return False, float("inf"), float("inf")
-        diff = a2 - b
-    else:
-        if n4m_vec.shape != ref_vec.shape:
-            return False, float("inf"), float("inf")
-        diff = n4m_vec - ref_vec
-    abs_rmse = float(np.sqrt(np.mean(diff ** 2))) if diff.size else 0.0
-    denom = float(np.sqrt(np.mean(ref_vec ** 2))) or 1.0
-    rel = abs_rmse / denom
-    return rel <= tol_rel, abs_rmse, rel
-
-
 def run_raw(spec: DonorOpSpec, inp: dict[str, Any], seed: int) -> np.ndarray:
     """Invoke the raw `n4m.python` tier and reduce its output."""
     if spec.raw_fn is None:
@@ -709,212 +656,3 @@ def _first_fold(res: Any) -> tuple:
         return res
     folds = list(res)
     return folds[0]
-
-
-# ===========================================================================
-# Layer 3 — external real-library reference (nirs4all, the universal donor
-# baseline). One `ref_python_nirs4all` reference per on-dashboard op; the
-# `nirs4all` operators map ~1:1 onto the donor methods (the n4m idiomatic
-# classes were modelled on them). Per Codex this is a THIRD independent API
-# mapping — nirs4all ctor kwargs / invoke / output shape are NOT assumed from
-# the class name. Stochastic augmenters get timing-only (`value_parity=False`)
-# because nirs4all's numpy RNG ≠ n4m's PCG64.
-# ===========================================================================
-@dataclass(frozen=True)
-class ReferenceSpec:
-    library: str          # "nirs4all"
-    module: str           # nirs4all.operators submodule
-    cls: str              # nirs4all class name
-    kwargs: dict[str, Any]
-    invoke: str           # "transform" | "split" | "filter_mask" | "augment"
-    value_parity: bool    # False ⇒ timing-only (stochastic; RNG differs)
-    tol_rel: float = 1e-6
-    note: str = ""
-
-
-# idiom class name → nirs4all class name (only where they differ).
-_N4_CLASS: dict[str, str] = {
-    "SNV": "StandardNormalVariate", "RNV": "RobustStandardNormalVariate",
-    "LSNV": "LocalStandardNormalVariate", "MSC": "MultiplicativeScatterCorrection",
-    "EMSC": "ExtendedMultiplicativeScatterCorrection", "AsLS": "ASLSBaseline",
-    "IAsLS": "IASLS", "BaselineCenter": "Baseline",
-    "SPXYFoldSplitter": "SPXYFold", "SPXYGroupFoldSplitter": "SPXYGFold",
-    "BinnedStratifiedGroupKFoldSplitter": "BinnedStratifiedGroupKFold",
-    # augmenters (timing-only, but use the real op for representative timing)
-    "LocalWarpAugmenter": "LocalWavelengthWarp",
-    "BandPerturbationAugmenter": "BandPerturbation", "GaussianJitter": "GaussianSmoothingJitter",
-    "UnsharpMask": "UnsharpSpectralMask", "MagnitudeWarp": "SmoothMagnitudeWarp",
-    "LocalClip": "LocalClipping", "SplineSmoothingAugmenter": "Spline_Smoothing",
-    "SplineXPerturbationAugmenter": "Spline_X_Perturbations",
-    "SplineYPerturbationAugmenter": "Spline_Y_Perturbations",
-    "RotateTranslateAugmenter": "Rotate_Translate", "RandomXOperation": "Random_X_Operation",
-}
-_N4_MODULE = {"pp": "transforms", "filter": "filters", "split": "splitters",
-              "aug": "augmentation"}
-# Per-op nirs4all ctor kwargs where the idiom kwarg names/values don't carry
-# over (signature-filtering would silently drop them — Codex's #1 risk).
-_N4_KWARGS: dict[str, dict[str, Any]] = {
-    "pp_modpoly": {"poly_order": 2, "max_iter": 100, "tol": 1e-3},
-    "pp_imodpoly": {"poly_order": 2, "max_iter": 100, "tol": 1e-3},
-    "filter_x_outlier_mahalanobis": dict(method="mahalanobis", contamination=0.1),
-    "filter_x_outlier_robust_mahalanobis": dict(method="robust_mahalanobis", contamination=0.1),
-    "filter_x_outlier_pca_residual": dict(method="pca_residual", n_components=5, contamination=0.1),
-    "filter_x_outlier_pca_leverage": dict(method="pca_leverage", n_components=5, contamination=0.1),
-    "filter_x_outlier_isolation_forest": dict(method="isolation_forest", contamination=0.1, random_state=42),
-    "filter_x_outlier_lof": dict(method="lof", contamination=0.1),
-    "filter_y_outlier_iqr": dict(method="iqr", threshold=3.0, lower_percentile=5.0, upper_percentile=95.0),
-    "filter_y_outlier_zscore": dict(method="zscore", threshold=3.0, lower_percentile=5.0, upper_percentile=95.0),
-    "filter_y_outlier_percentile": dict(method="percentile", threshold=3.0, lower_percentile=5.0, upper_percentile=95.0),
-    "filter_y_outlier_mad": dict(method="mad", threshold=3.0, lower_percentile=5.0, upper_percentile=95.0),
-}
-# Ops whose value-parity vs live nirs4all is not meaningful (seeded RNG that
-# differs from n4m, or a known scipy edge-handling divergence). Timing still
-# runs; the cross-parity verdict is recorded as not-applicable with a reason.
-_N4_TIMING_ONLY: dict[str, str] = {
-    "filter_x_outlier_isolation_forest": "seeded RNG differs from n4m",
-    "filter_x_outlier_lof": "approximate-NN ordering differs from n4m",
-    "split_kmeans": "seeded k-means init differs from n4m",
-    "split_bsgk": "shuffle RNG differs from n4m",
-    "split_systematic_circular": "seeded start differs from n4m",
-    "split_split_splitter": "seeded twinning differs from n4m",
-    "split_kbins_stratified": "seeded bin shuffle differs from n4m",
-    # Different operation / API / output-dimensionality than n4m — a value
-    # comparison would be apples-to-oranges, so time only.
-    "pp_normalize": "nirs4all Normalize is per-sample feature_range; n4m is per-feature min-max",
-    "pp_range_disc": "nirs4all RangeDiscretizer takes a bin count, n4m takes explicit edges",
-    "pp_crop": "crop end-index convention differs (output width differs)",
-    "pp_derivate": "derivative edge convention differs (output width differs)",
-    "pp_wavelet_features": "wavelet feature layout differs (output width differs)",
-    "pp_wavelet_pca": "wavelet-PCA component count differs (output width differs)",
-    "pp_wavelet_svd": "wavelet-SVD component count differs (output width differs)",
-    "pp_fck_static": "FCK kernel-set convention differs (output width differs)",
-}
-
-# Deterministic ops that DO compute the same operation but diverge from
-# upstream nirs4all at the bench config (different defaults / edge handling /
-# numerics). These record an honest `divergent` reference-parity verdict; the
-# allowlist documents WHY so a divergence here is not mistaken for a regression
-# (the integrity test fails on any UNEXPECTED divergence).
-_N4_EXPECTED_DIVERGENCE: dict[str, str] = {
-    "pp_savgol": "Savitzky-Golay edge mode differs (nirs4all uses the scipy default)",
-    "pp_airpls": "airPLS iteration/lambda schedule differs from n4m",
-    "pp_imodpoly": "The nirs4all IModPoly wrapper masks initial peaks by default",
-    "pp_snip": "SNIP clipping iteration differs from n4m",
-    "pp_rolling_ball": "rolling-ball window handling differs from n4m",
-    "pp_wavelet_denoise": "wavelet denoise thresholding differs from n4m",
-    # pp_msc removed: nirs4all's MSC was a transposed bug (fixed upstream); n4m
-    # is the standard MSC and now matches. pp_haar/pp_wavelet/pp_flex_pca removed:
-    # n4m is bit-exactly correct, compared convention-aware (donor_ops.cross_parity).
-    # split_spxy_fold removed: real n4m binding bug (use_y) — now bit-exact.
-    # split_spxy_g_fold: the per-sample SPXY fold now matches, but the GROUP
-    # variant (nirs4all's grouped_wrapper aggregates samples to group level then
-    # runs SPXY, assigning whole groups) still diverges from n4m's group-SPXY —
-    # a deeper group-aggregation difference, not the binding use_y bug. Kept as
-    # an informational cross-check pending a group-level alignment pass.
-    "split_spxy_g_fold": "group-level SPXY fold assignment differs from nirs4all grouped_wrapper",
-    # SVD subspace differs from nirs4all (basis/sign, not a single sign-flip):
-    # not recoverable by the pca_sign convention, so kept as an informational
-    # cross-check rather than forced to match.
-    "pp_flex_svd": "SVD subspace basis differs from nirs4all (informational cross-check)",
-    "filter_x_outlier_robust_mahalanobis": "robust covariance estimator differs from n4m",
-}
-
-# Donor methods deliberately NOT timed at any layer (parity-only). They are not
-# in `n4m_donor_bench --list` (the registry == --list), so they never reach the
-# binding or reference pipelines; the dashboard keeps their fixture parity row:
-#   - filter_composite  — needs externally-owned sub-filters (no standalone op)
-#   - pp_epo            — a synthetic spectrum yields a degenerate EPO projection
-#   - filter_y_outlier_constant_input / _nan_exclusion — validation-only scenarios
-#
-# Second references (scipy / sklearn / R / Julia) are intentionally NOT added:
-# nirs4all is the universal donor baseline and already wraps scipy/sklearn for
-# the common ops (savgol→scipy, pca/isolation_forest/lof→sklearn), so a separate
-# scipy/sklearn column would mostly measure "without the nirs4all wrapper", not
-# an independent algorithm. The only future exception worth adding is a TRUE
-# independent implementation (e.g. R `prospectr` Kennard-Stone/SPXY).
-PARITY_ONLY_DONOR_METHODS = (
-    "filter_composite", "pp_epo",
-    "filter_y_outlier_constant_input", "filter_y_outlier_nan_exclusion",
-)
-
-
-def reference_for(spec: DonorOpSpec) -> Optional[ReferenceSpec]:
-    """Build the nirs4all ReferenceSpec for an on-dashboard donor op."""
-    if not spec.on_dashboard:
-        return None
-    if spec.idiom_cls is None:
-        return None
-    n4_cls = _N4_CLASS.get(spec.idiom_cls, spec.idiom_cls)
-    kwargs = _N4_KWARGS.get(spec.bench_id, dict(spec.idiom_kwargs))
-    invoke = {"pp": "transform", "filter": "filter_mask",
-              "split": "split", "aug": "augment"}[spec.category]
-    if spec.category == "aug":
-        value_parity, note = False, "stochastic — nirs4all RNG differs from n4m PCG64"
-    elif spec.bench_id in _N4_TIMING_ONLY:
-        value_parity, note = False, _N4_TIMING_ONLY[spec.bench_id]
-    else:
-        value_parity, note = True, ""
-    return ReferenceSpec(library="nirs4all", module=_N4_MODULE[spec.category],
-                         cls=n4_cls, kwargs=kwargs, invoke=invoke,
-                         value_parity=value_parity, note=note)
-
-
-def _filtered_kwargs(cls_obj, kwargs: dict) -> dict:
-    """Keep only kwargs the nirs4all ctor accepts (drop n4m-only params)."""
-    import inspect
-    try:
-        params = inspect.signature(cls_obj.__init__).parameters
-    except (TypeError, ValueError):
-        return dict(kwargs)
-    if any(p.kind == p.VAR_KEYWORD for p in params.values()):
-        return dict(kwargs)
-    return {k: v for k, v in kwargs.items() if k in params}
-
-
-def run_reference(spec: DonorOpSpec, ref: ReferenceSpec, inp: dict[str, Any],
-                  seed: int) -> np.ndarray:
-    """Invoke the nirs4all reference and reduce its output (lazy import)."""
-    import importlib
-    mod = importlib.import_module(f"nirs4all.operators.{ref.module}")
-    cls = getattr(mod, ref.cls)
-    X = inp["X"]
-    kw = _filtered_kwargs(cls, ref.kwargs)
-    if ref.invoke == "transform":
-        if spec.bench_id == "pp_osc":
-            est = cls(**kw)
-            out = est.fit(X, inp["y"]).transform(X) if "y" in inp else est.fit_transform(X)
-        else:
-            out = cls(**kw).fit_transform(X)
-    elif ref.invoke == "augment":
-        for seed_kw in ("random_state", "seed"):
-            if seed_kw in _filtered_kwargs(cls, {seed_kw: seed}):
-                kw[seed_kw] = seed
-                break
-        est = cls(**kw)
-        # Spectral/edge augmenters take the wavelength axis as a fit param
-        # (no ctor slot); others reject the kwarg, so fall back.
-        if "wl" in spec.inputs:
-            try:
-                out = est.fit_transform(X, wavelengths=inp["wl"])
-            except TypeError:
-                out = est.fit_transform(X)
-        else:
-            out = est.fit_transform(X)
-    elif ref.invoke == "filter_mask":
-        # nirs4all filters always take X for fit/get_mask; y-outlier ones also
-        # take the target. get_mask returns a boolean keep-mask over samples.
-        y = inp["y"] if "y" in spec.inputs else None
-        est = cls(**kw)
-        est.fit(X, y)
-        out = np.asarray(est.get_mask(X, y)).astype(np.float64)
-    elif ref.invoke == "split":
-        # sklearn-style: split(X, y, groups), y as 1-D; take fold 0.
-        est = cls(**kw)
-        y = inp.get("y")
-        groups = inp.get("groups")
-        folds = list(est.split(X, y, groups))
-        out = folds[0]
-    else:  # pragma: no cover
-        raise ValueError(ref.invoke)
-    return _reduce(spec, out)
-

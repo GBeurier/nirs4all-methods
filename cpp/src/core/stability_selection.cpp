@@ -282,8 +282,9 @@ n4m_status_t select_by_coefficient_stability(Context& ctx,
             double best = 0.0;
             for (std::size_t target = 0; target < n_targets; ++target) {
                 const std::size_t coef = idx(feature, n_targets, target);
-                const double denominator = std::max(out.std_coefficients[coef], kEps);
-                best = std::max(best, std::fabs(out.mean_coefficients[coef]) / denominator);
+                // A constant coefficient has the largest score, in any unit of X and Y.
+                const double mean = std::fabs(out.mean_coefficients[coef]);
+                if (mean > 0.0) best = std::max(best, mean / std::max(out.std_coefficients[coef], kEps * mean));
             }
             out.stability_scores[feature] = best;
         }

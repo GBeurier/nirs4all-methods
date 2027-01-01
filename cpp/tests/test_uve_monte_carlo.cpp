@@ -20,9 +20,11 @@
 // translation unit's style (a small self-contained failure counter).
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <cstdint>
+#include <utility>
 #include <cstdio>
 #include <vector>
 
@@ -168,6 +170,48 @@ void test_select_by_uve_matches_r() {
                             draws, result, true) == N4M_ERR_INVALID_ARGUMENT);
 }
 
+// The artificial variables are 1e-10 times smaller than the spectra. Their stability, which gives the
+// cutoff, must not depend on the units of X and y.
+void test_uve_does_not_depend_on_the_units() {
+    const std::size_t n = 40, p = 12;
+    std::vector<double> X, y;
+    regen_fixture(n, p, X, y);
+    ValidationPlan plan;
+    plan.n_samples = static_cast<std::int64_t>(n);
+    for (std::int64_t part = 0; part < 5; ++part) {
+        ValidationFold fold;
+        for (std::int64_t i = 0; i < plan.n_samples; ++i) {
+            (i % 5 == part ? fold.test_indices : fold.train_indices).push_back(i);
+        }
+        plan.folds.push_back(fold);
+    }
+    Config cfg;
+    cfg.n_components = 3;
+    cfg.scale_x = 0;
+    cfg.scale_y = 0;
+    const auto fitted = [&](double x_unit, double y_unit) {
+        std::vector<double> spectra = X, target = y;
+        for (double& value : spectra) value *= x_unit;
+        for (double& value : target) value *= y_unit;
+        Context ctx;
+        ::n4m::core::DrawSource draws(7);
+        UveSelectionResult result;
+        UVE_CHECK(select_by_uve(ctx, cfg, make_view(spectra, plan.n_samples, static_cast<std::int64_t>(p)),
+                                make_view(target, plan.n_samples, 1), plan, 12, 1e-10, 7ULL, draws,
+                                result, false) == N4M_OK);
+        return result;
+    };
+    const auto expected = fitted(1.0, 1.0);
+    for (const auto& [x_unit, y_unit] : {std::pair{100.0, 0.01}, std::pair{1e4, 1e-4}, std::pair{1e-3, 10.0}}) {
+        const auto other = fitted(x_unit, y_unit);
+        UVE_CHECK(other.selected_indices == expected.selected_indices);
+        for (std::size_t i = 0; i < expected.noise_stability_scores.size(); ++i) {
+            const double score = expected.noise_stability_scores[i];
+            UVE_CHECK(std::abs(other.noise_stability_scores[i] - score) < 1e-3 * score);
+        }
+    }
+}
+
 }  // namespace
 
 // Entry point invoked from the n4m_internal_tests main (test_internal_rng_choice.cpp).
@@ -175,6 +219,7 @@ void test_select_by_uve_matches_r() {
 int run_uve_monte_carlo_tests() {
     test_fixture_regen_is_deterministic();
     test_select_by_uve_matches_r();
+    test_uve_does_not_depend_on_the_units();
     if (g_uve_failures == 0) {
         std::printf("=== uve_monte_carlo: MCUVE R-exact selection parity OK ===\n");
     } else {

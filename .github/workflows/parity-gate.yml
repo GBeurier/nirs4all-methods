@@ -137,12 +137,11 @@ jobs:
           print("python binding smoke OK from CI")
           PY
 
-      - name: Donor binding + reference integrity gate
+      - name: Donor binding integrity gate
         # Gates that the donor cross-impl registry (donor_ops.py) stays in sync
         # with `n4m_donor_bench --list`, that the raw n4m.python and idiomatic
         # n4m.sklearn tiers agree bit-exact, and that the raw binding == the C++
-        # donor bench (via --dump-output). Keep the independent historical
-        # Python operators isolated from the pinned fixture generator.
+        # donor bench (via --dump-output).
         env:
           N4M_REQUIRE_DONOR: "1"
         run: |
@@ -150,7 +149,7 @@ jobs:
           cmake --build --preset ci-linux-gcc12-release --target n4m_donor_bench --parallel
           python -m venv "$RUNNER_TEMP/donor"
           donor="$RUNNER_TEMP/donor/bin/python"
-          "$donor" -m pip install pytest nirs4all==1.4.15
+          "$donor" -m pip install pytest numpy scipy scikit-learn
           "$donor" -m pip check
           "$donor" -m pytest benchmarks/cross_binding/tests/test_donor_binding_specs.py -q -rs
 

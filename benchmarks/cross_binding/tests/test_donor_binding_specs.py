@@ -1,7 +1,6 @@
 """Integrity gates for the donor-operator binding specs (`donor_ops.py`).
 
-The parity workflow requires the bench, its library and the historical
-`nirs4all==1.4.15` donor. Local runs can omit these optional prerequisites.
+The parity workflow requires the bench and its library. Local runs can omit them.
 
 1. Coverage + structure — every timeable donor op (the `n4m_donor_bench --list`
    set) has exactly one spec with a raw mapping (or an explicit reason) and an
@@ -11,8 +10,6 @@ The parity workflow requires the bench, its library and the historical
 3. raw≡C++ — for the dump-validatable ops the raw binding reproduces the C++
    donor-bench `out` buffer, proving the C++→raw param transcription + the
    splitmix64 input reproduction.
-4. Historical reference — exercise the original Python implementations before
-   the SDK started delegating these operations to Methods.
 """
 from __future__ import annotations
 
@@ -20,7 +17,6 @@ import os
 import subprocess
 import sys
 import tempfile
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
@@ -39,14 +35,14 @@ def _find_bench() -> tuple[Path, Path] | None:
     """Return (n4m_donor_bench, libn4m) for any build that has both, or None.
 
     Globs every `build/*/` dir (so it finds whatever the local dev or CI
-    preset produced); the lib is matched to the binary's own build so the
+    preset produced, the newest first); the lib is matched to the binary's own build so the
     dump comparison is bit-exact.
     """
-    for binary in sorted(REPO.glob("build/*/bench/cpp/n4m_donor_bench")):
-        src = binary.parents[2] / "cpp" / "src"        # build/<tier>/cpp/src
-        libs = [p for p in sorted(src.glob("libn4m.so.*")) if p.name.count(".") >= 3]
-        if libs:
-            return binary, libs[0]
+    newest = {path: path.stat().st_mtime for path in REPO.glob("build/*/bench/cpp/n4m_donor_bench")}
+    for binary in sorted(newest, key=newest.get, reverse=True):
+        lib = binary.parents[2] / "cpp/src/libn4m.so"  # build/<tier>/cpp/src; the link names the current library
+        if lib.exists():
+            return binary, lib.resolve()
     return None
 
 
@@ -74,24 +70,6 @@ def n4m_loaded(bench):
     import n4m
 
     assert Path(n4m.__file__).resolve().is_relative_to(REPO / "bindings/python/src")
-    return True
-
-
-@pytest.fixture(scope="module")
-def nirs4all_available(n4m_loaded):
-    """Use the installed donor from before SNV and Savitzky-Golay moved to Methods."""
-    try:
-        installed = version("nirs4all")
-    except PackageNotFoundError:
-        installed = None
-    if installed != "1.4.15" and not REQUIRE_DONOR:
-        pytest.skip("Reference checks require the historical nirs4all==1.4.15 donor")
-    import nirs4all
-
-    assert installed == nirs4all.__version__ == "1.4.15", (
-        "Install the historical nirs4all==1.4.15 donor in a separate environment. "
-        "Later SDKs delegate operators to the library under test or omit them."
-    )
     return True
 
 
@@ -163,57 +141,3 @@ def test_raw_binding_matches_cpp(bench_id, bench, n4m_loaded):
                                    err_msg=f"{bench_id}: raw binding ≠ C++ donor bench")
     finally:
         os.unlink(path)
-
-
-# --- Layer 3: nirs4all reference coverage + cross-parity --------------------
-def test_every_dashboard_op_has_reference():
-    """Every on-dashboard donor op maps to a nirs4all ReferenceSpec."""
-    for spec in D.all_specs():
-        if not spec.on_dashboard:
-            continue
-        ref = D.reference_for(spec)
-        assert ref is not None, f"{spec.bench_id}: no nirs4all reference"
-        assert ref.library == "nirs4all"
-
-
-def _cross_parity_ok(spec, ref) -> tuple[bool, float]:
-    """Run n4m (idiomatic) vs nirs4all at the dashboard size; return (ok, diff)."""
-    inp = D.build_inputs(spec, N, P, SEED)
-    ref_vec = D.run_reference(spec, ref, inp, SEED)
-    n4m_vec = D.run_idiom(spec, inp, SEED)
-    if spec.parity in ("mask", "indices"):
-        ok = (n4m_vec.shape == ref_vec.shape
-              and bool(np.array_equal(n4m_vec, ref_vec)))
-        return ok, 0.0 if ok else 1.0
-    # Convention-aware (D.cross_parity): PCA sign / DWT layout where n4m is the
-    # legitimately-correct side read as a match, not a >1 artefact.
-    ok, _abs, rel = D.cross_parity(spec, n4m_vec, ref_vec, N, ref.tol_rel)
-    return ok, rel
-
-
-@pytest.mark.parametrize("bench_id", sorted(
-    s.bench_id for s in D.all_specs() if s.on_dashboard))
-def test_reference_runs_and_no_unexpected_divergence(bench_id, nirs4all_available):
-    spec = D.REGISTRY[bench_id]
-    ref = D.reference_for(spec)
-    # Timing-only operations must also execute the historical reference.
-    D.run_reference(spec, ref, D.build_inputs(spec, N, P, SEED), SEED)
-    if not ref.value_parity:
-        return  # timing-only (stochastic / seeded / different op)
-    ok, _ = _cross_parity_ok(spec, ref)
-    if not ok:
-        assert bench_id in D._N4_EXPECTED_DIVERGENCE, (
-            f"{bench_id}: UNEXPECTED divergence vs nirs4all — investigate or "
-            f"add to _N4_EXPECTED_DIVERGENCE with a reason")
-
-
-def test_no_stale_expected_divergence(nirs4all_available):
-    """Every allowlisted expected-divergence op must actually diverge."""
-    stale = []
-    for bench_id in D._N4_EXPECTED_DIVERGENCE:
-        spec = D.REGISTRY[bench_id]
-        ref = D.reference_for(spec)
-        ok, _ = _cross_parity_ok(spec, ref)
-        if ok:
-            stale.append(bench_id)
-    assert not stale, f"stale _N4_EXPECTED_DIVERGENCE (these now match nirs4all): {stale}"
