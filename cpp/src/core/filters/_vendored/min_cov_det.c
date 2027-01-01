@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/dense.h"
 #include "core/common/distributions.h"
 #include "core/common/linalg.h"
 #include "core/common/svd.h"
@@ -36,22 +37,24 @@ static void compute_mean(const double* X, const int64_t* idx, int64_t h,
     }
 }
 
-static void compute_cov(const double* X, const int64_t* idx, int64_t h,
-                         int64_t cols, int ddof, const double* mean, double* cov) {
+static n4m_status_t compute_cov(const double* X, const int64_t* idx, int64_t h, int64_t cols,
+                                int ddof, const double* mean, double* centred, double* cov) {
+    for (int64_t t = 0; t < h; ++t) {
+        const double* row = X + idx[t] * cols;
+        for (int64_t j = 0; j < cols; ++j) centred[t * cols + j] = row[j] - mean[j];
+    }
+    memset(cov, 0, (size_t)cols * (size_t)cols * sizeof(double));
+    const n4m_strided_t left = {centred, 1, cols}, right = {centred, cols, 1};
+    const n4m_status_t st = n4m_multiply_add(cols, cols, h, 1.0, left, right, cov, cols,
+                                             N4M_UPPER);
+    if (st != N4M_OK) return st;
     for (int64_t a = 0; a < cols; ++a) {
         for (int64_t b = a; b < cols; ++b) {
-            double s = 0.0;
-            for (int64_t t = 0; t < h; ++t) {
-                const int64_t r = idx[t];
-                const double da = X[(size_t)r * (size_t)cols + (size_t)a] - mean[a];
-                const double db = X[(size_t)r * (size_t)cols + (size_t)b] - mean[b];
-                s += da * db;
-            }
-            const double v = s / (double)(h - ddof);
-            cov[(size_t)a * (size_t)cols + (size_t)b] = v;
-            cov[(size_t)b * (size_t)cols + (size_t)a] = v;
+            cov[a * cols + b] /= (double)(h - ddof);
+            cov[b * cols + a] = cov[a * cols + b];
         }
     }
+    return N4M_OK;
 }
 
 /* Factor a candidate and reject numerically singular covariance matrices. */
@@ -75,18 +78,63 @@ static n4m_status_t factor_cov(const double* cov, int64_t cols, double* qr, doub
     return N4M_OK;
 }
 
-static n4m_status_t mahal_sq_row(const double* row, const double* mean, const double* qr,
-                                  const double* tau, int64_t cols, double* work, double* out) {
+/* Squared Mahalanobis distances of `count` rows, at most MCD_BLOCK, from the factor QR of
+ * the scatter. The rows advance together through the operations of one row. `work` holds
+ * 3 * cols * MCD_BLOCK values. */
+enum { MCD_BLOCK = 32 };
+
+static n4m_status_t mahal_sq_rows(const double* const* rows, int64_t count, const double* mean,
+                                  const double* qr, const double* tau, int64_t cols,
+                                  double* work, double* out) {
     double* diff = work;
-    double* sol = work + cols;
-    for (int64_t j = 0; j < cols; ++j) diff[j] = row[j] - mean[j];
-    n4m_status_t st = n4m_apply_qt(qr, cols, cols, tau, diff);
-    if (st != N4M_OK) return st;
-    st = n4m_back_solve_R(qr, cols, cols, diff, sol);
-    if (st != N4M_OK) return st;
-    double sum = 0.0;
-    for (int64_t j = 0; j < cols; ++j) sum += (row[j] - mean[j]) * sol[j];
-    *out = sum;
+    double* y = work + cols * MCD_BLOCK;
+    double* sol = y + cols * MCD_BLOCK;
+    double sums[MCD_BLOCK];
+    for (int64_t j = 0; j < cols; ++j) {
+        double* d = diff + j * MCD_BLOCK;
+        for (int64_t r = 0; r < MCD_BLOCK; ++r) d[r] = r < count ? rows[r][j] - mean[j] : 0.0;
+    }
+    memcpy(y, diff, (size_t)cols * MCD_BLOCK * sizeof(double));
+    for (int64_t k = 0; k < cols; ++k) {
+        if (tau[k] == 0.0) continue;
+        double* pivot = y + k * MCD_BLOCK;
+        memcpy(sums, pivot, sizeof(sums));
+        for (int64_t i = k + 1; i < cols; ++i) {
+            const double v = qr[i * cols + k];
+            const double* yi = y + i * MCD_BLOCK;
+            for (int r = 0; r < MCD_BLOCK; ++r) sums[r] += v * yi[r];
+        }
+        for (int r = 0; r < MCD_BLOCK; ++r) {
+            sums[r] *= tau[k];
+            pivot[r] -= sums[r];
+        }
+        for (int64_t i = k + 1; i < cols; ++i) {
+            const double v = qr[i * cols + k];
+            double* yi = y + i * MCD_BLOCK;
+            for (int r = 0; r < MCD_BLOCK; ++r) yi[r] -= sums[r] * v;
+        }
+    }
+    double largest = 0.0;
+    for (int64_t i = 0; i < cols; ++i) largest = fmax(largest, fabs(qr[i * cols + i]));
+    for (int64_t i = cols - 1; i >= 0; --i) {
+        const double diagonal = qr[i * cols + i];
+        if (fabs(diagonal) <= DBL_EPSILON * (double)cols * largest) return N4M_ERR_NUMERICAL_FAILURE;
+        memcpy(sums, y + i * MCD_BLOCK, sizeof(sums));
+        for (int64_t j = i + 1; j < cols; ++j) {
+            const double v = qr[i * cols + j];
+            const double* xj = sol + j * MCD_BLOCK;
+            for (int r = 0; r < MCD_BLOCK; ++r) sums[r] -= v * xj[r];
+        }
+        double* xi = sol + i * MCD_BLOCK;
+        for (int r = 0; r < MCD_BLOCK; ++r) xi[r] = sums[r] / diagonal;
+    }
+    memset(sums, 0, sizeof(sums));
+    for (int64_t j = 0; j < cols; ++j) {
+        const double* d = diff + j * MCD_BLOCK;
+        const double* xj = sol + j * MCD_BLOCK;
+        for (int r = 0; r < MCD_BLOCK; ++r) sums[r] += d[r] * xj[r];
+    }
+    memcpy(out, sums, (size_t)count * sizeof(double));
     return N4M_OK;
 }
 
@@ -138,7 +186,7 @@ typedef struct {
     int64_t rows, cols, h;
     int raw_ddof;
     const n4m_mcd_options* options;
-    double *mean, *cov, *qr, *tau, *work;
+    double *mean, *cov, *qr, *tau, *work, *centred;
     int64_t *indices, *order, *best;
     mcd_pair* distances;
     int singular;
@@ -171,7 +219,9 @@ static n4m_status_t fit_subset(mcd_search* s, int64_t size, int ddof, int center
                                double* det) {
     if (centered) memset(s->mean, 0, (size_t)s->cols * sizeof(double));
     else compute_mean(s->X, s->indices, size, s->cols, s->mean);
-    compute_cov(s->X, s->indices, size, s->cols, ddof, s->mean, s->cov);
+    const n4m_status_t st = compute_cov(s->X, s->indices, size, s->cols, ddof, s->mean, s->centred,
+                                        s->cov);
+    if (st != N4M_OK) return st;
     return factor_estimate(s, det);
 }
 
@@ -200,18 +250,27 @@ static int64_t row_at(mcd_domain domain, int64_t i) {
 }
 
 static n4m_status_t distances_in(mcd_search* s, mcd_domain domain) {
-    for (int64_t i = 0; i < domain.size; ++i) {
-        const int64_t row = row_at(domain, i);
-        const double* x = s->X + row * s->cols;
-        s->distances[i].i = row;
+    for (int64_t start = 0; start < domain.size; start += MCD_BLOCK) {
+        const int64_t count = domain.size - start < MCD_BLOCK ? domain.size - start : MCD_BLOCK;
+        const double* rows[MCD_BLOCK];
+        double values[MCD_BLOCK];
+        for (int64_t r = 0; r < count; ++r) {
+            const int64_t row = row_at(domain, start + r);
+            rows[r] = s->X + row * s->cols;
+            s->distances[start + r].i = row;
+        }
         if (s->singular) {
-            s->distances[i].d = orthogonal_distance(x, s->mean, s->qr, s->tau, s->cols);
+            for (int64_t r = 0; r < count; ++r)
+                values[r] = orthogonal_distance(rows[r], s->mean, s->qr, s->tau, s->cols);
         } else {
-            n4m_status_t st = mahal_sq_row(x, s->mean, s->qr, s->tau, s->cols, s->work,
-                                          &s->distances[i].d);
+            const n4m_status_t st =
+                mahal_sq_rows(rows, count, s->mean, s->qr, s->tau, s->cols, s->work, values);
             if (st != N4M_OK) return st;
         }
-        if (!isfinite(s->distances[i].d)) return N4M_ERR_NUMERICAL_FAILURE;
+        for (int64_t r = 0; r < count; ++r) {
+            if (!isfinite(values[r])) return N4M_ERR_NUMERICAL_FAILURE;
+            s->distances[start + r].d = values[r];
+        }
     }
     return N4M_OK;
 }
@@ -745,11 +804,11 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
     mcd_search s = {
         X, rows, cols, h, o->raw_ddof, o,
         mcd->locations + p, mcd->scatters + pp, mcd->qr, mcd->tau,
-        malloc(p * (p + 1) * sizeof(double)),
+        malloc((p * (p + 1) + 3 * p * MCD_BLOCK) * sizeof(double)), malloc(n * p * sizeof(double)),
         malloc(n * sizeof(int64_t)), malloc(n * sizeof(int64_t)), malloc(n * sizeof(int64_t)),
         malloc(n * sizeof(mcd_pair)), 0, 0, HUGE_VAL};
     n4m_status_t st = N4M_ERR_OUT_OF_MEMORY;
-    if (s.work && s.indices && s.order && s.best && s.distances) {
+    if (s.work && s.centred && s.indices && s.order && s.best && s.distances) {
         st = N4M_OK;
         if (o->input == MCD_RAW_SUPPORT) {
             st = n4m_draws_choice(draws, "mcd.raw_support", rows, h, 0, s.best);
@@ -772,6 +831,7 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
         }
     }
     free(s.work);
+    free(s.centred);
     free(s.indices);
     free(s.order);
     free(s.best);
@@ -789,25 +849,27 @@ n4m_status_t n4m_mcd_mahalanobis_sq(const n4m_mcd_t* mcd, const double* X, int64
     if (X == NULL) return N4M_ERR_NULL_POINTER;
     if (!mcd->fitted) return N4M_ERR_NOT_FITTED;
     if (cols != mcd->summary.cols) return N4M_ERR_SHAPE_MISMATCH;
-    double* work = malloc(2 * (size_t)cols * sizeof(double));
+    double* work = malloc(3 * (size_t)cols * MCD_BLOCK * sizeof(double));
     if (work == NULL) return N4M_ERR_OUT_OF_MEMORY;
     n4m_status_t st = N4M_OK;
-    for (int64_t i = 0; i < rows && st == N4M_OK; ++i) {
+    for (int64_t start = 0; !mcd->summary.exact_fit && start < rows && st == N4M_OK;
+         start += MCD_BLOCK) {
+        const int64_t count = rows - start < MCD_BLOCK ? rows - start : MCD_BLOCK;
+        const double* block[MCD_BLOCK];
+        for (int64_t r = 0; r < count; ++r) block[r] = X + (start + r) * cols;
+        st = mahal_sq_rows(block, count, mcd->summary.location, mcd->qr, mcd->tau, cols, work,
+                           mahal_sq + start);
+    }
+    for (int64_t i = 0; mcd->summary.exact_fit && i < rows; ++i) {
         const double* row = X + i * cols;
-        if (mcd->summary.exact_fit) {
-            int finite = 1;
-            for (int64_t j = 0; j < cols; ++j) finite &= isfinite(row[j]) != 0;
-            if (!finite) {
-                mahal_sq[i] = (double)NAN;
-                continue;
-            }
-            const double d = orthogonal_distance(row, mcd->summary.location, mcd->qr,
-                                                  mcd->tau, cols);
-            mahal_sq[i] = d == 0.0 ? 0.0 : HUGE_VAL;
-        } else {
-            st = mahal_sq_row(row, mcd->summary.location, mcd->qr, mcd->tau, cols, work,
-                              &mahal_sq[i]);
+        int finite = 1;
+        for (int64_t j = 0; j < cols; ++j) finite &= isfinite(row[j]) != 0;
+        if (!finite) {
+            mahal_sq[i] = (double)NAN;
+            continue;
         }
+        const double d = orthogonal_distance(row, mcd->summary.location, mcd->qr, mcd->tau, cols);
+        mahal_sq[i] = d == 0.0 ? 0.0 : HUGE_VAL;
     }
     free(work);
     return st;

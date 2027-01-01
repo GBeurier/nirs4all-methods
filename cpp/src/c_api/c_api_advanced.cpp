@@ -174,8 +174,9 @@ std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
         positive = pivot * pivot > std::numeric_limits<double>::epsilon();
     }
     if (positive) {
-        n4m_cholesky_solve(factor.data(), static_cast<std::int64_t>(p), xty.data(),
-                           static_cast<std::int64_t>(q));
+        const n4m_status_t st = n4m_cholesky_solve(factor.data(), static_cast<std::int64_t>(p),
+                                                   xty.data(), static_cast<std::int64_t>(q));
+        if (st != N4M_OK) throw st;
         return xty;
     }
     if (!solve_linear(xtx, xty, p, q, coef)) {

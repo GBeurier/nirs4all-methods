@@ -3259,6 +3259,7 @@ static n4m_status_t exponential_components(Context& ctx, const Config& cfg,
     std::vector<double> xx(p * p), xy(p * q), yy(q), dx(p), dy(q);
     model.x_mean.assign(p, 0.0);
     model.y_mean.assign(q, 0.0);
+    std::vector<double> differences(n * p), corrections(n);
     double mass = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
         const double previous = lambda * mass;
@@ -3274,11 +3275,26 @@ static n4m_status_t exponential_components(Context& ctx, const Config& cfg,
             yy[k] = lambda * yy[k] + correction * dy[k] * dy[k];
         }
         for (std::size_t j = 0; j < p; ++j) {
-            for (std::size_t k = 0; k < p; ++k)
-                xx[j * p + k] = lambda * xx[j * p + k] + correction * dx[j] * dx[k];
             for (std::size_t k = 0; k < q; ++k)
                 xy[j * q + k] = lambda * xy[j * q + k] + correction * dx[j] * dy[k];
         }
+        std::copy(dx.begin(), dx.end(), differences.begin() + static_cast<std::ptrdiff_t>(i * p));
+        corrections[i] = correction;
+    }
+    // X'X with the weight correction_i lambda^(n - 1 - i) of each row.
+    std::vector<double> weighted(differences);
+    double memory = 1.0;
+    for (std::size_t i = n; i-- > 0; memory *= lambda) {
+        for (std::size_t j = 0; j < p; ++j) weighted[i * p + j] *= memory * corrections[i];
+    }
+    const auto width = static_cast<std::int64_t>(p);
+    if (n4m_multiply_add(width, width, static_cast<std::int64_t>(n), 1.0,
+                         {weighted.data(), 1, width}, {differences.data(), width, 1}, xx.data(),
+                         width, N4M_UPPER) != N4M_OK) {
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
+    for (std::size_t j = 0; j < p; ++j) {
+        for (std::size_t k = 0; k < j; ++k) xx[j * p + k] = xx[k * p + j];
     }
     model.x_scale.assign(p, 1.0);
     model.y_scale.assign(q, 1.0);

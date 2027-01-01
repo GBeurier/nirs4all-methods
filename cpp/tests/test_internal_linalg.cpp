@@ -419,7 +419,7 @@ void test_cholesky_solves_and_refuses() {
                                q, N4M_WHOLE) == N4M_OK);
     std::vector<double> factor = G;
     LIN_CHECK(n4m_cholesky(factor.data(), n) == N4M_OK);
-    n4m_cholesky_solve(factor.data(), n, B.data(), q);
+    LIN_CHECK(n4m_cholesky_solve(factor.data(), n, B.data(), q) == N4M_OK);
     for (size_t i = 0; i < B.size(); ++i) LIN_CHECK(std::fabs(B[i] - expected[i]) < 1e-12);
 
     G[static_cast<size_t>(100 * n + 100)] = -1.0;

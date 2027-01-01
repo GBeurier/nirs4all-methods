@@ -12,6 +12,7 @@
 #include <new>
 #include <vector>
 
+#include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 
@@ -94,37 +95,43 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
 
 // Retain the libPLS power iteration when it resolves the dominant direction.
 // Otherwise solve the symmetric eigenproblem and keep the sign aligned with
-// the last iterate.
-n4m_status_t dominant_direction(const std::vector<double>& H, std::size_t p,
+// the last iterate. H = Z'Z for the (m x p) rows Z. A wide Z is not squared.
+n4m_status_t dominant_direction(const std::vector<double>& Z, std::size_t m, std::size_t p,
                                 bool relative_change, std::vector<double>& w) {
     w.assign(p, 0.0);
     double trace = 0.0;
-    for (std::size_t i = 0; i < p; ++i) trace += H[i * p + i];
+    for (double value : Z) trace += value * value;
+    const bool wide = p > m;
+    std::vector<double> H, product(m);
+    if (!wide) {
+        H.resize(p * p);
+        linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, p, p, m, 1.0, Z.data(), p, Z.data(), p,
+                     0.0, H.data(), p);
+    }
+    const auto multiply = [&](const double* x, double* y) {
+        if (!wide) {
+            linalg::gemv(linalg::Trans_No, p, p, 1.0, H.data(), x, 0.0, y);
+            return;
+        }
+        linalg::gemv(linalg::Trans_No, m, p, 1.0, Z.data(), x, 0.0, product.data());
+        linalg::gemv(linalg::Trans_Yes, m, p, 1.0, Z.data(), product.data(), 0.0, y);
+    };
     const double rounding = 4.0 * std::numeric_limits<double>::epsilon() *
         static_cast<double>(p) * trace;
     // Initialize with the first column of H — matches the MATLAB
     // `powermethod` helper used by libPLS, which seeds with H[:,1].
+    std::vector<double> w_new(p, 0.0);
+    for (std::size_t r = 0; r < m; ++r) product[r] = Z[r * p];
+    linalg::gemv(linalg::Trans_Yes, m, p, 1.0, Z.data(), product.data(), 0.0, w.data());
     double seed_norm_sq = 0.0;
-    for (std::size_t i = 0; i < p; ++i) {
-        const double v = H[i * p + 0];
-        w[i] = v;
-        seed_norm_sq += v * v;
-    }
+    for (double v : w) seed_norm_sq += v * v;
     if (seed_norm_sq >= kEps) {
         const double s = 1.0 / std::sqrt(seed_norm_sq);
         for (double& v : w) v *= s;
     }
 
-    std::vector<double> w_new(p, 0.0);
     for (std::int32_t it = 0; seed_norm_sq >= kEps && it < kPowerMaxIter; ++it) {
-        // w_new = H * w
-        for (std::size_t i = 0; i < p; ++i) {
-            double s = 0.0;
-            for (std::size_t j = 0; j < p; ++j) {
-                s += H[i * p + j] * w[j];
-            }
-            w_new[i] = s;
-        }
+        multiply(w.data(), w_new.data());
         double norm_sq = 0.0;
         for (double v : w_new) norm_sq += v * v;
         if (norm_sq < kEps) break;
@@ -158,16 +165,28 @@ n4m_status_t dominant_direction(const std::vector<double>& H, std::size_t p,
         }
     }
 
-    std::vector<double> values(p), vectors(p * p);
-    const n4m_status_t status =
-        n4m_symmetric_eigh(H.data(), static_cast<std::int64_t>(p), values.data(), vectors.data());
-    if (status != N4M_OK) return status;
-    const auto leading =
-        static_cast<std::size_t>(std::max_element(values.begin(), values.end()) - values.begin());
+    const auto rows = static_cast<std::int64_t>(m), cols = static_cast<std::int64_t>(p);
+    std::vector<double> leading(p);
+    if (wide) {
+        std::vector<double> left(m);
+        double singular = 0.0;
+        const n4m_status_t status = n4m_svd_truncated_dual_wide(Z.data(), rows, cols, 1,
+                                                                left.data(), &singular,
+                                                                leading.data());
+        if (status != N4M_OK) return status;
+    } else {
+        std::vector<double> values(p), vectors(p * p);
+        const n4m_status_t status =
+            n4m_symmetric_eigh(H.data(), cols, values.data(), vectors.data());
+        if (status != N4M_OK) return status;
+        const auto at = static_cast<std::size_t>(
+            std::max_element(values.begin(), values.end()) - values.begin());
+        for (std::size_t j = 0; j < p; ++j) leading[j] = vectors[j * p + at];
+    }
     double alignment = 0.0;
-    for (std::size_t j = 0; j < p; ++j) alignment += w[j] * vectors[j * p + leading];
+    for (std::size_t j = 0; j < p; ++j) alignment += w[j] * leading[j];
     const double sign = alignment < 0.0 ? -1.0 : 1.0;
-    for (std::size_t j = 0; j < p; ++j) w[j] = sign * vectors[j * p + leading];
+    for (std::size_t j = 0; j < p; ++j) w[j] = sign * leading[j];
     return N4M_OK;
 }
 
@@ -316,33 +335,14 @@ n4m_status_t fit_ecr(Context& ctx,
         // libPLS reference only supports q=1 explicitly; for q>1 we
         // generalize by replacing y y' with the (n × n) cross-Gram
         // Y Y'. Then X' y y' X becomes X' (YY') X = (X'Y)(X'Y)'.
-        std::vector<double> XtX(p * p, 0.0);
-        std::vector<double> XtY(p * q, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t f = 0; f < p; ++f) {
-                const double xf = X_buf[r * p + f];
-                for (std::size_t g = 0; g < p; ++g) {
-                    XtX[f * p + g] += xf * X_buf[r * p + g];
-                }
-                for (std::size_t target = 0; target < q; ++target) {
-                    XtY[f * q + target] += xf * Y_buf[r * q + target];
-                }
-            }
-        }
-        // M = XtY * XtY' (p × p)
-        std::vector<double> H(p * p, 0.0);
-        for (std::size_t f = 0; f < p; ++f) {
-            for (std::size_t g = 0; g < p; ++g) {
-                double s = 0.0;
-                for (std::size_t target = 0; target < q; ++target) {
-                    s += XtY[f * q + target] * XtY[g * q + target];
-                }
-                H[f * p + g] = (1.0 - alpha) * XtX[f * p + g] + alpha * s;
-            }
-        }
+        // So H = Z'Z with the rows sqrt(1-alpha) X and sqrt(alpha) Y'X in Z.
+        std::vector<double> Z((n + q) * p);
+        linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, q, p, n, std::sqrt(alpha), Y_buf.data(),
+                     q, X_buf.data(), p, 0.0, Z.data() + n * p, p);
+        for (std::size_t k = 0; k < n * p; ++k) Z[k] = std::sqrt(1.0 - alpha) * X_buf[k];
 
         std::vector<double> w_vec;
-        status = dominant_direction(H, p, cfg.ecr_relative_change, w_vec);
+        status = dominant_direction(Z, n + q, p, cfg.ecr_relative_change, w_vec);
         if (status != N4M_OK) {
             ctx.set_error("ECR: dominant eigenvector computation failed");
             return status;

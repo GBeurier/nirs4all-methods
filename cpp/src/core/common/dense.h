@@ -58,8 +58,9 @@ n4m_status_t n4m_rotate_columns(double* V, int64_t rows, int64_t cols,
  * not positive. */
 n4m_status_t n4m_cholesky(double* A, int64_t n);
 
-/* Solves R'R X = B in place for the q columns of the (n x q) row-major B. */
-void n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q);
+/* Solves R'X = B, then R'R X = B, in place for the q columns of the (n x q) row-major B. */
+n4m_status_t n4m_forward_solve(const double* R, int64_t n, double* B, int64_t q);
+n4m_status_t n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q);
 
 #ifdef __cplusplus
 } /* extern "C" */

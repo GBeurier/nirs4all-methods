@@ -141,7 +141,8 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
         }
         if (st != N4M_OK) return st;
         for (std::size_t i = 0; i < residual.size(); ++i) residual[i] -= lambda * solution[i];
-        n4m_cholesky_solve(factor.data(), order, residual.data(), targets);
+        st = n4m_cholesky_solve(factor.data(), order, residual.data(), targets);
+        if (st != N4M_OK) return st;
         for (std::size_t i = 0; i < residual.size(); ++i) solution[i] += residual[i];
     }
     if (!dual) {

@@ -28,6 +28,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/pairwise.h"
+
 n4m_split_kmeans_state_t* n4m_split_kmeans_state_new(double test_size,
                                                       uint64_t seed,
                                                       int32_t max_iter) {
@@ -45,31 +47,28 @@ void n4m_split_kmeans_state_free(n4m_split_kmeans_state_t* state) {
     free(state);
 }
 
-/* Squared Euclidean distance from X[i, :] to centroid `c`. */
-static double sq_dist(const double* X, int64_t i, int64_t cols, const double* c) {
-    double s = 0.0;
-    for (int64_t k = 0; k < cols; ++k) {
-        const double d = X[i * cols + k] - c[k];
-        s += d * d;
+/* Squared Euclidean distances of every packed row to `c`. `out` has N4M_PACK values for
+ * each block. */
+static void squared_distances(const n4m_packed_rows_t* packed, const double* c, double* out) {
+    for (int64_t b = 0; b < packed->count; ++b) {
+        n4m_block_squared_distances(packed, b, c, out + b * N4M_PACK);
     }
-    return s;
 }
 
 /* k-means++ initialisation. Writes k * cols doubles into `centroids`.
  * Updates `closest_sq[i]` = squared distance from sample i to its closest
- * already-chosen centroid. Returns N4M_OK or an error code. */
-static n4m_status_t kmeans_plus_plus_init(const double* X, int64_t rows,
+ * already-chosen centroid. */
+static void kmeans_plus_plus_init(const double* X, const n4m_packed_rows_t* packed, int64_t rows,
                                            int64_t cols, int64_t k,
                                            n4m_rng_pcg64* rng,
                                            double* centroids,
-                                           double* closest_sq) {
+                                           double* closest_sq, double* distances) {
     /* Centroid 0: uniform random sample. */
     const int64_t first = (int64_t)floor(n4m_split_rng_uniform01(rng) * (double)rows);
     const int64_t first_clamped = (first >= rows) ? rows - 1 : first;
     memcpy(centroids, X + first_clamped * cols, (size_t)cols * sizeof(double));
-    for (int64_t i = 0; i < rows; ++i) {
-        closest_sq[i] = sq_dist(X, i, cols, centroids);
-    }
+    squared_distances(packed, centroids, distances);
+    memcpy(closest_sq, distances, (size_t)rows * sizeof(double));
 
     /* Centroids 1..k-1: weighted by closest_sq. */
     for (int64_t c = 1; c < k; ++c) {
@@ -88,12 +87,11 @@ static n4m_status_t kmeans_plus_plus_init(const double* X, int64_t rows,
         memcpy(centroids + c * cols, X + pick * cols,
                (size_t)cols * sizeof(double));
         /* Update closest_sq with the new centroid. */
+        squared_distances(packed, centroids + c * cols, distances);
         for (int64_t i = 0; i < rows; ++i) {
-            const double d = sq_dist(X, i, cols, centroids + c * cols);
-            if (d < closest_sq[i]) closest_sq[i] = d;
+            if (distances[i] < closest_sq[i]) closest_sq[i] = distances[i];
         }
     }
-    return N4M_OK;
 }
 
 /* Lloyd iteration: assign each sample to its closest centroid, recompute
@@ -103,22 +101,30 @@ static n4m_status_t kmeans_plus_plus_init(const double* X, int64_t rows,
  * buffers owned by the caller. They are zeroed at entry on every iteration
  * so the caller does not pay the malloc/free cost per Lloyd step. Mirrors
  * the AsLS L_buf / D_buf hoisting pattern. */
-static int lloyd_step(const double* X, int64_t rows, int64_t cols,
+static int lloyd_step(const double* X, const n4m_packed_rows_t* packed, int64_t rows, int64_t cols,
                        int64_t k, double* centroids,
                        int64_t* assignments,
                        double*  new_centroids,
                        int64_t* counts) {
     int changed = 0;
-    for (int64_t i = 0; i < rows; ++i) {
-        int64_t best_c = 0;
-        double  best_d = sq_dist(X, i, cols, centroids);
+    for (int64_t b = 0; b < packed->count; ++b) {
+        double best_d[N4M_PACK], d[N4M_PACK];
+        int64_t best_c[N4M_PACK] = {0};
+        n4m_block_squared_distances(packed, b, centroids, best_d);
         for (int64_t c = 1; c < k; ++c) {
-            const double d = sq_dist(X, i, cols, centroids + c * cols);
-            if (d < best_d) { best_d = d; best_c = c; }
+            n4m_block_squared_distances(packed, b, centroids + c * cols, d);
+            for (int l = 0; l < N4M_PACK; ++l) {
+                if (d[l] < best_d[l]) {
+                    best_d[l] = d[l];
+                    best_c[l] = c;
+                }
+            }
         }
-        if (assignments[i] != best_c) {
-            assignments[i] = best_c;
-            changed = 1;
+        for (int64_t i = b * N4M_PACK; i < rows && i < (b + 1) * N4M_PACK; ++i) {
+            if (assignments[i] != best_c[i % N4M_PACK]) {
+                assignments[i] = best_c[i % N4M_PACK];
+                changed = 1;
+            }
         }
     }
     /* Recompute centroids. Empty clusters: leave centroid in place. */
@@ -165,58 +171,49 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
     double*  centroids     = (double*)malloc((size_t)k * (size_t)cols
                                               * sizeof(double));
     double*  closest_sq    = (double*)malloc((size_t)rows * sizeof(double));
+    double*  distances     = (double*)malloc((size_t)(rows + N4M_PACK) * sizeof(double));
     int64_t* assignments   = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
     double*  new_centroids = (double*)malloc((size_t)k * (size_t)cols
                                               * sizeof(double));
     int64_t* counts        = (int64_t*)malloc((size_t)k * sizeof(int64_t));
-    if (centroids == NULL || closest_sq == NULL || assignments == NULL ||
-        new_centroids == NULL || counts == NULL) {
-        free(centroids); free(closest_sq); free(assignments);
-        free(new_centroids); free(counts);
-        return N4M_ERR_OUT_OF_MEMORY;
+    int64_t* picked        = (int64_t*)malloc((size_t)k * sizeof(int64_t));
+    char*    in_train      = (char*)calloc((size_t)rows, sizeof(char));
+    n4m_packed_rows_t packed = {NULL, 0, 0, 0};
+    st = n4m_pack_rows(X, rows, cols, &packed);
+    if (centroids == NULL || closest_sq == NULL || distances == NULL || assignments == NULL ||
+        new_centroids == NULL || counts == NULL || picked == NULL || in_train == NULL) {
+        st = N4M_ERR_OUT_OF_MEMORY;
     }
+    if (st != N4M_OK) goto done;
     for (int64_t i = 0; i < rows; ++i) assignments[i] = -1;
 
     n4m_rng_pcg64 rng;
     n4m_pcg64_engine_seed(&rng, state->seed);
 
-    st = kmeans_plus_plus_init(X, rows, cols, k, &rng, centroids, closest_sq);
-    if (st != N4M_OK) {
-        free(centroids); free(closest_sq); free(assignments);
-        free(new_centroids); free(counts);
-        return st;
-    }
+    kmeans_plus_plus_init(X, &packed, rows, cols, k, &rng, centroids, closest_sq, distances);
     for (int32_t it = 0; it < state->max_iter; ++it) {
-        if (!lloyd_step(X, rows, cols, k, centroids, assignments,
+        if (!lloyd_step(X, &packed, rows, cols, k, centroids, assignments,
                         new_centroids, counts)) break;
     }
 
     /* For each centroid, pick the closest sample (argmin, first on ties).
      * Then deduplicate (np.unique returns sorted). */
-    int64_t* picked = (int64_t*)malloc((size_t)k * sizeof(int64_t));
-    if (picked == NULL) {
-        free(centroids); free(closest_sq); free(assignments);
-        free(new_centroids); free(counts);
-        return N4M_ERR_OUT_OF_MEMORY;
-    }
     for (int64_t c = 0; c < k; ++c) {
         int64_t best_i = 0;
-        double  best_d = state->metric == 0 ? sq_dist(X, 0, cols, centroids + c * cols)
-                : n4m_split_pair_distance(X + 0 * cols, centroids + c * cols, cols, state->metric);
+        if (state->metric == 0) {
+            squared_distances(&packed, centroids + c * cols, distances);
+        } else {
+            for (int64_t i = 0; i < rows; ++i) {
+                distances[i] = n4m_split_pair_distance(X + i * cols, centroids + c * cols, cols,
+                                                       state->metric);
+            }
+        }
         for (int64_t i = 1; i < rows; ++i) {
-            const double d = state->metric == 0 ? sq_dist(X, i, cols, centroids + c * cols)
-                : n4m_split_pair_distance(X + i * cols, centroids + c * cols, cols, state->metric);
-            if (d < best_d) { best_d = d; best_i = i; }
+            if (distances[i] < distances[best_i]) best_i = i;
         }
         picked[c] = best_i;
     }
     /* Deduplicate via flag bitmap. */
-    char* in_train = (char*)calloc((size_t)rows, sizeof(char));
-    if (in_train == NULL) {
-        free(centroids); free(closest_sq); free(assignments);
-        free(new_centroids); free(counts); free(picked);
-        return N4M_ERR_OUT_OF_MEMORY;
-    }
     for (int64_t c = 0; c < k; ++c) in_train[picked[c]] = 1;
     int64_t actual_n_train = 0;
     for (int64_t i = 0; i < rows; ++i) if (in_train[i]) ++actual_n_train;
@@ -226,18 +223,16 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
     int64_t actual_n_test = rows - actual_n_train;
 
     st = n4m_split_result_alloc(out, actual_n_train, actual_n_test);
-    if (st != N4M_OK) {
-        free(centroids); free(closest_sq); free(assignments);
-        free(new_centroids); free(counts); free(picked); free(in_train);
-        return st;
-    }
+    if (st != N4M_OK) goto done;
     int64_t ti = 0, te = 0;
     for (int64_t i = 0; i < rows; ++i) {
         if (in_train[i]) out->train_idx[ti++] = i;
         else             out->test_idx[te++]  = i;
     }
 
-    free(centroids); free(closest_sq); free(assignments);
+done:
+    free(centroids); free(closest_sq); free(distances); free(assignments);
     free(new_centroids); free(counts); free(picked); free(in_train);
-    return N4M_OK;
+    n4m_packed_rows_free(&packed);
+    return st;
 }

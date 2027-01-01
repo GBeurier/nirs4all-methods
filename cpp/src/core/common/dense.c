@@ -370,21 +370,46 @@ n4m_status_t n4m_cholesky(double* A, int64_t n) {
     return N4M_OK;
 }
 
-void n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q) {
-    for (int64_t k = 0; k < n; ++k) {
-        const double* row = R + k * n;
-        double* solved = B + k * q;
-        for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
-        for (int64_t i = k + 1; i < n; ++i) {
-            for (int64_t t = 0; t < q; ++t) B[i * q + t] -= row[i] * solved[t];
+enum { SOLVE_BLOCK = 64 };
+
+n4m_status_t n4m_forward_solve(const double* R, int64_t n, double* B, int64_t q) {
+    for (int64_t start = 0; start < n; start += SOLVE_BLOCK) {
+        const int64_t end = start + SOLVE_BLOCK < n ? start + SOLVE_BLOCK : n;
+        for (int64_t k = start; k < end; ++k) {
+            const double* row = R + k * n;
+            double* solved = B + k * q;
+            for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
+            for (int64_t i = k + 1; i < end; ++i) {
+                for (int64_t t = 0; t < q; ++t) B[i * q + t] -= row[i] * solved[t];
+            }
+        }
+        if (end == n) break;
+        const n4m_strided_t left = {R + start * n + end, 1, n}, right = {B + start * q, q, 1};
+        const n4m_status_t st = n4m_multiply_add(n - end, q, end - start, -1.0, left, right,
+                                                 B + end * q, q, N4M_WHOLE);
+        if (st != N4M_OK) return st;
+    }
+    return N4M_OK;
+}
+
+n4m_status_t n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q) {
+    n4m_status_t st = n4m_forward_solve(R, n, B, q);
+    for (int64_t end = n; end > 0 && st == N4M_OK; end -= SOLVE_BLOCK) {
+        const int64_t start = end > SOLVE_BLOCK ? end - SOLVE_BLOCK : 0;
+        if (end < n) {
+            const n4m_strided_t left = {R + start * n + end, n, 1}, right = {B + end * q, q, 1};
+            st = n4m_multiply_add(end - start, q, n - end, -1.0, left, right, B + start * q, q,
+                                  N4M_WHOLE);
+            if (st != N4M_OK) return st;
+        }
+        for (int64_t k = end; k-- > start; ) {
+            const double* row = R + k * n;
+            double* solved = B + k * q;
+            for (int64_t j = k + 1; j < end; ++j) {
+                for (int64_t t = 0; t < q; ++t) solved[t] -= row[j] * B[j * q + t];
+            }
+            for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
         }
     }
-    for (int64_t k = n; k-- > 0; ) {
-        const double* row = R + k * n;
-        double* solved = B + k * q;
-        for (int64_t j = k + 1; j < n; ++j) {
-            for (int64_t t = 0; t < q; ++t) solved[t] -= row[j] * B[j * q + t];
-        }
-        for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
-    }
+    return st;
 }

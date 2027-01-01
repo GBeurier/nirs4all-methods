@@ -15,8 +15,12 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
+#include <new>
 #include <numeric>
 #include <utility>
+
+#include "core/common/pairwise.h"
 
 namespace n4m::core::hdbscan {
 namespace {
@@ -47,24 +51,23 @@ struct Row {
 // nonzero |x| in [2^-256, 2^256], spread <= 2^32). There every nonzero
 // coordinate difference lies in [2^-308, 2^257], so every squared distance is
 // a normal double and the scikit-learn sum of squares is kept unchanged.
-double euclidean(const double* x, const double* y, std::size_t p) noexcept {
-    double d = 0.0;
-    for (std::size_t k = 0; k < p; ++k) {
-        const double t = x[k] - y[k];
-        d += t * t;
-    }
-    return std::sqrt(d);
+// `out` holds the distances of `x` to the eight rows of a block.
+void euclidean(const n4m_packed_rows_t& rows, std::size_t block, const double* x, double* out) {
+    n4m_block_squared_distances(&rows, static_cast<std::int64_t>(block), x, out);
+    for (int l = 0; l < N4M_PACK; ++l) out[l] = std::sqrt(out[l]);
 }
 
 // Distance to the k-th nearest row, the row itself counted (sklearn
 // `NearestNeighbors.kneighbors(X, min_samples)[:, -1]`).
-std::vector<double> core_distances(const double* x, std::size_t n, std::size_t p,
+std::vector<double> core_distances(const double* x, const n4m_packed_rows_t& rows,
                                    std::size_t k) {
-    std::vector<double> core(n), row(n);
+    const auto n = static_cast<std::size_t>(rows.rows), p = static_cast<std::size_t>(rows.cols);
+    const auto blocks = static_cast<std::size_t>(rows.count);
+    std::vector<double> core(n), row(blocks * N4M_PACK);
     for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < n; ++j) row[j] = euclidean(x + i * p, x + j * p, p);
+        for (std::size_t b = 0; b < blocks; ++b) euclidean(rows, b, x + i * p, &row[b * N4M_PACK]);
         const auto kth = row.begin() + static_cast<std::ptrdiff_t>(k - 1);
-        std::nth_element(row.begin(), kth, row.end());
+        std::nth_element(row.begin(), kth, row.begin() + static_cast<std::ptrdiff_t>(n));
         core[i] = *kth;
     }
     return core;
@@ -72,8 +75,9 @@ std::vector<double> core_distances(const double* x, std::size_t n, std::size_t p
 
 // Prim's algorithm on the implicit mutual-reachability graph
 // (`mst_from_data_matrix`, alpha = 1).
-std::vector<Edge> prim_mst(const double* x, std::size_t n, std::size_t p,
+std::vector<Edge> prim_mst(const double* x, const n4m_packed_rows_t& rows,
                            const std::vector<double>& core) {
+    const auto n = static_cast<std::size_t>(rows.rows), p = static_cast<std::size_t>(rows.cols);
     std::vector<Edge> mst(n - 1);
     std::vector<unsigned char> in_tree(n, 0);
     std::vector<double> min_reachability(n, infinity);
@@ -84,11 +88,17 @@ std::vector<Edge> prim_mst(const double* x, std::size_t n, std::size_t p,
         const double current_core = core[current];
         double new_reachability = DBL_MAX;
         std::size_t source = 0, new_node = 0;
+        double pairs[N4M_PACK];
+        std::size_t loaded = SIZE_MAX;
         for (std::size_t j = 0; j < n; ++j) {
             if (in_tree[j]) continue;
+            if (j / N4M_PACK != loaded) {
+                loaded = j / N4M_PACK;
+                euclidean(rows, loaded, x + current * p, pairs);
+            }
             const double next_min = min_reachability[j];
             const std::size_t next_source = sources[j];
-            const double pair = euclidean(x + current * p, x + j * p, p);
+            const double pair = pairs[j % N4M_PACK];
             const double mutual = std::max(std::max(current_core, core[j]), pair);
             if (mutual < next_min) {
                 min_reachability[j] = mutual;
@@ -202,11 +212,14 @@ std::vector<Row> condense(const std::vector<Merge>& h, std::size_t n, std::size_
 
 Result fit(const double* data, std::int64_t n_rows, std::int64_t n_cols, const Params& params) {
     const auto n = static_cast<std::size_t>(n_rows);
-    const auto p = static_cast<std::size_t>(n_cols);
+    n4m_packed_rows_t packed{};
+    if (n4m_pack_rows(data, n_rows, n_cols, &packed) != N4M_OK) throw std::bad_alloc();
+    const std::unique_ptr<n4m_packed_rows_t, void (*)(n4m_packed_rows_t*)> release(
+        &packed, n4m_packed_rows_free);
     const auto min_size = static_cast<std::size_t>(params.min_cluster_size);
     const std::vector<double> core =
-        core_distances(data, n, p, static_cast<std::size_t>(params.min_samples));
-    std::vector<Edge> mst = prim_mst(data, n, p, core);
+        core_distances(data, packed, static_cast<std::size_t>(params.min_samples));
+    std::vector<Edge> mst = prim_mst(data, packed, core);
     const auto failure = [](Error error) {
         Result failed;
         failed.error = error;

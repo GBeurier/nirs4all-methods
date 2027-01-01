@@ -23,58 +23,6 @@ namespace n4m::core {
 
 namespace {
 
-// In-place lower-triangular Cholesky of an n x n row-major SPD matrix.
-// Zeros out the upper triangle on success. Returns false on a non-
-// positive pivot (matrix is not positive-definite).
-[[nodiscard]] bool cholesky_lower(double* A, std::size_t n) noexcept {
-    for (std::size_t j = 0; j < n; ++j) {
-        double s = A[j * n + j];
-        for (std::size_t k = 0; k < j; ++k) {
-            s -= A[j * n + k] * A[j * n + k];
-        }
-        if (!(s > 0.0)) {
-            return false;
-        }
-        A[j * n + j] = std::sqrt(s);
-        const double inv = 1.0 / A[j * n + j];
-        for (std::size_t i = j + 1; i < n; ++i) {
-            double t = A[i * n + j];
-            for (std::size_t k = 0; k < j; ++k) {
-                t -= A[i * n + k] * A[j * n + k];
-            }
-            A[i * n + j] = t * inv;
-            A[j * n + i] = 0.0;  // zero upper triangle
-        }
-    }
-    return true;
-}
-
-// Forward substitution: solve L @ x = b. L is n x n lower-triangular
-// row-major; x and b are length n.
-void trsv_lower(const double* L, const double* b, double* x,
-                std::size_t n) noexcept {
-    for (std::size_t i = 0; i < n; ++i) {
-        double s = b[i];
-        for (std::size_t k = 0; k < i; ++k) {
-            s -= L[i * n + k] * x[k];
-        }
-        x[i] = s / L[i * n + i];
-    }
-}
-
-// Back substitution: solve L^T @ x = b. Reads only the lower triangle
-// of L (column k for the inner loop corresponds to L^T row k).
-void trsv_upper(const double* L, const double* b, double* x,
-                std::size_t n) noexcept {
-    for (std::size_t i = n; i-- > 0; ) {
-        double s = b[i];
-        for (std::size_t k = i + 1; k < n; ++k) {
-            s -= L[k * n + i] * x[k];
-        }
-        x[i] = s / L[i * n + i];
-    }
-}
-
 // Read a row-major dense double matrix from a n4m_matrix_view_t. Local
 // helper — extra_pls.cpp has the same one in its anonymous namespace.
 [[nodiscard]] n4m_status_t copy_view(Context& ctx,
@@ -188,12 +136,11 @@ n4m_status_t fit_gp_on_scores(
     out.length_scale = length_scale;
     out.noise_level = noise_level;
     out.T_train = T;
-    out.alpha.assign(n, 0.0);
     out.L_lower.assign(n * n, 0.0);
 
-    // Build K (with noise on diagonal) into out.L_lower; Cholesky factors
-    // it in place. RBF: K[i,j] = exp(-||t_i - t_j||² / (2 * ℓ²)).
+    // RBF: K[i,j] = exp(-||t_i - t_j||² / (2 * ℓ²)), with the noise on the diagonal.
     const double inv_2sq = 1.0 / (2.0 * length_scale * length_scale);
+    std::vector<double> R(n * n, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = i; j < n; ++j) {
             double sq = 0.0;
@@ -201,25 +148,23 @@ n4m_status_t fit_gp_on_scores(
                 const double d = T[i * k + c] - T[j * k + c];
                 sq += d * d;
             }
-            const double kij = std::exp(-sq * inv_2sq);
-            out.L_lower[i * n + j] = kij;
-            out.L_lower[j * n + i] = kij;
+            R[i * n + j] = std::exp(-sq * inv_2sq);
         }
-        out.L_lower[i * n + i] += noise_level;  // diagonal noise term
+        R[i * n + i] += noise_level;
     }
-
-    if (!cholesky_lower(out.L_lower.data(), n)) {
+    const n4m_status_t st = n4m_cholesky(R.data(), n_in);
+    if (st == N4M_ERR_OUT_OF_MEMORY) return st;
+    if (st != N4M_OK) {
         ctx.set_error(
             "fit_gp_on_scores: Cholesky of (K + noise·I) failed — "
             "try a larger noise_level or fewer components");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
-
-    // Solve L @ z = y_centered, then L^T @ alpha = z.
-    std::vector<double> z(n, 0.0);
-    trsv_lower(out.L_lower.data(), y_centered.data(), z.data(), n);
-    trsv_upper(out.L_lower.data(), z.data(), out.alpha.data(), n);
-    return N4M_OK;
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j <= i; ++j) out.L_lower[i * n + j] = R[j * n + i];
+    }
+    out.alpha = y_centered;
+    return n4m_cholesky_solve(R.data(), n_in, out.alpha.data(), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -339,29 +284,24 @@ n4m_status_t fit_gpr_pls(
                               + y_mean_scalar;
     }
 
-    // Stage 4: training predictive variance.
-    //   σ²*[i] = K(t_i, t_i) - k_i^T (K + σ²I)^{-1} k_i
-    //          = 1 - v_i^T v_i, where L v_i = k_i (K[:,i] WITHOUT noise term).
-    out.predictive_variance.assign(n, 0.0);
-    std::vector<double> kcol(n, 0.0);
-    std::vector<double> v(n, 0.0);
-    const double inv_2sq = 1.0 / (2.0 * length_scale * length_scale);
+    // Stage 4: training predictive variance K_ii - k_i' A^-1 k_i with A = K + σ²I.
+    // Since K = A - σ²I, it is σ² - σ⁴ (A^-1)_ii, and (A^-1)_ii is the squared norm
+    // of column i of L^-1. This form keeps the small variances accurate.
+    std::vector<double> R(n * n), inverse(n * n, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < n; ++j) {
-            double sq = 0.0;
-            for (std::size_t c = 0; c < k; ++c) {
-                const double d = T[i * k + c] - T[j * k + c];
-                sq += d * d;
-            }
-            kcol[j] = std::exp(-sq * inv_2sq);
-        }
-        trsv_lower(out.gp.L_lower.data(), kcol.data(), v.data(), n);
-        double dot = 0.0;
-        for (double x : v) {
-            dot += x * x;
-        }
-        const double var = 1.0 - dot;
-        out.predictive_variance[i] = (var > 0.0) ? var : 0.0;
+        for (std::size_t j = i; j < n; ++j) R[i * n + j] = out.gp.L_lower[j * n + i];
+        inverse[i * n + i] = 1.0;
+    }
+    st = n4m_forward_solve(R.data(), n_in, inverse.data(), n_in);
+    if (st != N4M_OK) return st;
+    std::vector<double> diagonal(n, 0.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j <= i; ++j) diagonal[j] += inverse[i * n + j] * inverse[i * n + j];
+    }
+    out.predictive_variance.resize(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        out.predictive_variance[i] =
+            std::max(0.0, noise_level - noise_level * noise_level * diagonal[i]);
     }
 
     return N4M_OK;

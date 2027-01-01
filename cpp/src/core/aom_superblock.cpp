@@ -12,12 +12,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <utility>
 #include <vector>
 
 #include "core/aom_operators.hpp"
 #include "core/common/linalg.hpp"
+#include "core/common/pairwise.h"
 #include "core/common/pairwise_sum.h"
 #include "core/common/svd.h"
 #include "core/config.hpp"
@@ -592,22 +594,21 @@ void predict_rows(const Vec& Z, std::size_t cols, const Head& h, std::size_t q,
     }
 }
 
-// Held-out rows (`rows_out` of each oof) of every Ridge candidate from one
-// eigendecomposition V diag(s) V' of the smaller Gram matrix of the training rows:
-// wide block: Zva Ztr' V diag(1 / (s + lambda)) V' (Y - mean) + mean, from Ztr Ztr',
-// otherwise:  Zva V diag(1 / (s + lambda)) V' Ztr' (Y - mean) + mean, from Ztr' Ztr.
+// Held-out rows (`rows_out` of each oof) of every Ridge candidate from the smaller Gram
+// matrix G of the training rows:
+// wide block: Zva Ztr' (G + lambda I)^-1 (Y - mean) + mean, with G = Ztr Ztr',
+// otherwise:  Zva (G + lambda I)^-1 Ztr' (Y - mean) + mean, with G = Ztr' Ztr.
+// A few penalties take one Cholesky factor each. Many of them, or a G + lambda I that is
+// not positive definite to rounding, share one eigendecomposition of G.
 n4m_status_t ridge_path(const std::vector<HeadSpec>& grid, const Vec& Ztr, const Vec& Zva,
                         std::size_t cols, const Vec& Y, std::size_t q, const Index& rows_out,
                         std::vector<Vec>& oof) {
     const std::size_t n = Y.size() / q, m = rows_out.size(), k = std::min(n, cols);
     const bool wide = cols > n;
-    Vec G(k * k), s(k), V(k * k), left(m * k), right(k * q);
+    Vec G(k * k);
     linalg::gemm(wide ? linalg::Trans_No : linalg::Trans_Yes,
                  wide ? linalg::Trans_Yes : linalg::Trans_No, k, k, wide ? cols : n, 1.0,
                  Ztr.data(), cols, Ztr.data(), cols, 0.0, G.data(), k);
-    const n4m_status_t st =
-        n4m_symmetric_eigh(G.data(), static_cast<std::int64_t>(k), s.data(), V.data());
-    if (st != N4M_OK) return st;
     const Vec mean = grid.front().center_y ? column_means(Y, n, q) : Vec(q, 0.0);
     Vec Yc(Y);
     subtract_mean(Yc, n, mean);
@@ -621,11 +622,35 @@ n4m_status_t ridge_path(const std::vector<HeadSpec>& grid, const Vec& Ztr, const
         linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, k, q, n, 1.0, Ztr.data(), cols,
                      Yc.data(), q, 0.0, target.data(), q);
     }
-    linalg::gemm(linalg::Trans_No, linalg::Trans_No, m, k, k, 1.0, (wide ? valid : Zva).data(), k,
+    const Vec& rows = wide ? valid : Zva;
+    const auto order = static_cast<std::int64_t>(k);
+    constexpr std::size_t kMaxFactors = 16;
+    std::size_t done = 0;
+    for (; grid.size() <= kMaxFactors && done < grid.size(); ++done) {
+        Vec factor(G), solution(wide ? Yc : target), predicted(m * q);
+        for (std::size_t a = 0; a < k; ++a) factor[a * k + a] += grid[done].lambda;
+        n4m_status_t st = n4m_cholesky(factor.data(), order);
+        if (st == N4M_OK)
+            st = n4m_cholesky_solve(factor.data(), order, solution.data(),
+                                    static_cast<std::int64_t>(q));
+        if (st == N4M_ERR_NUMERICAL_FAILURE) break;
+        if (st != N4M_OK) return st;
+        linalg::gemm(linalg::Trans_No, linalg::Trans_No, m, q, k, 1.0, rows.data(), k,
+                     solution.data(), q, 0.0, predicted.data(), q);
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t t = 0; t < q; ++t)
+                oof[done][rows_out[i] * q + t] = predicted[i * q + t] + mean[t];
+        }
+    }
+    if (done == grid.size()) return N4M_OK;
+    Vec s(k), V(k * k), left(m * k), right(k * q);
+    const n4m_status_t st = n4m_symmetric_eigh(G.data(), order, s.data(), V.data());
+    if (st != N4M_OK) return st;
+    linalg::gemm(linalg::Trans_No, linalg::Trans_No, m, k, k, 1.0, rows.data(), k,
                  V.data(), k, 0.0, left.data(), k);
     linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, k, q, k, 1.0, V.data(), k,
                  (wide ? Yc : target).data(), q, 0.0, right.data(), q);
-    for (std::size_t c = 0; c < grid.size(); ++c) {
+    for (std::size_t c = done; c < grid.size(); ++c) {
         for (std::size_t i = 0; i < m; ++i) {
             for (std::size_t t = 0; t < q; ++t) {
                 double acc = 0.0;
@@ -1142,18 +1167,20 @@ n4m_status_t local_ridge(Context& ctx, const n4m_matrix_view_t& X, const n4m_mat
     }
     Vec result(m * q);
     Index order = iota_index(n);
-    Vec distances(n);
+    n4m_packed_rows_t packed{};
+    st = n4m_pack_rows(x.data(), X.rows, X.cols, &packed);
+    if (st != N4M_OK) return st;
+    const std::unique_ptr<n4m_packed_rows_t, void (*)(n4m_packed_rows_t*)> owner(
+        &packed, n4m_packed_rows_free);
+    Vec distances(static_cast<std::size_t>(packed.count * N4M_PACK));
     for (std::size_t i = 0; i < m; ++i) {
         Head local;
         if (beta > 0 && k < n) {
             // Squared kernel distance K(q,q) - 2 K(q,r) + K(r,r), from the differences
             // so that close rows do not cancel.
-            for (std::size_t r = 0; r < n; ++r) {
-                distances[r] = 0.0;
-                for (std::size_t j = 0; j < p; ++j) {
-                    const double d = x[r * p + j] - z[i * p + j];
-                    distances[r] += d * d;
-                }
+            for (std::int64_t b = 0; b < packed.count; ++b) {
+                n4m_block_squared_distances(&packed, b, z.data() + i * p,
+                                            distances.data() + b * N4M_PACK);
             }
             std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(k),
                               order.end(), [&](std::size_t a, std::size_t b) {

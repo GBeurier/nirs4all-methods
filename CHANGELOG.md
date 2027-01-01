@@ -20,6 +20,8 @@ The selection of variables is faster, with the same choices. `SPA` factors each 
 
 Every PLS fit checks and copies its data once instead of three times and uses the shared matrix-vector products. On 1000 samples and 200 variables `UVE`, `EMCUVE` and `PSO` are 2 to 3 times faster, `VSN` 6 times and `OnPLS` more than 20 times, with the same results.
 
+`GPRPLS`, `ExponentialPLS`, `ECR`, `LocalRidge`, `HDBSCAN`, the K-means splitter, the MCD outlier filters and the AOM Ridge grids use the shared block products and factorizations. The predictive variance of `GPRPLS` is computed from the inverse of the noisy kernel, so that small variances keep their digits.
+
 Several methods are faster on large data, with the same results to the last bit:
 
 - The methods that use the shared QR factorization or the shared product of matrices, which now works by blocks.
