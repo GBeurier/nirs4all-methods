@@ -14,7 +14,9 @@
 
 #include "core/aom_operators.hpp"
 #include "core/aom_robust_hpo.hpp"
+#include "core/common/dense.h"
 #include "core/common/matrix_view.hpp"
+#include "core/common/nonnegative_qp.hpp"
 #include "core/operator_entry.hpp"
 #include "core/ridge.hpp"
 
@@ -295,94 +297,38 @@ double rmse_from_candidate(const std::vector<double>& Z,
     return std::sqrt(sse / static_cast<double>(rows));
 }
 
-std::vector<double> project_simplex(std::vector<double> values) {
-    const std::size_t k = values.size();
-    if (k == 0) return values;
-    std::vector<double> sorted = values;
-    std::sort(sorted.begin(), sorted.end(), std::greater<double>());
-    double cumsum = 0.0;
-    std::size_t rho = 0;
-    bool have = false;
-    for (std::size_t i = 0; i < k; ++i) {
-        cumsum += sorted[i];
-        const double theta = (cumsum - 1.0) / static_cast<double>(i + 1U);
-        if (sorted[i] - theta > 0.0) {
-            rho = i;
-            have = true;
-        }
-    }
-    if (!have) {
-        return std::vector<double>(k, 1.0 / static_cast<double>(k));
-    }
-    double active_sum = 0.0;
-    for (std::size_t i = 0; i <= rho; ++i) active_sum += sorted[i];
-    const double theta = (active_sum - 1.0) / static_cast<double>(rho + 1U);
-    double total = 0.0;
-    for (double& v : values) {
-        v = std::max(v - theta, 0.0);
-        total += v;
-    }
-    if (total <= 0.0 || !std::isfinite(total)) {
-        return std::vector<double>(k, 1.0 / static_cast<double>(k));
-    }
-    for (double& v : values) v /= total;
-    return values;
-}
-
-std::vector<double> solve_simplex_qp(const std::vector<double>& Z,
-                                     const std::vector<double>& y,
-                                     std::int64_t n_rows,
-                                     std::int64_t n_candidates,
-                                     std::int64_t n_targets,
-                                     double regularizer) {
+// Minimum of |y - Z w|^2 / var(y) + lambda |w - 1/k|^2 over w >= 0, sum w = 1.
+// Dividing by the variance makes lambda independent of the unit of y.
+n4m_status_t blending_weights(const std::vector<double>& Z, const std::vector<double>& y,
+                              std::int64_t n_rows, std::int64_t n_candidates,
+                              std::int64_t n_targets, double regularizer,
+                              std::vector<double>& weights) {
     const auto rows = static_cast<std::size_t>(n_rows);
     const auto k = static_cast<std::size_t>(n_candidates);
-    const double lam = std::max(regularizer, 0.0);
-    std::vector<double> uniform(k, 1.0 / static_cast<double>(k));
-    std::vector<double> ztz(k * k, 0.0);
-    std::vector<double> zty(k, 0.0);
-    // The weights sum to 1, so removing the mean of each target from Z and y
-    // keeps the solution, and the gradient steps no longer depend on that mean.
     const auto q = static_cast<std::size_t>(n_targets);
-    std::vector<double> mean(q, 0.0);
+    // The weights sum to 1, so removing the mean of each target from Z and y
+    // keeps the solution.
+    std::vector<double> mean(q, 0.0), centred(rows * k), h(k * k, 0.0), c(k, 0.0);
     for (std::size_t r = 0; r < rows; ++r) mean[r % q] += y[r] / static_cast<double>(rows / q);
+    double yy = 0.0;
     for (std::size_t r = 0; r < rows; ++r) {
-        const double m = mean[r % q];
+        const double target = y[r] - mean[r % q];
+        yy += target * target;
         for (std::size_t i = 0; i < k; ++i) {
-            const double zi = Z[r * k + i] - m;
-            zty[i] += zi * (y[r] - m);
-            for (std::size_t j = 0; j < k; ++j) {
-                ztz[i * k + j] += zi * (Z[r * k + j] - m);
-            }
+            centred[r * k + i] = Z[r * k + i] - mean[r % q];
+            c[i] += centred[r * k + i] * target;
         }
     }
-    double frob = 0.0;
-    for (const double v : ztz) frob += v * v;
-    const double step = 1.0 / std::max(std::sqrt(frob) + lam, 1e-12);
-    std::vector<double> weights = uniform;
-    std::vector<double> grad(k, 0.0);
-    for (std::int32_t iter = 0; iter < 2000; ++iter) {
-        std::fill(grad.begin(), grad.end(), 0.0);
-        for (std::size_t i = 0; i < k; ++i) {
-            double g = -zty[i] + lam * (weights[i] - uniform[i]);
-            for (std::size_t j = 0; j < k; ++j) {
-                g += ztz[i * k + j] * weights[j];
-            }
-            grad[i] = g;
-        }
-        std::vector<double> updated(k, 0.0);
-        for (std::size_t i = 0; i < k; ++i) {
-            updated[i] = weights[i] - step * grad[i];
-        }
-        updated = project_simplex(std::move(updated));
-        double l1 = 0.0;
-        for (std::size_t i = 0; i < k; ++i) {
-            l1 += std::fabs(updated[i] - weights[i]);
-        }
-        weights = std::move(updated);
-        if (l1 <= 1e-12) break;
+    const auto cols = static_cast<std::int64_t>(k);
+    const n4m_status_t status = n4m_multiply_add(cols, cols, n_rows, 1.0, {centred.data(), 1, cols},
+                                                 {centred.data(), cols, 1}, h.data(), cols, N4M_WHOLE);
+    if (status != N4M_OK) return status;
+    const double penalty = regularizer * yy / static_cast<double>(rows);
+    for (std::size_t i = 0; i < k; ++i) {
+        h[i * k + i] += penalty;
+        c[i] += penalty / static_cast<double>(k);
     }
-    return weights;
+    return detail::solve_nonnegative_qp(std::move(h), c, detail::WeightSum::kOne, weights);
 }
 
 void blend_predictions(const std::vector<double>& candidates,
@@ -542,8 +488,12 @@ n4m_status_t fit_aom_ridge_blender(Context& ctx,
         }
     }
 
-    out.weights = solve_simplex_qp(out.oof_candidate_predictions, Yall, n_flat,
-                                   n_candidates, q, regularizer);
+    st = blending_weights(out.oof_candidate_predictions, Yall, n_flat, n_candidates, q,
+                          regularizer, out.weights);
+    if (st != N4M_OK) {
+        ctx.set_error("AOM Ridge blender: the weights did not converge");
+        return st;
+    }
     out.input_coefficients.assign(static_cast<std::size_t>(p * q), 0.0);
     out.intercept.assign(static_cast<std::size_t>(q), 0.0);
     for (std::int64_t c = 0; c < n_candidates; ++c) {

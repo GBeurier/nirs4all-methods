@@ -544,16 +544,16 @@ def test_saps_leading_pca_ridge_numpy(rotate, components, intercept, check):
 
     def augment(data):
         scores = (data - center) @ directions[:components].T
-        columns = [data, score_weight * scores]
-        if intercept:
-            columns.append(np.ones((len(data), 1)))
-        return np.hstack(columns)
+        return np.hstack([data, score_weight * scores])
 
+    # The penalty leaves the intercept free.
     design = augment(source)
+    x_mean = intercept * design.mean(axis=0)
+    y_mean = intercept * target.mean(axis=0)
     penalty = np.sqrt(ridge) * np.eye(design.shape[1])
     coef = np.linalg.lstsq(
-        np.vstack((design, penalty)),
-        np.vstack((target, np.zeros((len(penalty), 4)))),
+        np.vstack((design - x_mean, penalty)),
+        np.vstack((target - y_mean, np.zeros((len(penalty), 4)))),
         rcond=None,
     )[0]
     method = roles.ScoreAugmentedProjectionStandardization(
@@ -564,7 +564,7 @@ def test_saps_leading_pca_ridge_numpy(rotate, components, intercept, check):
     ).fit(source, X_target=target)
     check(
         method.transform(heldout),
-        augment(heldout) @ coef,
+        (augment(heldout) - x_mean) @ coef + y_mean,
         reference="NumPy SVD and augmented ridge least squares",
         seed=814,
     )

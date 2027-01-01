@@ -785,8 +785,7 @@ void affine_transform_traits_are_exact() {
     N4M_TEST_REQUIRE(inverted == 4);
 }
 
-// The scalers of a target: a constant column gets its constant back, and a
-// range without width has no inverse.
+// The scalers of a target: a constant column gets its constant back.
 void inverse_transform_of_scalers() {
     Ctx ctx;
     Values y = {1.0, 5e-3, 7.0, 3.0, 5e-3, 7.0, 8.0, 5e-3, 7.0};
@@ -820,8 +819,6 @@ void inverse_transform_of_scalers() {
         N4M_TEST_REQUIRE(invert(id, 0.0, 0.0) == N4M_OK);
     N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", -1.0, 1.0) == N4M_OK);
     N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", -2.0, 5.0) == N4M_OK);
-    N4M_TEST_REQUIRE(invert("preprocessing.scaling.normalize", 3.0, 3.0) ==
-                     N4M_ERR_NUMERICAL_FAILURE);
 }
 
 // ---------------------------------------------------------------------------

@@ -167,14 +167,6 @@ estimator:
       type: "double"
       default: 0.0
       min: 0
-    - name: "cd_iters"
-      elided: true
-      active_when:
-        parameter: "policy"
-        values: "[soft]"
-      type: "int"
-      default: 200
-      min: 1
 fq_name: "n4m.model_selection.aom_search.aom_chain_ridge_pls"
 leaf: "aom_chain_ridge_pls"
 legacy_ids:

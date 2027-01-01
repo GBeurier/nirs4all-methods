@@ -21,6 +21,7 @@
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
+#include "core/common/unit_magnitude.hpp"
 #include "core/model.hpp"
 #include "core/pls_lda.hpp"
 #include "core/ridge.hpp"
@@ -343,6 +344,9 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
     const auto rows = static_cast<std::int64_t>(n);
     const auto cols = static_cast<std::int64_t>(p);
     const double eps = std::numeric_limits<double>::epsilon();
+    const int x_exponent = detail::scale_to_unit_magnitude(xk);
+    const int y_exponent = detail::scale_to_unit_magnitude(yk);
+    covariance_floor = std::ldexp(covariance_floor, -x_exponent - y_exponent);
     const double y_eps = eps;  // matches np.finfo(yk.dtype).eps for float64
     const int max_iter = 500;
     const double tol = 1e-6;
@@ -518,8 +522,10 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
     for (std::size_t k = 1; prefixes != nullptr && k <= a; ++k) {
         prefixes->emplace_back(p * q);
         nipals_coefficients(W, P_load, Q_load, a, k, p, q, prefixes->back());
+        detail::scale_by_power_of_two(prefixes->back(), y_exponent - x_exponent);
     }
     nipals_coefficients(W, P_load, Q_load, a, a, p, q, coefficients);
+    detail::scale_by_power_of_two(coefficients, y_exponent - x_exponent);
     if (used != nullptr) *used = components_used(W, a);
     return N4M_OK;
 }

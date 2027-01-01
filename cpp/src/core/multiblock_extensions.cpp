@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/unit_magnitude.hpp"
 #include "core/common/centring.hpp"
 #include "core/common/double_double.hpp"
 #include "core/common/linalg.h"
@@ -899,6 +900,8 @@ n4m_status_t fit_o2pls(Context& ctx,
     column_means(Y_buf, n, q, out.y_mean);
     subtract_means(X_buf, n, p, out.x_mean);
     subtract_means(Y_buf, n, q, out.y_mean);
+    const int x_exponent = detail::scale_to_unit_magnitude(X_buf);
+    const int y_exponent = detail::scale_to_unit_magnitude(Y_buf);
 
     // Step 1: deflate X by its components orthogonal to Y. Strategy: at
     // each iteration compute the dominant direction of X' Y to get a
@@ -1036,6 +1039,8 @@ n4m_status_t fit_o2pls(Context& ctx,
                               p, q,
                               static_cast<std::size_t>(n_predictive),
                               out.coefficients);
+    detail::scale_by_power_of_two(out.c_predictive, y_exponent - x_exponent);
+    detail::scale_by_power_of_two(out.coefficients, y_exponent - x_exponent);
 
     ctx.clear_error();
     return N4M_OK;
@@ -1117,14 +1122,14 @@ n4m_status_t fit_so_pls(Context& ctx,
         }
         const std::size_t k_b =
             static_cast<std::size_t>(n_components_per_block[block]);
-        // Smallest X'Y of a component: 1e-6, less for small data, and never below its rounding.
+        // Smallest X'Y of a component: 1e-9 of the data, and never below its rounding.
         // Smallest score: 5e-8 of the block. A weaker one leaves its own error, larger than that
         // rounding, to the later blocks.
         const std::size_t steps = n + std::min(k_b, n);
         const double x_norm = std::sqrt(squared_norm(X_buf));
         const double y_norm = std::sqrt(squared_norm(Y_buf));
         const double floor = std::max(
-            std::min(1e-6, 1e-9 * x_norm * y_norm),
+            1e-9 * x_norm * y_norm,
             rounding_error(X_buf, x_mean, {}, steps) * y_norm +
                 rounding_error(Y_buf, out.y_mean, {}, steps) * x_norm);
         const double score_floor = 2.5e-15 * x_norm * x_norm;

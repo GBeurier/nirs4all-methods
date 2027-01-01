@@ -93,7 +93,8 @@ fn hdbscan_native_witness() {
     };
     let invalid = MatrixRef::row_major(&[0., f64::NAN], 2, 1).unwrap();
     assert!(hdbscan(&ctx, invalid, options).is_err());
-    let oversized = MatrixRef::strided(&[0.], 2_000_000, 1, 0, 0).unwrap();
+    let rows = vec![0.; 2_000_000];
+    let oversized = MatrixRef::row_major(&rows, 2_000_000, 1).unwrap();
     assert_eq!(
         hdbscan(&ctx, oversized, options).unwrap_err().kind,
         n4m::ErrorKind::Unsupported

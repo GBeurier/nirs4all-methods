@@ -50,7 +50,6 @@ aom_pop.aom_chain_ridge_pls:
     Component $h$ receives penalty $\lambda h^\gamma$. The screen and all projections are fold-local.
   quantitative: true
   parameters:
-    cd_iters: Maximum coordinate sweeps per positive lasso mixture.
     rho: Nonnegative lasso penalty in half squared error units for each soft mixture.
     max_mixture_size: Maximum nonzero coefficients by contribution to each score. Zero imposes no cap.
     early_stop_patience: Stop after this many consecutive training residual losses without improvement. Zero disables patience.
@@ -691,7 +690,7 @@ aom_pop.linear_ridge_grid:
     The caller supplies the training partition. The grid depends on the units and scales of its features, and the procedure refuses nonfinite input.
   principle: Use the total calibration predictor variance to set the scale of the ridge penalty grid.
   mathematics: >-
-    Sum the population variances of the raw training columns, floor the trace at `1e-12`, and multiply
+    Sum the population variances of the raw training columns (1 when all columns are constant), and multiply it
     by 50 logarithmically spaced values from `1e-6` to `1e6`.
   quantitative: true
   parameters: {}
@@ -910,7 +909,6 @@ aom_pop.ridge_mkl_superblock:
   quantitative: true
   parameters:
     max_chains: Maximum active operators in greedy sparse kernel selection.
-    nnls_iters: Projected gradient steps for nonnegative least squares on training kernel responses.
     return_kernels: Publish each unweighted, scaled calibration Gram matrix as kernel_0, kernel_1 and so on. Requires quadratic storage per operator.
     zero_trace_threshold: Minimum mean diagonal of a trace-normalized training kernel.
     zero_trace_policy: Refuse or remove zero-trace kernels before simplex normalization when block_scaling is trace.

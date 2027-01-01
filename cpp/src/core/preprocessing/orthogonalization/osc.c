@@ -30,8 +30,8 @@ struct n4m_pp_osc_state_t {
     double* P_ortho;               /* (cols x n_components_storage) row-major */
 };
 
+/* Relative to the size of the data, so the result does not depend on units. */
 static const double kOSC_EPS = 1e-10;
-static const double kOSC_STD_FLOOR = 1e-10;
 
 n4m_pp_osc_state_t* n4m_pp_osc_state_new(int32_t n_components, int scale) {
     if (n_components < 1) {
@@ -133,12 +133,15 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
         }
         for (int64_t j = 0; j < cols; ++j) {
             double s2 = 0.0;
+            double square = 0.0;
             for (int64_t i = 0; i < rows; ++i) {
-                const double d = X[(size_t)i * (size_t)cols + (size_t)j] - X_mean[j];
+                const double v = X[(size_t)i * (size_t)cols + (size_t)j];
+                const double d = v - X_mean[j];
                 s2 += d * d;
+                square += v * v;
             }
             double std = (ddof > 0.0) ? sqrt(s2 / ddof) : 0.0;
-            if (std < kOSC_STD_FLOOR) std = 1.0;
+            if (std <= kOSC_EPS * sqrt(square / rows_d)) std = 1.0;
             X_std[j] = std;
         }
     } else {
@@ -162,7 +165,7 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
             s2 += d * d;
         }
         y_std = (ddof > 0.0) ? sqrt(s2 / ddof) : 0.0;
-        if (y_std < kOSC_STD_FLOOR) y_std = 1.0;
+        if (y_std <= kOSC_EPS * sqrt(dot_n(y, y, rows) / rows_d)) y_std = 1.0;
     } else {
         y_mean = 0.0;
         y_std  = 1.0;
@@ -180,7 +183,9 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
         w_pls[j] = s;
     }
     double norm = sqrt(dot_n(w_pls, w_pls, cols));
-    if (norm < kOSC_EPS) {
+    const double x_norm = sqrt(dot_n(Xc, Xc, rows * cols));
+    const double y_norm = sqrt(dot_n(yc, yc, rows));
+    if (norm <= kOSC_EPS * x_norm * y_norm) {
         free(X_mean); free(X_std); free(Xc); free(yc); free(w_pls);
         free(W_ortho); free(P_ortho); free(w); free(p); free(w_ortho);
         free(p_ortho); free(t_score); free(t_ortho);
@@ -200,7 +205,7 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
             w[j] = s;
         }
         double w_norm = sqrt(dot_n(w, w, cols));
-        if (w_norm < kOSC_EPS) break;
+        if (w_norm <= kOSC_EPS * x_norm * y_norm) break;
         for (int64_t j = 0; j < cols; ++j) w[j] /= w_norm;
 
         /* t = X_res @ w (length rows) */
@@ -212,7 +217,7 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
             t_score[i] = s;
         }
         const double t_norm_sq = dot_n(t_score, t_score, rows);
-        if (t_norm_sq < kOSC_EPS) break;
+        if (sqrt(t_norm_sq) <= kOSC_EPS * x_norm) break;
 
         /* p = X_res^T @ t / t_norm_sq */
         for (int64_t j = 0; j < cols; ++j) {
@@ -227,7 +232,7 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
         const double pw = dot_n(p, w_pls, cols);
         for (int64_t j = 0; j < cols; ++j) w_ortho[j] = p[j] - pw * w_pls[j];
         const double wo_norm = sqrt(dot_n(w_ortho, w_ortho, cols));
-        if (wo_norm < kOSC_EPS) break;
+        if (wo_norm <= kOSC_EPS * sqrt(dot_n(p, p, cols))) break;
         for (int64_t j = 0; j < cols; ++j) w_ortho[j] /= wo_norm;
 
         /* t_ortho = X_res @ w_ortho */
@@ -239,7 +244,7 @@ n4m_status_t n4m_pp_osc_state_fit(n4m_pp_osc_state_t* state,
             t_ortho[i] = s;
         }
         const double to_norm_sq = dot_n(t_ortho, t_ortho, rows);
-        if (to_norm_sq < kOSC_EPS) break;
+        if (sqrt(to_norm_sq) <= kOSC_EPS * x_norm) break;
 
         /* p_ortho = X_res^T @ t_ortho / t_ortho_norm_sq */
         for (int64_t j = 0; j < cols; ++j) {

@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Fit models and pipelines again if you saved them with an earlier release of Methods. This release cannot load them.
 
+These corrections change results:
+
+- Direct standardization, PDS, robust DS and SAPS no longer shrink the intercept with the ridge penalty. An offset between two instruments is now corrected completely.
+- `Detrend`, `IAsLS`, `ModPoly` and `IModPoly` compute their polynomials on positions from -1 to 1. High degrees on long spectra keep their digits.
+- `Normalize` refuses `feature_min` equal to or above `feature_max`.
+- Piecewise MSC returns the mean of the reference window where the reference or the spectrum is flat. The alignment by segments chooses the shift with the largest correlation, as documented: it compared covariances, which favour strong bands.
+- The blending weights of `AOMRidgeBlender` are the exact optimum. The former iteration stopped up to 39 % above it. `regularizer` is now relative to the variance of the response.
+- `AOMChainRidgePLS` with `policy="soft"` and `AOMRidgeMKLSuperblock` with `weight_strategy="sparse_nnls"` solve their nonnegative least squares exactly. The parameters `cd_iters` and `nnls_iters` are removed.
+- The units of the spectra and of the response no longer change, or make fail, the variable weighted SNV variants, `OSC`, `AreaNormalization`, `ECR`, the WVC selection, `OPLS`, `PLSSVD`, `WeightedPLS`, `POPPLS`, `AOMPLSSuperblock`, `AOMChainRidgePLS`, the AOM calibrations, SO-PLS and `MultibranchRegressor`. Their guards against rounding were absolute numbers. `ECR` keeps the components it has found when the data have no more.
+
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 
 `Ridge` solves its system with a Cholesky factorization: 0.05 s instead of 2.7 s on 5,000 samples and 300 variables. Two steps of refinement keep the accuracy of the former QR, which remains for very small penalties. A grid of penalties computes the product of the matrices once. The AOM methods that fit `Ridge` or `RidgePLS` are 4 to 7 times faster on 400 samples and 120 variables. The QR factorization works by blocks when there are more than 64 columns. Only the last digits of these methods change.

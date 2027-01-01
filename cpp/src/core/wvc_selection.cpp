@@ -191,6 +191,7 @@ n4m_status_t select_by_wvc(Context& ctx,
         const auto comps = static_cast<std::size_t>(n_components);
         center_scale_columns(xwork, rows, cols);
         center_response(ywork);
+        const double y_norm = std::sqrt(dot(ywork, ywork));
 
         out.weights_w.assign(cols * comps, 0.0);
         out.loadings_p.assign(cols * comps, 0.0);
@@ -207,7 +208,7 @@ n4m_status_t select_by_wvc(Context& ctx,
                 }
             }
             double w_norm = std::sqrt(dot(w, w));
-            if (!(w_norm > std::numeric_limits<double>::epsilon())) {
+            if (!(w_norm > std::numeric_limits<double>::epsilon() * y_norm)) {
                 ctx.set_error("WVC-PLS covariance vector collapsed");
                 out = WvcSelectionResult{};
                 return N4M_ERR_INVALID_ARGUMENT;
@@ -271,7 +272,7 @@ n4m_status_t select_by_wvc(Context& ctx,
             for (std::size_t prev = 0; prev <= comp; ++prev) {
                 denominator += ee[prev] * ss[prev];
             }
-            if (!(std::fabs(denominator) > std::numeric_limits<double>::epsilon())) {
+            if (!(denominator > 0.0)) {
                 ctx.set_error("WVC-PLS denominator collapsed");
                 out = WvcSelectionResult{};
                 return N4M_ERR_INVALID_ARGUMENT;
@@ -366,6 +367,7 @@ n4m_status_t select_by_wvc_threshold(Context& ctx,
         const auto comps = static_cast<std::size_t>(n_components);
         center_scale_columns(xwork, rows, cols);
         center_response(ywork);
+        const double y_norm = std::sqrt(dot(ywork, ywork));
 
         std::vector<double> weights(cols * comps, 0.0);
         std::vector<double> loadings(cols * comps, 0.0);
@@ -406,7 +408,7 @@ n4m_status_t select_by_wvc_threshold(Context& ctx,
                 }
             }
             const double w_norm = std::sqrt(dot(w, w));
-            if (!(w_norm > std::numeric_limits<double>::epsilon())) {
+            if (!(w_norm > std::numeric_limits<double>::epsilon() * y_norm)) {
                 ctx.set_error("WVC-PLS covariance vector collapsed");
                 return N4M_ERR_NUMERICAL_FAILURE;
             }

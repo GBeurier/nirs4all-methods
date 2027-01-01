@@ -552,7 +552,6 @@ n4m_status_t fit_ridge_mkl_superblock(n4m_context_t* ctx, n4m_config_t*, const P
     o.drop_zero = params.get_int("zero_trace_policy") == 1;
     o.trace_threshold = params.get_double("zero_trace_threshold");
     o.return_kernels = params.get_bool("return_kernels");
-    o.nnls_iters = to_i32(params.get_int("nnls_iters"));
     o.max_chains = to_i32(params.get_int("max_chains"));
     return fit_superblock(ctx, params, in, std::move(o), out);
 }
@@ -634,7 +633,6 @@ n4m_status_t fit_chain_ridge_pls(n4m_context_t* ctx, n4m_config_t*, const Params
     o.gamma = params.get_double("component_shrinkage_gamma");
     o.patience = to_i32(params.get_int("early_stop_patience"));
     o.mixture_size = to_i32(params.get_int("max_mixture_size"));
-    o.cd_iters = to_i32(params.get_int("cd_iters"));
     o.rho = params.get_double("rho");
     component_grid(params, in, ids, o.components);
     o.lambdas = params.get_doubles("ridge_lambdas");

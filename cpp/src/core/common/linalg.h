@@ -40,6 +40,11 @@ extern "C" {
 n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
                                 double* tau);
 
+/* Powers 0 .. terms - 1 of the channel position mapped to [-1, 1], in the
+ * row-major (channels x terms) V. The mapping keeps high orders well
+ * conditioned on wide spectra. */
+void n4m_polynomial_basis(int64_t channels, int64_t terms, double* V);
+
 /* Apply Q^T (transpose of the orthogonal factor) to a length-rows vector b
  * in place. Uses the Householder vectors stored below the diagonal of A and
  * the scaling factors in tau. Both come from a successful n4m_householder_qr

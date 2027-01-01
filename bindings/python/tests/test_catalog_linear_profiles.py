@@ -248,14 +248,8 @@ def test_direct_standardization_matches_sklearn_ridge(
 
 
 def _ridge_transfer(training, held_out, target, intercept):
-    # The coefficient of the last, constant column is penalized like the others.
-    if intercept:
-        training = np.column_stack((training, np.ones(len(training))))
-        held_out = np.column_stack((held_out, np.ones(len(held_out))))
-    reference = Ridge(alpha=0.25, solver="svd", fit_intercept=False).fit(
-        training, target
-    )
-    return reference.predict(held_out)
+    reference = Ridge(alpha=0.25, solver="svd", fit_intercept=intercept)
+    return reference.fit(training, target).predict(held_out)
 
 
 @pytest.mark.parametrize("window", [1, 5])

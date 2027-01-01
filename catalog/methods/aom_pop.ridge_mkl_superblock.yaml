@@ -148,14 +148,6 @@ estimator:
       elided: true
       type: "bool"
       default: false
-    - name: "nnls_iters"
-      elided: true
-      active_when:
-        parameter: "weight_strategy"
-        values: "[sparse_nnls]"
-      type: "int"
-      default: 200
-      min: 1
     - name: "max_chains"
       elided: true
       active_when:

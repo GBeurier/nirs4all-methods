@@ -148,14 +148,7 @@ n4m_status_t n4m_pp_modpoly_state_apply(const n4m_pp_modpoly_state_t* state,
         st = N4M_ERR_OUT_OF_MEMORY;
         goto done;
     }
-    for (int64_t i = 0; i < cols; ++i) {
-        const double xi = cols > 1 ? -1.0 + 2.0 * (double)i / (double)(cols - 1) : 0.0;
-        double power = 1.0;
-        for (int64_t j = 0; j < p; ++j) {
-            V[(size_t)i * (size_t)p + (size_t)j] = power;
-            power *= xi;
-        }
-    }
+    n4m_polynomial_basis(cols, p, V);
     memcpy(V_qr, V, vn * sizeof(double));
     st = n4m_householder_qr(V_qr, cols, p, tau);
     if (st != N4M_OK) goto done;

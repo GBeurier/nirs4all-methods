@@ -105,93 +105,6 @@ void add_product(std::size_t m, std::size_t n, std::size_t depth, n4m_strided_t 
     }
 }
 
-// Solves a x = b by elimination with pivoting for all the columns of b (n x q) at once.
-bool solve_linear(std::vector<double> a, std::vector<double> b,
-                  std::size_t n, std::size_t q, std::vector<double>& x) {
-    for (std::size_t k = 0; k < n; ++k) {
-        std::size_t pivot = k;
-        double best = std::fabs(a[k * n + k]);
-        for (std::size_t i = k + 1; i < n; ++i) {
-            const double v = std::fabs(a[i * n + k]);
-            if (v > best) {
-                best = v;
-                pivot = i;
-            }
-        }
-        if (best <= std::numeric_limits<double>::epsilon()) return false;
-        if (pivot != k) {
-            std::swap_ranges(a.data() + k * n + k, a.data() + (k + 1) * n, a.data() + pivot * n + k);
-            std::swap_ranges(b.data() + k * q, b.data() + (k + 1) * q, b.data() + pivot * q);
-        }
-        const double* const ak = &a[k * n];
-        const double* const bk = &b[k * q];
-        for (std::size_t i = k + 1; i < n; ++i) {
-            double* const ai = &a[i * n];
-            double* const bi = &b[i * q];
-            const double factor = ai[k] / ak[k];
-            for (std::size_t j = k + 1; j < n; ++j) ai[j] -= factor * ak[j];
-            for (std::size_t t = 0; t < q; ++t) bi[t] -= factor * bk[t];
-        }
-    }
-    x = std::move(b);
-    for (std::size_t i = n; i-- > 0; ) {
-        const double* const ai = &a[i * n];
-        double* const xi = &x[i * q];
-        for (std::size_t j = i + 1; j < n; ++j) {
-            const double* const xj = &x[j * q];
-            for (std::size_t t = 0; t < q; ++t) xi[t] -= ai[j] * xj[t];
-        }
-        for (std::size_t t = 0; t < q; ++t) xi[t] /= ai[i];
-    }
-    return true;
-}
-
-std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
-                            bool intercept, double ridge) {
-    const std::size_t p = to_index(x.cols) + (intercept ? 1 : 0);
-    const std::size_t q = to_index(y.cols);
-    std::vector<double> xtx(p * p, 0.0);
-    std::vector<double> xty(p * q, 0.0);
-    std::vector<double> coef;
-    if (q == 0) return coef;
-
-    const std::size_t n = to_index(x.rows);
-    std::vector<double> design(n * p, 1.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        std::copy_n(x.data + i * to_index(x.cols), to_index(x.cols), design.data() + i * p);
-    }
-    add_product(p, p, n, columns_of(design.data(), p), rows_of(design.data(), p), xtx.data(), p,
-                N4M_UPPER);
-    add_product(p, q, n, columns_of(design.data(), p), rows_of(y.data, q), xty.data(), q);
-    for (std::size_t a = 0; a < p; ++a) {
-        for (std::size_t b = 0; b < a; ++b) xtx[a * p + b] = xtx[b * p + a];
-        if (ridge > 0.0) xtx[a * p + a] += ridge;
-    }
-    std::vector<double> factor = xtx;
-    bool positive = n4m_cholesky(factor.data(), static_cast<std::int64_t>(p)) == N4M_OK;
-    for (std::size_t a = 0; positive && a < p; ++a) {
-        const double pivot = factor[a * p + a];
-        positive = pivot * pivot > std::numeric_limits<double>::epsilon();
-    }
-    if (positive) {
-        const n4m_status_t st = n4m_cholesky_solve(factor.data(), static_cast<std::int64_t>(p),
-                                                   xty.data(), static_cast<std::int64_t>(q));
-        if (st != N4M_OK) throw st;
-        return xty;
-    }
-    if (!solve_linear(xtx, xty, p, q, coef)) {
-        double diag_scale = 0.0;
-        for (std::size_t a = 0; a < p; ++a) diag_scale += std::fabs(xtx[a * p + a]);
-        diag_scale = diag_scale > 0.0 ? diag_scale / static_cast<double>(p) : 1.0;
-        const double jitter = (ridge > 0.0 ? ridge * 1e-8 : 1e-12) * diag_scale;
-        for (std::size_t a = 0; a < p; ++a) xtx[a * p + a] += jitter;
-        if (!solve_linear(std::move(xtx), std::move(xty), p, q, coef)) {
-            throw N4M_ERR_NUMERICAL_FAILURE;
-        }
-    }
-    return coef;
-}
-
 double quantile_sorted(std::vector<double> values, double q) {
     if (values.empty()) return 0.0;
     std::sort(values.begin(), values.end());
@@ -270,6 +183,41 @@ struct DSState {
     std::vector<double> coef;
 };
 
+// Column means, or zeros without an intercept.
+std::vector<double> offsets(const MatrixIn& m, bool fit_intercept) {
+    const std::size_t rows = to_index(m.rows);
+    const std::size_t cols = to_index(m.cols);
+    std::vector<double> mean(cols, 0.0);
+    if (!fit_intercept) return mean;
+    for (std::size_t i = 0; i < rows; ++i) {
+        for (std::size_t j = 0; j < cols; ++j) mean[j] += at(m, i, j);
+    }
+    for (double& v : mean) v /= static_cast<double>(rows);
+    return mean;
+}
+
+std::vector<double> centred_rows(const MatrixIn& m, const std::vector<double>& mean) {
+    const std::size_t rows = to_index(m.rows);
+    const std::size_t cols = to_index(m.cols);
+    std::vector<double> out(rows * cols);
+    for (std::size_t i = 0; i < rows; ++i) {
+        for (std::size_t j = 0; j < cols; ++j) out[i * cols + j] = at(m, i, j) - mean[j];
+    }
+    return out;
+}
+
+// Appends the row mean_t - mean_s' coef to the slopes (p x q).
+void append_intercept_row(const std::vector<double>& mean_s, const std::vector<double>& mean_t,
+                          std::vector<double>& coef) {
+    const std::size_t p = mean_s.size();
+    const std::size_t q = mean_t.size();
+    coef.insert(coef.end(), mean_t.begin(), mean_t.end());
+    double* const offset = coef.data() + p * q;
+    for (std::size_t a = 0; a < p; ++a) {
+        for (std::size_t j = 0; j < q; ++j) offset[j] -= coef[a * q + j] * mean_s[a];
+    }
+}
+
 // Minimum-norm least-squares DS map (Wang, Veltkamp and Kowalski 1991, as
 // pycaltransfer ds_pc_transfer_fit with every component of the source):
 // F = pinv(Xs) Xt on column-centred rows when an intercept is fitted, with
@@ -277,31 +225,13 @@ struct DSState {
 // values above max(n, p) * eps * norm(Xs), Xs before centring because the
 // rounding of the centring follows it. So fewer pairs than channels + 1 give
 // the minimum-norm map instead of an arbitrary exact fit.
-// `normal_equations_hold` tells whether the normal equations, intercept
-// included, have full numerical rank by the same convention.
 n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
-                           bool fit_intercept, std::vector<double>& coef,
-                           bool* normal_equations_hold = nullptr) {
+                           bool fit_intercept, std::vector<double>& coef) {
     const std::size_t n = to_index(source.rows);
     const std::size_t p = to_index(source.cols);
     const std::size_t q = to_index(target.cols);
-    std::vector<double> mean_s(p, 0.0), mean_t(q, 0.0);
-    if (fit_intercept) {
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = 0; j < p; ++j) {
-                mean_s[j] += at(source, i, j);
-            }
-            for (std::size_t j = 0; j < q; ++j) {
-                mean_t[j] += at(target, i, j);
-            }
-        }
-        for (std::size_t j = 0; j < p; ++j) {
-            mean_s[j] /= static_cast<double>(n);
-        }
-        for (std::size_t j = 0; j < q; ++j) {
-            mean_t[j] /= static_cast<double>(n);
-        }
-    }
+    const std::vector<double> mean_s = offsets(source, fit_intercept);
+    const std::vector<double> mean_t = offsets(target, fit_intercept);
     // Decompose the centred source (n x p) through its transpose when it is
     // wide, so the one-sided Jacobi sweep runs over min(n, p) columns.
     const bool wide = n < p;
@@ -322,55 +252,61 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
     if (st != N4M_OK) return st;
     double sumsq = 0.0;
     for (std::size_t i = 0; i < n * p; ++i) sumsq += source.data[i] * source.data[i];
-    const double eps_n = static_cast<double>(std::max(n, p)) *
-                         std::numeric_limits<double>::epsilon();
-    const double tol = eps_n * std::sqrt(sumsq);
+    const double tol = static_cast<double>(std::max(n, p)) *
+                       std::numeric_limits<double>::epsilon() * std::sqrt(sumsq);
     std::size_t rank = 0;
     while (rank < k && sv[rank] > tol) ++rank;
-    if (normal_equations_hold != nullptr) {
-        const double ones = fit_intercept ? static_cast<double>(n) : 0.0;
-        *normal_equations_hold = n >= p + (fit_intercept ? 1U : 0U) &&
-            sv[k - 1] * sv[k - 1] > eps_n * (sumsq + ones);
-    }
     // W = diag(1/s) U_r' Xt_c (rank x q); F = V_r W. The left (sample) vectors are the
     // columns of u, or the rows of vt when the source is wide. The right (channel)
     // vectors are the others.
-    std::vector<double> centred(target.data, target.data + n * q);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < q; ++j) centred[i * q + j] -= mean_t[j];
-    }
+    const std::vector<double> centred = centred_rows(target, mean_t);
     std::vector<double> w(rank * q, 0.0);
     add_product(rank, q, n, wide ? rows_of(vt.data(), c) : columns_of(u.data(), k),
                 rows_of(centred.data(), q), w.data(), q);
     for (std::size_t r = 0; r < rank; ++r) {
         for (std::size_t j = 0; j < q; ++j) w[row_major(r, q, j)] /= sv[r];
     }
-    const std::size_t params = p + (fit_intercept ? 1U : 0U);
-    coef.assign(params * q, 0.0);
+    coef.assign(p * q, 0.0);
     add_product(p, q, rank, wide ? rows_of(u.data(), k) : columns_of(vt.data(), c),
                 rows_of(w.data(), q), coef.data(), q);
-    if (fit_intercept) {
-        double* const offset = coef.data() + p * q;
-        std::copy(mean_t.begin(), mean_t.end(), offset);
-        for (std::size_t a_i = 0; a_i < p; ++a_i) {
-            for (std::size_t j = 0; j < q; ++j) {
-                offset[j] -= coef[row_major(a_i, q, j)] * mean_s[a_i];
-            }
-        }
-    }
+    if (fit_intercept) append_intercept_row(mean_s, mean_t, coef);
     return N4M_OK;
 }
 
-// Least squares by the normal equations while these have full rank, else the
-// minimum-norm map. A ridge always has a unique solution.
+// Penalized least squares on centred rows, so the penalty leaves the intercept
+// free. Without a ridge, or with one that is lost in the rounding of the
+// normal equations, the minimum-norm map.
 n4m_status_t fit_transfer(const MatrixIn& source, const MatrixIn& target,
                           bool fit_intercept, double ridge, std::vector<double>& coef) {
-    if (!(ridge > 0.0)) {
-        bool full_rank = false;
-        const n4m_status_t st = fit_min_norm(source, target, fit_intercept, coef, &full_rank);
-        if (st != N4M_OK || !full_rank) return st;
+    if (!(ridge > 0.0)) return fit_min_norm(source, target, fit_intercept, coef);
+    const std::size_t n = to_index(source.rows);
+    const std::size_t p = to_index(source.cols);
+    const std::size_t q = to_index(target.cols);
+    const std::vector<double> mean_s = offsets(source, fit_intercept);
+    const std::vector<double> mean_t = offsets(target, fit_intercept);
+    const std::vector<double> x = centred_rows(source, mean_s);
+    const std::vector<double> y = centred_rows(target, mean_t);
+    std::vector<double> gram(p * p, 0.0);
+    add_product(p, p, n, columns_of(x.data(), p), rows_of(x.data(), p), gram.data(), p,
+                N4M_UPPER);
+    double largest = 0.0;
+    for (std::size_t a = 0; a < p; ++a) {
+        for (std::size_t b = 0; b < a; ++b) gram[a * p + b] = gram[b * p + a];
+        gram[a * p + a] += ridge;
+        largest = std::max(largest, gram[a * p + a]);
     }
-    coef = fit_ols(source, target, fit_intercept, ridge);
+    bool positive = n4m_cholesky(gram.data(), static_cast<std::int64_t>(p)) == N4M_OK;
+    for (std::size_t a = 0; positive && a < p; ++a) {
+        const double pivot = gram[a * p + a];
+        positive = pivot * pivot > std::numeric_limits<double>::epsilon() * largest;
+    }
+    if (!positive) return fit_min_norm(source, target, fit_intercept, coef);
+    coef.assign(p * q, 0.0);
+    add_product(p, q, n, columns_of(x.data(), p), rows_of(y.data(), q), coef.data(), q);
+    const n4m_status_t st = n4m_cholesky_solve(gram.data(), static_cast<std::int64_t>(p),
+                                               coef.data(), static_cast<std::int64_t>(q));
+    if (st != N4M_OK) return st;
+    if (fit_intercept) append_intercept_row(mean_s, mean_t, coef);
     return N4M_OK;
 }
 
@@ -384,12 +320,8 @@ n4m_status_t ds_fit(DSState& s, const n4m_matrix_view_t& source_v,
     st = require_same_shape(source, target);
     if (st != N4M_OK) return st;
     if (source.rows < 1 || source.cols < 1) return N4M_ERR_INVALID_ARGUMENT;
-    if (s.ridge > 0.0) {
-        s.coef = fit_ols(source, target, s.fit_intercept, s.ridge);
-    } else {
-        st = fit_min_norm(source, target, s.fit_intercept, s.coef);
-        if (st != N4M_OK) return st;
-    }
+    st = fit_transfer(source, target, s.fit_intercept, s.ridge, s.coef);
+    if (st != N4M_OK) return st;
     s.features = source.cols;
     s.fitted = true;
     return N4M_OK;
@@ -605,9 +537,8 @@ n4m_status_t fit_saps_components(SAPSState& s, const MatrixIn& x) {
     return N4M_OK;
 }
 
-std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x,
-                                     bool append_intercept = false) {
-    const std::int64_t cols = x.cols + s.components + (append_intercept ? 1 : 0);
+std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x) {
+    const std::int64_t cols = x.cols + s.components;
     const std::size_t rows_sz = to_index(x.rows);
     const std::size_t x_cols = to_index(x.cols);
     const std::size_t components = to_index(s.components);
@@ -625,7 +556,6 @@ std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x,
             }
             out[row_major(i, cols_sz, x_cols + c)] = s.score_weight * score;
         }
-        if (append_intercept) out[row_major(i, cols_sz, cols_sz - 1)] = 1.0;
     }
     return out;
 }
@@ -646,20 +576,12 @@ n4m_status_t saps_fit(SAPSState& s, const n4m_matrix_view_t& source_v,
     next.ridge = s.ridge;
     st = fit_saps_components(next, source);
     if (st != N4M_OK) return st;
-    // Centred scores are affine combinations of source channels, so the
-    // unregularized normal equations can be structurally singular. Take the
-    // minimum norm over the full design, including the intercept penalized
-    // by SAPS ridge. This fixes the extension to held-out rows even when the
-    // calibration pairs span only a subspace of the channel space.
-    const bool append_intercept = next.ridge == 0.0 && next.fit_intercept;
-    std::vector<double> aug = augmented_matrix(next, source, append_intercept);
-    MatrixIn a{aug.data(), source.rows, source.cols + next.components + (append_intercept ? 1 : 0)};
-    if (next.ridge == 0.0) {
-        st = fit_min_norm(a, target, false, next.coef);
-        if (st != N4M_OK) return st;
-    } else {
-        next.coef = fit_ols(a, target, next.fit_intercept, next.ridge);
-    }
+    // Without a ridge the centred scores are linear in the channels: the
+    // minimum norm over channels and scores fixes the map.
+    const std::vector<double> aug = augmented_matrix(next, source);
+    const MatrixIn a{aug.data(), source.rows, source.cols + next.components};
+    st = fit_transfer(a, target, next.fit_intercept, next.ridge, next.coef);
+    if (st != N4M_OK) return st;
     next.features = source.cols;
     next.fitted = true;
     s = std::move(next);
@@ -787,6 +709,13 @@ struct VectorWeightsState {
     std::vector<double> weights;
 };
 
+// `eps` is relative: a spread below eps times the root mean square of the
+// values is rounding, and its values count as constant.
+double spread(double variance, double mean_square, double eps) {
+    const double scale = std::sqrt(std::max(variance, eps * eps * mean_square));
+    return scale > 0.0 || eps == 0.0 ? scale : 1.0;
+}
+
 n4m_status_t normalize_weights(std::vector<double>& w) {
     double total = 0.0;
     for (double value : w) total += value;
@@ -839,19 +768,27 @@ n4m_status_t vsn_fit(VectorWeightsState& s, const n4m_matrix_view_t& x_v) {
     for (double v : row_mean) row_grand += v;
     row_grand /= static_cast<double>(x.rows);
     double row_norm = 0.0;
-    for (double v : row_mean) row_norm += (v - row_grand) * (v - row_grand);
-    row_norm = std::sqrt(row_norm);
+    double row_square = 0.0;
+    for (double v : row_mean) {
+        row_norm += (v - row_grand) * (v - row_grand);
+        row_square += v * v;
+    }
+    constexpr double rounding = 1e-24;  // relative, on sums of squares
+    const bool rows_vary = row_norm > rounding * row_square;
     s.weights.assign(cols, s.eps);
     for (std::size_t j = 0; j < cols; ++j) {
         double dot = 0.0;
         double col_norm = 0.0;
+        double col_square = 0.0;
         for (std::size_t i = 0; i < rows; ++i) {
             const double xc = at(x, i, j) - col_mean[j];
             dot += xc * (row_mean[i] - row_grand);
             col_norm += xc * xc;
+            col_square += at(x, i, j) * at(x, i, j);
         }
-        const double denom = std::sqrt(col_norm) * row_norm;
-        if (denom > s.eps) s.weights[j] = std::fabs(dot / denom);
+        if (rows_vary && col_norm > rounding * col_square) {
+            s.weights[j] = std::fabs(dot) / (std::sqrt(col_norm) * std::sqrt(row_norm));
+        }
         if (s.weights[j] < s.eps) s.weights[j] = s.eps;
     }
     st = normalize_weights(s.weights);
@@ -880,14 +817,17 @@ n4m_status_t weighted_snv_transform(const VectorWeightsState& s,
         double mean = 0.0;
         for (std::size_t j = 0; j < cols; ++j) mean += at(x, i, j) * s.weights[j];
         double var = 0.0;
+        double square = 0.0;
         for (std::size_t j = 0; j < cols; ++j) {
-            const double c = at(x, i, j) - mean;
+            const double v = at(x, i, j);
+            const double c = v - mean;
             var += c * c * s.weights[j];
+            square += v * v * s.weights[j];
         }
         if (s.ddof != 0 && x.cols > s.ddof) {
             var *= static_cast<double>(x.cols) / static_cast<double>(x.cols - s.ddof);
         }
-        const double scale = std::sqrt(std::max(var, s.eps));
+        const double scale = spread(var, square, s.eps);
         for (std::size_t j = 0; j < cols; ++j) {
             out.data[row_major(i, out_cols, j)] = (at(x, i, j) - mean) / scale;
         }
@@ -975,12 +915,15 @@ n4m_status_t piecewise_snv_transform(const PiecewiseSNVState& s,
             for (std::size_t j = lo_sz; j < hi_sz; ++j) mean += at(x, i, j);
             mean /= width;
             double var = 0.0;
+            double square = 0.0;
             for (std::size_t j = lo_sz; j < hi_sz; ++j) {
-                const double c = at(x, i, j) - mean;
+                const double v = at(x, i, j);
+                const double c = v - mean;
                 var += c * c;
+                square += v * v;
             }
             const double denom = (hi - lo - s.ddof) > 0 ? static_cast<double>(hi - lo - s.ddof) : width;
-            const double scale = std::sqrt(std::max(var / denom, s.eps));
+            const double scale = spread(var / denom, square / width, s.eps);
             for (std::size_t j = lo_sz; j < hi_sz; ++j) {
                 out.data[row_major(i, out_cols, j)] = (at(x, i, j) - mean) / scale;
             }
@@ -1047,10 +990,18 @@ void apply_msc_segment(const MatrixIn& x, MatrixOut& out, const MSCState& s,
     row_mean /= width;
     double denom = 0.0;
     double numer = 0.0;
+    double ref_square = 0.0;
+    double row_norm = 0.0;
+    double row_square = 0.0;
     for (std::size_t j = lo_sz; j < hi_sz; ++j) {
+        const double v = at(x, row_idx, j);
         const double rc = s.reference[j] - ref_mean;
+        const double vc = v - row_mean;
         denom += rc * rc;
-        numer += (at(x, row_idx, j) - row_mean) * rc;
+        numer += vc * rc;
+        ref_square += s.reference[j] * s.reference[j];
+        row_norm += vc * vc;
+        row_square += v * v;
     }
     if (s.exact_inverse_slope) {
         const double ratio = denom / numer;
@@ -1060,15 +1011,22 @@ void apply_msc_segment(const MatrixIn& x, MatrixOut& out, const MSCState& s,
         }
         return;
     }
-    const double slope = numer / std::max(denom, s.eps);
-    const double intercept = row_mean - slope * ref_mean;
-    double scale = slope;
-    if (!std::isfinite(scale) || std::fabs(scale) <= s.eps) {
-        scale = scale < 0.0 ? -s.eps : s.eps;
+    // The window has no slope when its reference or its spectrum is flat, or
+    // when the two are uncorrelated. It then takes the mean of the reference,
+    // as the authors' PSNV code does for a zero slope.
+    const double eps2 = s.eps * s.eps;
+    if (denom <= eps2 * ref_square || row_norm <= eps2 * row_square ||
+        numer * numer <= eps2 * denom * row_norm) {
+        for (std::size_t j = write_lo_sz; j < write_hi_sz; ++j) {
+            out.data[row_major(row_sz, out_cols, j)] = ref_mean;
+        }
+        return;
     }
+    const double slope = numer / denom;
+    const double intercept = row_mean - slope * ref_mean;
     for (std::size_t j = write_lo_sz; j < write_hi_sz; ++j) {
         out.data[row_major(row_sz, out_cols, j)] =
-            (at(x, row_idx, j) - intercept) / scale;
+            (at(x, row_idx, j) - intercept) / slope;
     }
 }
 
@@ -1208,10 +1166,14 @@ void align_segment(const MatrixIn& x, MatrixOut& out, const AlignState& s,
         for (std::int64_t j = 0; j < hi - lo; ++j) shifted_mean += shift_sample(row_ptr, hi - lo, j, shift);
         shifted_mean /= static_cast<double>(hi - lo);
         double score = 0.0;
+        double norm = 0.0;
         for (std::int64_t j = 0; j < hi - lo; ++j) {
-            score += (shift_sample(row_ptr, hi - lo, j, shift) - shifted_mean)
-                   * (s.reference[static_cast<std::size_t>(lo + j)] - ref_mean);
+            const double c = shift_sample(row_ptr, hi - lo, j, shift) - shifted_mean;
+            score += c * (s.reference[static_cast<std::size_t>(lo + j)] - ref_mean);
+            norm += c * c;
         }
+        // The repeated ends change the spread of the row with the lag.
+        score = norm > 0.0 ? score / std::sqrt(norm) : 0.0;
         if (score > best_score) {
             best_score = score;
             best_shift = shift;

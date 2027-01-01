@@ -19,6 +19,7 @@
 
 #include "core/aom_operators.hpp"
 #include "core/common/linalg.hpp"
+#include "core/common/nonnegative_qp.hpp"
 #include "core/common/pairwise.h"
 #include "core/common/pairwise_sum.h"
 #include "core/common/svd.h"
@@ -35,7 +36,6 @@ namespace {
 using Vec = std::vector<double>;
 using Index = std::vector<std::size_t>;
 
-constexpr double kTiny = 1e-30;
 
 n4m_matrix_view_t view_of(Vec& v, std::size_t rows, std::size_t cols) noexcept {
     n4m_matrix_view_t view{};
@@ -97,6 +97,10 @@ Vec take_rows(const Vec& A, std::size_t cols, const Index& rows) {
     return out;
 }
 
+double inner_product_of(const Vec& a, const Vec& b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.0);
+}
+
 double frobenius(const Vec& A) {
     double acc = 0.0;
     for (double v : A) acc += v * v;
@@ -138,7 +142,7 @@ Vec cross_product(const Vec& A, const Vec& B, std::size_t rows, std::size_t p, s
 // Alignment of the kernels K = X X^T and T = Y Y^T, <K, T>_F / (||K|| ||T||), zero when
 // either norm vanishes. <K, T>_F = ||X^T Y||_F^2 needs no matrix of rows x rows.
 double alignment(double product_norm, double k_norm, double t_norm) {
-    if (!(k_norm > kTiny && t_norm > kTiny)) return 0.0;
+    if (!(k_norm > 0.0 && t_norm > 0.0)) return 0.0;
     return product_norm * product_norm / (k_norm * t_norm);
 }
 
@@ -264,12 +268,21 @@ void subtract_mean(Vec& Z, std::size_t rows, const Vec& mean) {
     }
 }
 
+// The RMS below which a block holds only the rounding of the largest one.
+double block_rms_floor(double largest_mean_square) { return 1e-12 * std::sqrt(largest_mean_square); }
+
 // Centers Z in place (when center) and scales each block to unit RMS (when
-// rms and the block RMS exceeds 1e-12).
+// rms and the block is above the rounding of the largest one).
 Scaling center_scale(Vec& Z, std::size_t rows, std::size_t n_blocks, std::size_t p, bool center,
                      bool rms) {
     const std::size_t width = n_blocks * p;
     Scaling s;
+    double largest = 0.0;
+    if (rms) {
+        Vec squares(n_blocks, 0.0);
+        for (std::size_t i = 0; i < Z.size(); ++i) squares[i % width / p] += Z[i] * Z[i];
+        largest = *std::max_element(squares.begin(), squares.end()) / static_cast<double>(rows * p);
+    }
     s.mean = center ? column_means(Z, rows, width) : Vec(width, 0.0);
     subtract_mean(Z, rows, s.mean);
     s.factors.assign(n_blocks, 1.0);
@@ -283,7 +296,7 @@ Scaling center_scale(Vec& Z, std::size_t rows, std::size_t n_blocks, std::size_t
                 }
             }
             const double r = std::sqrt(mean_of(sq));
-            if (r > 1e-12) s.factors[k] = 1.0 / r;
+            if (r > block_rms_floor(largest)) s.factors[k] = 1.0 / r;
         }
     }
     scale_blocks(Z, rows, p, s.factors);
@@ -355,6 +368,10 @@ Index active_screen(const std::vector<Vec>& blocks, const std::vector<OperatorEn
     const bool with_kta = o.active_score != ActiveScore::kNorm;
     Vec norm_scores(n_ops, 0.0), kta_scores(n_ops, 0.0);
     std::vector<Vec> signatures(n_ops);
+    double largest = 0.0;
+    for (const Vec& block : blocks) {
+        largest = std::max(largest, inner_product_of(block, block) / static_cast<double>(block.size()));
+    }
     for (std::size_t b = 0; b < n_ops; ++b) {
         const Vec block = centered(blocks[b], rows, p, o.center_x);
         double scale = 1.0;
@@ -362,7 +379,7 @@ Index active_screen(const std::vector<Vec>& blocks, const std::vector<OperatorEn
             Vec sq(block.size());
             for (std::size_t i = 0; i < block.size(); ++i) sq[i] = block[i] * block[i];
             const double r = std::sqrt(mean_of(sq));
-            if (r > 1e-12) scale = 1.0 / r;
+            if (r > block_rms_floor(largest)) scale = 1.0 / r;
         }
         Vec& sig = signatures[b];
         sig = cross_product(block, yc, rows, p, q);
@@ -390,13 +407,13 @@ Index active_screen(const std::vector<Vec>& blocks, const std::vector<OperatorEn
         const Vec& sig = signatures[idx];
         const double norm = frobenius(sig);
         Vec unit(sig);
-        if (norm > kTiny) {
+        if (norm > 0.0) {
             for (double& v : unit) v /= norm;
         }
         for (const Vec& prev : units) {
             double dot = 0.0;
             for (std::size_t i = 0; i < unit.size(); ++i) dot += unit[i] * prev[i];
-            if (norm > kTiny && std::fabs(dot) >= o.active_diversity_threshold) return;
+            if (norm > 0.0 && std::fabs(dot) >= o.active_diversity_threshold) return;
         }
         if (o.active_max_per_family > 0) {
             std::int32_t& count =
@@ -707,10 +724,6 @@ Vec weight_roots(const Vec& weights) {
     return roots;
 }
 
-double inner_product_of(const Vec& a, const Vec& b) {
-    return std::inner_product(a.begin(), a.end(), b.begin(), 0.0);
-}
-
 Vec kernel_response(const Vec& z, const Vec& y, std::size_t p) {
     const auto n = y.size();
     Vec w(p), result(n);
@@ -719,7 +732,27 @@ Vec kernel_response(const Vec& z, const Vec& y, std::size_t p) {
     return result;
 }
 
-// Greedy residual alignment followed by projected NNLS on [K_b y].
+// Minimum of |sum_i w_i u_i|^2 / 2 - linear'w over w >= 0, for the columns `ids` of u.
+// The columns are solved at unit norm, so a block of small values counts as the others.
+n4m_status_t nonnegative_least_squares(const std::vector<Vec>& u, const Index& ids,
+                                       const Vec& linear, Vec& weights) {
+    const std::size_t m = ids.size();
+    Vec norms(m), gram(m * m), scaled(m);
+    for (std::size_t i = 0; i < m; ++i) norms[i] = frobenius(u[ids[i]]);
+    for (std::size_t i = 0; i < m; ++i) {
+        scaled[i] = linear[i] / norms[i];
+        for (std::size_t j = 0; j <= i; ++j) {
+            const double value = inner_product_of(u[ids[i]], u[ids[j]]) / norms[i] / norms[j];
+            gram[i * m + j] = gram[j * m + i] = value;
+        }
+    }
+    const auto st = detail::solve_nonnegative_qp(std::move(gram), scaled,
+                                                 detail::WeightSum::kFree, weights);
+    for (std::size_t i = 0; i < m; ++i) weights[i] /= norms[i];
+    return st;
+}
+
+// Greedy residual alignment followed by nonnegative least squares on [K_b y].
 // Apply each kernel through its feature block, without quadratic row storage.
 n4m_status_t sparse_kernel_weights(Context& ctx, const Vec& design, const Vec& y,
                                    std::size_t p, const SuperblockOptions& o, Vec& weights) {
@@ -752,28 +785,11 @@ n4m_status_t sparse_kernel_weights(Context& ctx, const Vec& design, const Vec& y
         active.push_back(chosen);
         responses.push_back(kernel_response(blocks[chosen], y, p));
         const auto m = active.size();
-        Vec g(m * m), rhs(m), eigenvalues(m), vectors(m * m), next(m);
-        for (std::size_t i = 0; i < m; ++i) {
-            rhs[i] = inner_product_of(responses[i], y);
-            for (std::size_t j = 0; j < m; ++j)
-                g[i * m + j] = inner_product_of(responses[i], responses[j]);
-        }
-        const auto st = n4m_symmetric_eigh(g.data(), static_cast<std::int64_t>(m),
-                                            eigenvalues.data(), vectors.data());
+        Vec linear(m), masses;
+        for (std::size_t i = 0; i < m; ++i) linear[i] = inner_product_of(responses[i], y);
+        const auto st = nonnegative_least_squares(responses, iota_index(m), linear, masses);
         if (st != N4M_OK) return st;
-        const double lip = *std::max_element(eigenvalues.begin(), eigenvalues.end());
-        if (!(lip > 0)) return N4M_ERR_NUMERICAL_FAILURE;
-        for (std::int32_t iter = 0; iter < o.nnls_iters; ++iter) {
-            double change = 0.0;
-            for (std::size_t i = 0; i < m; ++i) {
-                double grad = -rhs[i];
-                for (std::size_t j = 0; j < m; ++j) grad += g[i * m + j] * weights[active[j]];
-                next[i] = std::max(0.0, weights[active[i]] - grad / lip);
-                change = std::max(change, std::abs(next[i] - weights[active[i]]));
-            }
-            for (std::size_t i = 0; i < m; ++i) weights[active[i]] = next[i];
-            if (change < 1e-10) break;
-        }
+        for (std::size_t i = 0; i < m; ++i) weights[active[i]] = masses[i];
         residual = y;
         for (std::size_t i = m; i-- > 0;) {
             const double mass = weights[active[i]];
@@ -1253,7 +1269,7 @@ n4m_status_t screen_chains(Context& ctx, const Chains& chains, const Vec& x,
         double energy = 0, cov = 0;
         for (std::size_t j = 0; j < rows * p; ++j) energy += z[j] * z[j];
         for (std::size_t j = rows * p; j < z.size(); ++j) cov += z[j] * z[j];
-        screen.scores.push_back(cov / (energy * yy + 1e-12));
+        screen.scores.push_back(energy * yy > 0.0 ? cov / (energy * yy) : 0.0);
     }
     std::stable_sort(screen.ids.begin(), screen.ids.end(), [&](std::size_t a, std::size_t b) {
         return screen.scores[a] > screen.scores[b];
@@ -1273,13 +1289,15 @@ void add_scaled(Vec& a, const Vec& b, double multiplier) {
     for (std::size_t i = 0; i < a.size(); ++i) a[i] += multiplier * b[i];
 }
 
-Vec mixture(const std::vector<Vec>& u, const Vec& residual, const ChainRidgePlsOptions& o) {
-    Vec a(u.size()), energy(u.size());
+n4m_status_t mixture(const std::vector<Vec>& u, const Vec& residual, const ChainRidgePlsOptions& o,
+                     Vec& a) {
+    a.assign(u.size(), 0.0);
+    Vec energy(u.size());
     for (std::size_t b = 0; b < u.size(); ++b) energy[b] = inner_product_of(u[b], u[b]);
     if (o.policy == Policy::hard) {
         double best = 0.0;
         for (std::size_t b = 0; b < u.size(); ++b) {
-            if (energy[b] <= 1e-24) continue;
+            if (!(energy[b] > 0.0)) continue;
             const double cov = inner_product_of(u[b], residual);
             const double score = cov * cov / energy[b];
             if (score > best) {
@@ -1288,20 +1306,16 @@ Vec mixture(const std::vector<Vec>& u, const Vec& residual, const ChainRidgePlsO
                 a[b] = 1.0;
             }
         }
-        return a;
+        return N4M_OK;
     }
-    Vec error(residual);
-    for (std::int32_t iter = 0; iter < o.cd_iters; ++iter) {
-        double change = 0;
-        for (std::size_t b = 0; b < u.size(); ++b) {
-            if (energy[b] <= 1e-24) continue;
-            const double prev = a[b];
-            a[b] = std::max(0.0, prev + (inner_product_of(u[b], error) - o.rho) / energy[b]);
-            add_scaled(error, u[b], prev - a[b]);
-            change = std::max(change, std::abs(prev - a[b]));
-        }
-        if (change < 1e-10) break;
-    }
+    Index ids;
+    for (std::size_t b = 0; b < u.size(); ++b)
+        if (energy[b] > 0.0) ids.push_back(b);
+    Vec linear, weights;
+    for (const std::size_t b : ids) linear.push_back(inner_product_of(u[b], residual) - o.rho);
+    const auto st = nonnegative_least_squares(u, ids, linear, weights);
+    if (st != N4M_OK) return st;
+    for (std::size_t i = 0; i < ids.size(); ++i) a[ids[i]] = weights[i];
     if (o.mixture_size > 0) {
         auto order = iota_index(a.size());
         std::stable_sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
@@ -1310,7 +1324,7 @@ Vec mixture(const std::vector<Vec>& u, const Vec& residual, const ChainRidgePlsO
         for (auto j = static_cast<std::size_t>(o.mixture_size); j < order.size(); ++j)
             a[order[j]] = 0.0;
     }
-    return a;
+    return N4M_OK;
 }
 
 // Accumulate each score in the transformed feature bases as well as row
@@ -1338,10 +1352,15 @@ n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& scr
             std::vector<Vec> u;
             for (const auto& block : screen.blocks) {
                 auto v = kernel_response(block, residual, p);
+                const double before = frobenius(v);
                 for (const auto& t : scores) add_scaled(v, t, -inner_product_of(t, v));
+                // What the former scores explain leaves rounding only.
+                if (!(frobenius(v) > 1e-12 * before)) v.assign(v.size(), 0.0);
                 u.push_back(std::move(v));
             }
-            const auto a = mixture(u, residual, o);
+            Vec a;
+            const auto st = mixture(u, residual, o, a);
+            if (st != N4M_OK) return st;
             Vec direction(m * p), t(n);
             for (std::size_t b = 0; b < m; ++b) {
                 if (a[b] == 0) continue;
@@ -1359,7 +1378,7 @@ n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& scr
                 add_scaled(direction, directions[j], -coeff);
             }
             const double norm = frobenius(t);
-            if (!(norm > 1e-12)) break;
+            if (!(norm > 0.0)) break;
             path.insert(path.end(), a.begin(), a.end());
             for (double& value : t) value /= norm;
             for (double& value : direction) value /= norm;
@@ -1369,7 +1388,7 @@ n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& scr
             scores.push_back(std::move(t));
             directions.push_back(std::move(direction));
             const double loss = inner_product_of(residual, residual) / static_cast<double>(n);
-            if (loss < best_loss - 1e-12) {
+            if (loss < best_loss * (1.0 - 1e-12)) {
                 stale = 0;
                 best_loss = loss;
             } else if (o.patience && ++stale >= o.patience) break;

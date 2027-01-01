@@ -3,16 +3,10 @@
  * Detrend reference implementation.
  *
  * For each row x of length n:
- *   positions = [0, 1, ..., n-1] (float64)
- *   Build Vandermonde V (n, polyorder+1) with descending powers:
- *     V[i, j] = positions[i] ** (polyorder - j)
+ *   V[i, j] = t_i ** j, with the positions t mapped to [-1, 1]
  *   Solve V c ~= x via Householder QR (QR shared with EMSC/SG).
  *   baseline[i] = sum_j c[j] * V[i, j]
  *   out[i] = x[i] - baseline[i]
- *
- * The descending-powers Vandermonde matches `np.vander(positions, polyorder + 1)`,
- * so the coefficients are returned in NumPy `polyfit` order (highest degree
- * first, identical to `np.polyfit(positions, x, polyorder)`).
  *
  * polyorder = 0 is a special case (constant baseline = mean(x)).
  */
@@ -76,16 +70,7 @@ n4m_status_t n4m_pp_detrend_state_apply(const n4m_pp_detrend_state_t* state,
         free(V_orig); free(V); free(tau); free(qt_y); free(coefs);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    for (int64_t i = 0; i < cols; ++i) {
-        /* Descending powers to match np.vander default. */
-        const double xi = (double)i;
-        double power = 1.0;
-        /* Fill from rightmost column first (lowest power). */
-        for (int32_t j = (int32_t)p - 1; j >= 0; --j) {
-            V_orig[(size_t)i * (size_t)p + (size_t)j] = power;
-            power *= xi;
-        }
-    }
+    n4m_polynomial_basis(cols, p, V_orig);
 
     /* Factor V once. */
     memcpy(V, V_orig, (size_t)cols * (size_t)p * sizeof(double));

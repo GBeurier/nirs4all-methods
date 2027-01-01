@@ -5527,7 +5527,7 @@
     "basis": "composed-primitives",
     "provenance": "Composed stock primitives. sklearn.linear_model (paired transfer).",
     "draws": "deterministic",
-    "domain": "Trimmed refits. With positive ridge include the intercept as a penalized design column."
+    "domain": "Trimmed refits. A positive ridge leaves the intercept free."
    },
    "secondaries": []
   },

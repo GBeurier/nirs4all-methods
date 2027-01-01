@@ -2,6 +2,7 @@
 //
 // Exact Ridge CV sweep over row-additive moments.
 
+#include "core/common/unit_magnitude.hpp"
 #include "core/common/column_stats.hpp"
 #include "core/sweep.hpp"
 
@@ -1367,23 +1368,9 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
         xx = stats.xtx;
     }
 
-    xy.assign(p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) {
-        double v = stats.xty[i];
-        if (cfg.center_y != 0) v -= stats.x_sum[i] * y_mean[0];
-        if (cfg.center_x != 0) v -= x_mean[i] * stats.y_sum[0];
-        if (cfg.center_x != 0 && cfg.center_y != 0) {
-            v += static_cast<double>(stats.n_samples) * x_mean[i] * y_mean[0];
-        }
-        xy[i] = v;
-    }
-
-    yy = stats.yty[0];
-    if (cfg.center_y != 0) {
-        yy -= 2.0 * y_mean[0] * stats.y_sum[0];
-        yy += static_cast<double>(stats.n_samples) * y_mean[0] * y_mean[0];
-    }
-    if (yy < 0.0 && yy > -1e-9) yy = 0.0;
+    // Centring one side is enough for the centred products.
+    xy = cfg.center_x != 0 || cfg.center_y != 0 ? stats.cxy : stats.xty;
+    yy = cfg.center_y != 0 ? stats.cyy[0] : stats.yty[0];
 
     x_scale.assign(p, 1.0);
     y_scale.assign(1, 1.0);
@@ -1411,7 +1398,18 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
         xy[i] /= (x_scale[i] * y_scale[0]);
     }
     yy /= (y_scale[0] * y_scale[0]);
-    if (yy < 0.0 && yy > -1e-9) yy = 0.0;
+
+    // The guards of the fit must not depend on the units of the data.
+    const auto count = static_cast<double>(stats.n_samples);
+    double trace = 0.0;
+    for (std::size_t i = 0; i < p; ++i) trace += xx[i * p + i];
+    const double fx = detail::nearest_power_of_two(trace / (count * static_cast<double>(p)));
+    const double fy = detail::nearest_power_of_two(yy / count);
+    for (double& value : xx) value /= fx * fx;
+    for (double& value : xy) value /= fx * fy;
+    for (double& value : x_scale) value *= fx;
+    yy /= fy * fy;
+    y_scale[0] *= fy;
     return N4M_OK;
 }
 
@@ -1714,6 +1712,12 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
     if (cfg.scale_y != 0) {
         y_scale[0] = ::n4m::core::detail::guarded_scale(std::sqrt(yy / (count - 1.0)));
     }
+    // As in pls1_design_moments: the guards must not depend on the units of the data.
+    double total = 0.0;
+    for (std::size_t c = 0; c < p; ++c) total += squares[c] / (x_scale[c] * x_scale[c]);
+    const double fx = detail::nearest_power_of_two(total / (count * static_cast<double>(p)));
+    for (double& value : x_scale) value *= fx;
+    y_scale[0] *= detail::nearest_power_of_two(yy / (y_scale[0] * y_scale[0]) / count);
     for (std::size_t r = 0; r < n; ++r) {
         y[r] /= y_scale[0];
         double* row = Z.data() + r * p;

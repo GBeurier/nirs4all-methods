@@ -35,12 +35,11 @@ inline double act_grad(double pre) noexcept { return pre > 0.0 ? 1.0 : kLeakySlo
 
 std::size_t to_size(std::int64_t v) { return static_cast<std::size_t>(v); }
 
-// Statistic threshold: a spread this small relative to the level is a
-// constant (roundoff only); it is then not rescaled.
+// A spread this small relative to the mean is a constant (rounding only). It is
+// then not rescaled.
 double safe_std(double variance, double mean) {
     const double sd = std::sqrt(variance > 0.0 ? variance : 0.0);
-    const double level = std::fabs(mean) > 1.0 ? std::fabs(mean) : 1.0;
-    return sd > 1e-10 * level ? sd : 1.0;
+    return sd > 1e-10 * std::fabs(mean) ? sd : 1.0;
 }
 
 void write_array(n4m_state_writer_t* w, const std::vector<double>& v) {

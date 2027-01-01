@@ -17,6 +17,7 @@
 #include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
+#include "core/common/unit_magnitude.hpp"
 #include "core/common/parallel.hpp"
 #include "core/common/status.hpp"
 #include "core/common/svd.h"
@@ -55,38 +56,13 @@ constexpr LatentUnits kUnitWeightUnits{{0, 0}, {0, 0}, {-1, 1}, {1, 0}, {1, 0}};
 // As above, but u = Y c / c'c with a unit Y weight c, or u = y for one target
 // (SVD, power, randomized SVD, orthogonal scores with one target).
 constexpr LatentUnits kUnitWeightRawYScoreUnits{{0, 0}, {0, 0}, {-1, 1}, {1, 0}, {0, 1}};
+// Unit weights on both sides, t = X w, u = Y c, p = X't / t't (PLSSVD).
+constexpr LatentUnits kUnitPairUnits{{0, 0}, {0, 0}, {0, 0}, {1, 0}, {0, 1}};
 // Unit-norm X scores t, p = X't, q = Y't, u = Y q / q'q (SIMPLS, kernel).
 constexpr LatentUnits kUnitScoreUnits{{-1, 0}, {1, 0}, {0, 1}, {0, 0}, {0, 0}};
 
-void scale_by_power_of_two(std::vector<double>& values, int e) noexcept {
-    if (e == 0) return;
-    if (e >= -1022 && e <= 1023) {
-        const double power = std::ldexp(1.0, e);
-        for (double& v : values) v *= power;
-    } else {
-        for (double& v : values) v = std::ldexp(v, e);
-    }
-}
-
-// Rescales `values` by the exact power of two that puts their largest |value|
-// in [1, 2) and returns the exponent removed (0 for an all-zero array).
-int scale_to_unit_magnitude(std::vector<double>& values) noexcept {
-    // Eight running maxima, so that the loop is vectorized.
-    std::array<double, 8> maxima{};
-    std::size_t i = 0;
-    for (; i + maxima.size() <= values.size(); i += maxima.size()) {
-        for (std::size_t k = 0; k < maxima.size(); ++k) {
-            const double magnitude = std::fabs(values[i + k]);
-            maxima[k] = maxima[k] < magnitude ? magnitude : maxima[k];
-        }
-    }
-    double largest = *std::max_element(maxima.begin(), maxima.end());
-    for (; i < values.size(); ++i) largest = std::max(largest, std::fabs(values[i]));
-    if (!(largest > 0.0) || !std::isfinite(largest)) return 0;
-    const int e = std::ilogb(largest);
-    scale_by_power_of_two(values, -e);
-    return e;
-}
+using ::n4m::core::detail::scale_by_power_of_two;
+using ::n4m::core::detail::scale_to_unit_magnitude;
 
 // Exact power-of-two rescaling of the centred working matrices of a PLS-family
 // fit so that each largest |value| lies in [1, 2). Since power-of-two scaling
@@ -104,19 +80,29 @@ public:
         return std::ldexp(value, -ex_ - ey_);
     }
 
+    void restore(::n4m::core::Model& model, std::vector<double>& scores_t,
+                 std::vector<double>& y_scores_u, const LatentUnits& units) const {
+        scale_by_power_of_two(model.weights_w, exponent(units.weights_w));
+        scale_by_power_of_two(model.loadings_p, exponent(units.loadings_p));
+        scale_by_power_of_two(model.y_loadings_q, exponent(units.y_loadings_q));
+        scale_by_power_of_two(scores_t, exponent(units.scores_t));
+        scale_by_power_of_two(y_scores_u, exponent(units.y_scores_u));
+    }
+
     // Also publishes the X-Y cross-covariance `resolution` of the unit-scaled
     // working matrices in the caller's units (X times Y) and the
     // per-component `unresolved` flags (1.0 or 0.0).
     void restore(::n4m::core::Model& model, std::vector<double>& scores_t,
                  std::vector<double>& y_scores_u, const LatentUnits& units,
                  double resolution, std::vector<double> unresolved) const {
-        scale_by_power_of_two(model.weights_w, exponent(units.weights_w));
-        scale_by_power_of_two(model.loadings_p, exponent(units.loadings_p));
-        scale_by_power_of_two(model.y_loadings_q, exponent(units.y_loadings_q));
-        scale_by_power_of_two(scores_t, exponent(units.scores_t));
-        scale_by_power_of_two(y_scores_u, exponent(units.y_scores_u));
+        restore(model, scores_t, y_scores_u, units);
         model.component_resolution.assign(1, std::ldexp(resolution, ex_ + ey_));
         model.unresolved_components = std::move(unresolved);
+    }
+
+    // Coefficients of Y on X.
+    void restore_coefficients(std::vector<double>& coefficients) const {
+        scale_by_power_of_two(coefficients, ey_ - ex_);
     }
 
 private:
@@ -2348,6 +2334,7 @@ n4m_status_t fit_pls_svd(
                           model->x_mean, model->x_scale, xs);
     center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, ys);
+    const UnitScaling unit_scaling(xs, ys);
 
     resize_fill(model->coefficients, p * q, 0.0);
     resize_fill(model->weights_w, p * a, 0.0);
@@ -2447,6 +2434,7 @@ n4m_status_t fit_pls_svd(
         }
     }
 
+    unit_scaling.restore(*model, scores_t, y_scores_u, kUnitPairUnits);
     if (cfg.store_scores != 0) {
         model->scores_t = std::move(scores_t);
         model->y_scores_u = std::move(y_scores_u);
@@ -2508,6 +2496,7 @@ n4m_status_t fit_opls_nipals(
                           model->x_mean, model->x_scale, xk);
     center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
+    const UnitScaling unit_scaling(xk, yk);
 
     resize_fill(model->coefficients, p * q, 0.0);
     resize_fill(model->weights_w, p * a, 0.0);
@@ -2817,6 +2806,9 @@ n4m_status_t fit_opls_nipals(
                 projection[i * p + j] -= raw_predictive_rotation[i] * predictive_loadings[j];
     }
 
+    unit_scaling.restore(*model, scores_t, y_scores_u,
+                         q == 1 ? kUnitWeightUnits : kUnitWeightRawYScoreUnits);
+    unit_scaling.restore_coefficients(model->coefficients);
     if (cfg.store_scores != 0) {
         model->scores_t = std::move(scores_t);
         model->y_scores_u = std::move(y_scores_u);

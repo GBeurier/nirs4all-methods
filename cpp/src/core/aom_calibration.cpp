@@ -95,9 +95,11 @@ Vec branch_apply(const Vec& x, std::size_t n, std::size_t p, int kind, const Vec
         if (kind == 1)
             denom = std::sqrt(denom / width);
         else
-            denom = refss > 1e-12 ? denom / refss : 0.0;
+            denom = refss > 0.0 ? denom / refss : 0.0;
         const double intercept = kind == 2 ? mean - denom * refmean : mean;
-        if (std::abs(denom) < 1e-12)
+        // A flat row, or one without relation to the reference, is only centred.
+        const double level = kind == 1 ? std::abs(mean) : 1.0;
+        if (!(std::abs(denom) > 1e-12 * level))
             denom = 1.0;
         for (std::size_t j = 0; j < p; ++j)
             result[i * p + j] = (x[i * p + j] - intercept) / denom;
@@ -478,7 +480,8 @@ std::pair<std::size_t, std::size_t> screen(Context& ctx,
                 ag = project(ag, 1);
                 av = project(av, r);
             }
-            double score = dot(ag, ag) / (dot(av, av) * yy + 1e-12);
+            const double energy = dot(av, av) * yy;
+            const double score = energy > 0.0 ? dot(ag, ag) / energy : 0.0;
             if (criteria)
                 (*criteria)[b * chains + c] = score;
             if (score > best) {
@@ -513,7 +516,7 @@ n4m_status_t raw_ridge_alpha_scale(const n4m_matrix_view_t& X, double& scale) {
         }
     }
     if (!std::isfinite(trace)) return N4M_ERR_NUMERICAL_FAILURE;
-    scale = std::max(trace, 1e-12);
+    scale = trace > 0.0 ? trace : 1.0;
     return N4M_OK;
 }
 n4m_status_t fit_aom_calibration(Context& ctx,

@@ -54,6 +54,13 @@ n4m_status_t n4m_pp_area_apply(const n4m_pp_area_state_t* state,
     return n4m_pp_area_apply_method(state->method, X, rows, cols, out);
 }
 
+/* A signed area that cancels to rounding, relative to the sum of magnitudes. */
+static int is_zero_area(double area, const double* row, size_t n_cols) {
+    double total = 0.0;
+    for (size_t j = 0; j < n_cols; ++j) total += fabs(row[j]);
+    return fabs(area) <= 1e-10 * total;
+}
+
 n4m_status_t n4m_pp_area_apply_method(n4m_pp_area_method_t method,
                                       const double* X, int64_t rows,
                                       int64_t cols, double* out) {
@@ -92,9 +99,7 @@ n4m_status_t n4m_pp_area_apply_method(n4m_pp_area_method_t method,
             for (; j < n_cols; ++j) {
                 area += row_in[j];
             }
-            if (fabs(area) < 1e-10) {
-                area = 1.0;
-            }
+            if (is_zero_area(area, row_in, n_cols)) area = 1.0;
             const double inv_area = 1.0 / area;
             for (size_t k = 0; k < n_cols; ++k) {
                 row_out[k] = row_in[k] * inv_area;
@@ -111,9 +116,7 @@ n4m_status_t n4m_pp_area_apply_method(n4m_pp_area_method_t method,
             for (size_t j = 0; j < n_cols; ++j) {
                 area += fabs(row_in[j]);
             }
-            if (fabs(area) < 1e-10) {
-                area = 1.0;
-            }
+            if (area == 0.0) area = 1.0;
             const double inv_area = 1.0 / area;
             for (size_t j = 0; j < n_cols; ++j) {
                 row_out[j] = row_in[j] * inv_area;
@@ -138,9 +141,7 @@ n4m_status_t n4m_pp_area_apply_method(n4m_pp_area_method_t method,
             area = 0.5 * s;
         }
 
-        if (fabs(area) < 1e-10) {
-            area = 1.0;
-        }
+        if (is_zero_area(area, row_in, n_cols)) area = 1.0;
         const double inv_area = 1.0 / area;
         for (size_t j = 0; j < n_cols; ++j) {
             row_out[j] = row_in[j] * inv_area;

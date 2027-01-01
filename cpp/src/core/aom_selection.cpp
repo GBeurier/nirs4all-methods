@@ -494,6 +494,8 @@ struct PopFit {
     std::vector<double> loadings_q;  // q x capacity
     std::vector<double> basis_v;     // p x capacity
     std::vector<double> covariance;  // p x q, deflated
+    double x_norm{0.0};
+    double covariance_norm{0.0};     // before the deflation
 };
 
 // One more component. Empty vectors when the direction has vanished.
@@ -732,6 +734,8 @@ void start_pop(const std::vector<double>& X, const std::vector<double>& Y, std::
     fit.basis_v.assign(p * capacity, 0.0);
     fit.covariance.assign(p * q, 0.0);
     add_product(X.data(), true, p, q, rows, Y.data(), fit.covariance.data());
+    fit.x_norm = std::sqrt(squared_norm(X));
+    fit.covariance_norm = std::sqrt(squared_norm(fit.covariance));
 }
 
 // Component `comp` of the fit with this operator.
@@ -745,16 +749,18 @@ void start_pop(const std::vector<double>& X, const std::vector<double>& Y, std::
                                               std::size_t comp,
                                               const PopFit& fit,
                                               PopComponent& out) {
+    // Relative to the covariance of the first component and to each vector before its projection.
     constexpr double kEps = 1e-14;
     out = PopComponent{};
     std::vector<double> transformed_covariance;
     apply_covariance(matrix, fit.covariance, p, q, transformed_covariance);
     std::vector<double> direction;
     const n4m_status_t status =
-        dominant_left_direction(ctx, transformed_covariance, p, q, comp, kEps, direction);
+        dominant_left_direction(ctx, transformed_covariance, p, q, comp,
+                                kEps * fit.covariance_norm, direction);
     if (status != N4M_OK) return status;
     const double direction_norm = std::sqrt(squared_norm(direction));
-    if (direction_norm < kEps) return N4M_OK;
+    if (!(direction_norm > kEps * fit.covariance_norm)) return N4M_OK;
     for (double& value : direction) value /= direction_norm;
 
     const auto n64 = static_cast<std::int64_t>(rows);
@@ -764,7 +770,7 @@ void start_pop(const std::vector<double>& X, const std::vector<double>& Y, std::
     std::vector<double> score(rows, 0.0);
     n4m_multiply_vector(X.data(), n64, p64, p64, z.data(), score.data());
     const double score_norm = std::sqrt(squared_norm(score));
-    if (score_norm < kEps) return N4M_OK;
+    if (!(score_norm > kEps * fit.x_norm * std::sqrt(squared_norm(z)))) return N4M_OK;
     for (double& value : score) value /= score_norm;
     for (double& value : z) value /= score_norm;
 
@@ -785,7 +791,7 @@ void start_pop(const std::vector<double>& X, const std::vector<double>& Y, std::
         }
     }
     const double v_norm = std::sqrt(squared_norm(v));
-    if (v_norm < kEps) return N4M_OK;
+    if (!(v_norm > kEps * std::sqrt(squared_norm(p_load)))) return N4M_OK;
     for (double& value : v) value /= v_norm;
     out = {std::move(z), std::move(p_load), std::move(q_load), std::move(v)};
     return N4M_OK;

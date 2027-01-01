@@ -1033,85 +1033,57 @@ class _ChainRidgeCandidate(BaseEstimator):
         return np.asarray(self.head_.predict(Xt), dtype=float).ravel()
 
 
-def _project_simplex(values: np.ndarray) -> np.ndarray:
-    values = np.asarray(values, dtype=float).reshape(-1)
-    if values.size == 0:
-        raise ValueError("simplex projection needs at least one value")
-    sorted_values = np.sort(values)[::-1]
-    cssv = np.cumsum(sorted_values) - 1.0
-    indices = np.arange(1, values.size + 1, dtype=float)
-    active = sorted_values - cssv / indices > 0.0
-    if not np.any(active):
-        return np.full(values.size, 1.0 / values.size, dtype=float)
-    rho = int(np.nonzero(active)[0][-1])
-    theta = float(cssv[rho] / (rho + 1.0))
-    projected = np.maximum(values - theta, 0.0)
-    total = float(projected.sum())
-    if total <= 0.0:
-        return np.full(values.size, 1.0 / values.size, dtype=float)
-    return projected / total
-
-
 def _solve_simplex_qp(Z: np.ndarray, y: np.ndarray, regularizer: float) -> np.ndarray:
-    """Solve the regularized non-negative simplex QP used by AOMRidgeBlender."""
+    """Exact blending weights: w >= 0, sum(w) = 1, as the native Ridge blender.
 
+    Minimizes ``|y - Z w|^2 / var(y) + regularizer * |w - 1/k|^2`` by an active set.
+    """
     Z = np.asarray(Z, dtype=float)
     y = np.asarray(y, dtype=float).reshape(-1)
     if Z.ndim != 2:
         raise ValueError("Z must be a 2D prediction matrix")
     if Z.shape[0] != y.shape[0]:
         raise ValueError("Z and y have incompatible lengths")
-    k = int(Z.shape[1])
+    k = Z.shape[1]
     if k < 1:
         raise ValueError("Z must have at least one candidate column")
-    uniform = np.full(k, 1.0 / k, dtype=float)
-    lam = float(max(regularizer, 0.0))
-    ZtZ = Z.T @ Z
-    Zty = Z.T @ y
-
-    try:  # Prefer the exact SLSQP path when scipy is installed.
-        from scipy.optimize import minimize  # type: ignore
-
-        def objective(w: np.ndarray) -> float:
-            residual = Z @ w - y
-            data_term = 0.5 * float(residual @ residual)
-            reg_term = 0.5 * lam * float(np.sum((w - uniform) ** 2))
-            return data_term + reg_term
-
-        def gradient(w: np.ndarray) -> np.ndarray:
-            return ZtZ @ w - Zty + lam * (w - uniform)
-
-        constraints = ({
-            "type": "eq",
-            "fun": lambda w: float(np.sum(w) - 1.0),
-            "jac": lambda w: np.ones_like(w),
-        },)
-        result = minimize(
-            objective,
-            x0=uniform,
-            jac=gradient,
-            method="SLSQP",
-            bounds=[(0.0, 1.0)] * k,
-            constraints=constraints,
-            options={"maxiter": 500, "ftol": 1e-10, "disp": False},
-        )
-        if result.success and np.all(np.isfinite(result.x)):
-            return _project_simplex(np.asarray(result.x, dtype=float))
-    except Exception:
-        pass
-
-    # Dependency-light fallback: projected gradient on the simplex.
-    lipschitz = float(np.linalg.norm(ZtZ, ord=2) + lam)
-    step = 1.0 / max(lipschitz, 1e-12)
-    weights = uniform.copy()
-    for _iteration in range(2000):
-        grad = ZtZ @ weights - Zty + lam * (weights - uniform)
-        updated = _project_simplex(weights - step * grad)
-        if float(np.linalg.norm(updated - weights, ord=1)) <= 1e-12:
-            weights = updated
-            break
-        weights = updated
-    return weights
+    Z, y = Z - y.mean(), y - y.mean()
+    hessian = Z.T @ Z
+    largest = float(hessian.diagonal().max())
+    # The floor keeps equal candidates solvable without a penalty.
+    penalty = max(regularizer * float(y @ y) / len(y), 1e-12 * largest)
+    weights = np.full(k, 1.0 / k)
+    if penalty == 0.0:
+        return weights
+    hessian[np.diag_indices(k)] += penalty
+    linear = Z.T @ y + penalty / k
+    active = [int(np.argmin(0.5 * hessian.diagonal() - linear))]
+    weights[:] = 0.0
+    weights[active[0]] = 1.0
+    for _ in range(20 * k + 20):
+        kept = np.ix_(active, active)
+        free, unit = np.linalg.solve(
+            hessian[kept], np.column_stack((linear[active], np.ones(len(active))))
+        ).T
+        multiplier = (free.sum() - 1.0) / unit.sum()
+        target = free - multiplier * unit
+        now = weights[active]
+        if now[-1] == 0.0 and target[-1] <= 0.0:
+            return weights
+        out = target <= 0.0
+        if out.any():
+            weights[active] = now + np.min(now[out] / (now - target)[out]) * (target - now)
+            weights[weights <= 1e-15] = 0.0
+            active = [i for i in active if weights[i] > 0.0]
+            continue
+        weights[active] = target
+        gradient = hessian @ weights - linear + multiplier
+        gradient[active] = 0.0
+        entering = int(np.argmin(gradient))
+        if gradient[entering] >= -1e-12 * (largest + penalty):
+            return weights
+        active.append(entering)
+    raise RuntimeError("the blending weights did not converge")
 
 
 class AOMRidgeBlender(RegressorMixin, BaseEstimator):

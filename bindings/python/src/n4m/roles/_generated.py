@@ -95,7 +95,6 @@ class AOMChainRidgePLS(NativeRegressor):
         "early_stop_patience": "int",
         "max_mixture_size": "int",
         "rho": "double",
-        "cd_iters": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "policy": (
@@ -125,7 +124,6 @@ class AOMChainRidgePLS(NativeRegressor):
         early_stop_patience=0,
         max_mixture_size=0,
         rho=0,
-        cd_iters=200,
     ) -> None:
         self.chain_offsets = chain_offsets
         self.op_kinds = op_kinds
@@ -143,7 +141,6 @@ class AOMChainRidgePLS(NativeRegressor):
         self.early_stop_patience = early_stop_patience
         self.max_mixture_size = max_mixture_size
         self.rho = rho
-        self.cd_iters = cd_iters
 
 
 class AomChainScores(NativeProcedure):
@@ -1188,7 +1185,6 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         "zero_trace_policy": "enum",
         "zero_trace_threshold": "double",
         "return_kernels": "bool",
-        "nnls_iters": "int",
         "max_chains": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -1232,7 +1228,6 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         zero_trace_policy="raise",
         zero_trace_threshold=1e-12,
         return_kernels=False,
-        nnls_iters=200,
         max_chains=4,
     ) -> None:
         self.op_kinds = op_kinds
@@ -1251,7 +1246,6 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         self.zero_trace_policy = zero_trace_policy
         self.zero_trace_threshold = zero_trace_threshold
         self.return_kernels = return_kernels
-        self.nnls_iters = nnls_iters
         self.max_chains = max_chains
 
 

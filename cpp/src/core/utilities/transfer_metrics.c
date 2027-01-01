@@ -7,7 +7,7 @@
  *   1. Center each dataset by per-column mean (no scaling).
  *   2. Principal components from the smaller Gram matrix of Xc. Truncate to
  *      `n_components`, then take `r_use = min(r_src, r_tgt)` between the two
- *      datasets so the downstream metrics live in a shared rank.
+ *      datasets. Components below the rounding have zero scores.
  *      Explained-variance ratio: sum(λ_kept) / ||Xc||_F^2.
  *   3. Fit one pooled PCA for centroid and spread. Independent origins
  *      would remove the very offset these two distances measure.
@@ -92,7 +92,8 @@ static void center_into(const double* X, int64_t n, int64_t p,
 typedef struct pca_result_t {
     int64_t n;            /* sample count */
     int64_t p;            /* original feature count */
-    int64_t r;            /* number of retained components (r <= n_components, r <= p) */
+    int64_t r;            /* columns of Z and U: min(n_components, n, p) */
+    int64_t rank;         /* components above the rounding; the scores of the others are 0 */
     double  evr;          /* explained-variance ratio (over the r components) */
     double* Z;            /* scores  (n × r), row-major */
     double* U;            /* loadings (p × r), row-major (columns of original V) */
@@ -129,13 +130,17 @@ static n4m_status_t pca_fit(const double* Xc, int64_t n, int64_t p,
         free(S); free(Vt); free(Z); free(U);
         return st;
     }
-    /* A direction below the rounding of the largest one does not exist. */
+    /* A direction below the rounding of the largest one does not exist. Its
+     * scores are zero, so the measures of the scores do not jump when a small
+     * variance vanishes. */
     const double floor = (double)(n > p ? n : p) * DBL_EPSILON * S[0] * S[0];
-    int64_t r = 0;
-    while (r < k && S[r] * S[r] > floor) ++r;
+    const int64_t r = k;
+    int64_t rank = 0;
+    while (rank < k && S[rank] * S[rank] > floor) ++rank;
     out->r = r;
+    out->rank = rank;
     for (int64_t i = 0; i < n; ++i) {
-        for (int64_t j = 0; j < r; ++j) Z[i * r + j] = Z[i * k + j] * S[j];
+        for (int64_t j = 0; j < r; ++j) Z[i * r + j] = j < rank ? Z[i * r + j] * S[j] : 0.0;
     }
     for (int64_t i = 0; i < p; ++i) {
         for (int64_t j = 0; j < r; ++j) U[i * r + j] = Vt[j * p + i];
@@ -710,7 +715,7 @@ static double spread_distance(const double* Zs, int64_t ns,
  * dimension.
  */
 static double grassmann_distance(const double* Us, const double* Ut,
-                                 int64_t p, int64_t r) {
+                                 int64_t p, int64_t stride, int64_t r) {
     if (r <= 0 || p <= 0) return nan_value();
     /* M = Us^T Ut  (r × r). */
     double* M = (double*)malloc((size_t)r * (size_t)r * sizeof(double));
@@ -719,8 +724,8 @@ static double grassmann_distance(const double* Us, const double* Ut,
         for (int64_t j = 0; j < r; ++j) {
             double s = 0.0;
             for (int64_t k = 0; k < p; ++k) {
-                s += Us[(size_t)k * (size_t)r + (size_t)i] *
-                     Ut[(size_t)k * (size_t)r + (size_t)j];
+                s += Us[(size_t)k * (size_t)stride + (size_t)i] *
+                     Ut[(size_t)k * (size_t)stride + (size_t)j];
             }
             M[(size_t)i * (size_t)r + (size_t)j] = s;
         }
@@ -844,7 +849,8 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     double* Zt_aligned = NULL;
     double* Us_aligned = NULL;
     double* Ut_aligned = NULL;
-    if (r_use > 0) {
+    const int64_t rank = (pca_s.rank < pca_t.rank) ? pca_s.rank : pca_t.rank;
+    if (rank > 0) {
         Zs_aligned = (double*)malloc((size_t)pca_s.n * (size_t)r_use * sizeof(double));
         Zt_aligned = (double*)malloc((size_t)pca_t.n * (size_t)r_use * sizeof(double));
         Us_aligned = (double*)malloc((size_t)pca_s.p * (size_t)r_use * sizeof(double));
@@ -892,10 +898,11 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
         }
         free(Cs); free(Ct);
 
-        /* Grassmann distance — only defined when feature dims match. */
+        /* Grassmann distance between the directions that both sets have. Only
+         * defined when feature dims match. */
         if (pca_s.p == pca_t.p) {
             out->grassmann_distance =
-                grassmann_distance(Us_aligned, Ut_aligned, pca_s.p, r_use);
+                grassmann_distance(Us_aligned, Ut_aligned, pca_s.p, r_use, rank);
         }
 
         /* Procrustes disparity. */
@@ -933,7 +940,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     st = pca_fit(pooled, n, p_src, components, &joint);
     free(pooled);
     if (st != N4M_OK) return st;
-    if (joint.r == 0) {
+    if (joint.rank == 0) {
         out->centroid_distance = 0.0;
         out->spread_distance = 0.0;
     } else {

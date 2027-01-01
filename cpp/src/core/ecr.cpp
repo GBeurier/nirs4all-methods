@@ -102,16 +102,17 @@ n4m_status_t dominant_direction(const std::vector<double>& Z, std::size_t m, std
     linalg::gemv(linalg::Trans_Yes, m, p, 1.0, Z.data(), product.data(), 0.0, w.data());
     double seed_norm_sq = 0.0;
     for (double v : w) seed_norm_sq += v * v;
-    if (seed_norm_sq >= kEps) {
+    const double negligible = kEps * kEps * trace * trace;
+    if (seed_norm_sq > negligible) {
         const double s = 1.0 / std::sqrt(seed_norm_sq);
         for (double& v : w) v *= s;
     }
 
-    for (std::int32_t it = 0; seed_norm_sq >= kEps && it < kPowerMaxIter; ++it) {
+    for (std::int32_t it = 0; seed_norm_sq > negligible && it < kPowerMaxIter; ++it) {
         multiply(w.data(), w_new.data());
         double norm_sq = 0.0;
         for (double v : w_new) norm_sq += v * v;
-        if (norm_sq < kEps) break;
+        if (norm_sq <= negligible) break;
         const double norm = std::sqrt(norm_sq);
         const double inv = 1.0 / norm;
         for (double& v : w_new) v *= inv;
@@ -275,8 +276,8 @@ n4m_status_t fit_ecr(Context& ctx,
     for (double v : X_buf) ssq_x += v * v;
     double ssq_y = 0.0;
     for (double v : Y_buf) ssq_y += v * v;
-    if (ssq_x < kEps) ssq_x = kEps;
-    if (ssq_y < kEps) ssq_y = kEps;
+    if (ssq_x == 0.0) ssq_x = 1.0;
+    if (ssq_y == 0.0) ssq_y = 1.0;
 
     // Effective number of components: min(cfg.n_components, n-1, p-1) — but
     // when p == 1 the libPLS cap is `min(n-1, p-1) = 0`. Match the MATLAB
@@ -304,6 +305,7 @@ n4m_status_t fit_ecr(Context& ctx,
 
     // Per-component scores t (n).
     std::vector<double> t_vec(n, 0.0);
+    std::size_t used = a;
 
     // ECR loop. Stop early if the deflated X collapses to zero.
     for (std::size_t i = 0; i < a; ++i) {
@@ -335,17 +337,9 @@ n4m_status_t fit_ecr(Context& ctx,
         }
         double tt = 0.0;
         for (std::size_t r = 0; r < n; ++r) tt += t_vec[r] * t_vec[r];
-        if (tt < kEps) {
-            // X has been fully deflated; record zero loadings + bail.
-            for (std::size_t k = i; k < a; ++k) {
-                for (std::size_t f = 0; f < p; ++f) {
-                    out.weights_w[f * a + k] = 0.0;
-                    out.loadings_p[f * a + k] = 0.0;
-                }
-                for (std::size_t target = 0; target < q; ++target) {
-                    out.y_loadings[target * a + k] = 0.0;
-                }
-            }
+        if (tt <= kEps * kEps * ssq_x) {
+            // X is fully deflated: the remaining components stay zero.
+            used = i;
             break;
         }
         // p_load = X' t / (t' t)
@@ -411,8 +405,9 @@ n4m_status_t fit_ecr(Context& ctx,
     out.wstar.assign(p * a, 0.0);
     if (a > 0) {
         std::vector<double> PtW(a * a, 0.0);
-        for (std::size_t i = 0; i < a; ++i) {
-            for (std::size_t j = 0; j < a; ++j) {
+        for (std::size_t i = used; i < a; ++i) PtW[i * a + i] = 1.0;
+        for (std::size_t i = 0; i < used; ++i) {
+            for (std::size_t j = 0; j < used; ++j) {
                 double s = 0.0;
                 for (std::size_t f = 0; f < p; ++f) {
                     s += out.loadings_p[f * a + i] * out.weights_w[f * a + j];

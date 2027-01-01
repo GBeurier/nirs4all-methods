@@ -416,6 +416,8 @@ def test_ridge_blender_compact_external_oracle(calibration):
     z = np.column_stack(oof)
     _check(result["oof_candidate_predictions"], z)
     uniform = np.full(z.shape[1], 1 / z.shape[1])
+    # The regularizer is relative to the variance of the response.
+    penalty *= np.var(y)
 
     def objective(weights):
         return 0.5 * (

@@ -136,6 +136,18 @@ static n4m_status_t apply_panel(const double* A, int64_t rows, int64_t cols, int
     return st;
 }
 
+void n4m_polynomial_basis(int64_t channels, int64_t terms, double* V) {
+    for (int64_t i = 0; i < channels; ++i) {
+        const double x =
+            channels > 1 ? -1.0 + 2.0 * (double)i / (double)(channels - 1) : 0.0;
+        double power = 1.0;
+        for (int64_t j = 0; j < terms; ++j) {
+            V[(size_t)i * (size_t)terms + (size_t)j] = power;
+            power *= x;
+        }
+    }
+}
+
 n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* tau) {
     if (A == NULL || tau == NULL) {
         return N4M_ERR_NULL_POINTER;

@@ -79,18 +79,14 @@ class TransferReference:
             return Ridge(
                 alpha=self.ridge,
                 solver="svd",
-                fit_intercept=self.fit_intercept and self.score_weight is None,
+                fit_intercept=self.fit_intercept,
             )
         return LinearRegression(fit_intercept=self.fit_intercept)
 
     def _expand(self, X):
         if self.score_weight is None:
             return X
-        design = np.column_stack((X, self.score_weight * self.pca_.transform(X)))
-        # SAPS penalizes the intercept along with the other coefficients.
-        return (
-            np.column_stack((design, np.ones(len(X)))) if self.fit_intercept else design
-        )
+        return np.column_stack((X, self.score_weight * self.pca_.transform(X)))
 
     def fit(self, X, *, X_target):
         if self.half_width is not None:

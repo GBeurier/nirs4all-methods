@@ -109,8 +109,6 @@ export interface AOMChainRidgePLSParams {
     max_mixture_size?: number;
     /** Default 0. */
     rho?: number;
-    /** Default 200. */
-    cd_iters?: number;
 }
 
 /** Native `aom_pop.aom_chain_ridge_pls` (regressor). */
@@ -133,7 +131,6 @@ export class AOMChainRidgePLS extends NativeEstimator implements Regressor {
         early_stop_patience: "int",
         max_mixture_size: "int",
         rho: "double",
-        cd_iters: "int",
     } as const;
 
     constructor(params: AOMChainRidgePLSParams = {}) {
@@ -1191,8 +1188,6 @@ export interface AOMRidgeMKLSuperblockParams {
     zero_trace_threshold?: number;
     /** Default false. */
     return_kernels?: boolean;
-    /** Default 200. */
-    nnls_iters?: number;
     /** Default 4. */
     max_chains?: number;
 }
@@ -1217,7 +1212,6 @@ export class AOMRidgeMKLSuperblock extends NativeEstimator implements Regressor 
         zero_trace_policy: "enum",
         zero_trace_threshold: "double",
         return_kernels: "bool",
-        nnls_iters: "int",
         max_chains: "int",
     } as const;
 

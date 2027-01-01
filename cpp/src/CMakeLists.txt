@@ -32,6 +32,7 @@ add_library(n4m_core OBJECT
   core/aom_preprocessing.cpp
   core/aom_operator_pls_stack.cpp
   core/aom_ridge_blender.cpp
+  core/common/nonnegative_qp.cpp
   core/aom_robust_hpo.cpp
     core/aom_sweep.cpp
     core/aom_selection.cpp

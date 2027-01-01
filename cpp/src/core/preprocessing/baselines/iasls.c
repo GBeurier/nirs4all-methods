@@ -143,15 +143,7 @@ n4m_status_t n4m_pp_iasls_state_apply(const n4m_pp_iasls_state_t* state,
         }
     }
 
-    /* Build and factor Vandermonde once (positions 0..n-1, descending). */
-    for (int64_t i = 0; i < n; ++i) {
-        const double xi = (double)i;
-        double power = 1.0;
-        for (int32_t j = (int32_t)pcoefs - 1; j >= 0; --j) {
-            V_orig[(size_t)i * (size_t)pcoefs + (size_t)j] = power;
-            power *= xi;
-        }
-    }
+    n4m_polynomial_basis(n, pcoefs, V_orig);
     memcpy(V_qr, V_orig, (size_t)n * (size_t)pcoefs * sizeof(double));
     const n4m_status_t qrst = n4m_householder_qr(V_qr, n, pcoefs, tau);
     if (qrst != N4M_OK) {

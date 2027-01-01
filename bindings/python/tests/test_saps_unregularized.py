@@ -21,16 +21,18 @@ def test_saps_unregularized_augmented_svd(intercept, shape):
 
     def design(data):
         scores = (data - center) @ directions[:3].T
-        columns = [data, 2.4 * scores]
-        if intercept:
-            columns.append(np.ones((len(data), 1)))
-        return np.hstack(columns)
+        return np.hstack([data, 2.4 * scores])
 
-    coef = np.linalg.lstsq(design(x), target, rcond=None)[0]
+    x_mean = intercept * design(x).mean(axis=0)
+    y_mean = intercept * target.mean(axis=0)
+    coef = np.linalg.lstsq(design(x) - x_mean, target - y_mean, rcond=None)[0]
     model = roles.ScoreAugmentedProjectionStandardization(
         n_components=3, score_weight=2.4, fit_intercept=intercept, ridge=0.0
     ).fit(x, X_target=target)
     for data in (x, probe):
         np.testing.assert_allclose(
-            model.transform(data), design(data) @ coef, atol=2e-12, rtol=2e-11
+            model.transform(data),
+            (design(data) - x_mean) @ coef + y_mean,
+            atol=2e-12,
+            rtol=2e-11,
         )

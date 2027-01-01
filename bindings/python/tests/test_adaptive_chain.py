@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from n4m import roles
 from n4m._errors import N4MError
+from scipy.optimize import nnls
 
 CHAINS = {
     "chain_offsets": [0, 1, 2],
@@ -37,7 +38,7 @@ def screen(x, y):
     return np.array(
         [
             np.linalg.norm(y @ x @ a) ** 2
-            / (np.linalg.norm(energy @ a) ** 2 * (y @ y) + 1e-12)
+            / (np.linalg.norm(energy @ a) ** 2 * (y @ y))
             for a in transforms(x.shape[1])
         ]
     )
@@ -71,7 +72,7 @@ def test_adaptive_prediction(policy):
     opts = (
         {"early_stop_patience": 2}
         if policy == "hard"
-        else {"rho": 0.01, "cd_iters": 300, "max_mixture_size": 2}
+        else {"rho": 0.01, "max_mixture_size": 2}
     )
     fit = roles.AOMChainRidgePLS(**CHAINS, policy=policy, **opts).fit(
         x, y, fold_ids=ids
@@ -103,16 +104,9 @@ def test_adaptive_prediction(policy):
         if policy == "hard":
             assert np.argmax(a) == np.argmax((r @ u) ** 2 / np.sum(u**2, axis=0))
         else:
-            residual = r.copy()
-            expected = np.zeros(u.shape[1])
-            for _ in range(300):
-                previous = expected.copy()
-                for j, column in enumerate(u.T):
-                    residual += expected[j] * column
-                    expected[j] = max(0, (column @ residual - 0.01) / (column @ column))
-                    residual -= expected[j] * column
-                if max(abs(expected - previous)) < 1e-10:
-                    break
+            # Minimum of |r - u a|^2 / 2 + rho sum(a) over a >= 0.
+            factor = np.linalg.cholesky(u.T @ u)
+            expected, _ = nnls(factor.T, np.linalg.solve(factor, u.T @ r - 0.01))
             np.testing.assert_allclose(a, expected, atol=1e-11, rtol=0)
         norm = np.linalg.norm(u @ a)
         t, w = u @ a / norm, v @ a / norm
@@ -143,7 +137,7 @@ def test_published_chain(policy):
     ]
     scores = fast_covariance_screen(lr, chains)
     stock = HardAOMChainPLSRidge if policy == "hard" else SoftAOMChainPLSRidge
-    opts = {} if policy == "hard" else {"rho": 0.01, "cd_iters": 300}
+    opts = {} if policy == "hard" else {"rho": 0.01}
     model = stock(
         raw,
         lr,
@@ -178,7 +172,6 @@ def test_sparse_kernel():
         "op_params": [1.0],
         "alphas": [0.3],
         "weight_strategy": "sparse_nnls",
-        "nnls_iters": 300,
         "max_chains": 1,
         "block_scaling": "none",
     }

@@ -55,7 +55,6 @@ struct SuperblockOptions {
     bool drop_zero{false};
     double trace_threshold{1e-12};
     bool return_kernels{false};
-    std::int32_t nnls_iters{200};
     std::int32_t max_chains{4};
     std::int32_t active_top_m{20};
     double active_diversity_threshold{0.98};
@@ -88,7 +87,6 @@ struct ChainRidgePlsOptions {
     double gamma{0};
     std::int32_t patience{0};
     std::int32_t mixture_size{0};
-    std::int32_t cd_iters{200};
     double rho{0};
     std::vector<double> lambdas;
     std::vector<std::int32_t> components;

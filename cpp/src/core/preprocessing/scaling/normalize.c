@@ -165,7 +165,7 @@ n4m_status_t n4m_pp_normalize_state_fit(n4m_pp_normalize_state_t* state,
     if (state == NULL || X == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
-    if (rows < 1 || cols < 1) {
+    if (rows < 1 || cols < 1 || !(state->feature_min < state->feature_max)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const size_t n_cols = (size_t)cols;
@@ -216,9 +216,6 @@ n4m_status_t n4m_pp_normalize_invert(const n4m_pp_normalize_state_t* state,
     for (int64_t j = 0; j < cols; ++j) {
         const double imin = state->user_defined ? state->feature_min : 0.0;
         const double lo = state->user_defined ? state->stat_lo[j] : 0.0;
-        if (state->factor[j] == 0.0) {
-            return N4M_ERR_NUMERICAL_FAILURE;
-        }
         for (int64_t i = 0; i < rows; ++i) {
             out[i * cols + j] = (X[i * cols + j] - imin) / state->factor[j] + lo;
         }
@@ -233,7 +230,7 @@ n4m_status_t n4m_pp_normalize_apply_params(double feature_min,
     if (X == NULL || out == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
-    if (rows < 0 || cols < 0) {
+    if (rows < 0 || cols < 0 || !(feature_min < feature_max)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (rows == 0 || cols == 0) {
