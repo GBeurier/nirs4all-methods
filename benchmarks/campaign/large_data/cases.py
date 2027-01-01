@@ -366,6 +366,10 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
 
     if method == "filters.correlation":
         params.update(top_k=min(5, p))
+    if method == "filters.composite" and p >= n:
+        params.update(leverage_n_components=5)
+    if method == "filters.high_leverage" and p >= n:
+        params.update(n_components=5)
     params.update(SEARCHES.get(method, {}))
     if method == "selection.spa":
         kwargs.update(fold_ids=((np.arange(n) * 5) // n).astype(np.int32))

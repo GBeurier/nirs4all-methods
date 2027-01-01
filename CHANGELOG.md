@@ -58,7 +58,7 @@ Every PLS fit checks and copies its data once instead of three times and uses th
 
 `HDBSCAN` and the energy distance accept larger data: up to 1e12 operations instead of 2.5e9. They refused 5,000 samples of 200 variables, where `HDBSCAN` takes less than half the time of scikit-learn and finds the same clusters. The limits on memory remain.
 
-`LWPLS` computes its local models sixteen at a time, with the same results, and no longer predicts the training rows during a fit: 0.4 s instead of 2.1 s on 1,500 samples and 200 variables. `LocalRidge` is 4 times faster on 200 samples and 2,000 variables, `OnPLS` 2 to 3 times. `LinearSumAssignment` has no limit on the number of operations any more, only on memory.
+`LWPLS` computes its local models sixteen at a time, with the same results, and no longer predicts the training rows during a fit: 0.4 s instead of 2.1 s on 1,500 samples and 200 variables. `LocalRidge` is 4 times faster on 200 samples and 2,000 variables, `OnPLS` 2 to 3 times. `LinearSumAssignment` has no limit on the number of operations any more, only on memory. `Ranking` accepts 1e10 paired comparisons instead of 1e8.
 
 The check for missing and infinite values and the copy of the input data run several values at a time. The methods that repeat small PLS fits, such as `UVE`, spend much less time on them. `SPA` no longer builds a matrix of samples by samples to leave each sample out, and `VSN` and the backward interval PLS use vector loops. The results are the same.
 

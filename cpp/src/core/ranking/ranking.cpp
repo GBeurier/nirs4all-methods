@@ -136,7 +136,7 @@ n4m_status_t compute(const n4m_matrix_view_t& view,
             if (mask[b * n + j] == 1)
                 ++active;
         estimated_pairs += active * (active - (active > 0 ? 1 : 0)) / 2;
-        if (estimated_pairs > 100000000)
+        if (estimated_pairs > 10000000000ULL)
             return N4M_ERR_UNSUPPORTED;
     }
     // Complete validation before any update. Native ABI never infers missingness.

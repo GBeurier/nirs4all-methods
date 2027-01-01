@@ -668,6 +668,8 @@ def _filters_and_scores(method: str, data: Data) -> Call:
             keep = np.ones(n, dtype=bool)
             if method != "filters.spectral_quality":
                 u, s, _ = np.linalg.svd(x - x.mean(0), full_matrices=False)
+                if p >= n:
+                    u, s = u[:, :5], s[:5]
                 v = (u[:, s > s[0] * max(x.shape) * np.finfo(float).eps] ** 2).sum(1)
                 keep &= v <= 2 * v.mean()
             if method != "filters.high_leverage":
