@@ -566,30 +566,31 @@ n4m_status_t fit_aom_ridge_blender(Context& ctx,
         st = transform_chain(ctx, chain, X, Xt);
         if (st != N4M_OK) return st;
 
+        for (std::size_t fold = 0; fold < valid_rows.size(); ++fold) {
+            std::vector<double> Xtrain;
+            std::vector<double> Ytrain;
+            extract_rows(Xt, p, train_rows[fold], Xtrain);
+            extract_rows(Yall, q, train_rows[fold], Ytrain);
+            const auto fold_size = static_cast<std::int64_t>(train_rows[fold].size());
+            n4m_matrix_view_t Xtv = rowmajor_view(Xtrain, fold_size, p);
+            n4m_matrix_view_t Ytv = rowmajor_view(Ytrain, fold_size, q);
+            std::vector<double> product;
+            for (std::int64_t lambda_ix = 0; lambda_ix < n_ridge_lambdas; ++lambda_ix) {
+                RidgeResult fit;
+                st = fit_ridge(ctx, cfg, Xtv, Ytv, ridge_lambdas[lambda_ix], RidgeSolver::kAuto,
+                               true, fit, &product);
+                if (st != N4M_OK) return st;
+                predict_rows(fit, Xt, p, q, valid_rows[fold], out.oof_candidate_predictions,
+                             candidate + lambda_ix, n_candidates);
+            }
+        }
+        std::vector<double> full_product;
         for (std::int64_t lambda_ix = 0; lambda_ix < n_ridge_lambdas; ++lambda_ix) {
             const double lambda = ridge_lambdas[lambda_ix];
             const auto score_offset = static_cast<std::size_t>(candidate * 5);
             out.candidate_scores[score_offset + 0] = static_cast<double>(candidate);
             out.candidate_scores[score_offset + 1] = static_cast<double>(chain.id);
             out.candidate_scores[score_offset + 2] = lambda;
-
-            for (std::size_t fold = 0; fold < valid_rows.size(); ++fold) {
-                std::vector<double> Xtrain;
-                std::vector<double> Ytrain;
-                extract_rows(Xt, p, train_rows[fold], Xtrain);
-                extract_rows(Yall, q, train_rows[fold], Ytrain);
-                n4m_matrix_view_t Xtv = rowmajor_view(
-                    Xtrain, static_cast<std::int64_t>(train_rows[fold].size()), p);
-                n4m_matrix_view_t Ytv = rowmajor_view(
-                    Ytrain, static_cast<std::int64_t>(train_rows[fold].size()), q);
-                RidgeResult fit;
-                st = fit_ridge(ctx, cfg, Xtv, Ytv, lambda, RidgeSolver::kAuto,
-                               true, fit);
-                if (st != N4M_OK) return st;
-                predict_rows(fit, Xt, p, q, valid_rows[fold],
-                             out.oof_candidate_predictions, candidate,
-                             n_candidates);
-            }
 
             out.candidate_scores[score_offset + 3] =
                 rmse_from_candidate(out.oof_candidate_predictions, Yall, n_flat,
@@ -599,7 +600,7 @@ n4m_status_t fit_aom_ridge_blender(Context& ctx,
             n4m_matrix_view_t Yfull = rowmajor_view(Yall, n, q);
             RidgeResult full_fit;
             st = fit_ridge(ctx, cfg, Xfull, Yfull, lambda, RidgeSolver::kAuto,
-                           true, full_fit);
+                           true, full_fit, &full_product);
             if (st != N4M_OK) return st;
             std::vector<double> folded;
             st = fold_chain_coefficients_to_input_space(

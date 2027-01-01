@@ -32,6 +32,27 @@ enum { N4M_WHOLE = 0, N4M_UPPER = 1 };
 n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, n4m_strided_t A,
                               n4m_strided_t B, double* C, int64_t ldc, int part);
 
+/* y = A x and y = A' x for the (rows x cols) row-major A with stride ld. The sums keep
+ * the order of the plain loops. */
+void n4m_multiply_vector(const double* A, int64_t rows, int64_t cols, int64_t ld, const double* x,
+                         double* y);
+void n4m_multiply_transposed_vector(const double* A, int64_t rows, int64_t cols, int64_t ld,
+                                    const double* x, double* y);
+
+/* One pass of rotations over the columns first + count, ..., first: for i from
+ * first + count - 1 down to first, with (c, s) = turns[2 k], turns[2 k + 1] and
+ * k = first + count - 1 - i,
+ *   (column i, column i + 1) <- (c column i - s column i + 1, s column i + c column i + 1). */
+typedef struct {
+    int64_t first;
+    int64_t count;
+    const double* turns;
+} n4m_rotations_t;
+
+/* Applies the passes in order to the (rows x cols) row-major V. */
+n4m_status_t n4m_rotate_columns(double* V, int64_t rows, int64_t cols,
+                                const n4m_rotations_t* passes, int64_t count);
+
 /* Factor R'R of a symmetric positive definite matrix. Reads and writes the upper
  * triangle of the (n x n) row-major A. N4M_ERR_NUMERICAL_FAILURE when a pivot is
  * not positive. */

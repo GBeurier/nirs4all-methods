@@ -104,13 +104,14 @@ double frobenius(const Vec& A) {
 // A A^T of a rows x cols matrix, exactly symmetric.
 Vec gram(const Vec& A, std::size_t rows, std::size_t cols) {
     Vec K(rows * rows);
+    const auto n = static_cast<std::int64_t>(rows);
+    const auto p = static_cast<std::int64_t>(cols);
+    if (n4m_multiply_add(n, n, p, 1.0, {A.data(), p, 1}, {A.data(), 1, p}, K.data(), n,
+                         N4M_UPPER) != N4M_OK) {
+        throw std::bad_alloc();
+    }
     for (std::size_t i = 0; i < rows; ++i) {
-        for (std::size_t k = i; k < rows; ++k) {
-            double acc = 0.0;
-            for (std::size_t j = 0; j < cols; ++j) acc += A[i * cols + j] * A[k * cols + j];
-            K[i * rows + k] = acc;
-            K[k * rows + i] = acc;
-        }
+        for (std::size_t k = 0; k < i; ++k) K[i * rows + k] = K[k * rows + i];
     }
     return K;
 }
@@ -442,10 +443,16 @@ struct HeadSpec {
     double exponent{0};
 };
 
+// What the heads of a grid on the same Z have in common.
+struct SharedFit {
+    Vec product;             // Ridge
+    RowReduction reduction;  // Ridge-PLS
+};
+
 // `prefixes` receives the heads with 1, 2, ... components, when the solver has them.
 n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows, std::size_t cols,
                       const Vec& Y, std::size_t q, Head& out,
-                      std::vector<Head>* prefixes = nullptr) {
+                      std::vector<Head>* prefixes = nullptr, SharedFit* shared = nullptr) {
     Config cfg;
     cfg.scale_x = 0;
     cfg.scale_y = 0;
@@ -460,7 +467,8 @@ n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows,
         cfg.center_y = 0;
         RidgeResult r;
         const n4m_status_t st = fit_ridge(ctx, cfg, Zv, view_of(Yc, rows, q), h.lambda,
-                                          RidgeSolver::kAuto, cfg.ridge_fit_intercept != 0, r);
+                                          RidgeSolver::kAuto, cfg.ridge_fit_intercept != 0, r,
+                                          shared != nullptr ? &shared->product : nullptr);
         out.beta = std::move(r.coefficients);
         return st;
     }
@@ -523,7 +531,8 @@ n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows,
     WeightedPlsResult r;
     std::vector<Vec> path;
     const n4m_status_t st = fit_ridge_pls(ctx, cfg, Zv, view_of(Ym, rows, q), h.lambda, r,
-                                          prefixes != nullptr ? &path : nullptr);
+                                          prefixes != nullptr ? &path : nullptr,
+                                          shared != nullptr ? &shared->reduction : nullptr);
     if (st != N4M_OK) return st;
     const auto head_of = [&](Vec beta) {
         Vec offset(q);
@@ -552,10 +561,11 @@ n4m_status_t fit_heads(Context& ctx, const std::vector<HeadSpec>& grid, bool ski
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         return grid[a].components > grid[b].components;
     });
+    SharedFit shared;
     for (std::size_t c : order) {
         if (!heads[c].beta.empty()) continue;
         std::vector<Head> prefixes;
-        const auto st = fit_head(ctx, grid[c], Z, rows, cols, Y, q, heads[c], &prefixes);
+        const auto st = fit_head(ctx, grid[c], Z, rows, cols, Y, q, heads[c], &prefixes, &shared);
         if (st == N4M_ERR_NUMERICAL_FAILURE && skip_failed && grid[c].components > 1) {
             heads[c] = {};
             continue;

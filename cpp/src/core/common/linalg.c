@@ -13,16 +13,18 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 
-n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
-                                double* tau) {
-    if (A == NULL || tau == NULL) {
-        return N4M_ERR_NULL_POINTER;
-    }
-    if (rows < 1 || cols < 1 || rows < cols) {
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    for (int64_t k = 0; k < cols; ++k) {
+#include "dense.h"
+
+/* Columns factored together when the matrix is wider. */
+enum { PANEL = 32 };
+
+/* Factors the columns first..last - 1 and applies their reflectors up to column
+ * last - 1. */
+static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, int64_t last,
+                         double* tau) {
+    for (int64_t k = first; k < last; ++k) {
         /* Compute ||A[k:rows, k]||. */
         double sigma = 0.0;
         for (int64_t i = k; i < rows; ++i) {
@@ -58,26 +60,96 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
         /* Apply the reflector to the other columns, one row after the other
          * because A is stored by rows. tau[k+1:] holds the coefficients: its
          * own values are written later. Each sum keeps its order. */
-        for (int64_t j = k + 1; j < cols; ++j) {
+        for (int64_t j = k + 1; j < last; ++j) {
             tau[j] = A[(size_t)k * (size_t)cols + (size_t)j];
         }
         for (int64_t i = k + 1; i < rows; ++i) {
             const double* row = A + (size_t)i * (size_t)cols;
             const double vi = row[k];
-            for (int64_t j = k + 1; j < cols; ++j) {
+            for (int64_t j = k + 1; j < last; ++j) {
                 tau[j] += vi * row[j];
             }
         }
-        for (int64_t j = k + 1; j < cols; ++j) {
+        for (int64_t j = k + 1; j < last; ++j) {
             tau[j] *= t;
             A[(size_t)k * (size_t)cols + (size_t)j] -= tau[j];
         }
         for (int64_t i = k + 1; i < rows; ++i) {
             double* row = A + (size_t)i * (size_t)cols;
             const double vi = row[k];
-            for (int64_t j = k + 1; j < cols; ++j) {
+            for (int64_t j = k + 1; j < last; ++j) {
                 row[j] -= tau[j] * vi;
             }
+        }
+    }
+}
+
+/* Applies the reflectors of a panel to the columns on its right, all at once:
+ * H1 H2 ... = I - V T V' with T upper triangular. */
+static n4m_status_t apply_panel(double* A, int64_t rows, int64_t cols, int64_t first,
+                                int64_t last, const double* tau) {
+    const int64_t m = rows - first;
+    const int64_t k = last - first;
+    const int64_t right = cols - last;
+    double* V = (double*)malloc((size_t)(m * k) * sizeof(double));
+    double* W = (double*)calloc((size_t)(2 * k * right), sizeof(double));
+    if (V == NULL || W == NULL) {
+        free(V);
+        free(W);
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
+    for (int64_t i = 0; i < m; ++i) {
+        const double* row = A + (first + i) * cols + first;
+        for (int64_t j = 0; j < k; ++j) V[i * k + j] = i > j ? row[j] : (i == j ? 1.0 : 0.0);
+    }
+    const n4m_strided_t by_column = {V, 1, k};
+    double* C = A + first * cols + last;
+    double overlap[PANEL * PANEL] = {0.0};
+    double T[PANEL * PANEL] = {0.0};
+    n4m_status_t st = n4m_multiply_add(k, k, m, 1.0, by_column, (n4m_strided_t){V, k, 1}, overlap,
+                                       k, N4M_UPPER);
+    for (int64_t j = 0; j < k; ++j) {
+        const double t = tau[first + j];
+        T[j * k + j] = t;
+        for (int64_t i = 0; i < j; ++i) {
+            double sum = 0.0;
+            for (int64_t l = i; l < j; ++l) sum += T[i * k + l] * overlap[l * k + j];
+            T[i * k + j] = -t * sum;
+        }
+    }
+    double* product = W + k * right;
+    if (st == N4M_OK) {
+        st = n4m_multiply_add(k, right, m, 1.0, by_column, (n4m_strided_t){C, cols, 1}, W, right,
+                              N4M_WHOLE);
+    }
+    if (st == N4M_OK) {
+        st = n4m_multiply_add(k, right, k, 1.0, (n4m_strided_t){T, 1, k},
+                              (n4m_strided_t){W, right, 1}, product, right, N4M_WHOLE);
+    }
+    if (st == N4M_OK) {
+        st = n4m_multiply_add(m, right, k, -1.0, (n4m_strided_t){V, k, 1},
+                              (n4m_strided_t){product, right, 1}, C, cols, N4M_WHOLE);
+    }
+    free(V);
+    free(W);
+    return st;
+}
+
+n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* tau) {
+    if (A == NULL || tau == NULL) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    if (rows < 1 || cols < 1 || rows < cols) {
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    /* A narrow matrix gains nothing from the panels. */
+    const int64_t width = cols <= 2 * PANEL ? cols : PANEL;
+    for (int64_t first = 0; first < cols; first += width) {
+        const int64_t last = first + width < cols ? first + width : cols;
+        factor_panel(A, rows, cols, first, last, tau);
+        if (last < cols) {
+            const n4m_status_t st = apply_panel(A, rows, cols, first, last, tau);
+            if (st != N4M_OK) return st;
         }
     }
     return N4M_OK;

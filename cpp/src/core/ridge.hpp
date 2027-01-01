@@ -65,6 +65,8 @@ struct RidgeResult {
 // fit_intercept) and scale_x; cfg.scale_y is ignored (Y is never scaled).
 // `fit_intercept` controls whether an intercept term is computed (when
 // false the intercept is zero and centering of X/Y is skipped).
+// `product` keeps X'X, or XX' for the dual, for the fits of the same X with other
+// penalties or targets.
 [[nodiscard]] n4m_status_t fit_ridge(
     Context& ctx,
     const Config& cfg,
@@ -73,6 +75,7 @@ struct RidgeResult {
     double lambda,
     RidgeSolver solver,
     bool fit_intercept,
-    RidgeResult& out);
+    RidgeResult& out,
+    std::vector<double>* product = nullptr);
 
 }  // namespace n4m::core

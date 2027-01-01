@@ -160,6 +160,144 @@ n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, 
     return N4M_OK;
 }
 
+void n4m_multiply_vector(const double* A, int64_t rows, int64_t cols, int64_t ld, const double* x,
+                         double* y) {
+    int64_t i = 0;
+    for (; i + 4 <= rows; i += 4) {
+        const double* a = A + i * ld;
+        const double* b = a + ld;
+        const double* c = b + ld;
+        const double* d = c + ld;
+        double sa = 0.0, sb = 0.0, sc = 0.0, sd = 0.0;
+        for (int64_t j = 0; j < cols; ++j) {
+            sa += a[j] * x[j];
+            sb += b[j] * x[j];
+            sc += c[j] * x[j];
+            sd += d[j] * x[j];
+        }
+        y[i] = sa;
+        y[i + 1] = sb;
+        y[i + 2] = sc;
+        y[i + 3] = sd;
+    }
+    for (; i < rows; ++i) {
+        double sum = 0.0;
+        for (int64_t j = 0; j < cols; ++j) sum += A[i * ld + j] * x[j];
+        y[i] = sum;
+    }
+}
+
+void n4m_multiply_transposed_vector(const double* A, int64_t rows, int64_t cols, int64_t ld,
+                                    const double* x, double* restrict y) {
+    for (int64_t j = 0; j < cols; ++j) y[j] = 0.0;
+    int64_t i = 0;
+    for (; i + 4 <= rows; i += 4) {
+        const double* a = A + i * ld;
+        const double* b = a + ld;
+        const double* c = b + ld;
+        const double* d = c + ld;
+        const double xa = x[i], xb = x[i + 1], xc = x[i + 2], xd = x[i + 3];
+        for (int64_t j = 0; j < cols; ++j) {
+            y[j] = y[j] + a[j] * xa + b[j] * xb + c[j] * xc + d[j] * xd;
+        }
+    }
+    for (; i < rows; ++i) {
+        for (int64_t j = 0; j < cols; ++j) y[j] += A[i * ld + j] * x[i];
+    }
+}
+
+/* Rotations of TURNED rows at a time. `columns` holds them by column. Each step waits
+ * for the one before, so four vectors advance together. */
+enum { TURNED = 16 };
+typedef void (*rotate_fn)(double* columns, const n4m_rotations_t* passes, int64_t count);
+
+#if defined(__GNUC__)
+#define N4M_ROTATE(name, width, attributes)                                                \
+    attributes static void name(double* columns, const n4m_rotations_t* passes,            \
+                                int64_t count) {                                           \
+        typedef double vector_t __attribute__((vector_size(width * 8)));                   \
+        for (int64_t pass = 0; pass < count; ++pass) {                                     \
+            const double* turn = passes[pass].turns;                                       \
+            const int64_t first = passes[pass].first;                                      \
+            for (int start = 0; start < TURNED; start += 4 * width) {                      \
+                double* at = columns + (first + passes[pass].count) * TURNED + start;      \
+                vector_t old[4], now[4];                                                   \
+                memcpy(old, at, sizeof(old));                                              \
+                for (int64_t k = 0; k < passes[pass].count; ++k) {                         \
+                    const double c = turn[2 * k], s = turn[2 * k + 1];                     \
+                    memcpy(now, at - TURNED, sizeof(now));                                 \
+                    const vector_t up[4] = {s * now[0] + c * old[0], s * now[1] + c * old[1],\
+                                            s * now[2] + c * old[2], s * now[3] + c * old[3]};\
+                    memcpy(at, up, sizeof(up));                                            \
+                    old[0] = c * now[0] - s * old[0];                                      \
+                    old[1] = c * now[1] - s * old[1];                                      \
+                    old[2] = c * now[2] - s * old[2];                                      \
+                    old[3] = c * now[3] - s * old[3];                                      \
+                    at -= TURNED;                                                          \
+                }                                                                          \
+                memcpy(at, old, sizeof(old));                                              \
+            }                                                                              \
+        }                                                                                  \
+    }
+
+N4M_ROTATE(rotate_portable, 2, )
+#if defined(__x86_64__)
+N4M_ROTATE(rotate_avx2, 4, __attribute__((target("avx2"))))
+#endif
+#else
+static void rotate_portable(double* columns, const n4m_rotations_t* passes, int64_t count) {
+    for (int64_t pass = 0; pass < count; ++pass) {
+        const double* turn = passes[pass].turns;
+        double* at = columns + (passes[pass].first + passes[pass].count) * TURNED;
+        for (int64_t k = 0; k < passes[pass].count; ++k, at -= TURNED) {
+            for (int j = 0; j < TURNED; ++j) {
+                const double before = at[j - TURNED];
+                const double after = at[j];
+                at[j] = turn[2 * k + 1] * before + turn[2 * k] * after;
+                at[j - TURNED] = turn[2 * k] * before - turn[2 * k + 1] * after;
+            }
+        }
+    }
+}
+#endif
+
+static rotate_fn best_rotate(void) {
+#if defined(__GNUC__) && defined(__x86_64__)
+    if (__builtin_cpu_supports("avx2")) return rotate_avx2;
+#endif
+    return rotate_portable;
+}
+
+n4m_status_t n4m_rotate_columns(double* V, int64_t rows, int64_t cols,
+                                const n4m_rotations_t* passes, int64_t count) {
+    if (count < 1) return N4M_OK;
+    int64_t from = cols;
+    int64_t to = 0;
+    for (int64_t pass = 0; pass < count; ++pass) {
+        const int64_t last = passes[pass].first + passes[pass].count;
+        if (passes[pass].first < from) from = passes[pass].first;
+        if (last > to) to = last;
+    }
+    double* columns = (double*)malloc((size_t)(cols * TURNED) * sizeof(double));
+    if (columns == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    const rotate_fn rotate = best_rotate();
+    for (int64_t row = 0; row < rows; row += TURNED) {
+        const int64_t used = smaller(rows - row, TURNED);
+        double* block = V + row * cols;
+        for (int64_t j = from; j <= to; ++j) {
+            for (int64_t r = 0; r < TURNED; ++r) {
+                columns[j * TURNED + r] = r < used ? block[r * cols + j] : 0.0;
+            }
+        }
+        rotate(columns, passes, count);
+        for (int64_t j = from; j <= to; ++j) {
+            for (int64_t r = 0; r < used; ++r) block[r * cols + j] = columns[j * TURNED + r];
+        }
+    }
+    free(columns);
+    return N4M_OK;
+}
+
 n4m_status_t n4m_cholesky(double* A, int64_t n) {
     enum { PANEL = 64 };
     for (int64_t start = 0; start < n; start += PANEL) {

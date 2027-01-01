@@ -345,6 +345,8 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
     coefficients.assign(p * q, 0.0);
     if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(p);
     const double eps = std::numeric_limits<double>::epsilon();
     const double y_eps = eps;  // matches np.finfo(yk.dtype).eps for float64
     const int max_iter = 500;
@@ -399,13 +401,11 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             // change) stops about 1e-3 away from it, so the converged
             // direction is computed directly.
             std::vector<double> covariance(p * q, 0.0);
-            for (std::size_t f = 0; f < p; ++f) {
-                for (std::size_t c = 0; c < q; ++c) {
-                    double s = 0.0;
-                    for (std::size_t r = 0; r < n; ++r) s += xk[r * p + f] * yk[r * q + c];
-                    covariance[f * q + c] = s;
-                }
-            }
+            const auto targets = static_cast<std::int64_t>(q);
+            const n4m_status_t product = n4m_multiply_add(
+                cols, targets, rows, 1.0, {xk.data(), 1, cols}, {yk.data(), targets, 1},
+                covariance.data(), targets, N4M_WHOLE);
+            if (product != N4M_OK) return product;
             if (!(std::sqrt(squared_norm(covariance)) > covariance_floor)) break;
             const n4m_status_t status =
                 simpls_leading_direction(ctx, covariance, p, q, k, x_weights);
@@ -421,11 +421,9 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             // x_weights = X.T @ y_score / (y_score . y_score)
             double ys_ss = 0.0;
             for (double v : y_score) ys_ss += v * v;
-            for (std::size_t f = 0; f < p; ++f) {
-                double s = 0.0;
-                for (std::size_t r = 0; r < n; ++r) s += xk[r * p + f] * y_score[r];
-                x_weights[f] = s / ys_ss;
-            }
+            n4m_multiply_transposed_vector(xk.data(), rows, cols, cols, y_score.data(),
+                                           x_weights.data());
+            for (double& v : x_weights) v /= ys_ss;
             double xw_n2 = 0.0;
             for (double v : x_weights) xw_n2 += v * v;
             exhausted = !(std::sqrt(xw_n2) * ys_ss > covariance_floor);
@@ -434,11 +432,7 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             for (double& v : x_weights) v /= xw_norm;
 
             // x_score = X @ x_weights
-            for (std::size_t r = 0; r < n; ++r) {
-                double s = 0.0;
-                for (std::size_t f = 0; f < p; ++f) s += xk[r * p + f] * x_weights[f];
-                x_score[r] = s;
-            }
+            n4m_multiply_vector(xk.data(), rows, cols, cols, x_weights.data(), x_score.data());
 
             // y_weights = y.T @ x_score / (x_score . x_score)
             double xs_ss = 0.0;
@@ -490,22 +484,16 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
             for (double& v : y_weights) v = -v;
         }
         // Recompute scores with flipped weights.
-        for (std::size_t r = 0; r < n; ++r) {
-            double s = 0.0;
-            for (std::size_t f = 0; f < p; ++f) s += xk[r * p + f] * x_weights[f];
-            x_score[r] = s;
-        }
+        n4m_multiply_vector(xk.data(), rows, cols, cols, x_weights.data(), x_score.data());
 
         double xs_ss = 0.0;
         for (double v : x_score) xs_ss += v * v;
         if (xs_ss < eps) break;
 
         // x_loadings = X.T @ x_score / xs_ss; deflate X.
-        for (std::size_t f = 0; f < p; ++f) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) s += x_score[r] * xk[r * p + f];
-            x_loadings[f] = s / xs_ss;
-        }
+        n4m_multiply_transposed_vector(xk.data(), rows, cols, cols, x_score.data(),
+                                       x_loadings.data());
+        for (double& v : x_loadings) v /= xs_ss;
         for (std::size_t r = 0; r < n; ++r) {
             for (std::size_t f = 0; f < p; ++f) {
                 xk[r * p + f] -= x_score[r] * x_loadings[f];
@@ -2220,7 +2208,8 @@ n4m_status_t fit_ridge_pls(Context& ctx,
                             const n4m_matrix_view_t& Y,
                             double ridge_lambda,
                             WeightedPlsResult& out,
-                            std::vector<std::vector<double>>* prefixes) {
+                            std::vector<std::vector<double>>* prefixes,
+                            RowReduction* shared) {
     out = WeightedPlsResult{};
     if (!(ridge_lambda >= 0.0) || !std::isfinite(ridge_lambda)) {
         ctx.set_error("ridge_lambda must be >= 0");
@@ -2251,15 +2240,19 @@ n4m_status_t fit_ridge_pls(Context& ctx,
     // every direction and the weights stay in the span of the rows of X, so the fit
     // of the n columns of R' has the coefficients b, and Qb are those of X.
     const std::size_t width = ridge_lambda > 0.0 && p > n ? n : p;
-    std::vector<double> qr, tau(n);
-    if (width < p) {
+    RowReduction own;
+    auto& [qr, tau] = shared != nullptr ? *shared : own;
+    if (width < p && qr.empty()) {
         qr.resize(p * n);
+        tau.resize(n);
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t f = 0; f < p; ++f) qr[f * n + i] = X_buf[i * p + f];
         }
         status = n4m_householder_qr(qr.data(), static_cast<std::int64_t>(p),
                                     static_cast<std::int64_t>(n), tau.data());
         if (status != N4M_OK) return status;
+    }
+    if (width < p) {
         X_buf.assign(n * n, 0.0);
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t c = 0; c <= i; ++c) X_buf[i * n + c] = qr[c * n + i];
@@ -2285,23 +2278,39 @@ n4m_status_t fit_ridge_pls(Context& ctx,
                                &out.n_components_used);
     }
     if (status != N4M_OK) return status;
-    const auto restore = [&](std::vector<double>& b) {
-        b.resize(p * q, 0.0);
-        for (std::size_t k = width < p ? n : 0; k-- > 0;) {
-            for (std::size_t t = 0; t < q; ++t) {
-                double dot = b[k * q + t];
-                for (std::size_t f = k + 1; f < p; ++f) dot += qr[f * n + k] * b[f * q + t];
-                dot *= tau[k];
-                b[k * q + t] -= dot;
-                for (std::size_t f = k + 1; f < p; ++f) b[f * q + t] -= dot * qr[f * n + k];
+    std::vector<std::vector<double>*> fitted{&coefs};
+    if (prefixes != nullptr) {
+        for (auto& prefix : *prefixes) fitted.push_back(&prefix);
+    }
+    if (width < p) {
+        // Q times every fit, side by side.
+        const std::size_t count = fitted.size() * q;
+        std::vector<double> all(p * count, 0.0), reflector(p), dot(count);
+        for (std::size_t c = 0; c < count; ++c) {
+            for (std::size_t f = 0; f < n; ++f) all[f * count + c] = (*fitted[c / q])[f * q + c % q];
+        }
+        for (std::size_t k = n; k-- > 0;) {
+            reflector[k] = 1.0;
+            for (std::size_t f = k + 1; f < p; ++f) reflector[f] = qr[f * n + k];
+            const auto below = static_cast<std::int64_t>(p - k);
+            const auto columns = static_cast<std::int64_t>(count);
+            n4m_multiply_transposed_vector(all.data() + k * count, below, columns, columns,
+                                           reflector.data() + k, dot.data());
+            for (double& value : dot) value *= tau[k];
+            for (std::size_t f = k; f < p; ++f) {
+                for (std::size_t c = 0; c < count; ++c) all[f * count + c] -= dot[c] * reflector[f];
             }
         }
-        unscale_coefficients(b, p, q, x_scale, y_scale);
-    };
-    restore(coefs);
-    if (prefixes != nullptr) {
-        for (auto& prefix : *prefixes) restore(prefix);
+        for (std::size_t m = 0; m < fitted.size(); ++m) {
+            fitted[m]->resize(p * q);
+            for (std::size_t f = 0; f < p; ++f) {
+                for (std::size_t t = 0; t < q; ++t) {
+                    (*fitted[m])[f * q + t] = all[f * count + m * q + t];
+                }
+            }
+        }
     }
+    for (std::vector<double>* b : fitted) unscale_coefficients(*b, p, q, x_scale, y_scale);
     out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);

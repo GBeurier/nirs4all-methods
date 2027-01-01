@@ -77,20 +77,34 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
 }
 
 // Condition number of the penalised system, from above: |X|^2 / lambda + 1. Up to
-// this limit, the refinement of solve_cholesky recovers the accuracy of the QR.
-[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda) {
+// the first limit, the refinement of solve_cholesky recovers the accuracy of the
+// QR of X. The dual has no such alternative: its QR starts from XX' too.
+[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda, bool dual) {
     double squares = 0.0;
     for (const double value : X) squares += value * value;
-    return squares <= 1e10 * lambda;
+    return squares <= (dual ? 1e13 : 1e10) * lambda;
+}
+
+// X'X, or XX' for the dual: the upper triangle only.
+[[nodiscard]] n4m_status_t gram_product(const std::vector<double>& X, std::size_t n, std::size_t p,
+                                        bool dual, std::vector<double>& product) {
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(p);
+    const n4m_strided_t plain{X.data(), cols, 1};
+    const n4m_strided_t transposed{X.data(), 1, cols};
+    const std::int64_t order = dual ? rows : cols;
+    product.assign(static_cast<std::size_t>(order) * static_cast<std::size_t>(order), 0.0);
+    return n4m_multiply_add(order, order, dual ? cols : rows, 1.0, dual ? plain : transposed,
+                            dual ? transposed : plain, product.data(), order, N4M_UPPER);
 }
 
 // Solves (X'X + lambda I) B = X'Y, or (XX' + lambda I) A = Y and B = X'A for the
 // dual. Forming the product loses digits. Two steps of refinement give them back:
-// their residuals come from X itself.
+// their residuals come from X itself. `factor` holds the product, and then its factor.
 [[nodiscard]] n4m_status_t solve_cholesky(const std::vector<double>& X,
                                           const std::vector<double>& Y, std::size_t n,
                                           std::size_t p, std::size_t q, double lambda, bool dual,
-                                          std::vector<double>& B) {
+                                          std::vector<double> factor, std::vector<double>& B) {
     const auto rows = static_cast<std::int64_t>(n);
     const auto cols = static_cast<std::int64_t>(p);
     const auto targets = static_cast<std::int64_t>(q);
@@ -108,13 +122,8 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     };
 
     const auto size = static_cast<std::size_t>(order);
-    std::vector<double> factor(size * size, 0.0);
-    n4m_status_t st = n4m_multiply_add(order, order, dual ? cols : rows, 1.0,
-                                       dual ? plain : transposed, dual ? transposed : plain,
-                                       factor.data(), order, N4M_UPPER);
-    if (st != N4M_OK) return st;
     for (std::size_t i = 0; i < size; ++i) factor[i * size + i] += lambda;
-    st = n4m_cholesky(factor.data(), order);
+    n4m_status_t st = n4m_cholesky(factor.data(), order);
     if (st != N4M_OK) return st;
 
     std::vector<double> solution(size * q, 0.0);
@@ -182,7 +191,7 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
 n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
                        const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
                        double lambda, RidgeSolver solver, bool fit_intercept,
-                       RidgeResult& out) {
+                       RidgeResult& out, std::vector<double>* product) {
     if (!std::isfinite(lambda) || lambda < 0.0) {
         ctx.set_errorf("ridge lambda must be finite and >= 0 (got %g)", lambda);
         return N4M_ERR_INVALID_ARGUMENT;
@@ -230,6 +239,21 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
 
     // Coefficients on the *scaled, centered* X. B is p x q row-major.
     std::vector<double> B(p * q, 0.0);
+    const bool dual = chosen == RidgeSolver::kDual;
+    std::vector<double> own;
+    std::vector<double>& gram = product != nullptr ? *product : own;
+    bool solved = false;
+    if (lambda > 0.0 && (dual || cholesky_is_accurate(Xc, lambda, dual))) {
+        if (gram.empty()) {
+            st = gram_product(Xc, n, p, dual, gram);
+            if (st != N4M_OK) return st;
+        }
+        if (cholesky_is_accurate(Xc, lambda, dual)) {
+            st = solve_cholesky(Xc, Yc, n, p, q, lambda, dual, gram, B);
+            if (st != N4M_OK && st != N4M_ERR_NUMERICAL_FAILURE) return st;
+            solved = st == N4M_OK;
+        }
+    }
 
     if (lambda == 0.0) {
         st = solve_zero_penalty_svd(Xc, Yc, n, p, q, B);
@@ -237,13 +261,9 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
             ctx.set_error("ridge zero-penalty least-squares SVD failed");
             return st;
         }
-    } else if (cholesky_is_accurate(Xc, lambda)) {
-        st = solve_cholesky(Xc, Yc, n, p, q, lambda, chosen == RidgeSolver::kDual, B);
-        if (st != N4M_OK) {
-            ctx.set_error("ridge Cholesky solve failed");
-            return st;
-        }
-    } else if (chosen == RidgeSolver::kPrimal) {
+    } else if (solved) {
+        // Nothing more to do.
+    } else if (!dual) {
         // Augmented QR: stack [Xc; sqrt(lambda) I_p] (rows n+p, cols p) and
         // [Yc; 0] per column, then least-squares solve. The normal equations
         // of this augmented system are exactly (Xc'Xc + lambda I) B = Xc'Yc.
@@ -282,15 +302,9 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
         }
     } else {
         // Dual: K = Xc Xc' (n x n), solve (K + lambda I_n) A = Yc, B = Xc' A.
-        std::vector<double> K(n * n, 0.0);
+        std::vector<double> K = gram;
         for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = i; j < n; ++j) {
-                double acc = 0.0;
-                for (std::size_t c = 0; c < p; ++c)
-                    acc += Xc[i * p + c] * Xc[j * p + c];
-                K[i * n + j] = acc;
-                K[j * n + i] = acc;
-            }
+            for (std::size_t j = 0; j < i; ++j) K[i * n + j] = K[j * n + i];
         }
         for (std::size_t i = 0; i < n; ++i) K[i * n + i] += lambda;
 

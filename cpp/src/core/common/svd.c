@@ -47,6 +47,8 @@
 
 #include "svd.h"
 
+#include "dense.h"
+
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
@@ -201,8 +203,38 @@ static inline double A_at(const double* A, int64_t n, int64_t i, int64_t j) {
  * for m < n. */
 static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                                       double* U, double* S, double* Vt);
-static void householder_tridiagonal(double* V, int64_t n, double* d,
-                                    double* e) {
+/* y = A x for the symmetric (n x n) A given by its lower triangle, with stride ld.
+ * Each sum goes from column 0 to column n - 1. */
+static void lower_symmetric_product(const double* A, int64_t n, int64_t ld, const double* x,
+                                        double* restrict y) {
+    for (int64_t start = 0; start < n; start += 4) {
+        const int64_t end = start + 4 < n ? start + 4 : n;
+        n4m_multiply_vector(A + start * ld, end - start, start + 1, ld, x, y + start);
+        for (int64_t i = start + 1; i < end; ++i) {
+            for (int64_t j = start + 1; j <= i; ++j) y[i] += A[i * ld + j] * x[j];
+        }
+        for (int64_t i = start; i < end; ++i) {
+            for (int64_t j = start; j < i; ++j) y[j] += A[i * ld + j] * x[i];
+        }
+        if (end - start < 4) {
+            for (int64_t i = start; i < end; ++i) {
+                for (int64_t j = 0; j < start; ++j) y[j] += A[i * ld + j] * x[i];
+            }
+            break;
+        }
+        const double* a = A + start * ld;
+        const double* b = a + ld;
+        const double* c = b + ld;
+        const double* d = c + ld;
+        for (int64_t j = 0; j < start; ++j) {
+            y[j] = y[j] + a[j] * x[start] + b[j] * x[start + 1] + c[j] * x[start + 2] +
+                   d[j] * x[start + 3];
+        }
+    }
+}
+
+/* g is a work vector of n values. */
+static void householder_tridiagonal(double* V, int64_t n, double* d, double* e, double* g) {
     for (int64_t i = n - 1; i > 0; --i) {
         const int64_t l = i - 1;
         double h = 0.0;
@@ -220,26 +252,19 @@ static void householder_tridiagonal(double* V, int64_t n, double* d,
                 }
 
                 const double f = V[(size_t)i * (size_t)n + (size_t)l];
-                const double g = (f >= 0.0) ? -sqrt(h) : sqrt(h);
-                e[i] = scale * g;
-                h -= f * g;
-                V[(size_t)i * (size_t)n + (size_t)l] = f - g;
+                const double root = (f >= 0.0) ? -sqrt(h) : sqrt(h);
+                e[i] = scale * root;
+                h -= f * root;
+                V[(size_t)i * (size_t)n + (size_t)l] = f - root;
 
+                /* e = (leading block) * row i, from its lower triangle. */
+                const double* v = V + (size_t)i * (size_t)n;
+                lower_symmetric_product(V, l + 1, n, v, e);
                 double fsum = 0.0;
                 for (int64_t j = 0; j <= l; ++j) {
-                    V[(size_t)j * (size_t)n + (size_t)i] =
-                        V[(size_t)i * (size_t)n + (size_t)j] / h;
-                    double gsum = 0.0;
-                    for (int64_t k = 0; k <= j; ++k) {
-                        gsum += V[(size_t)j * (size_t)n + (size_t)k] *
-                                V[(size_t)i * (size_t)n + (size_t)k];
-                    }
-                    for (int64_t k = j + 1; k <= l; ++k) {
-                        gsum += V[(size_t)k * (size_t)n + (size_t)j] *
-                                V[(size_t)i * (size_t)n + (size_t)k];
-                    }
-                    e[j] = gsum / h;
-                    fsum += e[j] * V[(size_t)i * (size_t)n + (size_t)j];
+                    V[(size_t)j * (size_t)n + (size_t)i] = v[j] / h;
+                    e[j] /= h;
+                    fsum += e[j] * v[j];
                 }
 
                 const double hh = fsum / (h + h);
@@ -268,16 +293,11 @@ static void householder_tridiagonal(double* V, int64_t n, double* d,
     for (int64_t i = 0; i < n; ++i) {
         const int64_t l = i - 1;
         if (d[i] != 0.0) {
-            for (int64_t j = 0; j <= l; ++j) {
-                double g = 0.0;
-                for (int64_t k = 0; k <= l; ++k) {
-                    g += V[(size_t)i * (size_t)n + (size_t)k] *
-                         V[(size_t)k * (size_t)n + (size_t)j];
-                }
-                for (int64_t k = 0; k <= l; ++k) {
-                    V[(size_t)k * (size_t)n + (size_t)j] -=
-                        g * V[(size_t)k * (size_t)n + (size_t)i];
-                }
+            n4m_multiply_transposed_vector(V, l + 1, l + 1, n, V + (size_t)i * (size_t)n, g);
+            for (int64_t k = 0; k <= l; ++k) {
+                double* row = V + (size_t)k * (size_t)n;
+                const double f = row[i];
+                for (int64_t j = 0; j <= l; ++j) row[j] -= g[j] * f;
             }
         }
         d[i] = V[(size_t)i * (size_t)n + (size_t)i];
@@ -289,13 +309,29 @@ static void householder_tridiagonal(double* V, int64_t n, double* d,
     }
 }
 
+/* The rotations of the eigenvectors, kept to apply many passes at a time. */
+enum { PENDING_PASSES = 48 };
+typedef struct {
+    double* V;
+    int64_t n;
+    double* turns; /* 2 n values for each pass */
+    n4m_rotations_t passes[PENDING_PASSES];
+    int64_t count;
+} pending_rotations_t;
+
+static n4m_status_t apply_pending(pending_rotations_t* pending) {
+    const int64_t count = pending->count;
+    pending->count = 0;
+    return n4m_rotate_columns(pending->V, pending->n, pending->n, pending->passes, count);
+}
+
 /* Implicit-shift QL (EISPACK tql2 / Numerical Recipes tqli) on the unreduced
- * block [lo, hi] of the tridiagonal (d, e), accumulating rotations in V.
+ * block [lo, hi] of the tridiagonal (d, e), adding its rotations to `pending`.
  * Deflation uses the local test |e[m]| <= eps * (|d[m]| + |d[m+1]|), which
  * only involves the block's own entries. *iter counts QL sweeps against the
  * whole-matrix budget max_iter. */
 static n4m_status_t ql_block(double* d, double* e, int64_t lo, int64_t hi,
-                             int64_t n, double* V, int64_t* iter,
+                             pending_rotations_t* pending, int64_t* iter,
                              int64_t max_iter) {
     for (int64_t l = lo; l <= hi; ++l) {
         for (;;) {
@@ -322,6 +358,8 @@ static n4m_status_t ql_block(double* d, double* e, int64_t lo, int64_t hi,
             double c = 1.0;
             double p = 0.0;
             int early = 0;
+            double* turns = pending->turns + 2 * pending->n * pending->count;
+            int64_t turned = 0;
             for (int64_t i = m - 1; i >= l; --i) {
                 const double f = s * e[i];
                 const double b = c * e[i];
@@ -341,15 +379,15 @@ static n4m_status_t ql_block(double* d, double* e, int64_t lo, int64_t hi,
                 d[i + 1] = g + p;
                 g = c * r - b;
 
-                for (int64_t k = 0; k < n; ++k) {
-                    const double vki =
-                        V[(size_t)k * (size_t)n + (size_t)i];
-                    const double vkip1 =
-                        V[(size_t)k * (size_t)n + (size_t)(i + 1)];
-                    V[(size_t)k * (size_t)n + (size_t)(i + 1)] =
-                        s * vki + c * vkip1;
-                    V[(size_t)k * (size_t)n + (size_t)i] =
-                        c * vki - s * vkip1;
+                turns[2 * turned] = c;
+                turns[2 * turned + 1] = s;
+                ++turned;
+            }
+            if (turned > 0) {
+                pending->passes[pending->count++] = (n4m_rotations_t){m - turned, turned, turns};
+                if (pending->count == PENDING_PASSES) {
+                    const n4m_status_t st = apply_pending(pending);
+                    if (st != N4M_OK) return st;
                 }
             }
             if (early) {
@@ -378,8 +416,8 @@ static n4m_status_t ql_block(double* d, double* e, int64_t lo, int64_t hi,
  *  - No absolute threshold: a subnormal spectrum is resolved like any other.
  *  - Iteration budget: dsteqr's 30 QL sweeps per eigenvalue, shared by the
  *    whole matrix (30 * n). */
-static n4m_status_t tridiagonal_ql_eigenvectors(double* d, double* e,
-                                                int64_t n, double* V) {
+static n4m_status_t tridiagonal_ql_eigenvectors(double* d, double* e, int64_t n,
+                                                pending_rotations_t* pending) {
     for (int64_t i = 1; i < n; ++i) {
         e[i - 1] = e[i];
     }
@@ -412,7 +450,7 @@ static n4m_status_t tridiagonal_ql_eigenvectors(double* d, double* e,
                 }
             }
             const n4m_status_t st =
-                ql_block(d, e, lo, hi, n, V, &iter, max_iter);
+                ql_block(d, e, lo, hi, pending, &iter, max_iter);
             if (st != N4M_OK) {
                 return st;
             }
@@ -427,7 +465,7 @@ static n4m_status_t tridiagonal_ql_eigenvectors(double* d, double* e,
         }
         lo = hi + 1;
     }
-    return N4M_OK;
+    return apply_pending(pending);
 }
 
 static n4m_status_t symmetric_eigh(double* A, int64_t n, double* eigvals,
@@ -440,7 +478,11 @@ static n4m_status_t symmetric_eigh(double* A, int64_t n, double* eigvals,
     }
 
     double* offdiag = (double*)malloc((size_t)n * sizeof(double));
-    if (offdiag == NULL) {
+    pending_rotations_t pending = {.V = V, .n = n};
+    pending.turns = (double*)malloc((size_t)(2 * n * PENDING_PASSES) * sizeof(double));
+    if (offdiag == NULL || pending.turns == NULL) {
+        free(offdiag);
+        free(pending.turns);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
@@ -450,10 +492,10 @@ static n4m_status_t symmetric_eigh(double* A, int64_t n, double* eigvals,
                (size_t)n * sizeof(double));
     }
 
-    householder_tridiagonal(V, n, eigvals, offdiag);
-    const n4m_status_t st =
-        tridiagonal_ql_eigenvectors(eigvals, offdiag, n, V);
+    householder_tridiagonal(V, n, eigvals, offdiag, pending.turns);
+    const n4m_status_t st = tridiagonal_ql_eigenvectors(eigvals, offdiag, n, &pending);
     free(offdiag);
+    free(pending.turns);
     return st;
 }
 

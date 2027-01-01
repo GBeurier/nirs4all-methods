@@ -149,6 +149,12 @@ struct WeightedPlsResult {
 // Ridge PLS: PLS on X and Y centred and scaled as the flags declare, with
 // sqrt(lambda) I_p rows appended to X and zero rows to Y (no re-centring).
 // With NIPALS, `prefixes` receives the coefficients of 1, 2, ... components.
+// `shared` keeps the QR of a wide X for the fits of the same X with other
+// penalties or numbers of components.
+struct RowReduction {
+    std::vector<double> qr;
+    std::vector<double> tau;
+};
 [[nodiscard]] n4m_status_t fit_ridge_pls(
     Context& ctx,
     const Config& cfg,
@@ -156,7 +162,8 @@ struct WeightedPlsResult {
     const n4m_matrix_view_t& Y,
     double ridge_lambda,
     WeightedPlsResult& out,
-    std::vector<std::vector<double>>* prefixes = nullptr);
+    std::vector<std::vector<double>>* prefixes = nullptr,
+    RowReduction* shared = nullptr);
 
 // Stone and Brooks (1990) continuum regression with continuum parameter
 // alpha in [0, 1) (0 = OLS, 1/2 = PLS, -> 1 = PCR), each response column
