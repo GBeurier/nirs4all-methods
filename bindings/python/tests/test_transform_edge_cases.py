@@ -458,7 +458,7 @@ def test_cars_does_not_depend_on_the_target_unit(target_scale):
 def test_cars_refuses_a_constant_target_as_an_invalid_argument():
     x = np.random.default_rng(7).normal(size=(24, 8))
     with pytest.raises(
-        N4MError, match="CARS requires a response with nonzero variance"
+        N4MError, match="requires a response with nonzero variance"
     ) as error:
         roles.CARS(n_components=2, n_runs=4, n_folds=3, seed=0, **CARS).fit(
             x, np.zeros(24)

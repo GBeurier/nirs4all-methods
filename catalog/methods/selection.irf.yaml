@@ -149,6 +149,10 @@ estimator:
       min: 1
       elided: true
   internal:
+    - name: "coefficient_units"
+      type: "enum"
+      choices: "[model, original]"
+      default: "model"
     - name: "exhausted_windows"
       type: "enum"
       choices: "[refuse, first]"
@@ -162,6 +166,10 @@ estimator:
       reference: "Centered PLS, auswahl 0.9.0 IntervalRandomFrog"
       fixed: "[procedure=mse_chain, interval_output=greedy_disjoint, exhausted_windows=first]"
       defaults: "[cv=5]"
+    - id: "libpls_1_95"
+      reference: "libPLS 1.95 irf, coefficients ranked in the units of X and window counts compared without autoscaling"
+      fixed: "[coefficient_units=original]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.irf"
 leaf: "irf"
 legacy_ids:

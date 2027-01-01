@@ -370,7 +370,7 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
                 ss += d * d;
             }
             sd[j] = std::sqrt(ss / static_cast<double>(N - 1));
-            ri[j] = mean[j] / sd[j];
+            ri[j] = mean[j] == 0.0 && sd[j] == 0.0 ? 0.0 : mean[j] / sd[j];
             magnitude[j] = std::fabs(ri[j]);
         }
         selpls::which_min(magnitude);  // refuses when no score is a number

@@ -109,7 +109,7 @@ n4m_status_t n4m_aug_local_clip_state_apply(
             const int64_t center = centers[idx];
             const int64_t width  = widths[idx];
             int64_t start = center - width / 2;
-            int64_t end   = center + width / 2;
+            int64_t end   = start + width;
             if (start < 0)   start = 0;
             if (end   > cols) end  = cols;
             if (start >= end) continue;

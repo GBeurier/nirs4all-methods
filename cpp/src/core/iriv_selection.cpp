@@ -140,6 +140,8 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                 ctx.set_error("libPLS 1.95 IRIV would loop indefinitely with at most three variables");
                 return N4M_ERR_INVALID_ARGUMENT;
             }
+            // No binary matrix exists for so few variables: the rounds end here.
+            if (nx < 5 && !round_vars.empty() && !params.report_infeasible) break;
             if (nx < 5) {
                 ctx.set_errorf("IRIV round with %lld retained variables: IRIV draws its binary "
                                "matrix until every row holds at least two variables, which cannot "
@@ -178,7 +180,8 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                     if (on) cols.push_back(n);
                 }
                 const double error =
-                    rmsecv_min(selpls::select_columns(Xr, cols), y, A, K, selpls::Pretreat::center);
+                    rmsecv_min(selpls::select_columns(Xr, cols), y, A, K,
+                               params.centered_rounds ? selpls::Pretreat::center : params.pretreatment);
                 selpls::which_min({error});  // the rank-sum test cannot order NaN
                 return error;
             };

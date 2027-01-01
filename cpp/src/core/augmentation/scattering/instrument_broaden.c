@@ -122,7 +122,7 @@ n4m_status_t n4m_aug_instrument_broaden_apply_impl(
      *   2 * sqrt(2 * log(2))   (natural log). */
     const double k = 2.0 * sqrt(2.0 * log(2.0));
     (void)FWHM_TO_SIGMA;
-    const double wl_step = (wavelengths != NULL) ? median_diff(wavelengths, cols) : 1.0;
+    const double wl_step = (wavelengths != NULL) ? fabs(median_diff(wavelengths, cols)) : 1.0;
 
     if (state->use_fwhm_range) {
         if (state->variation_scope == 1) {

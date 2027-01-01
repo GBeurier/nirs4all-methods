@@ -115,8 +115,8 @@ n4m_status_t n4m_aug_emsc_distort_apply_impl(
         double b_raw = n4m_aug_rng_standard_normal(rng) * b_std + b_mean;
         const double b = clip(b_raw, state->mult_low, state->mult_high);
 
-        /* b_deviation = (b - 1) / b_std (using post-clip b). */
-        const double b_dev = (b_std > 0.0) ? (b - 1.0) / b_std : 0.0;
+        /* b_deviation = (b - b_mean) / b_std (using post-clip b). */
+        const double b_dev = (b_std > 0.0) ? (b - b_mean) / b_std : 0.0;
         const double a_mean_correlated = a_mean
             - state->correlation * a_std * b_dev;
         double a_raw = n4m_aug_rng_standard_normal(rng) * (a_std * a_dev_scale)

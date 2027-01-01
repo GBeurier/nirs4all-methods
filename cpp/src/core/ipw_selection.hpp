@@ -20,6 +20,7 @@ struct IpwParams {
     std::int32_t n_iterations{10};  // no.iter
     double threshold{0.01};         // IPW.threshold
     bool scale{true};               // scale
+    bool original_importance{false};  // importance times the sd of the column before scaling
 };
 
 [[nodiscard]] n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& X,

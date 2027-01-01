@@ -19,6 +19,7 @@ namespace n4m::core {
 
 struct IrivParams {
     bool report_infeasible = false;
+    bool centered_rounds = false;  // the rounds only center X, also under autoscaling
     std::int32_t max_components{10};                          // A_max
     std::int32_t n_folds{5};                                  // fold
     selpls::Pretreat pretreatment{selpls::Pretreat::center};  // method

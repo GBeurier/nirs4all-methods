@@ -91,7 +91,7 @@ n4m_status_t n4m_aug_dead_band_apply_impl(
         for (int32_t b = 0; b < state->n_bands; ++b) {
             const int32_t width = (int32_t)n4m_aug_randint(
                 &randint_state, state->width_low, (int64_t)state->width_high + 1);
-            const int64_t start_max = (cols - width > 0) ? (cols - width) : 1;
+            const int64_t start_max = (cols > width) ? (cols - width + 1) : 1;
             const int32_t start = (int32_t)n4m_aug_randint(
                 &randint_state, 0, start_max);
             const int32_t end = (start + width > (int32_t)cols)
@@ -122,7 +122,7 @@ n4m_status_t n4m_aug_dead_band_apply_impl(
             for (int32_t b = 0; b < state->n_bands; ++b) {
                 const int32_t width = (int32_t)n4m_aug_randint(
                     &randint_state, state->width_low, (int64_t)state->width_high + 1);
-                const int64_t start_max = (cols - width > 0) ? (cols - width) : 1;
+                const int64_t start_max = (cols > width) ? (cols - width + 1) : 1;
                 const int32_t start = (int32_t)n4m_aug_randint(
                     &randint_state, 0, start_max);
                 const int32_t end = (start + width > (int32_t)cols)

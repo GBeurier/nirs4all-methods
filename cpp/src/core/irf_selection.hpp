@@ -37,6 +37,9 @@ struct IrfParams {
     std::int32_t subset_expansion_factor{3};
     double acceptance_factor{0.1};
     std::int32_t cv{10};
+    // Under autoscaling, rank the coefficients in the units of X and compare the
+    // numbers of windows without autoscaling, as libPLS does.
+    bool libpls_units{false};
 };
 
 [[nodiscard]] n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& X,

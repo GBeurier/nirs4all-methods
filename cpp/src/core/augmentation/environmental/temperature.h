@@ -3,20 +3,17 @@
  * Internal C engine for TemperatureAugmenter — region-specific NIR
  * temperature-induced spectral effects.
  *
- * Reference: nirs4all.operators.augmentation.environmental.TemperatureAugmenter.
  *
  * Six O-H / C-H / N-H / water regions each have a (shift, intensity,
  * broadening) coefficient. For each sample:
  *   delta_t = uniform[temperature_low, temperature_high] (if range set)
  *             else fixed temperature_delta
- *   if |delta_t| < 0.01: row unchanged
- *   else for each region:
- *     weights = sigmoid_window(wl, wl_min, wl_max, edge_width=20)
- *     if enable_shift:    row = np.interp(wl, wl + shift*weights, row)
- *     if enable_intensity: row = row * (1 + (factor - 1) * weights)
- *     if enable_broadening (factor > 1):
- *       broadened = gaussian_filter1d(row, sigma=(factor - 1) * 3)
- *       row = row * (1 - weights) + broadened * weights
+ *   weights of a region = sigmoid_window(wl, wl_min, wl_max, edge_width=20);
+ *     where regions overlap their coefficients are averaged
+ *   if enable_shift:     row = np.interp(wl - delta_t*shift, wl, row)
+ *   if enable_intensity: row = row * (1 + delta_t*intensity)
+ *   if enable_broadening and delta_t > 0: local Gaussian average that makes a
+ *     band of sigma = (wl_max - wl_min)/4 (1 + delta_t*broadening) times as wide
  *
  * Mode `region_specific = 0` applies the average (shift, intensity,
  * broadening) coefficients uniformly across all wavelengths instead.

@@ -465,13 +465,13 @@ class Case:
 
 
 def plsvarsel_cases():
-    def mk(method, role, params, traces, shapes):
+    def mk(method, role, params, traces, shapes, **native):
         for i, (n, p) in enumerate(shapes):
             yield Case(
                 f"selection.{method}",
                 f"plsVarSel::{method}_pls",
                 role,
-                params,
+                {**params, **native},
                 params,
                 lambda X, y, prm, s, m=method: run_plsvarsel(m, X, y, prm, s),
                 traces,
@@ -530,6 +530,7 @@ def plsvarsel_cases():
         {"n_components": 3, "n_iterations": 5, "threshold": 0.05, "scale": False},
         ipw,
         [(30, 20)],
+        preset="plsvarsel",
     )
     yield from mk(
         "ipw",
@@ -537,6 +538,7 @@ def plsvarsel_cases():
         {"n_components": 10, "n_iterations": 10, "threshold": 0.01, "scale": True},
         ipw,
         [(60, 80)],
+        preset="plsvarsel",
     )
     # IPW.threshold large enough to empty the set: the early stop.
     yield from mk(
@@ -545,6 +547,7 @@ def plsvarsel_cases():
         {"n_components": 4, "n_iterations": 10, "threshold": 0.4, "scale": True},
         ipw,
         [(30, 20)],
+        preset="plsvarsel",
     )
 
 
@@ -594,6 +597,7 @@ def libpls_cases():
             "n_runs": prm["n_runs"],
             "lv_rule": "one_sd" if prm["select_lv"] == 1 else "minimum",
             "cv_order": ["sorted", "random", "original"][prm["order"]],
+            "preset": "libpls_1_95",
         }
         yield Case(
             "selection.cars",

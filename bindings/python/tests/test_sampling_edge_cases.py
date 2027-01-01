@@ -285,11 +285,15 @@ def test_one_temperature_effect(bands, effect):
         f"enable_{name}": name == effect
         for name in ("shift", "intensity", "broadening")
     }
-    shift, intensity, broadening = np.array([-1.4, -0.008, 0.0063]) / 6 * delta
+    shift, intensity = np.array([-1.4, -0.008]) / 6 * delta
+    widths = np.array([120, 100, 130, 70, 40, 60])  # four standard deviations
+    growth = np.array([1, 1.2, 0.8, 1, 0.8, 1.5]) * 1e-3 * delta
+    added = np.mean((widths / 4) ** 2 * ((1 + growth) ** 2 - 1))
+    sigma = np.sqrt(added) / (axis[1] - axis[0])
     expected = {
-        "shift": np.tile(np.interp(axis, axis + shift, x[0]), (5, 1)),
+        "shift": np.tile(np.interp(axis - shift, axis, x[0]), (5, 1)),
         "intensity": x * (1 + intensity),
-        "broadening": gaussian_filter1d(x, 5 * broadening, mode="reflect"),
+        "broadening": gaussian_filter1d(x, sigma, mode="reflect"),
     }[effect]
     role = roles.Temperature(temperature_delta=delta, region_specific=False, **enabled)
     actual = role.augment(x, axis=axis)

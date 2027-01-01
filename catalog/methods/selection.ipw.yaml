@@ -81,6 +81,16 @@ estimator:
       type: "int"
       default: 0
       min: 0
+  internal:
+    - name: "importance_units"
+      type: "enum"
+      choices: "[model, original]"
+      default: "model"
+  presets:
+    - id: "plsvarsel"
+      reference: "plsVarSel IPW_pls, importance multiplied by the standard deviation before scaling"
+      fixed: "[importance_units=original]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.ipw"
 leaf: "ipw"
 legacy_ids:

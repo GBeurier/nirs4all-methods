@@ -64,14 +64,16 @@ namespace {
 // `ids` (`cols` is their sorted union), summed in ascending column order.
 std::vector<double> window_sums(const Matrix& X, const std::vector<double>& y,
                                 const std::vector<Index>& ids, const std::vector<Index>& cols,
-                                Index w, Index A, selpls::Pretreat method) {
-    const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(selpls::select_columns(X, cols), y, A, method);
+                                Index w, Index A, const IrfParams& params) {
+    const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(selpls::select_columns(X, cols), y, A, params.pretreatment);
+    const std::vector<double>& b =
+        params.libpls_units ? fit.regcoef_original : fit.regcoef_pretreat;
     std::vector<double> sums;
     sums.reserve(ids.size());
     for (Index id : ids) {
         const auto first = std::lower_bound(cols.begin(), cols.end(), id) - cols.begin();
         double s = 0.0;
-        for (Index k = 0; k < w; ++k) s += std::abs(fit.regcoef_original[sz(first + k)]);
+        for (Index k = 0; k < w; ++k) s += std::abs(b[sz(first + k)]);
         sums.push_back(s);
     }
     return sums;
@@ -138,7 +140,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                 std::min<Index>(p, std::max<Index>(static_cast<Index>(std::round(z * params.variance_factor * q + q)), 2));
             const std::vector<Index> u0 = window_union(v0, w, n_features);
             const std::vector<double> sums0 =
-                window_sums(X, y, v0, u0, w, A, params.pretreatment);
+                window_sums(X, y, v0, u0, w, A, params);
             const auto nv0 = static_cast<Index>(v0.size());
             const Index d = nvstar - nv0;
             std::vector<Index> vstar;
@@ -158,7 +160,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                     temp.push_back(outside[sz(kperm[sz(c)])]);
                 }
                 std::vector<double> means = window_sums(
-                    X, y, temp, window_union(temp, w, n_features), w, A, params.pretreatment);
+                    X, y, temp, window_union(temp, w, n_features), w, A, params);
                 for (double& m : means) m /= static_cast<double>(w);
                 vstar = top_by_score(temp, means, nvstar);
             } else if (d < 0) {
@@ -200,7 +202,9 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
         for (Index j = 0; j < p; ++j) {
             prefix.push_back(rank[sz(j)]);
             rmsecv[sz(j)] = cv_min(X, y, window_union(prefix, w, n_features), A,
-                                   selpls::Pretreat::center, params.cv);
+                                   params.libpls_units ? selpls::Pretreat::center
+                                                       : params.pretreatment,
+                                   params.cv);
         }
         const Index best = selpls::which_min(rmsecv);
         const std::vector<Index> selected(prefix.begin(), prefix.begin() + best + 1);

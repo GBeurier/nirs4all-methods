@@ -15,7 +15,6 @@
 
 #include "core/augmentation/aug_rng_utils.h"
 #include "core/augmentation/environmental/aug_interp.h"
-#include "core/preprocessing/smoothing/gaussian.h"
 
 /* TEMPERATURE_REGION_PARAMS — must match nirs4all.environmental in name
  * order (Python insertion-ordered dict iteration). */
@@ -75,53 +74,88 @@ void n4m_aug_temperature_state_free(n4m_aug_temperature_state_t* state) {
     free(state);
 }
 
-/* Build region weights via sigmoid edges. */
-static void region_weights(const double* wl, int64_t cols,
-                            double wl_min, double wl_max, double edge_width,
-                            double* w) {
-    const double k = 10.0 / edge_width;
+/* Effects per degree at each channel. The variance added by the broadening for
+ * dt > 0 is var1 * dt + var2 * dt^2, in squared axis units: a band that is
+ * sigma wide becomes (1 + b dt) sigma wide. The region is taken as the band
+ * centre plus or minus two sigma. */
+typedef struct temperature_fields {
+    double* shift;
+    double* intensity;
+    double* var1;
+    double* var2;
+} temperature_fields;
+
+static double band_variance(const region_params* p) {
+    const double sigma = (p->wl_max - p->wl_min) / 4.0;
+    return sigma * sigma;
+}
+
+static void region_fields(const double* wl, int64_t cols, temperature_fields f) {
+    const double k = 10.0 / 20.0;  /* edges of the regions, per nm */
     for (int64_t j = 0; j < cols; ++j) {
-        const double rising  = 1.0 / (1.0 + exp(-k * (wl[j] - wl_min)));
-        const double falling = 1.0 / (1.0 + exp( k * (wl[j] - wl_max)));
-        w[j] = rising * falling;
+        double total = 0.0, shift = 0.0, intensity = 0.0, var1 = 0.0, var2 = 0.0;
+        for (int r = 0; r < 6; ++r) {
+            const region_params* p = &kTempRegions[r];
+            const double w = 1.0 / (1.0 + exp(-k * (wl[j] - p->wl_min)))
+                           / (1.0 + exp( k * (wl[j] - p->wl_max)));
+            const double b = p->broadening_per_degree;
+            total     += w;
+            shift     += w * p->shift_per_degree;
+            intensity += w * p->intensity_per_degree;
+            var1      += w * 2.0 * b * band_variance(p);
+            var2      += w * b * b * band_variance(p);
+        }
+        /* Regions overlap: average their effects there. */
+        if (total < 1.0) total = 1.0;
+        f.shift[j]     = shift / total;
+        f.intensity[j] = intensity / total;
+        f.var1[j]      = var1 / total;
+        f.var2[j]      = var2 / total;
     }
 }
 
-/* Apply weighted wavelength shift via np.interp. */
-static void apply_wl_shift(const double* row, const double* wl, int64_t cols,
-                            double shift, const double* weights,
-                            double* row_out) {
-    double* shifted_wl = (double*)malloc((size_t)cols * sizeof(double));
-    for (int64_t j = 0; j < cols; ++j) {
-        shifted_wl[j] = wl[j] + shift * weights[j];
+static void uniform_fields(int64_t cols, temperature_fields f) {
+    double shift = 0.0, intensity = 0.0, var1 = 0.0, var2 = 0.0;
+    for (int r = 0; r < 6; ++r) {
+        const region_params* p = &kTempRegions[r];
+        const double b = p->broadening_per_degree;
+        shift     += p->shift_per_degree / 6.0;
+        intensity += p->intensity_per_degree / 6.0;
+        var1      += 2.0 * b * band_variance(p) / 6.0;
+        var2      += b * b * band_variance(p) / 6.0;
     }
-    n4m_aug_np_interp(wl, cols, shifted_wl, row, cols, row_out);
-    free(shifted_wl);
+    for (int64_t j = 0; j < cols; ++j) {
+        f.shift[j] = shift;
+        f.intensity[j] = intensity;
+        f.var1[j] = var1;
+        f.var2[j] = var2;
+    }
 }
 
-/* Apply weighted broadening = row * (1 - w) + gaussian_filter1d(row, sigma) * w. */
-static n4m_status_t apply_broaden(const double* row, int64_t cols,
-                                   double sigma, const double* weights,
-                                   double* row_out) {
-    if (sigma < 0.1) {
-        memcpy(row_out, row, (size_t)cols * sizeof(double));
-        return N4M_OK;
+/* row[j], the row being mirrored at its ends. */
+static double mirrored(const double* row, int64_t cols, int64_t j) {
+    const int64_t period = 2 * cols;
+    j %= period;
+    if (j < 0) j += period;
+    return row[j < cols ? j : period - 1 - j];
+}
+
+/* Gaussian average of the variance `var`, in squared channels, around channel
+ * j. A sampled Gaussian is too narrow below about 0.6 channels: three points
+ * with the exact variance replace it. */
+static double blurred(const double* row, int64_t cols, int64_t j, double var) {
+    if (var < 0.4) {
+        return (1.0 - var) * row[j] + 0.5 * var * (mirrored(row, cols, j - 1) +
+                                                   mirrored(row, cols, j + 1));
     }
-    n4m_pp_gaussian_state_t* g = n4m_pp_gaussian_state_new(
-        sigma, 0, N4M_PP_GAUSSIAN_REFLECT, 0.0, 4.0);
-    if (g == NULL) return N4M_ERR_INVALID_ARGUMENT;
-    double* tmp = (double*)malloc((size_t)cols * sizeof(double));
-    if (tmp == NULL) {
-        n4m_pp_gaussian_state_free(g);
-        return N4M_ERR_OUT_OF_MEMORY;
+    const int64_t radius = (int64_t)(4.0 * sqrt(var) + 0.5);
+    double sum = row[j], total = 1.0;
+    for (int64_t d = 1; d <= radius; ++d) {
+        const double w = exp(-0.5 * (double)(d * d) / var);
+        sum   += w * (mirrored(row, cols, j - d) + mirrored(row, cols, j + d));
+        total += 2.0 * w;
     }
-    n4m_pp_gaussian_state_apply(g, row, 1, cols, tmp);
-    for (int64_t j = 0; j < cols; ++j) {
-        row_out[j] = row[j] * (1.0 - weights[j]) + tmp[j] * weights[j];
-    }
-    n4m_pp_gaussian_state_free(g);
-    free(tmp);
-    return N4M_OK;
+    return sum / total;
 }
 
 n4m_status_t n4m_aug_temperature_apply_impl(
@@ -143,7 +177,11 @@ n4m_status_t n4m_aug_temperature_apply_impl(
 
     /* Draw per-sample delta_t. */
     double* deltas = (double*)malloc((size_t)rows * sizeof(double));
-    if (deltas == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    double* buffer = (double*)malloc(6 * (size_t)cols * sizeof(double));
+    if (deltas == NULL || buffer == NULL) {
+        free(deltas); free(buffer);
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
     if (state->use_temp_range) {
         n4m_aug_rng_uniform_fill(rng, state->temp_low, state->temp_high,
                                  deltas, (size_t)rows);
@@ -151,105 +189,42 @@ n4m_status_t n4m_aug_temperature_apply_impl(
         for (int64_t i = 0; i < rows; ++i) deltas[i] = state->temperature_delta;
     }
 
-    /* Copy X into out first. */
-    if (out != X) {
-        memcpy(out, X, (size_t)rows * (size_t)cols * sizeof(double));
-    }
-
-    double* weights = (double*)malloc((size_t)cols * sizeof(double));
-    double* tmp     = (double*)malloc((size_t)cols * sizeof(double));
-    if (weights == NULL || tmp == NULL) {
-        free(deltas); free(weights); free(tmp);
-        return N4M_ERR_OUT_OF_MEMORY;
+    const temperature_fields f = {buffer, buffer + cols, buffer + 2 * cols,
+                                  buffer + 3 * cols};
+    double* at  = buffer + 4 * cols;
+    double* tmp = buffer + 5 * cols;
+    if (state->region_specific) {
+        region_fields(wavelengths, cols, f);
+    } else {
+        uniform_fields(cols, f);
     }
 
     for (int64_t i = 0; i < rows; ++i) {
         const double dt = deltas[i];
-        if (fabs(dt) < 0.01) continue;
-
+        const double* xrow = X + (size_t)i * (size_t)cols;
         double* row = out + (size_t)i * (size_t)cols;
-        if (state->region_specific) {
-            for (int r = 0; r < 6; ++r) {
-                const region_params* p = &kTempRegions[r];
-                /* If no wavelength in region — skip. */
-                int any = 0;
-                for (int64_t j = 0; j < cols; ++j) {
-                    if (wavelengths[j] >= p->wl_min &&
-                        wavelengths[j] <= p->wl_max) {
-                        any = 1; break;
-                    }
-                }
-                if (!any) continue;
-
-                region_weights(wavelengths, cols, p->wl_min, p->wl_max, 20.0, weights);
-
-                if (state->enable_shift) {
-                    const double shift = p->shift_per_degree * dt;
-                    apply_wl_shift(row, wavelengths, cols, shift, weights, tmp);
-                    memcpy(row, tmp, (size_t)cols * sizeof(double));
-                }
-                if (state->enable_intensity) {
-                    const double factor = 1.0 + p->intensity_per_degree * dt;
-                    for (int64_t j = 0; j < cols; ++j) {
-                        row[j] = row[j] * (1.0 + (factor - 1.0) * weights[j]);
-                    }
-                }
-                if (state->enable_broadening && p->broadening_per_degree != 0.0) {
-                    const double factor = 1.0 + p->broadening_per_degree * dt;
-                    if (factor > 1.0) {
-                        const double sigma = (factor - 1.0) * 3.0;
-                        apply_broaden(row, cols, sigma, weights, tmp);
-                        memcpy(row, tmp, (size_t)cols * sizeof(double));
-                    }
-                }
+        if (state->enable_shift) {
+            /* The value at a channel comes from where its band was before. */
+            for (int64_t j = 0; j < cols; ++j) at[j] = wavelengths[j] - dt * f.shift[j];
+            n4m_aug_np_interp(at, cols, wavelengths, xrow, cols, tmp);
+        } else {
+            memcpy(tmp, xrow, (size_t)cols * sizeof(double));
+        }
+        if (state->enable_intensity) {
+            for (int64_t j = 0; j < cols; ++j) tmp[j] *= 1.0 + dt * f.intensity[j];
+        }
+        if (state->enable_broadening && dt > 0.0 && cols > 1) {
+            for (int64_t j = 0; j < cols; ++j) {
+                const int64_t lo = j > 0 ? j - 1 : 0, hi = j + 1 < cols ? j + 1 : j;
+                const double step = (wavelengths[hi] - wavelengths[lo]) / (double)(hi - lo);
+                row[j] = blurred(tmp, cols, j, dt * (f.var1[j] + dt * f.var2[j]) / (step * step));
             }
         } else {
-            /* Uniform mode: average parameters. */
-            double avg_shift = 0.0, avg_intensity = 0.0, avg_broadening = 0.0;
-            for (int r = 0; r < 6; ++r) {
-                avg_shift      += kTempRegions[r].shift_per_degree;
-                avg_intensity  += kTempRegions[r].intensity_per_degree;
-                avg_broadening += kTempRegions[r].broadening_per_degree;
-            }
-            avg_shift      /= 6.0;
-            avg_intensity  /= 6.0;
-            avg_broadening /= 6.0;
-
-            if (state->enable_shift) {
-                const double shift = avg_shift * dt;
-                /* np.interp(wl, wl + shift, row) — uniform shift. */
-                double* shifted_wl = (double*)malloc((size_t)cols * sizeof(double));
-                for (int64_t j = 0; j < cols; ++j) shifted_wl[j] = wavelengths[j] + shift;
-                n4m_aug_np_interp(wavelengths, cols, shifted_wl, row, cols, tmp);
-                free(shifted_wl);
-                memcpy(row, tmp, (size_t)cols * sizeof(double));
-            }
-            if (state->enable_intensity) {
-                const double factor = 1.0 + avg_intensity * dt;
-                for (int64_t j = 0; j < cols; ++j) {
-                    row[j] *= factor;
-                }
-            }
-            if (state->enable_broadening) {
-                const double factor = 1.0 + avg_broadening * dt;
-                if (factor > 1.0) {
-                    const double sigma = (factor - 1.0) * 5.0;
-                    if (sigma > 0.1) {
-                        n4m_pp_gaussian_state_t* g = n4m_pp_gaussian_state_new(
-                            sigma, 0, N4M_PP_GAUSSIAN_REFLECT, 0.0, 4.0);
-                        if (g != NULL) {
-                            n4m_pp_gaussian_state_apply(g, row, 1, cols, tmp);
-                            memcpy(row, tmp, (size_t)cols * sizeof(double));
-                            n4m_pp_gaussian_state_free(g);
-                        }
-                    }
-                }
-            }
+            memcpy(row, tmp, (size_t)cols * sizeof(double));
         }
     }
 
     free(deltas);
-    free(weights);
-    free(tmp);
+    free(buffer);
     return N4M_OK;
 }

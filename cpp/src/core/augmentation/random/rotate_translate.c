@@ -75,11 +75,9 @@ n4m_status_t n4m_aug_rotate_translate_state_apply(
     for (int64_t i = 0; i < rows; ++i) {
         const double* xrow = X + i * cols;
         double* orow = out + i * cols;
-        /* Per-row max and std. */
-        double mx = xrow[0];
+        /* Per-row std: the slopes and the height of the hinge are fractions of it. */
         double sum = 0.0;
         for (int64_t j = 0; j < cols; ++j) {
-            if (xrow[j] > mx) mx = xrow[j];
             sum += xrow[j];
         }
         const double mean = sum / (double)cols;
@@ -89,10 +87,7 @@ n4m_status_t n4m_aug_rotate_translate_state_apply(
             ssq += d * d;
         }
         const double sd = sqrt(ssq / (double)cols);
-        const double yI_upper = (mx / state->y_factor > 0.0)
-                                   ? mx / state->y_factor
-                                   : 0.0;
-        const double yI = uy[i] * yI_upper;
+        const double yI = uy[i] / state->y_factor;
         for (int64_t j = 0; j < cols; ++j) {
             const double dxj = xr[j] - xI[i];
             const double distor = (xr[j] <= xI[i])

@@ -70,6 +70,7 @@ def cases(lane):
             params = {
                 **reference_params,
                 "pretreatment": PRETREATMENT[reference_params["pretreatment"]],
+                "preset": "libpls_1_95",
             }
             yield lane.Case(
                 "selection.irf",

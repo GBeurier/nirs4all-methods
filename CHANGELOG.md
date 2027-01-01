@@ -28,6 +28,18 @@ These corrections change results:
 - `PLSMonitoring` with the limits `ddmoments` and `ddrobust` raises an alarm when the sum of T²/limit and Q/limit exceeds 1, as published. It found 2.4 % of ordinary rows at a level of 5 %.
 - `Permdisp` corrects the distances for the size of the group. Groups of 4 and 20 rows with the same spread were called different in half of the runs. `preset="vegan_2_7_3"` leaves them as they are.
 - `HighLeverageFilter` asks for `n_components` when it uses a PCA. With the former default it could not reject any row of wide data.
+- `IPW`, and `CARS`, `IRF` and `IRIV` with autoscaling, no longer depend on the unit of a column. They ranked coefficients in the units of X, or left the autoscaling out of one step: `CARS` could return every variable. The presets `plsvarsel` and `libpls_1_95` keep the package rules.
+- `IRIV` goes on with its backward elimination when fewer than five variables are left, instead of failing.
+- A column that is constant up to rounding is handled like an exactly constant one. `CARS`, `SCARS`, `Stability`, `RandomFrog` and `IRIV` give it the coefficient 0.
+- Every selector refuses a constant response. `EMCUVE` returned all variables.
+- `Temperature` widens the bands by the declared factor. Nothing changed below 22 °C, and the effect depended on the step of the axis. Overlapping regions share their effects instead of adding them.
+- `Moisture` moves the water bands by the change from `reference_water_activity`. They moved by 20 nm even without a change.
+- `RotateTranslate` follows the unit and ignores the origin of X. Its change grew with the square of the unit.
+- `BandMask`, `BandPerturb` and `LocalClip` use the requested width: odd widths were one channel short. `DeadBand` can reach the last channel.
+- `EMSCDistort` draws centred offsets for every range of gains. `InstrumentBroaden` accepts a decreasing axis.
+- `StrayLight` follows its formula for negative absorbances, absorbances above 10 and fractions above 0.1.
+- `SplineSmoothing` returns the spectrum itself when FITPACK misses its own limit; the curve could be far outside the data. The preset `scipy_1_18_1` keeps the curve of SciPy.
+- Uniform spline simplification uses at least four points, so it also acts on fewer than 16 channels.
 
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 

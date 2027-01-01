@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <new>
 
 #include "core/selection_pls.hpp"
@@ -35,7 +36,11 @@ std::vector<double> sd_columns(const Matrix& X) {
         m /= static_cast<double>(X.rows);
         double ss = 0.0;
         for (std::int64_t i = 0; i < X.rows; ++i) ss += (X.at(i, j) - m) * (X.at(i, j) - m);
-        sd[static_cast<std::size_t>(j)] = std::sqrt(ss / static_cast<double>(X.rows - 1));
+        const double value = std::sqrt(ss / static_cast<double>(X.rows - 1));
+        // A column that is constant up to the rounding of its mean does not vary.
+        const double rounding = static_cast<double>(X.rows) *
+                                std::numeric_limits<double>::epsilon() * std::fabs(m);
+        sd[static_cast<std::size_t>(j)] = value > rounding ? value : 0.0;
     }
     return sd;
 }
@@ -77,7 +82,7 @@ n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                           "n_components in [1, min(n - 1, p)]");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        const std::vector<double> s = sd_columns(X);
+        std::vector<double> s = sd_columns(X);
         for (double v : s) {
             if (!(v > 0.0)) {
                 ctx.set_error("IPW needs every column of X to vary");
@@ -95,6 +100,8 @@ n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
             }
             Y = standardize(Y, sy);
         }
+        // The importance is |b_j| s_j, with s_j the spread of the column the model reads.
+        if (params.scale && !params.original_importance) std::fill(s.begin(), s.end(), 1.0);
         double ssum = 0.0;
         for (double v : s) ssum += v;
         std::vector<double> z(static_cast<std::size_t>(p));

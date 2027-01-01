@@ -88,16 +88,14 @@ n4m_status_t n4m_aug_stray_light_state_apply(
         n4m_pcg64_engine_standard_normal_fill(rng, noise_buf, (size_t)cols);
         for (int64_t j = 0; j < cols; ++j) {
             double s = profile[j] * (1.0 + 0.1 * noise_buf[j]);
-            s = clamp_d(s, 0.0, 0.1);
-            stray_buf[j] = s;
+            stray_buf[j] = s > 0.0 ? s : 0.0;
         }
         for (int64_t j = 0; j < cols; ++j) {
             const double A = xrow[j];
-            double T = pow(10.0, -A);
-            T = clamp_d(T, 1e-10, 1.0);
+            const double T = pow(10.0, -A);
             const double s  = stray_buf[j];
             const double To = (T + s) / (1.0 + s);
-            double Aout = -log10(To);
+            double Aout = s > 0.0 ? -log10(To) : A;
             if (state->include_peak_truncation && A > 1.5) {
                 const double over = clamp_d(A - 1.5, 0.0, 2.0);
                 const double factor = 1.0 - 0.05 * over;

@@ -212,6 +212,10 @@ estimator:
       min: 0
       max: 1
   internal:
+    - name: "coefficient_units"
+      type: "enum"
+      choices: "[model, original]"
+      default: "model"
     - name: "plot_result"
       type: "enum"
       choices: "[available, unassigned]"
@@ -228,6 +232,10 @@ estimator:
     - id: "carsalgo_0_5_no_plot"
       reference: "carsAlgo 0.5.0 fit with plot=FALSE in a clean R session"
       fixed: "[procedure=replicate_path, plot_result=unassigned]"
+      defaults: "[]"
+    - id: "libpls_1_95"
+      reference: "libPLS 1.95 carspls, coefficients ranked in the units of X"
+      fixed: "[coefficient_units=original]"
       defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.cars"
 leaf: "cars"

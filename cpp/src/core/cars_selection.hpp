@@ -24,6 +24,7 @@ struct CarsParams {
     std::int32_t n_runs{50};            // num
     bool one_sd_rule{true};             // selectLV = 1
     std::int32_t order{0};              // 0 sorted by y, 1 random, 2 original
+    bool original_coefficients{false};  // rank in the units of X under autoscaling
     double sample_ratio{0.9};
     double initial_ratio{1.0};
     double final_ratio{0.0};

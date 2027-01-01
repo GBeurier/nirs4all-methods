@@ -64,6 +64,11 @@ static double clipd(double v, double lo, double hi) {
     return v;
 }
 
+/* Share of the water that is bound at a water activity. */
+static double bound_fraction(const n4m_aug_moisture_state_t* state, double aw) {
+    return 1.0 - state->free_water_fraction / (1.0 + exp(-8.0 * (aw - 0.5)));
+}
+
 static void gaussian_region(const double* wl, int64_t cols,
                              double center, double width, double* out) {
     for (int64_t j = 0; j < cols; ++j) {
@@ -82,8 +87,9 @@ static void shift_water_band(const double* row, const double* wl, int64_t cols,
     double* weights    = (double*)malloc((size_t)cols * sizeof(double));
     double* shifted_wl = (double*)malloc((size_t)cols * sizeof(double));
     gaussian_region(wl, cols, center, width, weights);
-    for (int64_t j = 0; j < cols; ++j) shifted_wl[j] = wl[j] + shift * weights[j];
-    n4m_aug_np_interp(wl, cols, shifted_wl, row, cols, row_out);
+    /* The value at a channel comes from where its band was before. */
+    for (int64_t j = 0; j < cols; ++j) shifted_wl[j] = wl[j] - shift * weights[j];
+    n4m_aug_np_interp(shifted_wl, cols, wl, row, cols, row_out);
     free(weights); free(shifted_wl);
 }
 
@@ -131,21 +137,22 @@ n4m_status_t n4m_aug_moisture_apply_impl(
         gaussian_region(wavelengths, cols, 1930.0, 35.0, wreg2);
     }
 
+    const double bound_reference =
+        bound_fraction(state, clipd(state->reference_water_activity, 0.0, 1.0));
     for (int64_t i = 0; i < rows; ++i) {
         const double aw = clipd(state->reference_water_activity + aw_deltas[i],
                                 0.0, 1.0);
-        const double sigmoid_factor = 1.0 / (1.0 + exp(-8.0 * (aw - 0.5)));
-        const double free_fraction  = state->free_water_fraction * sigmoid_factor;
-        const double bound_fraction = 1.0 - free_fraction;
+        /* Change of the bound fraction from the reference water activity. */
+        const double bound_change = bound_fraction(state, aw) - bound_reference;
 
         double* row = out + (size_t)i * (size_t)cols;
 
         if (state->enable_shift) {
             shift_water_band(row, wavelengths, cols, 1435.0, 50.0,
-                             state->bound_water_shift * bound_fraction, tmp);
+                             state->bound_water_shift * bound_change, tmp);
             memcpy(row, tmp, (size_t)cols * sizeof(double));
             shift_water_band(row, wavelengths, cols, 1930.0, 40.0,
-                             state->bound_water_shift * 0.8 * bound_fraction, tmp);
+                             state->bound_water_shift * 0.8 * bound_change, tmp);
             memcpy(row, tmp, (size_t)cols * sizeof(double));
         }
         if (state->enable_intensity) {

@@ -441,13 +441,24 @@ Pretreated pretreat(const Matrix& X, const std::vector<std::int64_t>& rows, Pret
     for (Index i = 0; i < n; ++i) {
         for (Index j = 0; j < p; ++j) out.X.at(i, j) = X.at(rows[sz(i)], j) - out.para1[sz(j)];
     }
+    // A column that is constant up to the rounding of its mean is constant.
+    for (Index j = 0; j < p; ++j) {
+        const double rounding = static_cast<double>(n) * std::numeric_limits<double>::epsilon() *
+                                std::fabs(out.para1[sz(j)]);
+        bool varies = false;
+        for (Index i = 0; i < n && !varies; ++i) varies = std::fabs(out.X.at(i, j)) > rounding;
+        for (Index i = 0; i < n && !varies; ++i) out.X.at(i, j) = 0.0;
+    }
     if (method == Pretreat::autoscaling) {
         std::vector<double> ss(sz(p), 0.0);
         for (Index i = 0; i < n; ++i) {
             for (Index j = 0; j < p; ++j) ss[sz(j)] += out.X.at(i, j) * out.X.at(i, j);
         }
         for (Index j = 0; j < p; ++j) {
-            out.para2[sz(j)] = std::sqrt(ss[sz(j)] / static_cast<double>(n - 1));
+            // A constant column stays at 0, and so does its coefficient.
+            if (ss[sz(j)] > 0.0) {
+                out.para2[sz(j)] = std::sqrt(ss[sz(j)] / static_cast<double>(n - 1));
+            }
         }
         for (Index i = 0; i < n; ++i) {
             for (Index j = 0; j < p; ++j) out.X.at(i, j) /= out.para2[sz(j)];

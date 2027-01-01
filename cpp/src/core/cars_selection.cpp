@@ -83,8 +83,10 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             std::vector<double> ycal(static_cast<std::size_t>(Q));
             for (Index i = 0; i < Q; ++i) ycal[static_cast<std::size_t>(i)] = y[static_cast<std::size_t>(cal[static_cast<std::size_t>(i)])];
             const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(Xcal, ycal, A, params.pretreatment);
+            const std::vector<double>& coefficients =
+                params.original_coefficients ? fit.regcoef_original : fit.regcoef_pretreat;
             std::vector<double>& w = W[it];
-            for (std::size_t k = 0; k < vsel.size(); ++k) w[static_cast<std::size_t>(vsel[k])] = fit.regcoef_original[k];
+            for (std::size_t k = 0; k < vsel.size(); ++k) w[static_cast<std::size_t>(vsel[k])] = coefficients[k];
             std::vector<double> aw(w.size());
             for (std::size_t j = 0; j < w.size(); ++j) aw[j] = std::abs(w[j]);
             std::vector<Index> order(static_cast<std::size_t>(p));

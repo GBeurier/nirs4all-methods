@@ -19,7 +19,7 @@ from n4m.augmentation.splines import SplineXPerturbationAugmenter
           1.0441573912549518, 1.0652105927054174]),
         (BandMasking(n_bands_lo=1, n_bands_hi=1, bw_lo=2, bw_hi=4,
                      mode="zero", seed=42),
-         313.51999999999998, 417.7072, [1.0, 1.02, 1.04, 1.06]),
+         308.03999999999996, 410.1112, [1.0, 1.02, 1.04, 1.06]),
         (ScatterSimulationMSC(a_low=0.9, a_high=1.1,
                               b_low=-0.01, b_high=0.01, seed=42),
          264.88033265406824, 274.76085353952521,

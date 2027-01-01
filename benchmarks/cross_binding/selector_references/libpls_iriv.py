@@ -33,7 +33,7 @@ def cases(lane):
             "selection.iriv",
             "libPLS 1.95 iriv (primary)",
             "IRIV",
-            {**prm, "pretreatment": pre[pretreatment]},
+            {**prm, "pretreatment": pre[pretreatment], "preset": "libpls_1_95"},
             prm,
             lambda X, y, p, s: run_iriv(lane, X, y, p, s),
             [

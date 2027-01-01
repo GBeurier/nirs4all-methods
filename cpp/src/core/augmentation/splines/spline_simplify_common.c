@@ -38,9 +38,10 @@ n4m_status_t n4m_spline_simplify_apply_impl(void* rng_void, const double* X,
         return N4M_OK;
     }
 
-    /* nb_points: explicit when > 0, else the reference default int(cols / 4). */
+    /* nb_points: explicit when > 0, else a quarter of the channels. A cubic
+     * needs four points. */
     int64_t nb_points = (spline_points > 0) ? (int64_t)spline_points : cols / 4;
-    if (nb_points < 0) nb_points = 0;
+    if (spline_points <= 0 && uniform && nb_points < 4) nb_points = 4;
     /* The non-uniform path draws nb_points distinct indices without replacement,
      * so it needs nb_points <= cols (the reference raises otherwise). Uniform
      * spacing has no such limit. Reject rather than silently clamp. */

@@ -3,18 +3,17 @@
  * Internal C engine for MoistureAugmenter — water-band specific spectral
  * shifts and intensity enhancement.
  *
- * Reference: nirs4all.operators.augmentation.environmental.MoistureAugmenter.
  *
  * Per sample:
  *   aw_delta = uniform[low, high] (if range set) else fixed
  *   aw = clip(reference_water_activity + aw_delta, 0, 1)
  *   free_fraction = free_water_fraction * sigmoid(8 * (aw - 0.5))
- *   bound_fraction = 1 - free_fraction
+ *   bound_change = free_fraction(reference_water_activity) - free_fraction(aw)
  *   if enable_shift:
  *     row = shift_water_band(row, wl, center=1435, width=50,
- *                            shift=bound_water_shift * bound_fraction)
+ *                            shift=bound_water_shift * bound_change)
  *     row = shift_water_band(row, wl, center=1930, width=40,
- *                            shift=bound_water_shift * 0.8 * bound_fraction)
+ *                            shift=bound_water_shift * 0.8 * bound_change)
  *   if enable_intensity:
  *     wreg1 = gaussian(wl, 1435, 40)
  *     wreg2 = gaussian(wl, 1930, 35)

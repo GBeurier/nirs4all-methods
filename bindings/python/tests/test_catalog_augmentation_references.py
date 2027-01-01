@@ -333,8 +333,7 @@ def test_rotate_translate_numpy(sample, compare):
     pivot, height = rng.random((2, len(x), 1))
     dx = axis - pivot
     direction = np.where(dx <= 0, left, right)
-    intercept = height * np.maximum(0, x.max(axis=1, keepdims=True) / 3)
-    expected = x + (intercept + direction * dx) * x.std(axis=1, keepdims=True)
+    expected = x + (height / 3 + direction * dx) * x.std(axis=1, keepdims=True)
     compare(roles.RotateTranslate(p_range=0.6, y_factor=3, seed=SEED), x, expected)
 
 
@@ -489,11 +488,9 @@ def _integer_block(rng, low, high, shape):
 def _regions(rng, spectra, count, low, high):
     shape = (len(spectra), count)
     centers = _integer_block(rng, 0, spectra.shape[1], shape)
-    half_width = _integer_block(rng, low, high, shape) // 2
-    return (
-        np.maximum(centers - half_width, 0),
-        np.minimum(centers + half_width, spectra.shape[1]),
-    )
+    widths = _integer_block(rng, low, high, shape)
+    starts = centers - widths // 2
+    return np.maximum(starts, 0), np.minimum(starts + widths, spectra.shape[1])
 
 
 @pytest.mark.parametrize("mode", ["zero", "interp"])
@@ -605,9 +602,8 @@ def _stray_light(x, rng, fraction, enhancement, edge_width, truncate):
     profile[-edge_channels:] *= (
         edge[::-1] if edge_channels > 1 else 1 + (enhancement - 1) * expit(-2.5)
     )
-    stray = np.clip(profile * rng.normal(1, 0.1, x.shape), 0, 0.1)
-    transmittance = np.clip(10**-x, 1e-10, 1)
-    expected = -np.log10((transmittance + stray) / (1 + stray))
+    stray = np.maximum(profile * rng.normal(1, 0.1, x.shape), 0)
+    expected = -np.log10((10**-x + stray) / (1 + stray))
     if truncate:
         expected *= 1 - 0.05 * np.clip(x - 1.5, 0, 2)
     return expected
@@ -691,10 +687,10 @@ def test_moisture_model(instrument_sample, shift, intensity, compare):
     bound = 1 - 0.35 * expit(8 * (activity - 0.5))
     expected = x.copy()
     if shift:
-        for i, fraction in enumerate(bound):
-            first = axis + 13 * fraction * _gaussian(axis, 1435, 50)
-            second = axis + 10.4 * fraction * _gaussian(axis, 1930, 40)
-            expected[i] = np.interp(axis, second, np.interp(axis, first, x[i]))
+        for i, change in enumerate(bound - (1 - 0.35 * expit(8 * (0.7 - 0.5)))):
+            first = axis - 13 * change * _gaussian(axis, 1435, 50)
+            second = axis - 10.4 * change * _gaussian(axis, 1930, 40)
+            expected[i] = np.interp(second, axis, np.interp(first, axis, x[i]))
     if intensity:
         bands = _gaussian(axis, 1435, 40) + _gaussian(axis, 1930, 35)
         expected += 0.08 * bands * np.abs(expected.mean(axis=1, keepdims=True))
@@ -717,12 +713,20 @@ def test_moisture_model(instrument_sample, shift, intensity, compare):
 def test_temperature_model(instrument_sample, delta, compare):
     x, _, axis = instrument_sample
     # Uniform coefficients are the mean of the six declared band coefficients.
-    shift, intensity, broadening = np.array([-1.4, -0.008, 0.0063]) / 6
+    shift, intensity = np.array([-1.4, -0.008]) / 6
     expected = _resample(x, axis, np.tile(axis - shift * delta, (len(x), 1)))
     expected *= 1 + intensity * delta
-    sigma = 5 * broadening * delta
-    if sigma > 0.1:
+    # A region is four standard deviations of a band that becomes
+    # 1 + broadening * delta times as wide.
+    widths = np.array([120, 100, 130, 70, 40, 60])
+    growth = np.array([1, 1.2, 0.8, 1, 0.8, 1.5]) * 1e-3 * delta
+    variance = np.mean((widths / 4) ** 2 * ((1 + growth) ** 2 - 1))
+    sigma = np.sqrt(max(variance, 0)) / (axis[1] - axis[0]) if delta > 0 else 0
+    if sigma**2 >= 0.4:
         expected = gaussian_filter1d(expected, sigma, mode="reflect")
+    elif sigma > 0:
+        padded = np.pad(expected, ((0, 0), (1, 1)), mode="symmetric")
+        expected += sigma**2 * (padded[:, 2:] / 2 + padded[:, :-2] / 2 - expected)
     method = roles.Temperature(
         temperature_delta=delta,
         region_specific=False,
@@ -737,7 +741,7 @@ def test_temperature_model(instrument_sample, delta, compare):
         expected,
         axis=axis,
         scipy_reference="scipy.ndimage.gaussian_filter1d (reflect)"
-        if sigma > 0.1
+        if sigma**2 >= 0.4
         else None,
     )
 
@@ -751,7 +755,7 @@ def test_dead_band_numpy(instrument_sample, scope, compare):
         if rng.random() < 0.85:
             for _ in range(2):
                 width = rng.integers(4, 8)
-                start = rng.integers(0, x.shape[1] - width)
+                start = rng.integers(0, x.shape[1] - width + 1)
                 group[:, start : start + width] = rng.normal(
                     0, 0.08, (len(group), width)
                 )
@@ -773,7 +777,7 @@ def test_emsc_distort_model(instrument_sample, compare):
     gain = np.clip(1.05 + 0.175 * draws[0], 0.7, 1.4)
     corr = 0.55
     offset = np.clip(
-        0.1 + 0.15 * (np.sqrt(1 - corr**2) * draws[1] - corr * (gain - 1) / 0.175),
+        0.1 + 0.15 * (np.sqrt(1 - corr**2) * draws[1] - corr * (gain - 1.05) / 0.175),
         -0.2,
         0.4,
     )

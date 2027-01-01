@@ -7988,6 +7988,7 @@ class CARS(NativeSelector):
             "auswahl_0_9",
             "carsalgo_0_5",
             "carsalgo_0_5_no_plot",
+            "libpls_1_95",
         ),
     }
 
@@ -8294,6 +8295,13 @@ class IPW(NativeSelector):
         "threshold": "double",
         "scale": "bool",
         "seed": "int",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "preset": (
+            "none",
+            "plsvarsel",
+        ),
     }
 
     def __init__(
@@ -8304,12 +8312,14 @@ class IPW(NativeSelector):
         threshold=0.01,
         scale=True,
         seed=0,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.n_iterations = n_iterations
         self.threshold = threshold
         self.scale = scale
         self.seed = seed
+        self.preset = preset
 
 
 class IRF(NativeSelector):
@@ -8349,6 +8359,7 @@ class IRF(NativeSelector):
             "none",
             "auswahl_0_9",
             "auswahl_0_9_center",
+            "libpls_1_95",
         ),
     }
 

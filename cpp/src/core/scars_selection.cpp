@@ -81,7 +81,10 @@ n4m_status_t select_by_scars(Context& ctx, const n4m_matrix_view_t& Xv,
                     const double e = B[sz(s) * q + k] - mu;
                     v += e * e;
                 }
-                c[vsel[k]] = std::abs(mu) / std::sqrt(v / static_cast<double>(M - 1));
+                // A constant column has the coefficient 0 in every draw.
+                c[vsel[k]] = mu == 0.0 && v == 0.0
+                                 ? 0.0
+                                 : std::abs(mu) / std::sqrt(v / static_cast<double>(M - 1));
             }
             std::vector<double> w(c, c + p);
             for (double v : w) {

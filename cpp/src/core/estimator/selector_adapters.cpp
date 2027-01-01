@@ -131,6 +131,17 @@ struct SelectionRule {
     std::function<Columns(const Params&, std::int64_t p)> size = {};
 };
 
+// Every column of Y holds one value: there is nothing to select for.
+bool constant(const n4m_matrix_view_t& Y) {
+    const auto* y = static_cast<const double*>(Y.data);
+    for (std::int64_t i = 1; i < Y.rows; ++i) {
+        for (std::int64_t k = 0; k < Y.cols; ++k) {
+            if (y[i * Y.row_stride + k * Y.col_stride] != y[k * Y.col_stride]) return false;
+        }
+    }
+    return true;
+}
+
 class SelectorAdapter final : public Adapter {
   public:
     using FitFn = std::function<n4m_status_t(n4m_context_t*, const Params&, const FitInputs&,
@@ -158,6 +169,10 @@ class SelectorAdapter final : public Adapter {
         result_.reset();
         selected_.clear();
         n_features_ = 0;
+        if (in.Y != nullptr && in.Y->dtype == N4M_DTYPE_F64 && constant(*in.Y)) {
+            set_error(ctx, "selection requires a response with nonzero variance");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         n4m_method_result_t* raw = nullptr;
         n4m_status_t st = N4M_OK;
         try {
@@ -893,6 +908,7 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
         cp.final_ratio = p.get_double("n_variables_ratio_end");
         cp.one_sd_rule = p.get_int("lv_rule") == 0;
         cp.order = i32(p.get_int("cv_order"));
+        cp.original_coefficients = p.get_int("coefficient_units") == 1;
         return core::select_by_cars(ctx, *in.X, *in.Y, cp, draws, out);
     });
 }
@@ -1067,6 +1083,7 @@ std::unique_ptr<Adapter> make_select_ipw(const MethodSpec&) {
         ip.n_iterations = i32(p.get_int("n_iterations"));
         ip.threshold = p.get_double("threshold");
         ip.scale = p.get_bool("scale");
+        ip.original_importance = p.get_int("importance_units") == 1;
         return core::select_by_ipw(ctx, *in.X, *in.Y, ip, draws, out);
     });
 }
@@ -1172,6 +1189,7 @@ std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {
         ip.max_components = i32(p.get_int("n_components"));
         ip.n_folds = i32(p.get_int("n_folds"));
         ip.pretreatment = pretreatment(p);
+        ip.centered_rounds = p.get_int("round_pretreatment") == 1;
         return core::select_by_iriv(ctx, *in.X, *in.Y, ip, draws, out);
     });
 }
@@ -1194,6 +1212,7 @@ std::unique_ptr<Adapter> make_select_irf(const MethodSpec&) {
         ip.subset_expansion_factor = i32(p.get_int("subset_expansion_factor"));
         ip.acceptance_factor = p.get_double("acceptance_factor");
         ip.cv = i32(p.get_int("cv"));
+        ip.libpls_units = p.get_int("coefficient_units") == 1;
         return core::select_by_irf(ctx, *in.X, *in.Y, ip, draws, out);
     });
 }

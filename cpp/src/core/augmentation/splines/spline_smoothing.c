@@ -86,10 +86,11 @@ n4m_status_t n4m_aug_spline_smooth_fit(const double* X, int64_t rows, int64_t co
     double* knots = (double*)malloc((size_t)max_nest * sizeof(double));
     double* coef = (double*)malloc((size_t)max_nest * sizeof(double));
     double* wrk = (double*)malloc((size_t)lwrk * sizeof(double));
+    double* fit = (double*)malloc((size_t)m * sizeof(double));
     int* iwrk = (int*)malloc((size_t)max_nest * sizeof(int));
     if (x == NULL || w == NULL || knots == NULL || coef == NULL ||
-        wrk == NULL || iwrk == NULL) {
-        free(x); free(w); free(knots); free(coef); free(wrk); free(iwrk);
+        wrk == NULL || fit == NULL || iwrk == NULL) {
+        free(fit); free(x); free(w); free(knots); free(coef); free(wrk); free(iwrk);
         return N4M_ERR_OUT_OF_MEMORY;
     }
     for (int j = 0; j < m; ++j) {
@@ -113,8 +114,16 @@ n4m_status_t n4m_aug_spline_smooth_fit(const double* X, int64_t rows, int64_t co
             n4m_fitpack_curfit(1, m, x, xrow, w, 0.0, (double)(m - 1), k, s,
                                max_nest, &n, knots, coef, &fp, wrk, iwrk);
         }
-        n4m_fitpack_splev(knots, n, coef, k, x, orow, m);
+        n4m_fitpack_splev(knots, n, coef, k, x, fit, m);
+        /* FITPACK can lose its accuracy on spectra whose noise is far above s
+         * and return a curve that misses the limit by orders of magnitude. The
+         * interpolating spline meets it, and equals the row at the channels.
+         * The SciPy preset keeps the curve. */
+        double residual = 0.0;
+        for (int j = 0; j < m; ++j) residual += (xrow[j] - fit[j]) * (xrow[j] - fit[j]);
+        memcpy(orow, full_search || residual <= 1.01 * s ? fit : xrow,
+               (size_t)m * sizeof(double));
     }
-    free(x); free(w); free(knots); free(coef); free(wrk); free(iwrk);
+    free(fit); free(x); free(w); free(knots); free(coef); free(wrk); free(iwrk);
     return N4M_OK;
 }

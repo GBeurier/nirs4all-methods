@@ -37,7 +37,9 @@ bool standardize(Matrix& x) {
             squares += x.at(i, j) * x.at(i, j);
         }
         const double sd = std::sqrt(squares / static_cast<double>(x.rows - 1));
-        if (!(sd > 0.0) || !std::isfinite(sd)) return false;
+        const double rounding = static_cast<double>(x.rows) *
+                                std::numeric_limits<double>::epsilon() * std::fabs(mean);
+        if (!(sd > rounding) || !std::isfinite(sd)) return false;
         for (Index i = 0; i < x.rows; ++i) x.at(i, j) /= sd;
     }
     return true;

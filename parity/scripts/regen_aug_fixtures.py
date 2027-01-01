@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-from n4m.python import _aug_apply  # noqa: E402  (after sys.path / env are set)
+from n4m._impl.native import _aug_apply  # noqa: E402  (after sys.path / env are set)
 
 
 # Canonical augmenter parity seed — mirrors `kSeed` in
@@ -108,17 +108,34 @@ def _spline_smooth(p):
     return []
 
 
+def _band_mask(p):
+    return [_i32(p["n_bands_lo"]), _i32(p["n_bands_hi"]), _i32(p["bw_lo"]), _i32(p["bw_hi"]),
+            _i32(["zero", "interp"].index(p["mode"]))]
+
+
+def _band_perturb(p):
+    return [_i32(p[k]) for k in ("n_bands", "bw_lo", "bw_hi")] + [
+        _f64(p[k]) for k in ("gain_lo", "gain_hi", "offset_lo", "offset_hi")]
+
+
+def _local_clip(p):
+    return [_i32(p[k]) for k in ("n_regions", "width_lo", "width_hi")]
+
+
 SPECS = [
-    ("aug_detector_rolloff_v1.json", "n4m_aug_detector_rolloff", True,  _detector_rolloff),
-    ("aug_stray_light_v1.json",      "n4m_aug_stray_light",      True,  _stray_light),
-    ("aug_edge_curve_v1.json",       "n4m_aug_edge_curve",       True,  _edge_curve),
-    ("aug_truncated_peak_v1.json",   "n4m_aug_truncated_peak",   True,  _truncated_peak),
-    ("aug_edge_artifacts_v1.json",   "n4m_aug_edge_artifacts",   True,  _edge_artifacts),
-    ("aug_spline_x_perturb_v1.json", "n4m_aug_spline_x_perturb", False, _spline_x_perturb),
-    ("aug_spline_y_perturb_v1.json", "n4m_aug_spline_y_perturb", False, _spline_y_perturb),
-    ("aug_rotate_translate_v1.json", "n4m_aug_rotate_translate", False, _rotate_translate),
-    ("aug_random_x_op_v1.json",      "n4m_aug_random_x_op",      False, _random_x_op),
-    ("aug_spline_smooth_v1.json",    "n4m_aug_spline_smooth",    False, _spline_smooth),
+    ("aug_band_mask_v1.json",        "n4m_augmentation_band_mask",        False, _band_mask),
+    ("aug_band_perturb_v1.json",     "n4m_augmentation_band_perturb",     False, _band_perturb),
+    ("aug_local_clip_v1.json",       "n4m_augmentation_local_clip",       False, _local_clip),
+    ("aug_detector_rolloff_v1.json", "n4m_augmentation_detector_rolloff", True,  _detector_rolloff),
+    ("aug_stray_light_v1.json",      "n4m_augmentation_stray_light",      True,  _stray_light),
+    ("aug_edge_curve_v1.json",       "n4m_augmentation_edge_curvature",       True,  _edge_curve),
+    ("aug_truncated_peak_v1.json",   "n4m_augmentation_truncated_peak",   True,  _truncated_peak),
+    ("aug_edge_artifacts_v1.json",   "n4m_augmentation_edge_artifacts",   True,  _edge_artifacts),
+    ("aug_spline_x_perturb_v1.json", "n4m_augmentation_spline_x_perturbations", False, _spline_x_perturb),
+    ("aug_spline_y_perturb_v1.json", "n4m_augmentation_spline_y_perturbations", False, _spline_y_perturb),
+    ("aug_rotate_translate_v1.json", "n4m_augmentation_rotate_translate", False, _rotate_translate),
+    ("aug_random_x_op_v1.json",      "n4m_augmentation_random_x_op",      False, _random_x_op),
+    ("aug_spline_smooth_v1.json",    "n4m_augmentation_spline_smoothing",    False, _spline_smooth),
 ]
 
 
@@ -136,7 +153,7 @@ def _compute(fx: dict, prefix: str, needs_wl: bool, build, params: dict) -> np.n
     rows, cols = int(fx["rows"]), int(fx["cols"])
     X = _decode(fx["input_hex"]).reshape(rows, cols)
     wl = _decode(fx["wavelengths_hex"]).reshape(-1) if "wavelengths_hex" in fx else None
-    seed = int(params.get("random_state", K_SEED))
+    seed = int(params.get("seed", params.get("random_state", K_SEED)))
     out = _aug_apply(prefix, X, *build(params), seed=seed,
                      wavelengths=wl, apply_wavelengths=needs_wl)
     return np.asarray(out, dtype=np.float64)
@@ -189,11 +206,11 @@ def _p17_local_mixup(p):
 # case-name -> (libn4m prefix, needs_wl, builder). Only the empty cases are listed;
 # the 5 deterministic cases are already locked by their test_parity_* tests.
 PHASE17 = {
-    "particle_size": ("n4m_aug_particle_size", True,  _p17_particle_size),
-    "emsc_distort":  ("n4m_aug_emsc_distort",  True,  _p17_emsc_distort),
-    "moisture":      ("n4m_aug_moisture",      True,  _p17_moisture),
-    "mixup_alpha02": ("n4m_aug_mixup",         False, _p17_mixup),
-    "local_mixup":   ("n4m_aug_local_mixup",   False, _p17_local_mixup),
+    "particle_size": ("n4m_augmentation_particle_size", True,  _p17_particle_size),
+    "emsc_distort":  ("n4m_augmentation_emsc_distort",  True,  _p17_emsc_distort),
+    "moisture":      ("n4m_augmentation_moisture",      True,  _p17_moisture),
+    "mixup_alpha02": ("n4m_augmentation_mixup",         False, _p17_mixup),
+    "local_mixup":   ("n4m_augmentation_local_mixup",   False, _p17_local_mixup),
 }
 
 

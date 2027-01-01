@@ -8600,7 +8600,7 @@ export interface CARSParams {
     /** Default 0. */
     n_variables_ratio_end?: number;
     /** Default "none". */
-    preset?: "none" | "auswahl_0_9" | "carsalgo_0_5" | "carsalgo_0_5_no_plot";
+    preset?: "none" | "auswahl_0_9" | "carsalgo_0_5" | "carsalgo_0_5_no_plot" | "libpls_1_95";
 }
 
 /** Native `selection.cars` (selector). */
@@ -8912,6 +8912,8 @@ export interface IPWParams {
     scale?: boolean;
     /** Default 0. */
     seed?: number;
+    /** Default "none". */
+    preset?: "none" | "plsvarsel";
 }
 
 /** Native `selection.ipw` (selector). */
@@ -8923,6 +8925,7 @@ export class IPW extends NativeEstimator implements Selector {
         threshold: "double",
         scale: "bool",
         seed: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: IPWParams = {}) {
@@ -8969,7 +8972,7 @@ export interface IRFParams {
     /** Default 1. */
     n_intervals_to_select?: number;
     /** Default "none". */
-    preset?: "none" | "auswahl_0_9" | "auswahl_0_9_center";
+    preset?: "none" | "auswahl_0_9" | "auswahl_0_9_center" | "libpls_1_95";
 }
 
 /** Native `selection.irf` (selector). */

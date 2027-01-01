@@ -2004,8 +2004,8 @@ n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interva
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L) {
-  .n4m_estimator("selection.ipw", c("selector"), list(n_components = n_components, n_iterations = n_iterations, threshold = threshold, scale = scale, seed = seed))
+n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L, preset = "none") {
+  .n4m_estimator("selection.ipw", c("selector"), list(n_components = n_components, n_iterations = n_iterations, threshold = threshold, scale = scale, seed = seed, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

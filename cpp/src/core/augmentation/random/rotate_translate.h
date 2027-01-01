@@ -4,8 +4,7 @@
  *
  * Adds a piecewise-linear "rotation + translation" pattern (two slopes
  * meeting at a hinge point on the normalised x-axis) scaled by per-sample
- * std. Mirrors
- * `nirs4all.operators.augmentation.random.Rotate_Translate`.
+ * std: slopes in [-p_range/5, p_range/5], hinge height in [0, 1/y_factor].
  *
  * Pure C. INTERNAL.
  */
