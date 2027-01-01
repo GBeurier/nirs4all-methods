@@ -32,6 +32,12 @@ enum { N4M_WHOLE = 0, N4M_UPPER = 1 };
 n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, n4m_strided_t A,
                               n4m_strided_t B, double* C, int64_t ldc, int part);
 
+/* Compensated A B (Ogita, Rump and Oishi's Sum2): S holds the plain sums of the rounded
+ * products and E the sums of their errors, both (m x n) row-major and replaced. The
+ * result is S + E. Same order and same bits as the plain loop on every processor. */
+void n4m_compensated_multiply(int64_t m, int64_t n, int64_t depth, n4m_strided_t A, n4m_strided_t B,
+                              double* S, double* E, int part);
+
 /* y = A x and y = A' x for the (rows x cols) row-major A with stride ld. The sums keep
  * the order of the plain loops. */
 void n4m_multiply_vector(const double* A, int64_t rows, int64_t cols, int64_t ld, const double* x,

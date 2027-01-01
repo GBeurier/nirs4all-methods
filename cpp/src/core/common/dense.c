@@ -204,6 +204,87 @@ n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, 
     return N4M_OK;
 }
 
+/* One row of A against TILE_COLS packed columns of B. */
+typedef void (*compensated_fn)(int64_t depth, const double* a, int64_t across, const double* b,
+                               double* sums, double* errors);
+
+#if defined(__GNUC__)
+#define N4M_COMPENSATED(name, width, attributes)                                          \
+    attributes static void name(int64_t depth, const double* a, int64_t across,           \
+                                const double* b, double* sums, double* errors) {          \
+        typedef double vector_t __attribute__((vector_size(width * 8)));                  \
+        for (int start = 0; start < TILE_COLS; start += 2 * width) {                      \
+            vector_t s0, s1, e0, e1;                                                      \
+            memcpy(&s0, sums + start, sizeof(s0));                                        \
+            memcpy(&s1, sums + start + width, sizeof(s1));                                \
+            memcpy(&e0, errors + start, sizeof(e0));                                      \
+            memcpy(&e1, errors + start + width, sizeof(e1));                              \
+            for (int64_t k = 0; k < depth; ++k) {                                         \
+                vector_t x0, x1;                                                          \
+                memcpy(&x0, b + k * TILE_COLS + start, sizeof(x0));                       \
+                memcpy(&x1, b + k * TILE_COLS + start + width, sizeof(x1));               \
+                x0 *= a[k * across];                                                      \
+                x1 *= a[k * across];                                                      \
+                const vector_t t0 = s0 + x0, t1 = s1 + x1;                                \
+                const vector_t part0 = t0 - s0, part1 = t1 - s1;                          \
+                e0 += (s0 - (t0 - part0)) + (x0 - part0);                                 \
+                e1 += (s1 - (t1 - part1)) + (x1 - part1);                                 \
+                s0 = t0;                                                                  \
+                s1 = t1;                                                                  \
+            }                                                                             \
+            memcpy(sums + start, &s0, sizeof(s0));                                        \
+            memcpy(sums + start + width, &s1, sizeof(s1));                                \
+            memcpy(errors + start, &e0, sizeof(e0));                                      \
+            memcpy(errors + start + width, &e1, sizeof(e1));                              \
+        }                                                                                 \
+    }
+
+N4M_COMPENSATED(compensated_portable, 2, )
+#if defined(__x86_64__)
+N4M_COMPENSATED(compensated_avx2, 4, __attribute__((target("avx2"))))
+#endif
+#else
+static void compensated_portable(int64_t depth, const double* a, int64_t across, const double* b,
+                                 double* sums, double* errors) {
+    for (int64_t k = 0; k < depth; ++k) {
+        for (int j = 0; j < TILE_COLS; ++j) {
+            const double x = a[k * across] * b[k * TILE_COLS + j];
+            const double t = sums[j] + x, part = t - sums[j];
+            errors[j] += (sums[j] - (t - part)) + (x - part);
+            sums[j] = t;
+        }
+    }
+}
+#endif
+
+void n4m_compensated_multiply(int64_t m, int64_t n, int64_t depth, n4m_strided_t A, n4m_strided_t B,
+                              double* S, double* E, int part) {
+    compensated_fn tile = compensated_portable;
+#if defined(__GNUC__) && defined(__x86_64__)
+    if (__builtin_cpu_supports("avx2")) tile = compensated_avx2;
+#endif
+    memset(S, 0, (size_t)(m * n) * sizeof(double));
+    memset(E, 0, (size_t)(m * n) * sizeof(double));
+    double columns[DEPTH * TILE_COLS];
+    for (int64_t from = 0; from < depth; from += DEPTH) {
+        const int64_t deep = smaller(DEPTH, depth - from);
+        for (int64_t j = 0; j < n; j += TILE_COLS) {
+            const int64_t used = smaller(TILE_COLS, n - j);
+            pack(B.data + from * B.down + j * B.across, B.across, B.down, used, deep, TILE_COLS, 1.0,
+                 columns);
+            const int64_t rows = part == N4M_UPPER ? smaller(m, j + used) : m;
+            for (int64_t i = 0; i < rows; ++i) {
+                double sums[TILE_COLS] = {0.0}, errors[TILE_COLS] = {0.0};
+                memcpy(sums, S + i * n + j, (size_t)used * sizeof(double));
+                memcpy(errors, E + i * n + j, (size_t)used * sizeof(double));
+                tile(deep, A.data + i * A.down + from * A.across, A.across, columns, sums, errors);
+                memcpy(S + i * n + j, sums, (size_t)used * sizeof(double));
+                memcpy(E + i * n + j, errors, (size_t)used * sizeof(double));
+            }
+        }
+    }
+}
+
 void n4m_multiply_vector(const double* A, int64_t rows, int64_t cols, int64_t ld, const double* x,
                          double* y) {
     int64_t i = 0;

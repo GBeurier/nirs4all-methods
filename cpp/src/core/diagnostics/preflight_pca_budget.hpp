@@ -43,7 +43,7 @@
 // (an upper bound of the peak): the centred copy n p, the column exponents p
 // ints, the Gram matrix, the eigenvectors and the eigensolver's work copy
 // 3 s^2, eigenvalues, off-diagonal and sort order 3 s, loadings and their
-// Householder copy 2 k p, scores n k, reflector coefficients and flags 2 k;
+// Householder copy 2 k p, scores and their compensation 2 n k, reflector coefficients and flags 2 k;
 // limit 1 GiB.
 #ifndef N4M_CORE_DIAGNOSTICS_PREFLIGHT_PCA_BUDGET_HPP
 #define N4M_CORE_DIAGNOSTICS_PREFLIGHT_PCA_BUDGET_HPP
@@ -78,7 +78,7 @@ inline PreflightPcaBudget preflight_pca_budget(std::int64_t n, std::int64_t p,
         2.0L * s * (std::log2(s) + 2.0L) + (wide ? 3.0L * K * K * P + 7.0L * K * P : K * P) +
         2.0L * K * P + 2.0L * N * K;
     const long double doubles = N * P + std::ceil(P / 2.0L) + 3.0L * s * s + 3.0L * s +
-                                2.0L * K * P + N * K + 2.0L * K;
+                                2.0L * K * P + 2.0L * N * K + 2.0L * K;
     return {extended + dbl / 16.0L, doubles};
 }
 

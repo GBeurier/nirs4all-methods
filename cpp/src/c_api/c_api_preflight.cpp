@@ -19,6 +19,7 @@
 #include "core/common/average_ranks.hpp"
 #include "core/common/centring.hpp"
 #include "core/common/context.hpp"
+#include "core/common/dense.h"
 #include "core/common/double_double.hpp"
 #include "core/common/draws.hpp"
 #include "core/common/exact_sum.hpp"
@@ -980,7 +981,6 @@ struct CompensatedSum {
         s = t;
     }
     double value() const noexcept { return s + c; }
-    DD dd() const noexcept { return dd_quick_two_sum(s, c); }
 };
 
 // Shared body of n4m_preflight_pca_compute (2.19) and
@@ -1081,7 +1081,7 @@ n4m_status_t pca_compute(n4m_context_t* ctx, const n4m_matrix_view_t* X, int32_t
                 data[i * up + j] = std::ldexp(data[i * up + j], col_exp[j] - g);
 
         // One Gram matrix on the smaller side, each entry a compensated sum
-        // of rounded products (CompensatedSum), gives both the full-spectrum
+        // of rounded products (Sum2, as CompensatedSum), gives both the full-spectrum
         // moments of the rescaled covariance (trace(C) = ||Xc||_F^2 / (n-1), trace(C^2) =
         // ||Gram||_F^2 / (n-1)^2) and the decomposition. A converged
         // symmetric QL eigensolver (n4m_symmetric_eigh, backward stable) on
@@ -1090,21 +1090,20 @@ n4m_status_t pca_compute(n4m_context_t* ctx, const n4m_matrix_view_t* X, int32_t
         const bool wide = n <= p;  // Gram = Xc Xc^T (n x n), else Xc^T Xc (p x p)
         const size_t m = wide ? un : up;
         std::vector<double> gram(m * m);
+        const n4m_strided_t rows{data.data(), p, 1}, columns{data.data(), 1, p};
         CompensatedSum sum1;
         for (double x : data) sum1.add(x * x);
         DD sum2;  // trace(C^2) (n-1)^2: squares of the double-double entries
-        for (size_t a = 0; a < m; ++a) for (size_t b = 0; b <= a; ++b) {
-            CompensatedSum dot;
-            if (wide) {
-                const double* ra = data.data() + a * up;
-                const double* rb = data.data() + b * up;
-                for (size_t j = 0; j < up; ++j) dot.add(ra[j] * rb[j]);
-            } else {
-                for (size_t i = 0; i < un; ++i) dot.add(data[i * up + a] * data[i * up + b]);
+        {
+            std::vector<double> errors(m * m);
+            const auto side = static_cast<int64_t>(m);
+            n4m_compensated_multiply(side, side, wide ? p : n, wide ? rows : columns,
+                                     wide ? columns : rows, gram.data(), errors.data(), N4M_UPPER);
+            for (size_t a = 0; a < m; ++a) for (size_t b = 0; b <= a; ++b) {
+                const DD entry = dd_quick_two_sum(gram[b * m + a], errors[b * m + a]);
+                sum2 = dd_add(sum2, dd_mul(dd_mul(entry, entry), a == b ? 1.0 : 2.0));
+                gram[a * m + b] = gram[b * m + a] = entry.hi;
             }
-            const DD entry = dot.dd();
-            sum2 = dd_add(sum2, dd_mul(dd_mul(entry, entry), a == b ? 1.0 : 2.0));
-            gram[a * m + b] = gram[b * m + a] = entry.hi;
         }
         const double d = static_cast<double>(n - 1);
         // Inside the domain every rescaled output below is a normal double.
@@ -1135,7 +1134,7 @@ n4m_status_t pca_compute(n4m_context_t* ctx, const n4m_matrix_view_t* X, int32_t
         const double res_scaled = pca_resolution_factor * static_cast<double>(std::max(n, p)) *
                                   std::numeric_limits<double>::epsilon() * variance(0);
         const auto uk = static_cast<size_t>(k);
-        std::vector<double> load(uk * up, 0.0), sc(un * uk, 0.0);
+        std::vector<double> load(uk * up, 0.0), sc(un * uk), errors(std::max(un, up));
         for (size_t a = 0; a < uk; ++a) {
             const auto ia = static_cast<int64_t>(a);
             const bool lost = !(variance(ia) > res_scaled);
@@ -1154,11 +1153,10 @@ n4m_status_t pca_compute(n4m_context_t* ctx, const n4m_matrix_view_t* X, int32_t
             // resolved components and need not equal that projection.
             if (!lost) {
                 const double sigma = std::sqrt(lam[c]);
-                for (size_t j = 0; j < up; ++j) {
-                    CompensatedSum dot;
-                    for (size_t i = 0; i < un; ++i) dot.add(data[i * up + j] * vec[i * m + c]);
-                    row[j] = dd_div(dot.dd(), sigma).hi;
-                }
+                n4m_compensated_multiply(1, p, n, {vec.data() + c, 1, static_cast<int64_t>(m)},
+                                         rows, row, errors.data(), N4M_WHOLE);
+                for (size_t j = 0; j < up; ++j)
+                    row[j] = dd_div(dd_quick_two_sum(row[j], errors[j]), sigma).hi;
             }
         }
         // Wide input: the rows Xc^T u / sigma lose orthonormality as sigma
@@ -1227,15 +1225,11 @@ n4m_status_t pca_compute(n4m_context_t* ctx, const n4m_matrix_view_t* X, int32_t
         }
         // Scores describe the same centred observations and final loading
         // vectors that we publish. Keep unresolved score columns at zero.
-        for (size_t a = 0; a < uk; ++a) {
-            if (unresolved[a]) continue;
-            const double* row = load.data() + a * up;
-            for (size_t i = 0; i < un; ++i) {
-                CompensatedSum dot;
-                for (size_t j = 0; j < up; ++j) dot.add(data[i * up + j] * row[j]);
-                sc[i * uk + a] = dot.value();
-            }
-        }
+        errors.resize(un * uk);
+        n4m_compensated_multiply(n, k, p, rows, {load.data(), 1, p}, sc.data(), errors.data(),
+                                 N4M_WHOLE);
+        for (size_t i = 0; i < un * uk; ++i)
+            sc[i] = unresolved[i % uk] ? 0.0 : sc[i] + errors[i];
         // Sign convention (as n4m_pca_fit / sklearn): the largest-magnitude
         // loading of each component is non-negative; scores follow.
         for (size_t a = 0; a < uk; ++a) {

@@ -48,6 +48,7 @@
 #include "svd.h"
 
 #include "dense.h"
+#include "linalg.h"
 
 #include <float.h>
 #include <math.h>
@@ -1091,10 +1092,59 @@ n4m_status_t n4m_svd_truncated_randomized_seeded(const double* A, int64_t m,
     return unscale_pow2(S, k, e, rank_tol(m, n));
 }
 
+/* Flip the columns of U (m x k) so that the element of largest magnitude of each is
+ * positive, the first one on ties. The rows of Vt (k x n) follow. */
+static n4m_status_t canonical_signs(double* U, int64_t m, int64_t k, double* Vt, int64_t n) {
+    double* largest = (double*)calloc((size_t)k, sizeof(double));
+    if (largest == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    for (int64_t i = 0; i < m; ++i) {
+        const double* row = U + i * k;
+        for (int64_t j = 0; j < k; ++j) {
+            if (fabs(row[j]) > fabs(largest[j])) largest[j] = row[j];
+        }
+    }
+    for (int64_t j = 0; j < k; ++j) largest[j] = largest[j] < 0.0 ? -1.0 : 1.0;
+    for (int64_t i = 0; i < m; ++i) {
+        for (int64_t j = 0; j < k; ++j) U[i * k + j] *= largest[j];
+    }
+    for (int64_t j = 0; j < k; ++j) {
+        for (int64_t i = 0; i < n; ++i) Vt[j * n + i] *= largest[j];
+    }
+    free(largest);
+    return N4M_OK;
+}
+
+/* A = Q R first when A is much taller than wide: the sweeps then work on R. */
+static n4m_status_t svd_compact_by_qr(double* A, int64_t m, int64_t n, double* U, double* S,
+                                      double* Vt) {
+    const size_t nn = (size_t)n * (size_t)n;
+    double* R = (double*)calloc(nn, sizeof(double));
+    double* left = (double*)malloc(nn * sizeof(double));
+    double* tau = (double*)malloc((size_t)n * sizeof(double));
+    n4m_status_t st = (R != NULL && left != NULL && tau != NULL) ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
+    if (st == N4M_OK) st = n4m_householder_qr(A, m, n, tau);
+    if (st == N4M_OK) {
+        for (int64_t i = 0; i < n; ++i) {
+            memcpy(R + i * n + i, A + i * n + i, (size_t)(n - i) * sizeof(double));
+        }
+        st = svd_compact_tall(R, n, n, left, S, Vt);
+    }
+    if (st == N4M_OK) {
+        memcpy(U, left, nn * sizeof(double));
+        memset(U + nn, 0, (size_t)(m - n) * (size_t)n * sizeof(double));
+        st = n4m_apply_q_block(A, m, n, tau, U, n);
+    }
+    free(R);
+    free(left);
+    free(tau);
+    return st == N4M_OK ? canonical_signs(U, m, n, Vt, n) : st;
+}
+
 static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                                       double* U, double* S, double* Vt) {
     /* Precondition: m >= n >= 1. */
     const int64_t k = n;
+    if (n > N4M_SVD_JACOBI_ONLY && m >= 2 * n) return svd_compact_by_qr(A, m, n, U, S, Vt);
 
     /* The sweeps work on pairs of columns. C holds the columns of A and V
      * those of the right factor, each column contiguous in memory. */
@@ -1115,13 +1165,17 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
 
     /* Eigenvectors of A'A as a first right factor: the columns of A V are then
      * orthogonal up to the rounding of A'A, and few sweeps remain. */
+    double* G = NULL; /* products of the columns, for many of them */
+    unsigned char* moved = NULL;
     if (n > N4M_SVD_JACOBI_ONLY) {
-        double* G = (double*)calloc((size_t)n * (size_t)n, sizeof(double));
+        G = (double*)calloc((size_t)n * (size_t)n, sizeof(double));
+        moved = (unsigned char*)malloc((size_t)n);
         double* values = (double*)malloc((size_t)n * sizeof(double));
         double* vectors = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
         const n4m_strided_t rows_of_A = {A, n, 1}, columns_of_A = {A, 1, n};
-        n4m_status_t st = (G != NULL && values != NULL && vectors != NULL) ? N4M_OK
-                                                                          : N4M_ERR_OUT_OF_MEMORY;
+        n4m_status_t st = (G != NULL && moved != NULL && values != NULL && vectors != NULL)
+                              ? N4M_OK
+                              : N4M_ERR_OUT_OF_MEMORY;
         if (st == N4M_OK) {
             st = n4m_multiply_add(n, n, m, 1.0, columns_of_A, rows_of_A, G, n, N4M_UPPER);
         }
@@ -1145,9 +1199,9 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                 st = n4m_multiply_add(n, m, n, 1.0, right, columns_of_A, C, m, N4M_WHOLE);
             }
         }
-        free(values); free(vectors); free(G);
+        free(values); free(vectors);
         if (st != N4M_OK) {
-            free(C); free(V);
+            free(C); free(V); free(G); free(moved);
             return st;
         }
     }
@@ -1157,6 +1211,18 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
     int converged = 0;
     for (int sweep = 0; sweep < N4M_SVD_MAX_SWEEPS && !converged; ++sweep) {
         int rotated = 0;
+        if (G != NULL) {
+            /* All the products at once. They hold until one of their columns moves. */
+            memset(G, 0, (size_t)n * (size_t)n * sizeof(double));
+            memset(moved, 0, (size_t)n);
+            const n4m_status_t st =
+                n4m_multiply_add(n, n, m, 1.0, (n4m_strided_t){C, m, 1}, (n4m_strided_t){C, 1, m},
+                                 G, n, N4M_UPPER);
+            if (st != N4M_OK) {
+                free(C); free(V); free(G); free(moved);
+                return st;
+            }
+        }
         for (int64_t p = 0; p < n - 1; ++p) {
             for (int64_t q = p + 1; q < n; ++q) {
                 /* Compute three inner products: alpha = a_p^T a_p,
@@ -1167,12 +1233,18 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                 double alpha = 0.0;
                 double beta  = 0.0;
                 double gamma = 0.0;
-                for (int64_t i = 0; i < m; ++i) {
-                    const double ap = cp[i];
-                    const double aq = cq[i];
-                    alpha += ap * ap;
-                    beta  += aq * aq;
-                    gamma += ap * aq;
+                if (G != NULL && !moved[p] && !moved[q]) {
+                    alpha = G[(size_t)p * (size_t)n + (size_t)p];
+                    beta = G[(size_t)q * (size_t)n + (size_t)q];
+                    gamma = G[(size_t)p * (size_t)n + (size_t)q];
+                } else {
+                    for (int64_t i = 0; i < m; ++i) {
+                        const double ap = cp[i];
+                        const double aq = cq[i];
+                        alpha += ap * ap;
+                        beta  += aq * aq;
+                        gamma += ap * aq;
+                    }
                 }
 
                 /* Convergence test for this pair. A column below the
@@ -1188,6 +1260,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
                     continue;
                 }
                 rotated = 1;
+                if (moved != NULL) moved[p] = moved[q] = 1;
 
                 /* Compute the Givens rotation diagonalising the 2x2
                  * Gram block [[alpha, gamma], [gamma, beta]].
@@ -1242,6 +1315,7 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
         }
     }
 
+    free(G); free(moved);
     if (!converged) {
         free(C); free(V);
         return N4M_ERR_CONVERGENCE_FAILED;
@@ -1315,34 +1389,8 @@ static n4m_status_t svd_compact_tall(double* A, int64_t m, int64_t n,
         }
     }
 
-    /* Sign canonicalisation: for each component, flip sign so the
-     * largest-absolute-value element of U[:, j] is positive. Flip
-     * Vt[j, :] in lockstep so the product U @ diag(S) @ Vt is
-     * preserved. Ties are broken by smallest index (argmax returns
-     * the first occurrence). */
-    for (int64_t j = 0; j < k; ++j) {
-        int64_t argmax = 0;
-        double  maxabs = 0.0;
-        for (int64_t i = 0; i < m; ++i) {
-            const double a = fabs(U[(size_t)i * (size_t)k + (size_t)j]);
-            if (a > maxabs) {
-                maxabs = a;
-                argmax = i;
-            }
-        }
-        const double val = U[(size_t)argmax * (size_t)k + (size_t)j];
-        if (val < 0.0) {
-            for (int64_t i = 0; i < m; ++i) {
-                U[(size_t)i * (size_t)k + (size_t)j] = -U[(size_t)i * (size_t)k + (size_t)j];
-            }
-            for (int64_t i = 0; i < n; ++i) {
-                Vt[(size_t)j * (size_t)n + (size_t)i] = -Vt[(size_t)j * (size_t)n + (size_t)i];
-            }
-        }
-    }
-
     free(C); free(V);
     free(sigmas);
     free(perm);
-    return N4M_OK;
+    return canonical_signs(U, m, k, Vt, n);
 }

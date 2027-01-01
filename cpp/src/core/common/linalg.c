@@ -84,13 +84,14 @@ static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, i
     }
 }
 
-/* Applies the reflectors of a panel to the columns on its right, all at once:
- * H1 H2 ... = I - V T V' with T upper triangular. */
-static n4m_status_t apply_panel(double* A, int64_t rows, int64_t cols, int64_t first,
-                                int64_t last, const double* tau) {
+/* Applies the reflectors first..last - 1 all at once to the `right` columns of C, whose
+ * first row is row `first`: H1 H2 ... = I - V T V' with T upper triangular, or its
+ * transpose ... H2 H1. */
+static n4m_status_t apply_panel(const double* A, int64_t rows, int64_t cols, int64_t first,
+                                int64_t last, const double* tau, int transposed, double* C,
+                                int64_t ldc, int64_t right) {
     const int64_t m = rows - first;
     const int64_t k = last - first;
-    const int64_t right = cols - last;
     double* V = (double*)malloc((size_t)(m * k) * sizeof(double));
     double* W = (double*)calloc((size_t)(2 * k * right), sizeof(double));
     if (V == NULL || W == NULL) {
@@ -103,7 +104,6 @@ static n4m_status_t apply_panel(double* A, int64_t rows, int64_t cols, int64_t f
         for (int64_t j = 0; j < k; ++j) V[i * k + j] = i > j ? row[j] : (i == j ? 1.0 : 0.0);
     }
     const n4m_strided_t by_column = {V, 1, k};
-    double* C = A + first * cols + last;
     double overlap[PANEL * PANEL] = {0.0};
     double T[PANEL * PANEL] = {0.0};
     n4m_status_t st = n4m_multiply_add(k, k, m, 1.0, by_column, (n4m_strided_t){V, k, 1}, overlap,
@@ -119,16 +119,17 @@ static n4m_status_t apply_panel(double* A, int64_t rows, int64_t cols, int64_t f
     }
     double* product = W + k * right;
     if (st == N4M_OK) {
-        st = n4m_multiply_add(k, right, m, 1.0, by_column, (n4m_strided_t){C, cols, 1}, W, right,
+        st = n4m_multiply_add(k, right, m, 1.0, by_column, (n4m_strided_t){C, ldc, 1}, W, right,
                               N4M_WHOLE);
     }
     if (st == N4M_OK) {
-        st = n4m_multiply_add(k, right, k, 1.0, (n4m_strided_t){T, 1, k},
+        const n4m_strided_t factor = {T, transposed ? 1 : k, transposed ? k : 1};
+        st = n4m_multiply_add(k, right, k, 1.0, factor,
                               (n4m_strided_t){W, right, 1}, product, right, N4M_WHOLE);
     }
     if (st == N4M_OK) {
         st = n4m_multiply_add(m, right, k, -1.0, (n4m_strided_t){V, k, 1},
-                              (n4m_strided_t){product, right, 1}, C, cols, N4M_WHOLE);
+                              (n4m_strided_t){product, right, 1}, C, ldc, N4M_WHOLE);
     }
     free(V);
     free(W);
@@ -148,7 +149,8 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* t
         const int64_t last = first + width < cols ? first + width : cols;
         factor_panel(A, rows, cols, first, last, tau);
         if (last < cols) {
-            const n4m_status_t st = apply_panel(A, rows, cols, first, last, tau);
+            const n4m_status_t st = apply_panel(A, rows, cols, first, last, tau, 1,
+                                                A + first * cols + last, cols, cols - last);
             if (st != N4M_OK) return st;
         }
     }
@@ -187,6 +189,24 @@ n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
 n4m_status_t n4m_apply_q(const double* A, int64_t rows, int64_t cols,
                          const double* tau, double* b) {
     return apply_reflectors(A, rows, cols, tau, b, 1);
+}
+
+n4m_status_t n4m_apply_q_block(const double* A, int64_t rows, int64_t cols,
+                               const double* tau, double* B, int64_t q) {
+    if (A == NULL || tau == NULL || B == NULL) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    if (rows < 1 || cols < 1 || rows < cols || q < 1) {
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    for (int64_t last = cols; last > 0;) {
+        const int64_t first = (last - 1) / PANEL * PANEL;
+        const n4m_status_t st =
+            apply_panel(A, rows, cols, first, last, tau, 0, B + first * q, q, q);
+        if (st != N4M_OK) return st;
+        last = first;
+    }
+    return N4M_OK;
 }
 
 n4m_status_t n4m_back_solve_R(const double* A, int64_t rows, int64_t cols,

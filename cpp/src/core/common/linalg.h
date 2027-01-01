@@ -55,6 +55,11 @@ n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
 n4m_status_t n4m_apply_q(const double* A, int64_t rows, int64_t cols,
                          const double* tau, double* b);
 
+/* Apply Q to the q columns of the (rows x q) row-major B in place, many
+ * reflectors at a time. May return N4M_ERR_OUT_OF_MEMORY. */
+n4m_status_t n4m_apply_q_block(const double* A, int64_t rows, int64_t cols,
+                               const double* tau, double* B, int64_t q);
+
 /* Back-substitute R x = y where R is the upper-triangular (cols x cols)
  * block at the top-left of A (row-major, stride cols). On success, x[0..cols)
  * holds the solution; on a zero diagonal entry (singular R) we return
