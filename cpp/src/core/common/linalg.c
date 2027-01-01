@@ -55,17 +55,28 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
             A[(size_t)i * (size_t)cols + (size_t)k] *= inv_vk0;
         }
         tau[k] = t;
+        /* Apply the reflector to the other columns, one row after the other
+         * because A is stored by rows. tau[k+1:] holds the coefficients: its
+         * own values are written later. Each sum keeps its order. */
         for (int64_t j = k + 1; j < cols; ++j) {
-            double dot = A[(size_t)k * (size_t)cols + (size_t)j];
-            for (int64_t i = k + 1; i < rows; ++i) {
-                dot += A[(size_t)i * (size_t)cols + (size_t)k]
-                     * A[(size_t)i * (size_t)cols + (size_t)j];
+            tau[j] = A[(size_t)k * (size_t)cols + (size_t)j];
+        }
+        for (int64_t i = k + 1; i < rows; ++i) {
+            const double* row = A + (size_t)i * (size_t)cols;
+            const double vi = row[k];
+            for (int64_t j = k + 1; j < cols; ++j) {
+                tau[j] += vi * row[j];
             }
-            const double coef = t * dot;
-            A[(size_t)k * (size_t)cols + (size_t)j] -= coef;
-            for (int64_t i = k + 1; i < rows; ++i) {
-                A[(size_t)i * (size_t)cols + (size_t)j] -=
-                    coef * A[(size_t)i * (size_t)cols + (size_t)k];
+        }
+        for (int64_t j = k + 1; j < cols; ++j) {
+            tau[j] *= t;
+            A[(size_t)k * (size_t)cols + (size_t)j] -= tau[j];
+        }
+        for (int64_t i = k + 1; i < rows; ++i) {
+            double* row = A + (size_t)i * (size_t)cols;
+            const double vi = row[k];
+            for (int64_t j = k + 1; j < cols; ++j) {
+                row[j] -= tau[j] * vi;
             }
         }
     }

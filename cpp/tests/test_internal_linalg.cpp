@@ -13,10 +13,12 @@
 //     returning a garbage huge solution.
 //   - A near-axis-aligned column (the case the cancellation-free reformulation
 //     targets) factorises to an orthonormal Q to high accuracy.
+//   - The factorisation by rows gives the bits of the textbook loops by columns.
 
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 #if defined(N4M_USE_CUDA)
@@ -294,6 +296,57 @@ void test_near_axis_orthonormal() {
             const double expect = (a == b) ? 1.0 : 0.0;
             LIN_CHECK(std::fabs(dot - expect) < 1e-12);
         }
+    }
+}
+
+// The textbook loops, one column after the other. The fixtures come from them.
+void householder_by_columns(std::vector<double>& A, size_t rows, size_t cols,
+                            std::vector<double>& tau) {
+    for (size_t k = 0; k < cols; ++k) {
+        double sigma = 0.0;
+        for (size_t i = k; i < rows; ++i) sigma += A[i * cols + k] * A[i * cols + k];
+        sigma = std::sqrt(sigma);
+        const double akk = A[k * cols + k];
+        const double alpha = akk >= 0.0 ? -sigma : sigma;
+        tau[k] = 0.0;
+        if (sigma == 0.0) continue;
+        const double vk0 = akk - alpha;
+        const double inverse = 1.0 / vk0;
+        tau[k] = 2.0 / (-2.0 * alpha * vk0) * vk0 * vk0;
+        A[k * cols + k] = alpha;
+        for (size_t i = k + 1; i < rows; ++i) A[i * cols + k] *= inverse;
+        for (size_t j = k + 1; j < cols; ++j) {
+            double dot = A[k * cols + j];
+            for (size_t i = k + 1; i < rows; ++i) dot += A[i * cols + k] * A[i * cols + j];
+            const double coef = tau[k] * dot;
+            A[k * cols + j] -= coef;
+            for (size_t i = k + 1; i < rows; ++i) A[i * cols + j] -= coef * A[i * cols + k];
+        }
+    }
+}
+
+void test_rows_in_order_keep_the_bits() {
+    const size_t shapes[][2] = {{1, 1}, {7, 1}, {5, 5}, {40, 13}, {130, 64}};
+    std::uint64_t s = 0x9E3779B97F4A7C15ULL;
+    for (const auto& shape : shapes) {
+        const size_t rows = shape[0];
+        const size_t cols = shape[1];
+        std::vector<double> A(rows * cols);
+        for (size_t i = 0; i < A.size(); ++i) {
+            s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+            const double unit = static_cast<double>(s >> 11) / 9007199254740992.0;
+            // Columns of very different sizes, and a column of zeros.
+            A[i] = i % cols == 3 ? 0.0
+                                 : (unit - 0.5) * std::pow(10.0, static_cast<double>(i % cols % 7));
+        }
+        std::vector<double> expected = A;
+        std::vector<double> tau(cols, 7.0);
+        std::vector<double> expected_tau(cols);
+        householder_by_columns(expected, rows, cols, expected_tau);
+        LIN_CHECK(n4m_householder_qr(A.data(), static_cast<int64_t>(rows),
+                                     static_cast<int64_t>(cols), tau.data()) == N4M_OK);
+        LIN_CHECK(std::memcmp(A.data(), expected.data(), A.size() * sizeof(double)) == 0);
+        LIN_CHECK(std::memcmp(tau.data(), expected_tau.data(), cols * sizeof(double)) == 0);
     }
 }
 
@@ -638,6 +691,7 @@ int run_internal_linalg_tests() {
     test_wellconditioned_solve();
     test_rankdeficient_flagged();
     test_near_axis_orthonormal();
+    test_rows_in_order_keep_the_bits();
     test_simpls_cgs2_reorthogonalisation();
 #if defined(N4M_USE_CUDA)
     test_cuda_build_moments_matches_host();
