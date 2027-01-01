@@ -20,8 +20,8 @@ order for a first visit.
    <a href="validation.html">matrix</a> and the
    <a href="divergence-register.html">Reference problems</a> show the results.
 
-The [bibliography](bibliography.md) collects the method papers and software
-citations.
+The [bibliography](bibliography.md) gives the references of the methods and the
+citation of the software.
 
 ## For developers and API reference
 

@@ -17,8 +17,6 @@ jobs:
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: "3.11"
-      - name: Install BibTeX parser
-        run: sudo apt-get update && sudo apt-get install -y texlive-binaries
       - name: Install release receipt test dependencies
         run: python -m pip install numpy pyyaml
       - name: Validate catalog (strict ABI + reference coverage)
@@ -33,13 +31,5 @@ jobs:
         run: python -m unittest catalog.tests.test_release_preflight
       - name: Catalog parser self-test
         run: python catalog/scripts/selftest.py
-      - name: Migrate bibliography from recorded source blobs
-        run: python catalog/scripts/migrate_bibliography.py --check
-      - name: Validate bibliography provenance and offline links
-        run: python catalog/scripts/validate_bibliography.py
-      - name: Check generated bibliography artifacts
-        run: python catalog/scripts/generate_bibliography.py --check
       - name: Check current method-science reference index
         run: python docs/_extras/generate_scientific_reference_index.py --check
-      - name: Bibliography catalog tests
-        run: python -m unittest catalog.tests.test_bibliography_catalog

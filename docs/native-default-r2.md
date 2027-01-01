@@ -79,8 +79,5 @@ status codes, zero-on-error rule and fingerprint algorithm.
 The bounded format-2 plan is intentionally tied to documented scientific
 methods. Review the method pages for [SNV](methods/pp_snv.md),
 [Savitzky-Golay](methods/pp_savgol.md), and [PLS](methods/pls.md), including
-their equations, assumptions, and primary references. The consolidated
-[bibliography](bibliography.md) and downloadable
-[BibTeX database](_static/bibliography.bib) preserve the scientific citations
-used by those pages.
+their equations, assumptions, and references.
 
