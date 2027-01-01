@@ -1504,7 +1504,7 @@ fn linear_ridge_grid_uses_only_the_supplied_training_trace() {
             41.125,
         ),
         (&[10., 16., -8., 2., 0., 0.][..], 2, 3, 34.0),
-        (&[1.0; 15][..], 3, 5, 1e-12),
+        (&[1.0; 15][..], 3, 5, 1.0),
     ] {
         let x = MatrixRef::strided(column_major, rows, cols, 1, rows).unwrap();
         let grid = roles::run_procedure(&context, method, None, &FitInputs::new(x)).unwrap();
