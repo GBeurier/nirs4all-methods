@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "core/common/distributions.hpp"
+#include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 
@@ -83,19 +84,25 @@ double lapy2(double x, double y) noexcept {
     return w * std::sqrt(1.0 + (z / w) * (z / w));
 }
 
-// Pivot order of Householder QR with column pivoting on the column-major
+// Pivot order of Householder QR with column pivoting on the row-major
 // rows x cols matrix A (LAPACK dgeqp3 through its unblocked dlaqp2: first
 // largest partial norm, norms downdated and recomputed below sqrt(eps)),
 // truncated to the first `count` pivots.
 std::vector<std::int64_t> qr_pivot_order(std::vector<double> A, Index rows, Index cols,
                                          Index count) {
+    auto at = [&](Index r, Index c) -> double& { return A[r * cols + c]; };
+    std::vector<double> column(rows);
+    // Norm of a column from row `first`.
+    auto norm = [&](Index c, Index first) {
+        for (Index r = first; r < rows; ++r) column[r] = at(r, c);
+        return nrm2(&column[first], rows - first);
+    };
     std::vector<std::int64_t> jpvt(cols);
     std::iota(jpvt.begin(), jpvt.end(), 0);
     std::vector<double> vn1(cols), vn2(cols), work(cols);
-    for (Index j = 0; j < cols; ++j) vn1[j] = vn2[j] = nrm2(&A[j * rows], rows);
+    for (Index j = 0; j < cols; ++j) vn1[j] = vn2[j] = norm(j, 0);
     const double tol3z = std::sqrt(std::numeric_limits<double>::epsilon() / 2.0);
     const Index mn = std::min({rows, cols, count});
-    auto at = [&](Index r, Index c) -> double& { return A[c * rows + r]; };
     for (Index i = 0; i < mn; ++i) {
         Index pvt = i;
         for (Index j = i + 1; j < cols; ++j) {
@@ -111,7 +118,7 @@ std::vector<std::int64_t> qr_pivot_order(std::vector<double> A, Index rows, Inde
         double tau = 0.0;
         if (i + 1 < rows) {
             const double alpha = at(i, i);
-            const double xnorm = nrm2(&A[i * rows + i + 1], rows - i - 1);
+            const double xnorm = norm(i, i + 1);
             if (xnorm != 0.0) {
                 const double beta = -std::copysign(lapy2(alpha, xnorm), alpha);
                 tau = (beta - alpha) / beta;
@@ -124,14 +131,15 @@ std::vector<std::int64_t> qr_pivot_order(std::vector<double> A, Index rows, Inde
         if (i + 1 < cols && tau != 0.0) {
             const double aii = at(i, i);
             at(i, i) = 1.0;
-            for (Index j = i + 1; j < cols; ++j) {
-                double w = 0.0;
-                for (Index r = i; r < rows; ++r) w += at(r, j) * at(r, i);
-                work[j] = w;
+            std::fill(work.begin(), work.end(), 0.0);
+            for (Index r = i; r < rows; ++r) {
+                const double* row = &A[r * cols];
+                for (Index j = i + 1; j < cols; ++j) work[j] += row[j] * row[i];
             }
-            for (Index j = i + 1; j < cols; ++j) {
-                const double tw = -tau * work[j];
-                for (Index r = i; r < rows; ++r) at(r, j) += at(r, i) * tw;
+            for (Index j = i + 1; j < cols; ++j) work[j] *= -tau;
+            for (Index r = i; r < rows; ++r) {
+                double* row = &A[r * cols];
+                for (Index j = i + 1; j < cols; ++j) row[j] += row[i] * work[j];
             }
             at(i, i) = aii;
         }
@@ -143,7 +151,7 @@ std::vector<std::int64_t> qr_pivot_order(std::vector<double> A, Index rows, Inde
             const double temp2 = temp * ratio * ratio;
             if (temp2 <= tol3z) {
                 if (i + 1 < rows) {
-                    vn1[j] = nrm2(&A[j * rows + i + 1], rows - i - 1);
+                    vn1[j] = norm(j, i + 1);
                     vn2[j] = vn1[j];
                 } else {
                     vn1[j] = 0.0;
@@ -282,6 +290,102 @@ double sum_squares(const std::vector<double>& e) noexcept {
     return s;
 }
 
+// Sum of the squared errors of validation_errors for the first `first` variables of
+// sel, then for each longer start of it. One factorization holds all of them: the
+// orthonormal basis of the first columns does not depend on the next ones. Leaving
+// sample i out changes its residual r to r / (1 - h), h its leverage. False when a fit
+// is singular.
+bool chain_press(const Data& d, const std::vector<std::int64_t>& sel, Index first,
+                 std::vector<double>& press) {
+    const Index n = d.n_cal, m = sel.size();
+    press.assign(m, std::numeric_limits<double>::infinity());
+    std::vector<double> errors;
+    const auto refit = [&](Index count) {
+        const std::vector<std::int64_t> start(
+            sel.begin(), sel.begin() + static_cast<std::ptrdiff_t>(count));
+        if (!validation_errors(d, start, errors)) return false;
+        press[count - 1] = sum_squares(errors);
+        return true;
+    };
+    // A square system has no residual.
+    Index last = m;
+    while (last >= first && last + 1 >= n - (d.n_val > 0 ? 0 : 1)) {
+        if (!refit(last)) return false;
+        --last;
+    }
+    if (last < first) return true;
+    const Index cols = last + 1;
+    // Q whole, for leverages near 1: 1 - h is the sum of the squares outside the fit.
+    const Index width = d.n_val > 0 ? cols : n;
+    std::vector<double> A(n * cols), tau(cols), y(d.ycal), Q(d.n_val > 0 ? 0 : n * width);
+    for (Index i = 0; i < n; ++i) {
+        A[i * cols] = 1.0;
+        for (Index j = 0; j < last; ++j) {
+            A[i * cols + j + 1] = d.xcal[static_cast<Index>(sel[j]) * n + i];
+        }
+    }
+    const auto rows64 = static_cast<std::int64_t>(n), cols64 = static_cast<std::int64_t>(cols);
+    if (n4m_householder_qr(A.data(), rows64, cols64, tau.data()) != N4M_OK ||
+        n4m_apply_qt(A.data(), rows64, cols64, tau.data(), y.data()) != N4M_OK) {
+        throw std::bad_alloc();
+    }
+    for (Index k = 0; k < cols; ++k) {
+        if (A[k * cols + k] == 0.0) return false;
+    }
+    if (d.n_val > 0) {
+        std::vector<double> b(cols);
+        errors.resize(d.n_val);
+        for (Index count = first; count <= last; ++count) {
+            for (Index k = count + 1; k-- > 0;) {
+                double s = y[k];
+                for (Index c = k + 1; c <= count; ++c) s -= A[k * cols + c] * b[c];
+                b[k] = s / A[k * cols + k];
+            }
+            std::fill(errors.begin(), errors.end(), b[0]);
+            for (Index j = 0; j < count; ++j) {
+                const double* x = &d.xval[static_cast<Index>(sel[j]) * d.n_val];
+                for (Index i = 0; i < d.n_val; ++i) errors[i] += x[i] * b[j + 1];
+            }
+            for (Index i = 0; i < d.n_val; ++i) errors[i] = d.yval[i] - errors[i];
+            press[count - 1] = sum_squares(errors);
+        }
+        return true;
+    }
+    for (Index i = 0; i < n; ++i) Q[i * width + i] = 1.0;
+    // Q = H_1 ... H_cols I, from the last reflector.
+    std::vector<double> product(width);
+    for (Index k = cols; k-- > 0;) {
+        if (tau[k] == 0.0) continue;
+        std::copy_n(&Q[k * width], width, product.begin());
+        for (Index i = k + 1; i < n; ++i) {
+            const double v = A[i * cols + k];
+            for (Index j = k; j < width; ++j) product[j] += v * Q[i * width + j];
+        }
+        for (Index j = k; j < width; ++j) product[j] *= tau[k];
+        for (Index i = k; i < n; ++i) {
+            const double v = i == k ? 1.0 : A[i * cols + k];
+            for (Index j = k; j < width; ++j) Q[i * width + j] -= v * product[j];
+        }
+    }
+    std::vector<double> sums(last + 1, 0.0);
+    bool exact = true;
+    for (Index i = 0; i < n; ++i) {
+        const double* row = &Q[i * width];
+        double residual = 0.0, outside = 0.0;
+        for (Index k = width; k-- > first + 1;) {
+            residual += row[k] * y[k];
+            outside += row[k] * row[k];
+            if (k > last + 1) continue;
+            const double e = residual / outside;
+            exact = exact && outside > 0.0;
+            sums[k - 1] += e * e;
+        }
+    }
+    if (!exact) return false;
+    for (Index count = first; count <= last; ++count) press[count - 1] = sums[count];
+    return true;
+}
+
 n4m_status_t singular(Context& ctx, const char* phase) {
     ctx.set_errorf("SPA %s: a multiple linear regression subset is numerically singular", phase);
     return N4M_ERR_NUMERICAL_FAILURE;
@@ -364,10 +468,11 @@ n4m_status_t select_by_spa(Context& ctx,
         const Index n = d.n_cal;
         const Index k_cols = d.n_cols;
         const auto M = static_cast<Index>(m_max);
-        std::vector<double> xn(d.xcal);
+        std::vector<double> xn(n * k_cols);  // row-major
         std::vector<double> norms(k_cols, 0.0);
         for (Index j = 0; j < k_cols; ++j) {
-            double* x = &xn[j * n];
+            std::vector<double> x(d.xcal.begin() + static_cast<std::ptrdiff_t>(j * n),
+                                  d.xcal.begin() + static_cast<std::ptrdiff_t>((j + 1) * n));
             double mean = 0.0;
             for (Index i = 0; i < n; ++i) mean += x[i];
             mean /= static_cast<double>(n);
@@ -379,6 +484,7 @@ n4m_status_t select_by_spa(Context& ctx,
             }
             for (Index i = 0; i < n; ++i) x[i] = (x[i] - mean) / factor;
             for (Index i = 0; i < n; ++i) norms[j] += x[i] * x[i];
+            for (Index i = 0; i < n; ++i) xn[i * k_cols + j] = x[i];
             if (!(norms[j] > 0.0) || !std::isfinite(norms[j])) {
                 ctx.set_error("SPA needs non-constant calibration columns");
                 return N4M_ERR_INVALID_ARGUMENT;
@@ -388,7 +494,9 @@ n4m_status_t select_by_spa(Context& ctx,
         std::vector<std::int64_t> chains(M * k_cols);  // chains[m * K + k]
         for (Index k = 0; k < k_cols; ++k) {
             std::vector<double> A(xn);
-            for (Index i = 0; i < n; ++i) A[k * n + i] = A[k * n + i] * 2.0 * norm_max / norms[k];
+            for (Index i = 0; i < n; ++i) {
+                A[i * k_cols + k] = A[i * k_cols + k] * 2.0 * norm_max / norms[k];
+            }
             const std::vector<std::int64_t> chain = qr_pivot_order(std::move(A), n, k_cols, M);
             for (Index m = 0; m < M; ++m) chains[m * k_cols + k] = chain[m];
         }
@@ -396,15 +504,13 @@ n4m_status_t select_by_spa(Context& ctx,
         // Phase 2: PRESS of every chain prefix of m_min..m_max variables.
         const double inf = std::numeric_limits<double>::infinity();
         std::vector<double> press(M * k_cols, inf);
-        std::vector<double> e;
+        const auto m_min = static_cast<Index>(params.m_min);
+        std::vector<double> chain;
         for (Index k = 0; k < k_cols; ++k) {
-            std::vector<std::int64_t> sel;
-            for (Index m = 0; m < M; ++m) {
-                sel.push_back(chains[m * k_cols + k]);
-                if (m + 1 < static_cast<Index>(params.m_min)) continue;
-                if (!validation_errors(d, sel, e)) return singular(ctx, "phase 2");
-                press[m * k_cols + k] = sum_squares(e);
-            }
+            std::vector<std::int64_t> sel(M);
+            for (Index m = 0; m < M; ++m) sel[m] = chains[m * k_cols + k];
+            if (!chain_press(d, sel, m_min, chain)) return singular(ctx, "phase 2");
+            for (Index m = 0; m < M; ++m) press[m * k_cols + k] = chain[m];
         }
         Index k_sel = 0;
         Index m_sel = 0;
@@ -446,14 +552,11 @@ n4m_status_t select_by_spa(Context& ctx,
         std::stable_sort(order.begin(), order.end(),
                          [&](Index a, Index c) { return relevance[a] < relevance[c]; });
         std::reverse(order.begin(), order.end());
-        std::vector<double> press_scree(m2);
+        std::vector<double> press_scree;
         std::vector<std::int64_t> ranked;
-        for (Index i = 0; i < m2; ++i) {
-            ranked.push_back(phase2[order[i]]);
-            if (!validation_errors(d, ranked, e)) return singular(ctx, "phase 3");
-            press_scree[i] = sum_squares(e);
-        }
-        const auto dof = static_cast<double>(e.size());
+        for (const Index i : order) ranked.push_back(phase2[i]);
+        if (!chain_press(d, ranked, 1, press_scree)) return singular(ctx, "phase 3");
+        const auto dof = static_cast<double>(cv ? d.n_cal : d.n_val);
         const double f_crit = distributions::f_quantile(0.25, dof, dof, true);
         if (!std::isfinite(f_crit)) {
             ctx.set_error("SPA F quantile is outside its supported domain");

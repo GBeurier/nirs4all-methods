@@ -58,7 +58,11 @@ constexpr LatentUnits kUnitWeightRawYScoreUnits{{0, 0}, {0, 0}, {-1, 1}, {1, 0},
 constexpr LatentUnits kUnitScoreUnits{{-1, 0}, {1, 0}, {0, 1}, {0, 0}, {0, 0}};
 
 void scale_by_power_of_two(std::vector<double>& values, int e) noexcept {
-    if (e != 0) {
+    if (e == 0) return;
+    if (e >= -1022 && e <= 1023) {
+        const double power = std::ldexp(1.0, e);
+        for (double& v : values) v *= power;
+    } else {
         for (double& v : values) v = std::ldexp(v, e);
     }
 }

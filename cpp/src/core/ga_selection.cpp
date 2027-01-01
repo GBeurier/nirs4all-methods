@@ -288,13 +288,8 @@ class HybridGaCv {
                 ++it;
                 double uu = 0.0;
                 for (double v : u1) uu += v * v;
-                for (Index j = 0; j < cx; ++j) {
-                    double s = 0.0;
-                    for (Index i = 0; i < rx; ++i) {
-                        s += x.at(i, j) * u1[static_cast<std::size_t>(i)];
-                    }
-                    w[static_cast<std::size_t>(j)] = s / uu;
-                }
+                selpls::cross_times(x, u1, w);
+                for (double& v : w) v /= uu;
                 const double nw = octave_norm(w);
                 for (double& v : w) v /= nw;
                 double wes = 0.0;
@@ -304,11 +299,7 @@ class HybridGaCv {
                 }
                 if (std::isnan(wes)) throw selpls::NoValidScore();  // would never converge
                 w1 = w;
-                for (Index i = 0; i < rx; ++i) {
-                    double s = 0.0;
-                    for (Index j = 0; j < cx; ++j) s += x.at(i, j) * w[static_cast<std::size_t>(j)];
-                    t[static_cast<std::size_t>(i)] = s;
-                }
+                selpls::times(x, w, t);
                 double ty = 0.0, tt = 0.0;
                 for (Index i = 0; i < rx; ++i) {
                     ty += t[static_cast<std::size_t>(i)] * y[static_cast<std::size_t>(i)];
@@ -325,11 +316,8 @@ class HybridGaCv {
             }
             double tt = 0.0;
             for (double v : t) tt += v * v;
-            for (Index j = 0; j < cx; ++j) {
-                double s = 0.0;
-                for (Index i = 0; i < rx; ++i) s += t[static_cast<std::size_t>(i)] * x.at(i, j);
-                p[static_cast<std::size_t>(j)] = s / tt;
-            }
+            selpls::cross_times(x, t, p);
+            for (double& v : p) v /= tt;
             const double np = octave_norm(p);
             std::vector<double> tnew(t.size());
             for (std::size_t i = 0; i < t.size(); ++i) tnew[i] = t[i] * np;
@@ -339,10 +327,8 @@ class HybridGaCv {
                 tn += tnew[i] * tnew[i];
             }
             const double d = tu / tn;
+            selpls::subtract_outer(x, t, p);
             for (Index i = 0; i < rx; ++i) {
-                for (Index j = 0; j < cx; ++j) {
-                    x.at(i, j) -= t[static_cast<std::size_t>(i)] * p[static_cast<std::size_t>(j)];
-                }
                 y[static_cast<std::size_t>(i)] -= tnew[static_cast<std::size_t>(i)] * d * cnor;
             }
             for (Index j = 0; j < cx; ++j) {
@@ -361,18 +347,18 @@ class HybridGaCv {
                       const std::vector<Index>& te, Matrix& ypred) {
         const Index rx = x.rows, cx = x.cols;
         std::vector<double> t(static_cast<std::size_t>(rx));
+        std::vector<double> w(static_cast<std::size_t>(cx)), pnor(static_cast<std::size_t>(cx));
         Matrix ypr1(rx, A);
         for (Index a = 0; a < A; ++a) {
             const auto as = static_cast<std::size_t>(a);
-            for (Index i = 0; i < rx; ++i) {
-                double s = 0.0;
-                for (Index j = 0; j < cx; ++j) s += x.at(i, j) * f.w.at(j, a);
-                t[static_cast<std::size_t>(i)] = s * f.pnorm[as];
+            for (Index j = 0; j < cx; ++j) {
+                w[static_cast<std::size_t>(j)] = f.w.at(j, a);
+                pnor[static_cast<std::size_t>(j)] = f.pnor.at(j, a);
             }
+            selpls::times(x, w, t);
+            for (double& v : t) v *= f.pnorm[as];
+            selpls::subtract_outer(x, t, pnor);
             for (Index i = 0; i < rx; ++i) {
-                for (Index j = 0; j < cx; ++j) {
-                    x.at(i, j) -= t[static_cast<std::size_t>(i)] * f.pnor.at(j, a);
-                }
                 ypr1.at(i, a) = (t[static_cast<std::size_t>(i)] * f.d[as]) * f.cnor[as];
             }
         }

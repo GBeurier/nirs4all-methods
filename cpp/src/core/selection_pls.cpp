@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <new>
 #include <numeric>
 #include <utility>
+
+#include "core/common/dense.h"
 
 namespace n4m::core::selpls {
 
@@ -72,47 +75,47 @@ std::vector<double> dominant_eigenvector(Matrix S) {
     return out;
 }
 
-// Inverse of a small square matrix (Gauss-Jordan, partial pivoting).
-Matrix inverse(Matrix A) {
-    const Index n = A.rows;
-    Matrix I(n, n);
-    for (Index i = 0; i < n; ++i) I.at(i, i) = 1.0;
-    for (Index c = 0; c < n; ++c) {
-        Index piv = c;
-        for (Index r = c + 1; r < n; ++r) {
-            if (std::abs(A.at(r, c)) > std::abs(A.at(piv, c))) piv = r;
-        }
-        if (piv != c) {
-            for (Index k = 0; k < n; ++k) {
-                std::swap(A.at(c, k), A.at(piv, k));
-                std::swap(I.at(c, k), I.at(piv, k));
-            }
-        }
-        const double d = A.at(c, c);
-        for (Index k = 0; k < n; ++k) {
-            A.at(c, k) /= d;
-            I.at(c, k) /= d;
-        }
-        for (Index r = 0; r < n; ++r) {
-            if (r == c) continue;
-            const double f = A.at(r, c);
-            if (f == 0.0) continue;
-            for (Index k = 0; k < n; ++k) {
-                A.at(r, k) -= f * A.at(c, k);
-                I.at(r, k) -= f * I.at(c, k);
-            }
-        }
-    }
-    return I;
-}
-
 double dot(const std::vector<double>& a, const std::vector<double>& b) {
     double s = 0.0;
     for (std::size_t i = 0; i < a.size(); ++i) s += a[i] * b[i];
     return s;
 }
 
+void add_product(Index m, Index n, Index depth, n4m_strided_t A, n4m_strided_t B, Matrix& out) {
+    if (n4m_multiply_add(m, n, depth, 1.0, A, B, out.v.data(), n, N4M_WHOLE) != N4M_OK) {
+        throw std::bad_alloc();
+    }
+}
+
 }  // namespace
+
+Matrix times(const Matrix& A, const Matrix& B) {
+    Matrix out(A.rows, B.cols);
+    add_product(A.rows, B.cols, A.cols, {A.v.data(), A.cols, 1}, {B.v.data(), B.cols, 1}, out);
+    return out;
+}
+
+Matrix cross_times(const Matrix& A, const Matrix& B) {
+    Matrix out(A.cols, B.cols);
+    add_product(A.cols, B.cols, A.rows, {A.v.data(), 1, A.cols}, {B.v.data(), B.cols, 1}, out);
+    return out;
+}
+
+void times(const Matrix& X, const std::vector<double>& w, std::vector<double>& out) {
+    n4m_multiply_vector(X.v.data(), X.rows, X.cols, X.cols, w.data(), out.data());
+}
+
+void cross_times(const Matrix& X, const std::vector<double>& u, std::vector<double>& out) {
+    n4m_multiply_transposed_vector(X.v.data(), X.rows, X.cols, X.cols, u.data(), out.data());
+}
+
+void subtract_outer(Matrix& X, const std::vector<double>& t, const std::vector<double>& p) {
+    for (Index i = 0; i < X.rows; ++i) {
+        double* row = X.v.data() + i * X.cols;
+        const double ti = t[sz(i)];
+        for (Index j = 0; j < X.cols; ++j) row[j] -= ti * p[sz(j)];
+    }
+}
 
 n4m_status_t read_dense(Context& ctx, const n4m_matrix_view_t& view, const char* name,
                         Matrix& out) {
@@ -156,6 +159,17 @@ Matrix select_rows(const Matrix& X, const std::vector<std::int64_t>& rows) {
     return out;
 }
 
+// r = w - sum over the former components k of (p_k'w) r_k.
+static void rotate_weights(const Matrix& P, const Matrix& R, Index former,
+                           const std::vector<double>& w, std::vector<double>& r) {
+    std::vector<double> along(sz(former));
+    n4m_multiply_vector(P.v.data(), former, P.cols, P.cols, w.data(), along.data());
+    r = w;
+    for (Index k = 0; k < former; ++k) {
+        for (Index j = 0; j < R.cols; ++j) r[sz(j)] -= along[sz(k)] * R.at(k, j);
+    }
+}
+
 KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp) {
     const Index n = Xin.rows, p = Xin.cols, q = Yin.cols;
     KernelPls out;
@@ -169,17 +183,11 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
         for (Index j = 0; j < p; ++j) X.at(i, j) -= out.x_means[sz(j)];
         for (Index r = 0; r < q; ++r) Y.at(i, r) -= out.y_means[sz(r)];
     }
-    Matrix R(p, ncomp), P(p, ncomp), tQ(ncomp, q);
+    Matrix R(ncomp, p), P(ncomp, p), tQ(ncomp, q);  // one component per row
     out.loading_weights = Matrix(p, ncomp);
     out.scores = Matrix(n, ncomp);
-    Matrix XtY(p, q);
-    for (Index j = 0; j < p; ++j) {
-        for (Index r = 0; r < q; ++r) {
-            double s = 0.0;
-            for (Index i = 0; i < n; ++i) s += X.at(i, j) * Y.at(i, r);
-            XtY.at(j, r) = s;
-        }
-    }
+    Matrix XtY = cross_times(X, Y);
+    Matrix B(p, q);
     std::vector<double> w(sz(p)), rv(sz(p)), t(sz(n)), pa(sz(p)), qa(sz(q));
     for (Index a = 0; a < ncomp; ++a) {
         if (q == 1) {
@@ -188,15 +196,7 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
             const double nrm = std::sqrt(ss);
             for (Index j = 0; j < p; ++j) w[sz(j)] = XtY.at(j, 0) / nrm;
         } else if (q < p) {
-            Matrix S(q, q);
-            for (Index r1 = 0; r1 < q; ++r1) {
-                for (Index r2 = 0; r2 < q; ++r2) {
-                    double s = 0.0;
-                    for (Index j = 0; j < p; ++j) s += XtY.at(j, r1) * XtY.at(j, r2);
-                    S.at(r1, r2) = s;
-                }
-            }
-            const std::vector<double> e = dominant_eigenvector(S);
+            const std::vector<double> e = dominant_eigenvector(cross_times(XtY, XtY));
             double ss = 0.0;
             for (Index j = 0; j < p; ++j) {
                 double s = 0.0;
@@ -217,24 +217,11 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
             }
             w = dominant_eigenvector(S);
         }
-        rv = w;
-        for (Index k = 0; k < a; ++k) {
-            double pw = 0.0;
-            for (Index j = 0; j < p; ++j) pw += P.at(j, k) * w[sz(j)];
-            for (Index j = 0; j < p; ++j) rv[sz(j)] -= pw * R.at(j, k);
-        }
-        double tsq = 0.0;
-        for (Index i = 0; i < n; ++i) {
-            double s = 0.0;
-            for (Index j = 0; j < p; ++j) s += X.at(i, j) * rv[sz(j)];
-            t[sz(i)] = s;
-            tsq += s * s;
-        }
-        for (Index j = 0; j < p; ++j) {
-            double s = 0.0;
-            for (Index i = 0; i < n; ++i) s += X.at(i, j) * t[sz(i)];
-            pa[sz(j)] = s / tsq;
-        }
+        rotate_weights(P, R, a, w, rv);
+        times(X, rv, t);
+        const double tsq = dot(t, t);
+        cross_times(X, t, pa);
+        for (double& v : pa) v /= tsq;
         for (Index r = 0; r < q; ++r) {
             double s = 0.0;
             for (Index j = 0; j < p; ++j) s += XtY.at(j, r) * rv[sz(j)];
@@ -244,21 +231,16 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
             for (Index r = 0; r < q; ++r) XtY.at(j, r) -= (tsq * pa[sz(j)]) * qa[sz(r)];
         }
         for (Index j = 0; j < p; ++j) {
-            R.at(j, a) = rv[sz(j)];
-            P.at(j, a) = pa[sz(j)];
+            R.at(a, j) = rv[sz(j)];
+            P.at(a, j) = pa[sz(j)];
             out.loading_weights.at(j, a) = w[sz(j)];
         }
         for (Index r = 0; r < q; ++r) tQ.at(a, r) = qa[sz(r)];
         for (Index i = 0; i < n; ++i) out.scores.at(i, a) = t[sz(i)];
-        Matrix B(p, q);
         for (Index j = 0; j < p; ++j) {
-            for (Index r = 0; r < q; ++r) {
-                double s = 0.0;
-                for (Index k = 0; k <= a; ++k) s += R.at(j, k) * tQ.at(k, r);
-                B.at(j, r) = s;
-            }
+            for (Index r = 0; r < q; ++r) B.at(j, r) += rv[sz(j)] * qa[sz(r)];
         }
-        out.coefficients.push_back(std::move(B));
+        out.coefficients.push_back(B);
     }
     out.y_loadings = Matrix(q, ncomp);
     for (Index r = 0; r < q; ++r) {
@@ -267,17 +249,37 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
     return out;
 }
 
-Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) {
-    const Matrix& B = fit.coefficients[sz(a - 1)];
-    Matrix out(X.rows, fit.q);
+namespace {
+
+// (X - mean) C + the means of Y, for the columns of C grouped by target.
+Matrix predict_centred(const KernelPls& fit, const Matrix& X, const Matrix& C) {
+    Matrix centred = X;
     for (Index i = 0; i < X.rows; ++i) {
-        for (Index r = 0; r < fit.q; ++r) {
-            double s = 0.0;
-            for (Index j = 0; j < fit.p; ++j) s += (X.at(i, j) - fit.x_means[sz(j)]) * B.at(j, r);
-            out.at(i, r) = s + fit.y_means[sz(r)];
-        }
+        for (Index j = 0; j < fit.p; ++j) centred.at(i, j) -= fit.x_means[sz(j)];
+    }
+    Matrix out = times(centred, C);
+    for (Index i = 0; i < X.rows; ++i) {
+        for (Index c = 0; c < C.cols; ++c) out.at(i, c) += fit.y_means[sz(c % fit.q)];
     }
     return out;
+}
+
+}  // namespace
+
+Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) {
+    return predict_centred(fit, X, fit.coefficients[sz(a - 1)]);
+}
+
+Matrix kernelpls_predict_path(const KernelPls& fit, const Matrix& X) {
+    Matrix C(fit.p, fit.ncomp * fit.q);
+    for (Index a = 0; a < fit.ncomp; ++a) {
+        for (Index j = 0; j < fit.p; ++j) {
+            for (Index r = 0; r < fit.q; ++r) {
+                C.at(j, a * fit.q + r) = fit.coefficients[sz(a)].at(j, r);
+            }
+        }
+    }
+    return predict_centred(fit, X, C);
 }
 
 Matrix training_response(const Matrix& Y, const std::vector<std::int64_t>& rows) {
@@ -312,20 +314,19 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
         }
         const KernelPls fit =
             kernelpls_fit(select_rows(X, train), training_response(Y, train), out.ncomp);
-        const Matrix Xtest = adjust ? Matrix{} : select_rows(X, seg);
+        const Matrix pr = kernelpls_predict_path(fit, adjust ? X : select_rows(X, seg));
         for (Index a = 1; a <= out.ncomp; ++a) {
-            const Matrix pr = kernelpls_predict(fit, adjust ? X : Xtest, a);
             for (std::size_t k = 0; k < seg.size(); ++k) {
                 for (Index r = 0; r < q; ++r) {
                     pred_all.at(seg[k], (a - 1) * q + r) =
-                        pr.at(adjust ? seg[k] : static_cast<Index>(k), r);
+                        pr.at(adjust ? seg[k] : static_cast<Index>(k), (a - 1) * q + r);
                 }
             }
             if (adjust) {
                 for (Index r = 0; r < q; ++r) {
                     double squared_error = 0.0;
                     for (Index i = 0; i < n; ++i) {
-                        const double error = pr.at(i, r) - Y.at(i, r);
+                        const double error = pr.at(i, (a - 1) * q + r) - Y.at(i, r);
                         squared_error += error * error;
                     }
                     weighted_error.at(r, a - 1) += static_cast<double>(seg.size()) * squared_error;
@@ -348,12 +349,12 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
         const auto fit = kernelpls_fit(X, Y, out.ncomp);
         const auto rows = static_cast<double>(n);
         out.adjusted_msep = Matrix(q, out.ncomp);
+        const Matrix fitted = kernelpls_predict_path(fit, X);
         for (Index a = 0; a < out.ncomp; ++a) {
-            const Matrix fitted = kernelpls_predict(fit, X, a + 1);
             for (Index r = 0; r < q; ++r) {
                 double train_error = 0.0;
                 for (Index i = 0; i < n; ++i) {
-                    const double error = fitted.at(i, r) - Y.at(i, r);
+                    const double error = fitted.at(i, a * q + r) - Y.at(i, r);
                     train_error += error * error;
                 }
                 out.adjusted_msep.at(r, a) =
@@ -428,131 +429,43 @@ std::int64_t which_min(const std::vector<double>& values) {
 
 // ---- libPLS ----------------------------------------------------------------
 
-namespace {
-
-struct Pretreated {
-    Matrix X;
-    std::vector<double> para1, para2;
-};
-
 Pretreated pretreat(const Matrix& X, Pretreat method) {
-    Pretreated out;
-    out.X = X;
-    const Index n = X.rows, p = X.cols;
-    out.para1 = column_means(X);
-    out.para2.assign(sz(p), 1.0);
-    if (method == Pretreat::autoscaling) {
-        for (Index j = 0; j < p; ++j) {
-            double s = 0.0;
-            for (Index i = 0; i < n; ++i) {
-                const double d = X.at(i, j) - out.para1[sz(j)];
-                s += d * d;
-            }
-            out.para2[sz(j)] = std::sqrt(s / static_cast<double>(n - 1));
-        }
-    }
-    for (Index i = 0; i < n; ++i) {
-        for (Index j = 0; j < p; ++j) {
-            out.X.at(i, j) = (X.at(i, j) - out.para1[sz(j)]) / out.para2[sz(j)];
-        }
-    }
-    return out;
+    std::vector<Index> rows(sz(X.rows));
+    std::iota(rows.begin(), rows.end(), Index{0});
+    return pretreat(X, rows, method);
 }
 
-double norm2(const std::vector<double>& v) { return std::sqrt(dot(v, v)); }
-
-// plsnipals(X, y, A) for one response: Wstar (p x A) and Q (A).
-struct Nipals {
-    Matrix wstar;
-    std::vector<double> q;
-};
-
-Nipals plsnipals(Matrix X, std::vector<double> y, Index A) {
-    const Index n = X.rows, p = X.cols;
-    Matrix W(p, A), P(p, A);
-    std::vector<double> Q(sz(A), 0.0);
-    std::vector<double> w(sz(p)), t(sz(n)), u, u1(sz(n)), pv(sz(p));
-    for (Index a = 0; a < A; ++a) {
-        u = y;
-        double error = 1.0, q = 0.0;
-        int niter = 0;
-        while (error > 1e-8 && niter < 1000) {
-            const double uu = dot(u, u);
-            for (Index j = 0; j < p; ++j) {
-                double s = 0.0;
-                for (Index i = 0; i < n; ++i) s += X.at(i, j) * u[sz(i)];
-                w[sz(j)] = s / uu;
-            }
-            const double nw = norm2(w);
-            for (double& v : w) v /= nw;
-            for (Index i = 0; i < n; ++i) {
-                double s = 0.0;
-                for (Index j = 0; j < p; ++j) s += X.at(i, j) * w[sz(j)];
-                t[sz(i)] = s;
-            }
-            const double tt = dot(t, t);
-            q = dot(y, t) / tt;
-            for (Index i = 0; i < n; ++i) u1[sz(i)] = y[sz(i)] * q / (q * q);
-            std::vector<double> diff(sz(n));
-            for (Index i = 0; i < n; ++i) diff[sz(i)] = u1[sz(i)] - u[sz(i)];
-            error = norm2(diff) / norm2(u);
-            u = u1;
-            ++niter;
+Pretreated pretreat(const Matrix& X, const std::vector<std::int64_t>& rows, Pretreat method) {
+    const auto n = static_cast<Index>(rows.size()), p = X.cols;
+    Pretreated out;
+    out.X = Matrix(n, p);
+    out.para1.assign(sz(p), 0.0);
+    out.para2.assign(sz(p), 1.0);
+    for (Index i : rows) {
+        for (Index j = 0; j < p; ++j) out.para1[sz(j)] += X.at(i, j);
+    }
+    for (double& v : out.para1) v /= static_cast<double>(n);
+    for (Index i = 0; i < n; ++i) {
+        for (Index j = 0; j < p; ++j) out.X.at(i, j) = X.at(rows[sz(i)], j) - out.para1[sz(j)];
+    }
+    if (method == Pretreat::autoscaling) {
+        std::vector<double> ss(sz(p), 0.0);
+        for (Index i = 0; i < n; ++i) {
+            for (Index j = 0; j < p; ++j) ss[sz(j)] += out.X.at(i, j) * out.X.at(i, j);
         }
-        const double tt = dot(t, t);
         for (Index j = 0; j < p; ++j) {
-            double s = 0.0;
-            for (Index i = 0; i < n; ++i) s += X.at(i, j) * t[sz(i)];
-            pv[sz(j)] = s / tt;
+            out.para2[sz(j)] = std::sqrt(ss[sz(j)] / static_cast<double>(n - 1));
         }
         for (Index i = 0; i < n; ++i) {
-            for (Index j = 0; j < p; ++j) X.at(i, j) -= t[sz(i)] * pv[sz(j)];
-            y[sz(i)] -= t[sz(i)] * q;
-        }
-        for (Index j = 0; j < p; ++j) {
-            W.at(j, a) = w[sz(j)];
-            P.at(j, a) = pv[sz(j)];
-        }
-        Q[sz(a)] = q;
-    }
-    Matrix PW(A, A);
-    for (Index a = 0; a < A; ++a) {
-        for (Index b = 0; b < A; ++b) {
-            double s = 0.0;
-            for (Index j = 0; j < p; ++j) s += P.at(j, a) * W.at(j, b);
-            PW.at(a, b) = s;
+            for (Index j = 0; j < p; ++j) out.X.at(i, j) /= out.para2[sz(j)];
         }
     }
-    const Matrix inv = inverse(PW);
-    Nipals out;
-    out.wstar = Matrix(p, A);
-    for (Index j = 0; j < p; ++j) {
-        for (Index b = 0; b < A; ++b) {
-            double s = 0.0;
-            for (Index a = 0; a < A; ++a) s += W.at(j, a) * inv.at(a, b);
-            out.wstar.at(j, b) = s;
-        }
-    }
-    out.q = std::move(Q);
     return out;
 }
 
-// [C; ypara1 - xpara1 C] with C = ypara2 Wstar(:, 1:j) Q(1:j) ./ xpara2'.
-std::vector<double> original_coefficients(const Nipals& m, const Pretreated& xs, double ymean,
-                                          Index j) {
-    const Index p = m.wstar.rows;
-    std::vector<double> coef(sz(p + 1), 0.0);
-    double icpt = 0.0;
-    for (Index k = 0; k < p; ++k) {
-        double b = 0.0;
-        for (Index a = 0; a < j; ++a) b += m.wstar.at(k, a) * m.q[sz(a)];
-        const double c = 1.0 * b / xs.para2[sz(k)];
-        coef[sz(k)] = c;
-        icpt += xs.para1[sz(k)] * c;
-    }
-    coef[sz(p)] = ymean - icpt;
-    return coef;
-}
+namespace {
+
+double norm2(const std::vector<double>& v) { return std::sqrt(dot(v, v)); }
 
 double mean_of(const std::vector<double>& v) {
     double s = 0.0;
@@ -561,6 +474,64 @@ double mean_of(const std::vector<double>& v) {
 }
 
 }  // namespace
+
+Nipals plsnipals(Matrix X, std::vector<double> y, std::int64_t A) {
+    const Index n = X.rows, p = X.cols;
+    Matrix R(A, p), P(A, p);  // one component per row
+    Nipals out;
+    out.q.assign(sz(A), 0.0);
+    std::vector<double> w(sz(p)), r(sz(p)), t(sz(n)), pv(sz(p));
+    for (Index a = 0; a < A; ++a) {
+        cross_times(X, y, w);
+        const double norm = norm2(w);
+        for (double& v : w) v /= norm;
+        times(X, w, t);
+        const double tt = dot(t, t);
+        const double q = dot(y, t) / tt;
+        rotate_weights(P, R, a, w, r);  // W (P'W)^-1, unit upper triangular
+        std::copy(r.begin(), r.end(), R.v.begin() + a * p);
+        out.q[sz(a)] = q;
+        if (a + 1 == A) break;
+        cross_times(X, t, pv);
+        for (double& v : pv) v /= tt;
+        std::copy(pv.begin(), pv.end(), P.v.begin() + a * p);
+        subtract_outer(X, t, pv);
+        for (Index i = 0; i < n; ++i) y[sz(i)] -= t[sz(i)] * q;
+    }
+    out.wstar = Matrix(p, A);
+    for (Index j = 0; j < p; ++j) {
+        for (Index a = 0; a < A; ++a) out.wstar.at(j, a) = R.at(a, j);
+    }
+    return out;
+}
+
+// C = ypara2 Wstar(:, 1:j) Q(1:j) ./ xpara2', then ypara1 - xpara1 C.
+Matrix original_coefficients(const Nipals& m, const Pretreated& xs, double ymean, double yscale) {
+    const Index p = m.wstar.rows, A = m.wstar.cols;
+    Matrix coef(p + 1, A);
+    std::vector<double> icpt(sz(A), 0.0);
+    for (Index k = 0; k < p; ++k) {
+        double b = 0.0;
+        for (Index a = 0; a < A; ++a) {
+            b += m.wstar.at(k, a) * m.q[sz(a)];
+            const double c = yscale * b / xs.para2[sz(k)];
+            coef.at(k, a) = c;
+            icpt[sz(a)] += xs.para1[sz(k)] * c;
+        }
+    }
+    for (Index a = 0; a < A; ++a) coef.at(p, a) = ymean - icpt[sz(a)];
+    return coef;
+}
+
+Matrix predict_original(const Matrix& X, const Matrix& coefficients) {
+    Matrix out(X.rows, coefficients.cols);
+    add_product(X.rows, out.cols, X.cols, {X.v.data(), X.cols, 1},
+                {coefficients.v.data(), out.cols, 1}, out);
+    for (Index i = 0; i < X.rows; ++i) {
+        for (Index a = 0; a < out.cols; ++a) out.at(i, a) += coefficients.at(X.cols, a);
+    }
+    return out;
+}
 
 RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A,
                   Pretreat method) {
@@ -578,7 +549,9 @@ RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int
         for (Index a = 0; a < out.ncomp; ++a) b += m.wstar.at(k, a) * m.q[sz(a)];
         out.regcoef_pretreat[sz(k)] = b;
     }
-    out.regcoef_original = original_coefficients(m, xs, ymean, out.ncomp);
+    const Matrix original = original_coefficients(m, xs, ymean, 1.0);
+    out.regcoef_original.resize(sz(p + 1));
+    for (Index k = 0; k <= p; ++k) out.regcoef_original[sz(k)] = original.at(k, out.ncomp - 1);
     return out;
 }
 
@@ -594,7 +567,6 @@ RmsecvCv rmsecv_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64
     } else if (order == 1) {
         index.assign(perm.begin(), perm.end());
     }
-    const Matrix X = select_rows(Xin, index);
     std::vector<double> y(sz(m));
     for (Index i = 0; i < m; ++i) y[sz(i)] = yin[sz(index[sz(i)])];
     RmsecvCv out;
@@ -602,23 +574,21 @@ RmsecvCv rmsecv_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64
     const Index ncomp = out.ncomp;
     Matrix yr(m, ncomp);
     for (Index g = 0; g < K; ++g) {
-        std::vector<Index> cal, test;
+        std::vector<Index> cal, test, cal_rows, test_rows;  // sorted positions, rows of Xin
         for (Index i = 0; i < m; ++i) (i % K == g ? test : cal).push_back(i);
-        const Matrix Xcal = select_rows(X, cal);
+        for (Index k : cal) cal_rows.push_back(index[sz(k)]);
+        for (Index k : test) test_rows.push_back(index[sz(k)]);
         std::vector<double> ycal(cal.size());
         for (std::size_t i = 0; i < cal.size(); ++i) ycal[i] = y[sz(cal[i])];
-        const Pretreated xs = pretreat(Xcal, method);
+        const Pretreated xs = pretreat(Xin, cal_rows, method);
         std::vector<double> ys = training_response(std::move(ycal));
         const double ymean = mean_of(ys);
         for (double& v : ys) v -= ymean;
         const Nipals nm = plsnipals(xs.X, ys, ncomp);
-        for (Index j = 1; j <= ncomp; ++j) {
-            const std::vector<double> coef = original_coefficients(nm, xs, ymean, j);
-            for (Index t : test) {
-                double s = 0.0;
-                for (Index k = 0; k < p; ++k) s += X.at(t, k) * coef[sz(k)];
-                yr.at(t, j - 1) = s + coef[sz(p)];
-            }
+        const Matrix predicted =
+            predict_original(select_rows(Xin, test_rows), original_coefficients(nm, xs, ymean, 1.0));
+        for (std::size_t i = 0; i < test.size(); ++i) {
+            for (Index j = 0; j < ncomp; ++j) yr.at(test[i], j) = predicted.at(static_cast<Index>(i), j);
         }
     }
     std::vector<double> mean_e2(sz(ncomp), 0.0), sd_e2(sz(ncomp), 0.0);

@@ -70,40 +70,6 @@ Index colon_count(double K) {
     return n < 0.0 ? 0 : static_cast<Index>(n);
 }
 
-// Gauss-Jordan inverse with partial pivoting (inv of a small A x A matrix).
-Matrix inverse(Matrix a) {
-    const Index n = a.rows;
-    Matrix inv(n, n);
-    for (Index i = 0; i < n; ++i) inv.at(i, i) = 1.0;
-    for (Index c = 0; c < n; ++c) {
-        Index piv = c;
-        for (Index r = c + 1; r < n; ++r) {
-            if (std::abs(a.at(r, c)) > std::abs(a.at(piv, c))) piv = r;
-        }
-        if (piv != c) {
-            for (Index j = 0; j < n; ++j) {
-                std::swap(a.at(c, j), a.at(piv, j));
-                std::swap(inv.at(c, j), inv.at(piv, j));
-            }
-        }
-        const double d = a.at(c, c);
-        for (Index j = 0; j < n; ++j) {
-            a.at(c, j) /= d;
-            inv.at(c, j) /= d;
-        }
-        for (Index r = 0; r < n; ++r) {
-            if (r == c) continue;
-            const double f = a.at(r, c);
-            if (f == 0.0) continue;
-            for (Index j = 0; j < n; ++j) {
-                a.at(r, j) -= f * a.at(c, j);
-                inv.at(r, j) -= f * inv.at(c, j);
-            }
-        }
-    }
-    return inv;
-}
-
 // Rows of X and y sorted by y (stable), shared by every plscvfold call.
 struct SortedData {
     Matrix X;               // m x p, sorted rows
@@ -124,25 +90,14 @@ double plscvfold_rmsecv(const SortedData& d, const std::vector<Index>& cols, Ind
         test.clear();
         for (Index i = 0; i < m; ++i) (i % K == g ? test : cal).push_back(i);
         const auto nc = static_cast<Index>(cal.size());
-        Matrix Xs(nc, q);
-        for (Index i = 0; i < nc; ++i) {
-            for (Index k = 0; k < q; ++k) Xs.at(i, k) = d.X.at(cal[sz(i)], cols[sz(k)]);
-        }
-        std::vector<double> xm(sz(q), 0.0), xsd(sz(q), 1.0);
-        for (Index k = 0; k < q; ++k) {
-            double s = 0.0;
-            for (Index i = 0; i < nc; ++i) s += Xs.at(i, k);
-            xm[sz(k)] = s / static_cast<double>(nc);
-            if (method == Pretreat::autoscaling) {
-                double v = 0.0;
-                for (Index i = 0; i < nc; ++i) {
-                    const double e = Xs.at(i, k) - xm[sz(k)];
-                    v += e * e;
-                }
-                xsd[sz(k)] = std::sqrt(v / static_cast<double>(nc - 1));
+        const auto subset = [&](const std::vector<Index>& rows) {
+            Matrix X(static_cast<Index>(rows.size()), q);
+            for (Index i = 0; i < X.rows; ++i) {
+                for (Index k = 0; k < q; ++k) X.at(i, k) = d.X.at(rows[sz(i)], cols[sz(k)]);
             }
-            for (Index i = 0; i < nc; ++i) Xs.at(i, k) = (Xs.at(i, k) - xm[sz(k)]) / xsd[sz(k)];
-        }
+            return X;
+        };
+        const selpls::Pretreated xs = selpls::pretreat(subset(cal), method);
         std::vector<double> ys(sz(nc));
         for (Index i = 0; i < nc; ++i) ys[sz(i)] = d.y[sz(cal[sz(i)])];
         ys = selpls::training_response(std::move(ys));
@@ -159,75 +114,11 @@ double plscvfold_rmsecv(const SortedData& d, const std::vector<Index>& cols, Ind
         }
         for (Index i = 0; i < nc; ++i) ys[sz(i)] = (ys[sz(i)] - ym) / ysd;
 
-        // ChemoAC pls_nipals (one response).
-        Matrix W(q, A), P(q, A);
-        std::vector<double> Q(sz(A)), w(sz(q)), t(sz(nc)), pv(sz(q));
-        for (Index a = 0; a < A; ++a) {
-            for (Index k = 0; k < q; ++k) {
-                double s = 0.0;
-                for (Index i = 0; i < nc; ++i) s += Xs.at(i, k) * ys[sz(i)];
-                w[sz(k)] = s;
-            }
-            double nw = 0.0;
-            for (double v : w) nw += v * v;
-            nw = std::sqrt(nw);
-            for (double& v : w) v /= nw;
-            double tt = 0.0, yt = 0.0;
-            for (Index i = 0; i < nc; ++i) {
-                double s = 0.0;
-                for (Index k = 0; k < q; ++k) s += Xs.at(i, k) * w[sz(k)];
-                t[sz(i)] = s;
-                tt += s * s;
-            }
-            for (Index i = 0; i < nc; ++i) yt += ys[sz(i)] * t[sz(i)];
-            for (Index k = 0; k < q; ++k) {
-                double s = 0.0;
-                for (Index i = 0; i < nc; ++i) s += Xs.at(i, k) * t[sz(i)];
-                pv[sz(k)] = s / tt;
-            }
-            const double qa = yt / tt;
-            for (Index i = 0; i < nc; ++i) {
-                for (Index k = 0; k < q; ++k) Xs.at(i, k) -= t[sz(i)] * pv[sz(k)];
-                ys[sz(i)] -= t[sz(i)] * qa;
-            }
-            for (Index k = 0; k < q; ++k) {
-                W.at(k, a) = w[sz(k)];
-                P.at(k, a) = pv[sz(k)];
-            }
-            Q[sz(a)] = qa;
-        }
-        Matrix PW(A, A);
-        for (Index a = 0; a < A; ++a) {
-            for (Index b = 0; b < A; ++b) {
-                double s = 0.0;
-                for (Index k = 0; k < q; ++k) s += P.at(k, a) * W.at(k, b);
-                PW.at(a, b) = s;
-            }
-        }
-        const Matrix inv = inverse(PW);
-        Matrix Ws(q, A);
-        for (Index k = 0; k < q; ++k) {
-            for (Index b = 0; b < A; ++b) {
-                double s = 0.0;
-                for (Index a = 0; a < A; ++a) s += W.at(k, a) * inv.at(a, b);
-                Ws.at(k, b) = s;
-            }
-        }
-        std::vector<double> C(sz(q));
-        for (Index j = 1; j <= A; ++j) {
-            double icpt = 0.0;
-            for (Index k = 0; k < q; ++k) {
-                double b = 0.0;
-                for (Index a = 0; a < j; ++a) b += Ws.at(k, a) * Q[sz(a)];
-                C[sz(k)] = ysd * b / xsd[sz(k)];
-                icpt += xm[sz(k)] * C[sz(k)];
-            }
-            icpt = ym - icpt;
-            for (Index r : test) {
-                double s = 0.0;
-                for (Index k = 0; k < q; ++k) s += d.X.at(r, cols[sz(k)]) * C[sz(k)];
-                yr.at(r, j - 1) = s + icpt;
-            }
+        const selpls::Nipals fit = selpls::plsnipals(xs.X, ys, A);
+        const Matrix predicted = selpls::predict_original(
+            subset(test), selpls::original_coefficients(fit, xs, ym, ysd));
+        for (std::size_t i = 0; i < test.size(); ++i) {
+            for (Index j = 0; j < A; ++j) yr.at(test[i], j) = predicted.at(static_cast<Index>(i), j);
         }
     }
     // RMSECV per component in the original row order; min ignores NaN.

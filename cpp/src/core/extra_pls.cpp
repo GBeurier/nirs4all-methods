@@ -594,9 +594,73 @@ void nipals_coefficients(const std::vector<double>& W, const std::vector<double>
     }
 }
 
+// Coefficients (p x q) with the first a of the `stored` components of simple_simpls.
+[[nodiscard]] n4m_status_t simpls_coefficients(const std::vector<double>& W,
+                                               const std::vector<double>& P_load,
+                                               const std::vector<double>& B,
+                                               const std::vector<double>& Q_load, std::size_t p,
+                                               std::size_t q, std::size_t stored, std::size_t a,
+                                               std::vector<double>& coefficients) {
+    coefficients.assign(p * q, 0.0);
+    // R = W (P' W)^{-1}
+    const auto wide = static_cast<std::int64_t>(stored), depth = static_cast<std::int64_t>(a);
+    const auto features = static_cast<std::int64_t>(p);
+    std::vector<double> pw(a * a, 0.0);
+    n4m_status_t status = n4m_multiply_add(depth, depth, features, 1.0, {P_load.data(), 1, wide},
+                                           {W.data(), wide, 1}, pw.data(), depth, N4M_WHOLE);
+    if (status != N4M_OK) return status;
+    std::vector<double> inv(a * a, 0.0);
+    for (std::size_t i = 0; i < a; ++i) inv[i * a + i] = 1.0;
+    std::vector<double> A = pw;
+    for (std::size_t col = 0; col < a; ++col) {
+        std::size_t pivot = col;
+        double pivot_val = std::fabs(A[col * a + col]);
+        for (std::size_t r = col + 1; r < a; ++r) {
+            const double v = std::fabs(A[r * a + col]);
+            if (v > pivot_val) { pivot = r; pivot_val = v; }
+        }
+        if (pivot_val < kEps) continue;
+        if (pivot != col) {
+            for (std::size_t c = 0; c < a; ++c) {
+                std::swap(A[col * a + c], A[pivot * a + c]);
+                std::swap(inv[col * a + c], inv[pivot * a + c]);
+            }
+        }
+        const double diag = A[col * a + col];
+        for (std::size_t c = 0; c < a; ++c) {
+            A[col * a + c] /= diag;
+            inv[col * a + c] /= diag;
+        }
+        for (std::size_t r = 0; r < a; ++r) {
+            if (r == col) continue;
+            const double factor = A[r * a + col];
+            if (std::fabs(factor) < kEps) continue;
+            for (std::size_t c = 0; c < a; ++c) {
+                A[r * a + c] -= factor * A[col * a + c];
+                inv[r * a + c] -= factor * inv[col * a + c];
+            }
+        }
+    }
+    std::vector<double> R(p * a, 0.0);
+    status = n4m_multiply_add(features, depth, depth, 1.0, {W.data(), wide, 1},
+                              {inv.data(), depth, 1}, R.data(), depth, N4M_WHOLE);
+    if (status != N4M_OK) return status;
+    for (std::size_t f = 0; f < p; ++f) {
+        for (std::size_t t = 0; t < q; ++t) {
+            double s = 0.0;
+            for (std::size_t c = 0; c < a; ++c) {
+                s += R[f * a + c] * B[c] * Q_load[t * stored + c];
+            }
+            coefficients[f * q + t] = s;
+        }
+    }
+    return N4M_OK;
+}
+
 // SIMPLS in centered space. Builds the regression
 // coefficients (p × q) only — no scores returned. n_components is in
-// [1, min(n-1, p)].
+// [1, min(n-1, p)]. `path` receives the coefficients of every smaller number of
+// components too.
 template <bool LegacyDirection = false>
 [[nodiscard]] n4m_status_t simple_simpls(Context& ctx,
                                        const std::vector<double>& xk,
@@ -605,7 +669,8 @@ template <bool LegacyDirection = false>
                                        std::size_t a,
                                        std::vector<double>& coefficients,
                                        std::vector<double>* weights_w = nullptr,
-                                       std::int32_t* used = nullptr) {
+                                       std::int32_t* used = nullptr,
+                                       std::vector<std::vector<double>>* path = nullptr) {
     coefficients.assign(p * q, 0.0);
     if (weights_w != nullptr) weights_w->assign(p * a, 0.0);
     // A component is computed only while the deflated cross-covariance is
@@ -614,17 +679,14 @@ template <bool LegacyDirection = false>
     // relative to the quantity they guard, so the fit is scale-equivariant.
     const double resolution = static_cast<double>(n + a) * std::numeric_limits<double>::epsilon() *
                               std::sqrt(squared_norm(xk)) * std::sqrt(squared_norm(yk));
+    const auto rows = static_cast<std::int64_t>(n), cols = static_cast<std::int64_t>(p);
+    const auto outputs = static_cast<std::int64_t>(q);
     std::vector<double> covariance(p * q, 0.0);
-    for (std::size_t f = 0; f < p; ++f) {
-        for (std::size_t target = 0; target < q; ++target) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) {
-                s += xk[r * p + f] * yk[r * q + target];
-            }
-            covariance[f * q + target] = s;
-        }
-    }
-    std::vector<double> basis_v(p * a, 0.0);
+    n4m_status_t product = n4m_multiply_add(cols, outputs, rows, 1.0, {xk.data(), 1, cols},
+                                            {yk.data(), outputs, 1}, covariance.data(), outputs,
+                                            N4M_WHOLE);
+    if (product != N4M_OK) return product;
+    std::vector<double> basis_v(p * a, 0.0);  // one component per row
     std::vector<double> W(p * a, 0.0);
     std::vector<double> P_load(p * a, 0.0);
     std::vector<double> Q_load(q * a, 0.0);
@@ -687,22 +749,14 @@ template <bool LegacyDirection = false>
         }
         // t = X w
         std::vector<double> t(n, 0.0);
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t f = 0; f < p; ++f) {
-                t[i] += xk[i * p + f] * w[f];
-            }
-        }
+        n4m_multiply_vector(xk.data(), rows, cols, cols, w.data(), t.data());
         const double t_norm = std::sqrt(squared_norm(t));
         if (!(t_norm > 0.0)) break;
         for (double& v : t) v /= t_norm;
         for (double& v : w) v /= t_norm;
         // x_loadings
         std::vector<double> p_load(p, 0.0);
-        for (std::size_t f = 0; f < p; ++f) {
-            for (std::size_t i = 0; i < n; ++i) {
-                p_load[f] += xk[i * p + f] * t[i];
-            }
-        }
+        n4m_multiply_transposed_vector(xk.data(), rows, cols, cols, t.data(), p_load.data());
         // y_loadings
         std::vector<double> q_load(q, 0.0);
         for (std::size_t target = 0; target < q; ++target) {
@@ -715,10 +769,10 @@ template <bool LegacyDirection = false>
         for (std::size_t prev = 0; prev < comp; ++prev) {
             double proj = 0.0;
             for (std::size_t f = 0; f < p; ++f) {
-                proj += basis_v[f * a + prev] * v[f];
+                proj += basis_v[prev * p + f] * v[f];
             }
             for (std::size_t f = 0; f < p; ++f) {
-                v[f] -= basis_v[f * a + prev] * proj;
+                v[f] -= basis_v[prev * p + f] * proj;
             }
         }
         // w is orthogonal to the previous basis (it lies in the range of the
@@ -730,7 +784,7 @@ template <bool LegacyDirection = false>
         for (std::size_t f = 0; f < p; ++f) {
             W[f * a + comp] = w[f];
             P_load[f * a + comp] = p_load[f];
-            basis_v[f * a + comp] = v[f];
+            basis_v[comp * p + f] = v[f];
         }
         for (std::size_t target = 0; target < q; ++target) {
             Q_load[target * a + comp] = q_load[target];
@@ -766,69 +820,16 @@ template <bool LegacyDirection = false>
     }
     if (weights_w != nullptr) *weights_w = W;
     if (used != nullptr) *used = components_used(W, a);
-    // R = W (P' W)^{-1}
-    std::vector<double> pw(a * a, 0.0);
-    for (std::size_t i = 0; i < a; ++i) {
-        for (std::size_t j = 0; j < a; ++j) {
-            double s = 0.0;
-            for (std::size_t f = 0; f < p; ++f) {
-                s += P_load[f * a + i] * W[f * a + j];
-            }
-            pw[i * a + j] = s;
+    if (path != nullptr) {
+        path->resize(a);
+        for (std::size_t k = 1; k <= a; ++k) {
+            product = simpls_coefficients(W, P_load, B, Q_load, p, q, a, k, (*path)[k - 1]);
+            if (product != N4M_OK) return product;
         }
+        coefficients = path->back();
+        return N4M_OK;
     }
-    std::vector<double> inv(a * a, 0.0);
-    for (std::size_t i = 0; i < a; ++i) inv[i * a + i] = 1.0;
-    std::vector<double> A = pw;
-    for (std::size_t col = 0; col < a; ++col) {
-        std::size_t pivot = col;
-        double pivot_val = std::fabs(A[col * a + col]);
-        for (std::size_t r = col + 1; r < a; ++r) {
-            const double v = std::fabs(A[r * a + col]);
-            if (v > pivot_val) { pivot = r; pivot_val = v; }
-        }
-        if (pivot_val < kEps) continue;
-        if (pivot != col) {
-            for (std::size_t c = 0; c < a; ++c) {
-                std::swap(A[col * a + c], A[pivot * a + c]);
-                std::swap(inv[col * a + c], inv[pivot * a + c]);
-            }
-        }
-        const double diag = A[col * a + col];
-        for (std::size_t c = 0; c < a; ++c) {
-            A[col * a + c] /= diag;
-            inv[col * a + c] /= diag;
-        }
-        for (std::size_t r = 0; r < a; ++r) {
-            if (r == col) continue;
-            const double factor = A[r * a + col];
-            if (std::fabs(factor) < kEps) continue;
-            for (std::size_t c = 0; c < a; ++c) {
-                A[r * a + c] -= factor * A[col * a + c];
-                inv[r * a + c] -= factor * inv[col * a + c];
-            }
-        }
-    }
-    std::vector<double> R(p * a, 0.0);
-    for (std::size_t f = 0; f < p; ++f) {
-        for (std::size_t j = 0; j < a; ++j) {
-            double s = 0.0;
-            for (std::size_t i = 0; i < a; ++i) {
-                s += W[f * a + i] * inv[i * a + j];
-            }
-            R[f * a + j] = s;
-        }
-    }
-    for (std::size_t f = 0; f < p; ++f) {
-        for (std::size_t t = 0; t < q; ++t) {
-            double s = 0.0;
-            for (std::size_t c = 0; c < a; ++c) {
-                s += R[f * a + c] * B[c] * Q_load[t * a + c];
-            }
-            coefficients[f * q + t] = s;
-        }
-    }
-    return N4M_OK;
+    return simpls_coefficients(W, P_load, B, Q_load, p, q, a, a, coefficients);
 }
 
 }  // namespace
@@ -4420,19 +4421,19 @@ n4m_status_t approximate_press(Context& ctx,
         subtract_means(X_tr, n - 1, p, x_mean);
         column_means(Y_tr, n - 1, q, y_mean);
         subtract_means(Y_tr, n - 1, q, y_mean);
-        // Refit SIMPLS for every k. Each fit reuses the centered training
-        // buffers; `simple_simpls` takes its inputs by value so the buffers
-        // are not mutated between iterations.
         const std::size_t a_max = std::min<std::size_t>(
             static_cast<std::size_t>(max_components),
             std::min<std::size_t>(n - 2, p));
+        std::vector<std::vector<double>> path;
+        if (a_max > 0) {
+            status = simple_simpls(ctx, X_tr, Y_tr, n - 1, p, q, a_max, coefs, nullptr, nullptr,
+                                   &path);
+            if (status != N4M_OK) return status;
+        }
         for (std::int32_t k = 1; k <= max_components; ++k) {
             const std::size_t a = std::min<std::size_t>(
                 static_cast<std::size_t>(k), a_max);
-            if (a > 0) {
-                status = simple_simpls(ctx, X_tr, Y_tr, n - 1, p, q, a, coefs, nullptr);
-                if (status != N4M_OK) return status;
-            }
+            if (a > 0) coefs = path[a - 1];
             for (std::size_t target = 0; target < q; ++target) {
                 double pred = y_mean[target];
                 for (std::size_t f = 0; a > 0 && f < p; ++f) {
