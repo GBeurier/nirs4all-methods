@@ -57,7 +57,7 @@ SEARCHES = {
         "cv": 3,
         "preset": "auswahl_0_9_center",
     },
-    "selection.iriv": {"n_components": 1, "n_folds": 2},
+    "selection.iriv": {"preset": "libpls_1_95", "n_components": 1, "n_folds": 2},
     "selection.random_frog": {
         "n_iterations": 12,
         "n_components": 2,
@@ -105,6 +105,7 @@ SETTINGS = {
         "operator_range_max": 0.03,
         "arithmetic": "float32",
     },
+    "augmentation.splines.spline_smoothing": {"preset": "scipy_1_18_1"},
     "diagnostics.hdbscan": {"preset": "hdbscan_generic"},
     "diagnostics.paired_bootstrap": {"n_resamples": 199},
     "diagnostics.preflight_noise_proxy": {"window_length": 7, "polyorder": 2},
@@ -112,6 +113,8 @@ SETTINGS = {
     "models.ensembles.boosting_pls": {"n_estimators": 1, "learning_rate": 1.0},
     "models.local.lw_pls": {"lambda_in_similarity": 0.0},
     "models.neural.multibranch_regressor": {"epochs": 3},
+    "models.multiblock.on_pls": {"preset": "onpls_0_0_1"},
+    "models.pls.pls_canonical": {"preset": "scikit_learn_1_9_1"},
     "models.pls.pls_regression": {"n_components": 10},
     "models.regularized.ridge": {"alpha": 1.0, "scale_x": False},
     "models.regularized.ridge_pls": {
@@ -121,6 +124,7 @@ SETTINGS = {
     },
     "models.regularized.robust_pls": {"preset": "chemometrics_1_4_4", "huber_k": 4.0},
     "models.specialized.ecr": {"preset": "libpls_1_95"},
+    "models.specialized.missing_aware_nipals": {"preset": "mixomics"},
     "models.specialized.recursive": {
         "window_size": 16,
         "scale_x": False,
@@ -139,6 +143,7 @@ SETTINGS = {
     "preprocessing.scatter.local_snv": {"preset": "psnv"},
     "preprocessing.scatter.piecewise_snv": {"segments": 3, "preset": "psnv"},
     "selection.ga": {"preset": "plsvarsel"},
+    "selection.ipw": {"preset": "plsvarsel"},
     "selection.t2": {"alpha_thresholds": [0.2, 0.15, 0.1, 0.05]},
     "splitters.kennard_stone": {"test_size": 0.25},
     "utilities.concentration_sampler": {"n_samples": 20},
@@ -322,6 +327,8 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
         "diagnostics.permdisp",
     ):
         params.update(n_permutations=19)
+    if method == "diagnostics.permdisp":
+        params.update(preset="vegan_2_7_3")
     if method == "models.regularized.weighted_pls":
         kwargs["sample_weight"] = np.linspace(1.0, 2.0, n)
 
@@ -737,8 +744,11 @@ PACKAGES = {
 }
 
 NOTES = {
+    "augmentation.splines.spline_smoothing": "Use the SciPy 1.18.1 preset.",
+    "models.pls.pls_canonical": "Use the scikit-learn 1.9.1 preset.",
     "models.transfer.di_pls": "Use the diPLSlib 2.5 preset.",
     "preprocessing.alignment.icoshift_align": "Use the Octave preset with manual lags.",
+    "selection.ipw": "Use the plsVarSel preset.",
     "selection.st": "Test nine shrinkage values from 0.1 to 0.9 in ten folds.",
     "selection.t2": "Test four thresholds from 0.2 to 0.05. The sampled training rows can differ.",
     "aom_pop.aom_chain_fixed_fit": "Fit unscaled ridge with penalty 0.5 to a central difference.",
@@ -774,7 +784,7 @@ NOTES = {
     "diagnostics.paired_bootstrap": "Use 199 paired resamples.",
     "diagnostics.pca_monitor": "The reference fits one PCA model and omits fold selection.",
     "diagnostics.permanova": "Use nineteen permutations.",
-    "diagnostics.permdisp": "Use nineteen permutations.",
+    "diagnostics.permdisp": "Use nineteen permutations. Use the vegan 2.7-3 preset.",
     "diagnostics.preflight_pca": "The reference returns only the first two eigenvalues.",
     "diagnostics.preflight_repeatability": "Use groups of five observations.",
     "diagnostics.preflight_noise_proxy": "Use a seven-point quadratic smoothing window.",
@@ -796,7 +806,7 @@ NOTES = {
     "models.ensembles.moment_stack": "Stack ridge and PLS with one or two components in three folds.",
     "models.ensembles.random_subspace_pls": "Random feature subsets can differ.",
     "models.local.lw_pls": "Use localization three on all rows with zero similarity penalty.",
-    "models.multiblock.on_pls": "The reference returns only the first block reconstruction.",
+    "models.multiblock.on_pls": "The reference returns only the first block reconstruction. Use the OnPLS 0.0.1 preset.",
     "models.multiblock.so_pls": "Use one component per block.",
     "models.neural.multibranch_regressor": "Train for three epochs.",
     "models.pls.pls_regression": "Use ten PLS components.",
@@ -806,7 +816,7 @@ NOTES = {
     "models.regularized.robust_pls": "Use median centering and a tuning constant of four. The reference measures calibration only.",
     "models.regularized.weighted_pls": "Increase sample weights linearly from one to two.",
     "models.specialized.ecr": "Use the libPLS 1.95 preset.",
-    "models.specialized.missing_aware_nipals": "Use complete observations only.",
+    "models.specialized.missing_aware_nipals": "Use complete observations only. Use the mixOmics preset.",
     "models.specialized.exponential_pls": "Use a forgetting factor of one and uniform weights.",
     "models.specialized.recursive": "Use a final window of 16 observations without scaling.",
     "models.specialized.tensor_pls": "Reshape each row into ten equal slices for TensorLy.",
@@ -835,7 +845,7 @@ NOTES = {
     "selection.ga": "Use the plsVarSel genetic search preset.",
     "selection.interval_select": "Use three interleaved folds.",
     "selection.irf": "Start with three intervals and run eight iterations with two components and three folds.",
-    "selection.iriv": "Use one component and two folds.",
+    "selection.iriv": "Use one component and two folds. Use the libPLS 1.95 preset.",
     "selection.random_frog": "Run twelve iterations with two components and keep three features.",
     "selection.spa": "Search up to six variables using the first fifth for validation.",
     "selection.stability": "Keep three features from the stability ranking.",
