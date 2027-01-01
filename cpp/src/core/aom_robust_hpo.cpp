@@ -186,59 +186,6 @@ std::vector<ChainSpec> build_bank(std::int32_t profile) {
     return N4M_OK;
 }
 
-[[nodiscard]] n4m_status_t build_chain_operator_matrix(Context& ctx,
-                                                       const ChainSpec& chain,
-                                                       std::int64_t n_features,
-                                                       std::vector<double>& out) {
-    const auto p = static_cast<std::size_t>(n_features);
-    if (p == 0 ||
-        p > (std::numeric_limits<std::size_t>::max() / p)) {
-        ctx.set_error("AOM robust-HPO operator matrix dimensions overflow addressable memory");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::vector<double> basis(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) {
-        basis[i * p + i] = 1.0;
-    }
-    n4m_matrix_view_t basis_view =
-        rowmajor_view(basis, n_features, n_features);
-    std::int64_t rows = 0;
-    std::int64_t cols = 0;
-    return transform_chain_simple(ctx, chain, basis_view, out, rows, cols);
-}
-
-[[nodiscard]] n4m_status_t fold_chain_coefficients_to_input_space(
-    Context& ctx,
-    const ChainSpec& chain,
-    std::int64_t n_features,
-    const std::vector<double>& transformed_coefficients,
-    std::vector<double>& input_coefficients) {
-    const auto p = static_cast<std::size_t>(n_features);
-    if (p == 0 || transformed_coefficients.size() != p) {
-        ctx.set_error("AOM robust-HPO coefficient folding received inconsistent dimensions");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    std::vector<double> op_matrix;
-    n4m_status_t st = build_chain_operator_matrix(ctx, chain, n_features,
-                                                  op_matrix);
-    if (st != N4M_OK) return st;
-    if (op_matrix.size() != p * p) {
-        ctx.set_error("AOM robust-HPO coefficient folding operator has invalid shape");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    input_coefficients.assign(p, 0.0);
-    for (std::size_t src = 0; src < p; ++src) {
-        double acc = 0.0;
-        for (std::size_t mid = 0; mid < p; ++mid) {
-            acc += op_matrix[src * p + mid] * transformed_coefficients[mid];
-        }
-        input_coefficients[src] = acc;
-    }
-    return N4M_OK;
-}
-
 std::vector<Fold> make_contiguous_folds(std::int64_t n_samples,
                                         std::int32_t requested_cv) {
     const std::int32_t n_folds =
@@ -648,8 +595,8 @@ n4m_status_t fit_aom_robust_hpo(Context& ctx,
     out.n_candidates = static_cast<std::int32_t>(candidates.size());
     out.predictions = std::move(final_fit.predictions);
     out.coefficients_transformed = final_fit.coefficients;
-    const n4m_status_t fold_status = fold_chain_coefficients_to_input_space(
-        ctx, chains[static_cast<std::size_t>(selected.chain_id)], X.cols,
+    const n4m_status_t fold_status = fold_aom_chain(
+        ctx, chains[static_cast<std::size_t>(selected.chain_id)].ops, X.cols, 1,
         final_fit.coefficients, out.input_coefficients);
     if (fold_status != N4M_OK) {
         return fold_status;

@@ -149,33 +149,15 @@ Vec adjoint(Context& ctx,
             std::size_t p,
             const OperatorBank& bank,
             const std::int32_t* offsets,
-            std::size_t chain) {
-    // Only the final selected coefficient is folded; avoid a dense chain matrix.
-    Vec current = beta;
-    for (std::int32_t i = offsets[chain + 1] - 1; i >= offsets[chain]; --i) {
+            std::size_t chain_id) {
+    std::vector<OperatorEntry> chain;
+    for (std::int32_t i = offsets[chain_id]; i < offsets[chain_id + 1]; ++i) {
         const auto& entry = bank.entries()[static_cast<std::size_t>(i)];
-        if (entry.kind == N4M_OP_LVSE)
-            continue;  // the fitted projection has already been folded
-        if (entry.kind == N4M_OP_DETREND_POLY || entry.kind == N4M_OP_IDENTITY) {
-            Vec result;
-            auto v = view(current, 1, p);
-            require(transform_aom_strict_operator(ctx, entry, v, result));
-            current.swap(result);
-        } else {
-            BandedLinearOperator op;
-            require(build_aom_banded_operator(ctx, entry, static_cast<std::int64_t>(p), op));
-            Vec result(p);
-            for (std::size_t j = 0; j < p; ++j)
-                for (int k = op.offsets[j]; k < op.offsets[j + 1]; ++k) {
-                    const auto coefficient_index = static_cast<std::size_t>(k);
-                    const auto source_index =
-                        static_cast<std::size_t>(op.src_indices[coefficient_index]);
-                    result[source_index] += op.coeffs[coefficient_index] * current[j];
-                }
-            current.swap(result);
-        }
+        if (entry.kind != N4M_OP_LVSE) chain.push_back(entry);  // the fitted projection is folded
     }
-    return current;
+    Vec out;
+    require(fold_aom_chain(ctx, chain, static_cast<std::int64_t>(p), 1, beta, out));
+    return out;
 }
 struct Path {
     Vec coefficients;

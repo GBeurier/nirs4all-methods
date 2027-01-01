@@ -278,62 +278,6 @@ void extract_rows(const std::vector<double>& src,
     return N4M_OK;
 }
 
-[[nodiscard]] n4m_status_t build_chain_operator_matrix(Context& ctx,
-                                                       const ChainSpec& chain,
-                                                       std::int64_t n_features,
-                                                       std::vector<double>& out) {
-    const auto p = static_cast<std::size_t>(n_features);
-    if (p == 0 ||
-        p > (std::numeric_limits<std::size_t>::max() / p)) {
-        ctx.set_error("AOM Ridge blender operator matrix dimensions overflow addressable memory");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::vector<double> basis(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) {
-        basis[i * p + i] = 1.0;
-    }
-    n4m_matrix_view_t basis_view =
-        rowmajor_view(basis, n_features, n_features);
-    return transform_chain(ctx, chain, basis_view, out);
-}
-
-[[nodiscard]] n4m_status_t fold_chain_coefficients_to_input_space(
-    Context& ctx,
-    const ChainSpec& chain,
-    std::int64_t n_features,
-    std::int64_t n_targets,
-    const std::vector<double>& transformed_coefficients,
-    std::vector<double>& input_coefficients) {
-    const auto p = static_cast<std::size_t>(n_features);
-    const auto q = static_cast<std::size_t>(n_targets);
-    if (p == 0 || q == 0 || transformed_coefficients.size() != p * q) {
-        ctx.set_error("AOM Ridge blender coefficient folding received inconsistent dimensions");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    std::vector<double> op_matrix;
-    n4m_status_t st = build_chain_operator_matrix(ctx, chain, n_features,
-                                                  op_matrix);
-    if (st != N4M_OK) return st;
-    if (op_matrix.size() != p * p) {
-        ctx.set_error("AOM Ridge blender coefficient folding operator has invalid shape");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    input_coefficients.assign(p * q, 0.0);
-    for (std::size_t src = 0; src < p; ++src) {
-        for (std::size_t mid = 0; mid < p; ++mid) {
-            const double a = op_matrix[src * p + mid];
-            if (a == 0.0) continue;
-            for (std::size_t target = 0; target < q; ++target) {
-                input_coefficients[src * q + target] +=
-                    a * transformed_coefficients[mid * q + target];
-            }
-        }
-    }
-    return N4M_OK;
-}
-
 void predict_rows(const RidgeResult& fit,
                   const std::vector<double>& X,
                   std::int64_t p,
@@ -603,8 +547,8 @@ n4m_status_t fit_aom_ridge_blender(Context& ctx,
                            true, full_fit, &full_product);
             if (st != N4M_OK) return st;
             std::vector<double> folded;
-            st = fold_chain_coefficients_to_input_space(
-                ctx, chain, p, q, full_fit.coefficients, folded);
+            st = fold_aom_chain(
+                ctx, chain.ops, p, q, full_fit.coefficients, folded);
             if (st != N4M_OK) return st;
             std::copy(folded.begin(), folded.end(),
                       candidate_input_coefficients.begin() +

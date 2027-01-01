@@ -32,4 +32,14 @@ struct BandedLinearOperator {
     std::int64_t n_features,
     BandedLinearOperator& out);
 
+// out (n_features x n_targets) = A coefficients for the chain x -> x A: the coefficients
+// on the input features of a model fitted on the transformed ones.
+[[nodiscard]] n4m_status_t fold_aom_chain(
+    Context& ctx,
+    const std::vector<OperatorEntry>& chain,
+    std::int64_t n_features,
+    std::int64_t n_targets,
+    const std::vector<double>& coefficients,
+    std::vector<double>& out);
+
 }  // namespace n4m::core

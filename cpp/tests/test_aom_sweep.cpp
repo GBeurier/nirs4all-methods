@@ -1951,11 +1951,35 @@ void test_aom_preprocess_direct_strict_linear_bank() {
     n4m_context_destroy(ctx);
 }
 
+void test_aom_whittaker_on_two_columns_keeps_the_values() {
+    // Two values have no second difference to penalize.
+    std::vector<double> X = {1.0, 2.5, -3.0, 4.0};
+    const double lambda = 1000.0;
+    n4m_context_t* ctx = nullptr;
+    n4m_operator_bank_t* bank = nullptr;
+    n4m_gating_strategy_t* gate = nullptr;
+    n4m_method_result_t* result = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_operator_bank_create(&bank) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_operator_bank_add(bank, N4M_OP_WHITTAKER, &lambda, 1) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_gating_strategy_create(&gate, N4M_GATING_HARD) == N4M_OK);
+    n4m_matrix_view_t Xv = make_view(X.data(), 2, 2);
+    N4M_TEST_REQUIRE(n4m_model_selection_aom_preprocessing_fit(
+                         ctx, bank, gate, &Xv, nullptr, &result) == N4M_OK);
+    N4M_TEST_REQUIRE(get_matrix(result, "transformed", 2, 2) == X);
+    n4m_method_result_destroy(result);
+    n4m_gating_strategy_destroy(gate);
+    n4m_operator_bank_destroy(bank);
+    n4m_context_destroy(ctx);
+}
+
 }  // namespace
 
 void register_aom_sweep_tests(n4m_testing::Runner& r) {
     r.run("aom_preprocess/direct_strict_linear_bank",
           test_aom_preprocess_direct_strict_linear_bank);
+    r.run("aom_preprocess/whittaker_on_two_columns_keeps_the_values",
+          test_aom_whittaker_on_two_columns_keeps_the_values);
     r.run("aom_sweep/compact_contract_and_oof_score",
           test_aom_sweep_compact_contract_and_oof_score);
     r.run("aom_chain_sweep/custom_descriptor_contract",

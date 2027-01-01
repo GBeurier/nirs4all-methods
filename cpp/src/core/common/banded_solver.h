@@ -81,7 +81,7 @@ n4m_status_t n4m_banded5_solve_into(const double* L_buf, const double* D_buf,
 /* Free the L and D buffers; safe to call with NULL. Zero out the struct. */
 void n4m_banded5_free(n4m_banded5_t* fact);
 
-/* Build the diagonals of `lam * D_2^T D_2` for n >= 3 — the canonical
+/* Build the diagonals of `lam * D_2^T D_2` (zero for n < 3) — the canonical
  * Whittaker 2nd-order difference penalty shared across AsLS / AirPLS /
  * ArPLS / IAsLS / BEADS. The three arrays must be length n; trailing
  * entries that are not part of the band (super1[n-1], super2[n-2..n-1])

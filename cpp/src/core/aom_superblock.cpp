@@ -228,14 +228,6 @@ n4m_status_t operator_outputs(Context& ctx, const std::vector<OperatorEntry>& op
     return N4M_OK;
 }
 
-// The operator matrix M (cols x cols) with op(x) = x M: the operator applied
-// to the identity rows.
-n4m_status_t operator_matrix(Context& ctx, const OperatorEntry& op, std::size_t cols, Vec& out) {
-    Vec eye(cols * cols, 0.0);
-    for (std::size_t i = 0; i < cols; ++i) eye[i * cols + i] = 1.0;
-    return transform_aom_strict_operator(ctx, op, view_of(eye, cols, cols), out);
-}
-
 // Blocks side by side: row i of block k at columns k * p .. (k + 1) * p.
 Vec superblock(const std::vector<Vec>& blocks, std::size_t rows, std::size_t p) {
     const std::size_t width = blocks.size() * p;
@@ -1076,19 +1068,12 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
             for (std::size_t t = 0; t < q; ++t) scaled[(k * p + j) * q + t] *= factors[k];
         }
     }
-    Vec coef(p * q, 0.0), M, part(p * q);
+    Vec coef(p * q, 0.0), block(p * q), part;
     for (std::size_t k = 0; k < d.ops.size(); ++k) {
-        st = operator_matrix(ctx, operators[d.ops[k]], p, M);
+        std::copy_n(scaled.data() + k * p * q, p * q, block.data());
+        st = fold_aom_chain(ctx, {operators[d.ops[k]]}, static_cast<std::int64_t>(p),
+                            static_cast<std::int64_t>(q), block, part);
         if (st != N4M_OK) return st;
-        for (std::size_t i = 0; i < p; ++i) {
-            for (std::size_t t = 0; t < q; ++t) {
-                double acc = 0.0;
-                for (std::size_t j = 0; j < p; ++j) {
-                    acc += M[i * p + j] * scaled[(k * p + j) * q + t];
-                }
-                part[i * q + t] = acc;
-            }
-        }
         for (std::size_t i = 0; i < p * q; ++i) coef[i] += part[i];
     }
     Vec intercept(q);
@@ -1398,17 +1383,12 @@ n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& scr
     for (std::size_t b = 0; b < m; ++b) {
         if (std::all_of(beta.data() + b * p, beta.data() + (b + 1) * p,
                         [](double x) { return x == 0; })) continue;
-        // Bound scratch to a panel of identity rows when pulling back coefficients.
-        for (std::size_t start = 0; start < p; start += 32) {
-            const auto rows = std::min<std::size_t>(32, p - start);
-            Vec eye(rows * p), transformed;
-            for (std::size_t i = 0; i < rows; ++i) eye[i * p + start + i] = 1.0;
-            auto st = apply_aom_chain(ctx, chains[screen.ids[b]], eye, rows, p, transformed);
-            if (st != N4M_OK) return st;
-            for (std::size_t i = 0; i < rows; ++i)
-                for (std::size_t j = 0; j < p; ++j)
-                    head.beta[start + i] += transformed[i * p + j] * beta[b * p + j];
-        }
+        const Vec block(beta.data() + b * p, beta.data() + (b + 1) * p);
+        Vec folded;
+        const auto st = fold_aom_chain(ctx, chains[screen.ids[b]], static_cast<std::int64_t>(p), 1,
+                                       block, folded);
+        if (st != N4M_OK) return st;
+        for (std::size_t j = 0; j < p; ++j) head.beta[j] += folded[j];
     }
     head.offset.assign(1, y_mean - inner_product_of(mean, head.beta));
     return N4M_OK;
@@ -1563,24 +1543,15 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
         return N4M_ERR_NUMERICAL_FAILURE;
     }
 
-    Vec Z, T;
+    Vec Z, coef;
     st = apply_aom_chain(ctx, chains[best_chain], Xd, n, p, Z);
     Head h;
     if (st == N4M_OK) st = fit_head(ctx, grid[best_head], Z, n, p, Yd, q, h);
     if (st == N4M_OK) {
-        Vec eye(p * p, 0.0);
-        for (std::size_t i = 0; i < p; ++i) eye[i * p + i] = 1.0;
-        st = apply_aom_chain(ctx, chains[best_chain], eye, p, p, T);
+        st = fold_aom_chain(ctx, chains[best_chain], static_cast<std::int64_t>(p),
+                            static_cast<std::int64_t>(q), h.beta, coef);
     }
     if (st != N4M_OK) return st;
-    Vec coef(p * q);
-    for (std::size_t i = 0; i < p; ++i) {
-        for (std::size_t t = 0; t < q; ++t) {
-            double acc = 0.0;
-            for (std::size_t j = 0; j < p; ++j) acc += T[i * p + j] * h.beta[j * q + t];
-            coef[i * q + t] = acc;
-        }
-    }
 
     const auto n64 = static_cast<std::int64_t>(n);
     const auto p64 = static_cast<std::int64_t>(p);

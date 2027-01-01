@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/banded_solver.h"
+#include "core/common/dense.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 
@@ -581,27 +583,28 @@ struct GaussianParams {
         }
     }
 
-    out.assign(rows * cols, 0.0);
+    std::vector<double> projections(rows * terms, 0.0), rhs(terms), coeffs, trend(cols);
+    const auto width = static_cast<std::int64_t>(cols);
+    const auto count = static_cast<std::int64_t>(terms);
+    const n4m_status_t status = n4m_multiply_add(
+        static_cast<std::int64_t>(rows), count, width, 1.0, {values.data(), width, 1},
+        {powers.data(), count, 1}, projections.data(), count, N4M_WHOLE);
+    if (status != N4M_OK) return status;
+    out.resize(rows * cols);
     for (std::size_t row = 0; row < rows; ++row) {
-        std::vector<double> rhs(terms, 0.0);
-        for (std::size_t term = 0; term < terms; ++term) {
-            double sum = 0.0;
-            for (std::size_t col = 0; col < cols; ++col) {
-                sum += values[idx(row, cols, col)] * powers[idx(col, terms, term)];
-            }
-            rhs[term] = sum;
-        }
-        std::vector<double> coeffs;
+        std::copy_n(projections.data() + row * terms, terms, rhs.data());
         if (!solve_linear_system(gram, rhs, terms, coeffs)) {
             ctx.set_error("failed to solve AOM detrend normal equations");
             return N4M_ERR_NUMERICAL_FAILURE;
         }
-        for (std::size_t col = 0; col < cols; ++col) {
-            double trend = 0.0;
-            for (std::size_t term = 0; term < terms; ++term) {
-                trend += coeffs[term] * powers[idx(col, terms, term)];
+        std::fill(trend.begin(), trend.end(), 0.0);
+        for (std::size_t term = 0; term < terms; ++term) {
+            for (std::size_t col = 0; col < cols; ++col) {
+                trend[col] += coeffs[term] * powers[idx(col, terms, term)];
             }
-            out[idx(row, cols, col)] = values[idx(row, cols, col)] - trend;
+        }
+        for (std::size_t col = 0; col < cols; ++col) {
+            out[idx(row, cols, col)] = values[idx(row, cols, col)] - trend[col];
         }
     }
     return N4M_OK;
@@ -765,43 +768,19 @@ struct NorrisWilliamsParams {
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    std::vector<double> system(cols * cols, 0.0);
-    for (std::size_t col = 0; col < cols; ++col) {
-        system[idx(col, cols, col)] = 1.0;
+    const auto n = static_cast<std::int64_t>(cols);
+    std::vector<double> main(cols), super1(cols), super2(cols), lower(2U * cols), pivots(cols);
+    n4m_second_diff_penalty_pent5(n, lambda, main.data(), super1.data(), super2.data());
+    for (double& value : main) value += 1.0;
+    n4m_status_t status = n4m_banded5_factor_into(lower.data(), pivots.data(), main.data(),
+                                                  super1.data(), super2.data(), n);
+    out.resize(rows * cols);
+    for (std::size_t row = 0; row < rows && status == N4M_OK; ++row) {
+        status = n4m_banded5_solve_into(lower.data(), pivots.data(), n, values.data() + row * cols,
+                                        out.data() + row * cols);
     }
-    if (cols >= 3U) {
-        for (std::size_t diff = 0; diff + 2U < cols; ++diff) {
-            const std::size_t i0 = diff;
-            const std::size_t i1 = diff + 1U;
-            const std::size_t i2 = diff + 2U;
-            system[idx(i0, cols, i0)] += lambda;
-            system[idx(i0, cols, i1)] -= 2.0 * lambda;
-            system[idx(i0, cols, i2)] += lambda;
-            system[idx(i1, cols, i0)] -= 2.0 * lambda;
-            system[idx(i1, cols, i1)] += 4.0 * lambda;
-            system[idx(i1, cols, i2)] -= 2.0 * lambda;
-            system[idx(i2, cols, i0)] += lambda;
-            system[idx(i2, cols, i1)] -= 2.0 * lambda;
-            system[idx(i2, cols, i2)] += lambda;
-        }
-    }
-
-    out.assign(rows * cols, 0.0);
-    for (std::size_t row = 0; row < rows; ++row) {
-        std::vector<double> rhs(cols, 0.0);
-        for (std::size_t col = 0; col < cols; ++col) {
-            rhs[col] = values[idx(row, cols, col)];
-        }
-        std::vector<double> solution;
-        if (!solve_linear_system(system, rhs, cols, solution)) {
-            ctx.set_error("failed to solve AOM Whittaker system");
-            return N4M_ERR_NUMERICAL_FAILURE;
-        }
-        for (std::size_t col = 0; col < cols; ++col) {
-            out[idx(row, cols, col)] = solution[col];
-        }
-    }
-    return N4M_OK;
+    if (status != N4M_OK) ctx.set_error("failed to solve AOM Whittaker system");
+    return status;
 }
 
 struct FckParams {
@@ -1094,6 +1073,56 @@ n4m_status_t build_aom_banded_operator(Context& ctx,
         return status;
     }
     ctx.clear_error();
+    return N4M_OK;
+}
+
+n4m_status_t fold_aom_chain(Context& ctx,
+                            const std::vector<OperatorEntry>& chain,
+                            std::int64_t n_features,
+                            std::int64_t n_targets,
+                            const std::vector<double>& coefficients,
+                            std::vector<double>& out) {
+    if (n_features <= 0 || n_targets <= 0 ||
+        coefficients.size() !=
+            static_cast<std::size_t>(n_features) * static_cast<std::size_t>(n_targets)) {
+        ctx.set_error("AOM coefficient folding received inconsistent dimensions");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto p = static_cast<std::size_t>(n_features);
+    const auto q = static_cast<std::size_t>(n_targets);
+    std::vector<double> rows(p * q), next;  // one target per row
+    for (std::size_t j = 0; j < p; ++j) {
+        for (std::size_t t = 0; t < q; ++t) rows[t * p + j] = coefficients[j * q + t];
+    }
+    for (auto entry = chain.rbegin(); entry != chain.rend(); ++entry) {
+        n4m_status_t status = N4M_OK;
+        if (entry->kind == N4M_OP_IDENTITY || entry->kind == N4M_OP_DETREND_POLY ||
+            entry->kind == N4M_OP_WHITTAKER) {  // symmetric operators
+            const n4m_matrix_view_t view{rows.data(), n_targets, n_features, n_features, 1,
+                                         N4M_DTYPE_F64, 0};
+            status = transform_aom_strict_operator(ctx, *entry, view, next);
+        } else {
+            BandedLinearOperator op;
+            status = build_aom_banded_operator(ctx, *entry, n_features, op);
+            if (status == N4M_OK) next.assign(p * q, 0.0);
+            for (std::size_t t = 0; t < q && status == N4M_OK; ++t) {
+                const double* from = rows.data() + t * p;
+                double* to = next.data() + t * p;
+                for (std::size_t j = 0; j < p; ++j) {
+                    const auto end = static_cast<std::size_t>(op.offsets[j + 1U]);
+                    for (auto k = static_cast<std::size_t>(op.offsets[j]); k < end; ++k) {
+                        to[op.src_indices[k]] += op.coeffs[k] * from[j];
+                    }
+                }
+            }
+        }
+        if (status != N4M_OK) return status;
+        rows.swap(next);
+    }
+    out.resize(p * q);
+    for (std::size_t j = 0; j < p; ++j) {
+        for (std::size_t t = 0; t < q; ++t) out[j * q + t] = rows[t * p + j];
+    }
     return N4M_OK;
 }
 

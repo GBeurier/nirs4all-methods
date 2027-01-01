@@ -308,55 +308,6 @@ void extract_rows(const std::vector<double>& src,
     return N4M_OK;
 }
 
-[[nodiscard]] n4m_status_t build_chain_operator_matrix(Context& ctx,
-                                                       const ChainSpec& chain,
-                                                       std::int64_t n_features,
-                                                       std::vector<double>& out) {
-    const auto p = static_cast<std::size_t>(n_features);
-    if (p == 0 ||
-        p > (std::numeric_limits<std::size_t>::max() / p)) {
-        ctx.set_error("AOM operator PLS stack operator matrix dimensions overflow addressable memory");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::vector<double> basis(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) basis[at(i, p, i)] = 1.0;
-    n4m_matrix_view_t basis_view =
-        rowmajor_view(basis, n_features, n_features);
-    return transform_chain(ctx, chain, basis_view, out);
-}
-
-[[nodiscard]] n4m_status_t fold_chain_coefficients_to_input_space(
-    Context& ctx,
-    const ChainSpec& chain,
-    std::int64_t n_features,
-    const std::vector<double>& transformed_coefficients,
-    std::vector<double>& input_coefficients) {
-    const auto p = static_cast<std::size_t>(n_features);
-    if (p == 0 || transformed_coefficients.size() != p) {
-        ctx.set_error("AOM operator PLS stack coefficient folding received inconsistent dimensions");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    std::vector<double> op_matrix;
-    n4m_status_t status = build_chain_operator_matrix(ctx, chain, n_features,
-                                                      op_matrix);
-    if (status != N4M_OK) return status;
-    if (op_matrix.size() != p * p) {
-        ctx.set_error("AOM operator PLS stack coefficient folding operator has invalid shape");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-
-    input_coefficients.assign(p, 0.0);
-    for (std::size_t src = 0; src < p; ++src) {
-        for (std::size_t mid = 0; mid < p; ++mid) {
-            const double a = op_matrix[at(src, p, mid)];
-            if (a == 0.0) continue;
-            input_coefficients[src] += a * transformed_coefficients[mid];
-        }
-    }
-    return N4M_OK;
-}
-
 // `size` is the largest raw |value|: a column that varies by less than 1e-12 of it is
 // constant up to the rounding of the operators.
 void fit_standardizer(const std::vector<double>& X,
@@ -768,8 +719,8 @@ void predict_ridge(const RidgeResult& ridge,
         }
 
         std::vector<double> folded;
-        n4m_status_t status = fold_chain_coefficients_to_input_space(
-            ctx, chains[view_ix], n_input_features, transformed_coefficients,
+        n4m_status_t status = fold_aom_chain(
+            ctx, chains[view_ix].ops, n_input_features, 1, transformed_coefficients,
             folded);
         if (status != N4M_OK) return status;
         for (std::size_t c = 0; c < p; ++c) {
