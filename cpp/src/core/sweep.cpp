@@ -1694,6 +1694,117 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
     return N4M_OK;
 }
 
+#if !defined(N4M_USE_CUDA)
+// The fits of fit_pls1_moment_prefixes, from the rows of X: two products with X per
+// component, instead of a p x p matrix and its deflation.
+[[nodiscard]] n4m_status_t fit_pls1_row_prefixes(Context& ctx,
+                                                 const Config& cfg,
+                                                 const std::vector<double>& X,
+                                                 const std::vector<double>& Y,
+                                                 std::size_t n,
+                                                 std::size_t p,
+                                                 std::size_t components,
+                                                 std::vector<RidgeMomentFit>& prefix_fits) {
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(p);
+    const auto count = static_cast<double>(n);
+    std::vector<double> x_mean(p, 0.0), y_mean(1, 0.0), x_scale(p, 1.0), y_scale(1, 1.0);
+    if (cfg.center_x != 0) ::n4m::core::detail::column_means(X, n, p, x_mean);
+    if (cfg.center_y != 0) ::n4m::core::detail::column_means(Y, n, 1, y_mean);
+    std::vector<double> Z(X), y(Y), squares(p, 0.0), raw(p, 0.0);
+    for (std::size_t r = 0; r < n; ++r) {
+        y[r] -= y_mean[0];
+        double* row = Z.data() + r * p;
+        for (std::size_t c = 0; c < p; ++c) {
+            raw[c] += row[c] * row[c];
+            row[c] -= x_mean[c];
+            squares[c] += row[c] * row[c];
+        }
+    }
+    double yy = 0.0;
+    for (const double value : y) yy += value * value;
+    for (std::size_t c = 0; c < p; ++c) {
+        // Below the rounding of the moments, the column is constant.
+        if (cfg.center_x != 0 && squares[c] <= count * eps * raw[c]) squares[c] = 0.0;
+        if (cfg.scale_x != 0) {
+            x_scale[c] = ::n4m::core::detail::guarded_scale(std::sqrt(squares[c] / (count - 1.0)));
+        }
+    }
+    if (cfg.scale_y != 0) {
+        y_scale[0] = ::n4m::core::detail::guarded_scale(std::sqrt(yy / (count - 1.0)));
+    }
+    for (std::size_t r = 0; r < n; ++r) {
+        y[r] /= y_scale[0];
+        double* row = Z.data() + r * p;
+        for (std::size_t c = 0; c < p; ++c) row[c] = squares[c] > 0.0 ? row[c] / x_scale[c] : 0.0;
+    }
+    yy /= y_scale[0] * y_scale[0];
+
+    std::vector<double> W(p * components), P(p * components), Q(components);
+    std::vector<double> scores(n * components), s(p), w(p), t(n), loading(p);
+    n4m_multiply_transposed_vector(Z.data(), rows, cols, cols, y.data(), s.data());
+    for (std::size_t comp = 0; comp < components; ++comp) {
+        if (yy <= eps) {
+            ctx.set_error("PLS1 moment Y residual vanished");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        double norm = 0.0;
+        for (const double value : s) norm += (value / yy) * (value / yy);
+        norm = std::sqrt(norm);
+        if (norm <= eps || !std::isfinite(norm)) {
+            ctx.set_error("PLS1 moment X weights vanished");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        std::size_t largest = 0;
+        for (std::size_t c = 0; c < p; ++c) {
+            w[c] = s[c] / yy / (norm + eps);
+            if (std::fabs(w[c]) > std::fabs(w[largest])) largest = c;
+        }
+        if (w[largest] < 0.0) {
+            for (double& value : w) value = -value;
+        }
+
+        // The score of the deflated X: that of X, minus its part along the former ones.
+        n4m_multiply_vector(Z.data(), rows, cols, cols, w.data(), t.data());
+        for (std::size_t k = 0; k < comp; ++k) {
+            double along = 0.0;
+            for (std::size_t c = 0; c < p; ++c) along += P[c * components + k] * w[c];
+            for (std::size_t r = 0; r < n; ++r) t[r] -= along * scores[r * components + k];
+        }
+        double tt = 0.0;
+        for (const double value : t) tt += value * value;
+        if (tt <= eps || !std::isfinite(tt)) {
+            ctx.set_error("PLS1 moment X score vanished");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        n4m_multiply_transposed_vector(Z.data(), rows, cols, cols, t.data(), loading.data());
+        double q_load = 0.0;
+        for (std::size_t c = 0; c < p; ++c) q_load += w[c] * s[c];
+        q_load /= tt;
+        for (std::size_t c = 0; c < p; ++c) {
+            loading[c] /= tt;
+            W[c * components + comp] = w[c];
+            P[c * components + comp] = loading[c];
+            s[c] -= tt * loading[c] * q_load;
+        }
+        for (std::size_t r = 0; r < n; ++r) scores[r * components + comp] = t[r];
+        Q[comp] = q_load;
+        yy -= tt * q_load * q_load;
+        if (yy < 0.0 && yy > -1e-9) yy = 0.0;
+    }
+
+    prefix_fits.assign(components, RidgeMomentFit{});
+    for (std::size_t comp = 1; comp <= components; ++comp) {
+        const n4m_status_t st = pls1_prefix_fit_from_components(
+            ctx, W, P, Q, p, components, comp, x_mean, x_scale, y_mean, y_scale,
+            prefix_fits[comp - 1]);
+        if (st != N4M_OK) return st;
+    }
+    return N4M_OK;
+}
+#endif
+
 [[nodiscard]] n4m_status_t fit_pls1_moment_prefixes_for_folds(
     Context& ctx,
     const Config& cfg,
@@ -2818,13 +2929,23 @@ n4m_status_t run_moment_final_fit(Context& ctx,
             cfg.solver == N4M_SOLVER_NIPALS &&
             cfg.deflation == N4M_DEFLATION_REGRESSION;
         if (use_pls_moment_route) {
-            MomentStats all_stats;
-            st = compute_moments(ctx, X, Y, all_stats);
-            if (st != N4M_OK) return st;
             std::vector<RidgeMomentFit> prefix_fits;
             bool used_cuda_device = false;
-            st = fit_pls1_moment_prefixes(ctx, cfg, all_stats, component,
-                                          prefix_fits, &used_cuda_device);
+#if !defined(N4M_USE_CUDA)
+            // Above a few variables per component, the p x p moments cost more than the
+            // products with X.
+            if (n > 1 && p > 4 * static_cast<std::size_t>(component)) {
+                st = fit_pls1_row_prefixes(ctx, cfg, Xc, Yc, n, p,
+                                           static_cast<std::size_t>(component), prefix_fits);
+            } else
+#endif
+            {
+                MomentStats all_stats;
+                st = compute_moments(ctx, X, Y, all_stats);
+                if (st != N4M_OK) return st;
+                st = fit_pls1_moment_prefixes(ctx, cfg, all_stats, component,
+                                              prefix_fits, &used_cuda_device);
+            }
             if (st != N4M_OK) return st;
             final_fit = prefix_fits[static_cast<std::size_t>(component - 1)];
             for (auto& fit : prefix_fits) {

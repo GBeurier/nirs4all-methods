@@ -13,6 +13,7 @@
 
 #include "core/aom_operators.hpp"
 #include "core/component_coefficients.hpp"
+#include "core/common/dense.h"
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
 #include "core/operator_entry.hpp"
@@ -494,15 +495,30 @@ namespace {
     return ::n4m::core::predict_into(ctx, *model, xt_view, pred_view);
 }
 
+// A^T of an operator, whose rows are the outputs of the unit vectors. Row i holds
+// the `width` columns from first[i]: a filter with a short window has a narrow band.
 struct StrictOperatorMatrix {
-    std::vector<double> adjoint;  // row-major A^T
+    std::vector<double> adjoint;
+    std::vector<std::size_t> first;
+    std::size_t width{0};
 };
 
+// The first components of a fit, and what the next one needs.
 struct PopFit {
-    std::int32_t n_components{0};
-    std::vector<double> weights_z;   // p x n_components
-    std::vector<double> loadings_p;  // p x n_components
-    std::vector<double> loadings_q;  // q x n_components
+    std::size_t capacity{0};         // columns of the matrices below
+    std::vector<double> weights_z;   // p x capacity
+    std::vector<double> loadings_p;  // p x capacity
+    std::vector<double> loadings_q;  // q x capacity
+    std::vector<double> basis_v;     // p x capacity
+    std::vector<double> covariance;  // p x q, deflated
+};
+
+// One more component. Empty vectors when the direction has vanished.
+struct PopComponent {
+    std::vector<double> z;
+    std::vector<double> p_load;
+    std::vector<double> q_load;
+    std::vector<double> v;
 };
 
 [[nodiscard]] n4m_status_t copy_all_rows(::n4m::core::Context& ctx,
@@ -610,41 +626,59 @@ void center_by_means(const std::vector<double>& values,
     std::int64_t cols,
     std::vector<StrictOperatorMatrix>& matrices) {
     const auto p = static_cast<std::size_t>(cols);
-    std::vector<double> identity(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) {
-        identity[idx(i, p, i)] = 1.0;
-    }
-    n4m_matrix_view_t identity_view = rowmajor_f64_view(identity, cols, cols);
+    constexpr std::size_t kPanel = 64;
     matrices.clear();
     matrices.reserve(bank.entries().size());
     for (const auto& entry : bank.entries()) {
+        // Two passes: the width of the band, then its values.
         StrictOperatorMatrix matrix;
-        n4m_status_t status =
-            ::n4m::core::transform_aom_strict_operator(ctx, entry, identity_view, matrix.adjoint);
-        if (status != N4M_OK) {
-            matrices.clear();
-            return status;
+        matrix.first.assign(p, 0);
+        for (const bool measure : {true, false}) {
+            if (!measure) {
+                matrix.adjoint.resize(p * matrix.width);
+                for (auto& first : matrix.first) first = std::min(first, p - matrix.width);
+            }
+            for (std::size_t start = 0; start < p; start += kPanel) {
+                const std::size_t rows = std::min(kPanel, p - start);
+                std::vector<double> units(rows * p, 0.0), outputs;
+                for (std::size_t i = 0; i < rows; ++i) units[idx(i, p, start + i)] = 1.0;
+                const n4m_status_t status = ::n4m::core::transform_aom_strict_operator(
+                    ctx, entry, rowmajor_f64_view(units, static_cast<std::int64_t>(rows), cols),
+                    outputs);
+                if (status != N4M_OK) {
+                    matrices.clear();
+                    return status;
+                }
+                for (std::size_t i = 0; i < rows; ++i) {
+                    const double* row = outputs.data() + i * p;
+                    std::size_t& first = matrix.first[start + i];
+                    if (measure) {
+                        std::size_t last = p;
+                        while (last > 0 && row[last - 1] == 0.0) --last;
+                        while (first < last && row[first] == 0.0) ++first;
+                        matrix.width = std::max(matrix.width, last - first);
+                    } else {
+                        std::copy_n(row + first, matrix.width,
+                                    matrix.adjoint.data() + (start + i) * matrix.width);
+                    }
+                }
+            }
         }
         matrices.push_back(std::move(matrix));
     }
     return N4M_OK;
 }
 
-void cross_covariance(const std::vector<double>& X,
-                      const std::vector<double>& Y,
-                      std::size_t rows,
-                      std::size_t p,
-                      std::size_t q,
-                      std::vector<double>& covariance) {
-    covariance.assign(p * q, 0.0);
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        for (std::size_t target = 0; target < q; ++target) {
-            double sum = 0.0;
-            for (std::size_t row = 0; row < rows; ++row) {
-                sum += X[idx(row, p, feature)] * Y[idx(row, q, target)];
-            }
-            covariance[idx(feature, q, target)] = sum;
-        }
+// out += A B for dense row-major matrices, or A' B.
+void add_product(const double* A, bool transposed, std::size_t m, std::size_t n, std::size_t k,
+                 const double* B, double* out) {
+    const auto rows = static_cast<std::int64_t>(m);
+    const auto cols = static_cast<std::int64_t>(n);
+    const auto depth = static_cast<std::int64_t>(k);
+    const n4m_strided_t left = transposed ? n4m_strided_t{A, 1, rows} : n4m_strided_t{A, depth, 1};
+    if (n4m_multiply_add(rows, cols, depth, 1.0, left, {B, cols, 1}, out, cols, N4M_WHOLE) !=
+        N4M_OK) {
+        throw std::bad_alloc();
     }
 }
 
@@ -655,12 +689,11 @@ void apply_covariance(const StrictOperatorMatrix& matrix,
                       std::vector<double>& out) {
     out.assign(p * q, 0.0);
     for (std::size_t row = 0; row < p; ++row) {
+        const double* band = matrix.adjoint.data() + row * matrix.width;
         for (std::size_t target = 0; target < q; ++target) {
-            double sum = 0.0;
-            for (std::size_t inner = 0; inner < p; ++inner) {
-                sum += matrix.adjoint[idx(inner, p, row)] * covariance[idx(inner, q, target)];
-            }
-            out[idx(row, q, target)] = sum;
+            const double value = covariance[idx(row, q, target)];
+            double* at = out.data() + idx(matrix.first[row], q, target);
+            for (std::size_t k = 0; k < matrix.width; ++k) at[k * q] += band[k] * value;
         }
     }
 }
@@ -671,10 +704,10 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
                    std::vector<double>& out) {
     out.assign(p, 0.0);
     for (std::size_t row = 0; row < p; ++row) {
+        const double* band = matrix.adjoint.data() + row * matrix.width;
+        const double* at = direction.data() + matrix.first[row];
         double sum = 0.0;
-        for (std::size_t col = 0; col < p; ++col) {
-            sum += matrix.adjoint[idx(row, p, col)] * direction[col];
-        }
+        for (std::size_t k = 0; k < matrix.width; ++k) sum += band[k] * at[k];
         out[row] = sum;
     }
 }
@@ -699,123 +732,108 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
     return ::n4m::core::simpls_leading_direction(ctx, covariance, p, q, component, direction);
 }
 
-[[nodiscard]] n4m_status_t fit_pop_sequence(::n4m::core::Context& ctx,
-                                            const std::vector<StrictOperatorMatrix>& matrices,
-                                            const std::vector<std::int32_t>& op_indices,
-                                            const std::vector<double>& X,
-                                            const std::vector<double>& Y,
-                                            std::size_t rows,
-                                            std::size_t p,
-                                            std::size_t q,
-                                            PopFit& fit) {
-    const auto components = static_cast<std::size_t>(op_indices.size());
-    fit = PopFit{};
-    fit.n_components = static_cast<std::int32_t>(components);
-    fit.weights_z.assign(p * components, 0.0);
-    fit.loadings_p.assign(p * components, 0.0);
-    fit.loadings_q.assign(q * components, 0.0);
-    std::vector<double> basis_v(p * components, 0.0);
-    std::vector<double> covariance;
-    cross_covariance(X, Y, rows, p, q, covariance);
+void start_pop(const std::vector<double>& X, const std::vector<double>& Y, std::size_t rows,
+               std::size_t p, std::size_t q, std::size_t capacity, PopFit& fit) {
+    fit.capacity = capacity;
+    fit.weights_z.assign(p * capacity, 0.0);
+    fit.loadings_p.assign(p * capacity, 0.0);
+    fit.loadings_q.assign(q * capacity, 0.0);
+    fit.basis_v.assign(p * capacity, 0.0);
+    fit.covariance.assign(p * q, 0.0);
+    add_product(X.data(), true, p, q, rows, Y.data(), fit.covariance.data());
+}
 
+// Component `comp` of the fit with this operator.
+[[nodiscard]] n4m_status_t next_pop_component(::n4m::core::Context& ctx,
+                                              const StrictOperatorMatrix& matrix,
+                                              const std::vector<double>& X,
+                                              const std::vector<double>& Y,
+                                              std::size_t rows,
+                                              std::size_t p,
+                                              std::size_t q,
+                                              std::size_t comp,
+                                              const PopFit& fit,
+                                              PopComponent& out) {
     constexpr double kEps = 1e-14;
-    for (std::size_t comp = 0; comp < components; ++comp) {
-        const auto op_index = static_cast<std::size_t>(op_indices[comp]);
-        if (op_index >= matrices.size()) {
-            ctx.set_error("POP operator index is out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+    out = PopComponent{};
+    std::vector<double> transformed_covariance;
+    apply_covariance(matrix, fit.covariance, p, q, transformed_covariance);
+    std::vector<double> direction;
+    const n4m_status_t status =
+        dominant_left_direction(ctx, transformed_covariance, p, q, comp, kEps, direction);
+    if (status != N4M_OK) return status;
+    const double direction_norm = std::sqrt(squared_norm(direction));
+    if (direction_norm < kEps) return N4M_OK;
+    for (double& value : direction) value /= direction_norm;
 
-        std::vector<double> transformed_covariance;
-        apply_covariance(matrices[op_index], covariance, p, q, transformed_covariance);
-        std::vector<double> direction;
-        const n4m_status_t status = dominant_left_direction(
-            ctx, transformed_covariance, p, q, comp, kEps, direction);
-        if (status != N4M_OK) {
-            return status;
-        }
-        const double direction_norm = std::sqrt(squared_norm(direction));
-        if (direction_norm < kEps) {
-            continue;
-        }
-        for (double& value : direction) {
-            value /= direction_norm;
-        }
+    const auto n64 = static_cast<std::int64_t>(rows);
+    const auto p64 = static_cast<std::int64_t>(p);
+    std::vector<double> z;
+    apply_adjoint(matrix, direction, p, z);
+    std::vector<double> score(rows, 0.0);
+    n4m_multiply_vector(X.data(), n64, p64, p64, z.data(), score.data());
+    const double score_norm = std::sqrt(squared_norm(score));
+    if (score_norm < kEps) return N4M_OK;
+    for (double& value : score) value /= score_norm;
+    for (double& value : z) value /= score_norm;
 
-        std::vector<double> z;
-        apply_adjoint(matrices[op_index], direction, p, z);
-        std::vector<double> score(rows, 0.0);
-        for (std::size_t row = 0; row < rows; ++row) {
-            for (std::size_t feature = 0; feature < p; ++feature) {
-                score[row] += X[idx(row, p, feature)] * z[feature];
-            }
-        }
-        const double score_norm = std::sqrt(squared_norm(score));
-        if (score_norm < kEps) {
-            continue;
-        }
-        for (double& value : score) {
-            value /= score_norm;
-        }
-        for (double& value : z) {
-            value /= score_norm;
-        }
+    std::vector<double> p_load(p, 0.0);
+    n4m_multiply_transposed_vector(X.data(), n64, p64, p64, score.data(), p_load.data());
+    std::vector<double> q_load(q, 0.0);
+    const auto q64 = static_cast<std::int64_t>(q);
+    n4m_multiply_transposed_vector(Y.data(), n64, q64, q64, score.data(), q_load.data());
 
-        std::vector<double> p_load(p, 0.0);
+    std::vector<double> v = p_load;
+    for (std::size_t prev = 0; prev < comp; ++prev) {
+        double projection = 0.0;
         for (std::size_t feature = 0; feature < p; ++feature) {
-            for (std::size_t row = 0; row < rows; ++row) {
-                p_load[feature] += X[idx(row, p, feature)] * score[row];
-            }
-        }
-        std::vector<double> q_load(q, 0.0);
-        for (std::size_t target = 0; target < q; ++target) {
-            for (std::size_t row = 0; row < rows; ++row) {
-                q_load[target] += Y[idx(row, q, target)] * score[row];
-            }
-        }
-
-        std::vector<double> v = p_load;
-        if (comp > 0U) {
-            for (std::size_t prev = 0; prev < comp; ++prev) {
-                double projection = 0.0;
-                for (std::size_t feature = 0; feature < p; ++feature) {
-                    projection += basis_v[idx(feature, components, prev)] * v[feature];
-                }
-                for (std::size_t feature = 0; feature < p; ++feature) {
-                    v[feature] -= projection * basis_v[idx(feature, components, prev)];
-                }
-            }
-        }
-        const double v_norm = std::sqrt(squared_norm(v));
-        if (v_norm < kEps) {
-            continue;
-        }
-        for (double& value : v) {
-            value /= v_norm;
-        }
-
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            basis_v[idx(feature, components, comp)] = v[feature];
-            fit.weights_z[idx(feature, components, comp)] = z[feature];
-            fit.loadings_p[idx(feature, components, comp)] = p_load[feature];
-        }
-        for (std::size_t target = 0; target < q; ++target) {
-            fit.loadings_q[idx(target, components, comp)] = q_load[target];
-        }
-
-        std::vector<double> v_cov(q, 0.0);
-        for (std::size_t target = 0; target < q; ++target) {
-            for (std::size_t feature = 0; feature < p; ++feature) {
-                v_cov[target] += v[feature] * covariance[idx(feature, q, target)];
-            }
+            projection += fit.basis_v[idx(feature, fit.capacity, prev)] * v[feature];
         }
         for (std::size_t feature = 0; feature < p; ++feature) {
-            for (std::size_t target = 0; target < q; ++target) {
-                covariance[idx(feature, q, target)] -= v[feature] * v_cov[target];
-            }
+            v[feature] -= projection * fit.basis_v[idx(feature, fit.capacity, prev)];
         }
     }
+    const double v_norm = std::sqrt(squared_norm(v));
+    if (v_norm < kEps) return N4M_OK;
+    for (double& value : v) value /= v_norm;
+    out = {std::move(z), std::move(p_load), std::move(q_load), std::move(v)};
     return N4M_OK;
+}
+
+// Writes the weights and loadings of component `comp`, zero when it has vanished.
+void set_pop_component(std::size_t p, std::size_t q, std::size_t comp,
+                       const PopComponent& component, PopFit& fit) {
+    const bool empty = component.z.empty();
+    for (std::size_t feature = 0; feature < p; ++feature) {
+        const std::size_t at = idx(feature, fit.capacity, comp);
+        fit.weights_z[at] = empty ? 0.0 : component.z[feature];
+        fit.loadings_p[at] = empty ? 0.0 : component.p_load[feature];
+    }
+    for (std::size_t target = 0; target < q; ++target) {
+        fit.loadings_q[idx(target, fit.capacity, comp)] = empty ? 0.0 : component.q_load[target];
+    }
+}
+
+// Keeps component `comp`: the next ones start from the deflated covariance.
+void keep_pop_component(std::size_t p, std::size_t q, std::size_t comp,
+                        const PopComponent& component, PopFit& fit) {
+    set_pop_component(p, q, comp, component, fit);
+    if (component.z.empty()) return;
+    const std::vector<double>& v = component.v;
+    for (std::size_t feature = 0; feature < p; ++feature) {
+        fit.basis_v[idx(feature, fit.capacity, comp)] = v[feature];
+    }
+    std::vector<double> v_cov(q, 0.0);
+    for (std::size_t feature = 0; feature < p; ++feature) {
+        for (std::size_t target = 0; target < q; ++target) {
+            v_cov[target] += v[feature] * fit.covariance[idx(feature, q, target)];
+        }
+    }
+    for (std::size_t feature = 0; feature < p; ++feature) {
+        for (std::size_t target = 0; target < q; ++target) {
+            fit.covariance[idx(feature, q, target)] -= v[feature] * v_cov[target];
+        }
+    }
 }
 
 [[nodiscard]] n4m_status_t coefficients_for_prefix(::n4m::core::Context& ctx,
@@ -825,11 +843,11 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
                                                    std::size_t prefix,
                                                    std::vector<double>& coefficients) {
     coefficients.assign(p * q, 0.0);
-    if (prefix == 0U || prefix > static_cast<std::size_t>(fit.n_components)) {
+    if (prefix == 0U || prefix > fit.capacity) {
         ctx.set_error("POP coefficient prefix is out of range");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    const auto components = static_cast<std::size_t>(fit.n_components);
+    const std::size_t components = fit.capacity;
     std::vector<double> ptz(prefix * prefix, 0.0);
     for (std::size_t row_comp = 0; row_comp < prefix; ++row_comp) {
         for (std::size_t col_comp = 0; col_comp < prefix; ++col_comp) {
@@ -863,97 +881,62 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
     return N4M_OK;
 }
 
-[[nodiscard]] n4m_status_t score_pop_sequence_cv(::n4m::core::Context& ctx,
-                                                 const std::vector<StrictOperatorMatrix>& matrices,
-                                                 const std::vector<std::int32_t>& op_indices,
-                                                 const n4m_matrix_view_t& X,
-                                                 const n4m_matrix_view_t& Y,
-                                                 const ::n4m::core::ValidationPlan& plan,
-                                                 double& score) {
-    score = std::numeric_limits<double>::infinity();
-    if (op_indices.empty()) {
-        return N4M_OK;
+// The centred rows of one fold.
+struct PopFold {
+    std::vector<double> train_x;
+    std::vector<double> train_y;
+    std::vector<double> test_x;
+    std::vector<double> test_y;
+    std::vector<double> y_mean;
+    std::size_t train_rows{0};
+    std::size_t test_rows{0};
+};
+
+[[nodiscard]] n4m_status_t read_pop_fold(::n4m::core::Context& ctx,
+                                         const n4m_matrix_view_t& X,
+                                         const n4m_matrix_view_t& Y,
+                                         const ::n4m::core::ValidationFold& fold,
+                                         PopFold& out) {
+    if (fold.train_indices.empty() || fold.test_indices.empty()) {
+        ctx.set_error("POP selection received an empty validation fold");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
+    std::vector<double> train_x;
+    std::vector<double> train_y;
+    std::vector<double> test_x;
+    n4m_status_t status = copy_rows(ctx, X, fold.train_indices, "X train", train_x);
+    if (status == N4M_OK) status = copy_rows(ctx, Y, fold.train_indices, "Y train", train_y);
+    if (status == N4M_OK) status = copy_rows(ctx, X, fold.test_indices, "X test", test_x);
+    if (status == N4M_OK) status = copy_rows(ctx, Y, fold.test_indices, "Y test", out.test_y);
+    if (status != N4M_OK) return status;
     const auto p = static_cast<std::size_t>(X.cols);
     const auto q = static_cast<std::size_t>(Y.cols);
-    double total_rmse = 0.0;
-    std::int32_t valid_folds = 0;
-    for (const auto& fold : plan.folds) {
-        if (fold.train_indices.empty() || fold.test_indices.empty()) {
-            ctx.set_error("POP selection received an empty validation fold");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-
-        std::vector<double> train_x;
-        std::vector<double> train_y;
-        std::vector<double> test_x;
-        std::vector<double> test_y;
-        n4m_status_t status = copy_rows(ctx, X, fold.train_indices, "X train", train_x);
-        if (status != N4M_OK) {
-            return status;
-        }
-        status = copy_rows(ctx, Y, fold.train_indices, "Y train", train_y);
-        if (status != N4M_OK) {
-            return status;
-        }
-        status = copy_rows(ctx, X, fold.test_indices, "X test", test_x);
-        if (status != N4M_OK) {
-            return status;
-        }
-        status = copy_rows(ctx, Y, fold.test_indices, "Y test", test_y);
-        if (status != N4M_OK) {
-            return status;
-        }
-
-        const std::size_t train_rows = fold.train_indices.size();
-        const std::size_t test_rows = fold.test_indices.size();
-        std::vector<double> x_mean;
-        std::vector<double> y_mean;
-        std::vector<double> train_x_centered;
-        std::vector<double> train_y_centered;
-        column_means(train_x, train_rows, p, x_mean);
-        column_means(train_y, train_rows, q, y_mean);
-        center_by_means(train_x, train_rows, p, x_mean, train_x_centered);
-        center_by_means(train_y, train_rows, q, y_mean, train_y_centered);
-
-        PopFit fit;
-        status = fit_pop_sequence(ctx,
-                                  matrices,
-                                  op_indices,
-                                  train_x_centered,
-                                  train_y_centered,
-                                  train_rows,
-                                  p,
-                                  q,
-                                  fit);
-        if (status != N4M_OK) {
-            return status;
-        }
-        std::vector<double> coefficients;
-        status = coefficients_for_prefix(ctx, fit, p, q, op_indices.size(), coefficients);
-        if (status != N4M_OK) {
-            continue;
-        }
-
-        double squared_error = 0.0;
-        for (std::size_t row = 0; row < test_rows; ++row) {
-            for (std::size_t target = 0; target < q; ++target) {
-                double prediction = y_mean[target];
-                for (std::size_t feature = 0; feature < p; ++feature) {
-                    prediction += (test_x[idx(row, p, feature)] - x_mean[feature]) *
-                                  coefficients[idx(feature, q, target)];
-                }
-                const double residual = test_y[idx(row, q, target)] - prediction;
-                squared_error += residual * residual;
-            }
-        }
-        total_rmse += std::sqrt(squared_error / static_cast<double>(test_rows * q));
-        valid_folds += 1;
-    }
-    if (valid_folds == static_cast<std::int32_t>(plan.folds.size())) {
-        score = total_rmse / static_cast<double>(valid_folds);
-    }
+    out.train_rows = fold.train_indices.size();
+    out.test_rows = fold.test_indices.size();
+    std::vector<double> x_mean;
+    column_means(train_x, out.train_rows, p, x_mean);
+    column_means(train_y, out.train_rows, q, out.y_mean);
+    center_by_means(train_x, out.train_rows, p, x_mean, out.train_x);
+    center_by_means(train_y, out.train_rows, q, out.y_mean, out.train_y);
+    center_by_means(test_x, out.test_rows, p, x_mean, out.test_x);
     return N4M_OK;
+}
+
+[[nodiscard]] double pop_fold_rmse(const PopFold& fold, const std::vector<double>& coefficients,
+                                   std::size_t p, std::size_t q) {
+    double squared_error = 0.0;
+    for (std::size_t row = 0; row < fold.test_rows; ++row) {
+        for (std::size_t target = 0; target < q; ++target) {
+            double prediction = fold.y_mean[target];
+            for (std::size_t feature = 0; feature < p; ++feature) {
+                prediction += fold.test_x[idx(row, p, feature)] *
+                              coefficients[idx(feature, q, target)];
+            }
+            const double residual = fold.test_y[idx(row, q, target)] - prediction;
+            squared_error += residual * residual;
+        }
+    }
+    return std::sqrt(squared_error / static_cast<double>(fold.test_rows * q));
 }
 
 [[nodiscard]] n4m_status_t fit_pop_predictions(::n4m::core::Context& ctx,
@@ -990,9 +973,13 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
     center_by_means(y_values, rows, q, y_mean, y_centered);
 
     PopFit fit;
-    status = fit_pop_sequence(ctx, matrices, op_indices, x_centered, y_centered, rows, p, q, fit);
-    if (status != N4M_OK) {
-        return status;
+    start_pop(x_centered, y_centered, rows, p, q, op_indices.size(), fit);
+    for (std::size_t comp = 0; comp < op_indices.size(); ++comp) {
+        PopComponent component;
+        status = next_pop_component(ctx, matrices[static_cast<std::size_t>(op_indices[comp])],
+                                    x_centered, y_centered, rows, p, q, comp, fit, component);
+        if (status != N4M_OK) return status;
+        keep_pop_component(p, q, comp, component, fit);
     }
     status = coefficients_for_prefix(ctx, fit, p, q, op_indices.size(), coefficients);
     if (status != N4M_OK) {
@@ -1155,21 +1142,46 @@ n4m_status_t select_aom_per_component(Context& ctx,
         out.prefix_scores.assign(static_cast<std::size_t>(max_components),
                                  std::numeric_limits<double>::infinity());
 
+        const auto p = static_cast<std::size_t>(X.cols);
+        const auto q = static_cast<std::size_t>(Y.cols);
+        std::vector<PopFit> fits(plan.folds.size());
         std::vector<std::int32_t> selected;
         selected.reserve(static_cast<std::size_t>(max_components));
         for (std::int32_t component = 0; component < max_components; ++component) {
-            double best_score = std::numeric_limits<double>::infinity();
-            std::int32_t best_op = 0;
-            for (std::size_t op = 0; op < n_ops; ++op) {
-                std::vector<std::int32_t> candidate = selected;
-                candidate.push_back(static_cast<std::int32_t>(op));
-                double score = std::numeric_limits<double>::infinity();
-                status = score_pop_sequence_cv(ctx, matrices, candidate, X, Y, plan, score);
+            const auto comp = static_cast<std::size_t>(component);
+            std::vector<double> totals(n_ops, 0.0);
+            // Every operator, tried after the components already chosen in each fold.
+            std::vector<std::vector<PopComponent>> tried(plan.folds.size());
+            for (std::size_t f = 0; f < plan.folds.size(); ++f) {
+                PopFold fold;
+                status = read_pop_fold(ctx, X, Y, plan.folds[f], fold);
+                if (status == N4M_OK && component == 0) {
+                    start_pop(fold.train_x, fold.train_y, fold.train_rows, p, q,
+                              static_cast<std::size_t>(max_components), fits[f]);
+                }
+                tried[f].resize(n_ops);
+                for (std::size_t op = 0; op < n_ops && status == N4M_OK; ++op) {
+                    PopComponent& next = tried[f][op];
+                    status = next_pop_component(ctx, matrices[op], fold.train_x, fold.train_y,
+                                                fold.train_rows, p, q, comp, fits[f], next);
+                    if (status != N4M_OK) break;
+                    set_pop_component(p, q, comp, next, fits[f]);
+                    std::vector<double> coefficients;
+                    totals[op] += coefficients_for_prefix(ctx, fits[f], p, q, comp + 1U,
+                                                          coefficients) == N4M_OK
+                                      ? pop_fold_rmse(fold, coefficients, p, q)
+                                      : std::numeric_limits<double>::infinity();
+                }
                 if (status != N4M_OK) {
                     out = AomPerComponentSelectionResult{};
                     return status;
                 }
-                out.component_scores[idx(static_cast<std::size_t>(component), n_ops, op)] = score;
+            }
+            double best_score = std::numeric_limits<double>::infinity();
+            std::int32_t best_op = 0;
+            for (std::size_t op = 0; op < n_ops; ++op) {
+                const double score = totals[op] / static_cast<double>(plan.folds.size());
+                out.component_scores[idx(comp, n_ops, op)] = score;
                 if (score < best_score) {
                     best_score = score;
                     best_op = static_cast<std::int32_t>(op);
@@ -1185,6 +1197,9 @@ n4m_status_t select_aom_per_component(Context& ctx,
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
             selected.push_back(best_op);
+            for (std::size_t f = 0; f < fits.size(); ++f) {
+                keep_pop_component(p, q, comp, tried[f][static_cast<std::size_t>(best_op)], fits[f]);
+            }
         }
 
         double best_prefix_score = std::numeric_limits<double>::infinity();

@@ -15,6 +15,7 @@
 #include "core/aom_operators.hpp"
 #include "core/aom_robust_hpo.hpp"
 #include "core/common/centring.hpp"
+#include "core/common/dense.h"
 #include "core/common/matrix_view.hpp"
 #include "core/operator_entry.hpp"
 #include "core/ridge.hpp"
@@ -453,26 +454,26 @@ void apply_standardizer(const std::vector<double>& X,
     return true;
 }
 
-[[nodiscard]] n4m_status_t fit_pls1_projector(Context& ctx,
-                                              const std::vector<double>& X,
-                                              const std::vector<double>& y,
-                                              std::int64_t rows,
-                                              std::int64_t cols,
-                                              std::int32_t requested_components,
-                                              const Standardizer& scaler, double size,
-                                              Projector& projector) {
+// The PLS scores of one view for each number of components in `requested`. NIPALS
+// runs once: the first components do not depend on the next ones.
+[[nodiscard]] n4m_status_t fit_pls1_projectors(Context& ctx,
+                                               const std::vector<double>& X,
+                                               const std::vector<double>& y,
+                                               std::int64_t rows,
+                                               std::int64_t cols,
+                                               const std::vector<std::int32_t>& requested,
+                                               const Standardizer& scaler, double size,
+                                               std::vector<Projector>& projectors) {
     const auto n = static_cast<std::size_t>(rows);
     const auto p = static_cast<std::size_t>(cols);
-    const auto k_max = static_cast<std::size_t>(
-        std::min<std::int64_t>({requested_components, cols, std::max<std::int64_t>(1, rows - 1)}));
-    projector.x_mean.assign(p, 0.0);
+    std::vector<double> x_mean(p, 0.0);
     for (std::size_t r = 0; r < n; ++r) {
         for (std::size_t c = 0; c < p; ++c) {
-            projector.x_mean[c] += X[at(r, p, c)];
+            x_mean[c] += X[at(r, p, c)];
         }
     }
     const double inv_n = 1.0 / static_cast<double>(n);
-    for (auto& value : projector.x_mean) value *= inv_n;
+    for (auto& value : x_mean) value *= inv_n;
     double y_mean = 0.0;
     for (const auto value : y) y_mean += value;
     y_mean *= inv_n;
@@ -482,48 +483,45 @@ void apply_standardizer(const std::vector<double>& X,
     for (std::size_t r = 0; r < n; ++r) {
         yr[r] = y[r] - y_mean;
         for (std::size_t c = 0; c < p; ++c) {
-            Xr[at(r, p, c)] = X[at(r, p, c)] - projector.x_mean[c];
+            Xr[at(r, p, c)] = X[at(r, p, c)] - x_mean[c];
         }
     }
 
     // Rounding error of X'y: a smaller one holds no further component.
-    const double floor =
-        rounding_error(Xr, std::vector<double>(p, size), scaler.scale, n + k_max) * norm(yr) +
-        rounding_error(yr, {y_mean}, {}, n + k_max) * norm(Xr);
+    const double x_norm = norm(Xr);
+    const double y_norm = norm(yr);
+    std::vector<std::size_t> limits;
+    std::vector<double> floors;
+    for (const std::int32_t count : requested) {
+        limits.push_back(static_cast<std::size_t>(
+            std::min<std::int64_t>({count, cols, std::max<std::int64_t>(1, rows - 1)})));
+        const std::size_t steps = n + limits.back();
+        floors.push_back(
+            rounding_error(Xr, std::vector<double>(p, size), scaler.scale, steps) * y_norm +
+            rounding_error(yr, {y_mean}, {}, steps) * x_norm);
+    }
+    const std::size_t k_max = *std::max_element(limits.begin(), limits.end());
+    const double lowest = *std::min_element(floors.begin(), floors.end());
 
     std::vector<double> W;
     std::vector<double> P;
-    std::size_t k_eff = 0;
+    std::vector<double> norms;
     W.reserve(p * k_max);
     P.reserve(p * k_max);
+    std::vector<double> w(p), t(n), loading(p);
     for (std::size_t comp = 0; comp < k_max; ++comp) {
-        std::vector<double> w(p, 0.0);
-        for (std::size_t c = 0; c < p; ++c) {
-            for (std::size_t r = 0; r < n; ++r) {
-                w[c] += Xr[at(r, p, c)] * yr[r];
-            }
-        }
+        n4m_multiply_transposed_vector(Xr.data(), rows, cols, cols, yr.data(), w.data());
         const double w_norm = norm(w);
-        if (!(w_norm > floor)) break;
+        if (!(w_norm > lowest)) break;
         for (auto& value : w) value /= w_norm;
 
-        std::vector<double> t(n, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t c = 0; c < p; ++c) {
-                t[r] += Xr[at(r, p, c)] * w[c];
-            }
-        }
+        n4m_multiply_vector(Xr.data(), rows, cols, cols, w.data(), t.data());
         double denom = 0.0;
         for (const auto value : t) denom += value * value;
         if (!(denom > 0.0)) break;
 
-        std::vector<double> loading(p, 0.0);
-        for (std::size_t c = 0; c < p; ++c) {
-            for (std::size_t r = 0; r < n; ++r) {
-                loading[c] += Xr[at(r, p, c)] * t[r];
-            }
-            loading[c] /= denom;
-        }
+        n4m_multiply_transposed_vector(Xr.data(), rows, cols, cols, t.data(), loading.data());
+        for (auto& value : loading) value /= denom;
         double q = 0.0;
         for (std::size_t r = 0; r < n; ++r) q += yr[r] * t[r];
         q /= denom;
@@ -536,68 +534,73 @@ void apply_standardizer(const std::vector<double>& X,
         }
         W.insert(W.end(), w.begin(), w.end());
         P.insert(P.end(), loading.begin(), loading.end());
-        ++k_eff;
+        norms.push_back(w_norm);
     }
 
-    if (k_eff == 0) {
-        projector.n_components = 1;
-        projector.rotations.assign(p, 0.0);
-        return N4M_OK;
-    }
+    projectors.assign(requested.size(), {});
+    for (std::size_t i = 0; i < requested.size(); ++i) {
+        Projector& projector = projectors[i];
+        projector.x_mean = x_mean;
+        std::size_t k_eff = 0;
+        while (k_eff < std::min(limits[i], norms.size()) && norms[k_eff] > floors[i]) ++k_eff;
+        if (k_eff == 0) {
+            projector.n_components = 1;
+            projector.rotations.assign(p, 0.0);
+            continue;
+        }
 
-    std::vector<double> ptw(k_eff * k_eff, 0.0);
-    for (std::size_t a = 0; a < k_eff; ++a) {
-        for (std::size_t b = 0; b < k_eff; ++b) {
-            double acc = 0.0;
-            for (std::size_t c = 0; c < p; ++c) {
-                acc += P[at(a, p, c)] * W[at(b, p, c)];
+        std::vector<double> ptw(k_eff * k_eff, 0.0);
+        for (std::size_t a = 0; a < k_eff; ++a) {
+            for (std::size_t b = 0; b < k_eff; ++b) {
+                double acc = 0.0;
+                for (std::size_t c = 0; c < p; ++c) {
+                    acc += P[at(a, p, c)] * W[at(b, p, c)];
+                }
+                ptw[at(a, k_eff, b)] = acc;
             }
-            ptw[at(a, k_eff, b)] = acc;
         }
-    }
-    std::vector<double> inv;
-    if (!invert_square(ptw, k_eff, inv)) {
-        for (std::size_t i = 0; i < k_eff; ++i) {
-            ptw[at(i, k_eff, i)] += 1e-10;
-        }
+        std::vector<double> inv;
         if (!invert_square(ptw, k_eff, inv)) {
-            ctx.set_error("AOM operator PLS stack PLS rotation solve failed");
-            return N4M_ERR_INTERNAL;
-        }
-    }
-
-    projector.n_components = static_cast<std::int32_t>(k_eff);
-    projector.rotations.assign(p * k_eff, 0.0);
-    for (std::size_t c = 0; c < p; ++c) {
-        for (std::size_t b = 0; b < k_eff; ++b) {
-            double acc = 0.0;
-            for (std::size_t a = 0; a < k_eff; ++a) {
-                acc += W[at(a, p, c)] * inv[at(a, k_eff, b)];
+            for (std::size_t j = 0; j < k_eff; ++j) {
+                ptw[at(j, k_eff, j)] += 1e-10;
             }
-            projector.rotations[at(c, k_eff, b)] = acc;
+            if (!invert_square(ptw, k_eff, inv)) {
+                ctx.set_error("AOM operator PLS stack PLS rotation solve failed");
+                return N4M_ERR_INTERNAL;
+            }
+        }
+
+        projector.n_components = static_cast<std::int32_t>(k_eff);
+        projector.rotations.assign(p * k_eff, 0.0);
+        for (std::size_t c = 0; c < p; ++c) {
+            for (std::size_t b = 0; b < k_eff; ++b) {
+                double acc = 0.0;
+                for (std::size_t a = 0; a < k_eff; ++a) {
+                    acc += W[at(a, p, c)] * inv[at(a, k_eff, b)];
+                }
+                projector.rotations[at(c, k_eff, b)] = acc;
+            }
         }
     }
     return N4M_OK;
 }
 
-void transform_projector(const std::vector<double>& X,
-                         std::int64_t rows,
-                         std::int64_t cols,
-                         const Projector& projector,
-                         std::vector<double>& scores) {
-    const auto n = static_cast<std::size_t>(rows);
-    const auto p = static_cast<std::size_t>(cols);
-    const auto k = static_cast<std::size_t>(projector.n_components);
-    scores.assign(n * k, 0.0);
-    for (std::size_t r = 0; r < n; ++r) {
-        for (std::size_t comp = 0; comp < k; ++comp) {
-            double acc = 0.0;
-            for (std::size_t c = 0; c < p; ++c) {
-                acc += (X[at(r, p, c)] - projector.x_mean[c]) *
-                       projector.rotations[at(c, k, comp)];
-            }
-            scores[at(r, k, comp)] = acc;
-        }
+// scores = (X - mean) rotations. X comes centred by the mean of the projector.
+[[nodiscard]] n4m_status_t transform_projector(const std::vector<double>& centred,
+                                               std::int64_t rows,
+                                               std::int64_t cols,
+                                               const Projector& projector,
+                                               std::vector<double>& scores) {
+    const std::int64_t k = projector.n_components;
+    scores.assign(static_cast<std::size_t>(rows * k), 0.0);
+    return n4m_multiply_add(rows, k, cols, 1.0, {centred.data(), cols, 1},
+                            {projector.rotations.data(), k, 1}, scores.data(), k, N4M_WHOLE);
+}
+
+void subtract_mean(std::vector<double>& X, const std::vector<double>& mean) {
+    const std::size_t p = mean.size();
+    for (std::size_t start = 0; start < X.size(); start += p) {
+        for (std::size_t c = 0; c < p; ++c) X[start + c] -= mean[c];
     }
 }
 
@@ -620,112 +623,79 @@ void append_block(std::vector<double>& dst,
     dst = std::move(out);
 }
 
-[[nodiscard]] n4m_status_t transform_stack_rows(
-    const std::vector<std::vector<double>>& operator_views,
-    std::int64_t p,
-    const std::vector<std::int64_t>& rows,
-    const std::vector<FittedView>& views,
-    std::vector<double>& features) {
-    features.clear();
-    std::int64_t current_cols = 0;
-    for (std::size_t view_ix = 0; view_ix < views.size(); ++view_ix) {
-        std::vector<double> Xrows;
-        extract_rows(operator_views[view_ix], p, rows, Xrows);
-        std::vector<double> scaled;
-        apply_standardizer(Xrows,
-                           static_cast<std::int64_t>(rows.size()),
-                           p,
-                           views[view_ix].scaler,
-                           scaled);
-        std::vector<double> scores;
-        transform_projector(scaled,
-                            static_cast<std::int64_t>(rows.size()),
-                            p,
-                            views[view_ix].projector,
-                            scores);
-        append_block(features,
-                     static_cast<std::int64_t>(rows.size()),
-                     current_cols,
-                     scores,
-                     views[view_ix].projector.n_components);
-        current_cols += views[view_ix].projector.n_components;
-    }
-    return N4M_OK;
-}
+// The stacked scores of one training set for one number of components.
+struct StackDesign {
+    std::vector<FittedView> views;
+    std::vector<double> train;  // train rows x n_features
+    std::vector<double> valid;  // other rows x n_features
+    std::int64_t n_features{0};
+};
 
-[[nodiscard]] n4m_status_t fit_stack(
+[[nodiscard]] n4m_status_t fit_designs(
     Context& ctx,
-    const Config& cfg,
     const std::vector<std::vector<double>>& operator_views,
-    const std::vector<double>& Yall,
+    const std::vector<double>& ytrain,
     std::int64_t p,
     const std::vector<std::int64_t>& train_rows,
-    std::int32_t components,
-    double alpha,
-    FittedStack& fitted,
-    std::vector<double>& train_features) {
-    std::vector<double> ytrain;
-    extract_rows(Yall, 1, train_rows, ytrain);
-    fitted.views.clear();
-    fitted.views.reserve(operator_views.size());
-    train_features.clear();
-    std::int64_t current_cols = 0;
+    const std::vector<std::int64_t>& valid_rows,
+    const std::vector<std::int32_t>& components,
+    std::vector<StackDesign>& designs) {
+    designs.assign(components.size(), {});
+    const auto n_train = static_cast<std::int64_t>(train_rows.size());
+    const auto n_valid = static_cast<std::int64_t>(valid_rows.size());
 
     double size = 0.0;  // the first view holds the raw spectra
     for (const double value : operator_views.front()) size = std::max(size, std::fabs(value));
 
     for (const auto& view : operator_views) {
-        std::vector<double> Xtrain;
-        extract_rows(view, p, train_rows, Xtrain);
-        FittedView fitted_view;
-        std::vector<double> scaled;
-        fit_standardizer(Xtrain,
-                         static_cast<std::int64_t>(train_rows.size()),
-                         p, size,
-                         fitted_view.scaler,
-                         scaled);
-        n4m_status_t status = fit_pls1_projector(ctx,
-                                                 scaled,
-                                                 ytrain,
-                                                 static_cast<std::int64_t>(train_rows.size()),
-                                                 p,
-                                                 components,
-                                                 fitted_view.scaler, size,
-                                                 fitted_view.projector);
+        std::vector<double> rows;
+        extract_rows(view, p, train_rows, rows);
+        Standardizer scaler;
+        std::vector<double> train;
+        fit_standardizer(rows, n_train, p, size, scaler, train);
+        std::vector<Projector> projectors;
+        n4m_status_t status = fit_pls1_projectors(ctx, train, ytrain, n_train, p, components,
+                                                  scaler, size, projectors);
         if (status != N4M_OK) return status;
-        std::vector<double> scores;
-        transform_projector(scaled,
-                            static_cast<std::int64_t>(train_rows.size()),
-                            p,
-                            fitted_view.projector,
-                            scores);
-        append_block(train_features,
-                     static_cast<std::int64_t>(train_rows.size()),
-                     current_cols,
-                     scores,
-                     fitted_view.projector.n_components);
-        current_cols += fitted_view.projector.n_components;
-        fitted.views.push_back(std::move(fitted_view));
+        std::vector<double> valid;
+        if (n_valid > 0) {
+            extract_rows(view, p, valid_rows, rows);
+            apply_standardizer(rows, n_valid, p, scaler, valid);
+        }
+        subtract_mean(train, projectors.front().x_mean);
+        subtract_mean(valid, projectors.front().x_mean);
+        for (std::size_t i = 0; i < designs.size(); ++i) {
+            StackDesign& design = designs[i];
+            const std::int32_t k = projectors[i].n_components;
+            std::vector<double> scores;
+            status = transform_projector(train, n_train, p, projectors[i], scores);
+            if (status != N4M_OK) return status;
+            append_block(design.train, n_train, design.n_features, scores, k);
+            if (n_valid > 0) {
+                status = transform_projector(valid, n_valid, p, projectors[i], scores);
+                if (status != N4M_OK) return status;
+                append_block(design.valid, n_valid, design.n_features, scores, k);
+            }
+            design.n_features += k;
+            design.views.push_back({scaler, std::move(projectors[i])});
+        }
     }
+    return N4M_OK;
+}
 
+// `product` is shared by the penalties of one design.
+[[nodiscard]] n4m_status_t fit_stack_ridge(Context& ctx, const Config& cfg, StackDesign& design,
+                                           std::vector<double>& ytrain, double alpha,
+                                           RidgeResult& ridge, std::vector<double>* product) {
     Config ridge_cfg = cfg;
     ridge_cfg.center_x = 1;
     ridge_cfg.center_y = 1;
     ridge_cfg.scale_x = 0;
     ridge_cfg.scale_y = 0;
-    n4m_matrix_view_t Xfv = rowmajor_view(
-        train_features,
-        static_cast<std::int64_t>(train_rows.size()),
-        current_cols);
-    n4m_matrix_view_t Yv = rowmajor_view(
-        ytrain,
-        static_cast<std::int64_t>(train_rows.size()),
-        1);
-    n4m_status_t status = fit_ridge(ctx, ridge_cfg, Xfv, Yv, alpha,
-                                    RidgeSolver::kAuto, true, fitted.ridge);
-    if (status != N4M_OK) return status;
-    fitted.n_features = current_cols;
-    return N4M_OK;
+    const auto rows = static_cast<std::int64_t>(ytrain.size());
+    return fit_ridge(ctx, ridge_cfg, rowmajor_view(design.train, rows, design.n_features),
+                     rowmajor_view(ytrain, rows, 1), alpha, RidgeSolver::kAuto, true, ridge,
+                     product);
 }
 
 void predict_ridge(const RidgeResult& ridge,
@@ -832,9 +802,12 @@ struct SpecScore {
     double mean_train{0.0};
     double criterion{0.0};
     std::vector<double> fold_scores;
+    std::vector<double> train_scores;
+    std::vector<double> oof;
 };
 
-[[nodiscard]] n4m_status_t score_spec(
+// Scores every (components, alpha) pair, alphas varying first.
+[[nodiscard]] n4m_status_t score_specs(
     Context& ctx,
     const Config& cfg,
     const std::vector<std::vector<double>>& operator_views,
@@ -842,79 +815,61 @@ struct SpecScore {
     std::int64_t p,
     const std::vector<std::vector<std::int64_t>>& valid_rows,
     const std::vector<std::vector<std::int64_t>>& train_rows,
-    std::int32_t components,
-    double alpha,
+    const std::vector<std::int32_t>& components,
+    const std::vector<double>& alphas,
     double std_penalty,
     double gap_penalty,
-    SpecScore& score,
-    std::vector<double>* oof_out) {
-    std::vector<double> fold_losses;
-    std::vector<double> train_losses;
-    fold_losses.reserve(valid_rows.size());
-    train_losses.reserve(valid_rows.size());
-    if (oof_out != nullptr) {
-        oof_out->assign(Yall.size(), 0.0);
-    }
-
+    std::vector<SpecScore>& scores) {
+    scores.assign(components.size() * alphas.size(), {});
+    for (auto& score : scores) score.oof.assign(Yall.size(), 0.0);
     for (std::size_t fold = 0; fold < valid_rows.size(); ++fold) {
-        FittedStack fitted;
-        std::vector<double> train_features;
-        n4m_status_t status = fit_stack(ctx,
-                                        cfg,
-                                        operator_views,
-                                        Yall,
-                                        p,
-                                        train_rows[fold],
-                                        components,
-                                        alpha,
-                                        fitted,
-                                        train_features);
+        std::vector<double> ytrain;
+        extract_rows(Yall, 1, train_rows[fold], ytrain);
+        std::vector<StackDesign> designs;
+        n4m_status_t status = fit_designs(ctx, operator_views, ytrain, p, train_rows[fold],
+                                          valid_rows[fold], components, designs);
         if (status != N4M_OK) return status;
-        std::vector<double> train_pred;
-        predict_ridge(fitted.ridge,
-                      train_features,
-                      static_cast<std::int64_t>(train_rows[fold].size()),
-                      fitted.n_features,
-                      train_pred);
-        train_losses.push_back(rmse_rows(Yall, train_rows[fold], train_pred));
-
-        std::vector<double> valid_features;
-        status = transform_stack_rows(operator_views,
-                                      p,
-                                      valid_rows[fold],
-                                      fitted.views,
-                                      valid_features);
-        if (status != N4M_OK) return status;
-        std::vector<double> valid_pred;
-        predict_ridge(fitted.ridge,
-                      valid_features,
-                      static_cast<std::int64_t>(valid_rows[fold].size()),
-                      fitted.n_features,
-                      valid_pred);
-        fold_losses.push_back(rmse_rows(Yall, valid_rows[fold], valid_pred));
-        if (oof_out != nullptr) {
-            for (std::size_t i = 0; i < valid_rows[fold].size(); ++i) {
-                (*oof_out)[static_cast<std::size_t>(valid_rows[fold][i])] =
-                    valid_pred[i];
+        for (std::size_t ci = 0; ci < components.size(); ++ci) {
+            StackDesign& design = designs[ci];
+            std::vector<double> product;
+            for (std::size_t ai = 0; ai < alphas.size(); ++ai) {
+                SpecScore& score = scores[ci * alphas.size() + ai];
+                RidgeResult ridge;
+                status = fit_stack_ridge(ctx, cfg, design, ytrain, alphas[ai], ridge, &product);
+                if (status != N4M_OK) return status;
+                std::vector<double> pred;
+                predict_ridge(ridge, design.train,
+                              static_cast<std::int64_t>(train_rows[fold].size()),
+                              design.n_features, pred);
+                score.train_scores.push_back(rmse_rows(Yall, train_rows[fold], pred));
+                predict_ridge(ridge, design.valid,
+                              static_cast<std::int64_t>(valid_rows[fold].size()),
+                              design.n_features, pred);
+                score.fold_scores.push_back(rmse_rows(Yall, valid_rows[fold], pred));
+                for (std::size_t i = 0; i < pred.size(); ++i) {
+                    score.oof[static_cast<std::size_t>(valid_rows[fold][i])] = pred[i];
+                }
             }
         }
     }
 
-    const double inv_folds = 1.0 / static_cast<double>(fold_losses.size());
-    score.mean_oof = std::accumulate(fold_losses.begin(), fold_losses.end(), 0.0) * inv_folds;
-    score.mean_train = std::accumulate(train_losses.begin(), train_losses.end(), 0.0) * inv_folds;
-    score.std_oof = 0.0;
-    if (fold_losses.size() > 1U) {
-        double ss = 0.0;
-        for (const auto value : fold_losses) {
-            const double diff = value - score.mean_oof;
-            ss += diff * diff;
+    for (SpecScore& score : scores) {
+        const std::vector<double>& losses = score.fold_scores;
+        const double inv_folds = 1.0 / static_cast<double>(losses.size());
+        score.mean_oof = std::accumulate(losses.begin(), losses.end(), 0.0) * inv_folds;
+        score.mean_train =
+            std::accumulate(score.train_scores.begin(), score.train_scores.end(), 0.0) * inv_folds;
+        if (losses.size() > 1U) {
+            double ss = 0.0;
+            for (const auto value : losses) {
+                const double diff = value - score.mean_oof;
+                ss += diff * diff;
+            }
+            score.std_oof = std::sqrt(ss / static_cast<double>(losses.size() - 1U));
         }
-        score.std_oof = std::sqrt(ss / static_cast<double>(fold_losses.size() - 1U));
+        const double gap = std::max(0.0, score.mean_oof - score.mean_train);
+        score.criterion = score.mean_oof + std_penalty * score.std_oof + gap_penalty * gap;
     }
-    const double gap = std::max(0.0, score.mean_oof - score.mean_train);
-    score.criterion = score.mean_oof + std_penalty * score.std_oof + gap_penalty * gap;
-    score.fold_scores = std::move(fold_losses);
     return N4M_OK;
 }
 
@@ -1019,25 +974,17 @@ n4m_status_t fit_aom_operator_pls_stack(
     out.candidate_scores.assign(static_cast<std::size_t>(n_specs * 7), 0.0);
     out.fold_scores.assign(static_cast<std::size_t>(n_specs * actual_cv), 0.0);
 
+    std::vector<SpecScore> scores;
+    status = score_specs(ctx, cfg, operator_views, Yall, X.cols, valid_rows, train_rows,
+                         {components, components + n_components}, {alphas, alphas + n_alphas},
+                         std_penalty, gap_penalty, scores);
+    if (status != N4M_OK) return status;
+
     double best = std::numeric_limits<double>::infinity();
     std::int64_t spec_id = 0;
     for (std::int64_t ci = 0; ci < n_components; ++ci) {
         for (std::int64_t ai = 0; ai < n_alphas; ++ai) {
-            SpecScore score;
-            status = score_spec(ctx,
-                                cfg,
-                                operator_views,
-                                Yall,
-                                X.cols,
-                                valid_rows,
-                                train_rows,
-                                components[ci],
-                                alphas[ai],
-                                std_penalty,
-                                gap_penalty,
-                                score,
-                                nullptr);
-            if (status != N4M_OK) return status;
+            const SpecScore& score = scores[static_cast<std::size_t>(spec_id)];
             const auto off = static_cast<std::size_t>(spec_id * 7);
             out.candidate_scores[off + 0] = static_cast<double>(spec_id);
             out.candidate_scores[off + 1] = static_cast<double>(components[ci]);
@@ -1063,36 +1010,21 @@ n4m_status_t fit_aom_operator_pls_stack(
         }
     }
 
-    SpecScore selected_score;
-    status = score_spec(ctx,
-                        cfg,
-                        operator_views,
-                        Yall,
-                        X.cols,
-                        valid_rows,
-                        train_rows,
-                        out.selected_components,
-                        out.selected_alpha,
-                        std_penalty,
-                        gap_penalty,
-                        selected_score,
-                        &out.oof_predictions);
-    if (status != N4M_OK) return status;
+    out.oof_predictions = std::move(scores[static_cast<std::size_t>(out.selected_spec_id)].oof);
 
     std::vector<std::int64_t> all_rows(static_cast<std::size_t>(X.rows));
     std::iota(all_rows.begin(), all_rows.end(), 0);
-    FittedStack final_stack;
-    status = fit_stack(ctx,
-                       cfg,
-                       operator_views,
-                       Yall,
-                       X.cols,
-                       all_rows,
-                       out.selected_components,
-                       out.selected_alpha,
-                       final_stack,
-                       out.stack_features);
+    std::vector<StackDesign> final_design;
+    status = fit_designs(ctx, operator_views, Yall, X.cols, all_rows, {},
+                         {out.selected_components}, final_design);
     if (status != N4M_OK) return status;
+    FittedStack final_stack;
+    status = fit_stack_ridge(ctx, cfg, final_design.front(), Yall, out.selected_alpha,
+                             final_stack.ridge, nullptr);
+    if (status != N4M_OK) return status;
+    final_stack.views = std::move(final_design.front().views);
+    final_stack.n_features = final_design.front().n_features;
+    out.stack_features = std::move(final_design.front().train);
     predict_ridge(final_stack.ridge,
                   out.stack_features,
                   X.rows,
