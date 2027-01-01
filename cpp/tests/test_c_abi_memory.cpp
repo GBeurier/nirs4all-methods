@@ -566,24 +566,22 @@ void test_model_serialization_contract() {
                          N4M_ERR_CORRUPT_BUFFER);
     }
 
-    // The writer ABI triple is provenance, not a strict load gate.
-    // Mutating it requires a fresh FNV trailer so payload integrity still holds.
-    std::vector<unsigned char> abi_skew = payload;
-    const std::uint32_t different_major = writer_major ^ 1U;
-    write_u32_le(abi_skew, 8U, different_major);
-    const std::size_t checksum_offset = abi_skew.size() - sizeof(std::uint64_t);
-    write_u64_le(abi_skew, checksum_offset,
-                 fnv1a64_prefix(abi_skew, checksum_offset));
-
-    n4m_context_clear_error(f.ctx);
-    N4M_TEST_REQUIRE(n4m_model_import_from_buffer(
-                         f.ctx, abi_skew.data(), abi_skew.size(),
-                         &imported) == N4M_OK);
-    N4M_TEST_REQUIRE(imported != nullptr);
-    const std::string warning = n4m_context_last_error(f.ctx);
-    N4M_TEST_REQUIRE(warning.find("model writer ABI was") != std::string::npos);
-
-    n4m_model_destroy(imported);
+    // Inspection exposes the writer ABI even when import refuses the model.
+    for (const auto minor : {writer_minor - 1U, writer_minor + 1U}) {
+        auto skew = payload;
+        write_u32_le(skew, 12U, minor);
+        const auto end = skew.size() - sizeof(std::uint64_t);
+        write_u64_le(skew, end, fnv1a64_prefix(skew, end));
+        N4M_TEST_REQUIRE(n4m_serialization_inspect_model_v1(skew.data(), skew.size(), &info) ==
+                         N4M_OK);
+        N4M_TEST_REQUIRE(info.writer_abi_minor == minor);
+        N4M_TEST_REQUIRE(n4m_model_import_from_buffer(f.ctx, skew.data(), skew.size(), &imported) ==
+                         N4M_ERR_VERSION_INCOMPATIBLE);
+        N4M_TEST_REQUIRE(imported == nullptr);
+        if (minor < writer_minor)
+            N4M_TEST_REQUIRE(std::string(n4m_context_last_error(f.ctx)) ==
+                             "the model was saved by an earlier release of Methods: fit it again");
+    }
     destroy(f);
 }
 

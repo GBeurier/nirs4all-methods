@@ -42,9 +42,7 @@ struct ParamSpec {
     // The fitted state records this parameter (its value, or a dimension it
     // fixes): N4ME import refuses a payload whose value contradicts the state.
     bool recorded;
-    // A scalar or empty integer array added after release: N4ME omits it at
-    // its default, so states written before it existed import with that
-    // default and keep their bytes on re-export (Params::elided).
+    // N4ME omits this scalar or array at its default (Params::elided).
     bool elided = false;
     std::int32_t active_parameter = -1;  // Controlling enum index, or -1.
     std::uint64_t active_choices = 0;    // One bit per active enum choice.
@@ -105,10 +103,6 @@ struct MethodSpec {
     ProcedureRunner run;     // procedures
     const InputCondition* conditions = nullptr;
     std::int32_t n_conditions = 0;
-    // A released method id that another method now carries (catalog
-    // legacy_ids): N4ME import resolves payloads of that id whose parameters
-    // only this method declares to this method.
-    const char* former_id = nullptr;
     const PresetSpec* presets = nullptr;
     std::int32_t n_presets = 0;
     std::int32_t preset_param = -1;  // index of the generated `preset` enum, or -1
@@ -170,10 +164,7 @@ class Params {
     std::vector<std::int64_t> get_ints(const char* name) const;
     std::vector<double> get_doubles(const char* name) const;
 
-    // True when parameter `index` is an optional enum or an elided scalar
-    // whose resolved value is its default: N4ME omits it, and import resolves
-    // a missing one to that default, so states written before the method
-    // declared it keep their bytes.
+    // N4ME omits this parameter and resolves it to its default on import.
     bool elided(std::int32_t index) const noexcept;
 
     // Resolved value by index (for serialization and copies).
@@ -311,8 +302,7 @@ class Adapter {
 
     // Transformer traits of the method class (N4M_CAP_AFFINE_TRANSFORM,
     // N4M_CAP_COLUMN_ALIGNED, N4M_CAP_INVERSE_TRANSFORM), set by the factory. The public introspection
-    // reports them with capabilities(); N4ME headers record capabilities()
-    // only, so states written before ABI 2.24 still import.
+    // reports them with capabilities(). N4ME headers record only capabilities().
     std::uint64_t transform_traits() const noexcept { return transform_traits_; }
     void set_transform_traits(std::uint64_t traits) noexcept { transform_traits_ = traits; }
     // capabilities() | transform_traits(): what n4m_method_info_v1 and

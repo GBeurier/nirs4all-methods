@@ -4,9 +4,6 @@
 //! refused with the same native status and message.
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-
-#[path = "support/n4me_compat.rs"]
-mod n4me_compat;
 use n4m::roles::{self, FitInputs, ParamType, ParamValue, Params, RolePipeline};
 use n4m::{Context, MatrixRef};
 use serde_json::Value;
@@ -185,18 +182,10 @@ fn shared_fixture_pipelines_replay_and_refit() {
         &floats(&reg["transform"]),
         "regression transform",
     );
-    let exported = pipeline.export_states(&ctx, false).unwrap();
-    let original = decode(&reg["states"]);
-    assert_eq!(exported.len(), original.len());
-    for (index, (current, previous)) in exported.iter().zip(&original).enumerate() {
-        n4me_compat::assert_reexport_equivalent_from(
-            &ctx,
-            previous,
-            current,
-            &format!("regression.state{index}"),
-            (2, 15, 0),
-        );
-    }
+    assert_eq!(
+        pipeline.export_states(&ctx, false).unwrap(),
+        decode(&reg["states"])
+    );
     assert_eq!(pipeline.feature_names().unwrap(), owned_names);
     let steps = pipeline.steps().unwrap();
     assert_eq!(steps[0].role, roles::ROLE_SAMPLE_FILTER);
@@ -217,6 +206,10 @@ fn shared_fixture_pipelines_replay_and_refit() {
     let cls = &fx["classification"];
     let class_names = strings(&cls["class_names"]);
     let pipeline = import(&ctx, &cls["steps"], &cls["states"], Some(&names)).unwrap();
+    assert_eq!(
+        pipeline.export_states(&ctx, false).unwrap(),
+        decode(&cls["states"])
+    );
     let expected = label_ids(&strings(&cls["predict"]), &class_names);
     assert_eq!(
         pipeline.predict_labels(&ctx, x_test.view(), None).unwrap(),

@@ -319,21 +319,19 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_stack_role_fit \
             --out /tmp/qualification-evidence/portable-stacks
 
-      - name: Exercise every generic role through the staged bindings
+      - name: Verify the committed role fixture and replay it through the staged bindings
         run: |
           rust_test() {
             python -c 'import json,sys; print(next(row["executable"] for row in map(json.loads, sys.stdin) if row.get("executable") and row["target"]["name"] == "estimator_roles"))' < "$1"
           }
-          python -m benchmarks.cross_binding.qualify_binding_roles \
-            --native "$N4M_LIB_PATH" --runtime-revision "$GITHUB_SHA" \
-            --rust-linked "$(rust_test /tmp/n4m-rust-linked-tests.jsonl)" \
-            --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
-            --octave-package bindings/matlab --out /tmp/qualification-evidence
-          python -m benchmarks.cross_binding.qualify_fixed_stack_roles \
-            --native "$N4M_LIB_PATH" --runtime-revision "$GITHUB_SHA" \
-            --rust-linked "$(rust_test /tmp/n4m-rust-linked-tests.jsonl)" \
-            --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
-            --octave-package bindings/matlab --out /tmp/qualification-evidence
+          rust_linked="$(rust_test /tmp/n4m-rust-linked-tests.jsonl)"
+          rust_dynamic="$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)"
+          for driver in qualify_binding_roles qualify_fixed_stack_roles; do
+            python -m "benchmarks.cross_binding.$driver" \
+              --native "$N4M_LIB_PATH" --runtime-revision "$GITHUB_SHA" \
+              --rust-linked "$rust_linked" --rust-dynamic "$rust_dynamic" \
+              --octave-package bindings/matlab --out /tmp/qualification-evidence
+          done
 
       - name: Check out the pinned upstream OnPLS reference
         run: |

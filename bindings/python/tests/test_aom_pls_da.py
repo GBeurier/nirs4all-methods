@@ -78,6 +78,8 @@ def test_reference(name):
 
 
 def load_reference():
+    # Older releases fit newton-cholesky one class against the rest.
+    pytest.importorskip("sklearn", minversion="1.6")
     path = PARITY / "aom_pls_da_reference.py"
     spec = importlib.util.spec_from_file_location("aom_pls_da_reference", path)
     module = importlib.util.module_from_spec(spec)

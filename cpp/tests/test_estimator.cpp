@@ -428,11 +428,7 @@ void semantic_mutations(n4m_context_t* ctx, int32_t index, const n4m_method_info
             continue;
         }
         if (st == N4M_OK) {
-            // A nearest-neighbour LW-PLS has no localization, and the indicator head of sparse
-            // PLS-DA is omitted: the new state is shorter.
-            if ((current_ != "models.local.lw_pls" || std::strcmp(pi.name, "mode") != 0) &&
-                (current_ != "models.sparse.sparse_pls_da" || std::strcmp(pi.name, "classifier") != 0))
-                CHECK(export_bytes(ctx, back) == mutated);
+            CHECK(export_bytes(ctx, back) == mutated);
             n4m_estimator_destroy(back);
         }
     }
@@ -743,6 +739,22 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
     CHECK(export_bytes(ctx, back) == bytes);
     uint64_t back_caps = 0;
     CHECK(n4m_estimator_info(back, &idx, &back_caps) == N4M_OK && back_caps == caps);
+
+    if (current_ == "models.regularized.ridge") {
+        const auto current = n4m_get_abi_version_minor();
+        for (const auto minor : {current - 1U, current + 1U}) {
+            auto skew = bytes;
+            put_le(skew, 12, minor);
+            reseal(skew);
+            n4m_estimator_t* refused = nullptr;
+            CHECK(n4m_estimator_import_from_buffer(ctx, skew.data(), skew.size(), &refused) ==
+                  N4M_ERR_VERSION_INCOMPATIBLE);
+            CHECK(refused == nullptr);
+            if (minor < current)
+                CHECK(std::strcmp(n4m_context_last_error(ctx),
+                                  "the model was saved by an earlier release of Methods: fit it again") == 0);
+        }
+    }
 
     // Corruption and size limits fail closed.
     auto corrupt = bytes;

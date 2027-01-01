@@ -43,13 +43,11 @@ struct Entry {
     PipelineOwner pipeline;
     std::vector<std::string> methods;
     std::vector<ParamsOwner> params;
-    std::vector<ParamsOwner> imported;  // of the imported states, one per step
     std::vector<std::string> features;
     int64_t fit_rows = 0;  // rows of the last successful fit
     ~Entry() {
         pipeline.reset();
         params.clear();
-        imported.clear();
         n4m_context_destroy(context);
     }
 };
@@ -247,12 +245,11 @@ ParamsOwner parameters(Entry& entry, const std::string& method, const mxArray* s
     check(n4m_params_validate(entry.context, raw), entry.context, "params_validate");
     return owner;
 }
-PipelineOwner create_pipeline(Entry& entry, bool refit = false) {
+PipelineOwner create_pipeline(Entry& entry) {
     const auto ids = pointers(entry.methods);
     std::vector<const n4m_params_t*> params;
     for (size_t i = 0; i < entry.params.size(); ++i) {
-        const bool known = refit && i < entry.imported.size() && entry.imported[i];
-        params.push_back(known ? entry.imported[i].get() : entry.params[i].get());
+        params.push_back(entry.params[i].get());
     }
     n4m_role_pipeline_t* raw = nullptr;
     check(n4m_role_pipeline_create(entry.context, static_cast<int32_t>(ids.size()),
@@ -662,20 +659,6 @@ void import_states(Entry& entry, const mxArray* states) {
           static_cast<int32_t>(payloads.size()), payloads.data(), sizes.data()),
           entry.context, "import_states");
     entry.pipeline = std::move(candidate);
-    // A state of release 1.10 holds the former defaults, which a new fit keeps.
-    entry.imported.clear();
-    entry.imported.resize(entry.params.size());
-    for (size_t i = 0; i < entry.params.size(); ++i) {
-        const int32_t state = step_info(entry, static_cast<int32_t>(i)).state_index;
-        if (state < 0) continue;
-        n4m_estimator_t* raw = nullptr;
-        check(n4m_estimator_import_from_buffer(entry.context, payloads[state], sizes[state], &raw),
-              entry.context, "estimator_import");
-        std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator(raw);
-        n4m_params_t* params = nullptr;
-        check(n4m_estimator_get_params(entry.context, raw, &params), entry.context, "get_params");
-        entry.imported[i].reset(params);
-    }
 }
 mxArray* classes(Entry& entry) {
     int64_t count = 0;
@@ -800,7 +783,7 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     if (command == "fit") {
         require(nrhs == 5 && nlhs == 0, "fit(handle, X, Y, aux) takes no outputs");
         FitStorage storage(prhs[2], prhs[3], prhs[4]);
-        auto candidate = create_pipeline(entry, true);
+        auto candidate = create_pipeline(entry);
         check(n4m_role_pipeline_fit(entry.context, candidate.get(), &storage.inputs),
               entry.context, "role_pipeline_fit");
         entry.pipeline = std::move(candidate);

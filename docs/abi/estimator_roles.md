@@ -27,6 +27,9 @@ same native implementation. A direct C procedure can also appear in the catalog.
 4. For a stateful estimator, request its export size and write N4ME bytes into
    the caller's buffer. If the fitted state contains training rows, its export
    requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
+5. Import the bytes with `n4m_estimator_import_from_buffer`. Both this function
+   and role pipelines require N4ME states written with ABI 2.32. Fit models
+   saved by earlier releases again.
 
 The JSON manifest lists the names of selection results in `selection_outputs`.
 These entries of `n4m_estimator_fit_result` describe what the fit chose, the

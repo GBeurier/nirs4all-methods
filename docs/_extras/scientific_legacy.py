@@ -1791,7 +1791,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"select its largest value. The dedicated C function uses the LDA "
                        r"head and has a legacy flag "
                        r"(`sparse_simpls_legacy`), not exposed by the role, that restores an older "
-                       r"absolute soft-thresholding recipe so that old bundles can be reproduced."),
+                       r"absolute soft-thresholding recipe."),
                    'paper': (
                        r"Chung, D. & Keleş, S. (2010). *Sparse Partial Least Squares "
                        r"Classification for High Dimensional Data*. Statistical Applications "

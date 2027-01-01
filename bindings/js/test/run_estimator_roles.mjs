@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as n4m from "../dist/index.js";
-import { assertN4meReexportEquivalent } from "./_n4me_compat.mjs";
 import { checkStandardScale } from "./run_standard_scale.mjs";
 import { checkRowL2Normalize } from "./run_row_l2_normalize.mjs";
 import { checkSpectralConversions } from "./run_spectral_conversions.mjs";
@@ -17,14 +16,8 @@ import { checkPairedBootstrap } from "./run_paired_bootstrap.mjs";
 import { checkTwoBlockPLS } from "./run_two_block_pls.mjs";
 
 await n4m.loadModule();
-const freshFixture = process.env.N4M_ROLE_FIXTURE;
-const fixture = JSON.parse(readFileSync(freshFixture ??
+const fixture = JSON.parse(readFileSync(
     new URL("../../../parity/fixtures/estimator_roles_n4me.json", import.meta.url), "utf-8"));
-
-// Imported states keep their original, release-specific behavior. Refit controls
-// for corrected algorithms are targeted independently of their archived state.
-const refits = freshFixture ? {} : JSON.parse(readFileSync(
-    new URL("../../../parity/fixtures/estimator_roles_refits.json", import.meta.url), "utf-8"));
 
 const matrix = (rows) => ({
     data: Float64Array.from(rows.flat()), rows: rows.length, cols: rows[0].length,
@@ -69,61 +62,14 @@ const inputsFor = (names) => ({
 const classes = Object.values(n4m).filter(
     (c) => typeof c === "function" && c.prototype instanceof n4m.NativeEstimator);
 const byMethod = new Map(classes.map((c) => [new c().methodId, c]));
-const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
-    "aom_pop.aom_chain_screen_refit", "aom_pop.aom_staged_chain_campaign",
-    "models.multiblock.mb_pls_standardized_simpls",
-    "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
-    "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
-    "preprocessing.signal_conversion.splice_correction",
-    // run_synthesis.mjs compares these roles, and their procedures below, with SciPy, NumPy and tmm.
-    "preprocessing.signal_conversion.component_mixture", "preprocessing.signal_conversion.to_atr",
-    // The composite filter role (ABI 2.27) postdates the fixture; the native
-    // test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
-    "filters.composite",
-    // The spectral encoding transformer role (ABI 2.28) postdates the fixture; the native
-    // test_role_pipeline.cpp::test_spectral_encoder_role proves it equals the encoder handle.
-    "preprocessing.feature_selection.spectral_encoding",
-    // The fixed-window selector role (ABI 2.28) uses the existing interval scan.
-    "selection.interval_select",
-    "preprocessing.scatter.vsn",
-    // The Rosipal–Trejo role has its own native prediction and replay tests.
-    "models.classification.pls_da", "models.classification.opls_da",
-    "models.specialized.exponential_pls",
-    "models.pls.kopls",
-    "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
-    "selection.enpls_fs", "selection.swpa_pls"];
-const newProcedures = ["models.local.local_ridge", "models.pls.dynamic_pls", "aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
-    "utilities.concentration_sampler", "utilities.target_sampler", "augmentation.noise.detector_noise",
-    "utilities.transfer_choice", "diagnostics.paired_bootstrap",
-    "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
-    "diagnostics.spectral_population_events_qc",
-    "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc",
-    // The statistics, clustering and assignment procedure roles postdate the fixture;
-    // run_statistics_roles.mjs compares each with the C entry point's results and the
-    // native test_statistics_procedures.cpp proves them equal to it.
-    "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
-    "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
-    "diagnostics.energy_distance", "diagnostics.factor_association_exact",
-    "diagnostics.group_means", "diagnostics.hdbscan",
-    "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
-    "diagnostics.pca_monitor", "diagnostics.permanova",
-    "diagnostics.permdisp", "diagnostics.regression_scores",
-    "diagnostics.classification_metrics",
-    "diagnostics.variance_components",
-    "diagnostics.preflight_pca", "diagnostics.preflight_snv", "diagnostics.preflight_repeatability",
-    "diagnostics.preflight_factor_association", "diagnostics.preflight_noise_proxy",
-    // The selection procedures have dedicated component analysis and ranking tests.
-    "model_selection.normalize_loss", "model_selection.ranking", "model_selection.relative_gain"];
-const legacyMethods = fixture.cases.map((c) => c.method_id);
-if (!freshFixture) assert.ok(newMethods.every((id) => !legacyMethods.includes(id)));
-assert.deepEqual([...byMethod.keys()].sort(), [...new Set([...legacyMethods, ...newMethods])].sort());
+const estimatorIds = fixture.cases.map(c => c.method_id);
+assert.deepEqual([...byMethod.keys()].sort(), estimatorIds.slice().sort());
 
 checkStandardScale();
 checkRowL2Normalize();
 checkSpectralConversions();
 checkFiniteColumnQuantiles();
 checkSynthesis();
-checkTransferChoice();
 checkPairedBootstrap();
 checkTwoBlockPLS();
 
@@ -183,17 +129,18 @@ const checkMask = (est, c, label) => {
     if (c.mask) close(est.getMask(xTest, yTest).map(Number), c.mask, 0, `${label} mask`);
 };
 
+const reportOperands = process.argv.includes("--report-operands");
 let failures = 0;
 const checkCase = (c, operation, run) => {
-    if (freshFixture) operandErrors = [];
+    if (reportOperands) operandErrors = [];
     try {
         run();
-        if (freshFixture) console.log(JSON.stringify({
+        if (reportOperands) console.log(JSON.stringify({
             method_id: c.method_id, operation, status: "pass", operands: operandErrors,
         }));
     } catch (error) {
-        if (!freshFixture) throw error;
         ++failures;
+        if (!reportOperands) console.error(error);
         console.log(JSON.stringify({ method_id: c.method_id, operation, status: "failure", reason: error.message }));
     } finally {
         operandErrors = undefined;
@@ -270,11 +217,9 @@ for (const [name, c] of Object.entries(koopman.cases)) {
 for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);
     if (c.n4me_base64 === null) {
-        // Train-only filter without a serializable state: refit only. A refit
-        // control replaces the stored mask whose fresh fit changed.
-        const control = refits[c.method_id];
+        // Train-only filters have no serializable state.
         const fitted = new Cls(c.params).fit(xTrain, yTrain, inputsFor(c.fit_inputs));
-        checkMask(fitted, control?.mask ? { ...c, mask: control.mask } : c, `${c.method_id} JS fit`);
+        checkMask(fitted, c, `${c.method_id} JS fit`);
         fitted.dispose();
         return;
     }
@@ -282,6 +227,10 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
     const est = n4m.NativeEstimator.fromN4me(payload);
     try {
         assert.equal(est.methodId, c.method_id);
+        // Training rows leave only with the explicit opt-in.
+        if (est.containsTrainingRows()) assert.throws(() => est.toN4me(), /training rows/);
+        const reexported = est.toN4me({ allowTrainingRows: true });
+        assert.deepEqual(reexported, payload, `${c.method_id} re-export`);
         if (c.predict) {
             close(est.predict(xTest).data, c.predict.flat(), REPLAY_TOL, `${c.method_id} predict`);
         } else {
@@ -295,47 +244,19 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         } else {
             assert.equal(typeof est.transform, "undefined", `${c.method_id} must not transform`);
         }
-        // Training rows leave only with the explicit opt-in.
-        if (est.containsTrainingRows()) assert.throws(() => est.toN4me(), /training rows/);
-        const reexported = est.toN4me({ allowTrainingRows: true });
-        if (freshFixture) assert.deepEqual(reexported, payload, `${c.method_id} re-export`);
-        else assertN4meReexportEquivalent(n4m, payload, reexported, `${c.method_id} re-export`,
-            (c.writer_abi ?? "2.15.0").split(".").map(Number));
     } finally {
         est.dispose();
     }
 
-    const control = refits[c.method_id];
-    const fitTrain = control?.x_train ? matrix(control.x_train) : xTrain;
-    const fitEval = control?.x_test ? matrix(control.x_test) : xTest;
-    const target = control?.y_train ? matrix(control.y_train)
-        : c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
-    const fitted = new Cls(control?.params ?? c.params).fit(fitTrain, target, inputsFor(c.fit_inputs));
-    // A refit control replaces the stored outputs whose fresh fit changed.
-    const fresh = { ...c };
-    for (const field of ["mask", "predict_labels", "decision_function", "selected_indices", "transform"]) {
-        if (control?.[field]) fresh[field] = control[field];
-    }
+    const target = c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
+    const fitted = new Cls(c.params).fit(xTrain, target, inputsFor(c.fit_inputs));
     try {
-        if (c.classes) checkClassifier(fitted, fresh, 1e-9, `${c.method_id} JS fit`);
-        checkMask(fitted, fresh, `${c.method_id} JS fit`);
-        let expectedPredict = (control?.predict ?? c.predict)?.flat();
-        if (!freshFixture && c.method_id === "models.multiblock.mb_pls") {
-            // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME
-            // replay above. A fresh generic fit is the canonical scale_x = 0 configuration;
-            // its same-engine reference is the public low-level fitModel("MBPLS", ...)
-            // (center_x = 1, scale_x = 0) + predictModel. Same-kernel interoperability,
-            // not an independent oracle. fitModel returns plain arrays: nothing to dispose.
-            const reference = n4m.fitModel("MBPLS", xTrain,
-                { data: yTrain, rows: xTrain.rows, cols: 1 }, c.params.n_components ?? 2,
-                fixture.blocks);
-            expectedPredict = n4m.predictModel(reference, xTest).data;
-        }
-        if (c.predict) close(fitted.predict(fitEval).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
-        if (fresh.selected_indices) {
-            assert.deepEqual(fitted.selectedIndices(), fresh.selected_indices, `${c.method_id} JS fit`);
-        }
-        if (fresh.transform) close(fitted.transform(fitEval).data, fresh.transform.flat(), 1e-9, `${c.method_id} JS fit`);
+        const label = `${c.method_id} JS fit`;
+        if (c.classes) checkClassifier(fitted, c, 1e-9, label);
+        checkMask(fitted, c, label);
+        if (c.predict) close(fitted.predict(xTest).data, c.predict.flat(), 1e-9, label);
+        if (c.selected_indices) assert.deepEqual(fitted.selectedIndices(), c.selected_indices, label);
+        if (c.transform) close(fitted.transform(xTest).data, c.transform.flat(), 1e-9, label);
     } finally {
         fitted.dispose();
     }
@@ -415,9 +336,8 @@ assert.equal(transfer.target_domain_alignment.length, 2);
 assert.equal(native.methods.find(m => m.method_id === "augmentation.environmental.temperature").axis_unit_required, "nm");
 assert.deepEqual(native.methods.find(m => m.method_id === "models.multiblock.rosa").selection_outputs,
     ["selected_block_per_component"]);
-const measuredOrTargeted = new Set([...legacyMethods, ...fixture.procedures.map(c => c.method_id),
-    ...newMethods, ...newProcedures]);
-assert.deepEqual(native.methods.map(method => method.method_id).sort(), [...measuredOrTargeted].sort());
+const fixtureIds = [...estimatorIds, ...fixture.procedures.map(c => c.method_id)];
+assert.deepEqual(native.methods.map(method => method.method_id).sort(), fixtureIds.sort());
 if (failures) process.exitCode = 1;
 for (const m of native.methods) assert.ok(n4m.methodClass(m.method_id), m.method_id);
 
@@ -427,7 +347,7 @@ assert.throws(() => new n4m.CPPLS().fit(xTrain, yTrain, { groups: new Array(xTra
 assert.throws(() => new n4m.PLSRegression({ solver: "bogus" }).fit(xTrain, yTrain), /solver/);
 assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
 
-// OPLS (not in the frozen fixture): the generated class fits, and its N4ME
+// OPLS: the generated class fits, and its N4ME
 // state replays the same predictions, scores and bytes.
 {
     const opls = new n4m.OPLS({ n_components: 3, scale_x: false, scale_y: false })
@@ -451,12 +371,11 @@ assert.throws(() => new n4m.PLSLDA().fit(xTrain), /labels/);
     const used = robust.getParams();
     assert.deepEqual([used.n_components, used.max_irls_iter, used.preset, used.center_x],
         [2, 30, "none", true]);
-    // The frozen state predates ABI 2.32. The nightly fixture uses current defaults.
     const item = fixture.cases.find((c) => c.method_id === "models.regularized.robust_pls");
     const stored = n4m.NativeEstimator.fromN4me(Buffer.from(item.n4me_base64, "base64"));
     const held = stored.getParams();
     assert.deepEqual([held.max_irls_iter, held.huber_k, held.preset],
-        freshFixture ? [30, 0, "none"] : [5, 1.345, "chemometrics_1_4_4"]);
+        [30, 0, "none"]);
     assert.deepEqual(new n4m.RobustPLS(held).getParams(), held);
     const lists = new n4m.AOMChainRidgePLS({ pls_components: [1, 2], ridge_lambdas: [0.1, 1.5] }).getParams();
     assert.deepEqual([lists.pls_components, lists.ridge_lambdas], [[1, 2], [0.1, 1.5]]);
@@ -471,9 +390,8 @@ assert.deepEqual(new n4m.Ridge().outputColumns(80), { form: "unknown" });
 assert.throws(() => new n4m.PLSRegression({ n_components: 50 }).outputColumns(20),
     /n_components upper bound is 20; got 50/);
 
-// A new fit keeps the settings of an imported model, and the former defaults that the states of
-// an earlier release hold. A pipeline of the present version keeps its steps.
-if (!freshFixture) {
+// Imported estimators and pipelines keep their parameters on refit.
+{
     for (const id of ["aom_pop.aom_pls", "aom_pop.aom_pls_superblock", "models.local.lw_pls",
         "models.ensembles.random_subspace_pls"]) {
         const c = fixture.cases.find((item) => item.method_id === id);
@@ -486,22 +404,16 @@ if (!freshFixture) {
         }
     }
     const id = "models.regularized.robust_pls";
-    const robust = fixture.cases.find((item) => item.method_id === id);
-    // This state is older than 1.10, which did not scale and changed the fit: compare with the explicit values.
-    const given = { scale_x: true, scale_y: true };
-    const former = { huber_k: 1.345, max_irls_iter: 5, preset: "chemometrics_1_4_4" };
-    const imported = n4m.RolePipeline.fromStates([[id, given]], [Uint8Array.from(Buffer.from(robust.n4me_base64, "base64"))]);
-    assert.deepEqual(imported.steps, [{ methodId: id, params: { ...given, ...former, centring: "column_median" } }]);
-    assert.deepEqual(imported.fit(xTrain, yTrain).predict(xTest),
-        new n4m.RobustPLS({ ...given, ...former }).fit(xTrain, yTrain).predict(xTest));
     for (const step of [id, "aom_pop.aom_pls", { methodId: id, params: { preset: "chemometrics_1_4_4_l1m" } }]) {
         const fitted = n4m.RolePipeline.fromSteps([step]).fit(xTrain, yTrain);
-        assert.deepEqual(n4m.RolePipeline.fromStates([step], fitted.exportStates()).steps, [step]);
+        const imported = n4m.RolePipeline.fromStates([step], fitted.exportStates());
+        assert.deepEqual(imported.steps, [step]);
+        imported.dispose();
         fitted.dispose();
     }
 }
 
-console.log(`estimator roles: ${fixture.cases.length} unchanged fixture estimators and ${fixture.procedures.length} procedures reproduced in JS/WASM; independent population StandardScale oracle/replay PASS`);
+console.log(`estimator roles: ${fixture.cases.length} estimators and ${fixture.procedures.length} procedures checked in JS/WASM, ${failures} failures`);
 
 // Independent two-sequence population statistics, with physical time spans.
 const ragged = new n4m.RaggedSummary({offsets: [0, 2, 3], time_coordinates: [0, 0.25, 0]});
@@ -557,3 +469,7 @@ for (const scaler of [new n4m.StandardScale(), new n4m.SimpleScale(), new n4m.No
     }
 }
 assert.equal("inverseTransform" in new n4m.SNV(), false);
+
+// Flush the qualification transcript before the independent reference check.
+if (reportOperands) await new Promise(resolve => process.stdout.write("", resolve));
+checkTransferChoice();

@@ -25,11 +25,8 @@ and standard deviation of the normal law: `linear_drift`, `poly_drift`,
 `wavelength_shift`, `wavelength_stretch` and `local_warp`. The default and its
 draws do not change.
 
-`n4m_estimator_import_from_buffer` refuses, with `N4M_ERR_VERSION_INCOMPATIBLE`,
-the N4ME states of EMSC, EPO, COW and icoshift that a writer before ABI 2.29
-(release 1.6.1 or earlier) saved: release 1.10 corrected their calculation and the
-state cannot show it. When a state of an older writer is refused, the message says
-that the model must be fitted again. The wire format is unchanged.
+N4ME, N4MC, N4MF, N4MP and N4MM imports require writer ABI 2.32.
+Fit models saved by earlier releases again. The C signatures are unchanged.
 
 Two symbols are new: `n4m_config_set_sparsity_lambda` and
 `n4m_config_get_sparsity_lambda`. The sparse PLS and sparse PLS-DA fits already
@@ -42,8 +39,7 @@ stays 0.
 returns the input of `n4m_estimator_transform` for `preprocessing.scaling.standard_scale`,
 `simple_scale`, `normalize` and `baseline`; `out` has `n_features_in` columns. Other
 methods return `N4M_ERR_UNSUPPORTED`. A `normalize` state with `feature_min` equal to
-`feature_max` returns `N4M_ERR_NUMERICAL_FAILURE`. N4ME states do not change, and states
-of earlier releases have the inverse too.
+`feature_max` returns `N4M_ERR_NUMERICAL_FAILURE`.
 
 The manifest adds the procedure `diagnostics.paired_bootstrap`, without a C function of its own, and the
 parameters `kernel` and `preset` of `preprocessing.specialized.fck_static`. Their defaults are not written in
@@ -70,11 +66,10 @@ standard deviation for the fit. The default is 0, the published result.
 `n4m_config_set_scale_y` keeps having no effect on that function: its default is
 1, so reading it would change every existing MB-PLS fit. The manifest adds the
 elided parameter `scale_y`, default false, to `models.multiblock.mb_pls` and
-`models.multiblock.mb_pls_standardized_simpls`. States saved before keep loading.
+`models.multiblock.mb_pls_standardized_simpls`.
 
 The manifest adds the elided parameter `centring` and two presets to
-`models.regularized.robust_pls`. States saved before keep their predictions, and a
-new fit uses the default `l1_median`.
+`models.regularized.robust_pls`. The default is `l1_median`.
 
 `n4m_ensemble_random_subspace_pls_fit` accepts 0 for `features_per_subspace`: half of
 the columns. It was refused before. `n4m_outlier_detection_y_outlier_create` accepts 0 for

@@ -104,13 +104,3 @@ test_that("predict() applies prep and exclcols to new rows", {
     saveRDS(both, path)
     expect_equal(predict(readRDS(path), new), predict(both, new))
 })
-
-test_that("a model saved by version 1.10.0 still predicts treated rows", {
-    d <- scattered_spectra(seed = 32)
-    scale_rows <- function(x) x / apply(x, 1L, stats::sd) + 1
-    fit <- pls_mdatools(d$X[d$train, ], d$y[d$train], ncomp = 3L, prep = scale_rows)
-    expected <- predict(fit, d$X[d$new, ])
-    fit[c("prep", "n_features_raw")] <- NULL  # fields that 1.10.0 did not store
-    expect_warning(observed <- predict(fit, scale_rows(d$X[d$new, ])), "without its `prep`")
-    expect_equal(observed, expected, tolerance = 1e-14)
-})

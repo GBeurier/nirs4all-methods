@@ -134,15 +134,6 @@ predict.n4m_recursive_fit <- function(object, newdata = NULL, ...) {
         stop("predict.recursive_pls requires newdata")
     }
     X <- .n4m_method_newdata(object, newdata)
-    if (is.null(object$last_model)) {
-        # Version 1.10.0 stored only the predictions, with 0 for the first rows.
-        if (nrow(X) != length(object$predictions)) {
-            stop("this model was saved without its last window. Fit it again")
-        }
-        warning("this model was saved without its last window: the values are ",
-                "the predictions of the training rows", call. = FALSE)
-        return(replace(object$predictions, seq_len(object$window_size), NA_real_))
-    }
     if (identical(dim(X), dim(object$training_rows)) &&
         isTRUE(all(X == object$training_rows))) {
         return(.n4m_drop_response_dim(matrix(object$predictions, nrow(X))))

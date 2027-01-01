@@ -211,27 +211,6 @@ assert(numel(filtered.exportStates()) == 2);
 roundtrip(filtered, filteredSteps, X);
 filtered.close();
 
-% A new fit keeps the former defaults that an imported state holds for unset parameters.
-robust = 'models.regularized.robust_pls';
-former = n4m.RolePipeline({step(robust, struct('huber_k', 1.345, 'max_irls_iter', int32(5), ...
-    'preset', 'chemometrics_1_4_4'))});
-unset = n4m.RolePipeline({step(robust, struct())});
-Xf = [X; 1.5 * X.^2 - 1; X - 0.3 * X.^3];
-yf = Xf * [1; -2; 0.5] + sin(5 * (1:18)');
-former.fit(Xf, yf);
-unset.fit(Xf, yf);
-presentStates = unset.exportStates();
-present = unset.predict(Xf);
-assert(max(abs(present - former.predict(Xf))) > 1e-6);
-unset.importStates(former.exportStates());
-unset.fit(Xf, yf);
-assert(isequal(unset.predict(Xf), former.predict(Xf)));
-unset.importStates(presentStates);
-unset.fit(Xf, yf);
-assert(isequal(unset.predict(Xf), present));
-former.close();
-unset.close();
-
 % ABI 2.27: the training keep mask of the fit, and retention recipes of
 % sample filters only, whose sole result is that mask.
 Xr = [X; X + 1; X - 1; 2 * X];

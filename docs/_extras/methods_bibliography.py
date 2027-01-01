@@ -1003,8 +1003,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal "
             "complement coordinates and solves score regressions directly. New generic "
             "estimator fits use this profile, with enough columns in both blocks for "
-            "the requested dimensions. Existing serialized affine estimators replay "
-            "their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` "
+            "the requested dimensions. The direct C API accepts `N4M_SOLVER_NIPALS` "
             "for the older centered peel-and-fit algorithm."
         ),
     },

@@ -7,7 +7,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as n4m from "../dist/index.js";
-import { assertN4meReexportEquivalent } from "./_n4me_compat.mjs";
 
 await n4m.loadModule();
 const fx = JSON.parse(readFileSync(
@@ -31,6 +30,12 @@ const xTrain = matrix(fx.x_train);
 const xTest = matrix(fx.x_test);
 const names = fx.feature_names;
 
+function checkStates(pipeline, states) {
+    assert.deepEqual(pipeline.exportStates(), states.map(s => ({
+        methodId: s.method_id, n4me: decode(s.n4me_base64), containsTrainingRows: false,
+    })));
+}
+
 // Positive regression pipeline: filter on y, SNV, PLS scores, ridge.
 {
     const reg = fx.regression;
@@ -38,10 +43,7 @@ const names = fx.feature_names;
                                                  { featureNames: names });
     close(pipeline.predict(xTest, names).data, reg.predict, REPLAY_TOL, "regression predict");
     close(pipeline.transform(xTest).data, reg.transform.flat(), REPLAY_TOL, "regression transform");
-    const exported = pipeline.exportStates();
-    assert.deepEqual(exported.map((s) => s.methodId), reg.states.map((s) => s.method_id));
-    exported.forEach((s, i) => assertN4meReexportEquivalent(n4m,
-        decode(reg.states[i].n4me_base64), s.n4me, `state ${i} bytes`));
+    checkStates(pipeline, reg.states);
     assert.deepEqual(pipeline.stepsInfo().map((s) => s.role),
                      ["sample_filter", "transformer", "transformer", "regressor"]);
     const refit = n4m.RolePipeline.fromSteps(reg.steps).fit(xTrain, fx.y_train, { featureNames: names });
@@ -55,6 +57,7 @@ const names = fx.feature_names;
     const cls = fx.classification;
     const pipeline = n4m.RolePipeline.fromStates(cls.steps, cls.states.map((s) => decode(s.n4me_base64)),
                                                  { featureNames: names, classNames: cls.class_names });
+    checkStates(pipeline, cls.states);
     assert.deepEqual(pipeline.predictLabels(xTest), cls.predict);
     assert.deepEqual(pipeline.classes(), cls.class_names);
     assert.deepEqual(pipeline.labelNames(), cls.class_names);

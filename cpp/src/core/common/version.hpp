@@ -29,4 +29,18 @@ constexpr std::uint32_t abi_int() noexcept {
     return static_cast<std::uint32_t>(N4M_ABI_VERSION_INT);
 }
 
+// Saved states are read from this ABI minor on. Raise it when a calculation or the
+// content of a state changes, so that no old state gives other values than before.
+constexpr std::uint32_t kOldestStateMinor = 32;
+constexpr const char* kOldStateMessage =
+    "the model was saved by an earlier release of Methods: fit it again";
+
+static_assert(kOldestStateMinor <= abi_minor());
+
+constexpr const char* state_minor_error(std::uint64_t minor) noexcept {
+    if (minor < kOldestStateMinor) return kOldStateMessage;
+    if (minor > abi_minor()) return "the model was saved by a later release of Methods";
+    return nullptr;
+}
+
 }  // namespace n4m::core

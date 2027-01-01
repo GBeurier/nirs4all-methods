@@ -302,11 +302,6 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
                                     fold_ids = fold_ids,
                                     external_parameter = external_parameter,
                                     draws = draws))
-  # An object saved by 1.10 lacks the preset added since: it keeps the results of that release.
-  if (object$method_id == "models.regularized.robust_pls" &&
-      !("preset" %in% names(object$params))) {
-    object$params$preset <- "chemometrics_1_4_4"
-  }
   params <- object$params[!vapply(object$params, is.null, logical(1))]
   pointer <- .Call("r_n4m_estimator_fit", object$method_id, params, X, y_matrix,
                    inputs, PACKAGE = "n4m")

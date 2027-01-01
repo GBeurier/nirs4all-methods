@@ -32,16 +32,3 @@ test_that("recursive_pls() has no prediction before the first full window", {
     saveRDS(fit, path)
     expect_equal(predict(readRDS(path), as.data.frame(new)), ols(last, new), tolerance = 1e-9)
 })
-
-test_that("a recursive model saved by version 1.10.0 is not used for other rows", {
-    set.seed(42)
-    data <- data.frame(y = stats::rnorm(40), matrix(stats::rnorm(160), 40))
-    fit <- recursive_pls(y ~ ., data, ncomp = 2L, window_size = 15L)
-    expected <- fit$predictions
-    # 1.10.0 stored neither the training rows nor the last model, and 0 for no prediction.
-    fit[c("training_rows", "last_model")] <- NULL
-    fit$predictions[1:15] <- 0
-    expect_warning(observed <- predict(fit, data), "training rows")
-    expect_equal(observed, expected)
-    expect_error(predict(fit, data[1:10, ]), "Fit it again")
-})

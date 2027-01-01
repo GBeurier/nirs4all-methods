@@ -200,13 +200,12 @@ def test_defaults_and_refusals():
         roles.VariableSortingNormalization(eps=0.25)
 
 
-def test_legacy_n4me_migrates_to_correlation_weighted_snv():
+def test_correlation_weighted_snv_state_identity():
     fixture = (
         Path(__file__).resolve().parents[3]
         / "parity/fixtures/estimator_roles_n4me.json"
     )
     payload = json.loads(fixture.read_bytes())
-    # The fixture keeps the byte-identical historical state under its new method identity.
     case = next(
         row
         for row in payload["cases"]

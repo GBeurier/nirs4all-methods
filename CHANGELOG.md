@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+Fit models and pipelines again if you saved them with an earlier release of Methods. This release cannot load them.
+
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 
 `Ridge` solves its system with a Cholesky factorization: 0.05 s instead of 2.7 s on 5,000 samples and 300 variables. Two steps of refinement keep the accuracy of the former QR, which remains for very small penalties. A grid of penalties computes the product of the matrices once. The AOM methods that fit `Ridge` or `RidgePLS` are 4 to 7 times faster on 400 samples and 120 variables. The QR factorization works by blocks when there are more than 64 columns. Only the last digits of these methods change.

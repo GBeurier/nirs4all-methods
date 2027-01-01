@@ -111,8 +111,7 @@ comparison with the NumPy correlation callable documents this profile.
 Python exposes `n4m.transform.scatter.CorrelationWeightedSNV(eps=...)` and R exposes
 `n4m::n4m_correlation_weighted_snv(eps=...)` through the generic estimator API.
 Direct C callers continue using the historical `n4m_transform_vsn_*` symbols.
-An old N4ME payload tagged with VSN and the `eps` schema loads as a correlation-weighted
-SNV model. An export uses the current ID.
+N4ME records the method ID `preprocessing.scatter.correlation_weighted_snv`.
 [Native implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
 
 The analytic reference evaluates NumPy `corrcoef` and `average` on two training shapes, including

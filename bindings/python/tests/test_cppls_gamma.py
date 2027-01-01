@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """CPPLS against R pls::cppls(lower = gamma, upper = gamma)."""
 
-import base64
 import json
 from pathlib import Path
 
@@ -15,21 +14,6 @@ FIXTURE = json.loads(
         encoding="utf-8"
     )
 )
-# `small` design, first target, gamma=0.9, two components: written by release
-# 1.10.0, which fitted gamma=0.5 whatever the value given.
-STATE_1_10 = (
-    "TjRNRQEAAAACAAAAHwAAAAAAAAAQAAAAbW9kZWxzLnBscy5jcHBscwIAAAAMAAAAbl9jb21wb25lbnRz"
-    "AQAAAAEAAAAAAAAAAgAAAAAAAAAFAAAAZ2FtbWECAAAAAQAAAAAAAADNzMzMzMzsP4IBAAAAAAAABAAA"
-    "AAAAAAABAAAAAAAAAAEAAABONE1NMAEAAAAAAABONE1NAQAAAAIAAAAfAAAAAAAAAAsAAAAAAAAAAAAA"
-    "AAgAAAAAAAAABAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACN7bWg98aw"
-    "PgEAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAADw"
-    "PwAAAAAAAPA/AAAAAAAA8D8AAAAAAADwPwEAAAAAAAAA2Pn+2WJX8z8BAAAAAAAAAAAAAAAAAPA/BAAA"
-    "AAAAAABtAIpdyJDiP7iiieMQnd8/QjnyCA4dy7+AuQ+6L4fXPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPL7tr3/OWNsKn2g79V2yOc="
-)
-PREDICTIONS_1_10 = [3.0832067601403947, 4.213364213614554]
-
-
 def design(name, n_targets):
     data = FIXTURE["designs"][name]
     x, y, x_new = (np.array(data[key], dtype=float) for key in ("X", "Y", "X_new"))
@@ -109,12 +93,3 @@ def test_the_state_writes_the_package_convention_only_with_the_preset():
     assert b"canonical_responses" in model.to_n4me()
     loaded = NativeEstimator.from_n4me(model.to_n4me())
     np.testing.assert_array_equal(loaded.predict(x_new), model.predict(x_new))
-
-
-def test_state_of_release_1_10_keeps_its_predictions():
-    x, y, x_new, _ = design("small", 1)
-    model = NativeEstimator.from_n4me(base64.b64decode(STATE_1_10))
-    assert model.get_params() == {"gamma": 0.9, "n_components": 2, "preset": "none"}
-    np.testing.assert_array_equal(np.ravel(model.predict(x_new)), PREDICTIONS_1_10)
-    refitted = CPPLS(**model.get_params()).fit(x, y).predict(x_new)
-    assert np.abs(np.ravel(refitted) - PREDICTIONS_1_10).max() > 0.1

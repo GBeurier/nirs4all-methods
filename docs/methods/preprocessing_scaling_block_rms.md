@@ -96,7 +96,7 @@ Balancing source magnitudes before early feature fusion or a multiblock model wh
 
 ### Limits and validation
 
-No centering, featurewise scaling or imputation occurs. Input values must be finite, and an unrepresentable fitted scale or transformed value is refused. This is not per-sample L2 normalization. A downstream model's per-column autoscaling or internal branch normalization can absorb the source scalar, so it must not be presented as an effective intervention when that downstream normalization cancels it. The shared role fixture predates this addition; registration is not a cross-binding parity claim.
+No centering, featurewise scaling or imputation occurs. Input values must be finite, and an unrepresentable fitted scale or transformed value is refused. This is not per-sample L2 normalization. A downstream model's per-column autoscaling or internal branch normalization can absorb the source scalar, so it must not be presented as an effective intervention when that downstream normalization cancels it. The shared role fixture checks the fitted scale on held-out rows.
 
 ### Implementation
 

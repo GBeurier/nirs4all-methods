@@ -5987,15 +5987,15 @@
     "catalog/methods/selection.vip_spa.yaml": "f40b78578f215529c3b3e95c2422d701859f53e27228cc7b711bb1cef03d5ac5",
     "catalog/methods/selection.wvc.yaml": "a9eab32a43ce844455ce5b16bc5ececb1b1ddbab17839ea4eec158c7eacb7ebd",
     "catalog/methods/selection.wvc_threshold.yaml": "cd67efa220e75691754aec6023903bc7e9189985d4f40356bf50507d12a1a198",
-    "docs/_extras/method_articles/diagnostics.yaml": "ab45489920ee9ee134c81ef894e4c642396213374f593b79c987c7ec26c33992",
+    "docs/_extras/method_articles/diagnostics.yaml": "c971bf0f52b59e27b816b67dc792e45382273c6e7f1d0458a2bd16e7efa9477c",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
     "docs/_extras/method_articles/models.yaml": "12dcff8201119a50cbc7d4d871e361d85cbf17cce392fb7a0ae98a63a9f39725",
-    "docs/_extras/method_articles/preprocessing.yaml": "6a4dbfd3af1af14cd3ec90d73a3ca4251b6c5d310c1ac5ad2186c94fbf6f191d",
+    "docs/_extras/method_articles/preprocessing.yaml": "3f6b430c2cf970cf080f0345aec91095ca40a7e3f467dfde81c1520a3c1ffb53",
     "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
-    "docs/_extras/methods_bibliography.py": "f6a92e804c4a0ae33273ec7bfc70e75b5437bd5710416a4de1ccc7bdd0dfaa0b",
+    "docs/_extras/methods_bibliography.py": "5806572b84ddbc27f7fe2aa157a06bef5fa1ab3094950c3ab1cecc71008a3cf2",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152",
-    "docs/_extras/scientific_legacy.py": "105e5e3ad8bc67974f661e41a6a158fc96c741e0b12d7d670209f20f6498fb22",
-    "docs/_extras/scientific_remaining.py": "85a692d9b1984221783b860a7085671dbac2731f2ce72ff1e7669f1337abd709"
+    "docs/_extras/scientific_legacy.py": "a57853ea2c281153e3546f7b6672bb197e58e092a26a6cfe8740fe7f8093b718",
+    "docs/_extras/scientific_remaining.py": "dd784d4df00cdedf4cf04fc0027b1e9a7e7eeb1973c1653a6468dee8a224fff1"
   }
 }

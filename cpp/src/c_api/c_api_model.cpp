@@ -17,6 +17,7 @@
 #include "n4m/n4m_version.h"
 
 #include "core/common/context.hpp"
+#include "core/common/version.hpp"
 #include "core/method_result.hpp"
 #include "core/model.hpp"
 
@@ -1436,6 +1437,14 @@ N4M_API n4m_status_t n4m_model_import_from_buffer(
             set_error(ctx, "model serialization format version is not supported");
             return N4M_ERR_VERSION_INCOMPATIBLE;
         }
+        if (abi_major != N4M_ABI_VERSION_MAJOR) {
+            set_error(ctx, "unsupported N4MM writer ABI major version");
+            return N4M_ERR_VERSION_INCOMPATIBLE;
+        }
+        if (const char* reason = n4m::core::state_minor_error(abi_minor)) {
+            set_error(ctx, reason);
+            return N4M_ERR_VERSION_INCOMPATIBLE;
+        }
         // Validate every vector and the complete payload without allocating.
         // The payload itself is the allocation budget: decoded double storage
         // cannot exceed its encoded vector bytes. Keep inspection and import
@@ -1451,18 +1460,7 @@ N4M_API n4m_status_t n4m_model_import_from_buffer(
             set_error(ctx, "corrupt model buffer payload");
             return N4M_ERR_CORRUPT_BUFFER;
         }
-        if (abi_major != N4M_ABI_VERSION_MAJOR ||
-            abi_minor != N4M_ABI_VERSION_MINOR ||
-            abi_patch != N4M_ABI_VERSION_PATCH) {
-            as_core(ctx)->set_errorf(
-                "model writer ABI was %u.%u.%u; current ABI is %u.%u.%u",
-                abi_major, abi_minor, abi_patch,
-                static_cast<unsigned>(N4M_ABI_VERSION_MAJOR),
-                static_cast<unsigned>(N4M_ABI_VERSION_MINOR),
-                static_cast<unsigned>(N4M_ABI_VERSION_PATCH));
-        } else {
-            as_core(ctx)->clear_error();
-        }
+        as_core(ctx)->clear_error();
         *out_model = imported.release();
         return N4M_OK;
     } catch (const std::bad_alloc&) {

@@ -75,9 +75,6 @@ class Resampler(_HandleEstimator):
 
     _C_PREFIX = "n4m_transform_resampler"
 
-    # An object pickled by 1.10 has no such attribute.
-    tgt_min = tgt_step = tgt_n = None
-
     def __init__(
         self,
         target_wavelengths: Sequence[float] | None = None,
@@ -219,8 +216,6 @@ class RangeDiscretizer(StatelessOperator):
     """Integer binning against monotonic numeric edges."""
 
     _C_PREFIX = "n4m_transform_range_discretizer"
-
-    edges_csv = None  # an object pickled by 1.10 has no such attribute
 
     def __init__(self, edges: Sequence[float] | None = None, edges_csv: str | None = None):
         super().__init__()

@@ -934,7 +934,7 @@ preprocessing.scaling.block_rms:
   quantitative: true
   parameters: {}
   validation: >-
-    The shared role fixture predates this addition; registration is not a cross-binding parity claim.
+    The shared role fixture checks the fitted scale on held-out rows.
 
 preprocessing.scaling.log_transform:
   purpose: >-
@@ -1374,8 +1374,7 @@ preprocessing.scatter.correlation_weighted_snv:
     Python exposes `n4m.transform.scatter.CorrelationWeightedSNV(eps=...)` and R exposes
     `n4m::n4m_correlation_weighted_snv(eps=...)` through the generic estimator API.
     Direct C callers continue using the historical `n4m_transform_vsn_*` symbols.
-    An old N4ME payload tagged with VSN and the `eps` schema loads as a correlation-weighted
-    SNV model. An export uses the current ID.
+    N4ME records the method ID `preprocessing.scatter.correlation_weighted_snv`.
     [Native implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
 
 preprocessing.scatter.vsn:

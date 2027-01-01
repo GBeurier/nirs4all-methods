@@ -958,7 +958,7 @@ impl Estimator {
         )?;
         Ok(out != 0)
     }
-    /// Portable fitted state readable by every n4m binding. States that
+    /// Portable fitted state for all bindings of this release. States that
     /// retain training rows ([`Estimator::contains_training_rows`]) export
     /// only when `allow_training_rows` is set.
     pub fn to_n4me(&self, ctx: &Context, allow_training_rows: bool) -> Result<Vec<u8>, Error> {
@@ -995,6 +995,7 @@ impl Estimator {
     }
     /// Fitted estimator rebuilt from N4ME bytes, within the context's state
     /// size limit ([`Context::set_max_state_bytes`], 256 MiB by default).
+    /// Models saved by earlier releases must be fitted again.
     pub fn from_n4me(ctx: &Context, bytes: &[u8]) -> Result<Self, Error> {
         let mut raw = ptr::null_mut();
         check(

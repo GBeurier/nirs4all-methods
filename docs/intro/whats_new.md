@@ -4,8 +4,8 @@ Version 1.11 adds two classifiers, a PLS that forecasts and methods for syntheti
 methods and gives more
 methods the default settings of their paper. If you update from version 1.10,
 read the two tables below: some results change when you leave a setting at its
-default. A model that you saved with 1.10 keeps its predictions, and also its
-settings when you load it and fit it again.
+default. Fit models saved with earlier releases again, specifying any settings
+you want to keep.
 
 The [changelog](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md)
 lists every change, with its size on measured or simulated data.
@@ -151,13 +151,6 @@ The earlier results of these methods were wrong in the cases below.
 - Several methods gave other results when the spectra or the reference values
   were in another unit, or when you asked for more components than the spectra
   hold. The changelog names them.
-
-## Models saved before version 1.10
-
-Version 1.10 corrected [EMSC](../methods/pp_emsc.md), [EPO](../methods/pp_epo.md),
-[COW](../methods/pp_cow_align.md) and [icoshift](../methods/pp_icoshift_align.md). A
-model with one of them, saved by version 1.6.1 or earlier, loaded in 1.10 but
-predicted other values. Version 1.11 refuses it and asks you to fit it again.
 
 ## Packages
 

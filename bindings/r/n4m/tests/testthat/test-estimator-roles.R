@@ -1,11 +1,6 @@
 # Generic estimator roles (ABI 2.13, 2.14): R facade and cross-language N4ME states.
-fresh_fixture <- Sys.getenv("N4M_ROLE_FIXTURE_R")
-source(if (nzchar(fresh_fixture)) fresh_fixture else testthat::test_path("fixture-estimator-roles.R"))
-
+source(testthat::test_path("fixture-estimator-roles.R"))
 fx <- estimator_roles_fixture
-refits <- new.env()
-source(testthat::test_path("fixture-estimator-roles-refits.R"), local = refits)
-refits <- refits$estimator_role_refits
 # Fixture outputs come from Linux x86-64; iterative kernels drift by a few ulps
 # on other platforms, so replays compare at 1e-9.
 replay_tol <- 1e-9
@@ -67,31 +62,22 @@ fit_inputs <- function(names) {
   all[names]
 }
 
-testthat::test_that("writer ABI comparison retains checksum and learned state refusals", {
-  # This helper validates the historical writer header and its checksum.
-  historical <- new.env()
-  source(testthat::test_path("fixture-estimator-roles.R"), local = historical)
-  cases <- historical$estimator_roles_fixture$cases
+testthat::test_that("imports reject corrupt checksums and changed fits have different bytes", {
+  cases <- fx$cases
   case <- Filter(function(item) item$method_id == "models.regularized.ridge", cases)[[1L]]
   original <- hex_to_raw(case$n4me)
   current <- n4m_estimator_export(n4m_estimator_import(original))
-  testthat::expect_true(assert_n4me_reexport_equivalent(original, current))
+  testthat::expect_identical(current, original)
   # A checksum byte is never ignored before validating the full packet.
   corrupt <- current
   corrupt[[length(corrupt)]] <- as.raw(bitwXor(as.integer(corrupt[[length(corrupt)]]), 1L))
-  testthat::expect_error(assert_n4me_reexport_equivalent(original, corrupt))
   testthat::expect_error(n4m_estimator_import(corrupt))
   # A genuinely fitted native state with changed targets must compare unequal.
   other <- n4m_estimator_fit(do.call(constructors[[case$method_id]], case$params),
                              fx$x_train, fx$y_train + 1)
   changed <- n4m_estimator_export(other)
   testthat::expect_s3_class(n4m_estimator_import(changed), "n4m_regressor")
-  testthat::expect_error(assert_n4me_reexport_equivalent(original, changed))
-  # Recomputing the checksum cannot conceal an unexpected writer ABI.
-  foreign <- current
-  foreign[13:16] <- writeBin(as.integer(n4m_abi_version()[[2L]] + 1L), raw(), size = 4L, endian = "little")
-  foreign[(length(foreign) - 7L):length(foreign)] <- .n4me_fnv(head(foreign, -8L))
-  testthat::expect_error(assert_n4me_reexport_equivalent(original, foreign))
+  testthat::expect_false(identical(original, changed))
 })
 
 testthat::test_that("a composite filter with one kernel is that kernel", {
@@ -181,31 +167,16 @@ for (case in fx$cases) {
         testthat::expect_error(n4m_estimator_export(est), "training rows")
       }
       reexported <- n4m_estimator_export(est, allow_training_rows = TRUE)
-      if (nzchar(fresh_fixture)) {
-        testthat::expect_identical(reexported, bytes)
-      } else {
-        writer <- if (is.null(case$writer_abi)) c(2L, 15L, 0L) else case$writer_abi
-        testthat::expect_true(assert_n4me_reexport_equivalent(bytes, reexported, writer))
-      }
+      testthat::expect_identical(reexported, bytes)
     })
 
     testthat::test_that(paste("R fit reproduces the Python fit:", case$method_id), {
-      control <- if (!nzchar(fresh_fixture)) refits[[case$method_id]]
-      # A refit control replaces the stored outputs whose fresh fit changed.
-      fresh <- case
-      for (field in c("mask", "predict_labels", "decision_function", "selected_indices", "transform")) {
-        if (!is.null(control[[field]])) fresh[[field]] <- control[[field]]
-      }
-      params <- if (is.null(control$params)) case$params else control$params
-      train <- if (is.null(control$x_train)) fx$x_train else control$x_train
-      evaluate <- if (is.null(control$x_test)) fx$x_test else control$x_test
-      spec <- do.call(constructors[[case$method_id]], params)
-      target <- if (!is.null(control$y_train)) control$y_train else
-        if (!is.null(case[["y"]])) fx[[case[["y"]]]] else
-          if (is.null(case$classes)) fx$y_train else fx$labels_train
-      fitted <- do.call(n4m_estimator_fit, c(list(spec, train, target), fit_inputs(case$fit_inputs)))
-      if (!is.null(fresh$mask)) {
-        check_numeric(as.numeric(n4m_sample_mask(fitted, fx$x_test, fx$y_test)), fresh$mask, 0,
+      spec <- do.call(constructors[[case$method_id]], case$params)
+      target <- if (!is.null(case[["y"]])) fx[[case[["y"]]]] else
+        if (is.null(case$classes)) fx$y_train else fx$labels_train
+      fitted <- do.call(n4m_estimator_fit, c(list(spec, fx$x_train, target), fit_inputs(case$fit_inputs)))
+      if (!is.null(case$mask)) {
+        check_numeric(as.numeric(n4m_sample_mask(fitted, fx$x_test, fx$y_test)), case$mask, 0,
                       case$method_id, "fit", "mask")
       }
       if (is.null(case$n4me)) return(invisible())
@@ -213,78 +184,26 @@ for (case in fx$cases) {
       saveRDS(fitted, path)
       restored <- readRDS(path)
       if (!is.null(case[["predict"]])) {
-        expected <- if (is.null(control[["predict"]])) case[["predict"]] else control[["predict"]]
-        if (!nzchar(fresh_fixture) && identical(case$method_id, "models.multiblock.mb_pls")) {
-          # case$predict is the LEGACY historical MBPLS expectation (kept for the
-          # old N4ME replay above). A fresh generic fit is the canonical
-          # scale_x = 0 configuration, whose same-engine reference is the public
-          # n4m_affine_fit('mb_pls', ...) (center_x = 1, scale_x = 0, NIPALS).
-          # Same-kernel interoperability, not an independent oracle.
-          reference <- n4m_affine_fit("mb_pls", fx$x_train, fx$y_train,
-            n_components = if (is.null(case$params$n_components)) 2L else case$params$n_components,
-            params = list(block_sizes = fx$blocks))
-          expected <- predict(reference, fx$x_test)
-        }
-        check_numeric(predict(fitted, evaluate), expected, 1e-9,
+        check_numeric(predict(fitted, fx$x_test), case[["predict"]], 1e-9,
                       case$method_id, "fit", "prediction")
-        testthat::expect_identical(predict(restored, evaluate), predict(fitted, evaluate))
+        testthat::expect_identical(predict(restored, fx$x_test), predict(fitted, fx$x_test))
       }
-      if (!is.null(fresh$selected_indices)) {
-        testthat::expect_equal(n4m_selected_indices(fitted), fresh$selected_indices + 1)
+      if (!is.null(case$selected_indices)) {
+        testthat::expect_equal(n4m_selected_indices(fitted), case$selected_indices + 1)
         testthat::expect_identical(n4m_selected_indices(restored), n4m_selected_indices(fitted))
       }
-      if (!is.null(fresh$transform)) {
-        check_numeric(n4m_estimator_transform(fitted, fx$x_test), fresh$transform, 1e-9,
+      if (!is.null(case$transform)) {
+        check_numeric(n4m_estimator_transform(fitted, fx$x_test), case$transform, 1e-9,
                       case$method_id, "fit", "transform")
       }
       if (!is.null(case$classes)) {
-        check_classifier(fitted, fresh, 1e-9, "fit")
+        check_classifier(fitted, case, 1e-9, "fit")
         testthat::expect_identical(predict(restored, fx$x_test, type = "decision"),
                                    predict(fitted, fx$x_test, type = "decision"))
       }
     })
   })
 }
-
-# These states of an earlier release hold defaults that changed in 1.11.
-testthat::test_that("a pipeline of an earlier release keeps its former defaults in a new fit", {
-  testthat::skip_if(nzchar(fresh_fixture), "states of the present version")
-  for (id in c("aom_pop.aom_pls", "aom_pop.aom_pls_superblock", "models.local.lw_pls",
-               "models.ensembles.random_subspace_pls")) {
-    case <- Filter(function(case) case$method_id == id, fx$cases)[[1L]]
-    steps <- list(list(method_id = id, params = case$params))
-    check <- function(object) {
-      fitted <- n4m_estimator_fit(object, fx$x_train, fx$y_train)
-      testthat::expect_equal(predict(fitted, fx$x_test), case[["predict"]], tolerance = 1e-9)
-      fitted
-    }
-    imported <- n4m_role_pipeline_import(steps, list(hex_to_raw(case$n4me)))
-    again <- check(imported)
-    testthat::expect_identical(again$steps, imported$steps)
-    # As readRDS() gives an object of 1.10: the steps of the user and no mark of the release.
-    saved <- imported
-    saved$steps <- n4m_role_pipeline(steps)$steps
-    saved$state <- list2env(as.list(imported$state))
-    saved$state$release <- NULL
-    path <- tempfile(fileext = ".rds")
-    saveRDS(saved, path)
-    testthat::expect_identical(check(readRDS(path))$steps, imported$steps)
-  }
-  robust <- Filter(function(case) case$method_id == "models.regularized.robust_pls", fx$cases)[[1L]]
-  # This state is older than 1.10, which did not scale and changed the fit: compare with the explicit values.
-  given <- list(scale_x = TRUE, scale_y = TRUE)
-  former <- list(huber_k = 1.345, max_irls_iter = 5, preset = "chemometrics_1_4_4")
-  fit <- function(object) predict(n4m_estimator_fit(object, fx$x_train, fx$y_train), fx$x_test)
-  expected <- fit(do.call(n4m_robust_pls, c(given, former)))
-  imported <- n4m_role_pipeline_import(list(list(method_id = robust$method_id, params = given)),
-                                       list(hex_to_raw(robust$n4me)))
-  testthat::expect_identical(imported$steps[[1L]]$params[names(former)], former)
-  testthat::expect_identical(fit(imported), expected)
-  # A single model of 1.10 has its former defaults, but not the parameters added since.
-  model <- n4m_robust_pls(huber_k = 1.345, max_irls_iter = 5L, scale_x = TRUE, scale_y = TRUE)
-  model$params[c("centring", "preset")] <- NULL
-  testthat::expect_identical(fit(model), expected)
-})
 
 testthat::test_that("a pipeline of the present release keeps its steps", {
   for (step in list("models.regularized.robust_pls", "aom_pop.aom_pls",
@@ -394,6 +313,7 @@ testthat::test_that("the native manifest and constructor lookup cover every meth
   testthat::expect_length(ids, length(constructors))
   testthat::expect_setequal(ids, names(constructors))
   testthat::expect_setequal(ids, names(roles))
+  testthat::expect_setequal(ids, vapply(c(fx$cases, fx$procedures), `[[`, "", "method_id"))
   for (method in manifest$methods) {
     id <- method$method_id
     testthat::expect_identical(roles[[id]], unlist(method$roles, use.names = FALSE))

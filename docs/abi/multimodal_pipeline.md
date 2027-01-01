@@ -74,9 +74,9 @@ and publishes only a fully valid predictor. It never fits and contains no
 training rows. Export/import buffers are caller owned; the appropriate native
 destroy function releases the handle.
 
-The existing recipe count/order and N4MF format 1 already encode this selection.
-Canonical four-source payloads retain the same layout and bytes; import also
-validates selected count, order, weights and schema identity before publishing.
+Import requires writer ABI 2.32 for the N4MF pipeline and its nested N4ME
+states. It validates the selected count, order, weights and schema identity
+before publishing the predictor.
 The C structures and exported symbols are unchanged.
 
 The canonical public recipe declaration is:

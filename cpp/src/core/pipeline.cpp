@@ -14,6 +14,7 @@
 
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
+#include "core/common/version.hpp"
 #include "core/preprocessing/derivatives/savitzky_golay.h"
 #include "core/preprocessing/scatter/msc.h"
 #include "core/preprocessing/scatter/snv.h"
@@ -2238,8 +2239,12 @@ n4m_status_t Pipeline::import_from_buffer(Context& ctx, const void* buffer,
     const std::uint32_t minor = reader.u32();
     (void)reader.u32();  // writer ABI patch
     if (format != N4M_PIPELINE_SERIALIZATION_FORMAT_VERSION ||
-        major != N4M_ABI_VERSION_MAJOR || minor > N4M_ABI_VERSION_MINOR) {
+        major != N4M_ABI_VERSION_MAJOR) {
         ctx.set_error("N4MP format or writer ABI is incompatible");
+        return N4M_ERR_VERSION_INCOMPATIBLE;
+    }
+    if (const char* reason = state_minor_error(minor)) {
+        ctx.set_error(reason);
         return N4M_ERR_VERSION_INCOMPATIBLE;
     }
     const std::uint64_t features = reader.u64();

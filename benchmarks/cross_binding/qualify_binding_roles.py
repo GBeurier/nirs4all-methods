@@ -387,14 +387,12 @@ def main() -> int:
     if (args.out / "binding-role-evidence-v1.json").exists():
         raise FileExistsError(f"Binding role evidence already exists in {args.out}")
     native = args.native.resolve()
-    fixture_path = args.out / "fresh-roles.json"
-    r_fixture = args.out / "fresh-roles.R"
+    fixture_path = ROOT / "parity/fixtures/estimator_roles_n4me.json"
+    r_fixture = ROOT / "bindings/r/n4m/tests/testthat/fixture-estimator-roles.R"
     env = {
         **os.environ,
         "N4M_LIB_PATH": str(native),
         "N4M_LIBRARY_PATH": str(native),
-        "N4M_ROLE_FIXTURE": str(fixture_path),
-        "N4M_ROLE_FIXTURE_R": str(r_fixture),
         "OCTAVE_PATH": str(args.octave_package.resolve()),
         "OPENBLAS_NUM_THREADS": "1",
         "OMP_NUM_THREADS": "1",
@@ -422,18 +420,13 @@ def main() -> int:
     python, _ = run_route(
         args.out,
         "python",
-        [
-            sys.executable,
-            "scripts/generate_estimator_fixtures.py",
-            "--out",
-            str(fixture_path),
-            "--r-out",
-            str(r_fixture),
-        ],
+        [sys.executable, "scripts/generate_estimator_fixtures.py", "--check"],
         env,
     )
     if python["exit"]:
-        raise RuntimeError(f"Fixture generation failed. See {python['stderr']['path']}")
+        raise RuntimeError(
+            f"Fixture verification failed. See {python['stderr']['path']}"
+        )
     fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
     native_artifact = artifact(args.out, native)
     case_groups = {"cases": "fit", "procedures": "run"}
@@ -496,7 +489,7 @@ def main() -> int:
     jobs = (
         (
             "js_wasm",
-            ["node", "bindings/js/test/run_estimator_roles.mjs"],
+            ["node", "bindings/js/test/run_estimator_roles.mjs", "--report-operands"],
             json_lines,
             wasm_artifacts,
         ),
@@ -520,7 +513,7 @@ def main() -> int:
                 "--quiet",
                 "--norc",
                 "--eval",
-                f"addpath('{DRIVERS}'); exit(!role_pipeline(getenv('N4M_ROLE_FIXTURE')))",
+                f"addpath('{DRIVERS}'); exit(!role_pipeline('{fixture_path.relative_to(ROOT)}'))",
             ],
             json_lines,
             octave_artifacts,

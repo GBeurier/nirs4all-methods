@@ -11,9 +11,6 @@ use n4m::{Context, ErrorKind, MatrixRef};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-#[path = "support/n4me_compat.rs"]
-mod n4me_compat;
-
 static_assertions::assert_not_impl_any!(Estimator: Send, Sync);
 static_assertions::assert_not_impl_any!(Params: Send, Sync);
 static_assertions::assert_not_impl_any!(roles::MethodResult: Send, Sync);
@@ -108,23 +105,6 @@ fn ints(value: &Value) -> Vec<i64> {
 /// Fixture outputs were computed on Linux x86-64; iterative kernels drift by a
 /// few ulps elsewhere (FMA contraction), so replays compare at 1e-9.
 const REPLAY_TOL: f64 = 1e-9;
-
-/// Fresh canonical `models.multiblock.mb_pls` prediction on the fixture `x_test` (see its use below).
-/// Methods 1.7.0 Westerhuis MB-PLS; R multiblock 0.8.10 `mbpls` with its defaults agrees within 1.4e-15.
-const MBPLS_FRESH_CANONICAL_PREDICT: [f64; 12] = [
-    0.3188047872442812,
-    1.9709732563778952,
-    -1.0974421973267598,
-    -3.2579020409447264,
-    1.8392436009527648,
-    -2.5780590222663866,
-    0.10930332073476778,
-    2.5258236554359517,
-    0.4239700653850149,
-    1.4071116028609347,
-    1.8831249522228934,
-    0.2419769677052903,
-];
 
 fn close(actual: &[f64], expected: &[f64], tol: f64, label: &str) {
     assert_eq!(actual.len(), expected.len(), "{label}: length");
@@ -649,26 +629,13 @@ fn procedures_split_augment_and_run() {
 #[test]
 fn replays_the_cross_language_fixture() {
     let ctx = Context::new().unwrap();
-    let fresh_path = std::env::var_os("N4M_ROLE_FIXTURE");
-    if fresh_path.is_some() {
-        let mode = if cfg!(feature = "dynamic") {
-            "dynamic"
-        } else {
-            "linked"
-        };
-        println!("N4M_BINDING_RUNTIME {mode} {}", env!("CARGO_PKG_VERSION"));
-    }
-    let fx = fresh_path.as_ref().map_or_else(fixture, |path| {
-        serde_json::from_slice(&std::fs::read(path).expect("fresh fixture")).expect("fresh JSON")
-    });
-    let refits: Value = if fresh_path.is_none() {
-        serde_json::from_str(include_str!(
-            "../../../../parity/fixtures/estimator_roles_refits.json"
-        ))
-        .expect("canonical refit fixture")
+    let mode = if cfg!(feature = "dynamic") {
+        "dynamic"
     } else {
-        Value::Null
+        "linked"
     };
+    println!("N4M_BINDING_RUNTIME {mode} {}", env!("CARGO_PKG_VERSION"));
+    let fx = fixture();
     let x_train = Dense::new(&fx["x_train"]);
     let x_test = Dense::new(&fx["x_test"]);
     let y_train = Dense::new(&fx["y_train"]);
@@ -689,38 +656,27 @@ fn replays_the_cross_language_fixture() {
         .iter()
         .map(|method| method.method_id.as_str())
         .collect();
-    if fresh_path.is_some() {
-        assert_eq!(
-            listed, declared,
-            "the current fixture covers every manifest method"
-        );
-    } else {
-        assert!(
-            listed.is_subset(&declared),
-            "the historical fixture refers to known methods"
-        );
-    }
+    assert_eq!(listed, declared, "the fixture covers every manifest method");
+    assert_eq!(listed.len(), cases.len() + procedures.len());
 
     let close = |actual: &[f64], expected: &[f64], tol: f64, label: &str| {
         close(actual, expected, tol, label);
-        if fresh_path.is_some() {
-            let maximum = actual
-                .iter()
-                .zip(expected)
-                .map(|(a, e)| (a - e).abs() / (1.0 + e.abs()))
-                .fold(0.0, f64::max);
-            println!(
-                "BINDING_ROLE_OPERAND {}",
-                serde_json::json!({
-                    "label": label,
-                    "samples": actual.len(),
-                    "max_scaled_error": maximum,
-                    "tolerance": tol,
-                    "actual": actual,
-                    "reference": expected,
-                })
-            );
-        }
+        let maximum = actual
+            .iter()
+            .zip(expected)
+            .map(|(a, e)| (a - e).abs() / (1.0 + e.abs()))
+            .fold(0.0, f64::max);
+        println!(
+            "BINDING_ROLE_OPERAND {}",
+            serde_json::json!({
+                "label": label,
+                "samples": actual.len(),
+                "max_scaled_error": maximum,
+                "tolerance": tol,
+                "actual": actual,
+                "reference": expected,
+            })
+        );
     };
     let check = |est: &Estimator, case: &Value, tol: f64, label: &str, evaluate: MatrixRef<'_>| {
         let caps = est.capabilities().unwrap();
@@ -799,82 +755,25 @@ fn replays_the_cross_language_fixture() {
     let mut imported = 0;
     for case in cases {
         let method_id = case["method_id"].as_str().unwrap();
-        let control = &refits[method_id];
-        let params = params_for(
-            &ctx,
-            method_id,
-            control.get("params").unwrap_or(&case["params"]),
-        );
+        let params = params_for(&ctx, method_id, &case["params"]);
         let mut fitted = Estimator::new(&ctx, method_id, Some(&params)).unwrap();
-        let train = control.get("x_train").map(Dense::new);
-        let evaluate = control.get("x_test").map(Dense::new);
-        let x_fit = train.as_ref().map_or(xt, Dense::view);
-        let x_eval = evaluate.as_ref().map_or(xtest, Dense::view);
-        let response = control.get("y_train").map(Dense::new).or_else(|| {
-            case.get("y")
-                .map(|name| Dense::new(&fx[name.as_str().unwrap()]))
-        });
+        let response = case
+            .get("y")
+            .map(|name| Dense::new(&fx[name.as_str().unwrap()]));
         let base = if case.get("classes").is_some() {
-            FitInputs::new(x_fit).labels(&labels)
+            FitInputs::new(xt).labels(&labels)
         } else if let Some(response) = &response {
-            FitInputs::new(x_fit).y(response.view())
+            FitInputs::new(xt).y(response.view())
         } else {
-            FitInputs::new(x_fit).y(y_train.view())
+            FitInputs::new(xt).y(y_train.view())
         };
         fitted
             .fit(&ctx, &extra.add(base, &case["fit_inputs"], None))
             .unwrap_or_else(|e| panic!("{method_id} fit: {e}"));
-        // Fresh MBPLS is the canonical scale_x = 0 configuration; the frozen `case["predict"]` is the
-        // LEGACY expectation and stays only for the old-packet replay below. The fresh reference is
-        // the Methods 1.7.0 Westerhuis MB-PLS prediction, checked against R `multiblock::mbpls`.
-        let fresh_case;
-        let fresh: &Value = if fresh_path.is_none() && method_id == "models.multiblock.mb_pls" {
-            let mut with_literal = case.clone();
-            with_literal["predict"] = serde_json::json!(MBPLS_FRESH_CANONICAL_PREDICT);
-            fresh_case = with_literal;
-            &fresh_case
-        } else if [
-            "predict",
-            "mask",
-            "predict_labels",
-            "decision_function",
-            "selected_indices",
-            "transform",
-        ]
-        .iter()
-        .any(|field| control.get(field).is_some())
-        {
-            // A refit control replaces the stored outputs whose fresh fit changed.
-            let mut with_literal = case.clone();
-            for field in [
-                "predict",
-                "mask",
-                "predict_labels",
-                "decision_function",
-                "selected_indices",
-                "transform",
-            ] {
-                if let Some(value) = control.get(field) {
-                    with_literal[field] = value.clone();
-                }
-            }
-            fresh_case = with_literal;
-            &fresh_case
-        } else {
-            case
-        };
-        check(
-            &fitted,
-            fresh,
-            1e-9,
-            &format!("{method_id} Rust fit"),
-            x_eval,
-        );
+        check(&fitted, case, 1e-9, &format!("{method_id} Rust fit"), xtest);
 
         let Some(encoded) = case["n4me_base64"].as_str() else {
-            if fresh_path.is_some() {
-                println!("BINDING_ROLE_PASS {method_id} fit");
-            }
+            println!("BINDING_ROLE_PASS {method_id} fit");
             continue; // train-only filter without a serializable state
         };
         let payload = STANDARD.decode(encoded).unwrap();
@@ -882,24 +781,8 @@ fn replays_the_cross_language_fixture() {
         assert_eq!(est.method_id().unwrap(), method_id);
         check(&est, case, REPLAY_TOL, method_id, xtest);
         let reexported = est.to_n4me(&ctx, true).unwrap();
-        if fresh_path.is_some() {
-            assert!(payload == reexported, "{method_id} changed on re-export");
-            println!("BINDING_ROLE_PASS {method_id} fit_and_replay");
-        } else {
-            let writer: Vec<u32> = case["writer_abi"]
-                .as_str()
-                .unwrap_or("2.15.0")
-                .split('.')
-                .map(|v| v.parse().unwrap())
-                .collect();
-            n4me_compat::assert_reexport_equivalent_from(
-                &ctx,
-                &payload,
-                &reexported,
-                method_id,
-                (writer[0], writer[1], writer[2]),
-            );
-        }
+        assert!(payload == reexported, "{method_id} changed on re-export");
+        println!("BINDING_ROLE_PASS {method_id} fit_and_replay");
         imported += 1;
     }
 
@@ -1021,9 +904,7 @@ fn replays_the_cross_language_fixture() {
             }
             runs += 1;
         }
-        if fresh_path.is_some() {
-            println!("BINDING_ROLE_PASS {method_id} run");
-        }
+        println!("BINDING_ROLE_PASS {method_id} run");
     }
     assert_eq!(folds + augmented + runs, procedures.len());
     println!(
@@ -1067,8 +948,7 @@ fn ragged_summary_matches_independent_population_statistics() {
     );
 }
 
-/// Mixtures, samplers, detector noise, ATR and the normal law of the augmenters postdate the frozen
-/// fixture. The stored references come from SciPy, NumPy and tmm (`parity/synthesis_reference.py`).
+/// The stored references come from SciPy, NumPy and tmm (`parity/synthesis_reference.py`).
 #[test]
 fn synthesis_methods_give_the_stored_references() {
     let ctx = Context::new().unwrap();
@@ -1157,7 +1037,7 @@ fn paired_bootstrap_gives_the_stored_intervals() {
     }
 }
 
-/// AOM-PLS-DA postdates the frozen fixture. Its stored reference is an enumeration by
+/// The AOM-PLS-DA reference is an enumeration by
 /// `pls::simpls.fit` and scikit-learn.
 #[test]
 fn aom_pls_da_gives_the_enumerated_selection_and_probabilities() {
@@ -1211,8 +1091,7 @@ fn aom_pls_da_gives_the_enumerated_selection_and_probabilities() {
     }
 }
 
-/// The AOM-Ridge classifier postdates the frozen fixture. Its stored reference is an
-/// enumeration by scikit-learn.
+/// The AOM-Ridge reference is an enumeration by scikit-learn.
 #[test]
 fn aom_ridge_classifier_gives_the_enumerated_penalty_and_probabilities() {
     let ctx = Context::new().unwrap();
@@ -1266,7 +1145,7 @@ fn aom_ridge_classifier_gives_the_enumerated_penalty_and_probabilities() {
     }
 }
 
-/// Koopman PLS postdates the frozen fixture. Its stored reference is scikit-learn for the PLS and
+/// The Koopman PLS reference uses scikit-learn for the PLS and
 /// PyDMD for the dynamics.
 #[test]
 fn koopman_pls_gives_the_forecasts_of_the_reference() {
@@ -1310,9 +1189,7 @@ fn koopman_pls_gives_the_forecasts_of_the_reference() {
     }
 }
 
-/// OPLS (`models.pls.opls`) postdates the frozen fixture. Same contract as the accepted JS and C++
-/// checks: surface and effective flags, native N4ME replay of predictions, scores and bytes. Its
-/// kernel fixture oracle stays in the native `models_pls` suite (not duplicated here).
+/// Check OPLS flags, predictions, scores and exact N4ME replay.
 #[test]
 fn opls_role_surface_and_native_state_replay() {
     let ctx = Context::new().unwrap();
@@ -1363,8 +1240,7 @@ fn opls_role_surface_and_native_state_replay() {
     assert_eq!(replay.to_n4me(&ctx, false).unwrap(), state);
 }
 
-/// `utilities.finite_column_quantiles` (generic procedure/result contract) postdates the frozen
-/// fixture; the literals are those of the accepted JS/WASM check (`run_finite_column_quantiles.mjs`).
+/// Use the same values as the JS/WASM check in `run_finite_column_quantiles.mjs`.
 #[test]
 fn finite_column_quantiles_literal_contract() {
     let ctx = Context::new().unwrap();

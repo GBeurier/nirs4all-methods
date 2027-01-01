@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import copy
 import pickle
 import subprocess
@@ -104,37 +103,6 @@ def test_recursive_pls_scores_the_predicted_rows_only():
     assert np.isnan(predictions[:window]).all()
     np.testing.assert_allclose(predictions[window:], rolling, rtol=0, atol=1e-9)
     assert model.score(x, y) == pytest.approx(r2_score(y[window:], rolling), abs=1e-9)
-
-
-# Written by nirs4all-methods 1.10.0 with NumPy 2.4.6:
-#   model = RecursivePLSRegression(n_components=1, window_size=3).fit(x, y)
-#   base64.b64encode(pickle.dumps(model, protocol=4))
-# with the x and y of the test below.
-_RECURSIVE_PLS_OF_1_10 = """
-gASV7QEAAAAAAACMGnBsczRhbGwuc2tsZWFybi5faW5fc2FtcGxllIwWUmVjdXJzaXZlUExTUmVn
-cmVzc2lvbpSTlCmBlH2UKIwMbl9jb21wb25lbnRzlEsBjAt3aW5kb3dfc2l6ZZRLA4wMcHJlZGlj
-dGlvbnNflIwWbnVtcHkuX2NvcmUubXVsdGlhcnJheZSMDF9yZWNvbnN0cnVjdJSTlIwFbnVtcHmU
-jAduZGFycmF5lJOUSwCFlEMBYpSHlFKUKEsBSweFlGgLjAVkdHlwZZSTlIwCZjiUiYiHlFKUKEsD
-jAE8lE5OTkr/////Sv////9LAHSUYolDOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPV7bolTvxlA
-YZSpeK5ZGUA6De68SB0jQAAAAAAAACpAlHSUYowObl9mZWF0dXJlc19pbl+USwKMCF95X25kaW1f
-lEsBjAlfWF90cmFpbl+UaApoDUsAhZRoD4eUUpQoSwFLB0sChpRoF4lDcAAAAAAAAAAAAAAAAAAA
-8D8AAAAAAADwPwAAAAAAAAhAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAhAAAAAAAAAFEAAAAAAAAAQ
-QAAAAAAAAABAAAAAAAAAFEAAAAAAAAAQQAAAAAAAABhAAAAAAAAA8D+UdJRidWIu
-"""
-
-
-def test_recursive_pls_saved_by_1_10_can_be_scored():
-    x = np.array([[0, 1], [1, 3], [2, 0], [3, 5], [4, 2], [5, 4], [6, 1.0]])
-    y = np.array([1, 4, 5, 9, 9, 13, 13.0])
-    rolling = np.array([
-        PLSRegression(1, scale=False).fit(x[i - 3:i], y[i - 3:i])
-        .predict(x[i:i + 1]).item() for i in range(3, 7)])
-    model = pickle.loads(base64.b64decode(_RECURSIVE_PLS_OF_1_10))
-    for restored in (model, pickle.loads(pickle.dumps(model))):
-        predictions = restored.predict(x)
-        assert np.isnan(predictions[:3]).all()
-        np.testing.assert_allclose(predictions[3:], rolling, rtol=0, atol=1e-12)
-        assert restored.score(x, y) == pytest.approx(r2_score(y[3:], rolling), abs=1e-12)
 
 
 # --- multi-block PLS -------------------------------------------------------
@@ -316,11 +284,6 @@ def test_every_constructor_argument_can_be_read_and_cloned():
     np.testing.assert_array_equal(clone(bins).edges, [0, 2, 4])
     folds = SPXYFoldSplitter(n_splits=4)
     assert clone(folds).n_splits == folds.n_splits_value == 4
-    # An object pickled by 1.10 has the old attribute name only.
-    old = SPXYFoldSplitter.__new__(SPXYFoldSplitter)
-    state = {name: value for name, value in vars(folds).items() if name != "n_splits"}
-    old.__setstate__(state | {"n_splits_value": 3})
-    assert old.n_splits == old.get_params()["n_splits"] == 3
 
 
 def test_a_changed_parameter_acts_without_scikit_learn():

@@ -250,7 +250,7 @@
               "choices": {"type": "string"},
               "optional": {
                 "type": "boolean",
-                "description": "The manifest publishes a null default: the caller may leave the parameter unset and the core then uses `default` (seeds: unset means 0). N4ME omits an optional enum at its default, so states written before the parameter existed keep their bytes."
+                "description": "The manifest publishes a null default: the caller may leave the parameter unset and the core then uses `default` (seeds: unset means 0). N4ME omits an optional enum at its default."
               },
               "active_when": {
                 "type": "object",
@@ -268,7 +268,7 @@
               },
               "elided": {
                 "type": "boolean",
-                "description": "An int or enum parameter added after the method's first release: N4ME omits it at its default, so states written before it existed import with that default and keep their bytes on re-export."
+                "description": "N4ME omits this parameter when it equals the catalog default. Import restores that default."
               }
             }
           }

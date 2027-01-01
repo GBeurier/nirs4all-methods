@@ -12,19 +12,17 @@
 // All integers little-endian. Parameters are stored resolved (explicit or
 // default), so a payload does not depend on the reader's defaults, except
 // an optional enum or a parameter declared elided at its default
-// (Params::elided), which is omitted. Only such a parameter may be missing at
-// import, where it takes that default: a payload written before the method
-// declared it imports unchanged and keeps its bytes on re-export. When such a
-// default changes, `formerly_zero` keeps the meaning of the omission.
+// (Params::elided), which is omitted and takes that default at import.
+//
+// States written before the ABI minor kOldestStateMinor are refused.
 
-#include <algorithm>
 #include <cstring>
-#include <iterator>
 #include <limits>
 #include <string>
 #include <vector>
 
 #include "core/common/context.hpp"
+#include "core/common/version.hpp"
 #include "core/estimator/spec.hpp"
 
 namespace n4m::estimator {
@@ -125,91 +123,6 @@ n4m_status_t corrupt(n4m_context_t* ctx, const char* what) {
     return N4M_ERR_CORRUPT_BUFFER;
 }
 
-
-// Parameter names stored in an N4ME payload, read without consuming `r`.
-bool payload_param_names(Reader r, std::vector<std::string>& names) {
-    std::uint32_t n = 0;
-    if (!r.u32(n)) return false;
-    for (std::uint32_t k = 0; k < n; ++k) {
-        std::string name;
-        std::uint32_t type = 0;
-        std::uint64_t count = 0;
-        const unsigned char* skipped = nullptr;
-        if (!r.str(name, kMaxName) || !r.u32(type) || !r.u64(count) ||
-            count > r.remaining() / 8 || !r.take(static_cast<std::size_t>(count) * 8, skipped)) {
-            return false;
-        }
-        names.push_back(std::move(name));
-    }
-    return true;
-}
-
-bool declares_all(const MethodSpec& spec, const std::vector<std::string>& names) {
-    return std::all_of(names.begin(), names.end(), [&spec](const std::string& name) {
-        return param_index(spec, name.c_str()) >= 0;
-    });
-}
-
-// Centring and scaling options without effect, stored up to release 1.10: read
-// and dropped. AOM-PLS keeps its two centring options, which act.
-bool retired_param(const std::string& method_id, const std::string& name) {
-    const bool scale = name == "scale_x" || name == "scale_y";
-    if (method_id == "aom_pop.aom_pls") return scale;
-    return (method_id == "aom_pop.pop_pls" || method_id == "aom_pop.operator_pls_stack") &&
-           (scale || name == "center_x" || name == "center_y");
-}
-
-// Omitted in a state when it is 0, the default up to release 1.10.
-bool formerly_zero(const Params& params, std::int32_t i) {
-    const std::string method_id = params.spec().method_id, name = params.spec().params[i].name;
-    return (method_id == "models.sparse.sparse_pls_da" && name == "classifier") ||
-           (method_id == "models.local.lw_pls" && name == "lambda_in_similarity" &&
-            params.get_int("mode") == 0);
-}
-
-bool omitted(const Params& params, std::int32_t i) {
-    const ParamSpec& p = params.spec().params[i];
-    if (!formerly_zero(params, i)) return params.elided(i);
-    return is_int_type(p.type) ? params.get_int(p.name) == 0 : params.get_double(p.name) == 0.0;
-}
-
-std::string resolve_former_id(const Reader& r, const std::string& method_id) {
-    const MethodSpec* named = method_at(method_index(method_id.c_str()));
-    std::vector<std::string> names;
-    if (named == nullptr || !payload_param_names(r, names) || declares_all(*named, names)) {
-        return method_id;
-    }
-    for (std::int32_t i = 0; i < method_count(); ++i) {
-        const MethodSpec& spec = *method_at(i);
-        if (spec.former_id != nullptr && method_id == spec.former_id && declares_all(spec, names)) {
-            return spec.method_id;
-        }
-    }
-    return method_id;
-}
-
-// Methods whose calculation was corrected without a change of their state, and
-// the first writer ABI minor that has the corrected one. An older state would
-// load and give other values than those the model was used with.
-struct Correction {
-    const char* method_id;
-    std::uint32_t minor;
-};
-constexpr Correction kCorrections[] = {{"preprocessing.alignment.cow_align", 29},
-                                       {"preprocessing.alignment.icoshift_align", 29},
-                                       {"preprocessing.orthogonalization.epo", 29},
-                                       {"preprocessing.scatter.emsc", 29}};
-
-bool corrected_since(const Params& params, std::uint32_t writer_minor) {
-    const std::string method_id = params.spec().method_id;
-    // Without a shift, icoshift returned the spectra unchanged and still does.
-    if (method_id == "preprocessing.alignment.icoshift_align" && params.get_int("max_shift") == 0) {
-        return false;
-    }
-    return std::any_of(std::begin(kCorrections), std::end(kCorrections), [&](const Correction& c) {
-        return method_id == c.method_id && writer_minor < c.minor;
-    });
-}
 }  // namespace
 
 n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
@@ -227,13 +140,13 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     w.u32(N4M_ABI_VERSION_PATCH);
     w.str(spec.method_id);
     std::uint32_t n_written = 0;
-    for (std::int32_t i = 0; i < spec.n_params; ++i) n_written += omitted(est.params, i) ? 0u : 1u;
+    for (std::int32_t i = 0; i < spec.n_params; ++i) n_written += est.params.elided(i) ? 0u : 1u;
     w.u32(n_written);
     std::vector<std::int64_t> ints;
     std::vector<double> doubles;
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         const ParamSpec& p = spec.params[i];
-        if (omitted(est.params, i)) continue;
+        if (est.params.elided(i)) continue;
         if (!est.params.resolved(i, &ints, &doubles)) {
             set_error_named(ctx, "estimator has no value for required parameter", p.name);
             return N4M_ERR_INVALID_ARGUMENT;
@@ -261,10 +174,6 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     return N4M_OK;
 }
 
-// Everything after the header, written under the ABI minor `writer_minor`.
-static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t writer_minor,
-                                std::unique_ptr<n4m_estimator_s>& out);
-
 n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::size_t size,
                           std::uint64_t max_bytes, std::unique_ptr<n4m_estimator_s>& out) {
     if (size > max_bytes) {
@@ -288,23 +197,12 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
         set_error(ctx, "unsupported N4ME format or writer ABI major version");
         return N4M_ERR_VERSION_INCOMPATIBLE;
     }
-    const n4m_status_t st = decode_body(ctx, r, minor, out);
-    if (st != N4M_OK && minor < N4M_ABI_VERSION_MINOR) {
-        const std::string reason = ctx->last_error();
-        ctx->set_errorf("%s. The model was saved by an earlier release of Methods: fit it again",
-                        reason.c_str());
+    if (const char* reason = core::state_minor_error(minor)) {
+        set_error(ctx, reason);
+        return N4M_ERR_VERSION_INCOMPATIBLE;
     }
-    return st;
-}
-
-static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t writer_minor,
-                                std::unique_ptr<n4m_estimator_s>& out) {
     std::string method_id;
     if (!r.str(method_id, kMaxName)) return corrupt(ctx, "truncated N4ME method id");
-    // A released method id later reused by a different method: states whose
-    // parameter names the current method does not declare belong to the
-    // estimator that lists the id in its catalog legacy_ids (MethodSpec::former_id).
-    method_id = resolve_former_id(r, method_id);
     const std::int32_t index = method_index(method_id.c_str());
     if (index < 0 || method_at(index)->kind != N4M_METHOD_ESTIMATOR) {
         set_error_named(ctx, "N4ME payload names no estimator", method_id.c_str());
@@ -324,10 +222,6 @@ static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t wri
         if (!r.str(name, kMaxName) || !r.u32(type) || !r.u64(count) ||
             count > r.remaining() / 8) {
             return corrupt(ctx, "truncated N4ME parameter");
-        }
-        const unsigned char* skipped = nullptr;
-        if (retired_param(method_id, name) && r.take(static_cast<std::size_t>(count) * 8, skipped)) {
-            continue;
         }
         const std::int32_t pi = param_index(spec, name.c_str());
         if (pi < 0 || static_cast<std::uint32_t>(spec.params[pi].type) != type ||
@@ -366,14 +260,6 @@ static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t wri
     // Only an elided parameter may be missing (it then takes its default);
     // every other parameter must be stored resolved.
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
-        if (!params.raw(i).set && formerly_zero(params, i)) {
-            const ParamSpec& p = spec.params[i];
-            const std::int64_t none = 0;
-            const double zero = 0.0;
-            const auto st = is_int_type(p.type) ? params.set_ints(p.name, p.type, &none, 1)
-                                                : params.set_doubles(p.name, p.type, &zero, 1);
-            if (st != N4M_OK) return st;
-        }
         if (i >= spec.public_count()) {
             const auto expected = params.elided(i) ? -1 : params.get_int(spec.params[i].name);
             if (internal[static_cast<std::size_t>(i - spec.public_count())] != expected)
@@ -382,16 +268,6 @@ static n4m_status_t decode_body(n4m_context_t* ctx, Reader& r, std::uint32_t wri
             set_error_named(ctx, "N4ME payload omits parameter", spec.params[i].name);
             return N4M_ERR_CORRUPT_BUFFER;
         }
-    }
-    // Up to release 1.10 robust PLS centred as this preset does, and its states do not say it.
-    if (writer_minor < 32 && method_id == "models.regularized.robust_pls" &&
-        params.get_int("weighting") == 0) {
-        const n4m_status_t st = params.set_enum("preset", "chemometrics_1_4_4");
-        if (st != N4M_OK) return st;
-    }
-    if (corrected_since(params, writer_minor)) {
-        set_error_named(ctx, "release 1.10 corrected the calculation of", spec.method_id);
-        return N4M_ERR_VERSION_INCOMPATIBLE;
     }
     std::uint64_t caps = 0, n_features = 0, n_outputs = 0;
     std::uint32_t n_blocks = 0;

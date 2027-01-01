@@ -101,8 +101,8 @@ N4M_API n4m_status_t n4m_multimodal_pipeline_transform(
 /* N4MF, LE format 1: complete resolved recipe, source identities, scaler /
  * PCA N4ME states, learned UTF-8 vocabulary and Ridge N4ME; final FNV1a64
  * integrity checksum. No training rows. Limit min(context limit,64MiB).
- * Import requires an independently supplied expected recipe/schema and
- * validates the entire payload before publishing a fitted handle. */
+ * Import requires writer ABI 2.32 and an independently supplied expected
+ * recipe/schema. It validates the payload before publishing a fitted handle. */
 N4M_API n4m_status_t n4m_multimodal_pipeline_export_size(
     n4m_context_t* ctx, const n4m_multimodal_pipeline_t* pipeline, size_t* out);
 N4M_API n4m_status_t n4m_multimodal_pipeline_export_to_buffer(
@@ -154,7 +154,8 @@ N4M_API n4m_status_t n4m_multimodal_classifier_transform(
     const n4m_multimodal_source_view_v1_t*, n4m_matrix_view_t*);
 /* N4MC format1; complete expected recipe/schema, fitted encoders/vocabulary,
  * sorted class IDs and genuine classifier N4ME. No training rows.
- * Limits and integrity checksum match N4MF; old N4MF is never accepted here. */
+ * Import requires writer ABI 2.32. Limits and checksum match N4MF.
+ * A regression payload (N4MF) is refused. */
 N4M_API n4m_status_t n4m_multimodal_classifier_export_size(
     n4m_context_t*, const n4m_multimodal_classifier_t*, size_t*);
 N4M_API n4m_status_t n4m_multimodal_classifier_export_to_buffer(

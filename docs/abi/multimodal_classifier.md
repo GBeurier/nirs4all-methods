@@ -1,4 +1,4 @@
-# Raw multimodal classifier — ABI 2.17 (unreleased)
+# Raw multimodal classifier — ABI 2.17
 
 The additive classifier API in n4m/multimodal.h accepts the same ordered selected
 raw sources and encoders as MultimodalPipeline. It fits encoders on supplied
@@ -49,7 +49,7 @@ A block is u64 byte length followed by those bytes; a string is a UTF-8 block.
 | 0 | ASCII N4MC |
 | 4 | u32 format version 1 |
 | 8 | u32 writer ABI major 2 |
-| 12 | u32 writer ABI minor 17 |
+| 12 | u32 writer ABI minor 32 |
 | 16 | u32 writer ABI patch 0 |
 | 20 | block canonical expected classifier recipe |
 
@@ -89,5 +89,5 @@ width, u64 class count and sorted signed int64 classes; the remaining existing
 PLS-logistic fitted kernel state is validated by the native N4ME importer.
 Classifier import rejects N4MF, checksum/length/trailing-byte errors, unsorted or
 duplicate classes and mismatched nested states. Budgets are at most min(context
-state budget,64MiB), with at most65536 categories/classes. N4MF regression format
-and historical fixtures remain intact; new exports stamp current writer ABI.
+state budget,64MiB), with at most65536 categories/classes. Import requires writer
+ABI 2.32 for both the classifier and its nested N4ME states.

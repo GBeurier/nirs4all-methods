@@ -109,7 +109,7 @@ testthat::test_that("the shared fixture's pipelines replay and refit identically
   exported <- n4m_role_pipeline_export(fit)
   testthat::expect_identical(vapply(exported, `[[`, "", "method_id"), reg$state_methods)
   for (i in seq_along(exported)) {
-    testthat::expect_true(assert_n4me_reexport_equivalent(states_of(reg$states)[[i]], exported[[i]]$n4me))
+    testthat::expect_identical(exported[[i]]$n4me, states_of(reg$states)[[i]])
   }
   refit <- n4m_estimator_fit(n4m_role_pipeline(reg$steps), named(rp$x_train), rp$y_train)
   testthat::expect_equal(predict(refit, rp$x_test), reg$predict, tolerance = refit_tol)

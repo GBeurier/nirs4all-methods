@@ -66,13 +66,6 @@ class _SplitHandle(_NativeHandle):
     def _ensure_handle(self):
         return self._fit_handle()  # nothing is learned
 
-    def __setstate__(self, state):
-        # An object pickled by 1.10 has ``n_splits`` under its old name.
-        state = dict(state)
-        if "n_splits_value" in state:
-            state["n_splits"] = state.pop("n_splits_value")
-        self.__dict__.update(state)
-
 
 # Published name of the constructor argument ``n_splits``.
 _N_SPLITS_VALUE = property(

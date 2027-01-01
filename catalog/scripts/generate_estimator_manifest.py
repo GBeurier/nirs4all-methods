@@ -141,8 +141,7 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         raise ManifestError(
             f"{method_id}.{name}: an optional param is a scalar with the default the core uses when unset"
         )
-    # N4ME also omits an elided scalar at its default: a parameter added
-    # after the method's first release, so earlier states import unchanged.
+    # N4ME omits elided scalars and arrays at their defaults.
     elided = flag(method_id, name, raw, "elided")
     if elided and not (
         ptype in ("int", "enum", "bool", "double") and default is not None and len(default) == 1
@@ -463,7 +462,6 @@ def load_specs() -> list[dict[str, Any]]:
                 "selection_outputs": outputs,
                 "presets": presets,
                 "preset_param": public_count,
-                "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
             }
         )
     return specs
@@ -603,18 +601,12 @@ def render(specs: list[dict[str, Any]]) -> str:
             else f"nullptr, &run_{s['adapter']}"
         )
         metadata = bool(s["alignment"] or s["axis_unit"] or s["selection_outputs"])
-        if s["conditions"] or s["former_ids"] or s["presets"] or metadata:
+        if s["conditions"] or s["presets"] or metadata:
             entry += (
                 f", kConditions_{ident}, {len(s['conditions'])}"
                 if s["conditions"]
                 else ", nullptr, 0"
             )
-        if len(s["former_ids"]) > 1:
-            raise ManifestError(f"{s['method_id']}: at most one reused legacy id")
-        if s["former_ids"]:
-            entry += f", {c_string(s['former_ids'][0])}"
-        elif s["presets"] or metadata:
-            entry += ", nullptr"
         if s["presets"]:
             entry += f", kPresets_{ident}, {len(s['presets'])}, {s['preset_param']}"
         elif metadata:

@@ -272,7 +272,20 @@ void malformed_and_expected_recipe() {
     };
     auto bad = bytes; bad[0] = 'X'; reseal(bad); reject(bad);
     bad = bytes; bad[4] = 2; reseal(bad); reject(bad);
-    bad = bytes; bad[12] = 16; reseal(bad); reject(bad);
+    const auto current = n4m_get_abi_version_minor();
+    for (const auto minor : {current - 1U, current + 1U}) {
+        bad = bytes;
+        put64(bad, 12, minor);
+        reseal(bad);
+        n4m_multimodal_classifier_t* imported = nullptr;
+        REQUIRE(n4m_multimodal_classifier_import_from_buffer(
+                    ctx.value, &r.value, bad.data(), bad.size(), &imported) ==
+                N4M_ERR_VERSION_INCOMPATIBLE);
+        REQUIRE(imported == nullptr);
+        if (minor < current)
+            REQUIRE(std::strcmp(n4m_context_last_error(ctx.value),
+                                "the model was saved by an earlier release of Methods: fit it again") == 0);
+    }
     bad = bytes; bad.pop_back(); reject(bad);
     bad = bytes; bad.push_back(0); reseal(bad); reject(bad);
     // Outer IDs remain sorted, but contradict actual fitted classifier classes.

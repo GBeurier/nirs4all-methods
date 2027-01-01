@@ -1,6 +1,6 @@
 # Fitted-model wire serialization
 
-The C ABI implements three backward-readable fitted-model wire versions behind:
+The C ABI implements three fitted-model wire formats behind:
 
 - `n4m_model_export_size`
 - `n4m_model_export_to_buffer`
@@ -83,11 +83,10 @@ tags, counts or parameters even when the non-cryptographic checksum is
 recomputed. The restored model owns the fitted stateless pipeline and reapplies
 it before prediction and latent transformation.
 
-The ABI fields are provenance, not a strict load gate in either version. The
-current importer accepts a structurally valid payload written by a different
-ABI version and records a compatibility warning on the context. Callers must
-therefore not describe an ABI-major or newer-minor mismatch as a guaranteed
-rejection.
+All three formats require writer ABI 2.32 for import. A different major or
+minor returns `N4M_ERR_VERSION_INCOMPATIBLE`. The patch number is informational.
+Inspection can report the writer ABI even when import would fail. Fit the
+model again if it was saved by an earlier release.
 
 `N4MM` is a raw fitted-model payload. It has no canonical filename extension
 yet and is not the nirs4all `.n4a` pipeline bundle. The possible `.n4am`

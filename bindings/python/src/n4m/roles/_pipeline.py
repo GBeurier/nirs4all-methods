@@ -25,7 +25,6 @@ from .._matrix import as_f64_2d, numpy_to_view
 from .._types import Status
 from ._base import (
     _check_exact_float,
-    NativeEstimator,
     _Context,
     _encode_labels,
     _fit_inputs,
@@ -212,27 +211,7 @@ class RolePipeline(BaseEstimator):
             label_names,
             None,
         )
-        pipeline._write_former_defaults(payloads)
         return pipeline
-
-    def _write_former_defaults(self, payloads) -> None:
-        """Write in ``steps`` the former default that a state of release 1.10 holds for an unset parameter.
-
-        A later release can have written the state again, so its version says nothing.
-        """
-        for i, info in enumerate(self.steps_info_):
-            if info["state_index"] < 0:
-                continue
-            payload = payloads[info["state_index"]]
-            method_id, given = _parse_step(self.steps[i])
-            default = method_class(method_id)(**given).get_params()
-            former = {
-                name: list(value) if isinstance(value, tuple) else value
-                for name, value in NativeEstimator.from_n4me(payload).get_params().items()
-                if name not in given and default[name] is not None and value != default[name]
-            }
-            if former:
-                self.steps[i] = {"class": f"n4m:{method_id}", "params": {**given, **former}}
 
     @staticmethod
     def _checked_label_table(handle, class_names) -> np.ndarray:

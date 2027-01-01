@@ -397,9 +397,8 @@ N4M_API n4m_status_t n4m_estimator_apply_mask(n4m_context_t* ctx, const n4m_esti
  * column j keeps fit_axis[j] and fit_axis_unit. With "axis_unit" unset
  * ("unspecified"), no unit entry is published: the unit of the fit axis is
  * unknown (never inferred). The parameter is provenance only (values are
- * unchanged) and is stored in N4ME, so an import publishes the same labels;
- * an N4ME state without it (unspecified, or written before the parameter
- * existed) imports as unspecified.
+ * unchanged) and is stored in N4ME, so an import publishes the same labels.
+ * An omitted unit imports as unspecified.
  * Crop, resample_transformer and derivate instead publish "axis_positions"
  * after fit and import (1 x n_out double matrix). Element j is the zero-based
  * fractional input column for output column j. The caller can interpolate its
@@ -546,6 +545,8 @@ N4M_API n4m_status_t n4m_estimator_export_to_buffer(n4m_context_t* ctx,
                                                     const n4m_estimator_t* est,
                                                     uint32_t flags, void* buffer,
                                                     size_t buffer_size, size_t* out_written);
+/* Import requires writer ABI 2.32, including states used in role pipelines.
+ * Fit models saved by earlier releases again. */
 N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const void* buffer,
                                                       size_t buffer_size,
                                                       n4m_estimator_t** out);

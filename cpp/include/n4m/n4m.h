@@ -748,7 +748,7 @@ N4M_API n4m_status_t n4m_pipeline_transform_alloc(n4m_context_t* ctx,
  * ordered operator recipe and canonical fitted vectors for the 15 pipeline
  * kinds currently implemented (N4M_OP_IDENTITY through
  * N4M_OP_WAVELET_DENOISE). Export rejects an unfitted pipeline or any other
- * kind. Import fully validates magic, version, checksum, ABI compatibility,
+ * kind. Import requires writer ABI 2.32 and validates magic, version, checksum,
  * bounded dimensions/counts, finite values, per-kind parameters and state
  * shapes before publishing a new owning pipeline handle. On failure,
  * *out_pipeline is NULL. Destroy a successful result with n4m_pipeline_destroy.
@@ -974,6 +974,8 @@ N4M_API n4m_status_t n4m_model_export_to_buffer(
     const n4m_model_t* model, void* buffer, size_t buffer_size,
     size_t* out_written);
 
+/* N4MM import requires writer ABI 2.32. A different major or minor returns
+ * N4M_ERR_VERSION_INCOMPATIBLE even if inspection succeeds. */
 N4M_API n4m_status_t n4m_model_import_from_buffer(
     n4m_context_t* ctx, const void* buffer, size_t buffer_size,
     n4m_model_t** out_model);

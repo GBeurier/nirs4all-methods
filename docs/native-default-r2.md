@@ -70,7 +70,7 @@ status codes, zero-on-error rule and fingerprint algorithm.
 | Imported affine predictors are prediction-only. | Check `PREDICT | AFFINE`; confirm `TRANSFORM` is absent. | Do not call latent transform APIs for that artifact. |
 | Future wire versions are not silently accepted. | Run the inspector on all bytes before import. | `N4M_ERR_VERSION_INCOMPATIBLE`; upgrade the reader or use a supported conversion path. |
 | Truncated, checksum-invalid or trailing data is rejected. | Run the inspector before allocating downstream model state. | `N4M_ERR_CORRUPT_BUFFER`; reacquire the artifact. |
-| The writer ABI triple is provenance, not a strict load gate. | Read `writer_abi` and apply the release manifest's compatibility policy. | An ABI difference currently records a context warning; never claim that it guarantees rejection. |
+| N4MM import requires writer ABI 2.32. | Check the major and minor in `writer_abi`. | A mismatch returns `N4M_ERR_VERSION_INCOMPATIBLE`. Fit the model again. |
 | N4MM is neither a full Core Archive V2 nor a `.n4a` bundle and has no canonical standalone extension. | Resolve it through the owning archive manifest, then inspect its bytes. | Keep archive metadata, dataset/pipeline contracts and scientific evidence outside N4MM. |
 | Python, R (`n4m_model_import()`, `n4m_model_export()`) and JS (`NativeModel.fromN4mm()`, `toN4mm()`) import and export fitted N4MM state; MATLAB/Octave has no N4MM import/export wrapper. | Check the selected binding's documented surface before artifact transfer. | Do not infer cross-binding artifact support from method-fit parity. Use the import of C, Python, R or JS. |
 

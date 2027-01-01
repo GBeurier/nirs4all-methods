@@ -112,7 +112,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/fi
 
 ## Catalog note
 
-Native transformer through the shared n4m_estimator_* role API, with no dedicated C exports. Fitted column standardization: integer ddof defaults to 0 (population); 0 <= ddof < rows is required even with with_std=false, and a column whose spread is zero or within the rounding of its mean (rows * eps * |mean|, as in scikit-learn) uses scale=1. ddof is fit provenance only; no fitted row count is stored. The resolved N4ME parameter set now has with_mean, with_std and ddof. Old two-parameter StandardScale states from Python/JS/R/MATLAB/pickle/RolePipeline and nested N4MF/N4MC exports are refused by the existing parameter-count check; no ABI or envelope-format change.
+Native transformer through the shared n4m_estimator_* role API, with no dedicated C exports. Fitted column standardization: integer ddof defaults to 0 (population); 0 <= ddof < rows is required even with with_std=false, and a column whose spread is zero or within the rounding of its mean (rows * eps * |mean|, as in scikit-learn) uses scale=1. ddof is fit provenance only; no fitted row count is stored. N4ME records with_mean, with_std and ddof.
 
 
 _See also_: [methods index](index.md).

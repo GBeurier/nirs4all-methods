@@ -119,20 +119,12 @@ pls_mdatools <- function(x, y,
     obj
 }
 
-# New rows get the treatment of the training rows. Models saved by version 1.10.0
-# do not hold `prep`; their rows must be treated before the call.
+# Apply the training exclusions and preprocessing to new rows.
 .n4m_mdatools_rows <- function(object, x) {
     X <- as.matrix(x)
     excluded <- unique(as.integer(object$exclcols))
-    n_raw <- object$n_features_raw %||%
-        (object$n_features_in + length(excluded))
-    if (length(excluded) > 0L && ncol(X) == n_raw) {
+    if (length(excluded) > 0L && ncol(X) == object$n_features_raw) {
         X <- X[, -excluded, drop = FALSE]
-    }
-    if (is.null(object$n_features_raw) && !is.null(object$call$prep)) {
-        warning("this model was saved without its `prep` function: ",
-                "give predict() rows that are already treated, or fit it again",
-                call. = FALSE)
     }
     if (is.null(object$prep)) X else as.matrix(object$prep(X))
 }

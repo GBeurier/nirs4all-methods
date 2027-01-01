@@ -10,7 +10,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from _n4me_compat import assert_n4me_reexport_equivalent
 from n4m import N4MError
 from n4m._types import Status
 from n4m.roles import (
@@ -44,8 +43,7 @@ FIXTURE = (
     / "role_pipeline_negative.json"
 )
 # Fixture outputs come from Linux x86-64; kernels drift by a few ulps on other
-# platforms, so replays compare at 1e-9. Reexports preserve the complete learned
-# payload; only the current writer ABI header and its checksum can change.
+# platforms, so replays compare at 1e-9. Re-exports must be byte-identical.
 REPLAY_TOL = 1e-9
 REFIT_TOL = 1e-9
 
@@ -212,44 +210,6 @@ def test_training_rows_export_needs_opt_in_and_states_round_trip():
     np.testing.assert_array_equal(clone.predict(X), pipeline.predict(X))
 
 
-# RobustPLS fitted by the published 1.10.0 with its own defaults, on 12 rows of 4 columns.
-ROBUST_1_10 = base64.b64decode(
-    "TjRNRQEAAAACAAAAHwAAAAAAAAAdAAAAbW9kZWxzLnJlZ3VsYXJpemVkLnJvYnVzdF9wbHMHAAAADAAAAG5f"
-    "Y29tcG9uZW50cwEAAAABAAAAAAAAAAIAAAAAAAAABwAAAGh1YmVyX2sCAAAAAQAAAAAAAACF61G4HoX1Pw0A"
-    "AABtYXhfaXJsc19pdGVyAQAAAAEAAAAAAAAABQAAAAAAAAAIAAAAY2VudGVyX3gDAAAAAQAAAAAAAAABAAAA"
-    "AAAAAAcAAABzY2FsZV94AwAAAAEAAAAAAAAAAAAAAAAAAAAIAAAAY2VudGVyX3kDAAAAAQAAAAAAAAABAAAA"
-    "AAAAAAcAAABzY2FsZV95AwAAAAEAAAAAAAAAAAAAAAAAAACCAQAAAAAAAAQAAAAAAAAAAQAAAAAAAAABAAAA"
-    "TjRNTTABAAAAAAAATjRNTQEAAAACAAAAHwAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAQAAAAAAAAAAQAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAje21oPfGsD4BAAAABAAAAAAAAAAAAAAAAAAAAAAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAA8D8AAAAAAADwPwAAAAAAAPA/AAAAAAAA8D8B"
-    "AAAAAAAAAG93cfPrqvI/AQAAAAAAAAAAAAAAAADwPwQAAAAAAAAAXAeI2KDNwr/in1SJCP6yP4PljS0KsrE/"
-    "FSlsByE1wD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1xqU0vqbQ"
-    "5FOUMi1mzOmu"
-)
-
-
-def test_a_state_of_1_10_loads_in_a_recipe_that_left_the_defaults_unset():
-    robust = "models.regularized.robust_pls"
-    given = [{"class": f"n4m:{robust}", "params": {"n_components": 2}}]
-    pipeline = RolePipeline.from_states(given, [ROBUST_1_10])
-    X = [[2.198, 0.874, 0.625, 1.046], [3.203, 1.471, 1.387, 0.224]]
-    expected = [1.084330853443128, 0.9295756533001746]  # from 1.10.0
-    np.testing.assert_allclose(pipeline.predict(X), expected, rtol=REPLAY_TOL)
-    # The steps name the values in use, and the recipe of the caller is not changed.
-    former = {
-        "n_components": 2,
-        "huber_k": 1.345,
-        "max_irls_iter": 5,
-        "preset": "chemometrics_1_4_4",
-        "centring": "column_median",
-    }
-    assert pipeline.steps == [{"class": f"n4m:{robust}", "params": former}]
-    assert given[0]["params"] == {"n_components": 2}
-    assert pickle.loads(pickle.dumps(pipeline)).steps == pipeline.steps
-    with pytest.raises(N4MError, match="'max_irls_iter' is 5 in the state but 30 in"):
-        RolePipeline.from_states([(robust, {"max_irls_iter": 30})], [ROBUST_1_10])
-
-
 def test_failed_refit_keeps_the_fitted_pipeline():
     X, y = data()
     pipeline = RolePipeline(["models.regularized.ridge"]).fit(X, y)
@@ -341,7 +301,7 @@ def test_shared_fixture_positive_pipelines_replay(doc):
     for original, (_, current, _) in zip(
         _payloads(reg["states"]), pipeline.export_states(), strict=True
     ):
-        assert_n4me_reexport_equivalent(original, current)
+        assert current == original
     refit = RolePipeline(reg["steps"]).fit(frame(X, names), np.asarray(doc["y_train"]))
     np.testing.assert_allclose(
         refit.predict(X_test), reg["predict"], rtol=REFIT_TOL, atol=REFIT_TOL
@@ -654,59 +614,7 @@ def test_spectral_encoding_role_equals_the_standalone_encoder(params, encoder):
         standalone.close()
 
 
-PUBLISHED = json.loads(
-    FIXTURE.with_name("role_pipeline_1_10.json").read_text(encoding="utf-8")
-)
-
-
-@pytest.mark.parametrize(
-    ("name", "former", "changed"),
-    [
-        ("robust_pls", {"huber_k": 1.345, "max_irls_iter": 5}, {"max_irls_iter": 30}),
-        ("sparse_pls_da", {"classifier": "indicator"}, {"classifier": "lda"}),
-        (
-            "random_subspace_pls",
-            {"n_estimators": 3, "features_per_subspace": 10},
-            {"features_per_subspace": 0},
-        ),
-        ("aom_pls", {"max_components": 3, "cv": 3}, {"cv": 5}),
-        (
-            "lw_pls",
-            {"n_neighbors": 12, "lambda_in_similarity": 0.0},
-            {"lambda_in_similarity": 1.0},
-        ),
-        ("rep", {"vip_threshold": 1.0}, {"vip_threshold": 0.5}),
-        ("bipls", {"n_intervals": 4, "n_components": 2}, {"n_components": 10}),
-    ],
-)
-def test_a_pipeline_of_release_1_10_keeps_its_defaults_and_predictions(
-    name, former, changed
-):
-    """The recipe leaves out a parameter whose default changed since. The state holds its value."""
-    case = PUBLISHED["cases"][name]
-    steps = case["envelope"]["recipe"]["pipeline"]
-    saved = case["envelope"]["states"]
-    names = saved[-1].get("class_names")
-    states = [base64.b64decode(state["n4me_base64"]) for state in saved]
-    loaded = RolePipeline.from_states(steps, states, class_names=names)
-    predicted = loaded.predict(np.array(PUBLISHED["x_test"]))
-    if name == "sparse_pls_da":
-        assert predicted.tolist() == case["predictions"]
-    else:
-        np.testing.assert_allclose(
-            np.ravel(predicted), case["predictions"], rtol=0, atol=REPLAY_TOL
-        )
-    first = loaded.steps[0]
-    assert former.items() <= first["params"].items()
-    # A value that the recipe writes must still be the one of the state.
-    other = [{**first, "params": {**first["params"], **changed}}, *steps[1:]]
-    with pytest.raises(
-        N4MError, match=f"parameter '{next(iter(changed))}' is .* in the state but"
-    ):
-        RolePipeline.from_states(other, states, class_names=names)
-
-
-def test_random_frog_with_a_seed_keeps_the_columns_of_release_1_10():
+def test_random_frog_with_a_seed_selects_the_expected_columns():
     rows = np.arange(1, 38, dtype=np.float64)[:, None]
     bands = np.arange(1, 13, dtype=np.float64)[None, :]
     X = np.sin(rows * bands / 11) + np.cos(rows / 3 + bands / 7) + rows * bands / 170

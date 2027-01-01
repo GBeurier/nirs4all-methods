@@ -4,8 +4,8 @@ The changelog of the repository lists every change:
 <https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md>.
 
 These defaults now come from the paper of the method or from its reference
-package. A model saved with 1.10 keeps its predictions. To fit with the former
-values, write them:
+package. Fit models saved with earlier releases again. To use the former
+settings, supply these arguments explicitly.
 
 - `n4m_y_outlier()`: `threshold = 1.5`.
 - `n4m_random_subspace_pls()`: `features_per_subspace = 10`.

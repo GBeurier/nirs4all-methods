@@ -109,12 +109,13 @@ def test_full_native_encoders_preserve_regression_profile(order):
         assert_allclose(classifier.transform(blocks), regression.transform(blocks), rtol=0, atol=0)
         assert classifier.export_state()[:4] == b"N4MC"
         assert regression.export_state()[:4] == b"N4MF"
-        # A synthetic older writer header exercises compatibility without
-        # regenerating or editing any historical checked-in fixture.
-        old_writer = bytearray(regression.export_state())
-        struct.pack_into("<I", old_writer, 12, 16)
-        with MultimodalPipeline.from_state(reseal(old_writer), recipe=old, source_schemas=schemas) as replay:
+        with MultimodalPipeline.from_state(regression.export_state(), recipe=old, source_schemas=schemas) as replay:
             assert_allclose(replay.predict(blocks), regression.predict(blocks), rtol=0, atol=0)
+        for delta, reason in [(-1, "earlier release of Methods: fit it again"), (1, "later release")]:
+            skew = bytearray(regression.export_state())
+            struct.pack_into("<I", skew, 12, abi_version()[1] + delta)
+            with pytest.raises(N4MError, match=reason):
+                MultimodalPipeline.from_state(reseal(skew), recipe=old, source_schemas=schemas)
         with pytest.raises(N4MError):
             MultimodalClassifierPipeline.from_state(regression.export_state(), recipe=recipe, source_schemas=schemas)
 

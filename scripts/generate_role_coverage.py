@@ -2,9 +2,8 @@
 """Write docs/parity/estimator_roles_coverage.md: one row per catalog entry.
 
 For every catalog method it reports whether the generic role surface covers
-it (kind and roles from the native manifest), and whether the shared N4ME
-fixture validates it in Python, R and JS/WASM. This page is the only basis for
-coverage claims.
+it (kind and roles from the native manifest) and how the binding tests
+exercise it with the shared fixture.
 
     python scripts/generate_role_coverage.py --cli build/dev-release/cpp/cli/n4m_cli [--check]
 """
@@ -20,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "catalog" / "scripts"))
-from catalog_loader import METHODS_DIR, load_yaml_file  # noqa: E402
+from catalog_loader import METHODS_DIR, load_yaml_file
 
 OUTPUT = REPO / "docs" / "parity" / "estimator_roles_coverage.md"
 FIXTURE = REPO / "parity" / "fixtures" / "estimator_roles_n4me.json"
@@ -28,9 +27,14 @@ FIXTURE = REPO / "parity" / "fixtures" / "estimator_roles_n4me.json"
 
 def render(manifest: dict) -> str:
     by_id = {m["method_id"]: m for m in manifest["methods"]}
-    fixture = {
-        c["method_id"] for c in json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    checks = {
+        case["method_id"]: "Fit and N4ME replay" if case["n4me_base64"] else "Fit"
+        for case in fixture["cases"]
     }
+    checks.update({case["method_id"]: "Run" for case in fixture["procedures"]})
+    if checks.keys() != by_id.keys():
+        raise ValueError("The shared fixture must cover every manifest method")
     rows = []
     per_category: Counter[tuple[str, bool]] = Counter()
     for path in sorted(METHODS_DIR.glob("*.yaml")):
@@ -41,10 +45,9 @@ def render(manifest: dict) -> str:
         per_category[(doc["category"], covered)] += 1
         if covered:
             roles = ", ".join(m["roles"]) or "-"
-            validated = (
-                "Python, R, JS/WASM" if method_id in fixture else "manifest only"
+            rows.append(
+                f"| `{method_id}` | {m['kind']} | {roles} | {checks[method_id]} |"
             )
-            rows.append(f"| `{method_id}` | {m['kind']} | {roles} | {validated} |")
         else:
             rows.append(f"| `{method_id}` | not yet | - | - |")
     categories = sorted({c for c, _ in per_category})
@@ -58,8 +61,9 @@ def render(manifest: dict) -> str:
         "",
         "A method is covered when it is reachable through the generic role surface",
         "(`n4m_estimator_*` or a procedure call) with parameters from the manifest.",
-        "*Python, R, JS/WASM* means the shared fixture replays its N4ME state in all",
-        "three bindings and each binding's own fit reproduces the Python fit.",
+        "The fixture records Python fits and procedure outputs for comparison in",
+        "R, JS/WASM and Rust. For serializable estimators all four bindings check",
+        "that importing and exporting the state preserves every byte.",
         "",
         f"**{covered_total} of {total} catalog entries covered.**",
         "",
@@ -71,7 +75,7 @@ def render(manifest: dict) -> str:
         out.append(f"| {c} | {cov} | {cov + per_category[(c, False)]} |")
     out += [
         "",
-        "| Method | Kind | Roles | Validated in |",
+        "| Method | Kind | Roles | Shared fixture check |",
         "|---|---|---|---|",
         *rows,
         "",

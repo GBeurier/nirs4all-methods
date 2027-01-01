@@ -22,7 +22,6 @@ from n4m._impl import native
 from n4m._types import MethodInfoV1
 from n4m.roles._base import _REGISTRY
 
-from _n4me_compat import assert_n4me_reexport_equivalent
 
 N_FEATURES = 12
 
@@ -448,68 +447,8 @@ def test_cross_language_fixture_states_replay():
     )
     doc = json.loads(fixture.read_text(encoding="utf-8"))
     X_test = np.asarray(doc["x_test"])
-    assert doc["abi"] == "2.15.0"
-    legacy_methods = {case["method_id"] for case in doc["cases"]}
-    new_methods = {
-        "aom_pop.aom_chain_screen_refit",
-        "aom_pop.aom_staged_chain_campaign",
-        "preprocessing.scaling.standard_scale",
-        "models.pls.opls",
-        "models.multiblock.mb_pls_standardized_simpls",
-        "preprocessing.scaling.row_l2_normalize",
-        "preprocessing.scatter.vsn",
-        "preprocessing.scaling.block_rms",
-        "models.neural.multibranch_regressor",
-        "preprocessing.signal_conversion.reflectance_from_references",
-        "preprocessing.signal_conversion.from_kubelka_munk",
-        "preprocessing.resampling.axis_unit_conversion",
-        "preprocessing.signal_conversion.splice_correction",
-        # test_synthesis_references.py compares both with SciPy and tmm.
-        "preprocessing.signal_conversion.component_mixture",
-        "preprocessing.signal_conversion.to_atr",
-        "filters.composite",
-        "preprocessing.feature_selection.spectral_encoding",
-        "selection.interval_select",
-        "selection.enpls_fs",
-        "selection.swpa_pls",
-        # Indicator heads postdate the fixture. The native classifier sweep
-        # and test_indicator_heads.py check their replay and held-out scores.
-        "models.classification.pls_da",
-        "models.classification.opls_da",
-        "models.specialized.exponential_pls",
-        "models.pls.kopls",
-        "models.pls.kernel_rosipal_trejo",
-        "models.ensembles.componentwise_boosting",
-    }
-    assert legacy_methods.isdisjoint(new_methods)
-    # Preserve every old fixture packet, except NorrisWilliams (explicit formulation) and
-    # the 20 selectors rewritten to
-    # their published algorithms in Methods 1.7.0 (ABI 2.29): their 2.15 states
-    # are refused (parameters changed), so those cases were regenerated and
-    # carry their own `writer_abi`. siPLS kept its parameters and its packet. StandardScale has its actual native
-    # population/scientific oracle and portable-state cases in the new suite,
-    # and OPLS its kernel-fixture oracle in the native models_pls suite.
-    # RowL2Normalize has targeted analytic native/WASM witnesses and the constructor smoke below.
-    # BlockRms is a training-fitted source scalar covered by the native role sweep;
-    # it postdates this historical cross-binding state fixture.
-    # MultibranchRegressor postdates the fixture; the generic regressor sweep and the native
-    # multibranch probe (cpp/tests/test_multibranch_regressor.cpp) cover it.
-    # The spectral conversions postdate the fixture; the native analytic contract
-    # (test_estimator.cpp::test_spectral_conversions) and the external-reference
-    # parity fixture (test_spectral_conversions.py) cover them.
-    # The composite filter role (ABI 2.27) postdates the fixture; the native
-    # test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
-    # The spectral encoder role (ABI 2.28) postdates the fixture; the native
-    # test_role_pipeline.cpp::test_spectral_encoder_role and the Python
-    # test_spectral_encoding_role_equals_the_standalone_encoder prove it equals the
-    # standalone LVSE / GCU encoders, N4ME replay included.
-    # The interval selector role (ABI 2.28) postdates the fixture; the native
-    # cpp/tests/test_interval_select_role.cpp and the Python
-    # test_selection_interval_select_role.py prove it equals the legacy
-    # Selector's kernel call, N4ME replay included.
-    # Rosipal–Trejo kernel PLS has a separate native prediction and replay
-    # qualification in cpp/tests/test_estimator.cpp.
-    assert legacy_methods | new_methods == {
+    assert doc["abi"] == ".".join(map(str, abi_version()))
+    assert {case["method_id"] for case in doc["cases"]} == {
         m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
     }
     for case in doc["cases"]:
@@ -553,11 +492,7 @@ def test_cross_language_fixture_states_replay():
                     rtol=REPLAY_TOL,
                     atol=REPLAY_TOL,
                 )
-        assert_n4me_reexport_equivalent(
-            payload,
-            est.to_n4me(allow_training_rows=True),
-            tuple(int(v) for v in case.get("writer_abi", doc["abi"]).split(".")),
-        )
+        assert est.to_n4me(allow_training_rows=True) == payload
 
 
 # Selector role -------------------------------------------------------------
@@ -1399,8 +1334,7 @@ def test_sparse_pls_da_boundary_and_frozen_class_predictions(labelled):
     case = next(
         c for c in doc["cases"] if c["method_id"] == "models.sparse.sparse_pls_da"
     )
-    # The archived state has the default of 1.10.
-    est = roles.SparsePLSDA(classifier="indicator").fit(doc["x_train"], doc["labels_train"])
+    est = roles.SparsePLSDA(**case["params"]).fit(doc["x_train"], doc["labels_train"])
     np.testing.assert_array_equal(est.classes_, case["classes"])
     np.testing.assert_array_equal(est.predict(doc["x_test"]), case["predict_labels"])
 
@@ -1973,34 +1907,11 @@ def test_pls_qda_refuses_a_new_row_with_a_missing_value():
         model.predict(x)
 
 
-@pytest.mark.parametrize("fitted", [False, True])
-@pytest.mark.parametrize(
-    "former, missing",
-    [
-        (roles.CPPLS(), ["preset"]),
-        (roles.RobustPLS(huber_k=1.345, preset="chemometrics_1_4_4"), ["centring", "preset"]),
-    ],
-)
-def test_a_pickle_without_the_parameters_added_since_keeps_its_results(former, missing, fitted):
-    rng = np.random.default_rng(1)
-    x = rng.normal(size=(30, 12))
-    y = x[:, 0] - x[:, 3] + rng.normal(0, 0.1, 30)
-    expected = clone(former).fit(x, y).predict(x)
-    state = (clone(former).fit(x, y) if fitted else clone(former)).__getstate__()
-    model = type(former).__new__(type(former))
-    model.__setstate__({name: value for name, value in state.items() if name not in missing})
-    assert repr(model)
-    np.testing.assert_array_equal(clone(model).fit(x, y).predict(x), expected)
-
-
-def test_lwpls_accepts_its_former_default_with_nearest_rows():
-    rng = np.random.default_rng(1)
-    x = rng.normal(size=(30, 12))
-    expected = roles.LWPLS(mode="knn", n_neighbors=15).fit(x, x[:, 0]).predict(x)
-    model = roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=0).fit(x, x[:, 0])
-    np.testing.assert_array_equal(model.predict(x), expected)
+@pytest.mark.parametrize("value", [0.0, 0.5])
+def test_lwpls_rejects_inactive_similarity_with_nearest_rows(value):
+    x = np.random.default_rng(1).normal(size=(30, 12))
     with pytest.raises(N4MError, match="inactive"):
-        roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=0.5).fit(x, x[:, 0])
+        roles.LWPLS(mode="knn", n_neighbors=15, lambda_in_similarity=value).fit(x, x[:, 0])
 
 
 @pytest.mark.parametrize("row", [0, 7])

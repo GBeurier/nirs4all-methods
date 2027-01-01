@@ -874,8 +874,7 @@ n4m_status_t predict_kernel_pls(Context& ctx,
     const std::size_t q = static_cast<std::size_t>(model.n_targets);
 
     std::vector<double> K_test;
-    // Column centering must use the training offset on every query. A zero
-    // offset reproduces earlier states whose means were computed on raw tanh.
+    // Column centering must use the training offset on every query.
     std::optional<int> fixed_level;
     double shift = model.K_train_global_mean;
     if (model.column_centered_only && model.kernel_type == KernelType::SIGMOID) {

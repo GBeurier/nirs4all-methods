@@ -1009,86 +1009,6 @@ void test_spectral_encoder_role(Data& d) {
     n4m_params_destroy(enc);
 }
 
-// The same state as release 1.10 wrote it: ABI minor 31 and its checksum (FNV-1a).
-std::vector<unsigned char> written_by_1_10(std::vector<unsigned char> state) {
-    state[12] = 31;
-    std::uint64_t hash = UINT64_C(14695981039346656037);
-    for (std::size_t i = 0; i + 8 < state.size(); ++i) {
-        hash = (hash ^ state[i]) * UINT64_C(1099511628211);
-    }
-    for (std::size_t i = 0; i < 8; ++i) {
-        state[state.size() - 8 + i] = static_cast<unsigned char>(hash >> (8 * i));
-    }
-    return state;
-}
-
-// A recipe of release 1.10 leaves the former defaults unset; its state holds them, except
-// the centring of robust PLS, which the import names with a preset.
-void test_former_defaults(Data& d) {
-    current_ = "former defaults";
-    const char* id = "models.regularized.robust_pls";
-    auto X = view(d.x, kRows, kCols);
-    auto Y = view(d.y, kRows, 1);
-    n4m_params_t* former = params_for(id);
-    CHECK(n4m_params_set_double(former, "huber_k", 1.345) == N4M_OK);
-    CHECK(n4m_params_set_int(former, "max_irls_iter", 5) == N4M_OK);
-    n4m_role_pipeline_t* fitted = make({id}, {former});
-    auto in = inputs(&X, &Y);
-    CHECK(n4m_role_pipeline_fit(ctx_, fitted, &in) == N4M_OK);
-    const auto expected = predict(fitted, X);
-    const std::vector<std::vector<unsigned char>> states = {
-        written_by_1_10(export_state(fitted, 0))};
-    n4m_params_t* preset = params_for(id);
-    CHECK(n4m_params_set_double(preset, "huber_k", 1.345) == N4M_OK);
-    CHECK(n4m_params_set_int(preset, "max_irls_iter", 5) == N4M_OK);
-    CHECK(n4m_params_set_enum(preset, "preset", "chemometrics_1_4_4") == N4M_OK);
-    n4m_role_pipeline_t* refit = make({id}, {preset});
-    CHECK(n4m_role_pipeline_fit(ctx_, refit, &in) == N4M_OK);
-    CHECK(predict(refit, X) != expected);
-
-    n4m_role_pipeline_t* p = make({id});
-    CHECK(import(p, states) == N4M_OK);
-    CHECK(predict(p, X) == expected);
-    // The present release writes the preset in the state, which loads again.
-    const auto again = export_state(p, 0);
-    CHECK(import(p, {again}) == N4M_OK);
-    CHECK(predict(p, X) == expected);
-    CHECK(export_state(p, 0) == again);
-    // The recipe now holds these values: a new fit is the one of release 1.10.
-    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
-    CHECK(predict(p, X) == predict(refit, X));
-    n4m_role_pipeline_destroy(refit);
-    n4m_role_pipeline_destroy(p);
-    n4m_params_destroy(preset);
-    // A state of this release keeps its own centring.
-    p = make({id});
-    CHECK(import(p, {export_state(fitted, 0)}) == N4M_OK);
-    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
-    CHECK(predict(p, X) == expected);
-    n4m_role_pipeline_destroy(p);
-
-    // A written value still contradicts the state, also the present default.
-    n4m_params_t* written = params_for(id);
-    CHECK(n4m_params_set_int(written, "max_irls_iter", 30) == N4M_OK);
-    p = make({id}, {written});
-    expect_error(import(p, states), N4M_ERR_INVALID_ARGUMENT,
-                 "parameter 'max_irls_iter' is 5 in the state but 30 in the recipe");
-    n4m_role_pipeline_destroy(p);
-    n4m_role_pipeline_destroy(fitted);
-
-    // So does an unset parameter whose default never changed.
-    CHECK(n4m_params_set_bool(former, "scale_x", 1) == N4M_OK);
-    fitted = make({id}, {former});
-    CHECK(n4m_role_pipeline_fit(ctx_, fitted, &in) == N4M_OK);
-    p = make({id});
-    expect_error(import(p, {export_state(fitted, 0)}), N4M_ERR_INVALID_ARGUMENT,
-                 "parameter 'scale_x' is true in the state but false in the recipe");
-    n4m_role_pipeline_destroy(p);
-    n4m_role_pipeline_destroy(fitted);
-    n4m_params_destroy(former);
-    n4m_params_destroy(written);
-}
-
 int main() {
     if (n4m_context_create(&ctx_) != N4M_OK) return 1;
     int failures = 0;
@@ -1115,7 +1035,6 @@ int main() {
     run([&] { test_external_parameter(d); });
     run([&] { test_conditional_inputs(d); });
     run([&] { test_spectral_encoder_role(d); });
-    run([&] { test_former_defaults(d); });
     n4m_context_destroy(ctx_);
     std::printf("n4m_role_pipeline_tests: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

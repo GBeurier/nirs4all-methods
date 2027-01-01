@@ -423,9 +423,8 @@ class Model:
     def from_bytes(cls, ctx: Context, payload: bytes) -> "Model":
         """Deserialize an N4MM buffer produced by :meth:`to_bytes`.
 
-        Corrupt buffers and unsupported wire-format versions fail. The current
-        v1/v2/v3 importer accepts writer ABI differences and records a
-        compatibility warning on ``ctx`` instead of rejecting the payload.
+        Import rejects corrupt buffers, unsupported formats and writer ABIs
+        outside 2.32.x. Fit models saved by earlier releases again.
         """
         if not payload:
             raise Pls4allError(

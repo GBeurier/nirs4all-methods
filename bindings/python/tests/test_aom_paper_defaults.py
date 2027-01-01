@@ -201,19 +201,17 @@ RETIRED = {
 
 
 @pytest.mark.parametrize("name", RETIRED)
-def test_state_of_release_1_10_still_predicts(name):
-    """Those states store options that never had an effect."""
+def test_retired_options_are_absent_from_states_and_constructors(name):
     doc = json.loads(FIXTURE.read_text(encoding="utf-8"))
     method_id, retired = RETIRED[name]
     case = next(c for c in doc["cases"] if c["method_id"] == method_id)
     payload = base64.b64decode(case["n4me_base64"])
-    assert all(option.encode() in payload for option in retired)
     model = roles.NativeEstimator.from_n4me(payload)
     np.testing.assert_allclose(
         model.predict(np.asarray(doc["x_test"])), case["predict"], rtol=1e-9, atol=1e-9
     )
-    state = model.to_n4me()
+    assert model.to_n4me() == payload
     for option in retired:
-        assert option.encode() not in state
+        assert option.encode() not in payload
         with pytest.raises(TypeError):
             getattr(roles, name)(**{option: True})

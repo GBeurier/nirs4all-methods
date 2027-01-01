@@ -242,15 +242,6 @@ class RecursivePLSRegression(_InSampleOnlyRegressor):
         self.predictions_[~self._predicted_] = np.nan
         return self
 
-    def __setstate__(self, state):
-        # 1.10 stored 0 for the rows without a model, and did not mark them.
-        if "predictions_" in state and "_predicted_" not in state:
-            predictions = np.array(state["predictions_"])
-            predicted = np.arange(len(predictions)) >= int(state["window_size"])
-            predictions[~predicted] = np.nan
-            state = dict(state, predictions_=predictions, _predicted_=predicted)
-        super().__setstate__(state)
-
     def score(self, X, y, sample_weight=None):
         """R2 of the rows that have a prediction."""
         kept = self._predicted_

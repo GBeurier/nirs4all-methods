@@ -9,6 +9,7 @@
 #include <set>
 
 #include "core/common/context.hpp"
+#include "core/common/version.hpp"
 #include "n4m/n4m_version.h"
 
 namespace n4m::multimodal {
@@ -588,6 +589,8 @@ n4m_status_t load(n4m_context_t* ctx, const n4m_multimodal_recipe_v1_t* expected
     Reader in{bytes + 4, size - 12}; std::uint64_t format, major, minor, patch;
     if (!in.integer(format, 4) || !in.integer(major, 4) || !in.integer(minor, 4) || !in.integer(patch, 4) ||
         format != 1 || major != N4M_ABI_VERSION_MAJOR) return error(ctx, "unsupported multimodal state format/ABI", N4M_ERR_UNSUPPORTED);
+    if (const char* reason = core::state_minor_error(minor))
+        return error(ctx, reason, N4M_ERR_VERSION_INCOMPATIBLE);
     std::unique_ptr<Pipeline> pipeline;
     n4m_status_t status = create(ctx, expected, pipeline);
     if (status != N4M_OK) return status;
@@ -793,8 +796,10 @@ n4m_status_t classifier_load(n4m_context_t* ctx,
     Reader in{bytes + 4, size - 12};
     std::uint64_t format, major, minor, patch;
     if (!in.integer(format, 4) || !in.integer(major, 4) || !in.integer(minor, 4) || !in.integer(patch, 4) ||
-        format != 1 || major != N4M_ABI_VERSION_MAJOR || minor < 17 || minor > N4M_ABI_VERSION_MINOR)
+        format != 1 || major != N4M_ABI_VERSION_MAJOR)
         return error(ctx, "unsupported classifier state format/ABI", N4M_ERR_UNSUPPORTED);
+    if (const char* reason = core::state_minor_error(minor))
+        return error(ctx, reason, N4M_ERR_VERSION_INCOMPATIBLE);
     std::unique_ptr<Classifier> pipeline;
     auto status = classifier_create(ctx, expected, pipeline);
     if (status != N4M_OK) return status;

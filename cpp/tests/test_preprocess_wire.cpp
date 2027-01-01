@@ -180,6 +180,16 @@ void test_unfitted_and_corrupt() {
     recalc_checksum(corrupt);
     reject(corrupt, N4M_ERR_VERSION_INCOMPATIBLE);
     corrupt = valid;
+    const auto current = n4m_get_abi_version_minor();
+    for (const auto minor : {current - 1U, current + 1U}) {
+        put_u32(corrupt, 12U, minor);
+        recalc_checksum(corrupt);
+        reject(corrupt, N4M_ERR_VERSION_INCOMPATIBLE);
+        if (minor < current)
+            N4M_TEST_REQUIRE(std::strcmp(n4m_context_last_error(context),
+                                         "the model was saved by an earlier release of Methods: fit it again") == 0);
+    }
+    corrupt = valid;
     put_u32(corrupt, 32U, N4M_OP_FINITE_DIFFERENCE);  // unsupported kind
     recalc_checksum(corrupt);
     reject(corrupt, N4M_ERR_CORRUPT_BUFFER);

@@ -113,7 +113,7 @@
 
 .n4m_role_state <- function(object, pointer, names, levels, y_vector, keep = NULL) {
   object$state <- list2env(list(
-    pointer = pointer, release = n4m_version(),
+    pointer = pointer,
     # Training keep mask of the fit (a fit fact): NULL for an imported pipeline.
     keep = keep,
     # Kept so saveRDS()/readRDS() rehydrate without refitting (a local
@@ -122,22 +122,6 @@
     feature_names = names, levels = levels, y_vector = y_vector,
     info = .Call("r_n4m_role_pipeline_info", pointer, PACKAGE = "n4m")))
   object
-}
-
-# The steps with the former defaults that states of release 1.10 hold for unset parameters.
-.n4m_role_former_defaults <- function(object) {
-  index <- object$state$info$steps$state_index
-  for (i in which(index >= 0L)) {
-    step <- object$steps[[i]]
-    # A refused state says to fit again: its step then takes the present defaults.
-    used <- tryCatch(n4m_estimator_import(object$state$n4me[[index[i] + 1L]]),
-                     error = function(e) NULL)
-    if (is.null(used) || used$method_id != step$method_id) next
-    default <- .Call("r_n4m_method_info", step$method_id, step$params, PACKAGE = "n4m")$params
-    former <- !(names(default) %in% names(step$params)) & !mapply(identical, used$params, default)
-    object$steps[[i]]$params <- c(step$params, used$params[former])
-  }
-  object$steps
 }
 
 .n4m_role_pointer <- function(object) {
@@ -256,10 +240,6 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
                                                 fold_ids = NULL, external_parameter = NULL,
                                                 draws = NULL, ...) {
   if (...length()) stop("unexpected fit input", call. = FALSE)
-  # An object that readRDS() read from an earlier release.
-  if (!is.null(object$state) && !identical(object$state$release, n4m_version())) {
-    object$steps <- .n4m_role_former_defaults(object)
-  }
   x <- .n4m_role_x(X)
   n <- nrow(x$X)
   labels <- NULL
@@ -365,7 +345,6 @@ n4m_role_pipeline_import <- function(steps, states, feature_names = NULL, class_
                    .n4m_role_params(object$steps), payloads, names, PACKAGE = "n4m")
   levels <- if (!is.null(class_names)) .n4m_label_table(class_names)
   object <- .n4m_role_state(object, pointer, names, levels, FALSE)
-  object$steps <- .n4m_role_former_defaults(object)
   if (!is.null(levels)) {
     if (!.n4m_role_classifier(object)) {
       stop("class_names are given but the final step is not a classifier", call. = FALSE)

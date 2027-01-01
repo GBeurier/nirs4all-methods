@@ -37,6 +37,7 @@ successful comparisons. [Validation protocol](../benchmarks/protocol.md) ·
 
 Use the serializer documented for the specific surface. The native model,
 generic estimator and pipeline formats have distinct envelopes and version
-checks. Read the exported state into a compatible runtime, then compare
-predictions on the same inputs to verify the intended route.
+checks. This release imports N4MM, N4ME, N4MP, N4MF and N4MC states written
+with ABI 2.32. Fit models from earlier releases again. After transfer between
+bindings, compare predictions on the same inputs.
 [Fitted-model serialization](../architecture/serialization.md) · [C ABI stability](../abi/stability_policy.md)

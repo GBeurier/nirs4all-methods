@@ -4,9 +4,9 @@
 Every estimator of the native manifest is fitted once on a fixed synthetic
 dataset; the fixture stores its N4ME bytes, the held-out rows and the native
 outputs of its roles (predictions, transformed rows, selected columns, class
-labels, decision scores and probabilities). The R
-and JS/WASM suites import the same bytes and must reproduce these outputs
-(Level 2, trained-state portability), then refit and match the Python fit.
+labels, decision scores and probabilities). The R, JS/WASM and Rust suites
+import the same bytes, check exact re-export and compare their fits with Python.
+Use --check to verify the committed JSON and R files without writing either.
 
     N4M_LIB_PATH=... PYTHONPATH=bindings/python/src python scripts/generate_estimator_fixtures.py \
         --out /tmp/qualification-roles.json --r-out /tmp/qualification-roles.R
@@ -214,7 +214,9 @@ def procedure_case(cls, data: dict) -> dict:
         if cls is roles.PreflightNoiseProxy:
             masks["band_noise"] = np.asarray(out["band_counts"]).reshape(-1, 1) == 0
         elif cls is roles.PreflightRepeatability:
-            masks["icc"] = np.asarray(out["status"]).reshape(-1, 1) == 2  # unbalanced groups
+            masks["icc"] = (
+                np.asarray(out["status"]).reshape(-1, 1) == 2
+            )  # unbalanced groups
         elif cls is roles.TransferChoice:
             # CKA needs paired observations. TransferChoice compares unpaired domains.
             cka = out["measure_names"].index("cka_similarity")
@@ -378,23 +380,39 @@ def build_fixture() -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--r-out", type=Path, required=True)
+    parser.add_argument(
+        "--check", action="store_true", help="verify the committed JSON and R fixtures"
+    )
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--r-out", type=Path)
     args = parser.parse_args()
-    outputs = {args.out.resolve(), args.r_out.resolve()}
-    if len(outputs) != 2 or outputs & {OUTPUT.resolve(), R_OUTPUT.resolve()}:
-        parser.error(
-            "Use two distinct output paths outside the checked-in replay fixtures"
-        )
+    if args.check:
+        if args.out or args.r_out:
+            parser.error("--check reads the committed fixtures")
+    else:
+        if not args.out or not args.r_out:
+            parser.error("provide both --out and --r-out, or use --check")
+        outputs = {args.out.resolve(), args.r_out.resolve()}
+        if len(outputs) != 2 or outputs & {OUTPUT.resolve(), R_OUTPUT.resolve()}:
+            parser.error(
+                "Use two distinct output paths outside the checked-in replay fixtures"
+            )
+
     doc = build_fixture()
-    args.out.write_text(
-        json.dumps(doc, indent=1, allow_nan=False) + "\n", encoding="utf-8"
-    )
-    args.r_out.write_text(render_r(doc), encoding="utf-8")
-    print(
-        f"wrote {args.out} and {args.r_out} "
-        f"({len(doc['cases'])} estimators, {len(doc['procedures'])} procedures)"
-    )
+    encoded = json.dumps(doc, indent=1, allow_nan=False) + "\n"
+    r_source = render_r(doc)
+    if args.check:
+        for path, expected in ((OUTPUT, encoded), (R_OUTPUT, r_source)):
+            if path.read_text(encoding="utf-8") != expected:
+                raise SystemExit(
+                    f"Generated fixture differs from {path.relative_to(REPO)}"
+                )
+        print(f"verified {OUTPUT} and {R_OUTPUT}")
+    else:
+        args.out.write_text(encoded, encoding="utf-8")
+        args.r_out.write_text(r_source, encoding="utf-8")
+        print(f"wrote {args.out} and {args.r_out}")
+    print(f"{len(doc['cases'])} estimators, {len(doc['procedures'])} procedures")
 
 
 def r_value(value) -> str:
@@ -514,7 +532,9 @@ def render_r(doc: dict) -> str:
         if "Y" in case:
             fields.append(f"    Y = {r_vector(case['Y'])}")
         if "nan_masks" in case:
-            masks = ", ".join(f"`{k}` = {r_matrix(v)}" for k, v in case["nan_masks"].items())
+            masks = ", ".join(
+                f"`{k}` = {r_matrix(v)}" for k, v in case["nan_masks"].items()
+            )
             fields.append(f"    nan_masks = list({masks})")
         if "outputs" in case:
             outputs = ", ".join(
