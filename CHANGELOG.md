@@ -20,6 +20,8 @@ The selection of variables is faster, with the same choices. `SPA` factors each 
 
 Every PLS fit checks and copies its data once instead of three times and uses the shared matrix-vector products. On 1000 samples and 200 variables `UVE`, `EMCUVE` and `PSO` are 2 to 3 times faster, `VSN` 6 times and `OnPLS` more than 20 times, with the same results.
 
+The kernel PLS estimators form their kernel matrices by blocks, three to five times faster with the same bits.
+
 `LocalDensity`, `LocalMixup` and the K-means splitter compare sixteen rows at a time, with the same bits as before. The Ridge superblocks of AOM align their kernels from `X'Y` and `X'X` instead of matrices of samples by samples, and solve small penalties with the refined Cholesky factor: 5,000 spectra take 7 s instead of 22 s.
 
 The SVD of a matrix with many more samples than variables, or the opposite, starts from a QR factorization: `PCR`, `WaveletPCA`, `WaveletSVD`, Hotelling's T², Q residuals and the leverages are up to ten times faster. The preflight PCA computes its compensated sums eight at a time, with the same bits as before: 20,000 spectra of 200 bands take 0.3 s instead of 2.8 s.

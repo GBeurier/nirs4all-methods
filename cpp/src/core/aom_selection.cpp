@@ -671,6 +671,10 @@ void apply_covariance(const StrictOperatorMatrix& matrix,
                       std::size_t q,
                       std::vector<double>& out) {
     out.assign(p * q, 0.0);
+    if (matrix.width == p) {
+        add_product(matrix.adjoint.data(), true, p, q, p, covariance.data(), out.data());
+        return;
+    }
     for (std::size_t row = 0; row < p; ++row) {
         const double* band = matrix.adjoint.data() + row * matrix.width;
         for (std::size_t target = 0; target < q; ++target) {
@@ -686,6 +690,10 @@ void apply_adjoint(const StrictOperatorMatrix& matrix,
                    std::size_t p,
                    std::vector<double>& out) {
     out.assign(p, 0.0);
+    if (matrix.width == p) {
+        add_product(matrix.adjoint.data(), false, p, 1, p, direction.data(), out.data());
+        return;
+    }
     for (std::size_t row = 0; row < p; ++row) {
         const double* band = matrix.adjoint.data() + row * matrix.width;
         const double* at = direction.data() + matrix.first[row];

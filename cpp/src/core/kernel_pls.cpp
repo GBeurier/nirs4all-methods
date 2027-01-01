@@ -15,6 +15,7 @@
 
 #include "core/common/centring.hpp"
 #include "core/common/linalg.h"
+#include "core/common/pairwise.h"
 #include "core/common/svd.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
@@ -58,28 +59,6 @@ namespace {
     return N4M_OK;
 }
 
-// Linear, RBF and polynomial entries; compute_gram evaluates sigmoid entries.
-double kernel_value(KernelType kernel, double gamma, double coef0,
-                    std::int32_t degree,
-                    const double* a, const double* b, std::size_t p) {
-    if (kernel == KernelType::LINEAR) {
-        double s = 0.0;
-        for (std::size_t i = 0; i < p; ++i) s += a[i] * b[i];
-        return s;
-    }
-    if (kernel == KernelType::RBF) {
-        double sumsq = 0.0;
-        for (std::size_t i = 0; i < p; ++i) {
-            const double d = a[i] - b[i];
-            sumsq += d * d;
-        }
-        return std::exp(-gamma * sumsq);
-    }
-    double dot_val = 0.0;
-    for (std::size_t i = 0; i < p; ++i) dot_val += a[i] * b[i];
-    return std::pow(gamma * dot_val + coef0, static_cast<double>(degree));
-}
-
 // Sigmoid entries tanh(z) saturate at -1 or +1 for large |z|. Near
 // saturation, tanh(z) rounds to within a few ulps of +-1 and the centering
 // below cancels almost every remaining significant digit. Centering removes
@@ -115,27 +94,34 @@ int compute_gram(KernelType kernel, double gamma, double coef0,
                  std::size_t p, bool per_row_level,
                  std::optional<int> fixed_level,
                  std::vector<double>& K) {
-    K.assign(n1 * n2, 0.0);
+    K.resize(n1 * n2);
+    if (kernel == KernelType::RBF) {
+        const auto cols = static_cast<std::int64_t>(p);
+        const auto rows = static_cast<std::int64_t>(n1);
+        n4m_packed_rows_t packed{};
+        if (n4m_pack_rows(X2.data(), static_cast<std::int64_t>(n2), cols, &packed) != N4M_OK) {
+            throw std::bad_alloc();
+        }
+        for (std::int64_t i = 0; i < rows; i += N4M_PACK) {
+            n4m_squared_distances(&packed, X1.data() + i * cols,
+                                  std::min<std::int64_t>(N4M_PACK, rows - i),
+                                  K.data() + i * packed.rows);
+        }
+        n4m_packed_rows_free(&packed);
+        for (double& value : K) value = std::exp(-gamma * value);
+        return 0;
+    }
+    n4m::linalg::gemm(n4m::linalg::Trans_No, n4m::linalg::Trans_Yes, n1, n2, p, 1.0, X1.data(), p,
+                      X2.data(), p, 0.0, K.data(), n2);
+    if (kernel == KernelType::LINEAR) return 0;
     if (kernel != KernelType::SIGMOID) {
-        for (std::size_t i = 0; i < n1; ++i) {
-            for (std::size_t j = 0; j < n2; ++j) {
-                K[i * n2 + j] = kernel_value(kernel, gamma, coef0, degree,
-                                             X1.data() + i * p,
-                                             X2.data() + j * p, p);
-            }
+        for (double& value : K) {
+            value = std::pow(gamma * value + coef0, static_cast<double>(degree));
         }
         return 0;
     }
     // Sigmoid arguments z = gamma <x1, x2> + coef0 first, then the entries.
-    for (std::size_t i = 0; i < n1; ++i) {
-        for (std::size_t j = 0; j < n2; ++j) {
-            const double* a = X1.data() + i * p;
-            const double* b = X2.data() + j * p;
-            double dot_val = 0.0;
-            for (std::size_t f = 0; f < p; ++f) dot_val += a[f] * b[f];
-            K[i * n2 + j] = gamma * dot_val + coef0;
-        }
-    }
+    for (double& value : K) value = gamma * value + coef0;
     const std::size_t blocks = per_row_level ? n1 : 1U;
     const std::size_t width = per_row_level ? n2 : n1 * n2;
     int level = 0;

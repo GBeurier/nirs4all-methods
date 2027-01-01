@@ -1298,6 +1298,27 @@ constexpr double kOnPlsPcaEps = 1e-14;
 constexpr int kOnPlsMaxIter = 1000;
 constexpr double kOnPlsMinExplainedFraction = 0.01;
 
+// (hi, lo) += row x. The loop has the same bits with any vector width.
+#if defined(__GNUC__)
+__attribute__((always_inline))
+#endif
+inline void add_scaled_row(const double* __restrict row, double x, std::size_t n,
+                           double* __restrict hi, double* __restrict lo) {
+    for (std::size_t i = 0; i < n; ++i) {
+        const DD sum = dd_add(DD{hi[i], lo[i]}, dd_two_prod(row[i], x));
+        hi[i] = sum.hi;
+        lo[i] = sum.lo;
+    }
+}
+
+#if defined(__GNUC__) && defined(__x86_64__)
+// No fused multiply-add: it would change the bits.
+__attribute__((target("avx2"))) void add_scaled_row_avx2(const double* row, double x,
+                                                         std::size_t n, double* hi, double* lo) {
+    add_scaled_row(row, x, n, hi, lo);
+}
+#endif
+
 // y = M x in double-double for the row-major (rows x cols) transpose `Mt` of M. Each
 // sum keeps the order of the plain loop and the sums of a row advance together.
 void on_pls_product(const std::vector<double>& Mt, const std::vector<double>& x,
@@ -1307,13 +1328,13 @@ void on_pls_product(const std::vector<double>& Mt, const std::vector<double>& x,
     std::fill(low.begin(), low.end(), 0.0);
     for (std::size_t k = 0; k < x.size(); ++k) {
         const double* row = Mt.data() + k * n;
-        double* hi = y.data();
-        double* lo = low.data();
-        for (std::size_t i = 0; i < n; ++i) {
-            const DD sum = dd_add(DD{hi[i], lo[i]}, dd_two_prod(row[i], x[k]));
-            hi[i] = sum.hi;
-            lo[i] = sum.lo;
+#if defined(__GNUC__) && defined(__x86_64__)
+        if (__builtin_cpu_supports("avx2")) {
+            add_scaled_row_avx2(row, x[k], n, y.data(), low.data());
+            continue;
         }
+#endif
+        add_scaled_row(row, x[k], n, y.data(), low.data());
     }
 }
 
