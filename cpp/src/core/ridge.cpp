@@ -11,6 +11,7 @@
 #include <limits>
 #include <vector>
 
+#include "core/common/dense.h"
 #include "core/common/linalg.h"
 #include "core/common/svd.h"
 #include "core/common/matrix_view.hpp"
@@ -73,6 +74,72 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     for (std::size_t r = 0; r < rows; ++r) {
         for (std::size_t c = 0; c < cols; ++c) mat[r * cols + c] /= scales[c];
     }
+}
+
+// Condition number of the penalised system, from above: |X|^2 / lambda + 1. Up to
+// this limit, the refinement of solve_cholesky recovers the accuracy of the QR.
+[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda) {
+    double squares = 0.0;
+    for (const double value : X) squares += value * value;
+    return squares <= 1e10 * lambda;
+}
+
+// Solves (X'X + lambda I) B = X'Y, or (XX' + lambda I) A = Y and B = X'A for the
+// dual. Forming the product loses digits. Two steps of refinement give them back:
+// their residuals come from X itself.
+[[nodiscard]] n4m_status_t solve_cholesky(const std::vector<double>& X,
+                                          const std::vector<double>& Y, std::size_t n,
+                                          std::size_t p, std::size_t q, double lambda, bool dual,
+                                          std::vector<double>& B) {
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(p);
+    const auto targets = static_cast<std::int64_t>(q);
+    const std::int64_t order = dual ? rows : cols;
+    const n4m_strided_t plain{X.data(), cols, 1};
+    const n4m_strided_t transposed{X.data(), 1, cols};
+    // out += sign * X in, and out += X' in.
+    const auto add_x = [&](double sign, const std::vector<double>& in, std::vector<double>& out) {
+        return n4m_multiply_add(rows, targets, cols, sign, plain, {in.data(), targets, 1},
+                                out.data(), targets, N4M_WHOLE);
+    };
+    const auto add_xt = [&](const std::vector<double>& in, std::vector<double>& out) {
+        return n4m_multiply_add(cols, targets, rows, 1.0, transposed, {in.data(), targets, 1},
+                                out.data(), targets, N4M_WHOLE);
+    };
+
+    const auto size = static_cast<std::size_t>(order);
+    std::vector<double> factor(size * size, 0.0);
+    n4m_status_t st = n4m_multiply_add(order, order, dual ? cols : rows, 1.0,
+                                       dual ? plain : transposed, dual ? transposed : plain,
+                                       factor.data(), order, N4M_UPPER);
+    if (st != N4M_OK) return st;
+    for (std::size_t i = 0; i < size; ++i) factor[i * size + i] += lambda;
+    st = n4m_cholesky(factor.data(), order);
+    if (st != N4M_OK) return st;
+
+    std::vector<double> solution(size * q, 0.0);
+    for (int step = 0; step < 3; ++step) {
+        std::vector<double> residual = Y;
+        if (dual) {
+            std::vector<double> product(p * q, 0.0);
+            st = add_xt(solution, product);
+            if (st == N4M_OK) st = add_x(-1.0, product, residual);
+        } else {
+            st = add_x(-1.0, solution, residual);
+            std::vector<double> gradient(p * q, 0.0);
+            if (st == N4M_OK) st = add_xt(residual, gradient);
+            residual = std::move(gradient);
+        }
+        if (st != N4M_OK) return st;
+        for (std::size_t i = 0; i < residual.size(); ++i) residual[i] -= lambda * solution[i];
+        n4m_cholesky_solve(factor.data(), order, residual.data(), targets);
+        for (std::size_t i = 0; i < residual.size(); ++i) solution[i] += residual[i];
+    }
+    if (!dual) {
+        B = std::move(solution);
+        return N4M_OK;
+    }
+    return add_xt(solution, B);
 }
 
 // At zero penalty, centered one-hot columns and other valid designs need not
@@ -168,6 +235,12 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
         st = solve_zero_penalty_svd(Xc, Yc, n, p, q, B);
         if (st != N4M_OK) {
             ctx.set_error("ridge zero-penalty least-squares SVD failed");
+            return st;
+        }
+    } else if (cholesky_is_accurate(Xc, lambda)) {
+        st = solve_cholesky(Xc, Yc, n, p, q, lambda, chosen == RidgeSolver::kDual, B);
+        if (st != N4M_OK) {
+            ctx.set_error("ridge Cholesky solve failed");
             return st;
         }
     } else if (chosen == RidgeSolver::kPrimal) {

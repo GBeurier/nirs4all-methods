@@ -1,0 +1,208 @@
+/* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
+
+#include "dense.h"
+
+#include <math.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* A tile of TILE_ROWS x TILE_COLS elements stays in the registers, a panel of
+ * DEPTH x TILE_COLS in the first cache, the packed blocks in the second one. */
+enum { TILE_ROWS = 4, TILE_COLS = 8, DEPTH = 256, BLOCK_ROWS = 64, BLOCK_COLS = 384 };
+
+typedef void (*tile_fn)(int64_t depth, const double* a, const double* b, double* c, int64_t ldc);
+
+#if defined(__GNUC__)
+/* One tile, two vectors of `width` columns at a time. */
+#define N4M_TILE(name, width, attributes)                                                 \
+    attributes static void name(int64_t depth, const double* a, const double* b,          \
+                                double* c, int64_t ldc) {                                 \
+        typedef double vector_t __attribute__((vector_size(width * 8)));                  \
+        for (int start = 0; start < TILE_COLS; start += 2 * width) {                      \
+            vector_t s00, s01, s10, s11, s20, s21, s30, s31;                              \
+            memcpy(&s00, c + start, sizeof(s00));                                         \
+            memcpy(&s01, c + start + width, sizeof(s01));                                 \
+            memcpy(&s10, c + ldc + start, sizeof(s10));                                   \
+            memcpy(&s11, c + ldc + start + width, sizeof(s11));                           \
+            memcpy(&s20, c + 2 * ldc + start, sizeof(s20));                               \
+            memcpy(&s21, c + 2 * ldc + start + width, sizeof(s21));                       \
+            memcpy(&s30, c + 3 * ldc + start, sizeof(s30));                               \
+            memcpy(&s31, c + 3 * ldc + start + width, sizeof(s31));                       \
+            for (int64_t k = 0; k < depth; ++k) {                                         \
+                const double* row = a + k * TILE_ROWS;                                    \
+                vector_t b0, b1;                                                          \
+                memcpy(&b0, b + k * TILE_COLS + start, sizeof(b0));                       \
+                memcpy(&b1, b + k * TILE_COLS + start + width, sizeof(b1));               \
+                s00 += row[0] * b0;                                                       \
+                s01 += row[0] * b1;                                                       \
+                s10 += row[1] * b0;                                                       \
+                s11 += row[1] * b1;                                                       \
+                s20 += row[2] * b0;                                                       \
+                s21 += row[2] * b1;                                                       \
+                s30 += row[3] * b0;                                                       \
+                s31 += row[3] * b1;                                                       \
+            }                                                                             \
+            memcpy(c + start, &s00, sizeof(s00));                                         \
+            memcpy(c + start + width, &s01, sizeof(s01));                                 \
+            memcpy(c + ldc + start, &s10, sizeof(s10));                                   \
+            memcpy(c + ldc + start + width, &s11, sizeof(s11));                           \
+            memcpy(c + 2 * ldc + start, &s20, sizeof(s20));                               \
+            memcpy(c + 2 * ldc + start + width, &s21, sizeof(s21));                       \
+            memcpy(c + 3 * ldc + start, &s30, sizeof(s30));                               \
+            memcpy(c + 3 * ldc + start + width, &s31, sizeof(s31));                       \
+        }                                                                                 \
+    }
+
+N4M_TILE(tile_portable, 2, )
+#if defined(__x86_64__)
+/* No fused multiply-add: it would change the bits. */
+N4M_TILE(tile_avx2, 4, __attribute__((target("avx2"))))
+#endif
+#else
+static void tile_portable(int64_t depth, const double* a, const double* b, double* c,
+                          int64_t ldc) {
+    for (int64_t k = 0; k < depth; ++k) {
+        for (int i = 0; i < TILE_ROWS; ++i) {
+            for (int j = 0; j < TILE_COLS; ++j) {
+                c[i * ldc + j] += a[k * TILE_ROWS + i] * b[k * TILE_COLS + j];
+            }
+        }
+    }
+}
+#endif
+
+static tile_fn best_tile(void) {
+#if defined(__GNUC__) && defined(__x86_64__)
+    if (__builtin_cpu_supports("avx2")) return tile_avx2;
+#endif
+    return tile_portable;
+}
+
+/* Packs `count` vectors of `depth` values in groups of `width`, completed with zeros.
+ * `next` goes from a vector to the next one, `along` from a value to the next one. */
+static void pack(const double* data, int64_t next, int64_t along, int64_t count, int64_t depth,
+                 int64_t width, double sign, double* out) {
+    for (int64_t first = 0; first < count; first += width) {
+        const int64_t used = count - first < width ? count - first : width;
+        for (int64_t k = 0; k < depth; ++k, out += width) {
+            const double* source = data + first * next + k * along;
+            for (int64_t l = 0; l < used; ++l) out[l] = sign * source[l * next];
+            for (int64_t l = used; l < width; ++l) out[l] = 0.0;
+        }
+    }
+}
+
+static int64_t smaller(int64_t a, int64_t b) {
+    return a < b ? a : b;
+}
+
+n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, n4m_strided_t A,
+                              n4m_strided_t B, double* C, int64_t ldc, int part) {
+    if (m < 1 || n < 1 || depth < 1) return N4M_OK;
+    if (m * n <= 4096 / depth) {
+        /* Too small to be worth packing. */
+        for (int64_t i = 0; i < m; ++i) {
+            for (int64_t k = 0; k < depth; ++k) {
+                const double a = sign * A.data[i * A.down + k * A.across];
+                const double* b = B.data + k * B.down;
+                for (int64_t j = part == N4M_UPPER ? i : 0; j < n; ++j) {
+                    C[i * ldc + j] += a * b[j * B.across];
+                }
+            }
+        }
+        return N4M_OK;
+    }
+    double* a = (double*)malloc((size_t)(BLOCK_ROWS * DEPTH) * sizeof(double));
+    double* b = (double*)malloc((size_t)(BLOCK_COLS * DEPTH) * sizeof(double));
+    if (a == NULL || b == NULL) {
+        free(a);
+        free(b);
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
+    const tile_fn tile = best_tile();
+    for (int64_t k = 0; k < depth; k += DEPTH) {
+        const int64_t deep = smaller(depth - k, DEPTH);
+        for (int64_t left = 0; left < n; left += BLOCK_COLS) {
+            const int64_t cols = smaller(n - left, BLOCK_COLS);
+            const int64_t last = part == N4M_UPPER ? smaller(m, left + cols) : m;
+            pack(B.data + k * B.down + left * B.across, B.across, B.down, cols, deep, TILE_COLS,
+                 1.0, b);
+            for (int64_t top = 0; top < last; top += BLOCK_ROWS) {
+                const int64_t rows = smaller(last - top, BLOCK_ROWS);
+                pack(A.data + top * A.down + k * A.across, A.down, A.across, rows, deep,
+                     TILE_ROWS, sign, a);
+                for (int64_t j = 0; j < cols; j += TILE_COLS) {
+                    const int64_t width = smaller(cols - j, TILE_COLS);
+                    for (int64_t i = 0; i < rows; i += TILE_ROWS) {
+                        if (part == N4M_UPPER && left + j + width <= top + i) break;
+                        const int64_t height = smaller(rows - i, TILE_ROWS);
+                        double* c = C + (top + i) * ldc + left + j;
+                        if (height == TILE_ROWS && width == TILE_COLS) {
+                            tile(deep, a + i * deep, b + j * deep, c, ldc);
+                            continue;
+                        }
+                        double edge[TILE_ROWS * TILE_COLS] = {0.0};
+                        for (int64_t r = 0; r < height; ++r) {
+                            memcpy(edge + r * TILE_COLS, c + r * ldc, (size_t)width * sizeof(double));
+                        }
+                        tile(deep, a + i * deep, b + j * deep, edge, TILE_COLS);
+                        for (int64_t r = 0; r < height; ++r) {
+                            memcpy(c + r * ldc, edge + r * TILE_COLS, (size_t)width * sizeof(double));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    free(a);
+    free(b);
+    return N4M_OK;
+}
+
+n4m_status_t n4m_cholesky(double* A, int64_t n) {
+    enum { PANEL = 64 };
+    for (int64_t start = 0; start < n; start += PANEL) {
+        const int64_t end = smaller(n, start + PANEL);
+        /* The rows of the panel, over their whole length. */
+        for (int64_t k = start; k < end; ++k) {
+            double* pivot_row = A + k * n;
+            const double pivot = pivot_row[k];
+            if (!(pivot > 0.0) || !isfinite(pivot)) return N4M_ERR_NUMERICAL_FAILURE;
+            const double root = sqrt(pivot);
+            for (int64_t j = k; j < n; ++j) pivot_row[j] /= root;
+            for (int64_t i = k + 1; i < end; ++i) {
+                const double factor = pivot_row[i];
+                double* row = A + i * n;
+                for (int64_t j = i; j < n; ++j) row[j] -= factor * pivot_row[j];
+            }
+        }
+        const double* panel = A + start * n + end;
+        const n4m_strided_t transposed = {panel, 1, n};
+        const n4m_strided_t plain = {panel, n, 1};
+        const n4m_status_t st =
+            n4m_multiply_add(n - end, n - end, end - start, -1.0, transposed, plain,
+                             A + end * n + end, n, N4M_UPPER);
+        if (st != N4M_OK) return st;
+    }
+    return N4M_OK;
+}
+
+void n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q) {
+    for (int64_t k = 0; k < n; ++k) {
+        const double* row = R + k * n;
+        double* solved = B + k * q;
+        for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
+        for (int64_t i = k + 1; i < n; ++i) {
+            for (int64_t t = 0; t < q; ++t) B[i * q + t] -= row[i] * solved[t];
+        }
+    }
+    for (int64_t k = n; k-- > 0; ) {
+        const double* row = R + k * n;
+        double* solved = B + k * q;
+        for (int64_t j = k + 1; j < n; ++j) {
+            for (int64_t t = 0; t < q; ++t) solved[t] -= row[j] * B[j * q + t];
+        }
+        for (int64_t t = 0; t < q; ++t) solved[t] /= row[k];
+    }
+}

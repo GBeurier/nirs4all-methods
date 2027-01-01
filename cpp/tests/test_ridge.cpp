@@ -11,8 +11,8 @@
 //     numpy PRIMAL reference (demonstrates dual == primal to 1e-10).
 //   - scale_x=True path (zero-variance-aware standardization, de-scaled coef).
 //
-// Tolerance: 1e-10 (the augmented-QR primal / dual-Gram solves are exact up to
-// round-off; well-conditioned fixtures hold comfortably below 1e-10).
+// Tolerance: 1e-10 (the solves are exact up to round-off; well-conditioned
+// fixtures hold comfortably below 1e-10).
 
 #include "n4m/n4m.h"
 
@@ -301,6 +301,49 @@ void test_zero_lambda_minimum_norm() {
     n4m_method_result_destroy(result);
 }
 
+// The fit changes from QR to refined Cholesky at lambda = 1e-10 |X|^2. Two nearly
+// equal variables make the system as badly conditioned as this limit allows: each
+// solver is then 2e-6 to 5e-6 from the solution in extended precision.
+void test_solvers_agree_at_their_limit() {
+    constexpr std::int64_t n = 24;
+    for (const std::int64_t p : {6, 40}) {
+        std::vector<double> X(static_cast<std::size_t>(n * p));
+        std::vector<double> Y(static_cast<std::size_t>(n));
+        double squares = 0.0;
+        for (std::int64_t r = 0; r < n; r += 2) {
+            for (std::int64_t c = 0; c < p; ++c) {
+                double value = std::sin(static_cast<double>(1 + r * 7 + c * c * 3));
+                if (c == 1) value = X[static_cast<std::size_t>(r * p)] + 1e-5 * value;
+                // Opposite rows: the means are exactly zero.
+                X[static_cast<std::size_t>(r * p + c)] = value;
+                X[static_cast<std::size_t>((r + 1) * p + c)] = -value;
+                squares += 2.0 * value * value;
+            }
+            Y[static_cast<std::size_t>(r)] = std::cos(static_cast<double>(r));
+            Y[static_cast<std::size_t>(r + 1)] = -Y[static_cast<std::size_t>(r)];
+        }
+        const double limit = 1e-10 * squares;
+        n4m_method_result_t* qr = fit(X.data(), n, p, Y.data(), 1, limit * (1.0 - 1e-10), 0);
+        n4m_method_result_t* cholesky = fit(X.data(), n, p, Y.data(), 1, limit * (1.0 + 1e-10), 0);
+        const double* a = nullptr;
+        const double* b = nullptr;
+        std::int64_t rows = 0;
+        std::int64_t cols = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(qr, "coefficients", &a, &rows, &cols) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(cholesky, "coefficients", &b, &rows, &cols) == N4M_OK);
+        double largest = 0.0;
+        double difference = 0.0;
+        for (std::int64_t c = 0; c < p; ++c) {
+            largest = std::max(largest, std::fabs(a[c]));
+            difference = std::max(difference, std::fabs(a[c] - b[c]));
+        }
+        N4M_TEST_REQUIRE(difference <= 1e-5 * largest);
+        N4M_TEST_REQUIRE(difference > 0.0);
+        n4m_method_result_destroy(qr);
+        n4m_method_result_destroy(cholesky);
+    }
+}
+
 void test_invalid_lambda_rejected() {
     n4m_context_t* ctx = nullptr;
     n4m_config_t* cfg = nullptr;
@@ -329,5 +372,6 @@ void register_ridge_tests(n4m_testing::Runner& r) {
     r.run("ridge/scale_x", test_scale_x);
     r.run("ridge/dual_equals_primal", test_dual_equals_primal);
     r.run("ridge/zero_lambda_minimum_norm", test_zero_lambda_minimum_norm);
+    r.run("ridge/solvers_agree_at_their_limit", test_solvers_agree_at_their_limit);
     r.run("ridge/invalid_lambda_rejected", test_invalid_lambda_rejected);
 }

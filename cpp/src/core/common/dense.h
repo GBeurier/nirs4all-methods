@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
+/*
+ * Blocked kernels for dense matrices of doubles.
+ *
+ * Pure C, no dependencies. INTERNAL: never exposed by the public ABI.
+ */
+#ifndef N4M_CORE_COMMON_DENSE_H
+#define N4M_CORE_COMMON_DENSE_H
+
+#include <stdint.h>
+
+#include "n4m/n4m.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* A matrix seen through its strides: element (i, j) is data[i * down + j * across]. */
+typedef struct {
+    const double* data;
+    int64_t down;
+    int64_t across;
+} n4m_strided_t;
+
+enum { N4M_WHOLE = 0, N4M_UPPER = 1 };
+
+/* C += sign * A B, with A (m x depth), B (depth x n), C (m x n, row-major with
+ * stride ldc) and sign 1 or -1. Each element adds its products in the order of
+ * the depth, so the result has the bits of the plain loop on every processor.
+ * N4M_UPPER: only the elements on and above the diagonal are asked for. The
+ * others are left with arbitrary values. */
+n4m_status_t n4m_multiply_add(int64_t m, int64_t n, int64_t depth, double sign, n4m_strided_t A,
+                              n4m_strided_t B, double* C, int64_t ldc, int part);
+
+/* Factor R'R of a symmetric positive definite matrix. Reads and writes the upper
+ * triangle of the (n x n) row-major A. N4M_ERR_NUMERICAL_FAILURE when a pivot is
+ * not positive. */
+n4m_status_t n4m_cholesky(double* A, int64_t n);
+
+/* Solves R'R X = B in place for the q columns of the (n x q) row-major B. */
+void n4m_cholesky_solve(const double* R, int64_t n, double* B, int64_t q);
+
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
+#endif /* N4M_CORE_COMMON_DENSE_H */

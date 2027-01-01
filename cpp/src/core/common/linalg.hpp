@@ -21,8 +21,13 @@
 #ifndef N4M_CORE_LINALG_HPP
 #define N4M_CORE_LINALG_HPP
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <new>
 #include <vector>
+
+#include "core/common/dense.h"
 
 #if defined(N4M_USE_BLAS)
 #  if defined(__APPLE__) && __has_include(<Accelerate/Accelerate.h>) && !__has_include(<cblas.h>)
@@ -193,76 +198,33 @@ inline void gemm(Trans_t trans_a,
                 beta,
                 C, static_cast<int>(ldc));
 #else
-    if (trans_a == Trans_Yes && trans_b == Trans_No) {
-        if (beta == 0.0) {
-            for (std::size_t i = 0; i < M; ++i) {
-                for (std::size_t j = 0; j < N; ++j) {
-                    C[i * ldc + j] = 0.0;
-                }
-            }
-            for (std::size_t k = 0; k < K; ++k) {
-                const double* a_row = A + k * lda;
-                const double* b_row = B + k * ldb;
-                for (std::size_t i = 0; i < M; ++i) {
-                    const double aik = a_row[i];
-                    double* c_row = C + i * ldc;
-                    for (std::size_t j = 0; j < N; ++j) {
-                        c_row[j] += aik * b_row[j];
-                    }
-                }
-            }
-            if (alpha != 1.0) {
-                for (std::size_t i = 0; i < M; ++i) {
-                    double* c_row = C + i * ldc;
-                    for (std::size_t j = 0; j < N; ++j) {
-                        c_row[j] *= alpha;
-                    }
-                }
-            }
-            return;
-        }
-        std::vector<double> sums(M * N, 0.0);
-        for (std::size_t k = 0; k < K; ++k) {
-            const double* a_row = A + k * lda;
-            const double* b_row = B + k * ldb;
-            for (std::size_t i = 0; i < M; ++i) {
-                const double aik = a_row[i];
-                double* sums_row = sums.data() + i * N;
-                for (std::size_t j = 0; j < N; ++j) {
-                    sums_row[j] += aik * b_row[j];
-                }
-            }
-        }
+    // The products of each element are added in the order of K, as in the
+    // plain loop, before alpha and beta apply.
+    const auto stride = [](Trans_t trans, const double* data, std::size_t ld) {
+        const auto rows = static_cast<std::int64_t>(ld);
+        return trans == Trans_No ? n4m_strided_t{data, rows, 1} : n4m_strided_t{data, 1, rows};
+    };
+    const auto add = [&](double* out, std::size_t ld) {
+        const n4m_status_t st = n4m_multiply_add(
+            static_cast<std::int64_t>(M), static_cast<std::int64_t>(N),
+            static_cast<std::int64_t>(K), 1.0, stride(trans_a, A, lda), stride(trans_b, B, ldb),
+            out, static_cast<std::int64_t>(ld), N4M_WHOLE);
+        if (st != N4M_OK) throw std::bad_alloc();
+    };
+    if (beta == 0.0) {
+        for (std::size_t i = 0; i < M; ++i) std::fill_n(C + i * ldc, N, 0.0);
+        add(C, ldc);
+        if (alpha == 1.0) return;
         for (std::size_t i = 0; i < M; ++i) {
-            double* c_row = C + i * ldc;
-            const double* sums_row = sums.data() + i * N;
-            for (std::size_t j = 0; j < N; ++j) {
-                c_row[j] = beta * c_row[j] + alpha * sums_row[j];
-            }
+            for (std::size_t j = 0; j < N; ++j) C[i * ldc + j] *= alpha;
         }
         return;
     }
-
-    // Reference: scalar triple-loop, all four (op_a, op_b) combinations.
+    std::vector<double> sums(M * N, 0.0);
+    add(sums.data(), N);
     for (std::size_t i = 0; i < M; ++i) {
         for (std::size_t j = 0; j < N; ++j) {
-            double& cij = C[i * ldc + j];
-            cij = beta * cij;
-            if (K == 0 || alpha == 0.0) {
-                continue;
-            }
-            double s = 0.0;
-            for (std::size_t k = 0; k < K; ++k) {
-                // op(A)[i,k] for row-major source A with lda
-                const double a_ik = (trans_a == Trans_No)
-                    ? A[i * lda + k]
-                    : A[k * lda + i];
-                const double b_kj = (trans_b == Trans_No)
-                    ? B[k * ldb + j]
-                    : B[j * ldb + k];
-                s += a_ik * b_kj;
-            }
-            cij += alpha * s;
+            C[i * ldc + j] = beta * C[i * ldc + j] + alpha * sums[i * N + j];
         }
     }
 #endif

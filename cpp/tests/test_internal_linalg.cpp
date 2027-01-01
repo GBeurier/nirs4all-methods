@@ -28,6 +28,7 @@
 #endif
 
 extern "C" {
+#include "core/common/dense.h"
 #include "core/common/linalg.h"
 #include "core/splitters/split_common.h"
 }
@@ -349,6 +350,80 @@ void test_rows_in_order_keep_the_bits() {
         LIN_CHECK(std::memcmp(A.data(), expected.data(), A.size() * sizeof(double)) == 0);
         LIN_CHECK(std::memcmp(tau.data(), expected_tau.data(), cols * sizeof(double)) == 0);
     }
+}
+
+std::vector<double> random_values(std::int64_t count) {
+    std::vector<double> out(static_cast<size_t>(count));
+    std::uint64_t s = 99;
+    for (double& value : out) {
+        s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+        value = static_cast<double>(s >> 32) / 4294967296.0 - 0.5;
+    }
+    return out;
+}
+
+// The blocked product has the bits of the plain loop, for every size around the
+// tiles and blocks and for both directions of the operands.
+void test_blocked_product_matches_the_plain_loop() {
+    for (const std::int64_t m : {1, 4, 67, 130}) {
+        for (const std::int64_t n : {1, 8, 13, 401}) {
+            for (const std::int64_t depth : {1, 5, 300}) {
+                for (const bool turned : {false, true}) {
+                    const std::vector<double> A = random_values(m * depth);
+                    const std::vector<double> B = random_values(n * depth);
+                    const n4m_strided_t a = turned ? n4m_strided_t{A.data(), 1, m}
+                                                   : n4m_strided_t{A.data(), depth, 1};
+                    const n4m_strided_t b = turned ? n4m_strided_t{B.data(), 1, depth}
+                                                   : n4m_strided_t{B.data(), n, 1};
+                    const std::int64_t ldc = n + 3;
+                    std::vector<double> expected = random_values(m * ldc);
+                    std::vector<double> whole = expected;
+                    std::vector<double> upper = expected;
+                    for (std::int64_t i = 0; i < m; ++i) {
+                        for (std::int64_t j = 0; j < n; ++j) {
+                            for (std::int64_t k = 0; k < depth; ++k) {
+                                expected[static_cast<size_t>(i * ldc + j)] -=
+                                    a.data[i * a.down + k * a.across] *
+                                    b.data[k * b.down + j * b.across];
+                            }
+                        }
+                    }
+                    LIN_CHECK(n4m_multiply_add(m, n, depth, -1.0, a, b, whole.data(), ldc,
+                                               N4M_WHOLE) == N4M_OK);
+                    LIN_CHECK(n4m_multiply_add(m, n, depth, -1.0, a, b, upper.data(), ldc,
+                                               N4M_UPPER) == N4M_OK);
+                    LIN_CHECK(whole == expected);
+                    for (std::int64_t i = 0; i < m; ++i) {
+                        for (std::int64_t j = i; j < n; ++j) {
+                            const auto at = static_cast<size_t>(i * ldc + j);
+                            LIN_CHECK(upper[at] == expected[at]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void test_cholesky_solves_and_refuses() {
+    const std::int64_t n = 150;
+    const std::int64_t q = 2;
+    const std::vector<double> X = random_values(n * n);
+    std::vector<double> G(static_cast<size_t>(n * n), 0.0);
+    LIN_CHECK(n4m_multiply_add(n, n, n, 1.0, {X.data(), 1, n}, {X.data(), n, 1}, G.data(), n,
+                               N4M_WHOLE) == N4M_OK);
+    for (std::int64_t i = 0; i < n; ++i) G[static_cast<size_t>(i * n + i)] += 1.0;
+    const std::vector<double> expected = random_values(n * q);
+    std::vector<double> B(static_cast<size_t>(n * q), 0.0);
+    LIN_CHECK(n4m_multiply_add(n, q, n, 1.0, {G.data(), n, 1}, {expected.data(), q, 1}, B.data(),
+                               q, N4M_WHOLE) == N4M_OK);
+    std::vector<double> factor = G;
+    LIN_CHECK(n4m_cholesky(factor.data(), n) == N4M_OK);
+    n4m_cholesky_solve(factor.data(), n, B.data(), q);
+    for (size_t i = 0; i < B.size(); ++i) LIN_CHECK(std::fabs(B[i] - expected[i]) < 1e-12);
+
+    G[static_cast<size_t>(100 * n + 100)] = -1.0;
+    LIN_CHECK(n4m_cholesky(G.data(), n) == N4M_ERR_NUMERICAL_FAILURE);
 }
 
 // The chosen samples are those of the plain algorithm on the full matrix of
@@ -754,6 +829,8 @@ int run_internal_linalg_tests() {
     test_rankdeficient_flagged();
     test_near_axis_orthonormal();
     test_rows_in_order_keep_the_bits();
+    test_blocked_product_matches_the_plain_loop();
+    test_cholesky_solves_and_refuses();
     test_farthest_samples_match_the_full_matrix();
     test_simpls_cgs2_reorthogonalisation();
 #if defined(N4M_USE_CUDA)
