@@ -1178,24 +1178,54 @@ n4m_status_t local_ridge(Context& ctx, const n4m_matrix_view_t& X, const n4m_mat
     if (st != N4M_OK) return st;
     const std::unique_ptr<n4m_packed_rows_t, void (*)(n4m_packed_rows_t*)> owner(
         &packed, n4m_packed_rows_free);
-    Vec distances(static_cast<std::size_t>(packed.count * N4M_PACK));
+    const std::size_t batch = std::min<std::size_t>(N4M_PACK, m);
+    Vec distances(beta > 0 && k < n ? batch * n : 0);
+    // X X' once, when it takes less work than one product per neighborhood.
+    Vec products;
+    if (beta > 0 && k < n && p > k && n * n <= m * k * k) {
+        products.resize(n * n);
+        st = n4m_multiply_add(X.rows, X.rows, X.cols, 1.0, {x.data(), X.cols, 1},
+                              {x.data(), 1, X.cols}, products.data(), X.rows, N4M_UPPER);
+        if (st != N4M_OK) return st;
+    }
     for (std::size_t i = 0; i < m; ++i) {
         Head local;
         if (beta > 0 && k < n) {
             // Squared kernel distance K(q,q) - 2 K(q,r) + K(r,r), from the differences
             // so that close rows do not cancel.
-            for (std::int64_t b = 0; b < packed.count; ++b) {
-                n4m_block_squared_distances(&packed, b, z.data() + i * p,
-                                            distances.data() + b * N4M_PACK);
+            if (i % batch == 0) {
+                n4m_squared_distances(&packed, z.data() + i * p,
+                                      static_cast<std::int64_t>(std::min(batch, m - i)),
+                                      distances.data());
             }
+            const double* distance = distances.data() + (i % batch) * n;
             std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(k),
                               order.end(), [&](std::size_t a, std::size_t b) {
-                if (distances[a] == distances[b]) return a < b;
-                return distances[a] < distances[b];
+                if (distance[a] == distance[b]) return a < b;
+                return distance[a] < distance[b];
             });
             const Index chosen(order.data(), order.data() + k);
             Vec block = take_rows(x, p, chosen);
-            st = fit_head(ctx, spec, block, k, p, take_rows(y, q, chosen), q, local);
+            const Vec block_y = take_rows(y, q, chosen);
+            SharedFit shared;
+            st = N4M_ERR_NUMERICAL_FAILURE;
+            if (!products.empty()) {
+                shared.product.resize(k * k);
+                double squares = 0.0;
+                for (std::size_t a = 0; a < k; ++a) {
+                    squares += products[chosen[a] * (n + 1)];
+                    for (std::size_t b = a; b < k; ++b) {
+                        const auto [first, last] = std::minmax(chosen[a], chosen[b]);
+                        shared.product[a * k + b] = products[first * n + last];
+                    }
+                }
+                if (alpha > 0) {
+                    st = ridge_from_product(block, block_y, k, p, q, alpha, squares, true,
+                                            shared.product, local.beta);
+                }
+            }
+            if (st == N4M_ERR_NUMERICAL_FAILURE)
+                st = fit_head(ctx, spec, block, k, p, block_y, q, local, nullptr, &shared);
             if (st != N4M_OK) return st;
         }
         for (std::size_t t = 0; t < q; ++t) {

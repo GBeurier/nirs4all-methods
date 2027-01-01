@@ -57,9 +57,7 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     }
 }
 
-// Condition number of the penalised system, from above: |X|^2 / lambda + 1. Up to
-// this limit, the refinement of solve_cholesky gives the accuracy of the QR of X.
-[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda) {
+[[nodiscard]] double sum_of_squares(const std::vector<double>& X) {
     std::array<double, 8> sums{};
     std::size_t i = 0;
     for (; i + sums.size() <= X.size(); i += sums.size()) {
@@ -67,7 +65,7 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     }
     double squares = std::accumulate(sums.begin(), sums.end(), 0.0);
     for (; i < X.size(); ++i) squares += X[i] * X[i];
-    return squares <= 1e13 * lambda;
+    return squares;
 }
 
 // X'X, or XX' for the dual: the upper triangle only.
@@ -81,60 +79,6 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
     product.assign(static_cast<std::size_t>(order) * static_cast<std::size_t>(order), 0.0);
     return n4m_multiply_add(order, order, dual ? cols : rows, 1.0, dual ? plain : transposed,
                             dual ? transposed : plain, product.data(), order, N4M_UPPER);
-}
-
-// Solves (X'X + lambda I) B = X'Y, or (XX' + lambda I) A = Y and B = X'A for the
-// dual. Forming the product loses digits. Two steps of refinement give them back:
-// their residuals come from X itself. `factor` holds the product, and then its factor.
-[[nodiscard]] n4m_status_t solve_cholesky(const std::vector<double>& X,
-                                          const std::vector<double>& Y, std::size_t n,
-                                          std::size_t p, std::size_t q, double lambda, bool dual,
-                                          std::vector<double> factor, std::vector<double>& B) {
-    const auto rows = static_cast<std::int64_t>(n);
-    const auto cols = static_cast<std::int64_t>(p);
-    const auto targets = static_cast<std::int64_t>(q);
-    const std::int64_t order = dual ? rows : cols;
-    const n4m_strided_t plain{X.data(), cols, 1};
-    const n4m_strided_t transposed{X.data(), 1, cols};
-    // out += sign * X in, and out += X' in.
-    const auto add_x = [&](double sign, const std::vector<double>& in, std::vector<double>& out) {
-        return n4m_multiply_add(rows, targets, cols, sign, plain, {in.data(), targets, 1},
-                                out.data(), targets, N4M_WHOLE);
-    };
-    const auto add_xt = [&](const std::vector<double>& in, std::vector<double>& out) {
-        return n4m_multiply_add(cols, targets, rows, 1.0, transposed, {in.data(), targets, 1},
-                                out.data(), targets, N4M_WHOLE);
-    };
-
-    const auto size = static_cast<std::size_t>(order);
-    for (std::size_t i = 0; i < size; ++i) factor[i * size + i] += lambda;
-    n4m_status_t st = n4m_cholesky(factor.data(), order);
-    if (st != N4M_OK) return st;
-
-    std::vector<double> solution(size * q, 0.0);
-    for (int step = 0; step < 3; ++step) {
-        std::vector<double> residual = Y;
-        if (dual) {
-            std::vector<double> product(p * q, 0.0);
-            st = add_xt(solution, product);
-            if (st == N4M_OK) st = add_x(-1.0, product, residual);
-        } else {
-            st = add_x(-1.0, solution, residual);
-            std::vector<double> gradient(p * q, 0.0);
-            if (st == N4M_OK) st = add_xt(residual, gradient);
-            residual = std::move(gradient);
-        }
-        if (st != N4M_OK) return st;
-        for (std::size_t i = 0; i < residual.size(); ++i) residual[i] -= lambda * solution[i];
-        st = n4m_cholesky_solve(factor.data(), order, residual.data(), targets);
-        if (st != N4M_OK) return st;
-        for (std::size_t i = 0; i < residual.size(); ++i) solution[i] += residual[i];
-    }
-    if (!dual) {
-        B = std::move(solution);
-        return N4M_OK;
-    }
-    return add_xt(solution, B);
 }
 
 // At zero penalty, centered one-hot columns and other valid designs need not
@@ -173,6 +117,65 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
 }
 
 }  // namespace
+
+n4m_status_t ridge_from_product(const std::vector<double>& X, const std::vector<double>& Y,
+                                std::size_t n, std::size_t p, std::size_t q, double lambda,
+                                double squares, bool dual, std::vector<double> factor,
+                                std::vector<double>& B) {
+    // Condition number of the penalised system, from above, less one.
+    const double condition = squares / lambda;
+    if (!(condition <= 1e13)) return N4M_ERR_NUMERICAL_FAILURE;
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(p);
+    const auto targets = static_cast<std::int64_t>(q);
+    const std::int64_t order = dual ? rows : cols;
+    const n4m_strided_t plain{X.data(), cols, 1};
+    const n4m_strided_t transposed{X.data(), 1, cols};
+    // out += sign * X in, and out += X' in.
+    const auto add_x = [&](double sign, const std::vector<double>& in, std::vector<double>& out) {
+        return n4m_multiply_add(rows, targets, cols, sign, plain, {in.data(), targets, 1},
+                                out.data(), targets, N4M_WHOLE);
+    };
+    const auto add_xt = [&](const std::vector<double>& in, std::vector<double>& out) {
+        return n4m_multiply_add(cols, targets, rows, 1.0, transposed, {in.data(), targets, 1},
+                                out.data(), targets, N4M_WHOLE);
+    };
+
+    const auto size = static_cast<std::size_t>(order);
+    for (std::size_t i = 0; i < size; ++i) factor[i * size + i] += lambda;
+    n4m_status_t st = n4m_cholesky(factor.data(), order);
+    if (st != N4M_OK) return st;
+
+    // Each step divides the error by about 1e16 / condition.
+    const int steps = condition <= 1e6 ? 1 : 2;
+    std::vector<double> solution(size * q, 0.0), product(p * q);
+    for (int step = 0; step <= steps; ++step) {
+        std::vector<double> residual = Y;
+        if (dual) {
+            if (step > 0) {
+                std::fill(product.begin(), product.end(), 0.0);
+                st = add_xt(solution, product);
+                if (st == N4M_OK) st = add_x(-1.0, product, residual);
+            }
+        } else {
+            if (step > 0) st = add_x(-1.0, solution, residual);
+            std::vector<double> gradient(p * q, 0.0);
+            if (st == N4M_OK) st = add_xt(residual, gradient);
+            residual = std::move(gradient);
+        }
+        if (st != N4M_OK) return st;
+        for (std::size_t i = 0; i < residual.size(); ++i) residual[i] -= lambda * solution[i];
+        st = n4m_cholesky_solve(factor.data(), order, residual.data(), targets);
+        if (st != N4M_OK) return st;
+        for (std::size_t i = 0; i < residual.size(); ++i) solution[i] += residual[i];
+    }
+    if (!dual) {
+        B = std::move(solution);
+        return N4M_OK;
+    }
+    B.assign(p * q, 0.0);
+    return add_xt(solution, B);
+}
 
 n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
                        const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
@@ -229,12 +232,13 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
     std::vector<double> own;
     std::vector<double>& gram = product != nullptr ? *product : own;
     bool solved = false;
-    if (lambda > 0.0 && cholesky_is_accurate(Xc, lambda)) {
+    const double squares = lambda > 0.0 ? sum_of_squares(Xc) : 0.0;
+    if (lambda > 0.0 && squares <= 1e13 * lambda) {
         if (gram.empty()) {
             st = gram_product(Xc, n, p, dual, gram);
             if (st != N4M_OK) return st;
         }
-        st = solve_cholesky(Xc, Yc, n, p, q, lambda, dual, gram, B);
+        st = ridge_from_product(Xc, Yc, n, p, q, lambda, squares, dual, gram, B);
         if (st != N4M_OK && st != N4M_ERR_NUMERICAL_FAILURE) return st;
         solved = st == N4M_OK;
     }

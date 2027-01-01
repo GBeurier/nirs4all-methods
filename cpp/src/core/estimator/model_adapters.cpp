@@ -320,9 +320,7 @@ class LwPlsRegressor final : public CoreRegressor {
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
                             const FitInputs& in) override {
         configure(params);
-        core::LwPlsResult result;
-        const n4m_status_t st =
-            core::fit_predict_lw_pls(ctx, cfg_, *in.X, *in.Y, n_neighbors_, result);
+        const n4m_status_t st = core::check_lw_pls(ctx, cfg_, *in.X, *in.Y, n_neighbors_);
         if (st != N4M_OK) return st;
         std::vector<double> x_storage, y_storage;
         const n4m_matrix_view_t x = contiguous_view(*in.X, x_storage);

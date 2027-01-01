@@ -78,4 +78,15 @@ struct RidgeResult {
     RidgeResult& out,
     std::vector<double>* product = nullptr);
 
+// Solves (X'X + lambda I) B = X'Y, or (XX' + lambda I) A = Y and B = X'A for the dual.
+// `factor` holds the upper triangle of that product and `squares` is the sum of the
+// squares of X. Forming the product loses digits: steps of refinement, with residuals
+// from X itself, give the accuracy of the QR of X. N4M_ERR_NUMERICAL_FAILURE when the
+// system is too ill-conditioned for that.
+[[nodiscard]] n4m_status_t ridge_from_product(const std::vector<double>& X,
+                                              const std::vector<double>& Y, std::size_t n,
+                                              std::size_t p, std::size_t q, double lambda,
+                                              double squares, bool dual,
+                                              std::vector<double> factor, std::vector<double>& B);
+
 }  // namespace n4m::core

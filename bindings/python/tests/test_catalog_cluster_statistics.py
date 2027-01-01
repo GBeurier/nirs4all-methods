@@ -443,3 +443,11 @@ def test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values():
     data[0] = 1.1
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         diagnostics.holm_adjust(data)
+
+
+def test_assignment_of_a_large_matrix():
+    cost = np.random.default_rng(4).random((700, 600))
+    rows, columns = diagnostics.linear_sum_assignment(cost)
+    ref_rows, ref_columns = linear_sum_assignment(cost)
+    np.testing.assert_array_equal(rows, ref_rows)
+    np.testing.assert_array_equal(columns, ref_columns)

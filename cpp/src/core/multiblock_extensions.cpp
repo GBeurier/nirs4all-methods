@@ -15,6 +15,7 @@
 
 #include "core/common/unit_magnitude.hpp"
 #include "core/common/centring.hpp"
+#include "core/common/dense.h"
 #include "core/common/double_double.hpp"
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
@@ -1292,6 +1293,7 @@ namespace {
 constexpr double kOnPlsRelativeTol = 1e-12;
 constexpr double kOnPlsWeightTol = 5e-8;
 constexpr double kOnPlsPcaEps = 1e-14;
+constexpr double kOnPlsPlainEps = 1e-12;
 constexpr int kOnPlsMaxIter = 1000;
 constexpr double kOnPlsMinExplainedFraction = 0.01;
 
@@ -1335,6 +1337,21 @@ void on_pls_product(const std::vector<double>& Mt, const std::vector<double>& x,
     }
 }
 
+// y = A x and y = A' x for the (rows x cols) row-major A.
+void times(const std::vector<double>& A, std::size_t rows, std::size_t cols,
+           const std::vector<double>& x, std::vector<double>& y) {
+    y.resize(rows);
+    n4m_multiply_vector(A.data(), static_cast<std::int64_t>(rows), static_cast<std::int64_t>(cols),
+                        static_cast<std::int64_t>(cols), x.data(), y.data());
+}
+void times_transposed(const std::vector<double>& A, std::size_t rows, std::size_t cols,
+                      const std::vector<double>& x, std::vector<double>& y) {
+    y.resize(cols);
+    n4m_multiply_transposed_vector(A.data(), static_cast<std::int64_t>(rows),
+                                   static_cast<std::int64_t>(cols),
+                                   static_cast<std::int64_t>(cols), x.data(), y.data());
+}
+
 // NIPALS-PCA single-component on M (rows × cols). Mirrors
 // `OnPLS.estimators.PCA._compute_component`: start vector = column of
 // largest squared norm; power-iterate p ← M' (M p), normalise p. Both stay
@@ -1370,10 +1387,17 @@ void on_pls_pca1(const std::vector<double>& M,
         for (double& v : p) v /= pn;
     }
     std::vector<double> p_old(cols, 0.0);
+    // Plain sums up to their own accuracy, then double-double ones.
+    bool accurate = false;
     for (int it = 0; it < kOnPlsMaxIter; ++it) {
-        on_pls_product(Mt, p, t, t_low);
         p_old = p;
-        on_pls_product(M, t, p, p_low);
+        if (accurate) {
+            on_pls_product(Mt, p, t, t_low);
+            on_pls_product(M, t, p, p_low);
+        } else {
+            times(M, rows, cols, p_old, t);
+            times_transposed(M, rows, cols, t, p);
+        }
         pn = std::sqrt(squared_norm(p));
         if (pn > 0.0) {
             for (double& v : p) v /= pn;
@@ -1383,7 +1407,11 @@ void on_pls_pca1(const std::vector<double>& M,
             const double d = p[c] - p_old[c];
             change += d * d;
         }
-        if (std::sqrt(change) < kOnPlsPcaEps) break;  // convergence uses eps
+        if (!accurate) {
+            accurate = std::sqrt(change) < kOnPlsPlainEps || it + 2 == kOnPlsMaxIter;
+        } else if (std::sqrt(change) < kOnPlsPcaEps) {
+            break;  // convergence uses eps
+        }
     }
     // Deflate with the score used to obtain this loading, as in OnPLS PCA.
     p_out = std::move(p);
@@ -1441,18 +1469,7 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
         w_out[i].assign(pb[i], 1.0 / std::sqrt(static_cast<double>(pb[i])));
     }
     std::vector<std::vector<double>> Xw(nb);
-    for (std::size_t i = 0; i < nb; ++i) Xw[i].assign(n, 0.0);
-    auto recompute_Xw = [&](std::size_t i) {
-        std::fill(Xw[i].begin(), Xw[i].end(), 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            double s = 0.0;
-            for (std::size_t f = 0; f < pb[i]; ++f) {
-                s += Xb[i][r * pb[i] + f] * w_out[i][f];
-            }
-            Xw[i][r] = s;
-        }
-    };
-    for (std::size_t i = 0; i < nb; ++i) recompute_Xw(i);
+    for (std::size_t i = 0; i < nb; ++i) times(Xb[i], n, pb[i], w_out[i], Xw[i]);
     auto func_value = [&]() {
         double val = 0.0;
         for (std::size_t i = 0; i < nb; ++i) {
@@ -1478,20 +1495,13 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
                     for (std::size_t r = 0; r < n; ++r) accum[r] += Xw[j][r];
                 }
             }
-            rhs.assign(pb[i], 0.0);
-            for (std::size_t f = 0; f < pb[i]; ++f) {
-                double s = 0.0;
-                for (std::size_t r = 0; r < n; ++r) {
-                    s += Xb[i][r * pb[i] + f] * accum[r];
-                }
-                rhs[f] = s;
-            }
+            times_transposed(Xb[i], n, pb[i], accum, rhs);
             size[i] = std::sqrt(squared_norm(rhs));
             if (size[i] > 0.0) {
                 for (double& v : rhs) v /= size[i];
             }
             w_out[i] = rhs;
-            recompute_Xw(i);
+            times(Xb[i], n, pb[i], w_out[i], Xw[i]);
         }
         const double new_f = func_value();
         const double err = (it >= 1) ? (new_f - prev_f) : new_f;
@@ -1500,25 +1510,13 @@ void on_pls_npls_1(const std::vector<std::vector<double>>& Xb,
     }
     for (std::size_t i = 0; i < nb; ++i) {
         if (!(size[i] > floor[i])) std::fill(w_out[i].begin(), w_out[i].end(), 0.0);
-        t_out[i].assign(n, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            double s = 0.0;
-            for (std::size_t f = 0; f < pb[i]; ++f) {
-                s += Xb[i][r * pb[i] + f] * w_out[i][f];
-            }
-            t_out[i][r] = s;
-        }
+        times(Xb[i], n, pb[i], w_out[i], t_out[i]);
         p_out[i].assign(pb[i], 0.0);
         double tt = 0.0;
         for (double v : t_out[i]) tt += v * v;
         if (tt > 0.0) {
-            for (std::size_t f = 0; f < pb[i]; ++f) {
-                double s = 0.0;
-                for (std::size_t r = 0; r < n; ++r) {
-                    s += Xb[i][r * pb[i] + f] * t_out[i][r];
-                }
-                p_out[i][f] = s / tt;
-            }
+            times_transposed(Xb[i], n, pb[i], t_out[i], p_out[i]);
+            for (double& v : p_out[i]) v /= tt;
         }
     }
 }
@@ -1736,16 +1734,12 @@ n4m_status_t fit_on_pls(Context& ctx,
         for (std::size_t j = 0; j < nb; ++j) {
             if (pred_comp[i][j] > 0) {
                 std::vector<double> Mat(pb[j] * pb[i], 0.0);
-                for (std::size_t a = 0; a < pb[j]; ++a) {
-                    for (std::size_t b2 = 0; b2 < pb[i]; ++b2) {
-                        double s = 0.0;
-                        for (std::size_t r = 0; r < n; ++r) {
-                            s += Xc[j][r * pb[j] + a] *
-                                 Xc[i][r * pb[i] + b2];
-                        }
-                        Mat[a * pb[i] + b2] = s;
-                    }
-                }
+                const auto pj64 = static_cast<std::int64_t>(pb[j]);
+                const auto pi64 = static_cast<std::int64_t>(pb[i]);
+                const n4m_status_t status =
+                    n4m_multiply_add(pj64, pi64, n_rows, 1.0, {Xc[j].data(), 1, pj64},
+                                     {Xc[i].data(), pi64, 1}, Mat.data(), pi64, N4M_WHOLE);
+                if (status != N4M_OK) return status;
                 const std::size_t K =
                     static_cast<std::size_t>(pred_comp[i][j]);
                 std::vector<double> P_chunk;
@@ -1814,58 +1808,31 @@ n4m_status_t fit_on_pls(Context& ctx,
         const std::size_t k_gj = gjW_cols[i];
         for (std::int32_t c = 0; c < n_unique_per_block[i]; ++c) {
             std::vector<double> Ti(n * k_gj, 0.0);
-            for (std::size_t r = 0; r < n; ++r) {
-                for (std::size_t kk = 0; kk < k_gj; ++kk) {
-                    double s = 0.0;
-                    for (std::size_t f = 0; f < pi; ++f) {
-                        s += Xi[r * pi + f] * gjW[i][f * k_gj + kk];
-                    }
-                    Ti[r * k_gj + kk] = s;
-                }
-            }
-            std::vector<double> Ei(n * pi, 0.0);
-            for (std::size_t r = 0; r < n; ++r) {
-                for (std::size_t f = 0; f < pi; ++f) {
-                    double s = 0.0;
-                    for (std::size_t kk = 0; kk < k_gj; ++kk) {
-                        s += Ti[r * k_gj + kk] * gjW[i][f * k_gj + kk];
-                    }
-                    Ei[r * pi + f] = Xi[r * pi + f] - s;
-                }
-            }
+            const auto p64 = static_cast<std::int64_t>(pi), k64 = static_cast<std::int64_t>(k_gj);
+            const n4m_strided_t basis{gjW[i].data(), k64, 1}, scores{Ti.data(), k64, 1};
+            n4m_status_t status = n4m_multiply_add(n_rows, k64, p64, 1.0, {Xi.data(), p64, 1}, basis,
+                                                   Ti.data(), k64, N4M_WHOLE);
+            if (status != N4M_OK) return status;
+            std::vector<double> Ei = Xi;
+            status = n4m_multiply_add(n_rows, p64, k64, -1.0, scores, {basis.data, 1, k64}, Ei.data(),
+                                      p64, N4M_WHOLE);
+            if (status != N4M_OK) return status;
             std::vector<double> Wortho(k_gj * pi, 0.0);
-            for (std::size_t kk = 0; kk < k_gj; ++kk) {
-                for (std::size_t f = 0; f < pi; ++f) {
-                    double s = 0.0;
-                    for (std::size_t r = 0; r < n; ++r) {
-                        s += Ti[r * k_gj + kk] * Ei[r * pi + f];
-                    }
-                    Wortho[kk * pi + f] = s;
-                }
-            }
+            status = n4m_multiply_add(k64, p64, n_rows, 1.0, {scores.data, 1, k64}, {Ei.data(), p64, 1},
+                                      Wortho.data(), p64, N4M_WHOLE);
+            if (status != N4M_OK) return status;
             std::vector<double> wortho, t_unused;
             // Zero when the block holds no more unique direction, up to the convergence
             // error of gjW.
             on_pls_pca1(Wortho, k_gj, pi, wortho, t_unused, 1e-9 * block_ss[i]);
-            std::vector<double> tortho(n, 0.0);
-            for (std::size_t r = 0; r < n; ++r) {
-                double s = 0.0;
-                for (std::size_t f = 0; f < pi; ++f) {
-                    s += Xi[r * pi + f] * wortho[f];
-                }
-                tortho[r] = s;
-            }
+            std::vector<double> tortho;
+            times(Xi, n, pi, wortho, tortho);
             double toto = 0.0;
             for (double v : tortho) toto += v * v;
             if (!(toto > 0.0)) break;
-            std::vector<double> portho(pi, 0.0);
-            for (std::size_t f = 0; f < pi; ++f) {
-                double s = 0.0;
-                for (std::size_t r = 0; r < n; ++r) {
-                    s += Xi[r * pi + f] * tortho[r];
-                }
-                portho[f] = s / toto;
-            }
+            std::vector<double> portho;
+            times_transposed(Xi, n, pi, tortho, portho);
+            for (double& v : portho) v /= toto;
             if (toto * squared_norm(portho) < kOnPlsMinExplainedFraction * block_ss[i]) break;
 
             Wo[i].insert(Wo[i].end(), wortho.begin(), wortho.end());

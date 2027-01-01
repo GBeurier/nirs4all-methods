@@ -42,7 +42,9 @@ from_kubelka_munk(const n4m_matrix_view_t& X, double scale, n4m_matrix_view_t& o
     for (std::int64_t row = 0; row < X.rows; ++row) {
         for (std::int64_t col = 0; col < X.cols; ++col) {
             const double f = values[row * X.row_stride + col * X.col_stride];
-            const double r = f >= 0.0 ? 1.0 / (1.0 + f + std::sqrt(f * (f + 2.0))) : kNaN;
+            // Above 1e100 the root is f + 1, and f * (f + 2) could overflow.
+            const double root = f < 1e100 ? std::sqrt(f * (f + 2.0)) : f;
+            const double r = f >= 0.0 ? 1.0 / (1.0 + f + root) : kNaN;
             result[row * out.row_stride + col * out.col_stride] = scale * r;
         }
     }

@@ -279,7 +279,7 @@ N4M_API n4m_status_t n4m_cluster_jaccard_matrix(
  * path costs are kept as exact signed 192-bit integers in those units: the
  * result is an exact optimum of the given costs, including where SciPy's
  * double arithmetic is suboptimal; ties follow SciPy's order on exact values.
- * Work: rows*cols*min(rows, cols) <= 1e8 exact operations; memory:
+ * Work: at most rows*cols*min(rows, cols) exact operations; memory:
  * 16*rows*cols + 128*(rows+cols) bytes at most 256 MiB, checked before any
  * allocation. */
 N4M_API n4m_status_t n4m_linear_sum_assignment(

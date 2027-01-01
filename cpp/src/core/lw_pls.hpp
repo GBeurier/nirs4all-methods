@@ -25,6 +25,11 @@ struct LwPlsResult {
     std::vector<std::int64_t> neighbor_indices; // row-major n_samples x n_neighbors
 };
 
+// The checks of fit_predict_lw_pls on its arguments, without the local models.
+[[nodiscard]] n4m_status_t check_lw_pls(Context& ctx, const Config& cfg,
+                                        const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
+                                        std::int32_t n_neighbors) noexcept;
+
 [[nodiscard]] n4m_status_t fit_predict_lw_pls(
     Context& ctx,
     const Config& cfg,

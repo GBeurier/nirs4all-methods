@@ -183,164 +183,182 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
     if (n4m_pack_rows(x_values.data(), n64, p64, &packed) != N4M_OK) throw std::bad_alloc();
     const std::unique_ptr<n4m_packed_rows_t, void (*)(n4m_packed_rows_t*)> release(
         &packed, n4m_packed_rows_free);
-    std::vector<double> distances(rows + N4M_PACK, 0.0);
-    std::vector<double> weights(rows, 0.0);
-    std::vector<double> centered_y(rows, 0.0);
-    std::vector<double> weighted(rows, 0.0);
-    const auto norm = [](const std::vector<double>& v) {
-        return std::sqrt(std::inner_product(v.begin(), v.end(), v.begin(), 0.0));
+    const auto norm = [cols](const double* v) {
+        return std::sqrt(std::inner_product(v, v + cols, v, 0.0));
     };
-    const auto dot = [](const double* a, const double* b, std::size_t n) {
-        return std::inner_product(a, a + n, b, 0.0);
+
+    // Some queries together, so that the products with X are products of matrices.
+    constexpr std::size_t kBatch = 16;
+    const std::size_t batch = std::min(kBatch, n_queries);
+    std::vector<double> distances(batch * rows), weights(batch * rows), centered_y(batch * rows);
+    std::vector<double> weighted(batch * rows), t_a(batch * rows), scores(batch * rows * n_components);
+    std::vector<double> centered_query(batch * cols), x_w(batch * cols), w_a(batch * cols);
+    std::vector<double> w_sum(batch), x_norm(batch), raw(batch), heaviest(batch), floor(batch);
+    std::vector<double> denominators(batch * n_components), query_scores(batch * n_components);
+    std::vector<double> local_y(rows), local_weighted(rows);
+    std::vector<char> active(batch);
+    const auto multiply = [&](const std::vector<double>& left, std::size_t count, std::size_t depth,
+                              n4m_strided_t right, std::size_t width, std::vector<double>& out) {
+        std::fill(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(count * width), 0.0);
+        const auto d = static_cast<std::int64_t>(depth), w = static_cast<std::int64_t>(width);
+        if (n4m_multiply_add(static_cast<std::int64_t>(count), w, d, 1.0, {left.data(), d, 1}, right,
+                             out.data(), w, N4M_WHOLE) != N4M_OK) {
+            throw std::bad_alloc();
+        }
     };
-    std::vector<double> centered_query(cols, 0.0);
-    std::vector<double> x_w(cols, 0.0);
-    std::vector<double> w_a(cols, 0.0);
-    std::vector<double> t_a(rows, 0.0);
-    std::vector<double> scores(rows * n_components);
-    std::vector<double> denominators(n_components);
-    std::vector<double> query_scores(n_components);
+    const n4m_strided_t x_rows{x.data(), p64, 1}, x_columns{x.data(), 1, p64};
 
-    for (std::size_t row = 0; row < n_queries; ++row) {
-        // 1. Distances and Gaussian weights based on the query queries[row].
-        for (std::int64_t block = 0; block < packed.count; ++block) {
-            n4m_block_squared_distances(&packed, block, queries.data() + row * cols,
-                                        distances.data() + block * N4M_PACK);
-        }
-        for (std::size_t other = 0; other < rows; ++other) {
-            distances[other] = std::sqrt(distances[other]);
-        }
-
-        double dmean = 0.0;
-        for (std::size_t i = 0; i < rows; ++i) {
-            dmean += distances[i];
-        }
-        dmean /= static_cast<double>(rows);
-        double dvar = 0.0;
-        for (std::size_t i = 0; i < rows; ++i) {
-            const double delta = distances[i] - dmean;
-            dvar += delta * delta;
-        }
-        double dstd = (rows > 1U)
-                          ? std::sqrt(dvar / static_cast<double>(rows - 1U))
-                          : 0.0;
-        if (!(dstd > 0.0) || !std::isfinite(dstd)) {
-            dstd = 1.0;
-        }
-
-        double w_sum = 0.0;
-        for (std::size_t i = 0; i < rows; ++i) {
-            weights[i] = std::exp(-distances[i] / dstd / lambda);
-            w_sum += weights[i];
-        }
-        if (!(w_sum > 1e-10)) {
-            // A query far from every row. A factor common to all weights cancels in the
-            // local model, so measure the distances from the nearest row.
-            const double nearest = 
-                *std::min_element(distances.begin(), distances.begin() + n64);
-            w_sum = 0.0;
+    for (std::size_t first = 0; first < n_queries; first += batch) {
+        const std::size_t count = std::min(batch, n_queries - first);
+        // 1. Distances and Gaussian weights based on each query.
+        n4m_squared_distances(&packed, queries.data() + first * cols, static_cast<std::int64_t>(count),
+                              distances.data());
+        for (std::size_t g = 0; g < count; ++g) {
+            double* d = distances.data() + g * rows;
+            double* w = weights.data() + g * rows;
+            double dmean = 0.0;
             for (std::size_t i = 0; i < rows; ++i) {
-                weights[i] = std::exp(-(distances[i] - nearest) / dstd / lambda);
-                w_sum += weights[i];
+                d[i] = std::sqrt(d[i]);
+                dmean += d[i];
             }
-        }
-        if (!std::isfinite(w_sum)) {
-            // The distances overflow.
-            const double uniform = 1.0 / static_cast<double>(rows);
+            dmean /= static_cast<double>(rows);
+            double dvar = 0.0;
+            for (std::size_t i = 0; i < rows; ++i) dvar += (d[i] - dmean) * (d[i] - dmean);
+            double dstd = rows > 1U ? std::sqrt(dvar / static_cast<double>(rows - 1U)) : 0.0;
+            if (!(dstd > 0.0) || !std::isfinite(dstd)) dstd = 1.0;
+
+            double sum = 0.0;
             for (std::size_t i = 0; i < rows; ++i) {
-                weights[i] = uniform;
+                w[i] = std::exp(-d[i] / dstd / lambda);
+                sum += w[i];
             }
-            w_sum = 1.0;
+            if (!(sum > 1e-10)) {
+                // A query far from every row. A factor common to all weights cancels in the
+                // local model, so measure the distances from the nearest row.
+                const double nearest = *std::min_element(d, d + rows);
+                sum = 0.0;
+                for (std::size_t i = 0; i < rows; ++i) {
+                    w[i] = std::exp(-(d[i] - nearest) / dstd / lambda);
+                    sum += w[i];
+                }
+            }
+            if (!std::isfinite(sum)) {
+                // The distances overflow.
+                std::fill(w, w + rows, 1.0 / static_cast<double>(rows));
+                sum = 1.0;
+            }
+            w_sum[g] = sum;
+            heaviest[g] = *std::max_element(w, w + rows);
         }
 
-        // Local mean of the centred x, and the centred query.
-        n4m_multiply_transposed_vector(x.data(), n64, p64, p64, weights.data(), x_w.data());
-        double total = 0.0, raw = 0.0;
-        for (std::size_t c = 0; c < cols; ++c) {
-            x_w[c] /= w_sum;
-            centered_query[c] = queries[idx(row, cols, c)] - x_mean[c] - x_w[c];
-            const double mean = x_mean[c] + x_w[c], count = static_cast<double>(rows);
-            const double ss = squares[c] + count * x_w[c] * x_w[c];
-            total += ss;
-            raw += std::min(count * mean * mean, ss / eps);
+        // Local mean of the centred x, and the centred queries.
+        multiply(weights, count, rows, x_rows, cols, x_w);
+        for (std::size_t g = 0; g < count; ++g) {
+            double total = 0.0;
+            raw[g] = 0.0;
+            for (std::size_t c = 0; c < cols; ++c) {
+                double& local = x_w[g * cols + c];
+                local /= w_sum[g];
+                centered_query[g * cols + c] = queries[idx(first + g, cols, c)] - x_mean[c] - local;
+                const double mean = x_mean[c] + local, size = static_cast<double>(rows);
+                const double ss = squares[c] + size * local * local;
+                total += ss;
+                raw[g] += std::min(size * mean * mean, ss / eps);
+            }
+            x_norm[g] = std::sqrt(total);
         }
-        const double x_norm = std::sqrt(total);
-        const double heaviest = *std::max_element(weights.begin(), weights.end());
 
         // 2. Per-target weighted PLS regression.
         for (std::size_t tcol = 0; tcol < targets; ++tcol) {
-            double y_w = 0.0;
-            for (std::size_t i = 0; i < rows; ++i) {
-                y_w += weights[i] * y_values[idx(i, targets, tcol)];
-            }
-            y_w /= w_sum;
-            for (std::size_t i = 0; i < rows; ++i) {
-                centered_y[i] = y_values[idx(i, targets, tcol)] - y_w;
-                weighted[i] = weights[i] * centered_y[i];
+            for (std::size_t g = 0; g < count; ++g) {
+                const double* w = weights.data() + g * rows;
+                double mean = 0.0;
+                for (std::size_t i = 0; i < rows; ++i) mean += w[i] * y_values[idx(i, targets, tcol)];
+                mean /= w_sum[g];
+                for (std::size_t i = 0; i < rows; ++i) {
+                    local_y[i] = y_values[idx(i, targets, tcol)] - mean;
+                    local_weighted[i] = w[i] * local_y[i];
+                }
+                // Rounding error of X'(w y), as rounding_error gives it.
+                const std::size_t steps = rows + std::min(n_components, rows);
+                const double size = std::sqrt(std::inner_product(
+                    local_weighted.begin(), local_weighted.end(), local_weighted.begin(), 0.0));
+                floor[g] = eps * (static_cast<double>(steps) * x_norm[g] + 2.0 * std::sqrt(raw[g])) * size +
+                           ::n4m::core::rounding_error(local_y, {mean}, {}, steps) * x_norm[g] * heaviest[g];
+                std::copy(local_y.begin(), local_y.end(),
+                          centered_y.begin() + static_cast<std::ptrdiff_t>(g * rows));
+                predictions[idx(first + g, targets, tcol)] = mean;
+                active[g] = 1;
             }
 
-            // Rounding error of X'(w y), as rounding_error gives it.
-            const auto steps = static_cast<double>(rows + std::min(n_components, rows));
-            const double floor =
-                eps * (steps * x_norm + 2.0 * std::sqrt(raw)) * norm(weighted) +
-                ::n4m::core::rounding_error(centered_y, {y_w}, {}, rows + std::min(n_components, rows)) *
-                    x_norm * heaviest;
-
-            double prediction = y_w;
             for (std::size_t comp = 0; comp < n_components; ++comp) {
-                double weighted_sum = 0.0;
-                for (std::size_t i = 0; i < rows; ++i) {
-                    weighted[i] = weights[i] * centered_y[i];
-                    weighted_sum += weighted[i];
+                for (std::size_t k = 0; k < count * rows; ++k) weighted[k] = weights[k] * centered_y[k];
+                multiply(weighted, count, rows, x_rows, cols, w_a);
+                bool any = false;
+                for (std::size_t g = 0; g < count; ++g) {
+                    double* direction = w_a.data() + g * cols;
+                    double length = 0.0;
+                    if (active[g]) {
+                        const double* r = weighted.data() + g * rows;
+                        const double sum = std::accumulate(r, r + rows, 0.0);
+                        for (std::size_t c = 0; c < cols; ++c) direction[c] -= sum * x_w[g * cols + c];
+                        length = norm(direction);
+                        active[g] = length > floor[g] && std::isfinite(length);
+                    }
+                    if (active[g]) {
+                        for (std::size_t c = 0; c < cols; ++c) direction[c] /= length;
+                        any = true;
+                    } else {
+                        std::fill(direction, direction + cols, 0.0);
+                    }
                 }
-                n4m_multiply_transposed_vector(x.data(), n64, p64, p64, weighted.data(), w_a.data());
-                for (std::size_t c = 0; c < cols; ++c) w_a[c] -= weighted_sum * x_w[c];
-                const double norm_val = norm(w_a);
-                if (!(norm_val > floor) || !std::isfinite(norm_val)) {
-                    break;
-                }
-                for (double& value : w_a) value /= norm_val;
+                if (!any) break;
+                multiply(w_a, count, cols, x_columns, rows, t_a);
 
-                n4m_multiply_vector(x.data(), n64, p64, p64, w_a.data(), t_a.data());
-                const double shift = dot(x_w.data(), w_a.data(), cols);
-                for (double& value : t_a) value -= shift;
-                double t_q = dot(centered_query.data(), w_a.data(), cols);
-                for (std::size_t prev = 0; prev < comp; ++prev) {
-                    const double* former = scores.data() + prev * rows;
-                    double along = 0.0;
-                    for (std::size_t i = 0; i < rows; ++i) along += weights[i] * former[i] * t_a[i];
-                    along /= denominators[prev];
-                    for (std::size_t i = 0; i < rows; ++i) t_a[i] -= along * former[i];
-                    t_q -= along * query_scores[prev];
-                }
+                for (std::size_t g = 0; g < count; ++g) {
+                    if (!active[g]) continue;
+                    const double* direction = w_a.data() + g * cols;
+                    const double* w = weights.data() + g * rows;
+                    double* t = t_a.data() + g * rows;
+                    double* yc = centered_y.data() + g * rows;
+                    const double shift = std::inner_product(direction, direction + cols,
+                                                            x_w.data() + g * cols, 0.0);
+                    for (std::size_t i = 0; i < rows; ++i) t[i] -= shift;
+                    double t_q = std::inner_product(direction, direction + cols,
+                                                    centered_query.data() + g * cols, 0.0);
+                    for (std::size_t prev = 0; prev < comp; ++prev) {
+                        const double* former = scores.data() + (prev * batch + g) * rows;
+                        double along = 0.0;
+                        for (std::size_t i = 0; i < rows; ++i) along += w[i] * former[i] * t[i];
+                        along /= denominators[prev * batch + g];
+                        for (std::size_t i = 0; i < rows; ++i) t[i] -= along * former[i];
+                        t_q -= along * query_scores[prev * batch + g];
+                    }
 
-                double denom = 0.0, q_a = 0.0;
-                for (std::size_t i = 0; i < rows; ++i) {
-                    denom += weights[i] * t_a[i] * t_a[i];
-                    q_a += centered_y[i] * weights[i] * t_a[i];
-                }
-                if (!(denom > 0.0) || !std::isfinite(denom)) {
-                    break;
-                }
-                q_a /= denom;
-                prediction += t_q * q_a;
+                    double denom = 0.0, q_a = 0.0;
+                    for (std::size_t i = 0; i < rows; ++i) {
+                        denom += w[i] * t[i] * t[i];
+                        q_a += yc[i] * w[i] * t[i];
+                    }
+                    if (!(denom > 0.0) || !std::isfinite(denom)) {
+                        active[g] = 0;
+                        continue;
+                    }
+                    q_a /= denom;
+                    predictions[idx(first + g, targets, tcol)] += t_q * q_a;
 
-                std::copy(t_a.begin(), t_a.end(),
-                          scores.begin() + static_cast<std::ptrdiff_t>(comp * rows));
-                denominators[comp] = denom;
-                query_scores[comp] = t_q;
-                for (std::size_t i = 0; i < rows; ++i) centered_y[i] -= t_a[i] * q_a;
+                    std::copy(t, t + rows, scores.data() + (comp * batch + g) * rows);
+                    denominators[comp * batch + g] = denom;
+                    query_scores[comp * batch + g] = t_q;
+                    for (std::size_t i = 0; i < rows; ++i) yc[i] -= t[i] * q_a;
+                }
             }
-
-            predictions[idx(row, targets, tcol)] = prediction;
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Legacy k-NN cutoff variant (opt-in via cfg.solver == N4M_SOLVER_NIPALS-with
-// flag set elsewhere — we keep the implementation guard-free here and let the
-// caller request it explicitly through the new dispatch logic).
+// Variant on the nearest neighbours, selected by cfg.solver == N4M_SOLVER_SIMPLS.
 // ---------------------------------------------------------------------------
 [[nodiscard]] n4m_status_t predict_lw_pls_knn(::n4m::core::Context& ctx,
                                               const ::n4m::core::Config& cfg,
@@ -460,6 +478,40 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
 
 namespace n4m::core {
 
+n4m_status_t check_lw_pls(Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
+                          const n4m_matrix_view_t& Y, std::int32_t n_neighbors) noexcept {
+    n4m_status_t status = validate_float_view(ctx, X, "X");
+    if (status != N4M_OK) {
+        return status;
+    }
+    status = validate_float_view(ctx, Y, "Y");
+    if (status != N4M_OK) {
+        return status;
+    }
+    if (X.rows != Y.rows) {
+        ctx.set_error("X and Y row counts must match");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    if (X.rows < 2 || X.cols < 1 || Y.cols < 1) {
+        ctx.set_error("LW-PLS requires at least 2 rows, 1 X column and 1 Y column");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (cfg.n_components < 1) {
+        ctx.set_error("LW-PLS requires at least one PLS component");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (n_neighbors < cfg.n_components + 1 || n_neighbors > X.rows) {
+        ctx.set_error("LW-PLS n_neighbors must be in [n_components + 1, n_samples]");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
+        Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
+        ctx.set_error("LW-PLS dimensions exceed ABI limits");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    return N4M_OK;
+}
+
 n4m_status_t fit_predict_lw_pls(Context& ctx,
                                const Config& cfg,
                                const n4m_matrix_view_t& X,
@@ -468,35 +520,8 @@ n4m_status_t fit_predict_lw_pls(Context& ctx,
                                LwPlsResult& out) {
     try {
         out = LwPlsResult{};
-        n4m_status_t status = validate_float_view(ctx, X, "X");
-        if (status != N4M_OK) {
-            return status;
-        }
-        status = validate_float_view(ctx, Y, "Y");
-        if (status != N4M_OK) {
-            return status;
-        }
-        if (X.rows != Y.rows) {
-            ctx.set_error("X and Y row counts must match");
-            return N4M_ERR_SHAPE_MISMATCH;
-        }
-        if (X.rows < 2 || X.cols < 1 || Y.cols < 1) {
-            ctx.set_error("LW-PLS requires at least 2 rows, 1 X column and 1 Y column");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        if (cfg.n_components < 1) {
-            ctx.set_error("LW-PLS requires at least one PLS component");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        if (n_neighbors < cfg.n_components + 1 || n_neighbors > X.rows) {
-            ctx.set_error("LW-PLS n_neighbors must be in [n_components + 1, n_samples]");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-            Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
-            ctx.set_error("LW-PLS dimensions exceed ABI limits");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        n4m_status_t status = check_lw_pls(ctx, cfg, X, Y, n_neighbors);
+        if (status != N4M_OK) return status;
 
         const auto rows = static_cast<std::size_t>(X.rows);
         const auto cols = static_cast<std::size_t>(X.cols);

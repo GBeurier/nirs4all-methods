@@ -39,6 +39,7 @@ These corrections change results:
 - `EMSCDistort` draws centred offsets for every range of gains. `InstrumentBroaden` accepts a decreasing axis.
 - `StrayLight` follows its formula for negative absorbances, absorbances above 10 and fractions above 0.1.
 - `SplineSmoothing` returns the spectrum itself when FITPACK misses its own limit; the curve could be far outside the data. The preset `scipy_1_18_1` keeps the curve of SciPy.
+- The inverse Kubelka-Munk conversion no longer overflows for values above 1e154. It returned a reflectance of 0.
 - Uniform spline simplification uses at least four points, so it also acts on fewer than 16 channels.
 
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
@@ -56,6 +57,8 @@ The selection of variables is faster, with the same choices. `SPA` factors each 
 Every PLS fit checks and copies its data once instead of three times and uses the shared matrix-vector products. On 1000 samples and 200 variables `UVE`, `EMCUVE` and `PSO` are 2 to 3 times faster, `VSN` 6 times and `OnPLS` more than 20 times, with the same results.
 
 `HDBSCAN` and the energy distance accept larger data: up to 1e12 operations instead of 2.5e9. They refused 5,000 samples of 200 variables, where `HDBSCAN` takes less than half the time of scikit-learn and finds the same clusters. The limits on memory remain.
+
+`LWPLS` computes its local models sixteen at a time, with the same results, and no longer predicts the training rows during a fit: 0.4 s instead of 2.1 s on 1,500 samples and 200 variables. `LocalRidge` is 4 times faster on 200 samples and 2,000 variables, `OnPLS` 2 to 3 times. `LinearSumAssignment` has no limit on the number of operations any more, only on memory.
 
 The check for missing and infinite values and the copy of the input data run several values at a time. The methods that repeat small PLS fits, such as `UVE`, spend much less time on them. `SPA` no longer builds a matrix of samples by samples to leave each sample out, and `VSN` and the backward interval PLS use vector loops. The results are the same.
 

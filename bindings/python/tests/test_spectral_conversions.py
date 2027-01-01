@@ -67,3 +67,9 @@ def test_fit_result_is_not_state():
     replay = type(est).from_n4me(est.to_n4me())
     np.testing.assert_array_equal(replay.fit_result_["axis"], [[5000.0, 10000.0]])
     assert roles.SNV().fit(X).fit_result_ is None
+
+
+def test_inverse_kubelka_munk_does_not_overflow():
+    values = np.array([[0.0, 1e99, 1e101, 1e160, 1e300]])
+    got = roles.FromKubelkaMunk().fit_transform(values)
+    np.testing.assert_allclose(got[0, 1:] * values[0, 1:], 0.5 * got[0, 0], rtol=1e-13)

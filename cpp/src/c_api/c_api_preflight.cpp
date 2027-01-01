@@ -1817,15 +1817,14 @@ N4M_API n4m_status_t n4m_linear_sum_assignment(
     if (maximize != 0 && maximize != 1)
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "maximize must be 0 or 1");
     const int64_t rows = cost->rows, cols = cost->cols;
-    // Work: rows*cols*min(rows, cols) exact 192-bit additions and
-    // comparisons, at most 1e8. Memory, checked before any allocation: two
+    // Work: at most rows*cols*min(rows, cols) exact 192-bit additions and
+    // comparisons. Memory, checked before any allocation: two
     // copies of the costs (16 bytes per cell), three 32-byte exact values and
     // four 8-byte indices per row or column.
     const long double cells = static_cast<long double>(rows) * static_cast<long double>(cols);
-    if (cells * static_cast<long double>(std::min(rows, cols)) > 100000000.0L ||
-        16.0L * cells + 128.0L * static_cast<long double>(rows + cols) > max_working_bytes)
+    if (16.0L * cells + 128.0L * static_cast<long double>(rows + cols) > max_working_bytes)
         return fail(ctx, N4M_ERR_UNSUPPORTED,
-                    "assignment exceeds its 1e8 exact-operation or 256 MiB memory budget");
+                    "assignment exceeds its 256 MiB memory budget");
     // NaN and -inf (after negation when maximizing) are invalid as in SciPy;
     // +inf marks a forbidden pair and is not a numerical value.
     DomainRange domain;
