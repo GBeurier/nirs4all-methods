@@ -187,42 +187,22 @@ constexpr std::int32_t kCudaPls1MomentDefaultMinDeviceFeatures = 1024;
     return N4M_OK;
 }
 
-template <typename T>
-[[nodiscard]] n4m_status_t copy_full_typed(Context& ctx,
-                                          const n4m_matrix_view_t& V,
-                                          const char* name,
-                                          std::vector<double>& out) {
-    const auto* data = static_cast<const T*>(V.data);
-    const auto rows = static_cast<std::size_t>(V.rows);
-    const auto cols = static_cast<std::size_t>(V.cols);
-    const auto rs = static_cast<std::size_t>(V.row_stride);
-    const auto cs = static_cast<std::size_t>(V.col_stride);
-    if (product_overflows(rows, cols)) {
-        ctx.set_errorf("%s dimensions overflow addressable memory", name);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(rows * cols, 0.0);
-    for (std::size_t r = 0; r < rows; ++r) {
-        for (std::size_t c = 0; c < cols; ++c) {
-            const double v = static_cast<double>(data[r * rs + c * cs]);
-            if (!std::isfinite(v)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[r * cols + c] = v;
-        }
-    }
-    return N4M_OK;
-}
-
 [[nodiscard]] n4m_status_t copy_full(Context& ctx,
                                      const n4m_matrix_view_t& V,
                                      const char* name,
                                      std::vector<double>& out) {
-    if (V.dtype == N4M_DTYPE_F64) {
-        return copy_full_typed<double>(ctx, V, name, out);
+    const auto rows = static_cast<std::size_t>(V.rows);
+    const auto cols = static_cast<std::size_t>(V.cols);
+    if (product_overflows(rows, cols)) {
+        ctx.set_errorf("%s dimensions overflow addressable memory", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
-    return copy_full_typed<float>(ctx, V, name, out);
+    out.resize(rows * cols);
+    if (copy_finite(V, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    return N4M_OK;
 }
 
 [[nodiscard]] n4m_status_t build_fold_ids(Context& ctx,

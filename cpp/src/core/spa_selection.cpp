@@ -315,9 +315,7 @@ bool chain_press(const Data& d, const std::vector<std::int64_t>& sel, Index firs
     }
     if (last < first) return true;
     const Index cols = last + 1;
-    // Q whole, for leverages near 1: 1 - h is the sum of the squares outside the fit.
-    const Index width = d.n_val > 0 ? cols : n;
-    std::vector<double> A(n * cols), tau(cols), y(d.ycal), Q(d.n_val > 0 ? 0 : n * width);
+    std::vector<double> A(n * cols), tau(cols), y(d.ycal);
     for (Index i = 0; i < n; ++i) {
         A[i * cols] = 1.0;
         for (Index j = 0; j < last; ++j) {
@@ -351,34 +349,38 @@ bool chain_press(const Data& d, const std::vector<std::int64_t>& sel, Index firs
         }
         return true;
     }
-    for (Index i = 0; i < n; ++i) Q[i * width + i] = 1.0;
-    // Q = H_1 ... H_cols I, from the last reflector.
-    std::vector<double> product(width);
-    for (Index k = cols; k-- > 0;) {
-        if (tau[k] == 0.0) continue;
-        std::copy_n(&Q[k * width], width, product.begin());
-        for (Index i = k + 1; i < n; ++i) {
-            const double v = A[i * cols + k];
-            for (Index j = k; j < width; ++j) product[j] += v * Q[i * width + j];
-        }
-        for (Index j = k; j < width; ++j) product[j] *= tau[k];
-        for (Index i = k; i < n; ++i) {
-            const double v = i == k ? 1.0 : A[i * cols + k];
-            for (Index j = k; j < width; ++j) Q[i * width + j] -= v * product[j];
-        }
+    std::vector<double> Q(n * cols), residuals(y), unit(n);  // the first columns of Q
+    for (Index k = 0; k < cols; ++k) {
+        Q[k * cols + k] = 1.0;
+        residuals[k] = 0.0;
+    }
+    if (n4m_apply_q_block(A.data(), rows64, cols64, tau.data(), Q.data(), cols64) != N4M_OK ||
+        n4m_apply_q(A.data(), rows64, cols64, tau.data(), residuals.data()) != N4M_OK) {
+        throw std::bad_alloc();
     }
     std::vector<double> sums(last + 1, 0.0);
     bool exact = true;
     for (Index i = 0; i < n; ++i) {
-        const double* row = &Q[i * width];
-        double residual = 0.0, outside = 0.0;
-        for (Index k = width; k-- > first + 1;) {
-            residual += row[k] * y[k];
-            outside += row[k] * row[k];
-            if (k > last + 1) continue;
-            const double e = residual / outside;
+        const double* row = &Q[i * cols];
+        double residual = residuals[i], outside = 1.0;  // the residual and 1 - h
+        for (Index k = 0; k < cols; ++k) outside -= row[k] * row[k];
+        if (outside < 0.1) {
+            // Near 1 the leverage loses the digits of 1 - h: sum the squares outside the fit.
+            std::fill(unit.begin(), unit.end(), 0.0);
+            unit[i] = 1.0;
+            if (n4m_apply_qt(A.data(), rows64, cols64, tau.data(), unit.data()) != N4M_OK) {
+                throw std::bad_alloc();
+            }
+            outside = 0.0;
+            for (Index k = n; k-- > cols;) outside += unit[k] * unit[k];
+        }
+        for (Index count = last;; --count) {
             exact = exact && outside > 0.0;
-            sums[k - 1] += e * e;
+            const double e = residual / outside;
+            sums[count] += e * e;
+            if (count == first) break;
+            residual += row[count] * y[count];
+            outside += row[count] * row[count];
         }
     }
     if (!exact) return false;

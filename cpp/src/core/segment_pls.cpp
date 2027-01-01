@@ -2,6 +2,8 @@
 
 #include "core/segment_pls.hpp"
 
+#include "core/common/dense.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -34,20 +36,13 @@ Vec column(const Matrix& M, std::int64_t j) {
 // M' v (cols) and M v (rows).
 Vec tmul(const Matrix& M, const Vec& v) {
     Vec out(static_cast<std::size_t>(M.cols), 0.0);
-    for (std::int64_t i = 0; i < M.rows; ++i) {
-        const double vi = v[static_cast<std::size_t>(i)];
-        for (std::int64_t j = 0; j < M.cols; ++j) out[static_cast<std::size_t>(j)] += M.at(i, j) * vi;
-    }
+    n4m_multiply_transposed_vector(M.v.data(), M.rows, M.cols, M.cols, v.data(), out.data());
     return out;
 }
 
 Vec mul(const Matrix& M, const Vec& v) {
     Vec out(static_cast<std::size_t>(M.rows), 0.0);
-    for (std::int64_t i = 0; i < M.rows; ++i) {
-        double s = 0.0;
-        for (std::int64_t j = 0; j < M.cols; ++j) s += M.at(i, j) * v[static_cast<std::size_t>(j)];
-        out[static_cast<std::size_t>(i)] = s;
-    }
+    n4m_multiply_vector(M.v.data(), M.rows, M.cols, M.cols, v.data(), out.data());
     return out;
 }
 
@@ -146,11 +141,13 @@ std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t 
         const auto nc = static_cast<double>(cal.size());
         Vec mx(static_cast<std::size_t>(m), 0.0), my(static_cast<std::size_t>(q), 0.0),
             sy(static_cast<std::size_t>(q), 0.0);
-        for (std::int64_t j = 0; j < m; ++j) {
-            double s = 0.0;
-            for (std::int64_t i = 0; i < Xs.rows; ++i) s += Xs.at(i, j);
-            mx[static_cast<std::size_t>(j)] = s / nc;
-            for (std::int64_t i = 0; i < Xs.rows; ++i) Xs.at(i, j) -= mx[static_cast<std::size_t>(j)];
+        const auto width = static_cast<std::size_t>(m);
+        for (std::size_t at = 0; at < Xs.v.size(); at += width) {
+            for (std::size_t j = 0; j < width; ++j) mx[j] += Xs.v[at + j];
+        }
+        for (double& mean : mx) mean /= nc;
+        for (std::size_t at = 0; at < Xs.v.size(); at += width) {
+            for (std::size_t j = 0; j < width; ++j) Xs.v[at + j] -= mx[j];
         }
         for (std::int64_t j = 0; j < q; ++j) {
             double s = 0.0;

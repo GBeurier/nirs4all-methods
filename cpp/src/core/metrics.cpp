@@ -18,25 +18,6 @@ namespace {
 
 constexpr double kEps = std::numeric_limits<double>::epsilon();
 
-[[nodiscard]] unsigned long long ull(std::size_t value) noexcept {
-    return static_cast<unsigned long long>(value);
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const std::size_t uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
 [[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
                                                const n4m_matrix_view_t& view,
                                                const char* name) noexcept {
@@ -71,18 +52,13 @@ constexpr double kEps = std::numeric_limits<double>::epsilon();
     }
     out.clear();
     out.resize(rows * cols);
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < cols; ++col) {
-            const double value = read_value(view, row, col);
-            if (!std::isfinite(value)) {
-                ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
-                               name,
-                               ull(row),
-                               ull(col));
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[row * cols + col] = value;
-        }
+    const std::size_t bad = ::n4m::core::copy_finite(view, out.data());
+    if (bad != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
+                       name,
+                       static_cast<unsigned long long>(bad / cols),
+                       static_cast<unsigned long long>(bad % cols));
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

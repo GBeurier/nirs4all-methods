@@ -37,21 +37,6 @@ namespace {
     return true;
 }
 
-[[nodiscard]] double read_float(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
 void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     values.clear();
     values.resize(n);
@@ -100,15 +85,9 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     resize_fill(out, total, 0.0);
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < cols; ++col) {
-            const double value = read_float(view, row, col);
-            if (!std::isfinite(value)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, col)] = value;
-        }
+    if (::n4m::core::copy_finite(view, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

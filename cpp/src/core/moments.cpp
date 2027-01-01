@@ -83,62 +83,38 @@ namespace {
     return N4M_OK;
 }
 
-template <typename T>
-[[nodiscard]] n4m_status_t copy_full_typed(Context& ctx,
-                                          const n4m_matrix_view_t& V,
-                                          const char* name,
-                                          std::vector<double>& out) {
-    const auto* data = static_cast<const T*>(V.data);
-    const auto rows = static_cast<std::size_t>(V.rows);
-    const auto cols = static_cast<std::size_t>(V.cols);
-    const auto rs = static_cast<std::size_t>(V.row_stride);
-    const auto cs = static_cast<std::size_t>(V.col_stride);
-    if (product_overflows(rows, cols)) {
-        ctx.set_errorf("%s dimensions overflow addressable memory", name);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(rows * cols, 0.0);
-    for (std::size_t r = 0; r < rows; ++r) {
-        for (std::size_t c = 0; c < cols; ++c) {
-            const double v = static_cast<double>(data[r * rs + c * cs]);
-            if (!std::isfinite(v)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[r * cols + c] = v;
-        }
-    }
-    return N4M_OK;
-}
-
 [[nodiscard]] n4m_status_t copy_full(Context& ctx,
                                      const n4m_matrix_view_t& V,
                                      const char* name,
                                      std::vector<double>& out) {
-    if (V.dtype == N4M_DTYPE_F64) {
-        return copy_full_typed<double>(ctx, V, name, out);
+    const auto rows = static_cast<std::size_t>(V.rows);
+    const auto cols = static_cast<std::size_t>(V.cols);
+    if (product_overflows(rows, cols)) {
+        ctx.set_errorf("%s dimensions overflow addressable memory", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
-    return copy_full_typed<float>(ctx, V, name, out);
+    out.resize(rows * cols);
+    if (copy_finite(V, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    return N4M_OK;
 }
 
-template <typename T>
-[[nodiscard]] n4m_status_t copy_subset_typed(Context& ctx,
-                                            const n4m_matrix_view_t& V,
-                                            const char* name,
-                                            const std::int64_t* row_indices,
-                                            std::int64_t n_indices,
-                                            std::vector<double>& out) {
-    const auto* data = static_cast<const T*>(V.data);
+[[nodiscard]] n4m_status_t copy_subset(Context& ctx,
+                                       const n4m_matrix_view_t& V,
+                                       const char* name,
+                                       const std::int64_t* row_indices,
+                                       std::int64_t n_indices,
+                                       std::vector<double>& out) {
     const auto src_rows = V.rows;
     const auto cols = static_cast<std::size_t>(V.cols);
-    const auto rs = static_cast<std::size_t>(V.row_stride);
-    const auto cs = static_cast<std::size_t>(V.col_stride);
     const auto rows = static_cast<std::size_t>(n_indices);
     if (product_overflows(rows, cols)) {
         ctx.set_errorf("%s subset dimensions overflow addressable memory", name);
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    out.assign(rows * cols, 0.0);
+    out.resize(rows * cols);
     for (std::size_t rr = 0; rr < rows; ++rr) {
         const std::int64_t src = row_indices[rr];
         if (src < 0 || src >= src_rows) {
@@ -151,30 +127,14 @@ template <typename T>
             return N4M_ERR_INVALID_ARGUMENT;
         }
         const auto src_u = static_cast<std::size_t>(src);
-        for (std::size_t c = 0; c < cols; ++c) {
-            const double v = static_cast<double>(data[src_u * rs + c * cs]);
-            if (!std::isfinite(v)) {
-                ctx.set_errorf("%s subset contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[rr * cols + c] = v;
+        double* row_out = out.data() + rr * cols;
+        copy_row(V, src_u, row_out);
+        if (!all_finite(row_out, cols)) {
+            ctx.set_errorf("%s subset contains NaN or Inf", name);
+            return N4M_ERR_INVALID_ARGUMENT;
         }
     }
     return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_subset(Context& ctx,
-                                       const n4m_matrix_view_t& V,
-                                       const char* name,
-                                       const std::int64_t* row_indices,
-                                       std::int64_t n_indices,
-                                       std::vector<double>& out) {
-    if (V.dtype == N4M_DTYPE_F64) {
-        return copy_subset_typed<double>(
-            ctx, V, name, row_indices, n_indices, out);
-    }
-    return copy_subset_typed<float>(
-        ctx, V, name, row_indices, n_indices, out);
 }
 
 void column_sums(const std::vector<double>& data,

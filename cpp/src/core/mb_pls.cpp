@@ -118,15 +118,9 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     resize_fill(out, total, 0.0);
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < cols; ++col) {
-            const double value = read_float(view, row, col);
-            if (!std::isfinite(value)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, col)] = value;
-        }
+    if (::n4m::core::copy_finite(view, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

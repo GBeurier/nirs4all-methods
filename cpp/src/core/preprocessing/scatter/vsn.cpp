@@ -113,6 +113,48 @@ bool fit_candidate(Square matrix, Row& rhs, std::size_t q) {
     return true;
 }
 
+// Writes the prediction coefficients[0] x + sum_h coefficients[h] term_h and returns the
+// number of variables with a residual of at most `threshold`.
+#if defined(__GNUC__)
+__attribute__((always_inline))
+#endif
+inline std::size_t count_consensus(const double* coefficients, std::size_t q, const double* x,
+                                   const double* terms, const double* observed, double threshold,
+                                   std::size_t width, double* predicted) {
+    for (std::size_t j = 0; j < width; ++j) predicted[j] = coefficients[0] * x[j];
+    for (std::size_t h = 1; h < q; ++h) {
+        const double* term = terms + (h - 1) * width;
+        for (std::size_t j = 0; j < width; ++j) predicted[j] += coefficients[h] * term[j];
+    }
+    std::int64_t count = 0;
+    for (std::size_t j = 0; j < width; ++j) {
+        count += std::abs(predicted[j] - observed[j]) <= threshold ? 1 : 0;
+    }
+    return static_cast<std::size_t>(count);
+}
+
+#if defined(__GNUC__) && defined(__x86_64__)
+// No fused multiply-add: it would change the bits.
+__attribute__((target("avx2"))) std::size_t count_consensus_avx2(
+    const double* coefficients, std::size_t q, const double* x, const double* terms,
+    const double* observed, double threshold, std::size_t width, double* predicted) {
+    return count_consensus(coefficients, q, x, terms, observed, threshold, width, predicted);
+}
+#endif
+
+std::size_t consensus(const Row& coefficients, std::size_t q, const std::vector<double>& x,
+                      const std::vector<double>& terms, const std::vector<double>& observed,
+                      double threshold, std::vector<double>& predicted) {
+#if defined(__GNUC__) && defined(__x86_64__)
+    if (__builtin_cpu_supports("avx2")) {
+        return count_consensus_avx2(coefficients.data(), q, x.data(), terms.data(),
+                                    observed.data(), threshold, x.size(), predicted.data());
+    }
+#endif
+    return count_consensus(coefficients.data(), q, x.data(), terms.data(), observed.data(),
+                           threshold, x.size(), predicted.data());
+}
+
 n4m_status_t estimate_weights(Context& ctx,
                               n4m_matrix_view_t X,
                               const VsnState& setting,
@@ -132,7 +174,11 @@ n4m_status_t estimate_weights(Context& ctx,
         return N4M_OK;
     }
     std::vector<std::int64_t> counts(width);
-    std::vector<unsigned char> best(width), mask(width);
+    std::vector<unsigned char> best(width);
+    // A residual below the tolerance is at most the number just before it.
+    const double threshold = config.consensus_threshold == N4M_VSN_CONSENSUS_INCLUSIVE
+                                 ? setting.tolerance
+                                 : std::nextafter(setting.tolerance, 0.0);
     std::vector<std::int64_t> pair, subset;
     for (int i = 0; i < setting.pairs; ++i) {
         auto status =
@@ -192,26 +238,12 @@ n4m_status_t estimate_weights(Context& ctx,
             }
             if (!fit_candidate(design, coefficients, q))
                 continue;
-            for (std::size_t j = 0; j < width; ++j)
-                predicted[j] = coefficients[0] * predictors[j];
-            for (std::size_t h = 1; h < q; ++h) {
-                const double* term = terms.data() + (h - 1) * width;
-                for (std::size_t j = 0; j < width; ++j)
-                    predicted[j] += coefficients[h] * term[j];
-            }
-            const bool inclusive = config.consensus_threshold == N4M_VSN_CONSENSUS_INCLUSIVE;
-            std::int64_t count = 0;
-            for (std::size_t j = 0; j < width; ++j) {
-                const double residual = std::abs(predicted[j] - observed[j]);
-                const bool inside = inclusive ? residual <= setting.tolerance
-                                              : residual < setting.tolerance;
-                mask[j] = inside;
-                count += inside;
-            }
-            const auto score = static_cast<std::size_t>(count);
+            const std::size_t score = consensus(coefficients, q, predictors, terms, observed,
+                                                threshold, predicted);
             if (score > best_score) {
                 best_score = score;
-                best.swap(mask);
+                for (std::size_t j = 0; j < width; ++j)
+                    best[j] = std::abs(predicted[j] - observed[j]) <= threshold;
             }
         }
         if (setting.sampled_pair()) {

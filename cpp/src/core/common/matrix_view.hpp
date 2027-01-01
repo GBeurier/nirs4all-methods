@@ -48,11 +48,34 @@ inline void copy_row(const n4m_matrix_view_t& v, std::size_t row, double* out) n
     }
 }
 
-// Whether the n values are finite. Without an early exit the loop is vectorized.
+// Whether the n values are finite.
 [[nodiscard]] inline bool all_finite(const double* values, std::size_t n) noexcept {
-    int other = 0;
-    for (std::size_t i = 0; i < n; ++i) other |= !(std::fabs(values[i]) <= DBL_MAX);
-    return other == 0;
+    // x - x is zero, or NaN when x is not finite. Eight sums, so that the loop is vectorized.
+    double sums[8] = {};
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        for (std::size_t k = 0; k < 8; ++k) sums[k] += values[i + k] - values[i + k];
+    }
+    for (; i < n; ++i) sums[0] += values[i] - values[i];
+    double total = 0.0;
+    for (double sum : sums) total += sum;
+    return total == 0.0;
+}
+
+// Copies a validated f64 or f32 view row by row to `out`. Returns the position in `out`
+// of the first value that is not finite, or v.rows * v.cols.
+[[nodiscard]] inline std::size_t copy_finite(const n4m_matrix_view_t& v, double* out) noexcept {
+    const auto rows = static_cast<std::size_t>(v.rows);
+    const auto cols = static_cast<std::size_t>(v.cols);
+    for (std::size_t row = 0; row < rows; ++row) {
+        double* to = out + row * cols;
+        copy_row(v, row, to);
+        if (all_finite(to, cols)) continue;
+        std::size_t col = 0;
+        while (std::isfinite(to[col])) ++col;
+        return row * cols + col;
+    }
+    return rows * cols;
 }
 
 }  // namespace n4m::core

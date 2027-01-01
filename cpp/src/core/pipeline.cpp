@@ -29,21 +29,6 @@ namespace {
     return static_cast<unsigned long long>(value);
 }
 
-[[nodiscard]] double read_value(const n4m_matrix_view_t& v,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * v.row_stride +
-        static_cast<std::int64_t>(col) * v.col_stride;
-    const std::size_t uoff = static_cast<std::size_t>(off);
-    if (v.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(v.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(v.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
 void write_value(n4m_matrix_view_t& v,
                  std::size_t row,
                  std::size_t col,
@@ -109,20 +94,14 @@ struct ProjectionParams {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     out.assign(n_values, 0.0);
-    const std::size_t rows = static_cast<std::size_t>(src.rows);
     const std::size_t cols = static_cast<std::size_t>(src.cols);
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < cols; ++col) {
-            const double value = read_value(src, row, col);
-            if (!std::isfinite(value)) {
-                ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
-                               name,
-                               ull(row),
-                               ull(col));
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, col)] = value;
-        }
+    const std::size_t bad = ::n4m::core::copy_finite(src, out.data());
+    if (bad != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
+                       name,
+                       static_cast<unsigned long long>(bad / cols),
+                       static_cast<unsigned long long>(bad % cols));
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

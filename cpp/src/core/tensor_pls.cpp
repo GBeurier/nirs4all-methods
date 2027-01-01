@@ -42,17 +42,9 @@ constexpr double kEps = 1e-12;
         }
         return N4M_OK;
     }
-    const std::size_t rs = static_cast<std::size_t>(V.row_stride);
-    const std::size_t cs = static_cast<std::size_t>(V.col_stride);
-    for (std::size_t r = 0; r < rows; ++r) {
-        for (std::size_t c = 0; c < cols; ++c) {
-            const double v = data[r * rs + c * cs];
-            if (!std::isfinite(v)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[r * cols + c] = v;
-        }
+    if (copy_finite(V, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

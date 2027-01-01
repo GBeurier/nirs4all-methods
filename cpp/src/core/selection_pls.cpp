@@ -2,6 +2,8 @@
 
 #include "core/selection_pls.hpp"
 
+#include "core/common/matrix_view.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -125,18 +127,9 @@ n4m_status_t read_dense(Context& ctx, const n4m_matrix_view_t& view, const char*
         return N4M_ERR_INVALID_ARGUMENT;
     }
     out = Matrix(view.rows, view.cols);
-    for (Index i = 0; i < view.rows; ++i) {
-        for (Index j = 0; j < view.cols; ++j) {
-            const Index off = i * view.row_stride + j * view.col_stride;
-            const double v = view.dtype == N4M_DTYPE_F64
-                                 ? static_cast<const double*>(view.data)[off]
-                                 : static_cast<double>(static_cast<const float*>(view.data)[off]);
-            if (!std::isfinite(v)) {
-                ctx.set_errorf("%s contains NaN or Inf", name);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out.at(i, j) = v;
-        }
+    if (copy_finite(view, out.v.data()) != out.v.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

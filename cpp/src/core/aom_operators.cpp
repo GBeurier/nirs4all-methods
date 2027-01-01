@@ -40,21 +40,6 @@ namespace {
     return N4M_OK;
 }
 
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
 [[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
                                                const n4m_matrix_view_t& view,
                                                const char* name) noexcept {
@@ -85,17 +70,9 @@ namespace {
         return status;
     }
     out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(src.rows);
-    const auto cols = static_cast<std::size_t>(src.cols);
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < cols; ++col) {
-            const double value = read_value(src, row, col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("AOM operator input contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, col)] = value;
-        }
+    if (::n4m::core::copy_finite(src, out.data()) != out.size()) {
+        ctx.set_error("AOM operator input contains NaN or Inf");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

@@ -41,32 +41,9 @@ constexpr double kPowerTol = 1e-10;
     if (rows == 0 || cols == 0) {
         return N4M_OK;
     }
-    const auto rs = static_cast<std::size_t>(V.row_stride);
-    const auto cs = static_cast<std::size_t>(V.col_stride);
-    if (V.dtype == N4M_DTYPE_F64) {
-        const auto* data = static_cast<const double*>(V.data);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                const double v = data[r * rs + c * cs];
-                if (!std::isfinite(v)) {
-                    ctx.set_errorf("%s contains NaN or Inf", name);
-                    return N4M_ERR_INVALID_ARGUMENT;
-                }
-                out[r * cols + c] = v;
-            }
-        }
-    } else {
-        const auto* data = static_cast<const float*>(V.data);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                const double v = static_cast<double>(data[r * rs + c * cs]);
-                if (!std::isfinite(v)) {
-                    ctx.set_errorf("%s contains NaN or Inf", name);
-                    return N4M_ERR_INVALID_ARGUMENT;
-                }
-                out[r * cols + c] = v;
-            }
-        }
+    if (copy_finite(V, out.data()) != out.size()) {
+        ctx.set_errorf("%s contains NaN or Inf", name);
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }
