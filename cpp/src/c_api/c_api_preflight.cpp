@@ -49,7 +49,9 @@ using ::n4m::core::dd_quick_two_sum;
 using ::n4m::core::dd_two_sum;
 constexpr double nan_value = std::numeric_limits<double>::quiet_NaN();
 constexpr long double max_moment_products = 250000000.0L;
-constexpr long double max_hdbscan_products = 2500000000.0L;
+// Some minutes of work at most. The memory limits below decide in nearly all cases.
+constexpr long double max_pairwise_work = 1e12L;
+constexpr long double max_normal_draw_work = 2500000000.0L;
 // Contingency-table budget of the categorical association kernels (cells).
 constexpr size_t max_table_cells = 10000000;
 constexpr int32_t max_noise_window = 1001;
@@ -59,7 +61,7 @@ constexpr long double moment_tolerance = 1e-9L;
 // Cumulative working memory of one clustering-kernel call, checked before any
 // allocation: the WASM32 build has at most 2 GiB and aborts on a failed
 // allocation (C++ exceptions are not caught there), so each call stays below
-// 256 MiB.
+// 256 MiB, or twice that for HDBSCAN.
 constexpr long double max_working_bytes = 268435456.0L;
 
 // Supported numerical domain D (core/common/numerical_domain.hpp).
@@ -773,7 +775,6 @@ long double project_off(const std::vector<std::vector<DD>>& basis, const std::ve
     return model;
 }
 
-constexpr long double max_energy_work = 2500000000.0L;
 constexpr long double max_energy_pairs = 20000000.0L;
 constexpr long double max_monitor_work = 10000000000.0L;
 // Largest X (rows x cols) copied by the domain-shift kernels: 400 MB.
@@ -1635,13 +1636,13 @@ n4m_status_t fit_view(n4m_context_t* ctx, const n4m_matrix_view_t* X,
     if (params.min_cluster_size < 2 || params.min_samples < 1 || params.min_samples > n)
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT,
                     "HDBSCAN needs min_cluster_size>=2 and 1<=min_samples<=rows");
-    // Working memory: the data copy plus about 512 bytes per row of
+    // Working memory: two copies of the data plus about 512 bytes per row of
     // distances, MST, linkage, condensed tree and per-point bookkeeping.
-    if (static_cast<long double>(n) * n * p > max_hdbscan_products ||
-        8.0L * static_cast<long double>(n) * p + 512.0L * static_cast<long double>(n) >
-            max_working_bytes)
+    if (static_cast<long double>(n) * n * p > max_pairwise_work ||
+        16.0L * static_cast<long double>(n) * p + 512.0L * static_cast<long double>(n) >
+            2.0L * max_working_bytes)
         return fail(ctx, N4M_ERR_UNSUPPORTED,
-                    "HDBSCAN exceeds its 2.5e9 distance-product or 256 MiB memory budget");
+                    "HDBSCAN exceeds 1e12 distance products or 512 MiB of memory");
     DomainRange domain;
     for (int64_t i = 0; i < n; ++i) for (int64_t j = 0; j < p; ++j) {
         const double x = at(*X, i, j);
@@ -1889,8 +1890,8 @@ N4M_API n4m_status_t n4m_random_multivariate_normal(
     const long double dd = static_cast<long double>(d) * static_cast<long double>(d);
     const long double draws = static_cast<long double>(n) * static_cast<long double>(d);
     if (8.0L * (dd + draws) > max_working_bytes ||
-        dd * static_cast<long double>(d) / 6.0L > max_hdbscan_products ||
-        draws * static_cast<long double>(d) > max_hdbscan_products)
+        dd * static_cast<long double>(d) / 6.0L > max_normal_draw_work ||
+        draws * static_cast<long double>(d) > max_normal_draw_work)
         return fail(ctx, N4M_ERR_UNSUPPORTED,
                     "multivariate normal exceeds its 256 MiB memory or 2.5e9 operation budget");
     // Mean and covariance (lower triangle) are each checked against the
@@ -3159,10 +3160,10 @@ n4m_status_t energy_distance_impl(
         static_cast<long double>(n_groups) * static_cast<long double>(n_groups) >
             max_energy_table ||
         pairs * (static_cast<long double>(p) + static_cast<long double>(n_permutations) + 1.0L) >
-            max_energy_work)
+            max_pairwise_work)
         return fail(ctx, N4M_ERR_UNSUPPORTED,
                     "energy distance exceeds 20 million pairs, 50 million cells, 10 million "
-                    "group pairs or 2.5 billion operations");
+                    "group pairs or 1e12 operations");
     if (!domain_of({X}).inside())
         return fail(ctx, N4M_ERR_UNSUPPORTED, domain_message);
     try {

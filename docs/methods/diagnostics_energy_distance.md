@@ -98,7 +98,7 @@ Comparing the distributions of spectra (or of other coordinates) across instrume
 
 ### Limits and validation
 
-Rows must be exchangeable under the null. Euclidean distances weight every column equally and are scale dependent. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group pairs, 2.5 billion operations) are checked before allocation.
+Rows must be exchangeable under the null. Euclidean distances weight every column equally and are scale dependent. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group pairs, $10^{12}$ operations) are checked before allocation.
 
 ### Implementation
 

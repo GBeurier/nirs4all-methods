@@ -2817,7 +2817,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the "
         "combination are double-double and each $E$ carries a conservative rounding estimate "
         "(not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group "
-        "pairs, 2.5 billion operations) are checked before allocation.",
+        "pairs, 10^12 operations) are checked before allocation.",
         "The ABI-2 symbol `n4m_stats_energy_distance` in `n4m/metrics.h` is implemented in "
         "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsEnergyDistance`. "
         "`parity/generators/domain_shift_v1.py` writes `parity/fixtures/domain_shift_v1.json` "
@@ -2928,7 +2928,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Results depend on `min_cluster_size`, `min_samples`, `selection_method` and "
         "`allow_single_cluster`, and on the metric, here Euclidean on the supplied features. "
         "Membership is a relative strength, not a probability. Cost is quadratic in rows, and "
-        "workloads above 2.5e9 distance products are refused; finite inputs with nonzero "
+        "workloads above 10^12 distance products are refused; finite inputs with nonzero "
         "|x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges "
         "keep Prim insertion order, which scikit-learn leaves unspecified, so designs with "
         "tied mutual-reachability weights have a hierarchy that depends on row order.\n\n"

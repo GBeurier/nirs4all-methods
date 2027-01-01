@@ -1016,10 +1016,9 @@ export function statsEnergyDistance(X: Matrix, groupCodes: readonly number[], nG
     }
     const seed64 = validatePermutation(nPermutations, seed);
     const pairs = X.rows * (X.rows - 1) / 2;
-    if (pairs > 20_000_000 || X.rows * X.cols > 50_000_000 || nGroups * nGroups > 10_000_000 ||
-        pairs * (X.cols + nPermutations + 1) > 2.5e9) {
+    if (pairs > 20_000_000 || X.rows * X.cols > 50_000_000 || nGroups * nGroups > 10_000_000) {
         throw new N4mError(Status.ERR_UNSUPPORTED,
-            "energy distance exceeds its pair, cell, group or operation budget");
+            "energy distance exceeds its pair, cell or group limit");
     }
     const m = getModule(), scope = new NativeScope();
     try {

@@ -487,7 +487,7 @@ static mxArray* hdbscan(const mxArray* const inputs[]) {
         !mxIsLogicalScalar(inputs[4]))
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a real observation matrix and logical HDBSCAN flags");
     const mwSize rows = mxGetM(data), cols = mxGetN(data);
-    if (rows < 2 || cols < 1 || (long double)rows * rows * cols > 2500000000.0L)
+    if (rows < 2 || cols < 1)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "HDBSCAN shape exceeds the native input contract");
     for (int i = 1; i <= 2; ++i) {
         if (!mxIsDouble(inputs[i]) || mxIsComplex(inputs[i]) || mxIsSparse(inputs[i]) ||

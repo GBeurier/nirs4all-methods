@@ -231,9 +231,9 @@ int main() {
                 o.labels[0] != o.labels[2]);
         x[3] = std::nan("");
         REQUIRE(run(ctx, X, 2, 2, 0, 0, o) == N4M_ERR_INVALID_ARGUMENT);
-        std::vector<double> big(60000, 0.0);
+        std::vector<double> big(2000000, 0.0);
         n4m_matrix_view_t B{};
-        REQUIRE(n4m_matrix_view_init_rowmajor(&B, big.data(), 60000, 1, N4M_DTYPE_F64) == N4M_OK);
+        REQUIRE(n4m_matrix_view_init_rowmajor(&B, big.data(), 2000000, 1, N4M_DTYPE_F64) == N4M_OK);
         REQUIRE(run(ctx, B, 2, 2, 0, 0, o) == N4M_ERR_UNSUPPORTED);
         int64_t labels[4];
         REQUIRE(n4m_cluster_hdbscan(ctx, &X, 2, 2, 0, 0, labels, nullptr, nullptr, nullptr,

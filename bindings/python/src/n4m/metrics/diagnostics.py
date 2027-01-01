@@ -773,8 +773,6 @@ def hdbscan(
         raise ValueError(
             "Expected two observations, cluster size ≥ 2 and min_samples ≥ 1"
         )
-    if 8 * n * array.shape[1] + 512 * n > 256 * 1024**2:
-        raise ValueError("HDBSCAN exceeds the native memory limit")
     labels, parent, size, tree_label = (np.empty(n, dtype=np.int64) for _ in range(4))
     membership, scores, persistence, birth, death, stability = (
         np.empty(n) for _ in range(6)

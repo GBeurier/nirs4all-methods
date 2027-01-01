@@ -20,6 +20,8 @@ The selection of variables is faster, with the same choices. `SPA` factors each 
 
 Every PLS fit checks and copies its data once instead of three times and uses the shared matrix-vector products. On 1000 samples and 200 variables `UVE`, `EMCUVE` and `PSO` are 2 to 3 times faster, `VSN` 6 times and `OnPLS` more than 20 times, with the same results.
 
+`HDBSCAN` and the energy distance accept larger data: up to 1e12 operations instead of 2.5e9. They refused 5,000 samples of 200 variables, where `HDBSCAN` takes less than half the time of scikit-learn and finds the same clusters. The limits on memory remain.
+
 The check for missing and infinite values and the copy of the input data run several values at a time. The methods that repeat small PLS fits, such as `UVE`, spend much less time on them. `SPA` no longer builds a matrix of samples by samples to leave each sample out, and `VSN` and the backward interval PLS use vector loops. The results are the same.
 
 The Whittaker operator of the AOM banks solves its system of five diagonals directly instead of eliminating a full matrix for every sample. The AOM methods bring their coefficients back to the input variables one operator at a time, without a matrix of variables by variables. On 200 samples and 2,000 variables, `AOMRidgeBlender` takes 1.3 s instead of 6.7 s, `AOMLinearRidgeStack` 3.8 s instead of 7.3 s and `AOMOperatorPLSStack` 0.8 s instead of 2.3 s. Only the last digits change.

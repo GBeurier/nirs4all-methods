@@ -115,15 +115,6 @@ pub fn hdbscan(
     if n < 2 || x.cols() == 0 {
         return Err(invalid("HDBSCAN needs at least two rows and one column"));
     }
-    // Before reserving caller-owned output buffers, enforce the native
-    // distance-product limit. MatrixRef dimensions already fit i64.
-    if (n as u128) * (n as u128) > 2_500_000_000_u128 / (x.cols() as u128) {
-        return Err(Error {
-            kind: ErrorKind::Unsupported,
-            status: 10,
-            message: "HDBSCAN exceeds the native distance-product limit".into(),
-        });
-    }
     let mut labels = vec![0; n];
     let mut membership = vec![0.0; n];
     let mut outlier_scores = vec![0.0; n];

@@ -51,7 +51,7 @@ struct Row {
 // nonzero |x| in [2^-256, 2^256], spread <= 2^32). There every nonzero
 // coordinate difference lies in [2^-308, 2^257], so every squared distance is
 // a normal double and the scikit-learn sum of squares is kept unchanged.
-// `out` holds the distances of `x` to the eight rows of a block.
+// `out` holds the distances of `x` to the rows of a block.
 void euclidean(const n4m_packed_rows_t& rows, std::size_t block, const double* x, double* out) {
     n4m_block_squared_distances(&rows, static_cast<std::int64_t>(block), x, out);
     for (int l = 0; l < N4M_PACK; ++l) out[l] = std::sqrt(out[l]);
@@ -62,13 +62,15 @@ void euclidean(const n4m_packed_rows_t& rows, std::size_t block, const double* x
 std::vector<double> core_distances(const double* x, const n4m_packed_rows_t& rows,
                                    std::size_t k) {
     const auto n = static_cast<std::size_t>(rows.rows), p = static_cast<std::size_t>(rows.cols);
-    const auto blocks = static_cast<std::size_t>(rows.count);
-    std::vector<double> core(n), row(blocks * N4M_PACK);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t b = 0; b < blocks; ++b) euclidean(rows, b, x + i * p, &row[b * N4M_PACK]);
-        const auto kth = row.begin() + static_cast<std::ptrdiff_t>(k - 1);
-        std::nth_element(row.begin(), kth, row.begin() + static_cast<std::ptrdiff_t>(n));
-        core[i] = *kth;
+    std::vector<double> core(n), squares(N4M_PACK * n);
+    for (std::size_t i = 0; i < n; i += N4M_PACK) {
+        const std::size_t count = std::min<std::size_t>(N4M_PACK, n - i);
+        n4m_squared_distances(&rows, x + i * p, static_cast<std::int64_t>(count), squares.data());
+        for (std::size_t c = 0; c < count; ++c) {
+            double* row = squares.data() + c * n;
+            std::nth_element(row, row + (k - 1), row + n);
+            core[i + c] = std::sqrt(row[k - 1]);
+        }
     }
     return core;
 }

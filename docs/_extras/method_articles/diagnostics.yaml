@@ -155,7 +155,7 @@ diagnostics.energy_distance:
 
     Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound).
 
-    Budgets (20 million pairs, 50 million cells, 10 million group pairs, 2.5 billion operations) are checked before allocation.
+    Budgets (20 million pairs, 50 million cells, 10 million group pairs, $10^{12}$ operations) are checked before allocation.
   principle: |-
     With $M_{ab}$ the mean Euclidean distance over all ordered row pairs of groups $a$ and $b$ (a V-statistic, so within a group the zero self-pairs count), the energy distance between the empirical distributions is $E_{ab}=2M_{ab}-M_{aa}-M_{bb}\ge 0$.
 
@@ -319,7 +319,7 @@ diagnostics.hdbscan:
 
     Membership is a relative strength, not a probability.
 
-    Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required.
+    Cost is quadratic in rows, and workloads above $10^{12}$ distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required.
   principle: |-
     The core distance of a row is the Euclidean distance to its `min_samples`-th nearest row, counting the row itself.
 

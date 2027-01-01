@@ -189,7 +189,7 @@ N4M_API n4m_status_t n4m_preflight_local_contrast(
  * hdbscan value is min_samples-1). Requires X.rows>=2, X.cols>=1, finite
  * values, min_cluster_size>=2, 1<=min_samples<=X.rows, selection_method
  * 0=EOM or 1=leaf, allow_single_cluster 0 or 1. Workloads with
- * rows*rows*cols above 2.5e9 return N4M_ERR_UNSUPPORTED.
+ * rows*rows*cols above 1e12 return N4M_ERR_UNSUPPORTED.
  * Numerical domain (rules 13/15, N4M_DOMAIN_* above): finite X with every
  * nonzero |x| in [2^-256, 2^256] and max/min nonzero |x| <= 2^32; outside
  * it the call returns N4M_ERR_UNSUPPORTED ("input outside the supported numerical
@@ -198,8 +198,8 @@ N4M_API n4m_status_t n4m_preflight_local_contrast(
  * squared distances, densities (lambda = 1/distance <= 2^308) and stability
  * sums are normal doubles and the scikit-learn operation order is kept:
  * results equal the reference, and scaling X by 2^k scales lambdas and
- * stabilities by exactly 2^-k. Memory: 8*rows*cols + 512*rows bytes at most
- * 256 MiB. Documented non-finite values: lambda +inf at distance 0,
+ * stabilities by exactly 2^-k. Memory: 16*rows*cols + 512*rows bytes at most
+ * 512 MiB. Documented non-finite values: lambda +inf at distance 0,
  * stability +inf for a node reaching distance 0 (inf - inf counts as 0
  * excess, where scikit-learn would give NaN), GLOSH NaN where an infinite-
  * density subtree makes it undefined.
@@ -783,7 +783,7 @@ N4M_API n4m_status_t n4m_stats_variance_components_intervals(
  * T_perm - T >= -sqrt(DBL_EPSILON) |T| - 2 bound(T) (every undecidable draw
  * taken as a tie). Requires finite X in the domain, 0 <= n_permutations <=
  * 1000000, n(n-1)/2 <= 20 million pairs, n p <= 50 million cells,
- * n_groups^2 <= 10 million and n(n-1)/2 (p + B + 1) <= 2.5 billion
+ * n_groups^2 <= 10 million and n(n-1)/2 (p + B + 1) <= 1e12
  * operations, checked before allocation (N4M_ERR_UNSUPPORTED). */
 N4M_API n4m_status_t n4m_stats_energy_distance(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,

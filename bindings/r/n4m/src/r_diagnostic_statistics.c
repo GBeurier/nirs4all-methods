@@ -85,7 +85,7 @@ SEXP r_n4m_hdbscan(SEXP data, SEXP min_size, SEXP min_samples, SEXP leaf, SEXP s
         Rf_error("Expected a numeric observation matrix");
     const int* shape = INTEGER(Rf_getAttrib(data, R_DimSymbol));
     const int64_t rows = shape[0], cols = shape[1];
-    if (rows < 2 || cols < 1 || (long double)rows * rows * cols > 2500000000.0L)
+    if (rows < 2 || cols < 1)
         Rf_error("HDBSCAN shape exceeds the native input contract");
     const double mcs = Rf_asReal(min_size), ms = Rf_asReal(min_samples);
     if (!R_FINITE(mcs) || mcs < 2 || mcs > 0x1p53 || mcs != trunc(mcs) ||
