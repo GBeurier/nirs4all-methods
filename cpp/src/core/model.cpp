@@ -1328,6 +1328,50 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
     return N4M_OK;
 }
 
+// Least squares of Y on the X scores T = X R. B = R (T'T)^-1 T'Y. The symmetric modes
+// deflate Y by its own scores, so their Y loadings do not predict Y from X.
+[[nodiscard]] n4m_status_t coefficients_from_x_scores(::n4m::core::Context& ctx,
+                                                      ::n4m::core::Model& model,
+                                                      const std::vector<double>& scores_t,
+                                                      const std::vector<double>& y,
+                                                      std::size_t n, std::size_t p,
+                                                      std::size_t q, std::size_t a) {
+    std::vector<double> norm(a, 0.0), gram(a * a, 0.0), cross(a * q, 0.0), inverse;
+    for (std::size_t row = 0; row < n; ++row) {
+        for (std::size_t i = 0; i < a; ++i) {
+            const double t = scores_t[idx(row, a, i)];
+            for (std::size_t j = 0; j < a; ++j) gram[idx(i, a, j)] += t * scores_t[idx(row, a, j)];
+            for (std::size_t k = 0; k < q; ++k) cross[idx(i, q, k)] += t * y[idx(row, q, k)];
+        }
+    }
+    for (std::size_t i = 0; i < a; ++i) norm[i] = std::sqrt(gram[idx(i, a, i)]);
+    for (std::size_t i = 0; i < a; ++i) {
+        for (std::size_t j = 0; j < a; ++j) gram[idx(i, a, j)] /= norm[i] * norm[j];
+    }
+    if (!invert_square(gram, a, inverse)) {
+        ctx.set_error("the X scores are collinear");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    std::vector<double> y_on_t(a * q, 0.0);
+    for (std::size_t i = 0; i < a; ++i) {
+        for (std::size_t j = 0; j < a; ++j) {
+            const double weight = inverse[idx(i, a, j)] / (norm[i] * norm[j]);
+            for (std::size_t k = 0; k < q; ++k) y_on_t[idx(i, q, k)] += weight * cross[idx(j, q, k)];
+        }
+    }
+    resize_fill(model.coefficients, p * q, 0.0);
+    for (std::size_t f = 0; f < p; ++f) {
+        for (std::size_t k = 0; k < q; ++k) {
+            double sum = 0.0;
+            for (std::size_t i = 0; i < a; ++i) {
+                sum += model.rotations_r[idx(f, a, i)] * y_on_t[idx(i, q, k)];
+            }
+            model.coefficients[idx(f, q, k)] = sum * model.y_scale[k] / model.x_scale[f];
+        }
+    }
+    return N4M_OK;
+}
+
 [[nodiscard]] n4m_status_t validate_fit_request(::n4m::core::Context& ctx,
                                                 const ::n4m::core::Config& cfg,
                                                 const n4m_matrix_view_t& X,
@@ -1725,6 +1769,8 @@ enum class CanonicalWeightSolver {
                           model->x_mean, model->x_scale, xk);
     center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
+    const UnitScaling unit_scaling(xk, yk);
+    const std::vector<double> y_scaled = yk;
 
     resize_fill(model->weights_w, p * a, 0.0);
     resize_fill(model->loadings_p, p * a, 0.0);
@@ -1813,9 +1859,14 @@ enum class CanonicalWeightSolver {
     }
 
     status = compute_rotations_and_coefficients(ctx, *model, p, q, a, a);
+    if (status == N4M_OK && !cfg.canonical_y_loadings) {
+        status = coefficients_from_x_scores(ctx, *model, scores_t, y_scaled, n, p, q, a);
+        unit_scaling.restore_coefficients(model->coefficients);
+    }
     if (status != N4M_OK) {
         return status;
     }
+    unit_scaling.restore(*model, scores_t, y_scores_u, kUnitPairUnits);
 
     if (cfg.store_scores != 0) {
         model->scores_t = std::move(scores_t);
@@ -2422,18 +2473,9 @@ n4m_status_t fit_pls_svd(
         }
     }
 
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        for (std::size_t target = 0; target < q; ++target) {
-            double sum = 0.0;
-            for (std::size_t comp = 0; comp < a; ++comp) {
-                sum += model->weights_w[idx(feature, a, comp)] *
-                       model->y_loadings_q[idx(target, a, comp)];
-            }
-            model->coefficients[idx(feature, q, target)] =
-                sum * model->y_scale[target] / model->x_scale[feature];
-        }
-    }
-
+    status = coefficients_from_x_scores(ctx, *model, scores_t, ys, n, p, q, a);
+    if (status != N4M_OK) return status;
+    unit_scaling.restore_coefficients(model->coefficients);
     unit_scaling.restore(*model, scores_t, y_scores_u, kUnitPairUnits);
     if (cfg.store_scores != 0) {
         model->scores_t = std::move(scores_t);

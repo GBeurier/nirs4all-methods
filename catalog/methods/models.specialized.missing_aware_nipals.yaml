@@ -38,7 +38,9 @@ notes: |
   the sum of squared weights over its observed channels is zero. tol must be strictly positive.
   The default drop_rows policy drops incomplete response rows, and the default exhaustion policy
   raises an error. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=101 and
-  on_exhaustion=keep_last (preset=mixomics) for up to 101 sweeps. Use
+  on_exhaustion=keep_last and loadings=zero_filled (preset=mixomics) for up to 101 sweeps. The
+  default loadings use the observed cells only. zero_filled counts a missing cell as zero in the
+  final loadings, which makes the coefficients too large. Use
   missing_response=observed_entries for cellwise response updates.
 c_surface:
   - "n4m_estimators_missing_aware_nipals_fit"
@@ -74,10 +76,15 @@ estimator:
       choices: "[drop_rows, observed_entries]"
       default: "drop_rows"
       elided: true
+    - name: "loadings"
+      type: "enum"
+      choices: "[observed, zero_filled]"
+      default: "observed"
+      elided: true
   presets:
     - id: "mixomics"
       reference: "mixOmics pls NIPALS. Use max_iter = max.iter + 1 and missing_response=observed_entries for missing Y cells."
-      fixed: "[on_exhaustion=keep_last]"
+      fixed: "[on_exhaustion=keep_last, loadings=zero_filled]"
       defaults: "[tol=1e-6, max_iter=101]"
 fq_name: "n4m.estimators.regression.latent.missing_aware_nipals"
 leaf: "missing_aware_nipals"

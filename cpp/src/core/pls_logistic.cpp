@@ -443,7 +443,7 @@ struct HeadPenalty {
         }
         beta = candidate;
     }
-    if (!converged && !penalty.weights.empty()) {
+    if (!converged) {
         ctx.set_errorf("the logistic head did not converge in max_iter=%d Newton steps", iterations);
         return N4M_ERR_CONVERGENCE_FAILED;
     }

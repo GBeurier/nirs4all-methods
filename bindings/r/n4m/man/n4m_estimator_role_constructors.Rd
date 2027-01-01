@@ -407,7 +407,7 @@ n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals",
 n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")
 n4m_mir_pls(n_components = 2L)
 n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
-n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)
+n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL, joint_basis = "all_blocks", preset = "none")
 n4m_rosa(n_components = 2L, weight_rule = "canonical", preset = "none")
 n4m_so_pls(n_components_per_block = NULL, preset = "none")
 n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)
@@ -418,7 +418,7 @@ n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 =
 n4m_kopls(n_components = 1L, n_orthogonal = 1L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, scale_y = FALSE)
 n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
-n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06)
+n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06, prediction = "regression", preset = "none")
 n4m_pls_fit_simple(n_components = 2L)
 n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard", max_iter = 500L, tol = 1e-06, sparse_alpha = 0.0)
 n4m_pls_svd(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
@@ -435,7 +435,7 @@ n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")
 n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
 n4m_koopman_pls(n_components = 2L, standardize = TRUE, feature_map = "identity", degree = 2L, include_original = TRUE, n_random_features = 100L, gamma = 0.0, seed = NULL, horizon = 0L)
-n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")
+n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", loadings = "observed", preset = "none")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
 n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")
@@ -798,6 +798,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{is_percent}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{joint_basis}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{k_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{k_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
@@ -828,6 +829,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{limit_type}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{loadings}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{local_model}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{local_weight_beta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lof_density_offset}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1016,6 +1018,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{prediction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prediction_kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{preset}{Native parameter (enum); defaults come from the n4m manifest.}

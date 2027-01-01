@@ -128,6 +128,35 @@ std::vector<double> array_values(const n4m_array_t* arr) {
     return std::vector<double>(p, p + rows * cols);
 }
 
+// Canonical PLS and PLSSVD predict by least squares of Y on the X scores, so the residuals
+// are orthogonal to the scores X R. The fixtures hold the former coefficients R Q'.
+template <typename Fixture>
+void check_regression_on_scores(const Fixture& fx, const std::vector<double>& predicted) {
+    const auto n = static_cast<std::size_t>(fx.X.rows), p = static_cast<std::size_t>(fx.X.cols);
+    const auto q = static_cast<std::size_t>(fx.Y.cols);
+    const auto a = static_cast<std::size_t>(fx.n_components);
+    for (std::size_t c = 0; c < a; ++c) {
+        std::vector<double> t(n, 0.0);
+        double tt = 0.0;
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t f = 0; f < p; ++f) {
+                t[i] += (fx.X.values[i * p + f] - fx.x_mean.values[f]) / fx.x_scale.values[f] *
+                        fx.rotations_r.values[f * a + c];
+            }
+            tt += t[i] * t[i];
+        }
+        for (std::size_t k = 0; k < q; ++k) {
+            double product = 0.0, yy = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                const double residual = fx.Y.values[i * q + k] - predicted[i * q + k];
+                product += t[i] * residual;
+                yy += residual * residual;
+            }
+            N4M_TEST_REQUIRE(std::fabs(product) <= 1e-9 * std::sqrt(tt * yy) + 1e-12);
+        }
+    }
+}
+
 // Generic per-fixture check. Fixture must expose the shared generated layout.
 template <typename Fixture>
 void check_fixture(const Fixture& fx, const FitRecipe& recipe) {
@@ -168,7 +197,9 @@ void check_fixture(const Fixture& fx, const FitRecipe& recipe) {
     N4M_TEST_REQUIRE(prows == fx.predict_train.rows);
     N4M_TEST_REQUIRE(pcols == fx.predict_train.cols);
     std::vector<double> pred_values = array_values(pred);
-    check_close(fx.id, pred_values.data(), fx.predict_train);
+    const bool symmetric = recipe.deflation == N4M_DEFLATION_CANONICAL;
+    if (symmetric) check_regression_on_scores(fx, pred_values);
+    else check_close(fx.id, pred_values.data(), fx.predict_train);
     n4m_array_free(pred);
 
     // Caller-allocated predictions must match the core-allocated path.
@@ -178,10 +209,12 @@ void check_fixture(const Fixture& fx, const FitRecipe& recipe) {
         &out, caller.data(), fx.predict_train.rows, fx.predict_train.cols,
         N4M_DTYPE_F64) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_model_predict(ctx, model, &X, &out) == N4M_OK);
-    check_close(fx.id, caller.data(), fx.predict_train);
+    N4M_TEST_REQUIRE(caller == pred_values);
 
-    check_model_array(ctx, model, N4M_MODEL_COEFFICIENTS, "coefficients", fx.coefficients);
-    check_model_array(ctx, model, N4M_MODEL_INTERCEPT,    "intercept",    fx.intercept);
+    if (!symmetric) {
+        check_model_array(ctx, model, N4M_MODEL_COEFFICIENTS, "coefficients", fx.coefficients);
+        check_model_array(ctx, model, N4M_MODEL_INTERCEPT, "intercept", fx.intercept);
+    }
     check_model_array(ctx, model, N4M_MODEL_X_MEAN,       "x_mean",       fx.x_mean);
     check_model_array(ctx, model, N4M_MODEL_X_SCALE,      "x_scale",      fx.x_scale);
     check_model_array(ctx, model, N4M_MODEL_Y_MEAN,       "y_mean",       fx.y_mean);

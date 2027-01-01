@@ -1314,8 +1314,8 @@ n4m_o2pls <- function(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_on_pls <- function(n_joint = 1L, n_unique_per_block = NULL) {
-  .n4m_estimator("models.multiblock.on_pls", c("transformer"), list(n_joint = n_joint, n_unique_per_block = n_unique_per_block))
+n4m_on_pls <- function(n_joint = 1L, n_unique_per_block = NULL, joint_basis = "all_blocks", preset = "none") {
+  .n4m_estimator("models.multiblock.on_pls", c("transformer"), list(n_joint = n_joint, n_unique_per_block = n_unique_per_block, joint_basis = joint_basis, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1380,8 +1380,8 @@ n4m_pcr <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_canonical <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06) {
-  .n4m_estimator("models.pls.pls_canonical", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, max_iter = max_iter, tol = tol))
+n4m_pls_canonical <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06, prediction = "regression", preset = "none") {
+  .n4m_estimator("models.pls.pls_canonical", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, max_iter = max_iter, tol = tol, prediction = prediction, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1482,8 +1482,8 @@ n4m_koopman_pls <- function(n_components = 2L, standardize = TRUE, feature_map =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_missing_aware_nipals <- function(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none") {
-  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components, tol = tol, max_iter = max_iter, on_exhaustion = on_exhaustion, missing_response = missing_response, preset = preset))
+n4m_missing_aware_nipals <- function(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", loadings = "observed", preset = "none") {
+  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components, tol = tol, max_iter = max_iter, on_exhaustion = on_exhaustion, missing_response = missing_response, loadings = loadings, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

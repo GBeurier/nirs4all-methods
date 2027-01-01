@@ -223,8 +223,10 @@ def design(name, package, seed):
     if name in {"pls_canonical", "pls_svd"}:
         # Two responses and the default rank, then one unscaled response.
         params = {}
+        if name == "pls_canonical":
+            params["prediction"] = "y_loadings"
         if seed == 819:
-            params = {"n_components": 1, "scale_x": False, "scale_y": False}
+            params |= {"n_components": 1, "scale_x": False, "scale_y": False}
         else:
             y = np.column_stack((y, x[:, x.shape[1] // 2] + rng.normal(0, 0.02, len(x))))
         if name == "pls_svd":

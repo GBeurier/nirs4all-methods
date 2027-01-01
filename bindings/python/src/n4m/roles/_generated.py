@@ -4495,6 +4495,18 @@ class OnPLS(NativeTransformer):
     _param_types: ClassVar[dict[str, str]] = {
         "n_joint": "int",
         "n_unique_per_block": "int_array",
+        "joint_basis": "enum",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "joint_basis": (
+            "all_blocks",
+            "first_block",
+        ),
+        "preset": (
+            "none",
+            "onpls_0_0_1",
+        ),
     }
 
     def __init__(
@@ -4502,9 +4514,13 @@ class OnPLS(NativeTransformer):
         *,
         n_joint=1,
         n_unique_per_block=None,
+        joint_basis="all_blocks",
+        preset="none",
     ) -> None:
         self.n_joint = n_joint
         self.n_unique_per_block = n_unique_per_block
+        self.joint_basis = joint_basis
+        self.preset = preset
 
 
 class ROSA(NativeRegressor):
@@ -4893,11 +4909,21 @@ class PLSCanonical(NativeRegressor, NativeTransformer):
         "scale_y": "bool",
         "max_iter": "int",
         "tol": "double",
+        "prediction": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "solver": (
             "nipals",
             "svd",
+        ),
+        "prediction": (
+            "regression",
+            "y_loadings",
+        ),
+        "preset": (
+            "none",
+            "scikit_learn_1_9_1",
         ),
     }
 
@@ -4912,6 +4938,8 @@ class PLSCanonical(NativeRegressor, NativeTransformer):
         scale_y=True,
         max_iter=500,
         tol=1e-06,
+        prediction="regression",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.solver = solver
@@ -4921,6 +4949,8 @@ class PLSCanonical(NativeRegressor, NativeTransformer):
         self.scale_y = scale_y
         self.max_iter = max_iter
         self.tol = tol
+        self.prediction = prediction
+        self.preset = preset
 
 
 class SimplePLS(NativeRegressor, NativeTransformer):
@@ -5478,6 +5508,7 @@ class MissingAwareNIPALS(NativeRegressor):
         "max_iter": "int",
         "on_exhaustion": "enum",
         "missing_response": "enum",
+        "loadings": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -5488,6 +5519,10 @@ class MissingAwareNIPALS(NativeRegressor):
         "missing_response": (
             "drop_rows",
             "observed_entries",
+        ),
+        "loadings": (
+            "observed",
+            "zero_filled",
         ),
         "preset": (
             "none",
@@ -5503,6 +5538,7 @@ class MissingAwareNIPALS(NativeRegressor):
         max_iter=10000,
         on_exhaustion="error",
         missing_response="drop_rows",
+        loadings="observed",
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -5510,6 +5546,7 @@ class MissingAwareNIPALS(NativeRegressor):
         self.max_iter = max_iter
         self.on_exhaustion = on_exhaustion
         self.missing_response = missing_response
+        self.loadings = loadings
         self.preset = preset
 
 

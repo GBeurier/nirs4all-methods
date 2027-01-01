@@ -1420,76 +1420,6 @@ std::int32_t on_pls_least_non_zero(const std::vector<std::int32_t>& row) {
     return any ? mn : 0;
 }
 
-// Numerical rank of an (rows × cols) matrix. Implementation: compute
-// singular values^2 of M as eigenvalues of M'M via deflated power
-// iteration, then count those above the relative numpy threshold
-// `max(rows, cols) * eps * sigma_max`.
-std::size_t on_pls_column_rank(const std::vector<double>& M,
-                                std::size_t rows, std::size_t cols) {
-    if (rows == 0 || cols == 0) return 0;
-    std::vector<double> Gram(cols * cols, 0.0);
-    for (std::size_t i = 0; i < cols; ++i) {
-        for (std::size_t j = i; j < cols; ++j) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < rows; ++r) {
-                s += M[r * cols + i] * M[r * cols + j];
-            }
-            Gram[i * cols + j] = s;
-            Gram[j * cols + i] = s;
-        }
-    }
-    std::vector<double> sigmas;
-    sigmas.reserve(cols);
-    std::vector<double> v(cols, 0.0);
-    std::vector<double> Gv(cols, 0.0);
-    for (std::size_t k = 0; k < cols; ++k) {
-        std::fill(v.begin(), v.end(),
-                  1.0 / std::sqrt(static_cast<double>(cols)));
-        double lambda = 0.0;
-        for (int it = 0; it < 400; ++it) {
-            std::fill(Gv.begin(), Gv.end(), 0.0);
-            for (std::size_t i = 0; i < cols; ++i) {
-                double s = 0.0;
-                for (std::size_t j = 0; j < cols; ++j) {
-                    s += Gram[i * cols + j] * v[j];
-                }
-                Gv[i] = s;
-            }
-            const double nrm = std::sqrt(squared_norm(Gv));
-            if (nrm < 1e-300) { lambda = 0.0; break; }
-            for (std::size_t i = 0; i < cols; ++i) Gv[i] /= nrm;
-            double new_lambda = 0.0;
-            for (std::size_t i = 0; i < cols; ++i) {
-                double s = 0.0;
-                for (std::size_t j = 0; j < cols; ++j) {
-                    s += Gram[i * cols + j] * Gv[j];
-                }
-                new_lambda += Gv[i] * s;
-            }
-            const double diff = std::fabs(new_lambda - lambda);
-            lambda = new_lambda;
-            v = Gv;
-            if (diff < 1e-14 * (std::fabs(lambda) + 1e-30)) break;
-        }
-        if (lambda <= 0.0) break;
-        sigmas.push_back(std::sqrt(std::max(0.0, lambda)));
-        for (std::size_t i = 0; i < cols; ++i) {
-            for (std::size_t j = 0; j < cols; ++j) {
-                Gram[i * cols + j] -= lambda * v[i] * v[j];
-            }
-        }
-    }
-    if (sigmas.empty()) return 0;
-    double smax = 0.0;
-    for (double s : sigmas) if (s > smax) smax = s;
-    const double thresh = smax *
-        static_cast<double>(std::max(rows, cols)) *
-        std::numeric_limits<double>::epsilon();
-    std::size_t rank = 0;
-    for (double s : sigmas) if (s > thresh) ++rank;
-    return rank;
-}
-
 // Single-component nPLS via Gauss-Seidel iteration on the
 // sum-of-pairwise-scores objective. Initial w_i = ones(p_i)/sqrt(p_i);
 // update w_i ← X_i' Σ_{j : pred_comp[i][j]>0} X_j w_j and normalize.
@@ -1730,7 +1660,7 @@ n4m_status_t fit_on_pls(Context& ctx,
                         const std::vector<n4m_matrix_view_t>& X_blocks,
                         std::int32_t n_joint,
                         const std::vector<std::int32_t>& n_unique_per_block,
-                        OnPlsResult& out) {
+                        OnPlsResult& out, bool first_block_basis) {
     (void)cfg;
     out = OnPlsResult{};
     if (X_blocks.size() < 2) {
@@ -1837,7 +1767,17 @@ n4m_status_t fit_on_pls(Context& ctx,
             }
             col_off += kk;
         }
-        const std::size_t rank_W = on_pls_column_rank(W, pb[i], total);
+        // Joint basis of the block: leading left singular vectors of the concatenated pairwise
+        // loadings. The package of the authors computes them and then keeps the first columns
+        // of W, those of the first other block.
+        std::vector<double> U, sigma, V;
+        if (!thin_svd(W, pb[i], total, U, sigma, V)) {
+            ctx.set_error("OnPLS: SVD of the joint loadings failed");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        const std::size_t rank_W = svd_rank(sigma, pb[i], total);
+        const std::size_t stride = first_block_basis ? total : sigma.size();
+        const std::vector<double>& basis = first_block_basis ? W : U;
         std::int32_t comps_pos = on_pls_least_non_zero(pred_comp[i]);
         if (comps_pos < 1) comps_pos = 1;
         std::size_t comps = std::min(rank_W,
@@ -1845,7 +1785,7 @@ n4m_status_t fit_on_pls(Context& ctx,
         std::vector<double> Wtrim(pb[i] * comps, 0.0);
         for (std::size_t r = 0; r < pb[i]; ++r) {
             for (std::size_t c = 0; c < comps; ++c) {
-                Wtrim[r * comps + c] = W[r * total + c];
+                Wtrim[r * comps + c] = basis[r * stride + c];
             }
         }
         for (std::size_t c = 0; c < comps; ++c) {

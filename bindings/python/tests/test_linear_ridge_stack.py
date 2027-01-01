@@ -185,7 +185,7 @@ def test_native_preparation_matches_legacy_trace_grid():
     )
     for training in (X, X[::2], np.ones((3, 5)), X[2:3]):
         centered = training - training.mean(axis=0)
-        scale = max(float(np.sum(centered**2)) / len(training), 1e-12)
+        scale = float(np.sum(centered**2)) / len(training) or 1.0
         grid = LinearRidgeGrid().run(training)
         np.testing.assert_allclose(grid["scale"], scale, rtol=1e-13, atol=0)
         np.testing.assert_allclose(

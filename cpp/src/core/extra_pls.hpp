@@ -365,6 +365,7 @@ struct MissingNipalsOptions {
     std::int32_t max_iterations{10000};
     bool keep_last_on_exhaustion{false};
     bool observed_responses{false};
+    bool zero_filled_loadings{false};  // mixOmics: final loadings count a missing cell as 0
 };
 
 [[nodiscard]] n4m_status_t fit_missing_aware_nipals(

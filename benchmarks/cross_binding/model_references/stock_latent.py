@@ -75,7 +75,11 @@ def onpls_cases():
         X, _, _ = spectra(seed, n, p, k=4, noise=0.25)
         X -= X.mean(axis=0)
         sizes = [p // 3, p // 3, p - 2 * (p // 3)]
-        params = {"n_joint": k, "n_unique_per_block": list(unique)}
+        params = {
+            "n_joint": k,
+            "n_unique_per_block": list(unique),
+            "joint_basis": "first_block",
+        }
 
         def reference(X=X, k=k, unique=unique):
             model = _OnPlsPythonReference(3, k, unique)

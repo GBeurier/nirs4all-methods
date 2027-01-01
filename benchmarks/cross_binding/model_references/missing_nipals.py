@@ -54,9 +54,9 @@ def nipals_case(responses: int, k: int, stress: bool) -> Case:
         "mixOmics::pls(mode='regression', scale=FALSE)",
         f"q{responses}-k{k}-{'sparse-row-and-column' if stress else 'scattered'}",
         reference,
-        lambda: native_predictions(x, y, query, k),
+        lambda: native_predictions(x, y, query, k, loadings="zero_filled"),
         {"predictions": "predictions"},
-        {"n_components": k},
+        {"n_components": k, "loadings": "zero_filled"},
         "Complete responses and observed-entry fitting. Use tol=1e-26 and max.iter=10000 "
         "to match native convergence. Stock predict centers using training means and sets "
         "missing centered entries to zero; test complete, partial and entirely missing query rows.",
@@ -106,6 +106,7 @@ def mixomics_compatibility_case(
         "tol": 1e-6,
         "max_iter": max_iter + 1,
         "on_exhaustion": "keep_last",
+        "loadings": "zero_filled",
         "missing_response": "observed_entries" if missing_y else "drop_rows",
     }
 

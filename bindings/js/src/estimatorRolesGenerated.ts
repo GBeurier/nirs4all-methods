@@ -4824,6 +4824,10 @@ export interface OnPLSParams {
     n_joint?: number;
     /** Required. */
     n_unique_per_block?: number[];
+    /** Default "all_blocks". */
+    joint_basis?: "all_blocks" | "first_block";
+    /** Default "none". */
+    preset?: "none" | "onpls_0_0_1";
 }
 
 /** Native `models.multiblock.on_pls` (transformer). Required fit inputs: blocks. */
@@ -4832,6 +4836,8 @@ export class OnPLS extends NativeEstimator implements Transformer {
     readonly paramTypes = {
         n_joint: "int",
         n_unique_per_block: "int_array",
+        joint_basis: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: OnPLSParams = {}) {
@@ -5259,6 +5265,10 @@ export interface PLSCanonicalParams {
     max_iter?: number;
     /** Default 1e-06. */
     tol?: number;
+    /** Default "regression". */
+    prediction?: "regression" | "y_loadings";
+    /** Default "none". */
+    preset?: "none" | "scikit_learn_1_9_1";
 }
 
 /** Native `models.pls.pls_canonical` (transformer, regressor). */
@@ -5273,6 +5283,8 @@ export class PLSCanonical extends NativeEstimator implements Regressor, Transfor
         scale_y: "bool",
         max_iter: "int",
         tol: "double",
+        prediction: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: PLSCanonicalParams = {}) {
@@ -5912,6 +5924,8 @@ export interface MissingAwareNIPALSParams {
     on_exhaustion?: "error" | "keep_last";
     /** Default "drop_rows". */
     missing_response?: "drop_rows" | "observed_entries";
+    /** Default "observed". */
+    loadings?: "observed" | "zero_filled";
     /** Default "none". */
     preset?: "none" | "mixomics";
 }
@@ -5925,6 +5939,7 @@ export class MissingAwareNIPALS extends NativeEstimator implements Regressor {
         max_iter: "int",
         on_exhaustion: "enum",
         missing_response: "enum",
+        loadings: "enum",
         preset: "enum",
     } as const;
 

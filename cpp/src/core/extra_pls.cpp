@@ -2154,15 +2154,8 @@ n4m_status_t fit_robust_pls_huber_irls(Context& ctx,
             }
             residual_norms[r] = std::sqrt(sumsq);
         }
-        std::vector<double> sorted = residual_norms;
-        double mad = 1.0;
-        if (!sorted.empty()) {
-            auto nth = sorted.begin() +
-                       static_cast<std::ptrdiff_t>(sorted.size() / 2);
-            std::nth_element(sorted.begin(), nth, sorted.end());
-            mad = *nth;
-        }
-        if (mad < kEps) mad = 1.0;
+        double mad = r_median(residual_norms);
+        if (!(mad > 1e-12 * std::sqrt(squared_norm(Y_buf) / static_cast<double>(n)))) mad = 1.0;
         const double scale = 1.4826 * mad;
         double change = 0.0;
         for (std::size_t r = 0; r < n; ++r) {
@@ -4131,6 +4124,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     };
     std::vector<double> RX = X0, RY = Y0;
     std::vector<double> W(p * a, 0.0), T(n * a, 0.0);
+    std::vector<double> P(p * a, 0.0), C(q * a, 0.0);
     std::vector<double> ax(p), ay(q), t(n), u(n), ax_old, ay_old;
     // t_i = sum_obs x_ij a_j / sum_obs a_j^2 (zero for a row with no weight).
     auto x_scores = [&]() {
@@ -4231,6 +4225,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
                 if (observed[i * p + f] != 0) den += t[i] * t[i];
             }
             const double load = den > 0.0 ? num / den : 0.0;
+            P[f * a + comp] = load;
             for (std::size_t i = 0; i < n; ++i) RX[i * p + f] -= t[i] * load;
         }
         for (std::size_t k = 0; k < q; ++k) {
@@ -4241,25 +4236,32 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
                 if (missing_y && observed_y[i * q + k]) den += t[i] * t[i];
             }
             const double load = den > 0.0 ? num / den : 0.0;
+            C[k * a + comp] = load;
             for (std::size_t i = 0; i < n; ++i) RY[i * q + k] -= t[i] * load;
         }
         for (std::size_t i = 0; i < n; ++i) T[i * a + comp] = t[i];
         ++resolved;
     }
-    // B = W (P'W)^-1 C', P = X0'T, C = Y0'T, over the resolved components.
     const std::size_t m = resolved;
+    if (options.zero_filled_loadings) {
+        for (std::size_t j = 0; j < m; ++j) {
+            for (std::size_t f = 0; f < p; ++f) {
+                P[f * a + j] = 0.0;
+                for (std::size_t i = 0; i < n; ++i) P[f * a + j] += X0[i * p + f] * T[i * a + j];
+            }
+            for (std::size_t k = 0; k < q; ++k) {
+                C[k * a + j] = 0.0;
+                for (std::size_t i = 0; i < n; ++i) C[k * a + j] += Y0[i * q + k] * T[i * a + j];
+            }
+        }
+    }
+    // B = W (P'W)^-1 C' over the resolved components.
     std::vector<double> PtW(m * m, 0.0), CtT(m * q, 0.0);
     for (std::size_t j = 0; j < m; ++j) {
-        std::vector<double> pj(p, 0.0);
-        for (std::size_t f = 0; f < p; ++f) {
-            for (std::size_t i = 0; i < n; ++i) pj[f] += X0[i * p + f] * T[i * a + j];
-        }
         for (std::size_t l = 0; l < m; ++l) {
-            for (std::size_t f = 0; f < p; ++f) PtW[j * m + l] += pj[f] * W[f * a + l];
+            for (std::size_t f = 0; f < p; ++f) PtW[j * m + l] += P[f * a + j] * W[f * a + l];
         }
-        for (std::size_t k = 0; k < q; ++k) {
-            for (std::size_t i = 0; i < n; ++i) CtT[j * q + k] += Y0[i * q + k] * T[i * a + j];
-        }
+        for (std::size_t k = 0; k < q; ++k) CtT[j * q + k] = C[k * a + j];
     }
     // Solve (P'W) Z = C' by Gaussian elimination with partial pivoting.
     for (std::size_t col = 0; col < m; ++col) {

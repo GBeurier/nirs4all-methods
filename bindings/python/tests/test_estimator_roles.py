@@ -302,7 +302,8 @@ def test_pls_canonical_reference(paired_blocks, solver, scale):
 
     X, Y, query = paired_blocks
     ref = PLSCanonical(algorithm=solver, scale=scale).fit(X, Y)
-    fit = roles.PLSCanonical(solver=solver, scale_x=scale, scale_y=scale).fit(X, Y)
+    options = {"solver": solver, "scale_x": scale, "scale_y": scale}
+    fit = roles.PLSCanonical(**options, preset="scikit_learn_1_9_1").fit(X, Y)
     restored = roles.NativeEstimator.from_n4me(fit.to_n4me())
     for op in ("predict", "transform"):
         actual = getattr(fit, op)(query)

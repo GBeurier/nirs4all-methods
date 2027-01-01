@@ -134,6 +134,7 @@ class Config {
     double lw_localization{0.0};
     bool tukey_bisquare{false};
     double weight_tol{0.0};
+    bool canonical_y_loadings{false};  // scikit-learn coefficients of canonical PLS
 
     // Switch `approximate_press` to the pre-0.97.4 Eastment-Krzanowski
     // leverage-inflated training-residual approximation

@@ -32,7 +32,7 @@ parity:
       kind: "independent_reference"
       reference: "scikit-learn 1.9.1 (BSD-3-Clause), sklearn.cross_decomposition.PLSCanonical.predict"
       scenario: "PCG64 seed 37, 48 calibration and 12 held-out rows, three responses, scaled and unscaled blocks, NIPALS and SVD."
-      output: "Held-out predictions."
+      output: "Held-out predictions with preset=scikit_learn_1_9_1."
       metric: "Maximum absolute error 5.924e-13. Elementwise atol 1e-12 + rtol 1e-10."
       test: "bindings/python/tests/test_estimator_roles.py:test_pls_canonical_reference"
     - id: "sklearn_transform"
@@ -51,7 +51,11 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Lafaye de Micheaux, P., Liquet, B. and Sutton, M. (2019). PLS for Big Data: A unified parallel algorithm for regularised group PLS. Statistics Surveys 13, 119-149. https://doi.org/10.1214/19-SS125"
-notes: "Mode A with symmetric deflation and a choice of NIPALS or SVD."
+notes: >-
+  Mode A with symmetric deflation and a choice of NIPALS or SVD. predict regresses the response on
+  the X scores by least squares. scikit-learn multiplies the X rotations by the loadings of the Y
+  scores instead (preset scikit_learn_1_9_1). That prediction depends on the unit of X and can be
+  worse than the mean.
 c_surface:
   - "n4m_model_fit"
 estimator:
@@ -104,6 +108,16 @@ estimator:
       type: "double"
       default: 1.0e-6
       min: 0
+    - name: "prediction"
+      type: "enum"
+      choices: "[regression, y_loadings]"
+      default: "regression"
+      elided: true
+  presets:
+    - id: "scikit_learn_1_9_1"
+      reference: "scikit-learn 1.9.1, sklearn.cross_decomposition.PLSCanonical. Its coefficients multiply the X rotations by the loadings of the Y scores."
+      fixed: "[prediction=y_loadings]"
+      defaults: "[]"
 fq_name: "n4m.estimators.regression.latent.pls_canonical"
 leaf: "pls_canonical"
 legacy_ids:

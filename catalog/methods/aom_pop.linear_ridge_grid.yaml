@@ -24,9 +24,9 @@ parity:
     - id: "raw_centered_trace_v1"
       operation: "prepare"
       kind: "analytic_witness"
-      reference: "NumPy center, sum of squares divided by training count, floor at 1e-12, and np.logspace(-6, 6, 50)."
+      reference: "NumPy center, sum of squares divided by training count, 1 for constant data, and np.logspace(-6, 6, 50)."
       scenario: "Full and smaller ordered training matrices with different raw variance, constant features, and a nonfinite input refusal."
-      output: "Clamped centered trace and all 50 absolute Ridge strengths in ascending order."
+      output: "Centered trace and all 50 absolute Ridge strengths in ascending order."
       metric: "Relative tolerance 1e-13 on the scale and grid."
       test: "bindings/python/tests/test_linear_ridge_stack.py:test_native_preparation_matches_legacy_trace_grid"
 bench:

@@ -104,7 +104,8 @@ void publish_on_pls_fit_result(n4m_method_result_t& result,
     const std::vector<n4m_matrix_view_t>& X_blocks,
     std::int32_t n_joint,
     const std::vector<std::int32_t>& n_unique_per_block,
-    OnPlsResult& out);
+    OnPlsResult& out,
+    bool first_block_basis = false);
 
 // Joint scores of (new) rows, `OnPLS.predict`'s score step: each block is
 // centered with the training means, its unique components are filtered out,

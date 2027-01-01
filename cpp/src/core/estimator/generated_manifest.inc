@@ -1839,10 +1839,18 @@ const ParamSpec kParams_models_multiblock_o2pls[] = {
     {"n_y_orthogonal", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_o2pls_n_y_orthogonal, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_models_multiblock_on_pls_n_joint[] = {1};
+const std::int64_t kDefault_models_multiblock_on_pls_joint_basis[] = {0};
+const char* const kChoices_models_multiblock_on_pls_joint_basis[] = {"all_blocks", "first_block"};
+const std::int64_t kDefault_models_multiblock_on_pls_preset[] = {0};
+const char* const kChoices_models_multiblock_on_pls_preset[] = {"none", "onpls_0_0_1"};
 const ParamSpec kParams_models_multiblock_on_pls[] = {
     {"n_joint", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_on_pls_n_joint, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
     {"n_unique_per_block", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, true},
+    {"joint_basis", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_on_pls_joint_basis, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_on_pls_joint_basis, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_on_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_on_pls_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_multiblock_on_pls_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_multiblock_on_pls[] = {{"onpls_0_0_1", "OnPLS 0.0.1, commit 4ba52aa. It computes the SVD of the concatenated loadings but keeps the columns of the first other block, so its result depends on the order of three blocks or more.", kPresetValues_models_multiblock_on_pls_0, 1}};
 const std::int64_t kDefault_models_multiblock_rosa_n_components[] = {2};
 const std::int64_t kDefault_models_multiblock_rosa_weight_rule[] = {0};
 const char* const kChoices_models_multiblock_rosa_weight_rule[] = {"canonical", "pls2"};
@@ -2019,6 +2027,10 @@ const std::int64_t kDefault_models_pls_pls_canonical_center_y[] = {1};
 const std::int64_t kDefault_models_pls_pls_canonical_scale_y[] = {1};
 const std::int64_t kDefault_models_pls_pls_canonical_max_iter[] = {500};
 const double kDefault_models_pls_pls_canonical_tol[] = {1e-06};
+const std::int64_t kDefault_models_pls_pls_canonical_prediction[] = {0};
+const char* const kChoices_models_pls_pls_canonical_prediction[] = {"regression", "y_loadings"};
+const std::int64_t kDefault_models_pls_pls_canonical_preset[] = {0};
+const char* const kChoices_models_pls_pls_canonical_preset[] = {"none", "scikit_learn_1_9_1"};
 const ParamSpec kParams_models_pls_pls_canonical[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_canonical_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
     {"solver", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_pls_canonical_solver, nullptr, 1, kNaN, kNaN, kChoices_models_pls_pls_canonical_solver, 2, false, true},
@@ -2028,7 +2040,11 @@ const ParamSpec kParams_models_pls_pls_canonical[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_canonical_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_canonical_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
     {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_pls_canonical_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(1)},
+    {"prediction", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_pls_canonical_prediction, nullptr, 1, kNaN, kNaN, kChoices_models_pls_pls_canonical_prediction, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_pls_canonical_preset, nullptr, 1, kNaN, kNaN, kChoices_models_pls_pls_canonical_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_pls_pls_canonical_0[] = {{8, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_pls_pls_canonical[] = {{"scikit_learn_1_9_1", "scikit-learn 1.9.1, sklearn.cross_decomposition.PLSCanonical. Its coefficients multiply the X rotations by the loadings of the Y scores.", kPresetValues_models_pls_pls_canonical_0, 1}};
 const std::int64_t kDefault_models_pls_pls_fit_simple_n_components[] = {2};
 const ParamSpec kParams_models_pls_pls_fit_simple[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_pls_fit_simple_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
@@ -2269,6 +2285,8 @@ const std::int64_t kDefault_models_specialized_missing_aware_nipals_on_exhaustio
 const char* const kChoices_models_specialized_missing_aware_nipals_on_exhaustion[] = {"error", "keep_last"};
 const std::int64_t kDefault_models_specialized_missing_aware_nipals_missing_response[] = {0};
 const char* const kChoices_models_specialized_missing_aware_nipals_missing_response[] = {"drop_rows", "observed_entries"};
+const std::int64_t kDefault_models_specialized_missing_aware_nipals_loadings[] = {0};
+const char* const kChoices_models_specialized_missing_aware_nipals_loadings[] = {"observed", "zero_filled"};
 const std::int64_t kDefault_models_specialized_missing_aware_nipals_preset[] = {0};
 const char* const kChoices_models_specialized_missing_aware_nipals_preset[] = {"none", "mixomics"};
 const ParamSpec kParams_models_specialized_missing_aware_nipals[] = {
@@ -2277,10 +2295,11 @@ const ParamSpec kParams_models_specialized_missing_aware_nipals[] = {
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_specialized_missing_aware_nipals_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
     {"on_exhaustion", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_missing_aware_nipals_on_exhaustion, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_missing_aware_nipals_on_exhaustion, 2, false, false, true},
     {"missing_response", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_missing_aware_nipals_missing_response, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_missing_aware_nipals_missing_response, 2, false, false, true},
+    {"loadings", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_missing_aware_nipals_loadings, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_missing_aware_nipals_loadings, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_missing_aware_nipals_preset, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_missing_aware_nipals_preset, 2, false, false, true},
 };
-const PresetValue kPresetValues_models_specialized_missing_aware_nipals_0[] = {{3, INT64_C(1), 0.0, true}, {1, INT64_C(0), 1e-06, false}, {2, INT64_C(101), 0.0, false}};
-const PresetSpec kPresets_models_specialized_missing_aware_nipals[] = {{"mixomics", "mixOmics pls NIPALS. Use max_iter = max.iter + 1 and missing_response=observed_entries for missing Y cells.", kPresetValues_models_specialized_missing_aware_nipals_0, 3}};
+const PresetValue kPresetValues_models_specialized_missing_aware_nipals_0[] = {{3, INT64_C(1), 0.0, true}, {5, INT64_C(1), 0.0, true}, {1, INT64_C(0), 1e-06, false}, {2, INT64_C(101), 0.0, false}};
+const PresetSpec kPresets_models_specialized_missing_aware_nipals[] = {{"mixomics", "mixOmics pls NIPALS. Use max_iter = max.iter + 1 and missing_response=observed_entries for missing Y cells.", kPresetValues_models_specialized_missing_aware_nipals_0, 4}};
 const std::int64_t kDefault_models_specialized_recursive_n_components[] = {2};
 const std::int64_t kDefault_models_specialized_recursive_scale_x[] = {1};
 const std::int64_t kDefault_models_specialized_recursive_scale_y[] = {1};
@@ -4144,7 +4163,7 @@ const MethodSpec kMethods[] = {
     {"models.multiblock.mb_pls_standardized_simpls", "n4m.estimators.multiblock.mb_pls_standardized_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls_standardized_simpls, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr, nullptr, 0, kPresets_models_multiblock_mb_pls_standardized_simpls, 2, 2},
     {"models.multiblock.mir_pls", "n4m.estimators.multiblock.mir_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mir_pls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mir_pls, nullptr},
     {"models.multiblock.o2pls", "n4m.estimators.multiblock.o2pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_o2pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_o2pls, nullptr},
-    {"models.multiblock.on_pls", "n4m.estimators.multiblock.on_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_multiblock_on_pls, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "on_pls", &make_tr_on_pls, nullptr},
+    {"models.multiblock.on_pls", "n4m.estimators.multiblock.on_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_multiblock_on_pls, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "on_pls", &make_tr_on_pls, nullptr, nullptr, 0, kPresets_models_multiblock_on_pls, 1, 3},
     {"models.multiblock.rosa", "n4m.estimators.multiblock.rosa", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_rosa, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_rosa, nullptr, nullptr, 0, kPresets_models_multiblock_rosa, 1, 2, nullptr, 0, nullptr, kSelectionOutputs_models_multiblock_rosa, 1},
     {"models.multiblock.so_pls", "n4m.estimators.multiblock.so_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_so_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_so_pls, nullptr, nullptr, 0, kPresets_models_multiblock_so_pls, 1, 1},
     {"models.neural.multibranch_regressor", "n4m.estimators.neural.multibranch_regressor", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_neural_multibranch_regressor, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "multibranch_network", &make_multibranch_regressor, nullptr},
@@ -4155,7 +4174,7 @@ const MethodSpec kMethods[] = {
     {"models.pls.kopls", "n4m.estimators.regression.latent.kopls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kopls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls, nullptr},
     {"models.pls.opls", "n4m.estimators.regression.latent.opls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_opls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_opls, nullptr},
     {"models.pls.pcr", "n4m.estimators.regression.latent.pcr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pcr, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pcr, nullptr},
-    {"models.pls.pls_canonical", "n4m.estimators.regression.latent.pls_canonical", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_canonical, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_canonical, nullptr},
+    {"models.pls.pls_canonical", "n4m.estimators.regression.latent.pls_canonical", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_canonical, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_canonical, nullptr, nullptr, 0, kPresets_models_pls_pls_canonical, 1, 9},
     {"models.pls.pls_fit_simple", "n4m.estimators.regression.latent.pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_fit_simple, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_fit_simple, nullptr},
     {"models.pls.pls_regression", "n4m.estimators.regression.latent.pls_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_regression, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_regression, nullptr},
     {"models.pls.pls_svd", "n4m.transform.specialized.pls_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_svd, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_svd, nullptr},
@@ -4172,7 +4191,7 @@ const MethodSpec kMethods[] = {
     {"models.specialized.exponential_pls", "n4m.estimators.regression.online.exponential_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_exponential_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_exponential_pls, nullptr},
     {"models.specialized.gpr_pls", "n4m.estimators.regression.kernel.gpr_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_gpr_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "gpr_pls", &make_gpr_pls, nullptr},
     {"models.specialized.koopman_pls", "n4m.estimators.regression.latent.koopman_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_koopman_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE}, "koopman_pls", &make_koopman_pls, nullptr},
-    {"models.specialized.missing_aware_nipals", "n4m.estimators.regression.latent.missing_aware_nipals", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_missing_aware_nipals, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_missing_aware_nipals, nullptr, nullptr, 0, kPresets_models_specialized_missing_aware_nipals, 1, 5},
+    {"models.specialized.missing_aware_nipals", "n4m.estimators.regression.latent.missing_aware_nipals", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_missing_aware_nipals, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_missing_aware_nipals, nullptr, nullptr, 0, kPresets_models_specialized_missing_aware_nipals, 1, 6},
     {"models.specialized.recursive", "n4m.estimators.regression.online.recursive_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_recursive, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_recursive_pls, nullptr},
     {"models.specialized.tensor_pls", "n4m.estimators.regression.tensor.n_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_tensor_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_n_pls, nullptr},
     {"models.transfer.di_pls", "n4m.domain_adaptation.invariant.di_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_transfer_di_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_di_pls, nullptr, nullptr, 0, kPresets_models_transfer_di_pls, 1, 2, kAlign_models_transfer_di_pls, 1, nullptr},

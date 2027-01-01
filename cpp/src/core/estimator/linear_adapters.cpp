@@ -454,6 +454,7 @@ std::unique_ptr<Adapter> make_pls_canonical(const MethodSpec&) {
             if (st == N4M_OK) st = n4m_config_set_deflation(cfg, N4M_DEFLATION_CANONICAL);
             if (st == N4M_OK) st = configure_nipals(cfg, p);
             if (st != N4M_OK) return st;
+            cfg->canonical_y_loadings = p.get_int("prediction") == 1;
             return n4m_config_set_solver(cfg, p.get_int("solver") == 0 ? N4M_SOLVER_NIPALS
                                                                        : N4M_SOLVER_SVD);
         },

@@ -386,7 +386,8 @@ class MissingAwareNipalsRegressor final : public CoreRegressor {
         cfg.n_components = to_i32(params.get_int("n_components"));
         const core::MissingNipalsOptions options{
             params.get_double("tol"), to_i32(params.get_int("max_iter")),
-            params.get_int("on_exhaustion") == 1, params.get_int("missing_response") == 1};
+            params.get_int("on_exhaustion") == 1, params.get_int("missing_response") == 1,
+            params.get_int("loadings") == 1};
         return core::fit_missing_aware_nipals(ctx, cfg, *in.X, *in.Y, model_, options);
     }
     n4m_status_t predict_kernel(core::Context&, const n4m_matrix_view_t& X,
@@ -652,7 +653,8 @@ class OnPlsTransformer final : public Adapter {
         std::vector<std::int64_t> sizes(in.block_sizes, in.block_sizes + in.n_blocks);
         const n4m_status_t st =
             core::fit_on_pls(*ctx, core::Config{}, block_views(*in.X, sizes),
-                             to_i32(params.get_int("n_joint")), unique32, model_);
+                             to_i32(params.get_int("n_joint")), unique32, model_,
+                             params.get_int("joint_basis") == 1);
         if (st != N4M_OK) {
             reset();
             return st;

@@ -29,7 +29,7 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "OnPLS.estimators.OnPLS (upstream)"
-      scenario: "Center the calibration columns. For upstream OnPLS, scale all blocks by one factor to a combined sum of squares of 50000 and restore the original units after prediction. This maps its absolute nPLS stopping threshold of 5e-8 to a relative threshold of 1e-12. Set off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block, with eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4."
+      scenario: "Center the calibration columns. For upstream OnPLS, scale all blocks by one factor to a combined sum of squares of 50000 and restore the original units after prediction. This maps its absolute nPLS stopping threshold of 5e-8 to a relative threshold of 1e-12. Set off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block, with eps=1e-14 and max_iter=1000. Native side with joint_basis=first_block. Tested with NumPy 1.26.4."
       output: "Direct block-zero calibration reconstruction from predict(blocks)[0]."
       metric: "Three cells pass with maximum absolute error 6.56e-15 and maximum relative error 9.10e-13. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
@@ -65,6 +65,16 @@ estimator:
       type: "int_array"
       min: 0
       recorded: true
+    - name: "joint_basis"
+      type: "enum"
+      choices: "[all_blocks, first_block]"
+      default: "all_blocks"
+      elided: true
+  presets:
+    - id: "onpls_0_0_1"
+      reference: "OnPLS 0.0.1, commit 4ba52aa. It computes the SVD of the concatenated loadings but keeps the columns of the first other block, so its result depends on the order of three blocks or more."
+      fixed: "[joint_basis=first_block]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.on_pls"
 leaf: "on_pls"
 legacy_ids:

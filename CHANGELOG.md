@@ -17,6 +17,11 @@ These corrections change results:
 - The blending weights of `AOMRidgeBlender` are the exact optimum. The former iteration stopped up to 39 % above it. `regularizer` is now relative to the variance of the response.
 - `AOMChainRidgePLS` with `policy="soft"` and `AOMRidgeMKLSuperblock` with `weight_strategy="sparse_nnls"` solve their nonnegative least squares exactly. The parameters `cd_iters` and `nnls_iters` are removed.
 - The units of the spectra and of the response no longer change, or make fail, the variable weighted SNV variants, `OSC`, `AreaNormalization`, `ECR`, the WVC selection, `OPLS`, `PLSSVD`, `WeightedPLS`, `POPPLS`, `AOMPLSSuperblock`, `AOMChainRidgePLS`, the AOM calibrations, SO-PLS and `MultibranchRegressor`. Their guards against rounding were absolute numbers. `ECR` keeps the components it has found when the data have no more.
+- `MissingAwareNIPALS` computes its final loadings on the observed cells. They counted a missing cell as zero, so the predictions were too spread out: with 30 % of missing cells the slope was 1.38 instead of 1. `preset="mixomics"` keeps the rule of mixOmics.
+- `PLSCanonical.predict` regresses the response on the X scores. The former rule, that of scikit-learn, depends on the unit of X and can be worse than the mean. It remains with `preset="scikit_learn_1_9_1"`. The C model of PLSSVD predicts by the same regression.
+- `OnPLS` no longer depends on the order of three blocks or more. `preset="onpls_0_0_1"` keeps the rule of the package of its authors.
+- `PLSLogistic` refuses a fit that has not converged within `max_iter`.
+- Robust PLS with Huber or Tukey weights uses the median of an even number of residuals, not the larger of the two middle values.
 
 UVE by folds no longer depends on the units of X and y. The stability of a coefficient was divided by at least 2.2e-16, and the coefficients of the artificial variables can be that small. The elimination then stopped without a message: on one set of 80 wavelengths, 47 were kept with the spectra as fractions and 75 in percent. Results change only for coefficients with a standard deviation below 2.2e-16.
 

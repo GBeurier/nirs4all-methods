@@ -73,7 +73,7 @@ Original Methods Linear Ridge Stack penalty grid. https://github.com/GBeurier/ni
 
 ### Mathematical principle
 
-Sum the population variances of the raw training columns, floor the trace at `1e-12`, and multiply by 50 logarithmically spaced values from `1e-6` to `1e6`.
+Sum the population variances of the raw training columns (1 when all columns are constant), and multiply it by 50 logarithmically spaced values from `1e-6` to `1e6`.
 
 ### Appropriate uses
 
