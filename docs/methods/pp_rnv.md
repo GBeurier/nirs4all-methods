@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_robust_snv_*`
 
 ## Description
 
-Robust SNV using median + k * MAD.
+Scale individual spectra using a robust estimate of amplitude variation.
 
 ## Parameters
 
@@ -16,7 +16,7 @@ Robust SNV using median + k * MAD.
 | `zero_spread` | `enum` | `"unscaled"` | The default `unscaled` uses unit scale for zero MAD. With `zero`, a non-positive or non-finite scale produces a zero row as in mioXpektron 0.0.4. Values are `unscaled`, `zero`. |
 | `nan_policy` | `enum` | `"propagate"` | The default `propagate` includes NaNs in the median inputs. Use `omit` to skip them as in mioXpektron 0.0.4. Values are `propagate`, `omit`. |
 | `nonfinite_output` | `enum` | `"keep"` | The default `keep` retains non-finite normalized values. Use `zero` to replace them with zero as in mioXpektron 0.0.4. Values are `keep`, `zero`. |
-| `preset` | `enum` | `"none"` | `preset="mioxpektron"` sets `zero_spread=zero`, `nan_policy=omit`, `nonfinite_output=zero` (mioXpektron 0.0.4). Values are `none`, `mioxpektron`, `desctools`. |
+| `preset` | `enum` | `"none"` | Use `mioxpektron` for mioXpektron 0.0.4 or `desctools` for DescTools 0.99.60 `RobScale` on finite rows. The latter divides by the actual MAD scale even when it is zero. Values are `none`, `mioxpektron`, `desctools`. |
 
 ### Presets
 
@@ -25,13 +25,13 @@ Robust SNV using median + k * MAD.
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
 | `mioxpektron` | mioXpektron 0.0.4 robust SNV | `zero_spread=zero`, `nan_policy=omit`, `nonfinite_output=zero` | — |
-| `desctools` | DescTools 0.99.60 RobScale on finite rows (zero denominator retained) | `mad_denominator=literal` | — |
+| `desctools` | DescTools 0.99.60 RobScale on finite rows (zero denominator retained) | — | — |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_robust_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L50) · [`n4m_transform_robust_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L53) · [`n4m_transform_robust_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_robust_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L50) · [`n4m_transform_robust_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L53) · [`n4m_transform_robust_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L54). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RNV(*, with_center=True, with_scale=True, k=1.4826, zero_spread='unscaled', nan_policy='propagate', nonfinite_output='keep', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6947).
+**Python (source-verified):** [`RNV(*, with_center=True, with_scale=True, k=1.4826, zero_spread='unscaled', nan_policy='propagate', nonfinite_output='keep', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6990).
 
 ```python
 from n4m.roles import RNV
@@ -67,7 +67,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`RNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7616).
+**JavaScript / WASM (source-verified):** [`RNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7631).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -105,7 +105,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the 
 
 ### Bibliographic source
 
-Guo, Wu & Massart (1999), *The robust normal variate transform for pattern recognition with near-infrared data*, Analytica Chimica Acta 382, 87–103, https://doi.org/10.1016/S0003-2670(98)00737-5.
+The calculation here is a row-wise robust z-score based on the median and median absolute deviation. Its equivalence to the transform in Guo, Wu & Massart (1999) has not been verified. [Related paper](https://doi.org/10.1016/S0003-2670(98)00737-5).
 
 ### Mathematical principle
 
@@ -121,9 +121,7 @@ MAD is zero for sufficiently flat or tied spectra, requiring guarded behaviour, 
 
 ### Implementation
 
-`n4m.transform.scatter.RNV` uses `n4m_transform_robust_snv_*`; median/MAD selection and flags are implemented in `preprocessing/scatter/robust_snv.c`.
-
-The ABI-2 implementation is the `n4m_transform_robust_snv_*` lifecycle in libn4m.
+The `mioxpektron` preset omits NaNs and replaces undefined output with zero. The `desctools` preset retains a zero denominator, so division can produce NaN or infinity. Both presets require centring and scaling.
 
 ### Sources and provenance
 
@@ -131,22 +129,9 @@ https://doi.org/10.1016/S0003-2670(98)00737-5; https://github.com/GBeurier/nirs4
 
 ## Qualification
 
-Primary reference: mioXpektron.normalization.robust_snv_normalization 0.0.4.
-Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.
+Comparison with [mioXpektron.normalization.robust_snv_normalization 0.0.4](https://mioxpektron.readthedocs.io/en/latest/modules/normalization.html).
 
-[Package source or manual](https://mioxpektron.readthedocs.io/en/latest/modules/normalization.html)
-
-Use preset=mioxpektron and call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
-
-- Secondary: Octave mad 10.3.0 (`equivalent-on-domain`). Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.
-
-- Secondary: stats::mad 4.3.3 (`equivalent-on-domain`). Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.
-
-Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.
-Complete normalized spectra including zero-MAD rows.
-
-6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+The comparison used `preset="mioxpektron"` with median centring and scaling enabled.
 
 
 ---

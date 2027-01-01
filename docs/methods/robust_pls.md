@@ -1,11 +1,11 @@
 # `robust_pls` — Robust PLS (Partial Robust M-regression)
 
 _Group_: **Robust / weighted** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (chemometrics::prm (returned coefficients))
+ · _Parity reference_: **published reference** (chemometrics::prm (returned coefficients))
 
 ## Description
 
-Robust PLS (Partial Robust M-regression, Serneels 2005)
+Limit the influence of anomalous calibration spectra and reference values on a PLS fit.
 
 ### Parameters
 
@@ -13,13 +13,13 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
 | `huber_k` | `double` | `0.0` | Tuning constant of the weight. 0 takes the published constant, 4 for prm, 1.345 for huber and 4.685 for tukey. The direct functions fit prm and need a value above 0. Minimum `0.0`. |
-| `max_irls_iter` | `int` | `30` | Maximum IRLS reweighting iterations. Minimum `1`. |
+| `max_irls_iter` | `int` | `30` | PRM allows at most this many iterations minus one (29 fits at the default). Huber and Tukey allow the full count. Minimum `1`. |
 | `center_x` | `bool` | `true` | Subtract the calibration centre of the spectra chosen by centring in the PRM profile. Residual IRLS uses means. |
 | `scale_x` | `bool` | `false` | Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations. |
 | `center_y` | `bool` | `true` | Subtract the response’s calibration median in the PRM profile. Residual IRLS uses means. |
 | `scale_y` | `bool` | `false` | Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations. |
 | `weighting` | `enum` | `"prm"` | Partial robust M regression or weighted PLS with Huber or Tukey residual weights. Each has its own constant huber_k. Values are `prm`, `huber`, `tukey`. |
-| `tol` | `double` | `0.0` | Stop when the largest absolute weight change is at most this value. Zero runs the requested iteration count. Minimum `0`. |
+| `tol` | `double` | `0.0` | PRM requires zero. It stops when the norm of the score regression coefficients changes by at most 1% relative to the new norm. For Huber or Tukey weights, stop at this maximum absolute weight change. Zero runs all iterations. Minimum `0`. |
 | `centring` | `enum` | `"l1_median"` | Centre of the spectra and of the scores in the PRM profile, their L1 median or the median of each column. Values are `l1_median`, `column_median`. |
 | `preset` | `enum` | `"none"` | chemometrics_1_4_4_l1m gives the default of R prm and chemometrics_1_4_4 its opt='median'. Both repeat the medians of the scores in column-major order, so the fit depends on the row order. Values are `none`, `chemometrics_1_4_4`, `chemometrics_1_4_4_l1m`. |
 
@@ -40,19 +40,27 @@ Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). *Partial robus
 
 ### Mathematical principle
 
-The default robust path follows a partial robust M-regression style iteration: residual and leverage information update Fair robustness weights before weighted latent fits. Fair weights decay smoothly rather than clipping residual influence at the Huber threshold.
+The default single-response partial robust M-regression profile centres the spectra and the scores at their L1 median and the response at its median, with optional $1.4826\,\mathrm{MAD}$ scaling. The residual control sets the Fair weight rather than a hard clipping boundary.
+
+For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit is $1/(1+|u|/c)^2$. Residual and leverage weights are combined when refitting PLS. The L1 median of rows $x_i$ is the point $m$ that minimizes $\sum_i\lVert x_i-m\rVert$; the leverage weight uses the distances to it.
 
 ### Appropriate uses
 
+Limit the influence of anomalous calibration spectra and reference values on a PLS fit.
+
 Calibration containing moderate response or leverage contamination where robust residual weighting is justified.
+
+The default PRM-style path uses Fair weights and uses huber_k as its tuning constant; the residual IRLS profiles support Huber and Tukey weights.
 
 ### Limits and validation
 
-The default PRM-style path uses Fair weights and huber_k is their tuning constant, 4 by default as published. Huber and Tukey weights are options. `chemometrics::prm` subtracts the medians of the scores in column-major order, so with two or more components its fit depends on the order of the rows. The default subtracts one L1 median from the scores, as published. `preset=chemometrics_1_4_4_l1m` agrees with the default of the package, `opt="l1m"`, and `preset=chemometrics_1_4_4` with `opt="median"`. The package stops its L1 median at 1e-8, so predictions agree within 1e-7 of the range of the target; with that minimum finished they agree within 1e-13. With `opt="l1m"` the package stops with an error for one component.
+With Huber or Tukey weights, the median residual norm averages the two central values for an even sample count. Fit the weights anew in each validation fold.
 
 ### Implementation
 
 PRM centres the training spectra at their L1 median by default, the point with the least sum of distances to the rows, as the paper and `chemometrics::prm(opt="l1m")` do. Weiszfeld steps lengthened by the secant rule find it, to 1e-12 of the median distance. `centring="column_median"` takes the median of each column, as `opt="median"`. The scores are centred in the same way. The response is centred at its median. Both scale flags default to false. An enabled scale flag divides the corresponding columns by their MAD, with R's factor 1.4826 and unit scaling for zero MAD, before the L1 median. `center_x` and `center_y` turn the centring of the data off. The weighted latent fits reuse that preprocessing without re-centring. `huber_k` is the tuning constant of the weight; 0 takes the published one: 4 for PRM, 1.345 for Huber and 4.685 for Tukey weights.
+
+chemometrics::prm (returned coefficients) 1.4.4. PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
 
 ### Sources and provenance
 
@@ -60,27 +68,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: chemometrics::prm (returned coefficients) 1.4.4.
-PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
-
-[Package source or manual](https://rdrr.io/cran/chemometrics/man/prm.html)
-
-- Secondary: chemometrics::prm(opt='l1m') 1.4.4 (`equivalent`). The default of the package, two or more components, preset chemometrics_1_4_4_l1m. pcaPP::l1median stops at 1e-8, so Newton steps finish its minimum in prm_l1m.R. The stock function stops with an error for one component.
-
-- Secondary: chemometrics::prm(opt='l1m'), one median per score 1.4.4 (`equivalent`). The published method and default of n4m. The package code with dt <- sweep(T, 2, mt) in place of dt <- T - mt, a median for one score and the finished minimum of prm_l1m.R.
-
-PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering, preset chemometrics_1_4_4. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
-The returned coefficient vector.
-
-Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [chemometrics::prm (returned coefficients) 1.4.4](https://rdrr.io/cran/chemometrics/man/prm.html) using `preset="chemometrics_1_4_4"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RobustPLS(*, n_components=2, huber_k=0, max_irls_iter=30, center_x=True, scale_x=False, center_y=True, scale_y=False, weighting='prm', tol=0, centring='l1_median', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5127).
+**Python (source-verified):** [`RobustPLS(*, n_components=2, huber_k=0, max_irls_iter=30, center_x=True, scale_x=False, center_y=True, scale_y=False, weighting='prm', tol=0, centring='l1_median', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5163).
 
 ```python
 from n4m.roles import RobustPLS
@@ -116,7 +111,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RobustPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5550).
+**JavaScript / WASM (source-verified):** [`RobustPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5562).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -151,21 +146,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788). Import it with `from n4m.estimators.regression.robust import robust_pls`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — chemometrics::prm (returned coefficients) (R, authors-code): Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — chemometrics::prm(opt='l1m') (R) · `equivalent` · registered comparison: The default of the package, two or more components, preset chemometrics_1_4_4_l1m. pcaPP::l1median stops at 1e-8, so Newton steps finish its minimum in prm_l1m.R. The stock function stops with an error for one component.
-
-- **Secondary** — chemometrics::prm(opt='l1m'), one median per score (R) · `equivalent` · registered comparison: The published method and default of n4m. The package code with dt <- sweep(T, 2, mt) in place of dt <- T - mt, a median for one score and the finished minimum of prm_l1m.R.
-
-- **Parity evidence** — Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

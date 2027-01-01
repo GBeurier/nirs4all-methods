@@ -18,5 +18,5 @@ The larger host-buffer products and dedicated device paths continue to use
 CUDA. Check the recorded dispatch before attributing a timing to the GPU.
 
 Check the affected installed binding as well as the native suite. For the
-published site, stage the shared renderer and run the documentation gates.
+published site, stage the shared renderer and run the documentation tests.
 [Contributor workflow](workflow.md) · [Testing](testing.md) · [Building the documentation](documentation.md)

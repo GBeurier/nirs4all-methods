@@ -10,12 +10,12 @@ Boolean composition of leverage and quality filters.
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `mode` | `enum` | `"any"` | Require every enabled detector to pass a spectrum, or accept a spectrum passing at least one. Values are `any`, `all`. |
+| `mode` | `enum` | `"any"` | Reject a row if any detector rejects it (`any`) or only if every detector rejects it (`all`). Values are `any`, `all`. |
 | `with_leverage` | `bool` | `true` | Apply the leverage acceptance rule to the spectra. |
 | `leverage_method` | `enum` | `"hat"` | Use the original predictor design or a reduced score space to measure leverage. Values are `hat`, `pca`. |
 | `leverage_threshold_multiplier` | `double` | `2.0` | Multiplier on the leverage reference level defining a row flag. |
 | `leverage_absolute_threshold` | `double` | `NaN` | Override the calibrated leverage reference cutoff with a fixed cutoff. |
-| `leverage_n_components` | `int` | `0` | Number of scores used for leverage when using a PCA representation. Minimum `0`. |
+| `leverage_n_components` | `int` | `0` | Set a positive count for PCA, including when columns equal or outnumber rows. Minimum `0`. |
 | `leverage_center` | `bool` | `true` | Subtract the calibration mean before estimating leverage. |
 | `with_quality` | `bool` | `true` | Apply the row-level spectral quality acceptance rules. |
 | `quality_max_nan_ratio` | `double` | `0.1` | Largest allowable fraction of missing bands in a row. Minimum `0.0`. Maximum `1.0`. |
@@ -29,9 +29,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_composite_add_leverage`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L109) · [`n4m_outlier_detection_composite_add_quality`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L112) · [`n4m_outlier_detection_composite_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L115) · [`n4m_outlier_detection_composite_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L105) · [`n4m_outlier_detection_composite_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L107). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_composite_add_leverage`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L109) · [`n4m_outlier_detection_composite_add_quality`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L112) · [`n4m_outlier_detection_composite_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L115) · [`n4m_outlier_detection_composite_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L105) · [`n4m_outlier_detection_composite_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L107). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Composite(*, mode='any', with_leverage=True, leverage_method='hat', leverage_threshold_multiplier=2, leverage_absolute_threshold=None, leverage_n_components=0, leverage_center=True, with_quality=True, quality_max_nan_ratio=0.1, quality_max_zero_ratio=0.5, quality_min_variance=1e-08, quality_max_value=None, quality_min_value=None, quality_check_inf=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3535).
+**Python (source-verified):** [`Composite(*, mode='any', with_leverage=True, leverage_method='hat', leverage_threshold_multiplier=2, leverage_absolute_threshold=None, leverage_n_components=0, leverage_center=True, with_quality=True, quality_max_nan_ratio=0.1, quality_max_zero_ratio=0.5, quality_min_variance=1e-08, quality_max_value=None, quality_min_value=None, quality_check_inf=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3541).
 
 ```python
 from n4m.roles import Composite
@@ -109,7 +109,7 @@ No paper canonically defines this composition wrapper. Boolean aggregation of pr
 
 ### Mathematical principle
 
-Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it ($m_i=\bigwedge_km_{ki}$); mode `any` keeps it iff at least one child does ($m_i=\bigvee_km_{ki}$). An empty child list keeps every row.
+Each child returns a mask of rows to keep. Mode `any` rejects a row if any child rejects it. Mode `all` rejects a row only if all children reject it. With no children every row passes.
 
 ### Appropriate uses
 
@@ -117,7 +117,7 @@ Combining independent leverage and spectral-quality policies into one reproducib
 
 ### Limits and validation
 
-The current Python wrapper accepts only `HighLeverageFilter` and `SpectralQualityFilter` children. “any” is permissive for keep masks, whereas “all” is restrictive; this is easy to invert mentally.
+The mode names refer to rejection. `any` is strict and `all` is permissive. If leverage is enabled and PCA is used, set a positive `leverage_n_components`. This includes data with at least as many columns as rows.
 
 ### Implementation
 

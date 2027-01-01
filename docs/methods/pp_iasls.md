@@ -4,25 +4,25 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_iasls_*`
 
 ## Description
 
-Improved asymmetric least-squares baseline correction.
+Estimate a smooth background while discouraging rapid changes in the residual.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `lam` | `double` | `1000000.0` | Strength of second-difference smoothing of the baseline. Minimum `0.0`. |
-| `p` | `double` | `0.01` | Weight for intensities above the baseline. Values below the fit receive the complementary weight. Minimum `0.0`. Maximum `1.0`. |
-| `lam_1` | `double` | `0.0001` | Penalty on first differences of the residual spectrum. Minimum `0.0`. |
-| `polyorder` | `int` | `2` | Highest degree of the polynomial used to describe the spectral background. Minimum `0`. |
-| `diff_order` | `int` | `2` | Order of the baseline smoothness difference penalty. Minimum `1`. |
-| `max_iter` | `int` | `50` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `lam` | `double` | `1000000.0` | Smoothing penalty. Must be greater than zero. |
+| `p` | `double` | `0.01` | Weight above the baseline. Must be strictly between 0 and 1. Other channels receive `1 - p`. |
+| `lam_1` | `double` | `0.0001` | Penalty on first differences of the residual. Must be greater than zero. |
+| `polyorder` | `int` | `2` | Degree of the initial polynomial on channel positions mapped to $[-1,1]$. Minimum `0`. |
+| `diff_order` | `int` | `2` | Order of the baseline difference penalty. Only 2 is supported. |
+| `max_iter` | `int` | `50` | Maximum number of reweighting steps after the first fit. Minimum `1`. |
 | `tol` | `double` | `0.001` | Relative L2 weight-change threshold for iterative baseline fitting. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_iasls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L170) · [`n4m_transform_iasls_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L174) · [`n4m_transform_iasls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L180) · [`n4m_transform_iasls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L181). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_iasls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L170) · [`n4m_transform_iasls_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L174) · [`n4m_transform_iasls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L180) · [`n4m_transform_iasls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L181). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IAsLS(*, lam=1000000, p=0.01, lam_1=0.0001, polyorder=2, diff_order=2, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5923).
+**Python (source-verified):** [`IAsLS(*, lam=1000000, p=0.01, lam_1=0.0001, polyorder=2, diff_order=2, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5966).
 
 ```python
 from n4m.roles import IAsLS
@@ -58,7 +58,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`IAsLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6427).
+**JavaScript / WASM (source-verified):** [`IAsLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6442).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -108,13 +108,11 @@ Baseline correction when ordinary AsLS leaves peak-dependent distortion and a de
 
 ### Limits and validation
 
-The result is sensitive to two penalties, asymmetry, polynomial order, and stopping criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget units apart, and the difference is solver rounding, not a different algorithm (see below).
+The initial polynomial and both penalties influence the fit. Large penalties can amplify rounding errors.
 
 ### Implementation
 
-`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the polynomial initialization and weighted solve are in `preprocessing/baselines/iasls.c`. Primary reference: Python `pybaselines.Baseline.iasls` (pybaselines 1.2.1, D. Erb, established package; He et al. weights, `lam_1` first-difference term), with `lam`, `p`, `lam_1`, `max_iter` and `tol` mapped one-to-one; pybaselines fixes the initial polynomial order at 2, so a native `polyorder` other than 2 is not covered. R baseline has no IAsLS (`baseline::irls` is a different method). At lam 5000, p 0.02, lam_1 1e-4 the max abs difference is 2.4e-9, 2.3e-10 and 4.7e-9 on the three campaign scenarios (budget ratios 35, 160 and 290, atol 1e-12 + rtol 1e-10); at lam 100 it is 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5 and 5.4). An exact-arithmetic replay (60 digits) of the first row of pls-normal-tall-v1 (5 solves, condition number 2e8) places the native 1.7e-9 and pybaselines 4.1e-9 from the exact solution: both follow the same weight trajectory and differ by rounding, so no independent double-precision solver meets the budget here. Parity test: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning`.
-
-The ABI-2 implementation is the `n4m_transform_iasls_*` lifecycle in libn4m.
+The initial polynomial uses channel positions scaled to $[-1,1]$. For comparison with pybaselines 1.2.1, keep `polyorder=2`.
 
 ### Sources and provenance
 

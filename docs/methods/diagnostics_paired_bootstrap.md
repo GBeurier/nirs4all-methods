@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.paired_bootstrap` 
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PairedBootstrap(*, metric='mean_score', interval='bca', confidence=0.95, n_resamples=9999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3017).
+**Python (source-verified):** [`PairedBootstrap(*, metric='mean_score', interval='bca', confidence=0.95, n_resamples=9999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3011).
 
 ```python
 from n4m.roles import PairedBootstrap
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.paired_bootstrap', scores);
 
 scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.
 
-**JavaScript / WASM (source-verified):** [`PairedBootstrap.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3215).
+**JavaScript / WASM (source-verified):** [`PairedBootstrap.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3209).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -89,7 +89,7 @@ Comparison of two models on one test set or on out-of-fold predictions, with rep
 
 ### Limits and validation
 
-The interval holds for the two fitted models, not for another training set. With 10 to 40 groups, an interval at 95 % contains the true difference 86 to 92 times in 100. Without the groups it does so 64 to 68 times in 100 when the samples of a group share an error.
+The interval concerns the two fitted models. Small samples can give intervals that are too narrow. In simulations, nominal 95% intervals covered the true difference in 85%, 92% and 95% of runs with 8, 10 and 40 independent samples. Coverage was 82% with five groups and 90–95% with 10–40 groups. Ignoring groups with shared errors reduced coverage to 63–81%. These rates depend on the data.
 
 ### Implementation
 

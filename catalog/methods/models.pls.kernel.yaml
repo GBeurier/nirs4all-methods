@@ -43,10 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "https://doi.org/10.1016/0169-7439(93)85002-X"
-notes: >-
-  Centred-Gram SIMPLS kernel regression. Fit SIMPLS using the centred training Gram matrix as the
-  design, then predict with the training-centred cross-Gram. Single-response plsr solvers agree
-  on the qualified domain when centring, scaling and effective rank match. The separate rchemo preset fits PLS2 to the column-centered Gram design. The two saturated sigmoid cases retain the raw package differences and require independent MF6 controls.
+notes: "The default uses SIMPLS on the double-centred Gram matrix. The rchemo preset uses SVD PLS2 on the column-centred matrix."
 c_surface:
   - "n4m_estimators_kernel_pls_fit"
 estimator:

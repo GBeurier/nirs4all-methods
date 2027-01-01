@@ -4,7 +4,7 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_transform_dtw_align_*`
 
 ## Description
 
-Dynamic-time-warping alignment to a fixed-length reference.
+Align related spectra by allowing a monotone path between their channel indices.
 
 ## Parameters
 
@@ -14,9 +14,9 @@ Dynamic-time-warping alignment to a fixed-length reference.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_dtw_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L38) · [`n4m_transform_dtw_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L41) · [`n4m_transform_dtw_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L42) · [`n4m_transform_dtw_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L47) · [`n4m_transform_dtw_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L44). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_dtw_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L38) · [`n4m_transform_dtw_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L41) · [`n4m_transform_dtw_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L42) · [`n4m_transform_dtw_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L47) · [`n4m_transform_dtw_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L44). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DynamicTimeWarpingAlignment(*, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5701).
+**Python (source-verified):** [`DynamicTimeWarpingAlignment(*, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5744).
 
 ```python
 from n4m.roles import DynamicTimeWarpingAlignment
@@ -52,7 +52,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`DynamicTimeWarpingAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6154).
+**JavaScript / WASM (source-verified):** [`DynamicTimeWarpingAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6169).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -94,7 +94,7 @@ Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken wor
 
 ### Mathematical principle
 
-With reference $r$ and a row $x$ of the same length, the cumulative cost is $D(i,j)=|r_i-x_j|+\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$ over the full grid, with unit step weights and no band constraint (the `symmetric1` step pattern of the R dtw package). The warping path is traced back from the last cell, preferring the diagonal step on ties, then the reference step, then the row step. Each reference index receives the mean of the row values the path maps to it, so the output has the reference's length.
+With reference $r$ and a row $x$ of the same length, the cumulative cost is $D(i,j)=|r_i-x_j|+\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$ over the full grid, with unit step weights and no band constraint (the `symmetric1` step pattern of the R dtw package). The warping path is traced back from the last pair of channels, preferring the diagonal step on ties, then the reference step, then the row step. Each reference index receives the mean of the row values the path maps to it, so the output has the reference's length.
 
 ### Appropriate uses
 
@@ -106,9 +106,7 @@ Unconstrained DTW can align unrelated bands and is quadratic in spectrum length.
 
 ### Implementation
 
-`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; the native path computation is in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_transform_dtw_align_*` lifecycle in libn4m.
+Fit stores the supplied reference or the mean calibration spectrum. Each new spectrum has its own warping path.
 
 ### Sources and provenance
 
@@ -116,18 +114,9 @@ https://doi.org/10.1109/TASSP.1978.1163055; https://github.com/GBeurier/nirs4all
 
 ## Qualification
 
-Primary reference: dtaidistance.dtw.warp 2.4.0.
+Comparison with [dtaidistance.dtw.warp 2.4.0](https://dtaidistance.readthedocs.io/en/latest/modules/dtw.html).
+
 Equal-length scalar spectra, unconstrained unit steps, absolute local distance and a unique optimum.
-
-[Package source or manual](https://dtaidistance.readthedocs.io/en/latest/modules/dtw.html)
-
-Stock warp computes and applies its own path with inner_dist='euclidean'.
-
-Widths 5, 6 and 30; the five-channel case averages a pair of source values onto the same target bin.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Three cases, all exact.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_dtw_warp`
 
 
 ---

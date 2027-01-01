@@ -319,8 +319,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
     },
 
     "fused_sparse_pls": {
-        "group": "sparse",
-        "title": "Fused-sparse PLS",
+        "group": "regularized",
+        "title": "SIMPLS with global shrinkage and coefficient smoothing",
         "paper": (
             "Tibshirani, R., Saunders, M., Rosset, S., Zhu, J. & "
             "Knight, K. (2005). *Sparsity and smoothness via the fused "
@@ -611,7 +611,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
     },
 
     "continuum_regression": {
-        "group": "nonlinear",
+        "group": "regularized",
         "title": "Continuum Regression (Stone & Brooks 1990)",
         "paper": (
             "Stone, M. & Brooks, R. J. (1990). *Continuum regression: "
@@ -908,9 +908,9 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "multi-block",
         "title": "ROSA (Response-Oriented Sequential Alternation)",
         "paper": (
-            "Liland, K. H. & Næs, T. (2016). *Response-oriented "
-            "sequential alternation: a fast multiblock regression "
-            "algorithm*. Journal of Chemometrics 30(11), 651–662."
+            "Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA – a fast extension of "
+            "partial least squares regression for multiblock data analysis*. Journal of "
+            "Chemometrics 30, 651–662. https://doi.org/10.1002/cem.2824"
         ),
         "principle": (
             "ROSA is a forward-greedy multi-block PLS: at each "
@@ -1128,7 +1128,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
     },
 
     "ecr": {
-        "group": "calibration-transfer",
+        "group": "regularized",
         "title": "ECR — Elastic Component Regression",
         "paper": (
             "Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). "
@@ -1357,28 +1357,17 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "— applied to PLS scores by MacGregor & Kourti 1995."
         ),
         "principle": (
-            "Hotelling T² measures how unusual a sample is **within "
-            "the latent score space**: "
-            "$T_i^2 = \\mathbf{t}_i^{\\top} \\boldsymbol{\\Lambda}^{-1} \\mathbf{t}_i$ "
-            "where $\\boldsymbol{\\Lambda}$ is the diagonal matrix of "
-            "score variances. Under multivariate normality of the "
-            "scores, "
-            "$\\frac{n(n-k)}{k(n^2-1)} T^2 \\sim F_{k, n-k}$, "
-            "giving an exact upper control limit at any "
-            "$\\alpha$.\n\n"
-            "T² complements the Q residual (next entry): Q measures "
-            "the **distance to the model** (variation in "
-            "$\\mathbf{X}$ that the latent space does not explain), "
-            "while T² measures the **distance within the model** "
-            "(unusual score combination on otherwise well-explained "
-            "samples). Joint T²/Q monitoring catches both kinds of "
-            "out-of-control points.\n\n"
-            "Reported per-sample as a 1-D vector aligned with the "
-            "rows of the input."
+            "Hotelling T² measures how unusual a score vector is. By default $T^2=\\sum_j t_j^2/s_j^2$, "
+            "where $s_j^2$ is the centred calibration score variance with divisor $n-1$. For an "
+            "independent new row in a fixed normal score model with $k$ variables and $n$ calibration "
+            "rows, $n(n-k)T^2/[k(n^2-1)]$ follows $F_{k,n-k}$. Calibration distances follow a scaled beta"
+            " law under this model and tend to be smaller. In a simulation with 30 calibration rows and "
+            "three variables, 1.0% of calibration rows and 4.8% of new rows exceeded the nominal 5% "
+            "limit. For PLS the limit is approximate because the fitted scores depend on y."
         ),
         "implementation": (
-            "`n4m_pls_diagnostics_compute` with stat='t2'. "
-            "Reference: R `mdatools 0.15.0` (Kucheryavskiy)."
+            "Read `t2` from the PLS diagnostics result. It returns no limit. Use [PLS "
+            "monitoring](pls_monitoring.md) for limits and alarms."
         ),
     },
 
@@ -1391,28 +1380,14 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "component analysis*. Technometrics 21(3), 341–349."
         ),
         "principle": (
-            "Q (also called SPE — Squared Prediction Error) is the "
-            "sum of squared residuals between $\\mathbf{x}$ and its "
-            "PLS reconstruction "
-            "$\\hat{\\mathbf{x}} = \\mathbf{T}\\mathbf{P}^{\\top}$: "
-            "$Q_i = \\|\\mathbf{x}_i - \\mathbf{t}_i \\mathbf{P}^{\\top}\\|_2^2 = "
-            "\\sum_j (x_{ij} - \\hat{x}_{ij})^2$. "
-            "It measures the part of $\\mathbf{x}$ that lies "
-            "**orthogonal** to the latent space — variation in the "
-            "predictor that the model could not capture.\n\n"
-            "Under the assumption of Gaussian residuals, Jackson & "
-            "Mudholkar (1979) derived a parametric upper control "
-            "limit. High Q with low T² typically signals a sample "
-            "with a fundamentally different spectral fingerprint "
-            "from the calibration set (e.g. contamination, "
-            "instrument failure); low Q with high T² signals an "
-            "extreme combination of otherwise normal features.\n\n"
-            "Reported per-sample as a 1-D vector aligned with the "
-            "rows of the input."
+            "Q, or squared prediction error, measures what the model fails to reconstruct. For a row in "
+            "model coordinates, $Q_i=\\lVert x_i-t_iP^\\top\\rVert^2$. The PLS reconstruction need not be an"
+            " orthogonal projection onto the loading space. A large Q can accompany ordinary scores. This"
+            " procedure returns no limit. For a Jackson–Mudholkar limit use [PLS "
+            "monitoring](pls_monitoring.md) with `limit_type=jm`."
         ),
         "implementation": (
-            "`n4m_pls_diagnostics_compute` with stat='q'. "
-            "Reference: R `mdatools 0.15.0`."
+            "Read `q` from the PLS diagnostics result, one value per input spectrum."
         ),
     },
 
@@ -1520,24 +1495,14 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "§7.10."
         ),
         "principle": (
-            "Cross-validated RMSE as a function of $k$ is typically "
-            "U-shaped with a relatively flat minimum. Picking the "
-            "absolute minimum $k^{\\star}$ can over-fit because it "
-            "exploits sampling noise. The one-SE rule instead picks "
-            "the **smallest** $k$ whose CV-RMSE is within one "
-            "standard error of $\\mathrm{RMSE}(k^{\\star})$.\n\n"
-            "This yields a more parsimonious model with negligible "
-            "predictive cost — the smaller-$k$ alternative is "
-            "indistinguishable from the optimum within the noise of "
-            "the CV estimate. The rule is non-parametric (no "
-            "assumption about the CV-RMSE distribution) and is the "
-            "standard practice in regularised regression "
-            "(`glmnet`, `pls::pls`).\n\n"
-            "Inputs: a fold × component RMSE matrix from "
-            "cross-validation. Output: an integer component count."
+            "Rows are component counts starting at one. Columns are folds. Find the first count with the "
+            "lowest mean fold RMSE. At that count compute the sample standard deviation of the $K$ fold "
+            "errors (divisor $K-1$) and divide by $\\sqrt K$. Choose the smallest count whose mean is at "
+            "most the minimum mean plus this standard error."
         ),
         "implementation": (
-            "`n4m_one_se_rule_compute`. Returns an integer."
+            "The result includes the mean RMSE for each count, `best_n_components`, "
+            "`one_se_n_components`, the standard error and the threshold."
         ),
     },
 
@@ -1550,58 +1515,10 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "internal calibration in near-infrared spectroscopy: a "
             "large-scale benchmark of operator-adaptive PLS and Ridge "
             "models*. arXiv:2605.13587. "
-            "https://arxiv.org/abs/2605.13587 — introduces operator-"
-            "adaptive PLS (AOM-PLS / POP-PLS) and the bench against 50+ "
-            "NIRS datasets that the git-pinned oracle "
-            "`nirs4all.operators.models.sklearn.aom_pls` is calibrated "
-            "against."
+            "https://arxiv.org/abs/2605.13587 introduces AOM-PLS and POP-PLS."
         ),
-        "principle": (
-            "`aom_preprocess` is the **operator-bank primitive** that "
-            "AOM-PLS and POP-PLS build on. Given the centered spectral "
-            "matrix $\\mathbf{X} \\in \\mathbb{R}^{n\\times p}$ and a "
-            "finite bank of strict-linear operators "
-            "$\\{\\mathbf{A}_b\\}_{b=1}^{M} \\subset \\mathbb{R}^{p"
-            "\\times p}$ — matrices fully determined by the wavelength "
-            "grid (identity, Savitzky–Golay smooth/derivative, finite "
-            "difference, polynomial detrending, Norris–Williams, "
-            "Whittaker; SNV / MSC / EMSC / ASLS / OSC are excluded "
-            "because they depend on $\\mathbf{y}$ or on a reference "
-            "spectrum) — `aom_preprocess` materializes the $M$ "
-            "preprocessed views $\\mathbf{X}_b = \\mathbf{X}\\mathbf{A}"
-            "_b^{\\top}$ and gates them.\n\n"
-            "Two gating modes are supported:\n\n"
-            "* **soft** ($\\texttt{gating\\_mode}=1$): equal-weight "
-            "average\n\n"
-            "$$\\mathbf{X}_{\\text{AOM}}^{\\text{soft}} \\;=\\; "
-            "\\frac{1}{M}\\sum_{b=1}^{M}\\mathbf{X}\\mathbf{A}_b^"
-            "{\\top}.$$\n\n"
-            "* **hard** ($\\texttt{gating\\_mode}=0$): deterministic "
-            "first-operator selection,\n\n"
-            "$$\\mathbf{X}_{\\text{AOM}}^{\\text{hard}} \\;=\\; "
-            "\\mathbf{X}\\mathbf{A}_{1}^{\\top}.$$\n\n"
-            "Both modes preserve the **cross-covariance identity** "
-            "exploited by the AOM/POP selectors: with "
-            "$\\mathbf{S} = \\mathbf{X}^{\\top}\\mathbf{Y}$ and any "
-            "$\\mathbf{A}_b$ in the bank,\n\n"
-            "$$\\bigl(\\mathbf{X}\\mathbf{A}_b^{\\top}\\bigr)^{\\top}"
-            "\\mathbf{Y} \\;=\\; \\mathbf{A}_b\\,\\mathbf{S},$$\n\n"
-            "so a downstream PLS step can score the whole bank by "
-            "$M$ cheap $O(pq)$ left actions instead of $M$ full "
-            "$O(np)$ matrix products. The motivation is that **no "
-            "single preprocessing is best on all calibrations** — "
-            "different wavelength regions favour different transforms — "
-            "and the AOM-PLS / POP-PLS selectors exploit that by "
-            "picking, respectively, a global operator (one $b^{\\star}$ "
-            "for the whole model) or a per-component operator "
-            "(one $b_a$ for each latent direction). Predictions on new "
-            "spectra reuse the absorbed operator(s) through the "
-            "recovered original-space coefficients — **no "
-            "preprocessing replay at predict time**."
-        ),
-        "implementation": (
-            "`n4m_aom_preprocess_fit`. This original Methods operation is qualified by analytic transform and gating cases."
-        ),
+        "principle": "Soft gating averages the views. Hard gating uses the first operator. Composition applies them in order.",
+        "implementation": "See `cpp/src/core/estimator/aom_adapters.cpp`.",
     },
 
     "aom_pls": {
@@ -1615,85 +1532,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "models*. arXiv:2605.13587. "
             "https://arxiv.org/abs/2605.13587."
         ),
-        "principle": (
-            "AOM-PLS treats spectroscopic preprocessing as a learnable "
-            "step *inside* the PLS calibration. Let $\\mathbf{X} \\in "
-            "\\mathbb{R}^{n\\times p}$ be the centered spectral matrix "
-            "(rows = samples), $\\mathbf{Y} \\in \\mathbb{R}^{n\\times "
-            "q}$ the centered response, and $\\{\\mathbf{A}_b\\}_{b=1}"
-            "^{B} \\subset \\mathbb{R}^{p\\times p}$ a finite bank of "
-            "**strict-linear** spectral operators. An operator is "
-            "strict-linear when its action $\\mathbf{X}_b = \\mathbf{X}"
-            "\\mathbf{A}_b^{\\top}$ depends only on the fixed wavelength "
-            "grid (identity, Savitzky–Golay smoothing and derivatives, "
-            "finite differences, polynomial detrending, Norris–Williams "
-            "gap derivatives, Whittaker smoothing); SNV, MSC, EMSC, "
-            "ASLS and OSC are *not* strict-linear and are handled as "
-            "fold-local branches in `nirs4all`.\n\n"
-            "**Cross-covariance identity** (Eq. 2 of the paper). For "
-            "centered $\\mathbf{X}, \\mathbf{Y}$ and any strict-linear "
-            "$\\mathbf{A}$,\n\n"
-            "$$\\bigl(\\mathbf{X}\\mathbf{A}^{\\top}\\bigr)^{\\top}"
-            "\\mathbf{Y} \\;=\\; \\mathbf{A}\\,\\mathbf{X}^{\\top}"
-            "\\mathbf{Y}.$$\n\n"
-            "Writing $\\mathbf{S} = \\mathbf{X}^{\\top}\\mathbf{Y}$, "
-            "every operator can therefore be *screened* by the cheap "
-            "left action $\\mathbf{S}_b = \\mathbf{A}_b\\mathbf{S}$ "
-            "($O(p q)$ per candidate) instead of materializing "
-            "$\\mathbf{X}_b$ ($O(n p)$).\n\n"
-            "**Global selection (the AOM in AOM-PLS).** A single "
-            "operator index $b^{\\star}$ is chosen for *all* $K$ "
-            "components by minimising a selection criterion "
-            "$\\mathcal{C}$ over $b$:\n\n"
-            "$$b^{\\star} \\;=\\; \\operatorname*{arg\\,min}_{b\\in"
-            "\\{1,\\dots,B\\}} \\; \\mathcal{C}\\!\\bigl(\\text{SIMPLS}"
-            "(\\mathbf{X}_b, \\mathbf{Y}; K)\\bigr).$$\n\n"
-            "The default criterion is K-fold CV-RMSE (`criterion='cv'`); "
-            "alternatives include the covariance proxy "
-            "$-\\lVert\\mathbf{A}_b\\mathbf{S}\\rVert$ (fast prescreen), "
-            "leverage-corrected approximate PRESS, and a hybrid "
-            "covariance-then-CV refinement. The optimal prefix length "
-            "$k \\le K$ is selected jointly when "
-            "`auto_prefix=True`.\n\n"
-            "**SIMPLS-covariance engine.** With $\\mathbf{S}_b = "
-            "\\mathbf{A}_b\\mathbf{S}$ precomputed, SIMPLS extracts "
-            "component $a$ from the leading left singular vector "
-            "$\\mathbf{r}_a = \\mathbf{u}_1(\\mathbf{S}_b)$ and maps it "
-            "back to the original wavelength grid through the "
-            "operator's adjoint:\n\n"
-            "$$\\mathbf{z}_a \\;=\\; \\mathbf{A}_{b^{\\star}}^{\\top}"
-            "\\,\\mathbf{r}_a, \\qquad \\mathbf{t}_a = \\mathbf{X}"
-            "\\mathbf{z}_a.$$\n\n"
-            "Stacking $\\mathbf{Z} = [\\mathbf{z}_1\\;\\cdots\\;"
-            "\\mathbf{z}_K]$, with original-space loadings "
-            "$\\mathbf{P} = \\mathbf{X}^{\\top}\\mathbf{T}\\,"
-            "\\operatorname{diag}(1/\\lVert\\mathbf{t}_a\\rVert^{2})$ "
-            "and $\\mathbf{Q} = \\mathbf{Y}^{\\top}\\mathbf{T}\\,"
-            "\\operatorname{diag}(1/\\lVert\\mathbf{t}_a\\rVert^{2})$, "
-            "the recovered coefficient matrix is\n\n"
-            "$$\\mathbf{B} \\;=\\; \\mathbf{Z}\\,\\bigl(\\mathbf{P}^"
-            "{\\top}\\mathbf{Z}\\bigr)^{+}\\mathbf{Q}^{\\top}, \\qquad "
-            "\\hat{\\mathbf{Y}}(\\mathbf{X}^{\\star}) = \\mathbf{X}^"
-            "{\\star}\\mathbf{B}.$$\n\n"
-            "Because $\\mathbf{B}$ lives in the *original* feature "
-            "space, **the fitted model is a single linear calibration "
-            "on the raw wavelength grid: there is no preprocessing "
-            "stage to replay at predict time** — the operator has "
-            "been absorbed into the coefficients (paper §3.2). "
-            "Computationally the bank exploration cost is roughly that "
-            "of a single SIMPLS fit on $\\mathbf{S}$ plus $B$ tiny "
-            "left actions, which is the algorithmic gain that makes "
-            "AOM-PLS comparable to vanilla PLS even with a "
-            "$\\sim$77-operator default bank."
-        ),
-        "implementation": (
-            "`n4m_aom_global_select` via the Python/R/MATLAB "
-            "dispatchers. The compact strict-linear bank shipped by "
-            "pls4all (`compact_bank`: identity, Savitzky–Golay "
-            "smooth/derivative, polynomial detrending, finite "
-            "differences) mirrors the `default_bank` used in the paper "
-            "experiments. This original Methods operation is qualified by controlled operator and dimension selection cases."
-        ),
+        "principle": "The default search fits nine operators on five folds. Each fit supplies all available component counts.",
+        "implementation": "See `cpp/src/core/aom_selection.cpp`.",
     },
 
     "pop_pls": {
@@ -1707,71 +1547,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "models*. arXiv:2605.13587. "
             "https://arxiv.org/abs/2605.13587."
         ),
-        "principle": (
-            "POP-PLS (Per-Operator PLS) is the per-component ablation "
-            "of AOM-PLS: each latent component may pick a *different* "
-            "operator from the bank, rather than committing to one "
-            "global operator. The setting is the same — centered "
-            "$\\mathbf{X} \\in \\mathbb{R}^{n\\times p}$, response "
-            "$\\mathbf{Y}$, strict-linear bank "
-            "$\\{\\mathbf{A}_b\\}_{b=1}^{B}$, cross-covariance matrix "
-            "$\\mathbf{S} = \\mathbf{X}^{\\top}\\mathbf{Y}$ — but the "
-            "selection rule is local to each component.\n\n"
-            "**Per-component greedy selection.** Initialise "
-            "$\\mathbf{S}^{(0)} \\leftarrow \\mathbf{S}$. For "
-            "$a = 1, \\dots, K$:\n\n"
-            "1. **Score the bank** on the *current* deflated "
-            "cross-covariance: for every $b$ evaluate the criterion "
-            "$\\mathcal{C}_a(b)$ of the SIMPLS-covariance step that "
-            "would result from picking operator $b$ at component $a$ "
-            "(covariance proxy "
-            "$\\lVert\\mathbf{A}_b\\mathbf{S}^{(a-1)}\\rVert$, K-fold "
-            "CV-RMSE on the resulting prefix, or approximate PRESS — "
-            "same family of criteria as AOM-PLS).\n"
-            "2. **Pick the local minimiser** $b_a = \\operatorname*"
-            "{arg\\,min}_b \\mathcal{C}_a(b)$.\n"
-            "3. **Extract the component** $\\mathbf{r}_a = \\mathbf{u}"
-            "_1\\!\\bigl(\\mathbf{A}_{b_a}\\mathbf{S}^{(a-1)}\\bigr)$ "
-            "in transformed space and lift it back through the "
-            "*component-specific* adjoint:\n\n"
-            "$$\\mathbf{z}_a \\;=\\; \\mathbf{A}_{b_a}^{\\top}\\,"
-            "\\mathbf{r}_a, \\qquad \\mathbf{t}_a = \\mathbf{X}"
-            "\\mathbf{z}_a.$$\n\n"
-            "4. **Deflate in the original space** so that the next "
-            "component sees a residual cross-covariance free of "
-            "$\\mathbf{t}_a$:\n\n"
-            "$$\\mathbf{S}^{(a)} \\;=\\; \\bigl(\\mathbf{I}_p - "
-            "\\mathbf{v}_a\\mathbf{v}_a^{\\top}\\bigr)\\mathbf{S}^"
-            "{(a-1)}, \\quad \\mathbf{v}_a = \\mathbf{p}_a / "
-            "\\lVert\\mathbf{p}_a\\rVert, \\quad \\mathbf{p}_a = "
-            "\\mathbf{X}^{\\top}\\mathbf{t}_a / \\lVert\\mathbf{t}_a"
-            "\\rVert^{2}.$$\n\n"
-            "**Closed-form coefficient.** With the selected sequence "
-            "$(b_1, \\dots, b_K)$ the model coefficients use exactly "
-            "the same SIMPLS recovery formula as AOM-PLS, only with a "
-            "*component-dependent* adjoint:\n\n"
-            "$$\\mathbf{Z} = \\bigl[\\mathbf{A}_{b_1}^{\\top}"
-            "\\mathbf{r}_1\\;\\cdots\\;\\mathbf{A}_{b_K}^{\\top}"
-            "\\mathbf{r}_K\\bigr], \\qquad \\mathbf{B} = "
-            "\\mathbf{Z}\\bigl(\\mathbf{P}^{\\top}\\mathbf{Z}\\bigr)^"
-            "{+}\\mathbf{Q}^{\\top}.$$\n\n"
-            "$\\mathbf{B}$ lives in the original wavelength space, so — "
-            "exactly as for AOM-PLS — predictions are a single dot "
-            "product $\\hat{\\mathbf{Y}}(\\mathbf{X}^{\\star}) = "
-            "\\mathbf{X}^{\\star}\\mathbf{B}$, **with no preprocessing "
-            "replay at predict time**. The relaxation buys "
-            "wavelength-region adaptivity (the model can pick a "
-            "smoother for one component and a derivative for the "
-            "next), at the cost of $B$ extra cheap left actions per "
-            "component."
-        ),
-        "implementation": (
-            "`n4m_aom_per_component_select` via the Python/R/MATLAB "
-            "dispatchers. Uses the same compact strict-linear bank as "
-            "AOM-PLS; the per-component greedy is implemented in "
-            "`select_per_component` (`aom_nirs/pls/selection.py`). "
-            "The original Methods selection is qualified by controlled operator-ranking and held-out fit cases."
-        ),
+        "principle": "The greedy search uses the same nine operators as AOM-PLS by default.",
+        "implementation": "See `cpp/src/core/aom_selection.cpp`.",
     },
 
     # ================================================================
@@ -2172,10 +1949,9 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "selector",
         "title": "BVE — Backward Variable Elimination",
         "paper": (
-            "Forina, M., Casolino, M. C. & Pizarro Millán, C. (2004). "
-            "*Iterative predictor weighting (IPW) PLS: a technique "
-            "for the elimination of useless predictors in regression "
-            "problems*. Journal of Chemometrics 18(2), 105–112 (§2)."
+            "Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). A "
+            "partial least squares based algorithm for parsimonious variable selection. "
+            "Algorithms for Molecular Biology 6, 27. https://doi.org/10.1186/1748-7188-6-27"
         ),
         "principle": (
             "Greedy backward elimination: at each step, evaluate "
@@ -2368,14 +2144,10 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "selector",
         "title": "Hotelling T² loading selection",
         "paper": (
-            "Mehmood, T. (2016). *Hotelling T² based variable selection "
-            "in partial least squares regression*. Chemometrics and "
-            "Intelligent Laboratory Systems 154, 23–28. "
-            "https://doi.org/10.1016/j.chemolab.2016.03.020 — proposes "
-            "T²-PLS, the loading-weights-level Hotelling T² selector. "
-            "See also Wold, Sjöström & Eriksson (2001), Chemometrics "
-            "and Intelligent Laboratory Systems 58(2), 109–130 §6.2 "
-            "for the original T²-vs-VIP discussion in PLS."
+            "Mehmood, T. (2016). *Hotelling T² based variable selection in partial least "
+            "squares regression*. Chemometrics and Intelligent Laboratory Systems 154, "
+            "23–28. DOI "
+            "[10.1016/j.chemolab.2016.03.001](https://doi.org/10.1016/j.chemolab.2016.03.001)."
         ),
         "principle": (
             "Apply Hotelling T² to the **loading weights** rather "

@@ -46,7 +46,7 @@ bindings:
     class: "LVSE"
     legacy_aliases: []
 publications: []
-notes: "Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. The transformer role (ABI 2.28) fits the same encoder: kind lvse or gcu, max_iter and tol are the GCU iterations and tolerance, and overlap must stay below 1. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md."
+notes: ""
 c_surface:
   - "n4m_decomposition_spectral_create"
   - "n4m_decomposition_spectral_destroy"

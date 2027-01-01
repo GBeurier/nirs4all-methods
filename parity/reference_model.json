@@ -5170,19 +5170,7 @@
      "divergence": "nirapi fits the sampled wavelengths against each other, scores a fixed predictor, votes only for sampled variables and uses a different weighted center and scale.",
      "note": "MIT, pinned at 19dab21d87528fd3e9da4fed2c2294d882289737. With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
      "register_ids": [
-      "vsn-nirapi-candidate-direction",
-      "vsn-nirapi-residual-scoring",
-      "vsn-nirapi-sampled-only-voting",
-      "vsn-nirapi-weight-sum",
-      "vsn-nirapi-weighted-center",
-      "vsn-nirapi-population-scale",
-      "vsn-nirapi-one-row-fit",
-      "vsn-nirapi-singular-resampling",
-      "vsn-nirapi-default-counts-tolerance",
-      "vsn-nirapi-fixed-affine-order",
-      "vsn-nirapi-threshold-comparison",
-      "vsn-nirapi-empty-consensus",
-      "vsn-nirapi-integer-output-storage"
+      "vsn-nirapi-candidate-direction"
      ]
     }
    ]

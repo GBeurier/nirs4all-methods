@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_band_mask_*`
 
 ## Description
 
-Mask random spectral bands with zero-fill or interpolation.
+Simulate loss of contiguous wavelength regions to test sensitivity to missing bands.
 
 ## Parameters
 
@@ -13,7 +13,7 @@ Mask random spectral bands with zero-fill or interpolation.
 | `n_bands_lo` | `int` | `1` | Lower bound on the number of masked bands per row. Minimum `0`. |
 | `n_bands_hi` | `int` | `3` | Inclusive upper bound on the number of masked bands per row. Minimum `0`. |
 | `bw_lo` | `int` | `5` | Lower sampled band width in channels. Minimum `1`. |
-| `bw_hi` | `int` | `15` | Exclusive upper sampled band width in channels. Minimum `1`. |
+| `bw_hi` | `int` | `15` | Exclusive upper width in channels. It must exceed bw_lo. Minimum `1`. |
 | `mode` | `enum` | `"zero"` | Replacement value for channels in a masked interval. Values are `zero`, `interp`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -21,9 +21,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_band_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L37) · [`n4m_augmentation_band_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L31) · [`n4m_augmentation_band_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_band_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L37) · [`n4m_augmentation_band_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L31) · [`n4m_augmentation_band_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BandMask(*, n_bands_lo=1, n_bands_hi=3, bw_lo=5, bw_hi=15, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2264).
+**Python (source-verified):** [`BandMask(*, n_bands_lo=1, n_bands_hi=3, bw_lo=5, bw_hi=15, mode='zero', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2258).
 
 ```python
 from n4m.roles import BandMask
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.spectral.band_mask', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BandMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2326).
+**JavaScript / WASM (source-verified):** [`BandMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2320).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,29 +86,27 @@ No single spectroscopy paper defines this operator. It is analogous to structure
 
 ### Mathematical principle
 
-For each spectrum, draw a band count in `n_bands_range`; for each band draw a center and integer width in `band_width_range`. In `zero` mode set the half-open slice to zero; in `interp` mode replace it by the line joining the nearest edge values. Overlapping bands are applied sequentially.
+For each spectrum draw a count from `n_bands_lo` through `n_bands_hi` inclusive. Draw centres and integer widths from `bw_lo` up to but excluding `bw_hi`. Replace each band by zeros or linear interpolation.
+
+For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges.
 
 ### Appropriate uses
 
-Testing whether a model survives missing or corrupted contiguous wavelength regions.
+Simulate loss of contiguous wavelength regions to test sensitivity to missing bands.
 
 ### Limits and validation
+
+Testing whether a model survives missing or corrupted contiguous wavelength regions.
 
 Zero is not a neutral absorbance for every representation, while interpolation can create unrealistically straight segments. Edge clipping and band overlap mean realized masked width may be below the requested sum.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.BandMasking`; ABI 2 family `n4m_augmentation_band_mask_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_band_mask_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/band_mask.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/band_mask.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

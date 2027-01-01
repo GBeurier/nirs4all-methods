@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.pca_re
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PCAReferenceQc(*, valid_mask=(), n_components=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3084).
+**Python (source-verified):** [`PCAReferenceQc(*, valid_mask=(), n_components=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3078).
 
 ```python
 from n4m.roles import PCAReferenceQc
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_reference_qc', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put test spectra in X and the reference spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3275).
+**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3269).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -66,7 +66,7 @@ Represent matrices with n4m::MatrixRef. Use query spectra in x and frozen calibr
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `valid_mask` | `int_array` | `[]` | Eligibility mask marking values that contribute to spectral statistics. Minimum `0`. Maximum `1`. |
+| `valid_mask` | `int_array` | `[]` | Supply one entry per query value in row order. Any zero is refused. Remove or impute missing values first. Minimum `0`. Maximum `1`. |
 | `n_components` | `int` | `5` | Number of latent components extracted (k). Minimum `1`. Maximum `2147483647`. |
 
 ## Explanations
@@ -81,15 +81,15 @@ Fit means and retained loading vectors on X_target only using the existing nativ
 
 ### Appropriate uses
 
-Train-only spectral-domain diagnostics on ordinary wide NIRS matrices, with means, loadings, eigenvalues and frozen query projection available independently of exact full moments.
+Score new spectra against a fixed calibration PCA, including when there are more wavelengths than samples.
 
 ### Limits and validation
 
-No implicit scaling, imputation, confidence limit or causal calibration is provided. Unresolved components do not contribute to Q/T2; zero resolved rank makes T2 unavailable. Exact full-spectrum moments remain explicitly not requested, never replaced by truncated moments. Whole-computation and peak-buffer budgets may refuse a request before allocation.
+If supplied, `valid_mask` must contain one entry per query value in row order. Every entry must be one. Remove missing values or impute them using calibration data before calling. The method centres without scaling. Unresolved directions are dropped. With zero resolved rank, T² is unavailable.
 
 ### Implementation
 
-The new generic procedure reuses FlexiblePCA state and native exact Gram/Jacobi kernels. Its fast randomized estimator default and serialized state remain unchanged. Independent SVD plus four real 390–541 by2151 matrices validate retained geometry and frozen state.
+Supply calibration spectra in `X_target` and query spectra with the same columns in `X`. The component count cannot exceed the smaller of the column count and the calibration row count minus one.
 
 ### Sources and provenance
 

@@ -1,23 +1,20 @@
 # sweep_run
 
-Native moment-based preprocessing/model screen substrate.
+Cross-validation scores each Ridge penalty or PLS component count by the square root of
+the mean squared error over all held-out rows and targets. The result gives every score
+and selects the first candidate with the lowest RMSE. Unless `score_only=True`, it
+refits that candidate on all rows and returns coefficients and predictions.
 
-ABI v1 supports exact Ridge cross-validation and PLS component screening. Folds
-with `p <= n_train` use row-additive train moments for Ridge; folds with
-`p > n_train` use a precomputed dual Ridge design and reuse `K = XX'` across
-lambdas. When a simple cost heuristic predicts a win, wide dual folds also
-reuse held-out/train cross-kernels and predict held-out rows directly in dual
-space during screening. The wide dual train Gram, held-out cross-kernel,
-dual prediction and final coefficient reconstruction use the internal
-`linalg::gemm` dispatch, so CUDA builds route those matrix products through
-cuBLAS while CPU builds keep the same row-major dispatch abstraction.
-Compatible single-target NIPALS/regression PLS1 grids are now scored from
-train/held-out moments. Other PLS regimes still fit the
-maximum requested component count once per materialized train fold, then
-reconstruct coefficient prefixes for smaller component candidates. Fused
-batched IKPLS is still a later optimization.
+The five default folds are contiguous blocks of rows. Sorted data can give misleading
+scores. Shuffle independent samples first or supply `fold_ids` that respect the sampling
+design. Use independent validation to estimate error after selection.
 
-## ABI
+Ridge minimizes $\|Y_c-X_s B\|_F^2+\lambda\|B\|_F^2$ with a sum of squared residuals. By
+default each training fold centres the responses and standardizes predictors using the
+population SD (divisor $n_{\rm train}$). With `scale_x=False` the penalty applies in the
+original predictor units.
+
+## C inputs
 
 ```c
 n4m_model_selection_sweep_run(
@@ -37,7 +34,7 @@ n4m_model_selection_sweep_run(
 
 When `fold_ids` is `NULL` and `n_fold_ids == 0`, contiguous balanced folds are
 generated from `cv`. When `fold_ids` is provided, its length must equal
-`n_samples`.
+`n_samples`. Use each integer from zero through `cv - 1` at least once.
 
 ## Outputs
 
@@ -125,144 +122,3 @@ With `score_only=True`, `candidate_scores`, selected ids, `fold_ids`,
 fit-cost counters, `n_pls_moment_candidates`, and scalar diagnostics stay
 populated, while `oof_predictions`, `predictions`, `coefficients`, and
 `intercept` are returned as empty `0 x 0` matrices.
-The PLS fit counters remain populated in score-only mode. In particular,
-`n_pls_moment_cv_fits` and `n_pls_materialized_cv_fits` count fold-local CV
-fits actually performed by the selected scoring route, while
-`n_pls_moment_cuda_parallel_fold_batches` and
-`n_pls_moment_cuda_parallel_fold_jobs` report optional bounded CUDA
-stream-parallel scheduling for exact PLS1 moment jobs when requested, and
-`n_pls_moment_final_fits` and `n_pls_materialized_final_fits` stay zero because
-the selected final refit is skipped.
-For materialized Ridge/PLS fallback cells where a linear coefficient prefix is
-already available, score-only mode computes held-out SSE directly from the
-fit instead of allocating held-out prediction buffers. Wide dual cross-kernel
-Ridge cells also compute held-out SSE directly from `K_cross` in score-only
-mode, so they avoid materializing held-out predictions too.
-
-## Backend launch recommendation
-
-For broad exact moment screens, use the measured CPU/CUDA crossover helper
-before launching the process that imports `n4m`:
-
-```python
-from n4m.model_selection.sweep import moment_screen_backend_recommendation
-
-plan = moment_screen_backend_recommendation(
-    X.shape[0],
-    X.shape[1],
-    head="pls",
-    cuda_available=True,
-    cuda_pls_min_device_features=512,
-    cuda_pls_many_batched=True,
-)
-print(plan["recommended_backend"])
-print(plan["uses_cuda_pls_device_component_loop"])
-print(plan["uses_cuda_pls_fold_workspace"])
-print(plan["uses_cuda_pls_many_batched"])
-```
-
-The helper is source-free: it uses only `n_samples`, `n_features`, `head`, CUDA
-availability, the launch crossover threshold, and the explicit CUDA PLS knobs.
-It does not inspect dataset name, source metadata, labels, or spectra. Because
-the Python binding loads one `libn4m` shared object per process, a CPU/CUDA
-change must be done by starting the campaign with the corresponding build
-selected up front. The default launch recommendation is conservative and keeps
-CPU below `n_samples * n_features = 512 * 512`; pass `min_cuda_product` only for
-controlled timing campaigns. For PLS screens,
-`uses_cuda_pls_device_component_loop` reports whether the device-resident
-component loop is expected to run, and
-`uses_cuda_pls_fold_workspace` reports whether exact-CV folds can reuse one
-CUDA workspace. Passing `cuda_pls_many_batched=True` also makes the helper
-report whether the optional tiled/strided-batched CUDA route is expected to be
-active for that PLS shape. The default PLS device-loop threshold is
-`p >= 1024`; pass `cuda_pls_min_device_features=256` or another positive value
-only when you are explicitly benchmarking medium-width GPU PLS screens.
-
-The scikit-learn style estimator:
-
-```python
-from n4m.ensemble import MomentSweepRegressor
-
-model = MomentSweepRegressor(
-    cv=5,
-    ridge_lambdas=[0.01, 0.1, 1.0, 10.0],
-    pls_components=[2, 4, 6],
-    heads=("ridge", "pls"),
-    scale_x=False,
-).fit(X_train, y_train)
-
-y_pred = model.predict(X_test)
-```
-
-## Implementation Note
-
-For moment-eligible folds, `n4m_model_selection_sweep_run` computes train moments as
-`all - heldout`, then fits Ridge from the train `CXX/CXY` moments and scores
-held-out rows. For spectral shapes where `p > n_train`, it avoids the slow
-`p x p` primal solve and instead precomputes centered/scaled train matrices and
-the dual kernel once per fold. It also precomputes held-out/train cross-kernels,
-when the estimated `O(h*n*p)` cross-kernel setup is cheaper than repeated
-feature-space coefficient reconstruction and prediction. In that case each
-Ridge lambda only solves the train dual system and predicts as
-`K_heldout,train @ alpha + y_mean`. Otherwise it keeps the older dual-beta
-scoring path. The C++ test suite compares both moment-eligible and wide dual
-Ridge score paths against materialized fold-by-fold `n4m_estimators_ridge_fit`
-references. The wide-dual matrix products use `linalg::gemm`: `K = X_train
-@ X_train.T`, `K_cross = X_heldout @ X_train.T`, held-out predictions, and
-`beta = X_train.T @ alpha`.
-
-Compatible PLS1 candidates are scored without fold-local train matrix
-materialization: the sweep computes held-out moments, subtracts them from the
-all-row moments, fits NIPALS/regression PLS1 prefixes from the train
-sufficient statistics, and scores held-out SSE from held-out moments. In CPU
-and BLAS builds, the dense PLS1 moment products (`C @ w`, `P.T @ W`,
-`W @ inv(P.T @ W)` and the rank-1 covariance deflation) use the shared
-`linalg` dispatch. CUDA builds use a scalar host loop for medium-width PLS1
-moment screens, because repeated cuBLAS micro-kernel transfers are slower
-there. For very wide `p >= 1024` PLS1 moment screens, CUDA builds use an
-internal device-resident cuBLAS component loop: `C` and `s` are copied once,
-then the per-component `gemv/dot/ger/axpy` deflations stay on device before
-`W/P` are copied back in one block for the existing prefix reconstruction.
-Multi-fold exact-CV PLS1 screens reuse one CUDA workspace across fold-local
-moment designs, avoiding repeated device allocation while preserving the same
-per-fold scores. Passing `cuda_pls_parallel_folds=True` to `sweep_run` or
-`MomentSweepRegressor` enables bounded stream-parallel batches for those
-independent exact PLS1 moment jobs on the selected single GPU; the historical
-`N4M_CUDA_PLS_PARALLEL_FOLDS=1` environment variable remains a profiling
-override. `N4M_CUDA_PLS_MANY_BATCHED=1` enables an experimental tiled CUDA
-scheduler for the default many-job exact PLS1 moment path; it uses
-strided-batched cuBLAS for the dominant component products plus a small native
-CUDA sign-normalization kernel, preserves scores, and remains opt-in until
-broader timings justify making it automatic. Passing `cuda_pls_many_batched=True` to
-`sweep_run` or `MomentSweepRegressor` enables the same route without an
-environment variable and takes precedence over `cuda_pls_parallel_folds=True`
-when both knobs are set. `N4M_CUDA_PLS_MANY_LEGACY=1` forces the legacy
-non-batched route even if the explicit Python flag or environment opt-in is set,
-and `N4M_CUDA_PLS_BATCH_MAX_BYTES=<bytes>` caps experimental tile memory.
-Passing `cuda_pls_min_device_features=<positive int>` lowers or raises the CUDA
-device-route feature threshold from the default 1024 without recompiling;
-scores are unchanged, but timings and host/device counters may change. This is
-not fused batched IKPLS. The scalar
-`n_pls_moment_candidates` reports how many PLS candidates used the moment
-route. For
-fit-cost auditing, `n_pls_moment_cv_fits` counts one moment-prefix fit per CV
-fold and `n_pls_moment_final_fits` counts the selected all-row refit when
-model outputs are requested. The host/device split counters
-`n_pls_moment_host_cv_fits`, `n_pls_moment_cuda_device_cv_fits`,
-`n_pls_moment_cuda_parallel_fold_batches`,
-`n_pls_moment_cuda_parallel_fold_jobs`,
-`n_pls_moment_host_final_fits`, and
-`n_pls_moment_cuda_device_final_fits` report which execution route actually
-ran. For materialized fallback routes,
-`n_pls_materialized_cv_fits` counts the fold-local max-component or fallback
-per-component PLS fits and `n_pls_materialized_final_fits` counts the selected
-all-row materialized refit. These counters expose the remaining PLS screen work
-that a later batched IKPLS/fused CUDA implementation is expected to remove. For
-multi-target or unsupported PLS solver/deflation regimes, the sweep keeps the
-materialized prefix path: it fits the existing native PLS model at
-`max(pls_components)` on each train fold, reconstructs prefix coefficients from
-`W[:,:k]`, `P[:,:k]` and `Q[:,:k]`, predicts the held-out fold and ranks by CV
-RMSE. If that max-component fit fails on a fold, the implementation falls back
-to separate per-component materialized fits for that fold. The C++ tests compare
-single-component and multi-component score tables against explicit fold-by-fold
-`n4m_model_fit` and `n4m_model_predict`.

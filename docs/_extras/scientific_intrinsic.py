@@ -23,9 +23,11 @@ SCIENTIFIC_CONTENT = {
         "Median and type-7 p95 summaries, including absolute offset and gain-minus-one, remain native.",
         "Comparing spectra against a dataset mean or a supplied calibration-only frozen reference "
         "without silently changing the reference when an evaluation batch changes.",
-        "Zero norms make SAM unavailable; a constant reference makes affine coefficients "
-        "unidentifiable. Pairwise-valid masks differ from column imputation. These distances "
-        "do not identify a physical cause or calibrated anomaly probability.",
+        "With `dataset_mean` each spectrum contributes to its own reference. This can shrink "
+        "distances appreciably in small sets. Use a supplied reference for small samples. Zero norms "
+        "make SAM unavailable; a constant reference makes affine coefficients unidentifiable. "
+        "Pairwise-valid masks differ from column imputation. These distances do not identify a "
+        "physical cause or calibrated anomaly probability.",
         "One generic native procedure over finite X plus explicit masks; supplied reference uses "
         "X_target. Bindings only marshal the existing typed parameters and named result arrays. "
         "Independent OLS, RMS/SAM and layout/mask witnesses qualify the calculation."),
@@ -40,9 +42,11 @@ SCIENTIFIC_CONTENT = {
         "only by eligible pairs/triples. Sensor clipping compares valid values to declared bounds.",
         "Detecting narrow local irregularities and declared sensor-limit occupancy while "
         "preserving valid-band denominators and distinguishing observed-extrema occupancy.",
-        "A derivative event is not proof of detector splice or cosmic-ray causation. Fewer than "
-        "three eligible differences cannot establish the row scale. Missing bands are not bridged. "
-        "Unknown sensor bounds make clipping unavailable; observed extrema alone do not prove clipping.",
+        "A narrow absorption band can trigger spike counts in every spectrum. Use "
+        "`spectral_population_events_qc` to compare each band across spectra. A derivative event is "
+        "not proof of detector splice or cosmic-ray causation. Fewer than three eligible differences "
+        "cannot establish the row scale. Missing bands are not bridged. Unknown sensor bounds make "
+        "clipping unavailable; observed extrema alone do not prove clipping.",
         "Native generic procedure, signed monotonic physical axis and explicit typed masks. "
         "Synthetic offset/gain, injected jumps/spikes, irregular/reversed axes and bounded-sensor "
         "witnesses are independently checked before cross-binding transport parity."),
@@ -88,10 +92,12 @@ SCIENTIFIC_CONTENT = {
         "scale; native outputs retain their finite minimum, median and first minimum index.",
         "Describing high-frequency variation on an explicitly declared index-grid protocol "
         "and comparing that same protocol on identical populations and masks.",
-        "Smooth signal structure, correlated/heteroscedastic noise and nonuniform physical "
-        "sampling can invalidate an instrumental interpretation. This is not instrument SNR "
-        "and is distinct from the existing SG residual/noise-gain estimator. Zero estimated "
-        "noise does not create an infinite or arbitrarily large finite ratio.",
+        "Smoothing and correlated noise can lower the estimate. In a test with a five-point filter "
+        "the noise SD was 1.59 and the estimate was 0.63, about 2.5 times too low. Smooth signal "
+        "structure, correlated/heteroscedastic noise and nonuniform physical sampling can invalidate "
+        "an instrumental interpretation. This is not instrument SNR and is distinct from the existing"
+        " SG residual/noise-gain estimator. Zero estimated noise does not create an infinite or "
+        "arbitrarily large finite ratio.",
         "One mask-aware native procedure with per-row sparse availability and native global "
         "median/noise ratio and bandwise summaries. Independent NumPy reductions validate "
         "normalization, dB, masks and bandwise aggregation; "
@@ -118,24 +124,12 @@ SCIENTIFIC_CONTENT = {
         "reference rows give no score.",
         "Comparing local density under an explicit representation, population and Euclidean "
         "distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.",
-        "The default k_distance neighbourhood includes every neighbor at the k-distance, in training "
-        "and novelty mode, and maps the undefined ratio of two infinite densities to 1, as "
-        "`dbscan::lof` does. The sklearn preset reproduces scikit-learn: exactly k neighbors with "
-        "distance ties broken by row index and 1e-10 added to the mean reachability distance. "
-        "Complete data are required; distance over differing masked coordinate subsets is not inferred. "
-        "LOF is neither a calibrated anomaly probability nor a physical cause label.\n\n"
-        "The primary R `dbscan::lof` 1.3.0 comparison uses Euclidean distances (`minPts` "
-        "equal to `n_neighbors` + 1) and the default neighbourhood. Five training cases pass with "
-        "maximum absolute error 6.66e-16, including a 9 x 9 tied lattice and 25 "
-        "latent-reflectance spectra on 220 channels. R `dbscan::lof` "
-        "exposes training scores only; novelty scores have no published k-distance "
-        "implementation and are checked against the paper's equations. The secondary "
-        "scikit-learn 1.9.1 `LocalOutlierFactor` comparisons use negated scores with "
-        "`preset='sklearn'` in training and novelty mode; the largest absolute error was "
-        "8.88e-16. On the lattice the default neighbourhood differs from scikit-learn by up to 0.04358. "
-        "Reproduce with `python -m "
-        "benchmarks.cross_binding.model_references.run --library "
-        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.local_density`.",
+        "The default `k_distance` includes all neighbours at or within the k-distance, with no "
+        "density offset. A ratio of two infinite densities is set to one. The `sklearn` preset takes "
+        "exactly k neighbours, breaks ties by row index and adds 1e-10 to the mean reachability "
+        "distance. Use complete data. Without distance ties the preset agreed with scikit-learn 1.9.1"
+        " after reversing the sign of its outlier factors. With ties the selected neighbours can "
+        "differ. Absolute differences reached 0.06 on regular lattices of 25 to 49 points.",
         "The generic procedure `diagnostics.local_density` (since ABI 2.20.0, no dedicated C "
         "symbol; Python `n4m.roles.LocalDensity`, R `n4m_local_density`) takes `mode` "
         "(`training` default, `novelty`), `neighbourhood` (`k_distance` default, `exactly_k`), `density_offset` (default zero), "
@@ -154,13 +148,13 @@ SCIENTIFIC_CONTENT = {
         "exact Gram/Jacobi solver. Project calibration and query rows through that same fitted "
         "state. Retained eigenvalues use calibration score sums of squares divided by n_train-1. "
         "Q is squared resolved-subspace residual; T2 sums score squares divided by resolved eigenvalues.",
-        "Train-only spectral-domain diagnostics on ordinary wide NIRS matrices, with means, "
-        "loadings, eigenvalues and frozen query projection available independently of exact full moments.",
-        "No implicit scaling, imputation, confidence limit or causal calibration is provided. "
-        "Unresolved components do not contribute to Q/T2; zero resolved rank makes T2 unavailable. "
-        "Exact full-spectrum moments remain explicitly not requested, never replaced by truncated "
-        "moments. Whole-computation and peak-buffer budgets may refuse a request before allocation.",
-        "The new generic procedure reuses FlexiblePCA state and native exact Gram/Jacobi kernels. "
-        "Its fast randomized estimator default and serialized state remain unchanged. Independent "
-        "SVD plus four real 390–541 by2151 matrices validate retained geometry and frozen state."),
+        "Score new spectra against a fixed calibration PCA, including when there are more wavelengths"
+        " than samples.",
+        "If supplied, `valid_mask` must contain one entry per query value in row order. Every entry "
+        "must be one. Remove missing values or impute them using calibration data before calling. The"
+        " method centres without scaling. Unresolved directions are dropped. With zero resolved rank,"
+        " T² is unavailable.",
+        "Supply calibration spectra in `X_target` and query spectra with the same columns in `X`. The"
+        " component count cannot exceed the smaller of the column count and the calibration row count"
+        " minus one."),
 }

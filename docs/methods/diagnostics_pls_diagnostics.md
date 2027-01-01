@@ -4,47 +4,47 @@ _Namespace_: **`n4m.metrics.diagnostics`** · _Fully-qualified_: `n4m.metrics.di
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L925). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSDiagnostics(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, score_scale='centered_variance', residual_scale='calibration')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3160).
+**Python (source-verified):** [`PLSDiagnostics(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, score_scale='centered_variance', residual_scale='calibration')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3166).
 
 ```python
 from n4m.roles import PLSDiagnostics
 
-result = PLSDiagnostics().run(X, y)
+result = PLSDiagnostics().run(X, y, X_target=X_target)
 ```
 
-Use one sample per row. Put the corresponding measured responses in y.
+Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
 **R (source-verified):** [`n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1071).
 
 ```r
 library(n4m)
 spec <- n4m_pls_diagnostics()
-result <- n4m_run(spec, X, y = y)
+result <- n4m_run(spec, X, y = y, X_target = X_target)
 ```
 
-Use one row per sample and one column per feature. Match the response to the sample rows.
+Use one row per sample and one column per feature. Match the response to the sample rows. Supply target spectra on the same grid.
 
 **MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
 
 ```matlab
 addpath('bindings/matlab');
-result = n4m.procedure('diagnostics.pls_diagnostics', X, struct(), [], y);
+result = n4m.procedure('diagnostics.pls_diagnostics', X, struct(), X_target, y);
 ```
 
-Use one row per sample and one column per feature. Match the response to the sample rows.
+Use one row per sample and one column per feature. Match the response to the sample rows. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`PLSDiagnostics.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3369).
+**JavaScript / WASM (source-verified):** [`PLSDiagnostics.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3369).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
 
 await n4m.loadModule();
-const result = new n4m.PLSDiagnostics().run(X, y);
+const result = new n4m.PLSDiagnostics().run(X, y, { XTarget: X_target });
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -54,13 +54,13 @@ use n4m::roles::{FitInputs, run_procedure};
 
 let ctx = Context::new()?;
 let id = "diagnostics.pls_diagnostics";
-let inputs = FitInputs::new(x).y(y);
+let inputs = FitInputs::new(x).y(y).x_target(x_target);
 let result = run_procedure(&ctx, id, None, &inputs)?;
 let t2 = result.double_matrix("t2")?;
 let q = result.double_matrix("q")?;
 ```
 
-Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses.
+Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Use reference samples in x and samples to monitor in x_target.
 
 ### Parameters
 
@@ -109,11 +109,12 @@ Use these model-relative diagnostics to evaluate calibration spectra or independ
 observations at a fixed component count. The generic procedure fits on X and Y and scores X
 unless you supply independent spectra as `X_target`. Its default DModX requires more channels
 than latent directions and at least two more calibration rows than directions. A degenerate
-calibration residual scale makes DModX undefined.
+calibration residual scale makes DModX undefined. No limits are computed.
+Use [PLS monitoring](pls_monitoring.md) for limits and alarms.
 
 ### Limits and validation
 
-Six stock distance comparisons achieved maximum absolute difference 2.84e-14 and
+Six comparisons of T² and Q with mdatools 0.15.0 gave a maximum absolute difference 2.84e-14 and
 maximum relative difference 1.52e-14. The analytic check also validates DModX against
 an orthogonal two-channel calibration design.
 

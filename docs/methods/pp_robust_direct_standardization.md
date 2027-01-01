@@ -4,22 +4,22 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_domain_adaptation_robust_direct_
 
 ## Description
 
-Direct standardization with iterative residual trimming.
+Estimate an affine transfer from paired standards while screening standards with large spectral residuals.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `fit_intercept` | `bool` | `true` | Fit an additive shift between the paired source and target spectra. |
-| `ridge` | `double` | `0.0` | Nonnegative squared-coefficient penalty stabilizing the transfer regression. Minimum `0.0`. |
-| `trim_quantile` | `double` | `0.9` | Quantile of calibration residual norms defining eligible paired standards at each iteration. Minimum `0.0`. Maximum `1.0`. |
-| `max_iter` | `int` | `3` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `ridge` | `double` | `0.0` | Squared-coefficient penalty on slopes only. A fitted intercept is unpenalized. Minimum `0.0`. |
+| `trim_quantile` | `double` | `0.9` | Use 1 to keep every pair. The default 0.9 can exclude about a tenth of the pairs even for clean data. Ties at the cutoff are retained. Minimum `0.0`. Maximum `1.0`. |
+| `max_iter` | `int` | `3` | Number of fits. Reconsider all pairs after each fit. Minimum `1`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_robust_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L235) · [`n4m_domain_adaptation_robust_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L238) · [`n4m_domain_adaptation_robust_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L240) · [`n4m_domain_adaptation_robust_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L246) · [`n4m_domain_adaptation_robust_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L243). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_robust_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L235) · [`n4m_domain_adaptation_robust_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L238) · [`n4m_domain_adaptation_robust_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L240) · [`n4m_domain_adaptation_robust_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L246) · [`n4m_domain_adaptation_robust_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L243). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RobustDirectStandardization(*, fit_intercept=True, ridge=0, trim_quantile=0.9, max_iter=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7525).
+**Python (source-verified):** [`RobustDirectStandardization(*, fit_intercept=True, ridge=0, trim_quantile=0.9, max_iter=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7568).
 
 ```python
 from n4m.roles import RobustDirectStandardization
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`RobustDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8213).
+**JavaScript / WASM (source-verified):** [`RobustDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8228).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -97,7 +97,7 @@ No single canonical paper defines this implementation. It robustifies direct sta
 
 ### Mathematical principle
 
-A global affine DS map is fit on paired spectra. After each fit, row residual norms are computed and only rows at or below `trim_quantile` are retained for the next fit, up to `max_iter`; optional ridge regularization remains active.
+First fit direct standardization on all pairs. After each fit, score every pair by its Euclidean residual norm. Retain all pairs at or below the selected quantile for the next fit. The ridge penalty applies to slopes only.
 
 ### Appropriate uses
 
@@ -105,13 +105,11 @@ Instrument transfer with a small proportion of mismatched or corrupted paired st
 
 ### Limits and validation
 
-Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it. With fewer pairs than `n_features + 1`, or spectra of lower rank, it returns the minimum-norm map of `DirectStandardization` and cannot trim a pair.
+If the retained count would be at most the number of source channels, the next fit uses every pair. Otherwise even valid extremes may be discarded. The final selection does not trigger an extra fit.
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.RobustDirectStandardization` calls `n4m_domain_adaptation_robust_direct_standardization_*`; trimming is implemented in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_domain_adaptation_robust_direct_standardization_*` lifecycle in libn4m.
+The first fit uses all standards. A previously excluded pair can re-enter because every fit scores the entire set.
 
 ### Sources and provenance
 
@@ -119,14 +117,9 @@ https://doi.org/10.1021/ac00023a016; https://github.com/GBeurier/nirs4all-method
 
 ## Qualification
 
-The primary reference uses sklearn.linear_model (paired transfer) (composed stock primitives).
-Trimmed refits. With positive ridge include the intercept as a penalized design column.
+Comparison with sklearn.linear_model (paired transfer).
 
-An exact planted affine map is recovered from full-rank paired standards.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_catalog_analytic_profiles.py:test_robust_direct_standardization_retains_an_exact_affine_map`
+Trimmed refits. A positive ridge leaves the intercept free.
 
 
 ---

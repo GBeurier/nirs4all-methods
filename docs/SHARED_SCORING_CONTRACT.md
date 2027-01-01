@@ -2,7 +2,7 @@
 
 The DAG-owned [numerical fixture](../parity/fixtures/shared_scoring_numerical.v1.json)
 and [owner contract](https://github.com/GBeurier/dag-ml/blob/main/docs/contracts/shared_scoring_numerical.v1.md)
-freeze a bounded phase-2 agreement before migration. DAG-ML owns metric meaning,
+define the cases used to check agreement. DAG-ML owns metric meaning,
 context, stable-identity joins, per-output observed-cell filtering, reductions
 and selection. Methods provides kernels. No alternate implementation or full
 Python reference artifact is replaced.
@@ -44,10 +44,8 @@ Finite comparisons use the fixture's absolute-plus-relative tolerance:
 `1e-12 + 1e-12 * abs(expected)`. These small cases do not claim universal parity,
 full numerical-domain coverage or agreement between every alternate metric API.
 
-The [receipt](../parity/fixtures/shared_scoring_numerical.v1.provenance.json)
-pins the upstream URL, commit at fixture creation, source path and exact-byte
-SHA-256 over exact file bytes, distinct from TCV1 semantic canonicalization. The source fixture is new, uncommitted work above that creation
-base commit. Standalone native tests use the pinned copy without a DAG checkout.
+The [provenance record](../parity/fixtures/shared_scoring_numerical.v1.provenance.json)
+pins the upstream URL, commit at fixture creation, source path and SHA-256 over the file bytes, distinct from TCV1 semantic canonicalization. The upstream file can change independently. Standalone native tests use the pinned copy without a DAG checkout.
 Run `python3 parity/check_shared_scoring_fixture.py --dag-ml-repo ../dag-ml`
 to verify all four exact copies: canonical source, Methods, R package-local and
 crate-local test fixtures. Without an available source the checker explicitly
@@ -57,7 +55,7 @@ The persisted R regression is
 `bindings/r/n4m/tests/testthat/test-shared-scoring.R`. Run it with `R_LIBS`
 pointing to a package linked against the changed native build; set
 `N4M_SHARED_SCORING_FIXTURE` only for an explicit qualification override. The
-package ships the exact shared fixture and its provenance receipt in
+package ships the exact shared fixture and its provenance record in
 `bindings/r/n4m/inst/extdata`; the test defaults to
 `system.file("extdata", "shared_scoring_numerical.v1.json", package = "n4m")`
 and fails if the fixture is missing. The drift checker verifies this copy's
@@ -123,6 +121,6 @@ values. Every completed trial and the AUTO winner are checked: strict minimum
 for RMSE/MSE/MAE, strict maximum for R²; the first completed best candidate is
 retained on exact ties. Near-constant cases include exact ties across different
 components. The result exposes the winning parameters and score, not its trial ID.
-This is selection only, with no final refit. The other five eligible estimator
+This is selection only, with no final refit. Other estimator
 routes, R/WASM/MATLAB tuning execution, masked/weighted contexts and a universal
 PLS-fit or tuning certification remain outside this qualification.

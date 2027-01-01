@@ -43,10 +43,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: >-
-  Score-augmented paired calibration transfer. Compute leading source scores from centred paired
-  standards, append the weighted scores to the original predictors and fit an affine ridge map to
-  the target standards. Transform uses the stored source score basis and fitted map.
+notes: "Transfer paired standards between instruments using source channels and their weighted scores. The fitted intercept is unpenalized."
 c_surface:
   - "n4m_transform_saps_create"
   - "n4m_transform_saps_destroy"

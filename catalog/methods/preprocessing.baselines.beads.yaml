@@ -43,7 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
-notes: "The native banded-QR implementation returns the input minus its BEADS baseline. At 30 fixed updates the native baseline meets the original profile budget against the agreeing 50- and 80-digit controls. Refining each update in peak coordinates brings the full uniform baseline map within the MF6 bounds. Stock pybaselines uses BᵀB + AᵀMA, which squares the condition number of the stacked operator. The qualification records strict errors, peak κ₂ over rows and iterations, and the bound 4 × κ₂ × 2⁻⁵³ × max(||input||∞, ||reference||∞)."
+notes: "The output contains the estimated peaks plus the high-frequency residual. Scale the three penalties to the units of the spectrum."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

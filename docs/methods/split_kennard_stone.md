@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_kennard_stone_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L77) · [`n4m_model_selection_kennard_stone_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L79) · [`n4m_model_selection_kennard_stone_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L80). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_kennard_stone_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L77) · [`n4m_model_selection_kennard_stone_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L79) · [`n4m_model_selection_kennard_stone_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L80). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9187).
+**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9241).
 
 ```python
 from n4m.roles import KennardStone
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9951).
+**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9969).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,7 +86,7 @@ Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11
 
 ### Mathematical principle
 
-Compute all Euclidean distances in X, initialize the training set with the globally farthest pair, then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For n samples, `test_size` gives $n_{test}=\lceil n\,test\_size\rceil$ and the remaining maximin points are training.
+Compute pairwise distances in X, initialize the training set with the globally farthest pair, then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For n samples, `test_size` gives $n_{test}=\lceil n\,test\_size\rceil$ and the remaining maximin points are training.
 
 ### Appropriate uses
 
@@ -94,7 +94,7 @@ Constructing a calibration set that covers X-space while reserving the complemen
 
 ### Limits and validation
 
-It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y. The test complement is not an IID random sample. Distances are Euclidean on the raw columns, and the first training pair is the first maximum of the distance matrix (NumPy `argmax` order).
+Distances are Euclidean on the original columns by default. Use `metric` to change the distance or `pca_components` to project X first. Call `split(X)` without y. The remaining test rows may underrepresent extreme spectra.
 
 ### Implementation
 

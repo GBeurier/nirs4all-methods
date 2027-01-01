@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`DynamicPLS(*, n_components=2, lags=1, scale=True, tol=1e-12, max_iter=1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4656).
+**Python (source-verified):** [`DynamicPLS(*, n_components=2, lags=1, scale=True, tol=1e-12, max_iter=1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4678).
 
 ```python
 from n4m.roles import DynamicPLS
@@ -35,7 +35,7 @@ result = n4m.procedure('models.pls.dynamic_pls', X_train, struct(), X_target, y_
 
 Use training spectra and their measured responses. Supply target spectra on the same grid. Keep each sequence in time order.
 
-**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5017).
+**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5023).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -79,11 +79,15 @@ Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeli
 
 ### Mathematical principle
 
-Learn one predictor direction and lag weights jointly, then regress each response score on the current and preceding predictor scores. Deflate the aligned response rows only.
+Estimate a predictor direction shared by all lags and a lag direction by alternating normalized covariance updates. Fit a least-squares inner model and remove the explained score contributions.
+
+Let $s$ be `lags`, $Y_s$ the responses from row $s+1$ onward and $X_{s-i}$ the matching predictors delayed by $i$ rows. Alternate updates of unit vectors $q,w,\beta$ to maximize $q^\top Y_s^\top\sum_{i=0}^s\beta_i X_{s-i}w$. Set $t=Xw$ and form $T_s$ with the current score and its $s$ lags. Regress $Y_s q$ on $T_s$ to get $a=T_s^+Y_s q$. Subtract $T_s a q^\top$ from $Y_s$ and $tp^\top$ from X, where $p=X^\top t/(t^\top t)$.
 
 ### Appropriate uses
 
-Use for equally spaced time series with delayed effects. Preserve chronological order.
+Model a time-ordered response using current and lagged latent spectral scores.
+
+Supply a chronological calibration sequence and a separate chronological query sequence. Each must belong to a single run with uniform sampling intervals. Align labels to the current observation.
 
 ### Limits and validation
 
@@ -96,6 +100,10 @@ The compact SVD solves the inner regression. The procedure returns coefficients 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+## Qualification
+
+Comparison with [trendfitter.models.DiPLS 0.0.6](https://pypi.org/project/trendfitter/0.0.6/).
 
 ## Catalog note
 

@@ -51,7 +51,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "This n4m-original correlation-weighted SNV retains the historical n4m_transform_vsn_* ABI. The separate preprocessing.scatter.vsn method implements Rabatel et al. (2020)."
+notes: ""
 c_surface:
   - "n4m_transform_vsn_create"
   - "n4m_transform_vsn_destroy"

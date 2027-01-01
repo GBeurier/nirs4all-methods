@@ -47,7 +47,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Dayal, B. S. & MacGregor, J. F. (1997). Improved PLS algorithms. Journal of Chemometrics 11(1), 73–85. https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23"
-notes: "Sample-weighted PLS. X and Y are centred with weighted means and, as the center_* / scale_* flags declare, scaled by weighted standard deviations; the rows are multiplied by sqrt(w) and PLS is fitted on that design (NIPALS by default, SIMPLS on request) without centring it again. Several responses use the exact dominant directions."
+notes: "Weighted means and standard deviations use only positive-weight observations. The default variance correction uses their count."
 c_surface:
   - "n4m_estimators_weighted_pls_fit"
 estimator:

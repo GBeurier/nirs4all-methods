@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_derivative_*`
 
 ## Description
 
-Finite-difference derivative along the wavelength axis.
+Compute successive finite differences to emphasize changing spectral intensities.
 
 ## Parameters
 
@@ -15,9 +15,9 @@ Finite-difference derivative along the wavelength axis.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L35) · [`n4m_transform_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L37) · [`n4m_transform_derivative_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L38) · [`n4m_transform_derivative_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L30) · [`n4m_transform_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L35) · [`n4m_transform_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L37) · [`n4m_transform_derivative_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L38) · [`n4m_transform_derivative_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L30) · [`n4m_transform_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Derivate(*, order=1, delta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6130).
+**Python (source-verified):** [`Derivate(*, order=1, delta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6173).
 
 ```python
 from n4m.roles import Derivate
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Derivate.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6636).
+**JavaScript / WASM (source-verified):** [`Derivate.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6651).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -107,9 +107,7 @@ Differencing amplifies high-frequency noise, shortens the feature axis, and assu
 
 ### Implementation
 
-`n4m.transform.smoothing.Derivate` calls `n4m_transform_derivative_*`; repeated difference kernels are in `preprocessing/derivatives/derivate.c`.
-
-The ABI-2 implementation is the `n4m_transform_derivative_*` lifecycle in libn4m.
+Apply one forward difference per pass. Divide each difference by the channel spacing.
 
 ### Sources and provenance
 
@@ -117,28 +115,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: numpy.diff (unit spacing) 1.26.4.
-Unit spacing only. Orders one, two and four on three spectral widths.
-
-[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.diff.html)
-
-n=order; axis=1; delta=1. 9/9 portable CLI cells passed exactly. Nonunit physical spacing is checked analytically.
-
-- Secondary: Octave diff 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-- Secondary: base::diff 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+Comparison with [numpy.diff (unit spacing) 1.26.4](https://numpy.org/doc/1.26/reference/generated/numpy.diff.html).
 
 Unit spacing only. Orders one, two and four on three spectral widths.
-Entire output matrix.
-
-9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
-
-Sample 3x² + 5x + 7 every 0.25 units and use order two.
-A constant value of six at every retained channel.
-
-Exact binary64 output.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_derivate_nonunit_spacing_quadratic`
 
 
 ---

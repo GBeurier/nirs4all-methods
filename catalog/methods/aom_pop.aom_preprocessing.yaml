@@ -44,9 +44,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Eilers, P. (2003). A Perfect Smoother. https://doi.org/10.1021/ac034173t"
-notes: >-
-  Original Methods fixed-bank linear preprocessing. Soft gating uniformly averages the
-  transformed views. Hard gating applies the first operator in the ordered bank.
+notes: "Soft gating averages the transformed spectra with equal weights. Hard gating selects the first operator in the ordered bank."
 c_surface:
   - "n4m_model_selection_aom_preprocessing_fit"
 estimator:

@@ -4,13 +4,13 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_local_warp_*`
 
 ## Description
 
-Random local wavelength warping.
+Simulate local wavelength registration errors with a piecewise linear displacement.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_control_points` | `int` | `5` | Number of regularly placed anchors defining the smooth distortion. Minimum `1`. |
+| `n_control_points` | `int` | `5` | Number of equally spaced shift controls. Use at least two. |
 | `max_shift` | `double` | `1.0` | Maximum magnitude of the wavelength displacement at a control point. Minimum `0.0`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_local_warp_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L41) · [`n4m_augmentation_local_warp_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L35) · [`n4m_augmentation_local_warp_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L44). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_local_warp_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L41) · [`n4m_augmentation_local_warp_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L35) · [`n4m_augmentation_local_warp_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L44). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalWarp(*, n_control_points=5, max_shift=1, seed=None, distribution='uniform', shift_std=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2597).
+**Python (source-verified):** [`LocalWarp(*, n_control_points=5, max_shift=1, seed=None, distribution='uniform', shift_std=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2591).
 
 ```python
 from n4m.roles import LocalWarp
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.wavelength.local_warp', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LocalWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2729).
+**JavaScript / WASM (source-verified):** [`LocalWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2723).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -81,35 +81,29 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Bibliographic source
 
-No paper is canonical for this exact local-warp heuristic. The native source, rather than the historical cubic Python variant, defines the shipped behavior.
+No paper is canonical for this piecewise linear wavelength perturbation.
 
 ### Mathematical principle
 
 Choose `n_control_points` equally spaced wavelengths, draw their shifts from $U(-m,m)$ where $m$ is `max_shift`, linearly interpolate the shift field $s_i(\lambda)$, and compute $X'_i(\lambda)=X_i(\lambda-s_i(\lambda))$ by linear interpolation. With `distribution=normal`, the shifts are normal with mean zero and standard deviation `shift_std`.
 
+Draw shifts at ordered control wavelengths and interpolate a displacement field between them. Resample the intensities from the resulting displaced axis onto the requested output grid.
+
 ### Appropriate uses
 
-Robustness to smooth, non-uniform wavelength calibration distortions.
+Simulate local wavelength registration errors with a piecewise linear displacement.
 
 ### Limits and validation
 
-The current C implementation uses piecewise-linear control interpolation; it deliberately differs from the older cubic `splrep/splev` oracle. Large shifts can fold the query grid or create endpoint plateaus.
+Use displacements small enough to preserve wavelength ordering. Large displacements can fold the sampling grid or produce endpoint plateaus.
 
 ### Implementation
 
-Python role API `n4m.augmentation.wavelength.LocalWarpAugmenter`; ABI 2 family `n4m_augmentation_local_warp_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_local_warp_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/wavelength/local_warp.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/local_warp.h
-
-## Qualification
-
-No published implementation verified.
-
-- Secondary: numpy.random.Generator normal control points and numpy.interp 2.4.6 (`equivalent-on-domain`). distribution=normal with the same PCG64 seed and a wavelength axis.
 
 
 ---

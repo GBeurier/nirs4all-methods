@@ -4,20 +4,20 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_detrend_*`
 
 ## Description
 
-Polynomial baseline subtraction.
+Remove broad trends that can obscure narrower absorption features.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `polyorder` | `int` | `1` | Highest degree of the polynomial used to describe the spectral background. Minimum `0`. |
+| `polyorder` | `int` | `1` | Trend degree. The default is linear. Barnes et al. (1989) used degree 2. Minimum `0`. |
 | `bp` | `int_array` | `[]` | Interior zero-based breakpoints in strictly increasing order. Fit a separate polynomial on each interval. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_detrend_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L14) · [`n4m_transform_detrend_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L16) · [`n4m_transform_detrend_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L17). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_detrend_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L14) · [`n4m_transform_detrend_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L16) · [`n4m_transform_detrend_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L17). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Detrend(*, polyorder=1, bp=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5904).
+**Python (source-verified):** [`Detrend(*, polyorder=1, bp=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5947).
 
 ```python
 from n4m.roles import Detrend
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Detrend.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6390).
+**JavaScript / WASM (source-verified):** [`Detrend.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6405).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -95,7 +95,7 @@ Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-T
 
 ### Mathematical principle
 
-For each row, least squares fits a polynomial of degree `polyorder` against the channel position (0, 1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and subtracts the fitted curve. Degree zero removes the row mean, degree one removes offset and slope, and higher degrees remove progressively curved backgrounds.
+Map equally spaced channel positions to $[-1,1]$ in each interval. Fit a polynomial by least squares and subtract it. Degree zero removes the mean. Degree one removes the offset and slope.
 
 ### Appropriate uses
 
@@ -107,9 +107,7 @@ A high polynomial degree can remove broad chemical bands or oscillate near edges
 
 ### Implementation
 
-`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise least-squares fit is implemented in `preprocessing/baselines/detrend.c`. Primary reference: `scipy.signal.detrend` (established package). Secondary reference: Python `pybaselines.Baseline.poly` (pybaselines 1.2.1, D. Erb, established package, `poly_order = polyorder`), `equivalent`: max abs difference 1.2e-14 (worst budget ratio 0.001, atol 1e-12 + rtol 1e-10) for polynomial orders 0 to 3 on the three campaign scenarios. Parity test: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.
-
-The ABI-2 implementation is the `n4m_transform_detrend_*` lifecycle in libn4m.
+The default degree is 1, as in SciPy 1.17.1. Set `polyorder=2` for the quadratic trend described by Barnes et al. (1989).
 
 ### Sources and provenance
 

@@ -1,31 +1,28 @@
-# AOM calibration contracts (ABI 2.15)
+# AOM calibration
 
-The production entry points are `n4m.model_selection.AOMPLSRegressor`,
-`AOMRidgeRegressor`, `FastAOMPLSRegressor`, `FastAOMRidgeRegressor`, and
-`n4m.ensemble.LinearRidgeStackRegressor`. They use the native numerical engine.
-The AOM research repository may forward these names through `aom_nirs.calibration`;
-the dependency goes from AOM to methods. Methods does not import AOM.
-The LVSE extension is unreleased; project version 1.2.1 alone does not identify
-this working tree. Use ABI 2.15 plus source and native-library hashes.
+The first four regressors below belong to `n4m.model_selection`. The linear
+ridge stack belongs to `n4m.ensemble`.
 
-## Versioned protocols
+## Choosing a calibration
 
-| Entry point | Selection and deployment contract |
+| Regressor | How the model is selected |
 |---|---|
-| AOMPLSRegressor | `global-pls-branch-cv-v1`; exhaustive branch/chain and SIMPLS prefix selection, then final refit. |
-| AOMRidgeRegressor | `global-ridge-branch-cv-v1`; exhaustive branch/chain and Ridge alpha selection, one eigendecomposition per fold/view. |
-| FastAOMPLSRegressor | `fast-pls-branch-cv-v1`; covariance screen on each training fold, validate its leader, then screen/refit on all calibration rows. |
-| FastAOMRidgeRegressor | `fast-ridge-branch-cv-v1`; experimental Ridge extension of the same screen. PLS speed/accuracy evidence does not validate this extension. |
-| LinearRidgeStackRegressor | `linear-ridge-stack-nested-oof-v1`; strict-linear base views, inner-CV base tuning for each OOF fold, Ridge meta-head on OOF predictions, affine export. |
+| AOMPLSRegressor | Compare all branches, chains and SIMPLS component counts by cross-validation. Refit the winner. |
+| AOMRidgeRegressor | Compare all branches, chains and penalties. One eigendecomposition per fold and view serves all penalties. |
+| FastAOMPLSRegressor | Screen candidates by covariance within each training fold. Validate the leading candidate and repeat the screen on all calibration rows. |
+| FastAOMRidgeRegressor | Apply the same screening procedure to ridge regression. |
+| LinearRidgeStackRegressor | Tune each base model inside each training fold. Fit ridge regression to the out-of-fold predictions. |
 
 The `strict10-gaussian-density-v2` bank is identity; SG smooth (11,2)/(21,3);
 SG first derivative (11,2)/(21,3); SG second derivative (11,2); detrend degree
 1/2; and Gaussian sigma 1/2. Widths are channel counts. SG uses unit spacing
 and zero padding. Gaussian kernels are sampled densities
 `exp(-x*x/(2*sigma*sigma))/(sigma*sqrt(2*pi))`, truncated at four sigmas, with
-zero padding. This corrects the earlier unnormalized bank, whose Ridge scores
-did not reproduce the paper. The generic operator still defaults to discrete
-sum normalization; descriptor mode 0 is unnormalized, 1 is discrete-normalized,
+zero padding. In the first and last half-window, smoothing changes the level
+and a derivative can retain a constant offset. Remove offsets before filtering
+or exclude the affected channels after filtering.
+The generic Gaussian operator uses discrete sum normalization by default.
+For this operator, descriptor mode 0 is unnormalized, 1 is discrete-normalized,
 and 2 is density-normalized. The versioned bank passes `(sigma, 4, 2)`.
 
 The optional `lvse` bank extension adds fold-local fitted terminals to each
@@ -41,8 +38,8 @@ at most once, in every order, with identity a separate singleton. Cumulative
 counts are 10/62/206 at depth 1/2/3. Ties follow `(length, signature)` order.
 Default branches are raw/SNV/MSC; SNV uses population standard deviation
 (`ddof=0`), MSC uses a training-only reference. Centering is fitted per fold.
-Default CV is three contiguous folds; pass explicit `fold_ids` to reproduce a
-shuffled protocol. PLS tests prefixes 1..25 (unavailable prefixes get infinite
+The default split uses three contiguous folds. If rows are sorted by response,
+supply `fold_ids` or shuffle independent samples before fitting. PLS tests prefixes 1..25 (unavailable prefixes get infinite
 error). Default Ridge grids have 50 log-spaced factors 1e-6..1e6 multiplied by
 `trace(Xc @ Xc.T)/n` from raw calibration X. Explicit alphas are absolute.
 Scores are the mean of fold RMSEs, not pooled validation RMSE.
@@ -81,19 +78,14 @@ inference and deployment storage, while the complete OOF/base/meta training
 still has to run. `predict_uncompressed` is retained for auditing. The exported
 `AffinePredictor` contains no base models, OOF predictions or training data.
 
-## Historical names are distinct contracts
+## Related calibrations
 
-Existing `aom_search` functions and `NativeAOM*` wrappers keep their behavior.
-The historical selector defaults (nine operators and three PLS components),
-strict-only Ridge global selector (four alphas and CV 5), superblocks, MKL,
-simplex Ridge blender, and hard/soft/sparse chain models are not aliases for
-these branch-aware protocols. A Ridge meta-model permits signed weights and
-an intercept; it is not a simplex blender.
-
-In particular, research `AOMRidgePLS`/`SingleChainPLSRidge` applies Ridge to PLS
-scores; native `ridge_pls` applies PLS to an L2-augmented design. Their latent
-spaces and tuning grids differ. `aom_chain_ridge_pls` uses the latter and is
-not a parity port of the former. See [Ridge-PLS](ridge_pls.md).
+[AOM-PLS](aom_pls.md) selects one of nine operators and up to 15 components
+by default. [Global Ridge](aom_ridge_global.md) uses four penalties and
+five folds. Both use a single linear transformation of the spectra.
+The [chain selector](aom_chain_ridge_pls.md) fits PLS on an augmented
+matrix with `policy="grid"` and applies ridge to the PLS scores with
+`policy="single"`. The two penalties have different meanings.
 
 ## Estimator fit result
 
@@ -127,39 +119,6 @@ operator), `rmse_curves` (operators x components) and the bank it screened
 cross-validation of the training data passed to `fit`. They describe the
 internal selection and are not outer out-of-fold or test scores.
 
-Method results carry no strings, so hosts format chain and operator names from
-these descriptors. An owner string entry is tracked as ecosystem debt
-TD-2026-11-19-01.
-
-## Verification
-
-`bindings/python/tests/test_aom_calibration.py` checks the complete candidate
-Ridge curves against independent SciPy operator matrices and sklearn Ridge,
-plus branch state, grammar, cloning and serialization. `test_linear_ridge_stack.py`
-checks native compression with multiple outputs/intercepts, fixed-alpha OOF
-stack parity against sklearn, and export independence from the training object.
-Benchmarks should compare to both separate base predictions and a batched
-`(X @ B + b) @ w + bm` baseline, with the same test matrix and alternating order.
-
-The stack uses pooled validation RMSE for base and meta alpha selection, matching
-the generic native sweep; this differs from the mean-fold RMSE used by the
-branch-aware calibration facades. On near-square/wide inputs (`p > n/2`), its
-internal single-view adapter reuses one smaller-Gram eigendecomposition per
-fold across all alphas; tall inputs keep the moment sweep. The route depends
-only on dimensions. This avoids the generic sweep's repeated design-fit
-fallback on wide spectra while preserving its selection criterion.
-
-With BLAS builds, `N4M_AOM_WITH_LAPACKE=ON` (default) detects whether the linked
-BLAS provides LAPACKE and uses `LAPACKE_dsyevd` for this calibration eigenpath.
-Detection failure or an explicit `OFF` retains the portable implementation.
-The option is scoped to this new AOM path; other native eigensolvers are unchanged.
-Record the build option and backend with timing results.
-
-If the eigensolver fails to converge on a degenerate view, the calibration path falls back to the existing direct native Ridge solver on the same alpha grid. It keeps the candidate and its original CV criterion.
-
-The global native calibration facade currently materializes each candidate view
-for its model path, while FastAOM materializes only the screened fold leaders.
-Protocol conformance does not imply the same internal execution strategy as the
-independent covariance/adjoint Python reference. Runtime results must identify
-the actual implementation snapshot; Python-reference timings cannot be relabelled
-as timings of these new native facades.
+The linear Ridge stack pools validation residuals across all folds to
+select base and meta penalties. Branch calibration gives each fold RMSE
+the same weight. These criteria can select different penalties.

@@ -119,8 +119,9 @@ def test_affine_estimator_base_is_not_a_scientific_operator() -> None:
         operator["class"] for operator in operators
     }
 
+# A page without a scientific record adds a third column, which does not match.
 _COVERAGE_ROW = re.compile(
-    r"^\| `([^`]+)` \| \[([^]]+)\]\(([^)]+)\) \| (\w+) \|$", re.MULTILINE
+    r"^\| `([^`]+)` \| \[([^]]+)\]\(([^)]+)\) \|$", re.MULTILINE
 )
 _RETIRED_ROUTE = re.compile(
     r"(?:^\s*(?:from|import)\s+pls4all\b|library\(pls4all\)|"
@@ -165,9 +166,8 @@ def _coverage_pages(out: Path) -> dict[str, Path]:
     rows = _COVERAGE_ROW.findall((out / "coverage.md").read_text(encoding="utf-8"))
     assert CATALOG_IDS
     assert len(rows) == len(CATALOG_IDS)
-    assert {method_id for method_id, _label, _page, _source in rows} == CATALOG_IDS
-    assert all(source == "curated" for _method_id, _label, _page, source in rows)
-    page_for = {method_id: out / page for method_id, _label, page, _source in rows}
+    assert {method_id for method_id, _label, _page in rows} == CATALOG_IDS
+    page_for = {method_id: out / page for method_id, _label, page in rows}
     missing = [
         str(page.relative_to(out)) for page in page_for.values() if not page.is_file()
     ]

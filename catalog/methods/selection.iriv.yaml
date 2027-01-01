@@ -42,7 +42,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Yun, Y.-H., Wang, W.-T., Tan, M.-L., Liang, Y.-Z., Li, H.-D., Cao, D.-S., Lu, H.-M. & Xu, Q.-S. (2014). A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration. Analytica Chimica Acta 807, 36-43. https://doi.org/10.1016/j.aca.2013.11.032"
-notes: "Score binary variable subsets by PLS cross-validation, remove uninformative variables using the Mann–Whitney comparison, then run backward elimination. The native refuses an infeasible small round.\n\nThree cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization."
+notes: "Compare the RMSECV of subsets with and without each variable. With fewer than five survivors, continue to backward elimination. The libpls_1_95 preset centres the data during mask comparisons and refuses rounds with fewer than five variables."
 c_surface:
   - "n4m_feature_selection_iriv_select_v2"
   - "n4m_feature_selection_iriv_select"

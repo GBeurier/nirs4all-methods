@@ -53,10 +53,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
-notes: >-
-  Fit minimum-norm least squares through the origin on a clipped window for each target,
-  as in Spectral Predict. Centered local PLS requires two rows and clips the component count
-  to the window width and sample rank bound. An optional global model can be blended in.
+notes: "The default fits a minimum-norm map through the origin for each target wavelength. Local PLS requires at least two training rows."
 c_surface:
   - "n4m_domain_adaptation_pds_fit"
 estimator:

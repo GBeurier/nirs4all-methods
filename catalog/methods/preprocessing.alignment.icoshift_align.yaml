@@ -73,17 +73,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202. https://doi.org/10.1016/j.jmr.2009.11.012"
-notes: |
-  Score each consecutive interval by a signed zero-padded cross-product, using the first maximizing
-  lag and endpoint replication. The authors' icoshift.m 3.0 comparison uses tail_mode=align and
-  lag_bounds=manual under GNU Octave 10.3. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail. Under Octave the stock code can switch to magnitude
-  ordering when its inverse FFT retains a tiny imaginary part; MATLAB returns a real array for that
-  conjugate-symmetric input. This is a property of the reference runtime. Manual mode requires aligned intervals to be
-  longer than max_shift. To
-  replay explicit pyicoshift 0.0.3 windows, use tail_mode=keep_last with matching manual lags.
-  This copies the final interval even at full width. For whole-spectrum pyicoshift use
-  tail_mode=align, one interval and lag_bounds=half_interval, which uses floor(interval length/2)
-  for each side.
+notes: "Use tail_mode=keep_last for the explicit windows of pyicoshift 0.0.3. To align a whole spectrum with half its length as the lag bound, use a single interval, tail_mode=align and lag_bounds=half_interval."
 c_surface:
   - "n4m_transform_icoshift_align_create"
   - "n4m_transform_icoshift_align_destroy"

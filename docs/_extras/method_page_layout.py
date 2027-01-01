@@ -9,6 +9,7 @@ from functools import cache, partial
 from html import escape
 from pathlib import Path
 
+from large_data import speed_table
 from markdown_it import MarkdownIt
 from method_article import article, parameter_notes, parameter_table
 from method_benchmark_tables import VALIDATION_SLOT
@@ -336,6 +337,7 @@ def layout_method(
                     declaration.get("no_reference") or "",
                     science.get("reference_notes", ""),
                 ),
+                _developer("Speed on large data", speed_table(identifier)),
                 _developer("C interface (ABI) and public headers", _c_interface(method)),
                 _developer(
                     "Implementation and source files",

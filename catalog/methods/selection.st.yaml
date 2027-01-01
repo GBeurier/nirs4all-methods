@@ -50,7 +50,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Saebo, S., Almoy, T., Aaroe, J. & Aastveit, A. H. (2008). ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS. Journal of Chemometrics 22(1), 54-62. https://doi.org/10.1002/cem.1101"
-notes: "Choose the component count and shrinkage pair by minimum cross-validation PRESS. The final support contains the nonzero fitted coefficients.\n\nplsVarSel::stpls is the partial-output primary: its PRESS grid, and the coefficients and support at the first PRESS minimum."
+notes: "Select the component count and shrinkage by minimum cross-validation PRESS. Compare the PRESS grid and fitted coefficients at the first minimum with plsVarSel 0.10.0 stpls."
 c_surface:
   - "n4m_feature_selection_st_select_v2"
   - "n4m_feature_selection_st_select"

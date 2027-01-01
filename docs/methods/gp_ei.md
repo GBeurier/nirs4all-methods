@@ -1,6 +1,6 @@
 # `gp_ei` — Gaussian-process Bayesian optimization (Expected Improvement)
 
-**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_GP_EI` · **since:** ABI 2.1 (F4)
+**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_GP_EI`
 
 Bayesian optimization with a Gaussian-process surrogate and the Expected
 Improvement acquisition. Once at least `max(n_startup_trials, 2)` completed,
@@ -10,16 +10,9 @@ maximises EI over a random acquisition batch. It is intended for smooth,
 low-dimensional, expensive objectives where spending compute to pick the next
 point can be worthwhile.
 
-The surrogate is deliberately simple and dependency-free:
+Scores are centred and divided by their population standard deviation (divisor $n$). Constant scores become zeros. The squared-exponential kernel uses unit variance and a squared length scale equal to half the median pairwise squared distance. The fit adds $10^{-6}$ to the kernel diagonal before Cholesky factorization.
 
-- **Kernel:** squared-exponential (RBF), unit signal variance on standardised
-  targets, lengthscale from the **median pairwise distance** heuristic (no
-  marginal-likelihood inner loop — robust and cheap).
-- **Fit:** `K + 1e-6·I`, dense Cholesky, `α = K⁻¹y` by forward/back substitution
-  (from-scratch, in `gp.cpp`; fine for the trial counts NIRS finetuning uses).
-- **Acquisition:** EI with a small exploration margin `ξ = 0.01`, maximised by
-  random search over 64 candidates per ask (direction-symmetric — MAXIMIZE is
-  handled by negating the posterior mean).
+The improvement margin is 0.01 in standardised score units. Only 64 random candidates compete at each step. This can miss a narrow optimum as the number of dimensions grows.
 
 The GP models every numeric axis (`int`, `float`, `log_int`, `log_float`) in unit
 space; stepped and integer observations are recorded after snapping. Categorical
@@ -44,15 +37,6 @@ n4m_optimizer_options_init(&opts);
 opts.sampler = N4M_SAMPLER_GP_EI;
 opts.n_startup_trials = 8;   // explicit override; options_init() defaults to 10
 ```
-
-## Parity
-
-- **Tier C** (self-consistency + convergence): GP-fitting details (lengthscale
-  policy, acquisition optimizer) differ across libraries, so there is no
-  bit-exact external reference. The C++ tests check minimization, maximization,
-  categorical-only and degenerate-history behavior. Track-Q commits the native
-  `gp_ei_sphere2` trace as an acceptance target for future bindings; it does not
-  yet cover every pruner or mixed-space combination.
 
 ## References
 

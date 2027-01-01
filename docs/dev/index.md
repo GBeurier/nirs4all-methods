@@ -1,7 +1,7 @@
 # Development
 
 Build, test, and release guides for contributors, with implementation assessments
-and reference gates for native methods.
+and reference tests for native methods.
 
 ```{toctree}
 :maxdepth: 1

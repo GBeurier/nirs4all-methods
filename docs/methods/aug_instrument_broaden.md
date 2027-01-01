@@ -4,16 +4,16 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_instrument_broaden_*`
 
 ## Description
 
-Instrumental spectral broadening via Gaussian convolution.
+Simulate measurements from an instrument with lower wavelength resolution.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `fwhm` | `double` | `5.0` | Fixed full width at half maximum in wavelength units. Minimum `0.0`. |
+| `fwhm` | `double` | `5.0` | Strictly positive fixed FWHM in axis units, also required in range mode. |
 | `use_fwhm_range` | `bool` | `false` | Draw a broadening width from a range instead of using the fixed FWHM. |
-| `fwhm_low` | `double` | `3.0` | Lower bound on sampled full width at half maximum in wavelength units. Minimum `0.0`. |
-| `fwhm_high` | `double` | `8.0` | Upper bound on drawn full width at half maximum in wavelength units. Minimum `0.0`. |
+| `fwhm_low` | `double` | `3.0` | Positive minimum FWHM for range sampling. |
+| `fwhm_high` | `double` | `8.0` | Maximum sampled FWHM, at least fwhm_low. |
 | `variation_scope` | `enum` | `"sample"` | Draw a separate perturbation for each spectrum or share it across the batch. Values are `sample`, `batch`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -21,9 +21,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_instrument_broaden_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L90) · [`n4m_augmentation_instrument_broaden_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L83) · [`n4m_augmentation_instrument_broaden_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L93). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_instrument_broaden_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L90) · [`n4m_augmentation_instrument_broaden_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L83) · [`n4m_augmentation_instrument_broaden_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L93). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`InstrumentBroaden(*, fwhm=5, use_fwhm_range=False, fwhm_low=3, fwhm_high=8, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2147).
+**Python (source-verified):** [`InstrumentBroaden(*, fwhm=5, use_fwhm_range=False, fwhm_low=3, fwhm_high=8, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2141).
 
 ```python
 from n4m.roles import InstrumentBroaden
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.scattering.instrument_broaden', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`InstrumentBroaden.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2194).
+**JavaScript / WASM (source-verified):** [`InstrumentBroaden.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2188).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,21 +86,23 @@ No single paper defines this implementation; Gaussian line-spread convolution is
 
 ### Mathematical principle
 
-Convert full width at half maximum to channel standard deviation as $\sigma_p=\mathrm{FWHM}/[2\sqrt{2\ln2}\,\Delta\lambda]$, where $\Delta\lambda$ is the median wavelength step (or 1 without wavelengths), and Gaussian-convolve each row. A fixed FWHM or uniform range may be used per row or batch.
+Convolve the spectra with a Gaussian on the sampled wavelength grid.
+
+Convert full width at half maximum to channel standard deviation as $\sigma_p=\mathrm{FWHM}/[2\sqrt{2\ln2}\,\Delta\lambda]$, where $\Delta\lambda$ is the absolute value of the median wavelength step (or 1 without wavelengths), and Gaussian-convolve each row. A fixed FWHM or uniform range may be used per row or batch.
 
 ### Appropriate uses
 
-Testing transfer across instruments with different spectral resolution.
+Simulate measurements from an instrument with lower wavelength resolution.
 
 ### Limits and validation
+
+Supply an increasing or decreasing axis, or omit it to measure FWHM in channels.
 
 The line-spread function is assumed Gaussian and stationary. Irregular wavelength grids are summarized by one median step, and broadening cannot sharpen a low-resolution spectrum.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.InstrumentalBroadeningAugmenter`; ABI 2 family `n4m_augmentation_instrument_broaden_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_instrument_broaden_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/instrument_broaden.c`.
 
 ### Sources and provenance
 
@@ -108,10 +110,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: scipy.ndimage.gaussian_filter1d 1.17.1.
-Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation.
+Comparison with [scipy.ndimage.gaussian_filter1d 1.17.1](https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter1d.html).
 
-3 cases, maximum absolute 4.44e-16 and relative 1.87e-13.
+The comparison uses a fixed FWHM on a regular grid with spacing 1 or 1.5, reflected edges and a Gaussian truncated at four standard deviations.
+
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_instrument_broaden`
 
 

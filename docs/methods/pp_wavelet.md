@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_transform_wavelet_*`
 
 ## Description
 
-Single-level DWT coefficient transform.
+Separate coarse absorption structure from finer variations in a spectrum.
 
 ## Parameters
 
@@ -15,9 +15,9 @@ Single-level DWT coefficient transform.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_wavelet_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L48) · [`n4m_transform_wavelet_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L51) · [`n4m_transform_wavelet_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L52) · [`n4m_transform_wavelet_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L55). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_wavelet_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L48) · [`n4m_transform_wavelet_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L51) · [`n4m_transform_wavelet_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L52) · [`n4m_transform_wavelet_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L55). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Wavelet(*, family='haar', mode='periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7573).
+**Python (source-verified):** [`Wavelet(*, family='haar', mode='periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7616).
 
 ```python
 from n4m.roles import Wavelet
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Wavelet.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8284).
+**JavaScript / WASM (source-verified):** [`Wavelet.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8299).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -107,9 +107,7 @@ The coefficients are shift-sensitive and their length/order depend on wavelet fa
 
 ### Implementation
 
-`n4m.transform.wavelet.Wavelet` wraps `n4m_transform_wavelet_*`; orchestration is in `preprocessing/wavelets/wavelet.c` and shared filters are in `wavelet_kernels.c`.
-
-The ABI-2 implementation is the `n4m_transform_wavelet_*` lifecycle in libn4m.
+Filter each row independently. The output contains the approximation band first and the detail band second.
 
 ### Sources and provenance
 

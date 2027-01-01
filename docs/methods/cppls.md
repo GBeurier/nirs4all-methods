@@ -1,13 +1,11 @@
 # `cppls` — Canonical Powered PLS (CPPLS)
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (R pls::cppls with lower = upper = gamma)
+ · _Parity reference_: **published reference** (R pls::cppls with lower = upper = gamma)
 
 ## Description
 
-CPPLS (Canonical Powered PLS, Indahl Liland & Næs 2009)
-
-> **Registry note** — R `pls::cppls 2.8.5` Canonical Powered PLS (lower=upper=0.5 default reduces to NIPALS PLS1 with X-only deflation for q=1). pls4all matches at ~8e-16. SIMPLS column-σ^γ variant via cfg.solver = SIMPLS.
+Extract canonical predictor–response directions for multivariate spectral calibration.
 
 ### Parameters
 
@@ -33,11 +31,16 @@ Indahl, U. G., Liland, K. H. & Næs, T. (2009). *Canonical partial least squares
 
 ### Mathematical principle
 
-Canonical Powered PLS combines PLS covariance information with a canonical-correlation criterion so that multivariate or class-coded responses can guide a common latent space. The loading weights are powers of the predictor--response correlations and of the predictor standard deviations, and X is deflated after each score.
+Centre the predictor and response columns, weight the predictors by powers of their correlation with the responses and of their standard deviation, and deflate the predictor block after each component. With several responses, a canonical correlation combines the weights of the responses into one direction. The response block stays fixed during component extraction.
+
+For predictor $j$ and response $k$, with correlation $c_{jk}$ and standard deviation $s_j$ in the current residual, each divided by its largest absolute value, the candidate weight is $\operatorname{sign}(c_{jk})|c_{jk}|^{\gamma/(1-\gamma)}s_j^{(1-\gamma)/\gamma}$. At $\gamma=1/2$ it is proportional to the covariance. At $\gamma=0$ only the largest $s_j$ keeps a weight, at $\gamma=1$ only the largest $|c_{jk}|$. With one response the candidate column is the loading weight. With several, the columns $W_0$ are combined by the first canonical weights of $X_aW_0$ against the centred $Y$.
+If $t_a$ is predictor score $a$ and $p_a=X_a^\top t_a/(t_a^\top t_a)$ its loading, deflate $X_{a+1}=X_a-t_ap_a^\top$ from centred predictor residual $X_a$. The centred response stays fixed.
 
 ### Appropriate uses
 
-Classification or multivariate calibration where Canonical Powered PLS response weighting is useful.
+Extract canonical predictor–response directions for multivariate spectral calibration.
+
+Use for continuous or indicator-coded responses when a canonical extraction of shared predictor–response directions is useful. Compare predictive performance under the same calibration scaling and fold design.
 
 ### Limits and validation
 
@@ -45,18 +48,24 @@ With one response, predictions agree with R pls 2.8.5 `cppls(lower = gamma, uppe
 
 ### Implementation
 
-The default path uses gamma as R `pls::cppls` does with `lower = upper = gamma`. The legacy SIMPLS branch, chosen explicitly in the C configuration, rescales each column by a power of its standard deviation instead.
+The fit uses one fixed value of `gamma`. The two endpoints retain directions with maximal spread or absolute correlation.
+
+For R pls 2.8.5 `cppls`, set `lower = upper = gamma`. With several responses and $0<\gamma<1$, `preset="pls_2_8_5"` uses uncentred responses in the canonical step. By default the fit uses centred responses.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Comparison with R pls::cppls with lower = upper = gamma.
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_cppls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_cppls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CPPLS(*, n_components=2, gamma=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4628).
+**Python (source-verified):** [`CPPLS(*, n_components=2, gamma=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4650).
 
 ```python
 from n4m.roles import CPPLS
@@ -92,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`CPPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4983).
+**JavaScript / WASM (source-verified):** [`CPPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4989).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -127,17 +136,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`cppls(X, y, *, gamma: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8660). Import it with `from n4m.estimators.regression.latent import cppls`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — R pls::cppls with lower = upper = gamma (R, authors-code): R pls::cppls (Indahl, Liland & Næs; pls maintainers). The native and published calls use the same calibration matrix.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — R `pls::cppls` Canonical Powered PLS (Indahl, Liland & Næs 2009); default lower=upper=0.5 reduces to NIPALS PLS1 with X-only deflation for q=1.
-
-:::
 
 ### Benchmarks
 

@@ -60,7 +60,10 @@
         },
         "cited_paper": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
         "aspect": {"$ref": "#/$defs/text"},
-        "nature": {"enum": ["algorithmic-choice", "default", "defect", "citation", "documentation-defect", "reference-numerical-precision", "measurement-gap"]},
+        "nature": {
+          "description": "Classify the behaviour independently of the campaign assessment. A defect includes avoidable loss of precision or false convergence on plausible inputs. Reference numerical precision covers rounding or solver tolerance near the solution. Agreements and measurement gaps are outside the three classes.",
+          "enum": ["algorithmic-choice", "default", "defect", "citation", "documentation-defect", "reference-numerical-precision", "measurement-gap", "agreement"]
+        },
         "announced": {"type": "boolean"},
         "announcement": {"$ref": "#/$defs/text"},
         "paper_rule": {"$ref": "#/$defs/text"},

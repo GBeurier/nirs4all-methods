@@ -37,7 +37,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Kennedy, J. & Eberhart, R. C. (1997). A discrete binary version of the particle swarm algorithm. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104-4108. https://doi.org/10.1109/ICSMC.1997.637339"
-notes: "Synchronous global-best binary PSO minimizes PLS cross-validation RMSE. The native repair fills undersized masks without replacement.\n\nNo published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties."
+notes: "Binary particle swarm optimization minimizes PLS cross-validation RMSE. Masks with fewer predictors than components gain randomly chosen variables without replacement."
 c_surface:
   - "n4m_feature_selection_pso_select"
 estimator:

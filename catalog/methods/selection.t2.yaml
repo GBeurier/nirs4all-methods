@@ -42,7 +42,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 154, 23–28. DOI [10.1016/j.chemolab.2016.03.001](https://doi.org/10.1016/j.chemolab.2016.03.001)."
-notes: "The native uses a seeded permutation to define calibration and test rows. T2-based variable screening and validation are compared conditional on that partition.\n\n50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE."
+notes: "A seeded permutation splits the rows into calibration and test sets. Screen loading weights by their squared Mahalanobis distance.\n\nThe comparison with plsVarSel 0.10.0 T2_pls uses the same split and CV folds."
 c_surface:
   - "n4m_feature_selection_t2_select_v2"
   - "n4m_feature_selection_t2_select"

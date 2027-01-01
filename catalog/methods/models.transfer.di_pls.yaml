@@ -41,11 +41,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. and Saminger-Platz, S. (2018). Domain-Invariant Partial-Least-Squares Regression. Analytical Chemistry 90(11), 6693–6701. https://doi.org/10.1021/acs.analchem.8b00498"
-notes: >-
-  Domain-invariant PLS learns from labelled source predictors and unlabelled target predictors.
-  Centre the two domains separately and penalize covariance discrepancy with the absolute
-  eigenspectrum of their covariance difference. Deflate the source and target after each
-  component using their own scores and loadings. Predict using the target calibration mean.
+notes: "Use labelled source spectra and unlabelled target spectra. Centre the two domains separately and predict using the target calibration mean."
 c_surface:
   - "n4m_domain_adaptation_di_pls_fit"
 estimator:

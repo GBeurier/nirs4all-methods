@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_random_x_op_*`
 
 ## Description
 
-Random element-wise multiply/add/subtract operation.
+Test model sensitivity to simple random perturbations of spectral amplitudes.
 
 ## Parameters
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_random_x_op_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L54) · [`n4m_augmentation_random_x_op_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L48) · [`n4m_augmentation_random_x_op_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_random_x_op_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L54) · [`n4m_augmentation_random_x_op_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L48) · [`n4m_augmentation_random_x_op_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomXOp(*, op_kind='multiply', operator_range_min=0.97, operator_range_max=1.03, seed=None, arithmetic='float64')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1972).
+**Python (source-verified):** [`RandomXOp(*, op_kind='multiply', operator_range_min=0.97, operator_range_max=1.03, seed=None, arithmetic='float64')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1966).
 
 ```python
 from n4m.roles import RandomXOp
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.random.random_x_op', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`RandomXOp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2003).
+**JavaScript / WASM (source-verified):** [`RandomXOp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1997).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,21 +85,25 @@ No canonical paper defines this operator. It is a deliberately simple internal p
 
 ### Mathematical principle
 
-Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$, $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$. Results are clipped to the finite float32 range. The default uses binary64 arithmetic. `arithmetic=float32` quantizes both operands and the clipped result to binary32 and carries the result in the role's F64 output.
+Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per intensity and apply the chosen operation to obtain $X'_{ij}=X_{ij}u_{ij}$, $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$.
+
+For sampled factor or offset $u$ and intensity $x$, the output is $ux$, $x+u$, or $x-u$. The chosen operator defines whether the sampled interval refers to gain or additive intensity.
 
 ### Appropriate uses
 
-A generic sensitivity baseline for small unstructured amplitude perturbations.
+Test model sensitivity to simple random perturbations of spectral amplitudes.
 
 ### Limits and validation
 
-Independent per-channel operands usually lack spectroscopic smoothness. Float32 clipping is a parity behavior, not an instrument saturation model.
+The default interval from 0.97 to 1.03 suits multiplication. For `add` and `subtract`, choose an interval around zero in intensity units.
+
+The two captured-draw profiles agree exactly with imgaug on finite unsaturated additions.
 
 ### Implementation
 
-Use `n4m.roles.RandomXOp` in Python or `n4m_random_x_op` in R to select `arithmetic`. The Python `RandomXOperation` wrapper uses the fixed-signature C ABI.
+The calculation is implemented in `cpp/src/core/augmentation/random/random_x_op.c`.
 
-The ABI-2 implementation is the `n4m_augmentation_random_x_op_*` lifecycle in libn4m.
+For imgaug 0.4.0, replay the captured AddElementwise draws with op_kind=add and arithmetic=float32.
 
 ### Sources and provenance
 
@@ -107,10 +111,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: imgaug.augmenters.AddElementwise 0.4.0.
-imgaug AddElementwise 0.4.0 with continuous Uniform on finite float32 images in NumPy 1.26.4. Replay captured binary32 operands with equal native bounds per cell, op_kind=add and arithmetic=float32.
+Comparison with [imgaug.augmenters.AddElementwise 0.4.0](https://imgaug.readthedocs.io/en/latest/source/api_augmenters_arithmetic.html#imgaug.augmenters.arithmetic.AddElementwise).
 
-Both profiles agree exactly at elementwise atol 1e-12 + rtol 1e-10 using direct role output.
+The comparison uses `op_kind=add` and `arithmetic=float32`. It reuses the uniform values drawn for each element of a finite float32 image with NumPy 1.26.4.
+
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op`
 
 

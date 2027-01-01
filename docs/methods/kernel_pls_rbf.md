@@ -1,13 +1,11 @@
 # `kernel_pls_rbf` — Centered-Gram SIMPLS kernel regression
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (rchemo::dkplsr)
+ · _Parity reference_: **published reference** (rchemo::dkplsr)
 
 ## Description
 
-Non-linear kernel PLS (RBF kernel)
-
-> **Registry note** — R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + `pls::plsr` on the centered kernel matrix. The scalar response fit stops after one component when the RBF Gram matrix is exactly the identity.
+Fit a nonlinear spectral calibration by extracting PLS components from a centred kernel Gram matrix.
 
 ### Parameters
 
@@ -39,23 +37,25 @@ Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares
 
 ### Mathematical principle
 
-Kernel PLS here is ordinary partial least squares fitted on the centred Gram matrix. With training rows $x_1, \dots, x_n$, $K_{ij} = k(x_i, x_j)$ and $J$ the all-ones matrix, the centred matrix $K_c = (I - J/n) K (I - J/n)$ is the $n \times n$ design matrix of a SIMPLS regression of the centred response: the cross-covariance is $K_c^T Y_c$, each score is $t = K_c r$, and the dual coefficients $\alpha$ are the regression coefficients on that design. For new rows the implementation evaluates their kernel against every stored training row, centres that cross-kernel with the saved training row and grand means, and applies the learned dual coefficients. RBF, polynomial, and sigmoid kernels are available through the kernel configuration.
+Form the linear, RBF, polynomial or sigmoid Gram matrix of calibration rows, centre it, and fit SIMPLS in Gram coordinates. Predict from each query's kernel similarities to the retained calibration rows. The fit uses unscaled spectra. With `gamma=0` it sets $\gamma=1/p$ for $p$ columns. Tune the kernel on validation data or standardize the columns within each training fold.
 
-This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr(method = "simpls")` on the centred Gram matrix computes. The related algorithm of Rosipal & Trejo (2001) scores with $t = K_c u$ and deflates the Gram matrix on both sides, $K \leftarrow (I - t t^T) K (I - t t^T)$, which is ordinary linear PLS on the predictors for a linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated RBF limit. The benchmark controls show different predictions with a linear kernel too.
+For $n$ training rows and $K_{ij}=k(x_i,x_j)$, set $H=I-\mathbf1\mathbf1^\top/n$ and fit the dual coefficient matrix $A$ to $K_c=HKH$. Add the training response mean to the training-centred cross-kernel row times $A$ for prediction. The kernel functions on spectra $x,z$ are $x^\top z$, $e^{-\gamma\|x-z\|^2}$, $(\gamma x^\top z+c_0)^d$ and $\tanh(\gamma x^\top z+c_0)$ for linear, RBF, polynomial and sigmoid, respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
 
 ### Appropriate uses
 
-Nonlinear calibration when similarity in a chosen kernel space is scientifically plausible.
+Fit a nonlinear spectral calibration by extracting PLS components from a centred kernel Gram matrix.
+
+Use when spectral similarity is informative. Prediction requires the calibration rows. The Gram matrix requires storage proportional to the square of the sample count.
 
 ### Limits and validation
 
-Prediction needs all training rows, costs O(n_train*n_new), and training stores an O(n_train^2) Gram matrix; kernel parameters require nested validation.
-
-The stable catalog ID is `models.pls.kernel`. The separate bilateral-deflation fit follows Rosipal & Trejo (2001) as `models.pls.kernel_rosipal_trejo`. Results from it (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) differ from the centered-Gram SIMPLS results. Scoped observation from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402. The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide. A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15. These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim. The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
+With the rchemo preset, 22 of 24 comparisons meet the tolerance. For the other two sigmoid fits, with two and three components, rchemo 0.1-4 predictions differ more from the high-precision PLS2 calculation.
 
 ### Implementation
 
-The fit is the SIMPLS recursion of `pls::plsr(method = "simpls")` applied to the centred Gram matrix as the design (`cpp/src/core/kernel_pls.cpp`). Out-of-sample prediction is implemented and requires the stored training predictors. Its memory is $O(n_{train}^2)$ for the Gram matrix and prediction kernel work is $O(n_{train}n_{new})$.
+The centred Gram matrix is the predictor matrix for SIMPLS. Bilateral kernel deflation is available in [Rosipal–Trejo kernel PLS](models_pls_kernel_rosipal_trejo.md).
+
+The comparison with R rchemo 0.1-4 `dkplsr` uses `preset="rchemo"` and uniform weights. This fits SVD PLS2 to the column-centred Gram matrix. The default uses SIMPLS and double centring.
 
 ### Sources and provenance
 
@@ -63,28 +63,14 @@ Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurie
 
 ## Qualification
 
-Primary reference: rchemo::dkplsr 0.1-4.
-preset=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
-
-[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R)
-
-nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements.
-
-- Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`equivalent-on-domain`). RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
-  Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15.
-
-preset=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
-Held-out predictions. Retain all measured failures.
-
-The original campaign measured 22/24 direct agreements. After the sigmoid centering correction, both remaining cases pass MF6. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Comparison with [rchemo::dkplsr 0.1-4](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R) using `preset="rchemo"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KernelPLS(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, gram_centering='double', solver='simpls', scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4687).
+**Python (source-verified):** [`KernelPLS(*, n_components=2, kernel='rbf', gamma=0, coef0=1, degree=3, gram_centering='double', solver='simpls', scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4709).
 
 ```python
 from n4m.roles import KernelPLS
@@ -120,7 +106,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KernelPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5061).
+**JavaScript / WASM (source-verified):** [`KernelPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5067).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -153,19 +139,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — rchemo::dkplsr (R, established-package): nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · registered comparison: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
-
-- **Parity evidence** — The original campaign measured 22/24 direct agreements. After the sigmoid centering correction, both remaining cases pass MF6. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

@@ -47,7 +47,7 @@ bindings:
     function: "n4m_row_l2_normalize"
     legacy_aliases: []
 publications: []
-notes: "Row-wise Euclidean normalization through the shared n4m_estimator_* role API, available since project 1.3.16 with ABI 2.22.0 unchanged. No parameters or dedicated C exports. Fit records input width only; each nonzero row is divided by its own L2 norm using scaled arithmetic. Zero rows are unchanged. Fit and transform refuse NaN and infinity. Distinct from the existing column-wise Normalize; no host numerical fallback."
+notes: ""
 c_surface: "none"
 estimator:
   kind: "estimator"

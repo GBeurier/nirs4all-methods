@@ -1,38 +1,12 @@
 # `hyperband` — Hyperband bracketed successive halving (pruner)
 
-**Role:** `optimization` · **kind:** `n4m_pruner_kind_t = N4M_PRUNER_HYPERBAND` · **since:** ABI 2.1 (F5)
+**Role:** `optimization` · **kind:** `n4m_pruner_kind_t = N4M_PRUNER_HYPERBAND`
 
-Hyperband run as an early-stopping pruner: several **brackets** of successive
-halving that hedge different early-stopping aggressiveness, so you do not have to
-guess the right stopping rate up front (Hyperband's advantage over plain ASHA).
+Hyperband checks a trial when `step + 1` is a power of the reduction factor $\eta$ (default 3) up to `max_resource` $R>0$. For epochs 1, 3, 9 and 27, report steps 0, 2, 8 and 26. Use a resource for which early scores predict the final ranking.
 
-- **Rungs** sit at geometric resource levels `eta^k` (resource = `step + 1`); the
-  pruner only decides on a rung boundary, never at an intermediate step.
-- Each trial is assigned a **bracket** `s ∈ [0, s_max]` round-robin by its stable
-  ask order, where `s_max = floor(log_eta(R))`. Bracket `s` has a **grace period**:
-  it is exempt from pruning below rung `s`, so higher-`s` brackets run more configs
-  to a smaller resource while `s = 0` behaves like near-pure random search.
-- At each rung a trial survives only if it ranks in the **top 1/eta** of the
-  **same-bracket** peers that reached that rung (ASHA-style asynchronous promotion;
-  ties survive — only strictly-better peers count). Rungs **above** `R` never prune.
+Trials enter brackets in turn, from 0 to $s_{\max}=\lfloor\log_\eta R\rfloor$. Bracket $s$ skips pruning below rung $s$. Bracket 0 can prune from the first rung. Bracket $s_{\max}$ reaches the top rung before any decision. Li et al. (2018) number the brackets in reverse and give more trials to the most aggressive bracket. Here each complete cycle gives one trial to each bracket.
 
-Configured entirely from the options struct (no new ABI symbols):
-
-- `opts.reduction_factor` — `eta` (default 3 when left 0).
-- `opts.max_resource` — the top rung `R`, **required (> 0)**; `n4m_optimizer_create`
-  returns `N4M_ERR_INVALID_ARGUMENT` for a hyperband pruner with `max_resource == 0`.
-  A fixed `R` is what makes the bracket count stable for the study's lifetime
-  (deriving it from a moving high-water mark would let a trial's bracket change
-  under it).
-
-Like all pruners, `hyperband` is **orthogonal to the sampler** and consumes
-whatever intermediate-score axis the caller supplies.
-
-> **Fidelity-axis caveat (roadmap §2c):** Hyperband/ASHA assume rank-preservation
-> across rungs. The intended native fidelity is the PLS `n_components` learning
-> curve / subsample fraction / epochs — **not** a CV-fold fraction (folds are
-> exchangeable, so use `racing` there). Hyperband only consumes the rung stream;
-> the fidelity *engine* that produces those scores is a separate deliverable.
+Only reports in the same bracket at the same rung count. Once $n\ge\eta$ trials have reported, including the current trial, it stops if at least $\lfloor n/\eta\rfloor$ scores are strictly better.
 
 ## Usage (C ABI)
 
@@ -47,19 +21,10 @@ int32_t prune = 0;
 n4m_optimizer_tell_intermediate(opt, trial_id, rung, rung_score, &prune);
 ```
 
-## Parity
-
-- **Tier B (decision-level):** the promote/prune/grace verdict is an RNG-free
-  function of the rung history, bracket assignment and `eta`; verified against a
-  canned history in the C++ tests (bracket-0 successive halving prunes the worst
-  of three; a bracket-1 trial with a far worse score survives rung 0 via its grace
-  period; a non-rung step never prunes). A cross-reference fixture vs Optuna's
-  `HyperbandPruner` lands with the Track-Q parity machinery.
-
 ## References
 
 - Li, Jamieson, DeSalvo, Rostamizadeh & Talwalkar, *Hyperband: A Novel
   Bandit-Based Approach to Hyperparameter Optimization*, JMLR 18 (2018), 1–52.
   [`li2018hyperband`](_finetuning_bibliography.bib)
 - Li et al., *A System for Massively Parallel Hyperparameter Tuning* (ASHA),
-  MLSys (2020). See `_finetuning_bibliography.bib`.
+  MLSys (2020).

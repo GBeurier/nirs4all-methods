@@ -100,6 +100,9 @@ def test_python_import_has_the_parameters_of_the_page(signature: Callable[[str, 
             continue
         assert entry, f"{path.name}: no Python import"
         expected, table = signature(*entry.groups()), _table(page)
+        if entry[2] == "moment_stack":  # passes its settings to the estimator
+            expected.pop("kwargs")
+            expected |= signature(entry[1], "MomentStack")
         checked += 1
         if table.keys() != expected.keys():
             problems.append(f"{path.name}: names {sorted(table.keys() ^ expected.keys())}")

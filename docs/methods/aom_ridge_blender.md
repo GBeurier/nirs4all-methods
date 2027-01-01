@@ -4,9 +4,9 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.aom_ridge_bl
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_ensemble_aom_ridge_blender_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L39). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ensemble_aom_ridge_blender_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L39). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AOMRidgeBlender(*, profile='compact', cv=5, ridge_lambdas=(0.0001, 0.01, 1, 100), regularizer=0.01, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1077).
+**Python (source-verified):** [`AOMRidgeBlender(*, profile='compact', cv=5, ridge_lambdas=(0.0001, 0.01, 1, 100), regularizer=0.01, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1074).
 
 ```python
 from n4m.roles import AOMRidgeBlender
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeBlender.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1085).
+**JavaScript / WASM (source-verified):** [`AOMRidgeBlender.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1082).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,9 +85,9 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `profile` | `enum` | `"compact"` | Preset governing which preprocessing chains are included in the search. Values are `compact`, `wide`. |
 | `cv` | `int` | `5` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
 | `ridge_lambdas` | `double_array` | `[0.0001, 0.01, 1.0, 100.0]` | Candidate strengths of squared-coefficient shrinkage. Minimum `0.0`. |
-| `regularizer` | `double` | `0.01` | Strength of the blending penalty toward equal weights. Minimum `0.0`. |
+| `regularizer` | `double` | `0.01` | Dimensionless multiplier of the mean population variance of the responses. Larger values favour equal weights. Minimum `0.0`. |
 | `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
-| `scale_x` | `bool` | `true` | Divide centred predictors by their calibration standard deviations when enabled. |
+| `scale_x` | `bool` | `true` | Divide each centred output column by its training standard deviation (divisor n). |
 | `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
 | `scale_y` | `bool` | `true` | Does not change the result. With a fixed penalty, ridge coefficients follow the scale of the response, so the fit never scales it. |
 
@@ -95,19 +95,32 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical paper defines this exact n4m candidate bank; it uses non-negative stacking. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Generate OOF predictions for every strict-linear AOM Ridge candidate, solve non-negative weights constrained to sum to one, refit each candidate on all rows, and blend their raw-space linear coefficients.
 
+Let $Z$ contain the held-out predictions of $m$ candidates, with the $q$ responses stacked across $n$ samples. An active-set solver minimizes $\lVert y-Zw\rVert^2+\lambda\lVert w-\mathbf{1}/m\rVert^2$ subject to $w\ge0$ and $\sum_j w_j=1$. The penalty is `regularizer` times $\sum_{ic}(y_{ic}-\bar y_c)^2/(nq)$.
+
 ### Appropriate uses
+
+Average complementary ridge calibrations using weights estimated from held-out predictions.
 
 Stable combination of several plausible strict AOM Ridge candidates while retaining a replayable linear predictor.
 
+Weights must be learned from OOF rather than in-sample predictions. Highly correlated candidates can yield unstable weights; the native bank is finite and is not a generic arbitrary-estimator blender.
+
 ### Limits and validation
 
-Weights must be learned from OOF rather than in-sample predictions. Highly correlated candidates can yield unstable weights; the native bank is finite and is not a generic arbitrary-estimator blender.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -119,7 +132,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_ridge_bl
 
 ## Catalog note
 
-Native strict-linear AOM Ridge OOF simplex blender over compact/wide chain banks and positive Ridge-lambda grids. Compact has 12 chains; wide has 31 strict-linear chains, including Gaussian, FCK and Whittaker variants. It returns candidate predictions, OOF candidate predictions, non-negative blend weights, and final input_coefficients plus intercept for replay through NativeAOMRidgeBlenderRegressor; native v1 builds in CUDA-enabled configurations but is not yet a fused batched GPU blender.
+The blend uses the same weights for every response. The result includes the weights and predictions for each candidate.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_blender_timing.py`
 

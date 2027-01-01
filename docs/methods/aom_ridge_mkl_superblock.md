@@ -6,7 +6,7 @@ _Namespace_: **`n4m.compose.aom_superblock`** · _Fully-qualified_: `n4m.compose
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMRidgeMKLSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, mkl_top_k=6, block_scaling='none', center_x=True, center_y=True, selection_rule='min', weight_strategy='kta', weights=(), identity_shrinkage=0, zero_trace_policy='raise', zero_trace_threshold=1e-12, return_kernels=False, nnls_iters=200, max_chains=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1170).
+**Python (source-verified):** [`AOMRidgeMKLSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, mkl_top_k=6, block_scaling='none', center_x=True, center_y=True, selection_rule='min', weight_strategy='kta', weights=(), identity_shrinkage=0, zero_trace_policy='raise', zero_trace_threshold=1e-12, return_kernels=False, max_chains=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1167).
 
 ```python
 from n4m.roles import AOMRidgeMKLSuperblock
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ridge_mkl_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE, selection_rule = "min", weight_strategy = "kta", weights = c(), identity_shrinkage = 0.0, zero_trace_policy = "raise", zero_trace_threshold = 1e-12, return_kernels = FALSE, nnls_iters = 200L, max_chains = 4L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L699).
+**R (source-verified):** [`n4m_ridge_mkl_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE, selection_rule = "min", weight_strategy = "kta", weights = c(), identity_shrinkage = 0.0, zero_trace_policy = "raise", zero_trace_threshold = 1e-12, return_kernels = FALSE, max_chains = 4L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L699).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeMKLSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1201).
+**JavaScript / WASM (source-verified):** [`AOMRidgeMKLSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1196).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -98,26 +98,36 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `zero_trace_policy` | `enum` | `"raise"` | Refuse or remove zero-trace kernels before simplex normalization when block_scaling is trace. Values are `raise`, `drop`. |
 | `zero_trace_threshold` | `double` | `1e-12` | Minimum mean diagonal of a trace-normalized training kernel. Minimum `0`. |
 | `return_kernels` | `bool` | `false` | Publish each unweighted, scaled calibration Gram matrix as kernel_0, kernel_1 and so on. Requires quadratic storage per operator. |
-| `nnls_iters` | `int` | `200` | Projected gradient steps for nonnegative least squares on training kernel responses. Minimum `1`. |
 | `max_chains` | `int` | `4` | Maximum active operators in greedy sparse kernel selection. Minimum `1`. |
 
 ## Explanations
 
 ### Bibliographic source
 
-No canonical publication defines this product-specific MKL-light surface. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-For each centered block $Z_b$, compute $K_b=Z_bZ_b^\top$ and its alignment $A_b=\langle K_b,Y_cY_c^\top\rangle_F/(\lVert K_b\rVert_F\lVert Y_cY_c^\top\rVert_F)$. The top-$k$ blocks receive simplex weights $w_b=\max(A_b,0)/\sum_b\max(A_b,0)$; multiplying each retained block by $\sqrt{w_b}$ before Ridge yields the final weighted superblock. If every retained alignment is nonpositive, the implementation uses uniform weights $1/k$ instead.
+For each centered block $Z_b$, compute $K_b=Z_bZ_b^\top$ and its alignment $A_b=\langle K_b,Y_cY_c^\top\rangle_F/(\lVert K_b\rVert_F\lVert Y_cY_c^\top\rVert_F)$. The top-$k$ blocks receive simplex weights $w_b=\max(A_b,0)/\sum_b\max(A_b,0)$; multiplying each retained block by $\sqrt{w_b}$ before Ridge yields the final weighted superblock. If every retained alignment is nonpositive, the implementation uses uniform weights $1/k$ instead. The sparse option selects by alignment of each kernel response with the residual. An active-set solver minimizes $\lVert y-\sum_b w_b K_b y\rVert^2$ over nonnegative weights of the active set. Normalize the fitted weights to unit sum before comparing ridge penalties across folds.
+
+For each centred block $Z_b$ and centred response $Y_c$, compare $K_b=Z_bZ_b^\top$ with $Y_cY_c^\top$ using their Frobenius inner product divided by their Frobenius norms. Retain up to six views by default. Normalize the nonnegative alignments of selected views to weights $w_b$ summing to one, or use equal weights when none is positive. Multiply each retained feature block by $\sqrt{w_b}$ before the ridge fit.
 
 ### Appropriate uses
 
-Comparing a small collection of complementary strict spectral representations with a controlled linear head.
+Weight spectral views by response alignment before fitting a joint ridge calibration.
+
+With `block_scaling="none"`, small derivative blocks can contribute little even with high alignment weights. The effective ridge penalty depends on the units of X. Large values can make the system numerically singular. Choose `rms` or `trace` to compare blocks on a common scale.
 
 ### Limits and validation
 
-The weighting is not equivalent to full multiple-kernel learning. The uniform fallback makes nonpositive alignments non-discriminative. Top-$k$, weights, and Ridge penalty are selected fold-locally and refit on all rows; stateful/nonlinear branches break simple coefficient replay.
+By default, exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -129,7 +139,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Catalog note
 
-Native AOM Ridge MKL-light superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It learns non-negative train-only kernel-target-alignment weights over the top operator blocks inside every alpha-CV fold, refits the weights on all rows, fits Ridge on the equivalent weighted superblock, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes donor branch_global, row-reference-dependent preprocessing, nonlinear kernels and nonlinear AOM Ridge modes.
+The default ranks operators by kernel alignment. With `weight_strategy="sparse_nnls"`, an active-set solver fits nonnegative weights on the selected kernel responses.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_mkl_superblock_timing.py`
 

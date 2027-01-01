@@ -53,7 +53,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750-2756. https://doi.org/10.1021/ac00023a016"
-notes: "Global affine transfer X_s F + a = X_t. Without ridge F = pinv(centred X_s) centred X_t (minimum norm; rank tolerance max(n, p) eps s_max) and a = mean(X_t) - F' mean(X_s); without intercept no centring; ridge > 0 solves regularized normal equations including the intercept. Primary reference: pycaltransfer 0.1.8 ds_pc_transfer_fit (equivalent on 32 pairs, 8-100 channels, except 32-33 channels where pycaltransfer loses digits and numpy.linalg.pinv and scikit-learn are the comparison). Secondary: scikit-learn least squares (equivalent). Methods 1.7.0 replaced the normal equations, which gave a non-minimum-norm map when n_pairs - 1 <= n_channels."
+notes: ""
 c_surface:
   - "n4m_domain_adaptation_direct_standardization_create"
   - "n4m_domain_adaptation_direct_standardization_destroy"

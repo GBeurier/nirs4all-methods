@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.ragged_sum
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`RaggedSummary(*, offsets=None, presence=(), time_coordinates=(), missing_policy='reject', statistics=(), include_length=True, include_duration=True, include_presence=True, min_observations=1, channel_bounds=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9514).
+**Python (source-verified):** [`RaggedSummary(*, offsets=None, presence=(), time_coordinates=(), missing_policy='reject', statistics=(), include_length=True, include_duration=True, include_presence=True, min_observations=1, channel_bounds=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9568).
 
 ```python
 from n4m.roles import RaggedSummary
@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.ragged_summary', values, params);
 
 Supply packed values and zero-based offsets including the final length.
 
-**JavaScript / WASM (source-verified):** [`RaggedSummary.run(values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10323).
+**JavaScript / WASM (source-verified):** [`RaggedSummary.run(values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10341).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

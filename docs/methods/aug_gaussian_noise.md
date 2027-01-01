@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_gaussian_noise_*`
 
 ## Description
 
-Add IID Gaussian noise to each element of ``X``.
+Add Gaussian noise scaled to the amplitude variation of each spectrum.
 
 ## Parameters
 
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_gaussian_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L21) · [`n4m_augmentation_gaussian_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L16) · [`n4m_augmentation_gaussian_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_gaussian_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L21) · [`n4m_augmentation_gaussian_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L16) · [`n4m_augmentation_gaussian_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GaussianNoise(*, sigma=0.01, seed=None, variation_scope='sample', smoothing_kernel_width=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1842).
+**Python (source-verified):** [`GaussianNoise(*, sigma=0.01, seed=None, variation_scope='sample', smoothing_kernel_width=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1836).
 
 ```python
 from n4m.roles import GaussianNoise
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.noise.gaussian_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`GaussianNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1863).
+**JavaScript / WASM (source-verified):** [`GaussianNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1857).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,31 +84,27 @@ There is no single canonical paper for additive-noise augmentation. Bjerrum, Gla
 
 ### Mathematical principle
 
-For row $i$, the implementation computes the population standard deviation $s_i=\operatorname{std}(X_{i,:},\mathrm{ddof}=0)$ and returns $X'_{ij}=X_{ij}+\sigma s_i Z_{ij}$ with independent $Z_{ij}\sim\mathcal N(0,1)$. Thus `sigma` is a fraction of each spectrum's own spread; it is not an absolute noise standard deviation. `seed` or the supplied PCG64 stream fixes the draw sequence: one row-major block of standard normals, as `numpy.random.default_rng(seed).normal(0, 1, (n, p))`. The optional `draws` input replaces it with one recorded record of $np$ standard normals.
+Without smoothing, the noise is independent across channels. Gaussian smoothing correlates neighbouring channels and reduces the standard deviation. Away from the edges, widths of 1, 3 and 10 channels give about 0.53, 0.31 and 0.17 times the unsmoothed standard deviation.
+
+For a spectrum $x$ of $p$ channels with mean $\bar x$, set $s_x^2=p^{-1}\sum_j(x_j-\bar x)^2$ and before smoothing return $x'_j=x_j+\sigma s_x Z_j$, with independent $Z_j\sim N(0,1)$.
 
 ### Appropriate uses
 
-Training-time robustness to approximately white detector or read noise when noise magnitude should follow the dynamic range of each spectrum.
+Add Gaussian noise scaled to the amplitude variation of each spectrum.
 
 ### Limits and validation
 
-Noise is independent across wavelengths and samples, with no smoothing or wavelength-dependent variance. Constant rows have $s_i=0$ and are unchanged; do not describe this operator as fixed-variance IID noise.
+Use to probe white measurement noise whose magnitude follows the dynamic range of each spectrum. This model leaves flat calibration spectra unchanged.
 
 ### Implementation
 
-Python role API `n4m.augmentation.noise.GaussianAdditiveNoise`; ABI 2 family `n4m_augmentation_gaussian_noise_{create,apply,destroy}`. The formula is in `cpp/src/core/augmentation/noise/gaussian_noise.c`.
+The calculation is implemented in `cpp/src/core/augmentation/noise/gaussian_noise.c`.
 
-Equivalent secondary reference (an ecosystem implementation, so not an independent primary): `GaussianAdditiveNoise` of the nirs4all Python package 1.6.1 (`variation_scope = 'sample'`, no smoothing), whose numpy `Generator.normal` call is recorded and replayed through `draws`: 3 cells (20x50, 7x120, 40x31; `sigma` 0.01 to 0.2) agree to 1.1e-16 absolute, inside atol 1e-12 + rtol 1e-10. Re-run: `python -m benchmarks.cross_binding.qualify_draws_published --library build/dev-release/cpp/src/libn4m.so --out <dir> --only augmentation.noise.gaussian_noise`.
-
-The ABI-2 implementation is the `n4m_augmentation_gaussian_noise_*` lifecycle in libn4m.
+For normalized smoothing weights, the noise standard deviation is multiplied by the square root of the sum of squared weights away from the edges.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/gaussian_noise.h; https://arxiv.org/abs/1710.01927
-
-## Qualification
-
-No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile.
 
 
 ---

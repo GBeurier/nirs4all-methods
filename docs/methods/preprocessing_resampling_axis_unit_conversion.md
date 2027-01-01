@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.resampling`** · _Fully-qualified_: `n4m.transform
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AxisUnitConversion(*, source_unit='nm', target_unit='cm-1', spectral_density=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6429).
+**Python (source-verified):** [`AxisUnitConversion(*, source_unit='nm', target_unit='cm-1', spectral_density=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6472).
 
 ```python
 from n4m.roles import AxisUnitConversion
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6965).
+**JavaScript / WASM (source-verified):** [`AxisUnitConversion.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6980).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -104,7 +104,7 @@ Wavelengths are taken as vacuum wavelengths: no air-to-vacuum correction is appl
 
 ### Implementation
 
-The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed as AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its state is the source axis and the converted axis is the fit result entry `axis` (project 1.5.2, ABI 2.24.0 unchanged).
+The output columns follow the converted axis in increasing order. The optional density conversion multiplies each value by the absolute Jacobian.
 
 ### Sources and provenance
 
@@ -112,22 +112,13 @@ https://doi.org/10.1039/9781847557889; https://github.com/GBeurier/nirs4all-meth
 
 ## Qualification
 
-Primary reference: astropy.units.spectral (direct quantity conversion) 7.2.0.
-Positive distinct axes in nm, µm and cm⁻¹; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm ↔ µm unit conversion.
+Comparison with [astropy.units.spectral (direct quantity conversion) 7.2.0](https://docs.astropy.org/en/stable/units/equivalencies.html#spectral-units).
 
-[Package source or manual](https://docs.astropy.org/en/stable/units/equivalencies.html#spectral-units)
-
-Astropy converts quantities through its spectral equivalency; output columns are sorted with the converted axis.
-
-Unsorted four-channel axes, all six axis directions and both wavelength-density directions.
-Ascending converted axis and all reordered intensities.
-
-Elementwise atol 1e-12 + rtol 1e-10. Eight of eight pass; maximum absolute 1.81899e-12 and relative 2.16341e-16.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_axis_conversion`
+The comparison covered positive, distinct axis values. The spectral density comparison was limited to conversions between nm and µm.
 
 ## Catalog note
 
-Spectral axis unit conversion between vacuum wavelengths (nm, um) and wavenumbers (cm-1) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. Fit takes the source axis; transform permutes columns so the converted axis is strictly ascending, published as the fit result entry axis (with source_columns). Values are unchanged unless spectral_density, which multiplies by the Jacobian |d source / d target| for densities per axis unit. No air-to-vacuum correction. Axis values must be finite, positive and distinct; same units only sort the axis.
+Convert vacuum wavelengths in nm or µm and wavenumbers in inverse centimetres. Return the converted axis in ascending order. Only spectral densities require the Jacobian factor.
 
 
 _See also_: [methods index](index.md).

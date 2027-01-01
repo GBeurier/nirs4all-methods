@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_emsc_*`
 
 ## Description
 
-Extended Multiplicative Scatter Correction (polynomial).
+Correct multiplicative scatter while modelling wavelength-dependent additive backgrounds.
 
 ## Parameters
 
@@ -14,9 +14,9 @@ Extended Multiplicative Scatter Correction (polynomial).
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_emsc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L139) · [`n4m_transform_emsc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L141) · [`n4m_transform_emsc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L142) · [`n4m_transform_emsc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L151) · [`n4m_transform_emsc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L147) · [`n4m_transform_emsc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L149) · [`n4m_transform_emsc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L153) · [`n4m_transform_emsc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L144). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_emsc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L139) · [`n4m_transform_emsc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L141) · [`n4m_transform_emsc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L142) · [`n4m_transform_emsc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L151) · [`n4m_transform_emsc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L147) · [`n4m_transform_emsc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L149) · [`n4m_transform_emsc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L153) · [`n4m_transform_emsc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L144). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EMSC(*, degree=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6765).
+**Python (source-verified):** [`EMSC(*, degree=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6808).
 
 ```python
 from n4m.roles import EMSC
@@ -52,7 +52,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`EMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7394).
+**JavaScript / WASM (source-verified):** [`EMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7409).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -102,13 +102,11 @@ Correcting multiplicative scatter together with an additive offset and smooth ba
 
 ### Limits and validation
 
-The polynomial basis can absorb broad analyte variation, and this implementation does not accept constituent or interferent spectra or channel weights. Fit the reference on training data only. Fit and reference import reject designs whose smallest singular value is at most the largest times the channel count times binary64 epsilon. A dependent reference leaves the divisor unidentified. Transform refuses a reference coefficient of magnitude at most binary64 epsilon. Methods releases before 1.7.0 omitted the constant term and differ from this definition.
+Fit the reference on training data only. A vanishing reference coefficient is refused. The rank test depends on intensity units. Rescale spectra whose level is far from 1. The polynomial can absorb broad analyte bands.
 
 ### Implementation
 
-`n4m.transform.scatter.EMSC` and the generic role use `n4m_transform_emsc_*`; the basis is factored once by Householder QR at fit time in `preprocessing/scatter/emsc.c`. Primary reference: R EMSC 0.9.4 (Liland), `EMSC::EMSC` with `EMSC::EMSC_model(calibration rows, degree)`, equivalent on the three campaign scenarios for degrees 1 to 5 (max abs difference 6.5e-11 within atol 1e-12 + rtol 1e-10). Secondary: the SciPy gelsd least-squares composition of the same basis (equivalent).
-
-The ABI-2 implementation is the `n4m_transform_emsc_*` lifecycle in libn4m.
+The fit factors the reference and polynomial columns once by Householder QR. Each new spectrum uses the same basis.
 
 ### Sources and provenance
 

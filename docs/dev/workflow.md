@@ -26,9 +26,11 @@ ctest --preset dev-debug --output-on-failure
 
 ```bash
 cd parity/python_generator
-python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 or 3.11
-python -m pip install -r requirements-lock.txt -e .
-generate-fixtures --check                          # a clean clone passes as-is
+python3.11 -m venv .venv && . .venv/bin/activate
+python -m pip install -r requirements-lock.txt -e . mpmath==1.3.0
+export OPENBLAS_CORETYPE=HASWELL PYTHONHASHSEED=0
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+generate-fixtures --check
 generate-fixtures --regenerate                     # only after changing a fixture producer
 generate-fixtures --check                          # then confirm, and review the diff
 ```

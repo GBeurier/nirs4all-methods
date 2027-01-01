@@ -4,20 +4,20 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_first_derivative_*`
 
 ## Description
 
-``np.gradient(X, delta, axis=1, edge_order=...)`` (shape-preserving).
+Estimate the spectral slope while preserving the original wavelength grid.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `delta` | `double` | `1.0` | Spacing between adjacent spectral channels in axis units. |
-| `edge_order` | `int` | `2` | Accuracy order for the one-sided differences at the spectral endpoints. Minimum `1`. Maximum `2`. |
+| `edge_order` | `int` | `2` | One-sided differences at each end. Order 1 needs at least two channels and order 2 needs at least three. Minimum `1`. Maximum `2`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_first_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L96) · [`n4m_transform_first_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L98) · [`n4m_transform_first_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L100). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_first_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L96) · [`n4m_transform_first_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L98) · [`n4m_transform_first_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L100). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FirstDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6149).
+**Python (source-verified):** [`FirstDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6192).
 
 ```python
 from n4m.roles import FirstDerivative
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FirstDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6663).
+**JavaScript / WASM (source-verified):** [`FirstDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6678).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -107,9 +107,7 @@ It amplifies noise and assumes uniform channel spacing. Boundary samples use dif
 
 ### Implementation
 
-`n4m.transform.smoothing.FirstDerivative` wraps `n4m_transform_first_derivative_*`; stencils are in `preprocessing/derivatives/first_derivative.c`.
-
-The ABI-2 implementation is the `n4m_transform_first_derivative_*` lifecycle in libn4m.
+Order 1 uses two channels at each end. Order 2 uses three.
 
 ### Sources and provenance
 
@@ -117,20 +115,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: numpy.gradient 1.26.4.
-Both boundary orders on cubic and impulse spectra at three widths.
-
-[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.gradient.html)
-
-Pass delta, axis=1 and matching edge_order. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
-
-- Secondary: Octave gradient 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+Comparison with [numpy.gradient 1.26.4](https://numpy.org/doc/1.26/reference/generated/numpy.gradient.html).
 
 Both boundary orders on cubic and impulse spectra at three widths.
-Entire output matrix.
-
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
 ---

@@ -4,9 +4,9 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.jaccard_matrix
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_cluster_jaccard_matrix`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L258). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_cluster_jaccard_matrix`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L258). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ClusterJaccardMatrix(*, n_clusters_a=None, n_clusters_b=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2779).
+**Python (source-verified):** [`ClusterJaccardMatrix(*, n_clusters_a=None, n_clusters_b=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2773).
 
 ```python
 from n4m.roles import ClusterJaccardMatrix
@@ -14,7 +14,7 @@ from n4m.roles import ClusterJaccardMatrix
 result = ClusterJaccardMatrix(n_clusters_a=n_clusters_a, n_clusters_b=n_clusters_b).run(X, labels=labels, groups=groups)
 ```
 
-Use one sample per row. Give the cluster counts of the two partitions. Assign an integer label to each row. Give each row an integer group code.
+Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Give both cluster counts. Assign an integer label to each row. Give each row an integer group code.
 
 **R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L981).
 
@@ -40,7 +40,7 @@ result = n4m.procedure('diagnostics.cluster_jaccard_matrix', X, params, [], [], 
 
 Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row. Give both cluster counts and number clusters from zero.
 
-**JavaScript / WASM (source-verified):** [`ClusterJaccardMatrix.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2930).
+**JavaScript / WASM (source-verified):** [`ClusterJaccardMatrix.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2924).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -49,7 +49,7 @@ await n4m.loadModule();
 const result = new n4m.ClusterJaccardMatrix({ n_clusters_a, n_clusters_b }).run(X, undefined, { labels, groups });
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Give the cluster counts of the two partitions. Assign an integer label to each row. Give each row an integer group code.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Give both cluster counts. Assign an integer label to each row. Give each row an integer group code.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 

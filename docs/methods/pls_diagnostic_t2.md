@@ -1,12 +1,10 @@
 # `pls_diagnostic_t2` — Hotelling T² score
 
-_Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
+_Group_: **Diagnostic**
 
 ## Description
 
 PLS Hotelling T² (§9)
-
-> **Registry note** — R `mdatools::pls` is the only widely installable external reference. Both use SIMPLS-style but differ on score normalization conventions — tolerance is wide enough to flag the R ref's presence.
 
 ### Parameters
 
@@ -20,11 +18,7 @@ Hotelling, H. (1931). *The generalization of Student's ratio*. Annals of Mathema
 
 ### Mathematical principle
 
-Hotelling T² measures how unusual a sample is **within the latent score space**: $T_i^2 = \mathbf{t}_i^{\top} \boldsymbol{\Lambda}^{-1} \mathbf{t}_i$ where $\boldsymbol{\Lambda}$ is the diagonal matrix of score variances. Under multivariate normality of the scores, $\frac{n(n-k)}{k(n^2-1)} T^2 \sim F_{k, n-k}$, giving an exact upper control limit at any $\alpha$.
-
-T² complements the Q residual (next entry): Q measures the **distance to the model** (variation in $\mathbf{X}$ that the latent space does not explain), while T² measures the **distance within the model** (unusual score combination on otherwise well-explained samples). Joint T²/Q monitoring catches both kinds of out-of-control points.
-
-Reported per-sample as a 1-D vector aligned with the rows of the input.
+Hotelling T² measures how unusual a score vector is. By default $T^2=\sum_j t_j^2/s_j^2$, where $s_j^2$ is the centred calibration score variance with divisor $n-1$. For an independent new row in a fixed normal score model with $k$ variables and $n$ calibration rows, $n(n-k)T^2/[k(n^2-1)]$ follows $F_{k,n-k}$. Calibration distances follow a scaled beta law under this model and tend to be smaller. In a simulation with 30 calibration rows and three variables, 1.0% of calibration rows and 4.8% of new rows exceeded the nominal 5% limit. For PLS the limit is approximate because the fitted scores depend on y.
 
 ### Appropriate uses
 
@@ -36,7 +30,7 @@ T-squared detects score-space leverage rather than large residuals; thresholds r
 
 ### Implementation
 
-`n4m_metrics_pls_diagnostics_compute` with stat='t2'. Reference: R `mdatools 0.15.0` (Kucheryavskiy).
+Read `t2` from the PLS diagnostics result. It returns no limit. Use [PLS monitoring](pls_monitoring.md) for limits and alarms.
 
 ### Sources and provenance
 
@@ -45,17 +39,12 @@ Current implementation: [cpp/src/core/pls_diagnostics.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** no standalone exported symbol is declared for this method.
 
-[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).
+[See the PLS diagnostics examples](diagnostics_pls_diagnostics.md#api-surface).
 
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-08) — R `mdatools::pls` with `predict()$xdecomp$T2 / $Q`. DModX is derived locally from $Q + DOF. mdatools uses different SIMPLS deflation / normalization conventions than pls4all, so cross-implementation parity is qualitative.
-
+:::{card} Reference calculation
+R mdatools 0.15.0 provides T² and Q. It has no DModX output. An analytic calibration example checks DModX.
 :::
 
 ### Benchmarks

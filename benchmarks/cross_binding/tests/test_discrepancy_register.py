@@ -2,10 +2,47 @@
 """Verify the register shape and its links to the reference declarations."""
 
 import json
+import re
 
 import jsonschema
 
 from benchmarks.cross_binding import reference_model
+
+
+def test_summaries_cover_exactly_the_current_register():
+    parity = reference_model.PATH.parent
+    records = json.loads((parity / "discrepancy_register.json").read_bytes())["entries"]
+    document = json.loads((parity / "discrepancy_summaries.json").read_bytes())
+    schema = json.loads((parity / "schema/discrepancy_summaries_v1.json").read_bytes())
+    jsonschema.validate(document, schema)
+    summaries = document["entries"]
+    assert summaries.keys() == {record["id"] for record in records}
+    for record in records:
+        note = summaries[record["id"]]
+        if not record["announced"]:
+            assert note.get("effect"), record["id"]
+        if record["nature"] == "reference-numerical-precision":
+            assert note["effect"] == "rounding", record["id"]
+        if record["nature"] == "defect":
+            assert note.get("effect") in {"continuous", "discrete", "edge"}, record["id"]
+        summary = note["summary"]
+        assert len(summary.split()) <= 45, record["id"]
+        assert len(re.split(r"(?<=[.!?])\s+", summary)) == 3, record["id"]
+        assert not re.search(r"[—–]|\s-\s", summary), record["id"]
+        assert "deliberately" not in summary.casefold()
+        assert not (record["cited_paper"] or "").endswith(")."), record["id"]
+
+
+def test_local_simpls_witness_is_separate_from_pds_settings() -> None:
+    path = reference_model.PATH.with_name("discrepancy_register.json")
+    entries = {item["id"]: item for item in json.loads(path.read_bytes())["entries"]}
+    settings = entries["pds-specproc-rank-and-window"]
+    solver = entries["pds-specproc-simpls-orthogonality"]
+    assert settings["reference_id"] == solver["reference_id"]
+    assert "affected_comparisons" not in settings
+    assert solver["affected_comparisons"]
+    for claim in solver["affected_comparisons"]:
+        assert reference_model.valid_witness(solver, claim["fixture_sha256"])
 
 
 def test_discrepancy_register_covers_every_declared_divergence():

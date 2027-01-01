@@ -48,7 +48,7 @@ bindings:
     class: "AomChainScores"
     legacy_aliases: []
 publications: []
-notes: "Score-only transport for exact or proxy-ranked explicit AOM chain batches. Fold IDs address the calibration population. This procedure never fits or returns a selected model."
+notes: "Supply a fold number for each spectrum. The result lists candidate losses without fitting a final model."
 c_surface: "none"
 estimator:
   kind: "procedure"

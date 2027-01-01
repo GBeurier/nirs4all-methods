@@ -1,11 +1,10 @@
 # `variable_select_vip` — VIP (Variable Importance in Projection)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
 
 ## Description
 
-VIP top-k variable selection
+Rank wavelengths by PLS importance, regression coefficient magnitude or selectivity ratio.
 
 ### Parameters
 
@@ -27,21 +26,27 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim
 
 ### Mathematical principle
 
-Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.
+Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained over residual energy after target projection onto the normalized coefficient direction. VIP combines squared normalized loading weights with explained response energy across components.
+
+For $p$ predictors, PLS weight vectors $w_a$ and response energy $E_a$ explained by component $a$, compute $\mathrm{VIP}_j=\sqrt{p\sum_a E_aw_{ja}^2/\|w_a\|_2^2\,/\sum_a E_a}$. Coefficient ranking uses the largest absolute coefficient across responses. The selectivity ratio compares the energy each response's coefficient direction explains in a wavelength with its residual energy, aggregating across responses.
 
 ### Appropriate uses
 
-Ranking wavelengths by their aggregate contribution to response-oriented PLS components.
+Rank wavelengths by PLS importance, regression coefficient magnitude or selectivity ratio.
 
 ### Limits and validation
 
+Ranking wavelengths by their aggregate contribution to response-oriented PLS components.
+
 VIP is model-dependent and correlated variables can share or exchange importance; a threshold of one is heuristic.
 
-50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.
+The VIP comparison selected the same variables in all 50 cases. The largest absolute difference in VIP scores was $1.39\times10^{-13}$.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/variable_selection.cpp`.
+The calculation is implemented in `cpp/src/core/variable_selection.cpp`.
+
+The comparison with auswahl 0.9.0 covers VIP with one response and centred, unscaled PLS. No package comparison is available for coefficient magnitude or selectivity ratio.
 
 ### Sources and provenance
 
@@ -49,23 +54,19 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 
 ## Qualification
 
-Primary reference: auswahl.VIP 0.9.0.
-VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
+Comparison with [auswahl.VIP 0.9.0](https://auswahl.readthedocs.io/en/latest/generated/auswahl.VIP.html).
 
-[Package source or manual](https://auswahl.readthedocs.io/en/latest/generated/auswahl.VIP.html)
-
-VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
+**Compared outputs**  
 Selected-variable set and direct VIP scores.
 
-50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8927).
+**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8981).
 
 ```python
 from n4m.roles import VariableSelect
@@ -102,7 +103,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9662).
+**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9680).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -138,15 +139,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

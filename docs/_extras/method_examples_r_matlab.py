@@ -36,7 +36,7 @@ _DIRECT = {
         "fanova",
         "settings, losses, feature_types, bounds",
         (
-            "Use a build with fANOVA enabled. Supply one row per trial, its validation loss, "
+            "Use a build with N4M_WITH_RFR=ON. Supply one row per trial, its validation loss, "
             "and the type and bounds of each parameter."
         ),
     ),
@@ -44,7 +44,7 @@ _DIRECT = {
         "mixed_effects",
         "design, observations, groups",
         (
-            "Use a build with mixed effects enabled. Supply the fixed-effect design, "
+            "Use a build with N4M_WITH_MIXEFF=ON. Supply the fixed-effect design, "
             "observations and a matrix of group IDs with matching rows."
         ),
     ),
@@ -95,7 +95,7 @@ _INPUTS = {
     ),
     "diagnostics.regression_scores": (
         "predicted",
-        "Pair a column of predictions with observed values.",
+        "Pair predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.",
     ),
     "model_selection.normalize_loss": (
         "losses",
@@ -107,7 +107,7 @@ _INPUTS = {
     ),
     "model_selection.relative_gain": (
         "loss_pairs",
-        "Use two columns of positive losses, baseline first and candidate second.",
+        "The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.",
     ),
     "preprocessing.signal_conversion.component_mixture": (
         "X_train",
@@ -231,6 +231,8 @@ def _inputs(mid, estimator, role, params):
         for key, status in estimator.get("inputs", {}).items()
         if status == "required"
     }
+    if mid == "diagnostics.pls_diagnostics":
+        required.add("target_domain")
     fitted = estimator["kind"] == "estimator"
     train = (
         fitted
@@ -250,7 +252,7 @@ def _inputs(mid, estimator, role, params):
     y = "y_train" if train else "y"
     if mid == "models.multiblock.o2pls":
         y = "Y_train"
-        hints.append("Use at least three columns in the paired second block.")
+        hints.append("The default fit needs at least four columns in each block.")
     elif mid == "models.heads.pls_cox":
         y = "survival"
         hints.append("Give time and event status (0 or 1) in two columns.")
@@ -262,9 +264,11 @@ def _inputs(mid, estimator, role, params):
         "diagnostics.regression_scores",
     ):
         y = "observed"
+    elif mid == "preprocessing.transfer.slope_bias":
+        hints = ["Use one column per model. Match each row of training_predictions to its measured value in y_train."]
     elif mid == "preprocessing.orthogonalization.epo":
         y = "external_parameter"
-        hints.append("Supply the measured nuisance variable for each training sample.")
+        hints.append("Supply the measured nuisance variable, such as temperature, for each training sample. Passing the property to predict would remove its spectral signal.")
         required.add("y")
     elif "y" in required and mid not in _INPUTS:
         hints.append("Match the response to the sample rows.")
@@ -396,6 +400,15 @@ def examples(method: dict) -> list[dict[str, str]]:
         x, args, inputs = _inputs(mid, estimator, role, params)
         rcode = _r_code(rsym, role, x, params, args)
         mcode = _matlab_code(mid, procedure, role, x, params, args)
+        if mid == "preprocessing.transfer.slope_bias":
+            rcode = (
+                "X_train <- as.matrix(training_predictions)\n"
+                "X_new <- as.matrix(new_predictions)\n" + rcode
+            )
+            mcode = (
+                "X_train = training_predictions;\n"
+                "X_new = new_predictions;\n" + mcode
+            )
     else:
         return []
     r_entry, m_entry = r.get(rsym), matlab.get(msym)

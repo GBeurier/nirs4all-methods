@@ -70,6 +70,8 @@ jobs:
             docs/_extras/test_comparison_evidence.py \
             docs/_extras/test_comparison_archive_timings.py \
             docs/_extras/test_methods_doc_lint.py \
+            docs/_extras/test_large_data.py \
+            docs/_extras/test_reference_problems.py \
             docs/_extras/test_method_navigation.py \
             docs/_extras/test_method_page_bindings.py \
             docs/_extras/test_method_scientific_coverage.py \

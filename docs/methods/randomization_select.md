@@ -1,11 +1,10 @@
 # `randomization_select` — Randomisation test (Y-permutation)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression)
 
 ## Description
 
-Randomization-test selector
+Test whether the fitted importance of a wavelength exceeds what is expected under response exchangeability.
 
 ### Parameters
 
@@ -22,23 +21,25 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ### Bibliographic source
 
-Phipson, B. & Smyth, G. K. (2010). *Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn*. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. Verified primary link: [https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585). Westad, F. & Martens, H. (2000), JNIRS 8(2), 117–124 ([https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271)), formerly cited here, describes a different method: jack-knife significance tests of PLS coefficients in cross-validation (R pls `jack.test`).
+Phipson, B. & Smyth, G. K. (2010). *Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn*. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. DOI [https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585).
 
 ### Mathematical principle
+
+Compare observed coefficient importance with the distribution obtained by permuting the responses.
 
 The PLS model is fitted on the observed responses, and the score of each variable is the largest absolute regression coefficient over the responses. The responses are permuted `n_permutations` times (B) and the model refitted each time; with c the number of permutations whose score reaches the observed one, the p-value is (c + 1) / (B + 1), and the variables with p <= alpha are retained.
 
 ### Appropriate uses
 
-Permutation testing of individual wavelength association under a specified exchangeability null.
+Test whether the fitted importance of a wavelength exceeds what is expected under response exchangeability.
 
 ### Limits and validation
 
-Current selection uses p <= alpha without multiplicity correction; Benjamini--Hochberg is only a recommendation, not implemented.
+Use when the response labels are exchangeable under the null hypothesis. There is no adjustment for multiple tests. The fit fails if no variable has a p-value at or below `alpha`. At 0.05, at least 19 permutations are needed to allow any selection.
 
 ### Implementation
 
-The native selector uses a continuous seeded SplitMix64 stream. The null calibration checks a coarse Kolmogorov–Smirnov bound across independent null datasets. No published implementation of this per-variable PLS coefficient permutation selector was identified. The unadjusted cutoff is p <= alpha.
+The calculation is implemented in `cpp/src/core/randomization_selection.cpp`.
 
 ### Sources and provenance
 
@@ -46,15 +47,18 @@ Current implementation: [cpp/src/core/randomization_selection.cpp](https://githu
 
 ## Qualification
 
-The primary reference uses scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression (composed stock primitives).
-One component, one response. Per-feature Monte Carlo tails on 19 shared seeded permutations. Compare selected support at alpha 0.1.
+Comparison with scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression.
+
+One component and one response with 19 shared permutations at alpha 0.1.
+
+`benchmarks/cross_binding/tests/test_preset_outputs.py:test_randomization_campaign_reference`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_randomization_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L424). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_randomization_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L424). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Randomization(*, n_components=2, n_permutations=200, randomization_seed=None, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8488).
+**Python (source-verified):** [`Randomization(*, n_components=2, n_permutations=200, randomization_seed=None, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8542).
 
 ```python
 from n4m.roles import Randomization
@@ -90,7 +94,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Randomization.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9161).
+**JavaScript / WASM (source-verified):** [`Randomization.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9179).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -124,17 +128,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression (Python, composed-primitives): Composed stock primitives. scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression.. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Exact set equality. `benchmarks/cross_binding/tests/test_preset_outputs.py:test_randomization_campaign_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

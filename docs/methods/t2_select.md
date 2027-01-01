@@ -1,11 +1,10 @@
 # `t2_select` — Hotelling T² loading selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel::T2_pls)
 
 ## Description
 
-Hotelling T2-based PLS selection
+Select wavelengths with large score-space contributions while tuning the cutoff by prediction error.
 
 ### Parameters
 
@@ -13,7 +12,7 @@ Hotelling T2-based PLS selection
 |---|---|---|---|
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
 | `alpha_thresholds` | `double_array` | `[0.2, 0.15, 0.1, 0.05, 0.01]` | Sequence of significance levels (α) defining the T² acceptance regions to sweep. |
-| `ratio` | `double` | `0.75` | Calibration fraction used for each candidate split or resampling run. Minimum `0.0`. Maximum `1.0`. |
+| `ratio` | `double` | `0.75` | Fraction of rows used for calibration, strictly between zero and one. The number of rows rounds down. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 ## Explanations
@@ -24,21 +23,25 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 ### Mathematical principle
 
-The native uses a seeded permutation to define calibration and test rows. T2-based variable screening and validation are compared conditional on that partition.
+Randomly split rows into calibration and test sets. Use at least five predictors, ten calibration rows and one test row. Select the PLS component count A by ten-fold cross-validation on the calibration rows. For each of the p variables compute the squared Mahalanobis distance of its loading weights from their mean using their sample covariance (divisor p − 1). A singular covariance stops the fit.
+
+For each $\alpha$, compare $T^2$ with $((p-1)^2/p) F^{-1}_{\mathrm{Beta}(A/2,(p-A-1)/2)}(1-\alpha)$. For $A=p-1$ use 1 for the quantile. Round both values to two decimals. Keep variables strictly above the limit, or the five largest if fewer pass. Choose components again by cross-validation for each subset. Return the subset at the first minimum test RMSE.
 
 ### Appropriate uses
 
-Screening variables by their contribution to leverage in the implemented PLS weight space.
+Select wavelengths with large score-space contributions while tuning the cutoff by prediction error.
 
 ### Limits and validation
 
-The cutoff uses a Beta quantile with an implementation-specific weight-based statistic, not the archived F-limit/top-k algorithm; min_selected may add variables.
+Use an independent calibration-internal test split to select the cutoff, and evaluate the selected model on data excluded from the cutoff search.
 
-50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.
+The test set chooses the cutoff. Evaluate the final model on separate observations.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/t2_selection.cpp`.
+The calculation is implemented in `cpp/src/core/t2_selection.cpp`.
+
+The comparison with plsVarSel 0.10.0 `T2_pls` uses identical calibration and test rows and the same CV folds.
 
 ### Sources and provenance
 
@@ -46,23 +49,19 @@ Current implementation: [cpp/src/core/t2_selection.cpp](https://github.com/GBeur
 
 ## Qualification
 
-Primary reference: plsVarSel::T2_pls 0.10.0.
-Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
+Comparison with [plsVarSel::T2_pls 0.10.0](https://rdrr.io/cran/plsVarSel/man/T2_pls.html).
 
-[Package source or manual](https://rdrr.io/cran/plsVarSel/man/T2_pls.html)
-
-Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
+**Compared outputs**  
 Minimum-error and minimum-set variable indices and their reported test RMSE.
 
-50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L779). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L779). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`T2(*, n_components=10, alpha_thresholds=(0.2, 0.15, 0.1, 0.05, 0.01), ratio=0.75, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8840).
+**Python (source-verified):** [`T2(*, n_components=10, alpha_thresholds=(0.2, 0.15, 0.1, 0.05, 0.01), ratio=0.75, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8894).
 
 ```python
 from n4m.roles import T2
@@ -98,7 +97,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`T2.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9563).
+**JavaScript / WASM (source-verified):** [`T2.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9581).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -132,17 +131,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — plsVarSel::T2_pls (R, authors-code): 50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — 50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

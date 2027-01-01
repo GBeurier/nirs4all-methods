@@ -4,9 +4,9 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.hdbscan` · _C
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_cluster_hdbscan`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_cluster_hdbscan`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Hdbscan(*, min_cluster_size=5, min_samples=None, selection_method='eom', allow_single_cluster=False, count_self=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2895).
+**Python (source-verified):** [`Hdbscan(*, min_cluster_size=5, min_samples=None, selection_method='eom', allow_single_cluster=False, count_self=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2889).
 
 ```python
 from n4m.roles import Hdbscan
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.hdbscan', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`Hdbscan.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3073).
+**JavaScript / WASM (source-verified):** [`Hdbscan.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3067).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -61,7 +61,7 @@ let labels = result.int64_vector("labels")?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
-**Python function:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L752). Import it with `from n4m.metrics.diagnostics import hdbscan`. It has the parameters of this signature and not those of the table.
+**Python function:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L755). Import it with `from n4m.metrics.diagnostics import hdbscan`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
@@ -102,9 +102,7 @@ Exploratory detection of dense sample groups and outliers in spectral or score s
 
 ### Limits and validation
 
-Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. Membership is a relative strength, not a probability. Cost is quadratic in rows, and workloads above $10^{12}$ distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
-
-The hdbscan generic path qualifies four campaign scenarios. Pure noise, the continuum and duplicate rows exercise hierarchies sensitive to MST edge order. The frozen stable-tree fixtures check native condensed-tree structure and ABI behavior.
+With the default `min_cluster_size=5`, 12 samples of 100 uniform random points in two dimensions gave two to seven clusters each. Increase the minimum size and check whether the clusters persist. Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. Membership is a relative strength, not a probability. Cost is quadratic in rows, and workloads above 10^12 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
 ### Implementation
 

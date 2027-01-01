@@ -4,22 +4,22 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_transform_saps_*`
 
 ## Description
 
-Score-augmented projection standardization inspired by SA-PBS.
+Learn a source-to-target spectral transfer from paired standards by augmenting their spectral coordinates with scores.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_components` | `int` | `5` | Number of latent score coordinates used to guide the paired transfer. Minimum `1`. |
+| `n_components` | `int` | `5` | Number of score columns, capped at the number of source channels. Minimum `1`. |
 | `score_weight` | `double` | `1.0` | Relative magnitude of the appended score coordinates in the transfer fit. |
 | `fit_intercept` | `bool` | `true` | Include an additive offset in the fitted instrument map. |
-| `ridge` | `double` | `0.0` | Penalty used to stabilize the augmented transfer regression. Minimum `0.0`. |
+| `ridge` | `double` | `0.0` | Penalty on the regression slopes. The intercept remains unpenalized. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_saps_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L206) · [`n4m_transform_saps_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L209) · [`n4m_transform_saps_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L210) · [`n4m_transform_saps_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L216) · [`n4m_transform_saps_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L213). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_saps_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L206) · [`n4m_transform_saps_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L209) · [`n4m_transform_saps_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L210) · [`n4m_transform_saps_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L216) · [`n4m_transform_saps_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L213). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ScoreAugmentedProjectionStandardization(*, n_components=5, score_weight=1, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6080).
+**Python (source-verified):** [`ScoreAugmentedProjectionStandardization(*, n_components=5, score_weight=1, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6123).
 
 ```python
 from n4m.roles import ScoreAugmentedProjectionStandardization
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`ScoreAugmentedProjectionStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6577).
+**JavaScript / WASM (source-verified):** [`ScoreAugmentedProjectionStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6592).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -93,39 +93,31 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each
 
 ### Bibliographic source
 
-No canonical publication defines this exact n4m transform. It is an internal score-augmented linear standardization inspired by projection-based calibration transfer; the source is the normative specification.
+This instrument transfer method augments direct standardization with source principal component scores. No publication has been verified for this specific combination.
 
 ### Mathematical principle
 
-Fit approximates leading source covariance eigenvectors by power iteration, computes centered source scores, appends `score_weight` times those scores to the original features, and fits a multi-output affine/ridge map to paired target spectra. Transform recomputes scores using the stored source mean and loadings before applying that map.
+Compute the leading directions of the centred source spectra by eigendecomposition or singular value decomposition. Append their scores multiplied by `score_weight` to the original channels. Fit a linear map to paired target spectra of the same shape.
 
 ### Appropriate uses
 
-Paired-instrument transfer where a direct linear map benefits from explicit source latent coordinates.
+Transfer a calibration between instruments measured on the same standards.
 
 ### Limits and validation
 
-Power iteration is fixed at 30 steps per deflated component and is not a full robust PCA solver. It requires paired equal-shape data; component count, score weight, and ridge penalty can overfit.
+With the default intercept and `ridge=0` the scores are linear combinations of centred channels. They add no information and give the direct standardization fit. A positive ridge penalty reduces shrinkage along the augmented directions. The intercept is unpenalized.
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.ScoreAugmentedProjectionStandardization` uses `n4m_transform_saps_*`; the exact augmentation and OLS/ridge fit are in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_transform_saps_*` lifecycle in libn4m.
+New spectra use the source means and loadings estimated from the paired standards.
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L356-L496
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ## Qualification
 
-The primary reference uses sklearn.linear_model (paired transfer) (composed stock primitives).
-
-Planted transfer with an axis-aligned leading score.
-Held-out rows match the closed-form augmented fit.
-
-Exact comparison or explicit floating-point tolerance in the witness.
-`bindings/python/tests/test_catalog_analytic_profiles.py:test_saps_augments_the_axis_aligned_first_principal_component`
+Comparison with sklearn.linear_model (paired transfer).
 
 
 ---

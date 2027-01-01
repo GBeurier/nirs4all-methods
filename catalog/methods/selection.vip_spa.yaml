@@ -52,7 +52,7 @@ notes: |
 
   preset=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
 
-  The primary is stock auswahl 0.9.0 VIP_SPA on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
+  The comparison with auswahl 0.9.0 VIP_SPA uses preset=auswahl_0_9 on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
 c_surface:
   - "n4m_feature_selection_vip_spa_select_v2"
   - "n4m_feature_selection_vip_spa_select"

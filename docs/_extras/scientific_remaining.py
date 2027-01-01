@@ -77,8 +77,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "models_local_local_ridge": _entry(
         "Local Ridge with kernel neighborhoods",
-        "Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11]"
-        "(https://arxiv.org/abs/2605.13587).",
+        "Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). "
+        "*Reframing preprocessing selection as model-internal calibration in near-infrared "
+        "spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. "
+        "[arXiv:2605.13587](https://arxiv.org/abs/2605.13587)."
+        " See Supplement S7, Tables S11–S14.",
         "Select the training rows nearest to each query in kernel distance, solve ridge on the "
         "corresponding training submatrix and optionally blend with global ridge. The largest "
         "inner products with the query do not identify the nearest rows.",
@@ -116,9 +119,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "aom_pop_aom_ridge_classifier": _entry(
         "AOM-Ridge classifier",
-        "Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in "
-        "near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). "
-        "Ridge: Hoerl, A. and Kennard, R. (1970). [DOI](https://doi.org/10.1080/00401706.1970.10488634). "
+        "Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). "
+        "*Reframing preprocessing selection as model-internal calibration in near-infrared "
+        "spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. "
+        "[arXiv:2605.13587](https://arxiv.org/abs/2605.13587)."
+        " Ridge: Hoerl, A. and Kennard, R. (1970). [DOI](https://doi.org/10.1080/00401706.1970.10488634). "
         "Held-out outputs for the logistic head: Platt, J. (1999). Probabilistic outputs for support vector "
         "machines and comparisons to regularized likelihood methods.",
         "Fit one ridge on the scaled outputs of all strict-linear operators for balanced class columns, then "
@@ -134,8 +139,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "aom_pop_aom_pls_da": _entry(
         "AOM-PLS discriminant analysis",
-        "Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in "
-        "near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). The paper reports the "
+        "Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). "
+        "*Reframing preprocessing selection as model-internal calibration in near-infrared "
+        "spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. "
+        "[arXiv:2605.13587](https://arxiv.org/abs/2605.13587)."
+        " The paper reports the "
         "method but does not define its encoding, its selection criterion or its logistic head. "
         "PLS-DA: Barker, M. and Rayens, W. (2003). [DOI](https://doi.org/10.1002/cem.785).",
         "Choose strict-linear operators and the PLS component count by the fold error on balanced class "
@@ -312,35 +320,18 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "preprocessing_scaling_block_rms": _entry(
         "Train-fitted block RMS scaling",
-        "No single canonical paper is asserted for this elementary block scaling rule. "
-        "The exact normalization, finite-input boundary and retained-scalar state are "
-        "specified by the native source and catalog declaration linked below; no "
-        "external-reference parity is claimed.",
-        "For a source block X with n training rows, fit one scalar "
-        "s=sqrt(sum_ij X_ij^2/n), without implicit centering, and transform new rows "
-        "as X/s. An all-zero training block retains s=1. The native implementation "
-        "uses a scaled sum of squares to avoid forming overflowing X_ij^2. With "
-        "population-standardized columns, s=sqrt(p), so the block multiplier is "
-        "1/sqrt(p), where p is the block width.",
+        "The divisor is implementation-specific. Divide the Frobenius norm of the calibration "
+        "matrix by the square root of the number of rows.",
+        "Use one scale for the entire block. It is the root mean square of the row lengths, "
+        "$\\sqrt p$ times the root mean square of the individual values for $p$ columns. Divide "
+        "every row by that scale without centring. An all-zero block uses scale 1.",
         "Balancing source magnitudes before early feature fusion or a multiblock "
         "model when a single training-fitted scale per source is intended. Apply "
         "it after explicitly chosen source preprocessing and inside each training "
         "scope; holdout rows never contribute to the fitted scalar.",
-        "No centering, featurewise scaling or imputation occurs. Input values must "
-        "be finite, and an unrepresentable fitted scale or transformed value is "
-        "refused. This is not per-sample L2 normalization. A downstream model's "
-        "per-column autoscaling or internal branch normalization can absorb the "
-        "source scalar, so it must not be presented as an effective intervention "
-        "when that downstream normalization cancels it. The shared role fixture "
-        "predates this addition; registration is not a cross-binding parity claim.",
-        "The native preprocessing.scaling.block_rms transformer uses "
-        "cpp/src/core/estimator/block_rms_adapter.cpp through the generic "
-        "n4m_estimator_* lifecycle. Python and JS expose BlockRms and R exposes "
-        "n4m_block_rms through generated thin role bindings. The BRS1 state "
-        "inside N4ME stores only input width and fitted scalar; prediction-time "
-        "transforms reuse that state without fitting. Strided F32/F64 input and "
-        "output views are accepted; optional y is ignored. No public C symbol, "
-        "ABI change or host numerical implementation is added.",
+        "Use finite data. The fit fails if the scale is too large to represent. Subsequent column "
+        "standardization can cancel this scaling.",
+        "A scaled sum of squares avoids squaring large intensities directly.",
         _REPO + "cpp/src/core/estimator/block_rms_adapter.cpp; "
         + _REPO + "catalog/methods/preprocessing.scaling.block_rms.yaml; "
         + _REPO + "cpp/include/n4m/estimator.h",
@@ -407,8 +398,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "have a correlation matrix.",
         "Compositions of the mixtures in a simulated data set.",
         "The covariances of a Dirichlet law are all negative. The draws have no link with a real product.",
-        "The PCG64 stream of a seed gives the draws of numpy.random.default_rng. Gamma variables are drawn by their "
-        "logarithm, so very small Dirichlet parameters keep a sum of one.",
+        "For 500 draws with seed 42 and Dirichlet parameters (2, 3, 4), the maximum absolute "
+        "difference from `numpy.random.default_rng(42).dirichlet` in NumPy 1.26.4 was 2.3e-16 or "
+        "less. When a parameter is 1 or smaller, the same seed can produce different draws from the "
+        "same law. Logarithmic gamma draws support very small concentration parameters.",
         _REPO + "cpp/src/core/utilities/concentration_sampler.cpp; "
         + _REPO + "parity/synthesis_reference.py; "
         + _REPO + "bindings/python/tests/test_synthesis_references.py",
@@ -462,11 +455,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "preprocessing_scaling_row_l2_normalize": _entry(
         "Independent per-row Euclidean normalization",
-        "No single canonical paper is asserted for this elementary Euclidean normalization. The implementation-specific finite-input, zero-row and portable-width-state contract is defined by the native source and analytic contract tests linked below.",
-        "For each row x, return x/sqrt(sum_j x_j^2) when the row is nonzero; preserve a zero row unchanged. Compute s=max_j abs(x_j), then u_j=x_j/s and return u_j/sqrt(sum_j u_j^2). The scaled calculation avoids forming an overflowing or underflowing unscaled squared norm. Every row is independent of other batch rows and of the rows used for fitting.",
-        "Normalizing finite spectra to unit Euclidean length before similarity comparisons or native role pipelines when absolute spectral magnitude should be removed.",
-        "Only L2 normalization is supported; there are no order, L1 or axis parameters. Fit and transform refuse NaN and infinity rather than imputing or propagating them. Zero rows stay zero and have no unit direction. Fit retains input width only and transform requires that width; empty dimensions follow the shared native estimator boundary. Large and small finite rows require scaled arithmetic rather than naive sum-of-squares.",
-        "The native preprocessing.scaling.row_l2_normalize transformer is exposed as RowL2Normalize through generated Python and JS adapters and as n4m_row_l2_normalize in R. Its kernel accepts explicit input and output strides. The shared n4m_estimator_* lifecycle and WTD1 width state supply fit, transform and N4ME replay without new C symbols. Available since project 1.3.16; ABI 2.22.0 is unchanged. Existing Normalize remains a distinct column-wise operation.",
+        "This is ordinary Euclidean normalization. The treatment of zero rows is "
+        "implementation-specific.",
+        "Divide each nonzero spectrum by its Euclidean length. Leave an all-zero spectrum "
+        "unchanged.",
+        "Compare spectral shapes independently of overall intensity.",
+        "Fit and transform require finite inputs. Normalization discards absolute magnitude.",
+        "First divide by the largest absolute value in the row. Then divide by the length of the "
+        "scaled row. This avoids overflow when squaring large values.",
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scaling/row_l2_normalize.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_estimator.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_row_l2_normalize.mjs",
     ),
     "preprocessing_scaling_standard_scale": _entry(
@@ -474,48 +470,37 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Population standardization uses the arithmetic mean and population variance. "
         "The public StandardScaler reference documents the same ddof=0 convention: "
         "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html.",
-        "For each training column, the native fitter stores its mean and "
-        "population standard deviation. Transform applies (x-mean)/scale, "
-        "with centering and scaling independently controlled by with_mean and "
-        "with_std. A zero-variance column receives scale one. Held-out rows "
-        "reuse the learned vectors; they never update training statistics.",
+        "Estimate each training column mean and standard deviation. The variance divisor is `n - "
+        "ddof` for `n` training rows. The default `ddof=0` gives the population standard "
+        "deviation. Set `ddof=1` for the sample standard deviation. Centring and scaling can be "
+        "switched independently.",
         "Standardizing heterogeneous numerical predictors before a fitted "
         "encoder or estimator, with a separate scaler fitted on each training fold.",
-        "Fitting on validation or Test rows leaks their distribution into training. "
-        "Standardization is sensitive to outliers and does not establish normality. "
-        "Population variance differs from sample variance; ddof=1 references "
-        "require an explicit convention adjustment before parity comparisons.",
-        "The native transformer preprocessing.scaling.standard_scale is exposed "
-        "as n4m.roles.StandardScale through the shared n4m_estimator_* lifecycle. "
-        "cpp/include/n4m/estimator.h defines the shared ABI. "
-        "cpp/src/core/estimator/fitted_core.cpp owns fitting, transformation and "
-        "portable learned means/scales; bindings marshal inputs without numerical logic.",
+        "Fit on training rows only. Outliers affect both the mean and the standard deviation.",
+        "A constant column or one whose spread is indistinguishable from rounding in its mean "
+        "uses a scale of 1.",
         _REPO + "cpp/src/core/estimator/fitted_core.cpp; "
         + _REPO + "catalog/methods/preprocessing.scaling.standard_scale.yaml",
     ),
     "preprocessing_feature_selection_spectral_encoding": _entry(
         "Training-fitted LVSE and GCU spectral encoders",
-        "No single canonical paper specifies this combined n4m lifecycle. The exact local "
-        "subspace and global nonnegative constructions are defined by the current C++ "
-        "implementation and its spectral-encoding contract.",
-        "LVSE centers and optionally scales each channel on training rows, then uses exact "
-        "local Gram SVD bases over fixed or overlapping windows; small singular modes are "
-        "zeroed and the retained coordinates form a fitted spectral representation. GCU "
-        "subtracts training channel minima, applies a global scale and fits nonnegative "
-        "factors with NNDSVDa initialization and cyclic coordinate descent. Query rows "
-        "reuse the fitted bases and scaling instead of refitting them.",
+        "LVSE uses local singular value decomposition. GCU uses nonnegative matrix factorization "
+        "with NNDSVDa initialization. The scaling and window rules are implementation-specific.",
+        "LVSE centres each channel and by default divides by its training population standard "
+        "deviation. It projects windows onto local singular vectors. GCU subtracts the training "
+        "channel minima and divides by the population standard deviation of all training values. "
+        "It clips negative values to zero and fits nonnegative factors by coordinate descent. "
+        "Both methods floor their scale at 1e-8 and reuse the fitted basis on new spectra.",
         "Representing NIR spectra by local subspaces or global nonnegative factors before "
         "a downstream estimator, with encoder window, rank and overlap chosen inside "
         "training-fold validation.",
-        "Fitting an encoder before the data split leaks validation spectra. Overlapping "
-        "LVSE windows do not generally form one orthogonal projector; SNV-enabled LVSE "
-        "and GCU are non-affine in raw inputs. Exact SVD on all supplied rows does not "
-        "promise bitwise parity with stochastic or subsampled research prototypes.",
-        "The `n4m_decomposition_spectral_*` C ABI owns the fitted lifecycle. "
-        "`cpp/src/core/spectral_encoding.cpp` implements the numerical transforms; "
-        "Python, R, MATLAB and WASM bindings marshal data to that same native engine.",
-        _REPO + "cpp/src/core/spectral_encoding.cpp; "
-        + _REPO + "docs/methods/spectral_encoding.md",
+        "Use at least two rows and two channels. Fit within each training fold. LVSE skips "
+        "one-channel tails and returns zero scores for singular values at or below "
+        "$4\\sqrt{\\epsilon}$ times the largest in the window, where $\\epsilon$ is machine "
+        "precision. Only LVSE without row SNV supports affine export.",
+        "Fit uses all supplied rows. The affine LVSE export includes channel scaling and the "
+        "learned offset.",
+        _REPO + "cpp/src/core/spectral_encoding.cpp",
     ),
     "models_pls_pls_canonical": _entry(
         "Canonical partial least squares (mode A)",
@@ -523,12 +508,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "[DOI](https://doi.org/10.1214/19-SS125). See the two-block methods in section 2.",
         "Extract the leading pair of singular vectors of the residual cross-product. "
         "Remove each block's projection onto its own score before extracting the next pair. "
-        "For a new row, the X rotations give scores and the Y loadings map those scores to predictions.",
+        "By default, least squares maps the X scores to the responses.",
         "Study the common variation of paired spectra and assays. Validate predictions on unseen samples.",
         "Fit at most one component per target column. Scale choices affect the directions. "
         "Refit both blocks in each validation fold.",
-        "The PLS model adapter calls n4m_model_fit with canonical deflation. NIPALS is the default. "
-        "The SVD solver recomputes a singular pair at each step. The saved N4ME contains an N4MM model.",
+        "NIPALS is the default. The SVD solver recomputes a singular pair at each step.",
         _REPO + "cpp/src/core/model.cpp and the "
         "[scikit-learn reference](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660).",
     ),
@@ -650,17 +634,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "match the block. Bounded to 2,000,000 parameters; CPU only, no pretrained "
         "backbone. Results are deterministic for a build without floating-point "
         "contraction; other builds agree to rounding.",
-        "The native models.neural.multibranch_regressor estimator (regressor and "
-        "transformer) runs cpp/src/core/neural/multibranch_network.cpp through the "
-        "adapter in cpp/src/core/estimator/neural_adapters.cpp and the shared "
-        "n4m_estimator_* lifecycle; strided inputs are copied to row-major. branch_kinds "
-        "(0 dense, 1 conv1d, 2 conv2d) and branch_shapes (3 integers per branch) declare "
-        "the branches against the optional blocks fit input. Standardization is fitted "
-        "on training rows only (dense per column, conv1d per block, conv2d per channel, "
-        "y per target). PCG64 seeds He/Glorot initialization and the per-epoch "
-        "minibatch permutation. transform returns the learned embeddings; the fit result "
-        "holds loss_history. The MBN1 N4ME block stores architecture, scaling and weights "
-        "so import predicts without refitting. ABI 2.22.0 is unchanged.",
+        "Use branch_kinds and branch_shapes to describe each block. Training rows determine "
+        "the means and scales per dense column, 1D convolution block, 2D convolution channel "
+        "and target. The seed controls initialization and minibatch order. The transform "
+        "returns learned embeddings. The fit result includes the loss history.",
         _REPO + "cpp/src/core/neural/multibranch_network.cpp; "
         + _REPO + "cpp/src/core/estimator/neural_adapters.cpp; "
         + _REPO + "catalog/methods/models.neural.multibranch_regressor.yaml; "
@@ -681,33 +658,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "$\\exp(j|d_i|/s)$ where $d_i<0$. The output is $y-z$.",
         "Removal of smooth fluorescence or background drift when peaks are expected to "
         "lie mainly above the baseline.",
-        "The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge "
-        "weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = "
-        "`edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of "
-        "pybaselines. Without edge weights a single negative residual leaves one positive weight "
-        "and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never "
-        "returned from a rounding-determined solve. The result depends strongly on $\\lambda$ "
-        "and on stopping; on rows that do not converge the reweighting path is chaotic (the "
-        "weights reach $e^{j}$), so solvers that differ only by rounding end on different "
-        "baselines. Broad, dense or negative bands can be mistaken for baseline. Methods "
-        "releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent "
-        "capped at 50, early exit with fewer than two negative residuals).",
-        "`n4m.transform.baseline.AirPLS` and the generic role use "
-        "`n4m_transform_airpls_create_v2` (`n4m_transform_airpls_create` applies the default "
-        "edge weights); the loop is in `cpp/src/core/preprocessing/baselines/airpls.c`. Primary "
-        "reference: the authors' airPLS.m (2011-03-30) under GNU Octave 10.3, order 2, itermax = "
-        "`max_iter` + 1, wep = `edge_fraction`, p = `edge_weight`. The weight update "
-        "uses the penalty product divided by positive weights to avoid cancellation. "
-        "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. "
-        "The native results meet the Whittaker budget against the high-precision replay. "
-        "Without edge weights both native and the control refuse nine singular rows. Secondaries: pybaselines 1.2.1 `airpls` (equivalent on the "
-        "paper-rule option, within 1e-10 on smooth spectra) and the authors' R airPLS 3.0.0. "
-        "Set `preset='authors_r'` for weights exp(j max(d⁻)/s) at both endpoints. "
-        "For order two set `endpoint_mode=adaptive_endpoints` "
-        "explicitly. Map `max_iter=itermax-1` and match the smoothing penalty. Six cells match "
-        "at order 1 and lam 10 or order 2 and lam 1. A separate tall order-2 case at lam 10 "
-        "exceeds the budget by a factor of 2.97. The [numerical stopping study](../parity/airpls_stopping.md) "
-        "documents the pybaselines stopping divergence.",
+        "The default edge weights anchor both ends. Without them, a single negative residual "
+        "leaves only one positive weight and the second-order system is singular. The fit then "
+        "fails. Broad or negative peaks can enter the baseline.",
+        "At `lam=4000`, rounding a residual at a heavily weighted channel can change later "
+        "weights. The default computes these residuals from the penalty term. The `authors_m` "
+        "preset uses direct subtraction and the Cholesky pivot test. The `authors_r` preset uses "
+        "adaptive endpoint weights and defaults to first differences.",
         "https://doi.org/10.1039/B922045C; https://github.com/zmzhang/airPLS; "
         + _REPO
         + "cpp/src/core/preprocessing/baselines/airpls.c",
@@ -717,16 +674,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper: total-area normalization is a direct normalization "
         "rule. The exact sum, absolute-sum, and trapezoidal definitions are specified by "
         "the implementation source.",
-        "Each spectrum $x_i$ is divided by a scalar area $a_i$: the signed sum, the sum "
-        "of absolute values, or the unit-spacing trapezoidal integral. The implementation "
-        "uses $a_i=1$ when $|a_i|<10^{-10}$ to avoid division by a near-zero area.",
+        "For the signed sum or unit-spacing trapezoidal area $a$, leave the spectrum unchanged "
+        "when $|a|\\le 10^{-10}\\sum_j|x_j|$. Otherwise divide by $a$. For the absolute sum, divide "
+        "by $\\sum_j|x_j|$ unless the row is zero.",
         "Comparing spectra on a common integrated-intensity scale when total signal varies "
         "but relative band shape is meaningful.",
         "Signed sums can cancel and all modes couple every wavelength to one scalar. "
         "Normalization removes absolute concentration or path-length information.",
-        "`n4m.transform.scatter.AreaNormalization` uses "
-        "`n4m_transform_area_normalization_*`; `area_normalization.c` implements all three "
-        "row-wise denominators.",
+        "The trapezoidal rule gives the two endpoints half weight. A one-channel spectrum has "
+        "zero trapezoidal area.",
         _REPO + "cpp/src/core/preprocessing/scatter/area_normalization.c",
     ),
     "pp_arpls": _entry(
@@ -742,20 +698,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "residuals are negative, or after `max_iter + 1` solves.",
         "Automatic baseline removal for spectra with positive peaks and slowly varying backgrounds, "
         "especially when a fixed AsLS asymmetry is hard to choose.",
-        "The negative-residual distribution must represent baseline noise. Very broad bands, negative "
-        "peaks, or an ill-chosen smoothness penalty bias the estimate. For large $\\lambda$ the "
-        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
-        "measured): against the primary reference lam 100 and 1000 are inside the budget, lam 7000 is "
-        "at the budget limit and lam 1e5 reaches 6 to 35 budget units.",
-        "`n4m.transform.baseline.ArPLS` calls `n4m_transform_arpls_*`; the iterative reweighting and "
-        "penalized solver are in `preprocessing/baselines/arpls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.arpls` (pybaselines 1.2.1, D. Erb, established package; Baek et al. "
-        "logistic weights and relative weight-change stop), `lam`, `max_iter` and `tol` mapped "
-        "one-to-one; R baseline has no arPLS. At lam 7000, 50 iterations, tol 1e-3 the max abs "
-        "difference is 1.3e-12, 1.6e-12 and 6.0e-12 on the three campaign scenarios (budget ratios "
-        "0.47, 1.2 and 0.40, atol 1e-12 + rtol 1e-10; the smooth reflectance scenario sits 1.2 times "
-        "the budget). Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "Negative residuals should represent baseline noise. Broad bands and negative peaks can "
+        "bias the fit.",
+        "The first fit uses unit weights. The algorithm stops early if fewer than two residuals "
+        "are negative.",
         "https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c",
     ),
@@ -772,28 +718,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "are preserved while background curvature is suppressed.",
         "Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is known and a "
         "controllable smoothness/asymmetry trade-off is wanted.",
-        "Both $\\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the binary "
-        "residual weighting can converge slowly near ambiguous points. For large $\\lambda$ the "
-        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
-        "measured), so independent double-precision solvers agree with each other only to about 1e-10 "
-        "(see the primary reference below), not to the 1e-12 budget used for well-conditioned "
-        "operations.",
-        "`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system and weight "
-        "updates live in `preprocessing/baselines/asls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.asls` (pybaselines 1.2.1, D. Erb, established package), with the same "
-        "weights, second-difference penalty and relative weight-change stop; `lam`, `p`, `max_iter` "
-        "and `tol` map one-to-one. Inside the budget (atol 1e-12 + rtol 1e-10) for lam up to 100 "
-        "(worst ratio 0.38 on the three campaign scenarios); at the campaign setting lam 5e4 the max "
-        "abs difference is 4.3e-10, 8.6e-11 and 1.6e-10 (ratios 54, 68 and 20). An exact-arithmetic "
-        "replay (60 digits) of one row's weight trajectory puts the native 2.3e-10, pybaselines "
-        "2.9e-10 and R `baseline::als` 1.3e-10 from the exact solution, so no independent "
-        "double-precision solver meets the budget at that penalty. Secondary reference: R "
-        "`baseline::baseline(method = 'als')` (baseline 1.3-7, K. H. Liland), `equivalent-on-domain` "
-        "(lam up to 100). Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`, "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning` "
-        "and "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_asls_matches_baseline_als_at_a_well_conditioned_penalty`.",
+        "Tune both `lam` and `p`. Broad peaks can enter the baseline.",
+        "Each row starts with unit weights. The fit returns the input minus the last estimated "
+        "baseline.",
         "https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; "
         "https://CRAN.R-project.org/package=baseline; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c",
@@ -809,9 +736,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "training coordinate system on validation or prediction data.",
         "It only removes a constant offset per feature and is stateful: fitting before a "
         "data split leaks validation information. It does not correct per-spectrum drift.",
-        "`n4m.transform.scaling.BaselineCenter` uses "
-        "`n4m_transform_baseline_center_*`; `scaling/baseline.c` stores and reuses the "
-        "training column means.",
+        "Each new sample uses the wavelength means estimated from the training spectra.",
         _REPO + "cpp/src/core/preprocessing/scaling/baseline.c",
     ),
     "pp_beads": _entry(
@@ -858,20 +783,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "segment is linearly interpolated back onto its reference segment.",
         "Correcting local axis displacement while preserving a common output grid, for example "
         "aligning chromatographic or spectral profiles before multivariate calibration.",
-        "The slack is `max_shift` and the correlation power is 1; cow.m's band constraint, "
-        "equal-segment option and per-segment lengths are not offered. As in cow.m, a segment of "
-        "w + 1 points longer than the spectrum and a slack with w ≤ `max_shift` + 2 are refused "
-        "(`max_shift` = 0 returns the input unchanged). Piecewise linear interpolation can smooth "
-        "narrow peaks, and a poor reference can induce an incorrect path. Methods releases before "
-        "1.7.0 used disjoint segments with independent ends and a global-shift fallback, and "
-        "differ from this definition.",
-        "`n4m.transform.alignment.CorrelationOptimizedWarping` and the generic role use "
-        "`n4m_transform_cow_align_*`; the dynamic program is in `cpp/src/c_api/c_api_advanced.cpp`. "
-        "Primary reference: the authors' cow.m (WarpingTB, 2007-08-21) under GNU Octave 10.3, "
-        "Seg = w + 1, Slack = `max_shift`, Options [0 1 0 0 0]; agreement within 3e-15 (worst "
-        "budget ratio 1.3e-4) on Gaussian-peak spectra of 50 to 200 channels (w 7 to 40, slack 1 "
-        "to 8) and on unstructured rows. Secondary: the exhaustive enumeration of every admissible "
-        "cow.m warping with NumPy interpolation and Pearson correlation (equivalent).",
+        "With positive slack a spectrum needs at least `interval_size + 1` channels. The segment "
+        "length must exceed `max_shift + 2`. Zero slack returns the input unchanged. "
+        "Interpolation can smooth narrow peaks.",
+        "Adjacent segments share an endpoint. This corresponds to `Seg = interval_size + 1` and "
+        "`Slack = max_shift` in cow.m (WarpingTB, 2007-08-21).",
         "https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; "
         "https://sid.erda.dk/share_redirect/B83t79Rsim/WarpingTB.zip; "
         + _REPO
@@ -887,8 +803,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Restricting a model to a known spectral region or removing detector edge bands.",
         "Indices are positions, not physical wavelengths; grids must already be consistent. "
         "Cropping can discard predictive bands and changes downstream feature alignment.",
-        "`n4m.transform.resampling.CropTransformer` wraps `n4m_transform_crop_*`; the copy "
-        "and bounds checks are in `preprocessing/resampling/crop.c`.",
+        "The first retained channel is `start`. The upper endpoint is excluded. A slice cannot "
+        "start beyond the last channel.",
         _REPO + "cpp/src/core/preprocessing/resampling/crop.c",
     ),
     "pp_derivate": _entry(
@@ -904,8 +820,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Differencing amplifies high-frequency noise, shortens the feature axis, and assumes "
         "uniform spacing represented by `delta`. It is distinct from the shape-preserving "
         "gradient operators.",
-        "`n4m.transform.smoothing.Derivate` calls `n4m_transform_derivative_*`; repeated "
-        "difference kernels are in `preprocessing/derivatives/derivate.c`.",
+        "Apply one forward difference per pass. Divide each difference by the channel spacing.",
         _REPO + "cpp/src/core/preprocessing/derivatives/derivate.c",
     ),
     "pp_detrend": _entry(
@@ -913,21 +828,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of "
         "Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, "
         "https://doi.org/10.1366/0003702894202201.",
-        "For each row, least squares fits a polynomial of degree `polyorder` against the channel "
-        "position (0, 1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and "
-        "subtracts the fitted curve. Degree zero removes the row mean, degree one removes offset and "
-        "slope, and higher degrees remove progressively curved backgrounds.",
+        "Map equally spaced channel positions to $[-1,1]$ in each interval. Fit a polynomial by "
+        "least squares and subtract it. Degree zero removes the mean. Degree one removes the "
+        "offset and slope.",
         "Removing smooth per-spectrum baseline drift before calibration, often after or alongside "
         "scatter normalization.",
         "A high polynomial degree can remove broad chemical bands or oscillate near edges; channel "
         "positions are treated as equally spaced unless the data were resampled.",
-        "`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise least-squares "
-        "fit is implemented in `preprocessing/baselines/detrend.c`. Primary reference: "
-        "`scipy.signal.detrend` (established package). Secondary reference: Python "
-        "`pybaselines.Baseline.poly` (pybaselines 1.2.1, D. Erb, established package, `poly_order = "
-        "polyorder`), `equivalent`: max abs difference 1.2e-14 (worst budget ratio 0.001, atol 1e-12 "
-        "+ rtol 1e-10) for polynomial orders 0 to 3 on the three campaign scenarios. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "The default degree is 1, as in SciPy 1.17.1. Set `polyorder=2` for the quadratic trend "
+        "described by Barnes et al. (1989).",
         "https://doi.org/10.1366/0003702894202201; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c",
     ),
@@ -936,24 +845,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument "
         "standardization*, Analytical Chemistry 63(23), 2750–2756, "
         "https://doi.org/10.1021/ac00023a016.",
-        "Using n paired source and target spectra, DS fits a global affine map "
-        "$X_s F+\\mathbf{1}a\\approx X_t$. Without ridge, F is the minimum-norm least-squares "
-        "solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with "
-        "$a=\\bar x_t-F^\\top\\bar x_s$; the pseudo-inverse keeps the singular values above "
-        "max(n, p)·eps·‖X_s‖ (X_s before centring, whose rounding they would otherwise fit), "
-        "so with n − 1 ≤ p "
-        "channels the map is the minimum-norm one, as in the published DS. With "
-        "`fit_intercept=false` the rows are not centred. With `ridge > 0` the normal equations "
-        "are regularized, including the intercept coefficient.",
+        "Fit one linear map from paired source spectra to target spectra of the same shape. A "
+        "positive ridge penalty shrinks the slopes and leaves the fitted intercept free.",
         "Transferring a calibration between instruments or measurement conditions when "
         "representative paired standards are available.",
-        "It requires paired samples and assumes one global linear relation. With many "
-        "wavelengths the map can overfit unless regularized; extrapolation beyond transfer "
-        "standards is unsafe. Methods releases before 1.7.0 returned an arbitrary exact fit, "
-        "not the minimum-norm map, when n − 1 ≤ p.",
-        "`n4m.domain_adaptation.standardization.DirectStandardization` and the generic role wrap "
-        "`n4m_domain_adaptation_direct_standardization_*`; the SVD-based fit is in "
-        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "The map can overfit when channels outnumber standards. Check it on independent pairs "
+        "before extrapolating.",
+        "With an intercept, centre both matrices on the paired standards and restore the target "
+        "mean after prediction. Without an intercept, use the uncentred matrices. A zero or "
+        "numerically unresolved penalty gives the minimum-norm least-squares fit.",
         "https://doi.org/10.1021/ac00023a016;"
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
@@ -966,9 +866,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "With reference $r$ and a row $x$ of the same length, the cumulative cost is "
         "$D(i,j)=|r_i-x_j|+\\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$ over the full grid, with unit step "
         "weights and no band constraint (the `symmetric1` step pattern of the R dtw package). The "
-        "warping path is traced back from the last cell, preferring the diagonal step on ties, then "
-        "the reference step, then the row step. Each reference index receives the mean of the row "
-        "values the path maps to it, so the output has the reference's length.",
+        "warping path is traced back from the last pair of channels, preferring the diagonal step "
+        "on ties, then the reference step, then the row step. Each reference index receives the "
+        "mean of the row values the path maps to it, so the output has the reference's length.",
         "Aligning spectra with nonlinear local wavelength shifts that cannot be represented by one "
         "global offset.",
         "Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. "
@@ -976,8 +876,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "reference and the rows must have the same number of channels. Exact ties between "
         "equal-cost paths are resolved by the order above. The published comparison uses unique "
         "paths.",
-        "`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; "
-        "the native path computation is in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "Fit stores the supplied reference or the mean calibration spectrum. Each new spectrum "
+        "has its own warping path.",
         "https://doi.org/10.1109/TASSP.1978.1163055; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
     ),
@@ -994,72 +894,62 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "divided out. The constant term is always part of the model, as in Martens and Stark.",
         "Correcting multiplicative scatter together with an additive offset and smooth baseline "
         "curvature while preserving the reference-shaped chemical contribution.",
-        "The polynomial basis can absorb broad analyte variation, and this implementation "
-        "does not accept constituent or interferent spectra or channel weights. Fit the reference "
-        "on training data only. Fit and reference import reject designs whose smallest singular "
-        "value is at most the largest times the channel count times binary64 epsilon. A dependent "
-        "reference leaves the divisor unidentified. Transform refuses a reference coefficient "
-        "of magnitude at most binary64 epsilon. Methods releases "
-        "before 1.7.0 omitted the constant term and differ from this definition.",
-        "`n4m.transform.scatter.EMSC` and the generic role use `n4m_transform_emsc_*`; the basis is "
-        "factored once by Householder QR at fit time in `preprocessing/scatter/emsc.c`. Primary "
-        "reference: R EMSC 0.9.4 (Liland), `EMSC::EMSC` with `EMSC::EMSC_model(calibration rows, "
-        "degree)`, equivalent on the three campaign scenarios for degrees 1 to 5 (max abs "
-        "difference 6.5e-11 within atol 1e-12 + rtol 1e-10). Secondary: the SciPy gelsd "
-        "least-squares composition of the same basis (equivalent).",
+        "Fit the reference on training data only. A vanishing reference coefficient is refused. "
+        "The rank test depends on intensity units. Rescale spectra whose level is far from 1. The "
+        "polynomial can absorb broad analyte bands.",
+        "The fit factors the reference and polynomial columns once by Householder QR. Each new "
+        "spectrum uses the same basis.",
         "https://doi.org/10.1016/0731-7085(91)80188-F; https://CRAN.R-project.org/package=EMSC; "
         + _REPO
         + "cpp/src/core/preprocessing/scatter/emsc.c",
     ),
     "pp_epo": _entry(
         "External parameter orthogonalization (EPO)",
-        "Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of "
-        "PLS application to temperature-independent measurement of sugar content of intact fruits*, "
-        "Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, "
+        "For background on temperature correction, see Roger, Chauchard & Bellon-Maurel (2003), "
+        "*EPO–PLS external parameter orthogonalisation of PLS application to "
+        "temperature-independent measurement of sugar content of intact fruits*, Chemometrics and "
+        "Intelligent Laboratory Systems 66(2), 191–204, "
         "https://doi.org/10.1016/S0169-7439(03)00051-0.",
-        "EPO estimates the leading right singular vectors $P$ of a nuisance difference matrix $D$ and "
-        "applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when `scale` is enabled and zero "
-        "otherwise. Groups mode forms $D$ by subtracting each sample's group mean from its repeated "
-        "spectra. Regression mode estimates a single direction from the regression of X on a measured "
-        "external parameter.",
+        "Regression mode removes the direction obtained by regressing the spectra on one measured "
+        "nuisance variable. Groups mode removes leading directions of within-sample differences "
+        "from repeated measurements. Design mode removes all resolved directions of the joint "
+        "regression of the spectra on several external variables. If the columns of $V$ are "
+        "orthonormal nuisance directions estimated from calibration differences or nuisance "
+        "regression, apply $(X-m)(I-VV^\\top)+m$. Here $m$ is the calibration column mean when "
+        "`scale` is enabled and zero otherwise.",
         "Removing measured instrument, temperature, moisture, or batch variation before a calibration "
         "is fitted.",
         "The nuisance experiment must span unwanted variation without confounding analyte signal. "
         "Removing too many components deletes predictive information; EPO is stateful and must be fit "
         "within validation folds.",
-        "The generic role accepts `differences='groups'` with group codes and optional `y`. "
-        "Regression mode requires `y` and takes the measured values from `external_parameter` "
-        "when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit "
-        "difference matrix. New rows use the fitted projection, including when a regression "
-        "transform receives `external_parameter`. Paper-derived analytic witness: "
-        "`bindings/python/tests/test_epo_roger.py`.",
+        "Estimate the projection on the training spectra. Apply it to new rows without supplying "
+        "new nuisance measurements.",
         "https://doi.org/10.1016/S0169-7439(03)00051-0; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c",
     ),
     "pp_fck_static": _entry(
         "Static fractional convolutional-kernel bank",
-        "No canonical paper uniquely defines this n4m operator. It is an implementation-specific "
-        "bank of fractional convolutional kernels; its generated kernel equation and fixed "
-        "$\\sigma=3$ are defined by `fck_kernel.h` and `fck_static.c`. The Grünwald-Letnikov weights "
-        "are those of Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on "
-        "Mathematical Analysis 17(3), 704-719. [DOI](https://doi.org/10.1137/0517050). On NIR "
-        "spectra: Schmitt, J. M. (1998). Fractional derivative analysis of diffuse reflectance "
-        "spectra. Applied Spectroscopy 52(6), 840-846. "
-        "[DOI](https://doi.org/10.1366/0003702981944580).",
-        "At construction, one length-`kernel_size` kernel is generated for every Cartesian "
-        "pair of fractional order `alpha` and scale. Each row is convolved with all kernels, "
-        "and the bands are concatenated into "
-        "`n_kernels * n_features` outputs. With `kernel=\"grunwald_letnikov\"`, the weight of the "
-        "channel $k$ places before is $(-1)^k\\binom{\\alpha}{k}/h^\\alpha$, where $h$ is the step "
-        "between two channels (`sigmas`): the fractional derivative of order $\\alpha$.",
-        "Fixed multiscale, fractional-order feature expansion before a linear or sparse model.",
-        "Output dimensionality grows multiplicatively with the kernel bank. Edge clamping and "
-        "the fixed kernel parameterization may not suit every wavelength grid; it is not a "
-        "learned convolutional model. The Grünwald-Letnikov kernels need equally spaced channels "
-        "and raise the noise as a finite difference does.",
-        "`n4m.transform.specialized.FCKStaticTransformer` calls "
-        "`n4m_transform_fck_static_*`; kernel construction and convolution are in "
-        "`preprocessing/specialized/fck_static.c`.",
+        "The Gaussian bank is defined by the formula below. For fractional differentiation see "
+        "Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on Mathematical "
+        "Analysis 17(3), 704-719. [DOI](https://doi.org/10.1137/0517050). On NIR spectra: "
+        "Schmitt, J. M. (1998). Fractional derivative analysis of diffuse reflectance spectra. "
+        "Applied Spectroscopy 52(6), 840-846. [DOI](https://doi.org/10.1366/0003702981944580).",
+        "For each kernel width, combine every `alphas` value with every `sigmas` value. Convolve "
+        "each row with each kernel and concatenate the filtered spectra. The default Gaussian "
+        "kernels use `alphas` as exponents. Values below 0.1 give Gaussian smoothing. For a "
+        "centred channel offset $j$, let $u_j=sj$ with $s$ from `sigmas` and "
+        "$g_j=\\exp[-u_j^2/(2\\sigma^2)]$. The width $\\sigma$ defaults to 3 and is bounded below by "
+        "$10^{-6}$. For $\\alpha<0.1$ take $h_j=g_j$. Otherwise take "
+        "$h_j=\\operatorname{sgn}(u_j)(|u_j|+10^{-8})^\\alpha g_j$ and subtract the mean of $h$. "
+        "Divide each coefficient by $\\sum_j|h_j|+10^{-8}$.",
+        "Use the Gaussian bank for multiscale features or Grünwald–Letnikov weights for "
+        "fractional differences.",
+        "The default filters can resemble derivatives but their values are not in derivative "
+        "units. For a fractional derivative on equally spaced channels use "
+        "`kernel=\"grunwald_letnikov\"`. The boundary rule is set by `mode`. Differentiation can "
+        "amplify noise.",
+        "For Grünwald–Letnikov weights, the scale is the channel spacing. The filter uses the "
+        "current and preceding channels. The Gaussian bank uses centred windows.",
         _REPO + "cpp/src/core/preprocessing/specialized/fck_static.c; "
         + _REPO
         + "cpp/src/core/common/fck_kernel.h; "
@@ -1078,9 +968,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "original number of channels is useful.",
         "It amplifies noise and assumes uniform channel spacing. Boundary samples use "
         "different stencils, and `edge_order=2` needs enough wavelengths.",
-        "`n4m.transform.smoothing.FirstDerivative` wraps "
-        "`n4m_transform_first_derivative_*`; stencils are in "
-        "`preprocessing/derivatives/first_derivative.c`.",
+        "Order 1 uses two channels at each end. Order 2 uses three.",
         _REPO + "cpp/src/core/preprocessing/derivatives/first_derivative.c; "
         "https://numpy.org/doc/stable/reference/generated/numpy.gradient.html",
     ),
@@ -1096,8 +984,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "PCA maximizes variance rather than relevance to a response, is scale-sensitive, and "
         "requires fold-local fitting. A variance threshold may choose different dimensions "
         "across folds.",
-        "`n4m.decomposition.FlexiblePCA` wraps `n4m_decomposition_flexible_pca_*`; centering, "
-        "SVD, variance selection, and projection are in `flexible_pca.c`.",
+        "Whitening divides each retained score by its training sample standard deviation. A zero "
+        "singular value cannot be whitened.",
         "https://doi.org/10.1080/14786440109462720; "
         + _REPO
         + "cpp/src/core/preprocessing/feature_selection/flexible_pca.c",
@@ -1134,11 +1022,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "or models that explicitly require that scale.",
         "This operation does not infer the signal type and will silently produce wrong units "
         "if the input is already a percent or absorbance value.",
-        "`n4m.transform.signal_conversion.FractionToPercent` uses "
-        "`n4m_transform_fraction_to_percent_*`; the element-wise kernel is in "
-        "`signal_conversion/fraction_to_percent.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "astropy.units percent conversion, identical.",
+        "Apply the same factor to every channel. Values outside [0, 1] are also multiplied by "
+        "100.",
         _REPO
         + "cpp/src/core/preprocessing/signal_conversion/fraction_to_percent.c",
     ),
@@ -1153,11 +1038,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "units.",
         "The formula cannot distinguish reflectance from transmittance and assumes base-10 "
         "absorbance. Large negative or positive values can overflow or underflow.",
-        "`n4m.transform.signal_conversion.FromAbsorbance` wraps "
-        "`n4m_transform_from_absorbance_*`; the power transform is in "
-        "`signal_conversion/from_absorbance.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "photobiology `A2T` within 2e-15 relative.",
+        "Select `is_percent=True` for percentages. No clipping is applied to negative "
+        "absorbances.",
         "https://doi.org/10.1002/andp.18521620505; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/from_absorbance.c",
@@ -1172,11 +1054,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Boundary samples follow the selected extension mode and `cval`.",
         "Low-pass denoising, or smoothed derivative estimation, with a continuously tunable "
         "spectral scale.",
-        "Smoothing broadens narrow bands and derivative orders amplify noise. `sigma` is in "
-        "channel units, so unequal wavelength grids require resampling; boundary mode affects "
-        "edge bands.",
-        "`n4m.transform.smoothing.Gaussian` calls `n4m_transform_gaussian_*`; kernel generation "
-        "and boundary handling are in `preprocessing/smoothing/gaussian.c`.",
+        "Use evenly spaced channels. Derivatives can be biased for `sigma` below one channel. At "
+        "`sigma=0.5` a linear slope of 0.5 gave about 0.430 in the interior, 14% too low. Wider "
+        "filters broaden narrow bands.",
+        "Round `truncate * sigma` to the nearest whole channel, rounding half upwards, to obtain "
+        "the filter radius.",
         "https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter1d.html; "
         + _REPO
         + "cpp/src/core/preprocessing/smoothing/gaussian.c",
@@ -1185,14 +1067,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Single-level Haar discrete wavelet transform",
         "Haar (1910), *Zur Theorie der orthogonalen Funktionensysteme*, Mathematische "
         "Annalen 69, 331–371, https://doi.org/10.1007/BF01456326.",
-        "Adjacent sample pairs are projected onto the Haar scaling and wavelet filters, "
-        "producing approximation $(x_{2j}+x_{2j+1})/\\sqrt2$ and detail "
-        "$(x_{2j}-x_{2j+1})/\\sqrt2$ coefficients under the configured endpoint convention.",
+        "Transform adjacent channel pairs into sums and differences divided by $\\sqrt{2}$. With "
+        "an odd number of channels repeat the final value, giving a final detail of zero.",
         "Compact separation of coarse spectral shape and one-channel-scale detail.",
-        "Haar is discontinuous and shift-sensitive; it can represent smooth bands less "
-        "efficiently than longer wavelets. Odd-length boundary behaviour must be considered.",
-        "`n4m.transform.wavelet.Haar` wraps `n4m_transform_haar_*`; the single-level native "
-        "transform is in `preprocessing/wavelets/haar.c`.",
+        "Haar coefficients are sensitive to shifts and may represent smooth bands less "
+        "efficiently than longer wavelets.",
+        "Return the approximation coefficients followed by the detail coefficients.",
         "https://doi.org/10.1007/BF01456326; "
         + _REPO
         + "cpp/src/core/preprocessing/wavelets/haar.c",
@@ -1211,25 +1091,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`max_iter + 1` solves. Only the second-difference order (`diff_order=2`) is implemented.",
         "Baseline correction when ordinary AsLS leaves peak-dependent distortion and a "
         "derivative-aware smoothness term is useful.",
-        "The result is sensitive to two penalties, asymmetry, polynomial order, and stopping "
-        "criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For "
-        "large $\\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the "
-        "Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget "
-        "units apart, and the difference is solver rounding, not a different algorithm (see below).",
-        "`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the polynomial initialization "
-        "and weighted solve are in `preprocessing/baselines/iasls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.iasls` (pybaselines 1.2.1, D. Erb, established package; He et al. "
-        "weights, `lam_1` first-difference term), with `lam`, `p`, `lam_1`, `max_iter` and `tol` "
-        "mapped one-to-one; pybaselines fixes the initial polynomial order at 2, so a native "
-        "`polyorder` other than 2 is not covered. R baseline has no IAsLS (`baseline::irls` is a "
-        "different method). At lam 5000, p 0.02, lam_1 1e-4 the max abs difference is 2.4e-9, 2.3e-10 "
-        "and 4.7e-9 on the three campaign scenarios (budget ratios 35, 160 and 290, atol 1e-12 + rtol "
-        "1e-10); at lam 100 it is 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5 and 5.4). An "
-        "exact-arithmetic replay (60 digits) of the first row of pls-normal-tall-v1 (5 solves, "
-        "condition number 2e8) places the native 1.7e-9 and pybaselines 4.1e-9 from the exact "
-        "solution: both follow the same weight trajectory and differ by rounding, so no independent "
-        "double-precision solver meets the budget here. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning`.",
+        "The initial polynomial and both penalties influence the fit. Large penalties can amplify "
+        "rounding errors.",
+        "The initial polynomial uses channel positions scaled to $[-1,1]$. For comparison with "
+        "pybaselines 1.2.1, keep `polyorder=2`.",
         "https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c",
     ),
@@ -1248,13 +1113,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "the content moves by k channels and the vacated edge repeats the last point. Intervals "
         "and rows are independent and the output keeps the input grid.",
         "Fast correction of piecewise-constant local channel shifts when peak order is stable.",
-        "This implements the authors' fixed-interval mode with a user-defined integer maximum "
-        "shift and previous-point filling; the automatic shift search, coshift pre-alignment, "
-        "NaN filling and reference-window options of icoshift 3.0 are not offered. An interval "
-        "of `max_shift` channels or fewer, the last one included, is refused, as in the authors' "
-        "code. Independent intervals may create seams and weak intervals yield unstable "
-        "correlations. Methods releases before 1.7.0 scored the mean-centred, edge-replicated "
-        "window with the opposite shift sign and differ from this definition.",
+        "Remove the baseline first. The score is uncentred, so a large offset can favour zero lag "
+        "even for shifted peaks. A zero reference interval selects the most negative allowed lag. "
+        "With the defaults, even the final interval must have more than five channels. Adjust "
+        "`interval_size` or set `tail_mode=keep_last` to leave the last interval unchanged.",
         "`n4m.transform.alignment.IcoshiftAlignment` and the generic role use "
         "`n4m_transform_icoshift_align_*`; the interval search is in "
         "`cpp/src/c_api/c_api_advanced.cpp`.",
@@ -1265,63 +1127,44 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_imodpoly": _entry(
         "Improved modified-polynomial baseline correction (IModPoly)",
-        'Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003'
-        ". It improves the modified polynomial fit (see ModPoly: "
-        'Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518'
-        "; "
-        'Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009'
-        "). The record was checked against Crossref.",
-        "The defaults follow Zhao et al. (Fig. 2, Eqs. 1–3). With $O_0$ the input spectrum, a polynomial $P_i$ of "
-        "order `polyorder` is fitted to $O_{i-1}$, the residual is $R_i=O_{i-1}-P_i$ and "
-        "$\\mathrm{DEV}_i=\\sqrt{\\sum(R_i-\\bar R_i)^2/n}$. In the first iteration only, the points with "
-        "$O_0>P_1+\\mathrm{DEV}_1$ are removed from all following rounds of fitting (`mask_initial_peaks`; "
-        "\"peak removal is limited to the first iteration only\"); $\\mathrm{DEV}_i$ is then taken over the "
-        "retained points (`deviation_points = \"retained\"`). Each iteration reconstructs "
-        "$O_i=\\min(O_{i-1},P_i+\\mathrm{DEV}_i)$ and the loop stops when "
-        "$|\\mathrm{DEV}_i-\\mathrm{DEV}_{i-1}|/\\mathrm{DEV}_i<$ `tol`, 5 % in the paper (default 0.05), or "
-        "after `max_iter` iterations. The output is $O_0$ minus the final polynomial evaluated on every position.",
+        "Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction "
+        "Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, "
+        "https://doi.org/10.1366/000370207782597003. It improves the modified polynomial fit (see "
+        "ModPoly: Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of "
+        "Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, "
+        "https://doi.org/10.1366/000370203322554518; Gan, Ruan & Mo (2006), *Baseline correction "
+        "by improved iterative polynomial fitting with automatic threshold*, Chemometrics and "
+        "Intelligent Laboratory Systems 82(1–2), 59–65, "
+        "https://doi.org/10.1016/j.chemolab.2005.08.009).",
+        "Scale channel positions to $[-1,1]$. Fit a low-order least-squares polynomial, identify "
+        "initial peaks by the residual spread and, by default, omit those peak locations from "
+        "subsequent polynomial fits. Iteratively clip the working spectrum against the fit plus "
+        "its residual standard deviation.",
         "Automatic subtraction of smooth fluorescence backgrounds under positive Raman-like bands, "
         "including noisy spectra.",
-        "Polynomial order controls bias and edge behaviour; broad or negative peaks violate the clipping model. A "
-        "peak removal that leaves fewer than `polyorder` + 1 points is refused. pybaselines `imodpoly` cites Zhao "
-        "et al. but departs from the paper without saying so (`parity/discrepancy_register.json`): its default "
-        "`tol` is 1e-3 instead of 5 %, and with `mask_initial_peaks` it takes DEV over every point, the removed "
-        "peak points included, while it fits only the retained points. To compare with it the native adapts to "
-        "these choices through `deviation_points = \"all\"` and `tol = 1e-3`. On the campaign scenarios the "
-        "paper default differs from the pybaselines default by up to 0.010 on spectra "
-        "(pls-reflectance-wide-v1) and 0.11 to 0.55 on the non-spectral scenarios. Its `use_original` and "
-        "`num_std` options are not offered: their defaults are the paper's rules. Methods releases before 1.7.0 "
-        "applied no peak removal and stopped at 1e-3 (the ABI 1.0 `n4m_transform_imodpoly_create`).",
-        "`n4m.transform.baseline.IModPoly` and the generic role use `n4m_transform_imodpoly_create_v2` (ABI 2.29) "
-        "with `mask_initial_peaks` and `deviation_points`; the peak removal, reconstruction and convergence rules "
-        "are in `preprocessing/baselines/imodpoly.c`. Parity is measured only through the compatibility options. "
-        "Primary reference: Python `pybaselines.Baseline.imodpoly` (pybaselines 1.2.1, D. Erb, established "
-        "package; `num_std=1`) against `deviation_points = \"all\"`, `tol = 1e-3`, `mask_initial_peaks` true and "
-        "false: order 2, 250 iterations on the three campaign scenarios, max abs difference 1.2e-14, inside the "
-        "budget (atol 1e-12 + rtol 1e-10). R baseline has no IModPoly. The paper rule has no published "
-        "implementation to compare with. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "Masking must leave at least `polyorder + 1` channels. Broad peaks can bias the "
+        "polynomial.",
+        "To use the deviation and stopping settings of pybaselines 1.2.1, set "
+        "`deviation_points=\"all\"` and `tol=0.001`. By default, the deviation uses retained "
+        "channels after masking and the tolerance is 0.05.",
         "https://doi.org/10.1366/000370207782597003; https://doi.org/10.1366/000370203322554518; "
         "https://doi.org/10.1016/j.chemolab.2005.08.009; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c",
     ),
     "pp_kbins_disc": _entry(
         "Per-feature integer k-bin discretization",
-        "No single canonical paper: this is uniform or empirical-quantile scalar "
-        "quantization. Scikit-learn documents the corresponding estimator at "
-        "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html.",
-        "Fit computes `n_bins + 1` edges independently for every column, either equally "
-        "spaced between its extrema or at empirical quantiles. Transform replaces each value "
-        "by the integer bin index selected by those stored edges.",
+        "For uniform, quantile and one-dimensional k-means binning, see [KBinsDiscretizer in "
+        "scikit-learn "
+        "1.9.1](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html).",
+        "Fit bin edges independently in each column. Use equal widths, empirical quantiles or "
+        "midpoints between adjacent centres of a one-dimensional k-means fit. Transform values "
+        "using the stored edges.",
         "Robust coarse encoding for threshold models or exploratory analyses where continuous "
         "amplitude resolution is unnecessary.",
-        "Quantization discards within-bin information; quantile edges can collapse with ties "
-        "and all edges are training-data dependent. It is rarely appropriate before models "
-        "that exploit smooth spectral geometry. Fit refuses NaN and infinite values; "
-        "transform refuses NaN.",
-        "`n4m.transform.resampling.IntegerKBinsDiscretizer` calls "
-        "`n4m_transform_kbins_discretizer_*`; fitting and integer encoding are in "
-        "`resampling/kbins_discretizer.c`.",
+        "Ties can collapse quantile bins. With `strategy=\"kmeans\"`, skewed columns often leave an "
+        "initial cluster empty and the fit fails. Reduce `n_bins` or use `quantile`.",
+        "An observation equal to an interior edge enters the upper bin. Store the fitted edges "
+        "and reuse them on new rows.",
         "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/kbins_discretizer.c",
@@ -1330,32 +1173,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Kubelka–Munk remission transform",
         "Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für "
         "Technische Physik 12, 593–601; English translation: "
-        "https://doi.org/10.1002/col.5080010404.",
-        "Fractional reflectance $R$ is converted element-wise to the infinite-layer remission "
-        "function $F(R)=(1-R)^2/(2R)$. Percent input is divided by 100 first and the "
-        "denominator is guarded by `epsilon`.",
+        "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf.",
+        "Divide percentage inputs by 100. Clip fractional reflectance $R$ to "
+        "$[\\epsilon,1-\\epsilon]$, then compute $F=(1-R)^2/(2R)$. With the default "
+        "$\\epsilon=10^{-10}$ a negative reflectance gives about $5\\times10^9$ and a value above 1 "
+        "gives nearly zero.",
         "Linearizing diffuse-reflectance measurements of optically thick scattering samples "
         "under the Kubelka–Munk assumptions.",
-        "The two-flux, infinite-thickness, homogeneous-sample assumptions often fail. Values "
-        "near zero explode, and specular reflection or finite thickness invalidates the "
-        "physical interpretation.",
-        "`n4m.transform.signal_conversion.KubelkaMunk` wraps "
-        "`n4m_transform_kubelka_munk_*`; the guarded formula is in "
-        "`signal_conversion/kubelka_munk.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "mdatools `prep.ref2km` within 4e-14 absolute. The SSE2 (x86-64) path "
-        "evaluates the equivalent 0.5/R - 1 + 0.5R, whose relative error grows as R "
-        "approaches 1 (about 3e-12 near F = 1e-4; absolute error stays below 1e-14), "
-        "while other targets such as WASM evaluate the literal form. The qualification "
-        "also runs the stock `mdatools::prep.ref2km` in both modes (the R SDK on each "
-        "scope's exact dataset, and a standalone stock R call next to the native probe). "
-        "It has no `epsilon` form, so the declared epsilon is applied as the named "
-        "physical-domain step `epsilon_clip` (reflectance clipped to "
-        "$[\\epsilon,1-\\epsilon]$) before the unchanged stock call, the same adapter "
-        "file in both modes, while the n4m role receives the raw input and the epsilon. "
-        "The raw stock default on a scope whose epsilon clips stays a separate, "
-        "failing external-behaviour variant.",
-        "https://doi.org/10.1002/col.5080010404; "
+        "Check reflectances before conversion. Clipping is silent. The two-flux model assumes an "
+        "optically thick, homogeneous sample.",
+        "Clipping both ends means the inverse cannot recover out-of-range intensities.",
+        "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c",
     ),
@@ -1363,27 +1191,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Inverse Kubelka–Munk remission function",
         "Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für "
         "Technische Physik 12, 593–601; English translation: "
-        "https://doi.org/10.1002/col.5080010404.",
+        "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf.",
         "The remission function $F=(1-R)^2/(2R)$ is inverted on $R\\in(0,1]$: $R$ is the "
         "smaller root of $R^2-2(1+F)R+1=0$, evaluated as $R=1/(1+F+\\sqrt{F(F+2)})$, which "
         "avoids the cancellation of $1+F-\\sqrt{F(F+2)}$ for large $F$. `is_percent` scales "
         "the output by 100.",
         "Returning Kubelka–Munk spectra to diffuse reflectance, for example before computing "
         "apparent absorbance log(1/R) for software that expects it.",
-        "Only the infinite-layer two-flux model is inverted; its physical assumptions are "
-        "those of the forward transform. Negative $F$ has no reflectance and gives NaN, NaN "
-        "propagates and $F=+\\infty$ gives $R=0$. A forward transform that clamped $R$ to "
-        "$[\\epsilon,1-\\epsilon]$ is not undone.",
-        "The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed "
-        "as FromKubelkaMunk through the generated Python and JS roles and as "
-        "n4m_from_kubelka_munk in R, with width-only WTD1 state. The color-matching-ml "
-        "profile clamps negative K/S to zero and evaluates the direct subtracted radical. "
-        "The historical bracketing solve is a development check of the reciprocal formula.",
-        "https://doi.org/10.1002/col.5080010404; "
-        + _REPO
-        + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; "
-        + _REPO
-        + "parity/spectral_conversions/generate.py",
+        "Negative values give NaN. Clipping in the forward transform loses information.",
+        "The reciprocal form avoids subtraction of two nearly equal numbers at large positive "
+        "values of $F$.",
+        "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf; " + _REPO + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp",
     ),
     "preprocessing_signal_conversion_reflectance_from_references": _entry(
         "Reflectance or transmittance from sample, white and dark spectra",
@@ -1402,10 +1220,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "not a finite positive number give NaN; bands with a reference at noise level give "
         "meaningless ratios. No panel calibration, nonlinearity, stray-light or detector "
         "splice correction is applied (see SpliceCorrection).",
-        "The native `preprocessing.signal_conversion.reflectance_from_references` transformer "
-        "is exposed as ReflectanceFromReferences in Python and JS and as "
-        "n4m_reflectance_from_references in R. The qualification tools can compare "
-        "matched sample, white and dark inputs with independent R readers and vendor output.",
+        "The default leaves the ratio unclipped. The `plantcv` preset clips it to [0, 1] before "
+        "the optional percentage conversion.",
         "https://doi.org/10.1016/j.rse.2007.08.001; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; "
@@ -1420,8 +1236,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "[SciPy](https://doi.org/10.1038/s41592-019-0686-2). Cross-check with the HITRAN tools: Kochanov, R. V. et al. "
         "(2016). Journal of Quantitative Spectroscopy and Radiative Transfer 177, 15-30. "
         "[DOI](https://doi.org/10.1016/j.jqsrt.2016.03.005).",
-        "Multiply the concentrations of each sample by the spectra of the components. Each spectrum is a sum of "
-        "Voigt bands with a given height or area.",
+        "Each row gives the concentrations of the components. Multiply each component spectrum by "
+        "its concentration and add the results. At offset $x$ from its centre, a unit-area Voigt "
+        "band is $V(x)=\\operatorname{Re}w((x+i\\gamma)/(\\sigma\\sqrt{2}))/(\\sigma\\sqrt{2\\pi})$, "
+        "where $w$ is the Faddeeva function. For amplitude $a$, use $aV(x)/V(0)$ with "
+        "`band_scale=\"peak\"` and $aV(x)$ with `band_scale=\"area\"`. Zero Lorentzian width gives a "
+        "Gaussian. Zero Gaussian width gives a Lorentzian. At least one width must be positive.",
         "Spectra of known composition for teaching, tests and simulation.",
         "No interaction between components and no scattering. Results on simulated spectra do not show that a model works "
         "on measured ones.",
@@ -1436,12 +1256,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Harrick, N. J. and du Pré, F. K. (1966). Effective thickness of bulk materials and of thin films for internal "
         "reflection spectroscopy. Applied Optics 5(11), 1739-1743. [DOI](https://doi.org/10.1364/AO.5.001739). Exact "
         "reflectance: Byrnes, S. J. (2016). Multilayer optical calculations. [arXiv](https://arxiv.org/abs/1603.02720).",
-        "Multiply each channel by the effective thickness of the evanescent wave, proportional to the wavelength, over "
-        "the path of the transmission spectrum.",
+        "For crystal and sample indices $n_1,n_2$, let $r=n_2/n_1$. Convert wavelength $\\lambda$ "
+        "from nm to mm. For incidence angle $\\theta$, Harrick and du Pré give the effective "
+        "thicknesses $d_s=\\lambda r\\cos\\theta/[\\pi n_1(1-r^2)\\sqrt{\\sin^2\\theta-r^2}]$ and "
+        "$d_p=d_s(2\\sin^2\\theta-r^2)/[(1+r^2)\\sin^2\\theta-r^2]$. Use their mean for unpolarized "
+        "light. Multiply transmission absorbance by $Nd/L$ for $N$ reflections and path length "
+        "$L$ in mm.",
         "Comparison of transmission and ATR spectra of a thick sample in contact with the crystal.",
         "First order in the absorption, with one constant index for the sample. Strong bands distort real ATR spectra. "
         "Settings without total reflection are refused.",
-        "The fit needs the axis in nm. The state holds the axis and the geometry.",
+        "Provide wavelengths in nm and the incidence angle in degrees. The angle must lie "
+        "strictly between 0 and 90 degrees and satisfy $\\sin\\theta>n_2/n_1$.",
         _REPO + "cpp/src/core/preprocessing/signal_conversion/attenuated_total_reflection.cpp; "
         + _REPO + "parity/synthesis_reference.py; "
         + _REPO + "bindings/python/tests/test_synthesis_references.py",
@@ -1452,26 +1277,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "interchannel radiometric steps*, IEEE Journal of Selected Topics in Applied Earth "
         "Observations and Remote Sensing 10(4), 1542–1551, "
         "https://doi.org/10.1109/JSTARS.2016.2625043.",
-        "The axis is cut into detector segments at `splices` (the first band of each "
-        "following detector). Segments are corrected outward from `reference_segment`: the "
-        "mean level of the bands within `window` axis units of the splice on the corrected "
-        "neighbour's side is matched by the segment's own mean level, by their ratio "
-        "(multiplicative) or difference (additive); `window` 0 uses the two adjacent bands. "
-        "With `taper`, the correction decreases linearly with wavelength from full at the "
-        "splice to none at the far end of the segment.",
+        "Split the spectrum at the first band at or above each splice position. Work outwards "
+        "from the reference detector. Match each segment to its corrected neighbour using the "
+        "ratio or difference of the mean levels on either side of the splice.",
         "Removing interchannel steps of multi-detector field spectroradiometers (ASD, "
         "Spectral Evolution, SVC) after reflectance is computed from raw spectra.",
-        "An empirical level match: it does not model the temperature-dependent detector "
-        "response that causes the steps, and it trusts the reference detector. Vendor "
-        "software may blend overlapping detectors differently (Spectral Evolution DARWin "
-        "output differs by up to a few percent reflectance near the splices). A segment "
-        "whose factor is not finite, and the segments beyond it, are NaN.",
-        "The native `preprocessing.signal_conversion.splice_correction` transformer is "
-        "exposed as SpliceCorrection in Python and JS and as n4m_splice_correction in R; "
-        "its state is the source axis (project 1.5.2, ABI 2.24.0 unchanged). "
-        "External-reference parity: identical to specdal `jump_correct` (additive, every "
-        "reference segment) and within 4e-16 relative of spectrolab `match_sensors` "
-        "(multiplicative, tapered).",
+        "The axis must increase strictly. Reverse both the axis and the spectra first if "
+        "wavenumbers decrease. Every segment needs a band. A nonfinite correction gives NaN for "
+        "that segment and all segments beyond it on the same side.",
+        "If a window contains no band on one side, use the nearest band on that side. A one-band "
+        "segment receives the full correction even with tapering.",
         "https://doi.org/10.1109/JSTARS.2016.2625043; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/splice_correction.cpp; "
@@ -1482,15 +1297,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Source-to-target local centering",
         "No unique canonical paper: this is a mean-shift domain-adaptation rule, fully "
         "specified by the implementation.",
-        "Fit computes feature means $\\mu_s$ and $\\mu_t$ from source and target calibration "
-        "sets. A source row is transferred as $x-\\mu_s+\\mu_t$, matching first moments while "
-        "leaving covariance and higher-order structure unchanged.",
+        "Supply source and target matrices of the same shape with one row per paired standard. At "
+        "each wavelength, average the target minus source differences over all pairs. Add that "
+        "same shift to every new source spectrum. No sample neighbourhood or wavelength window is "
+        "used.",
         "Correcting simple additive instrument or batch shifts when source and target samples "
         "share aligned wavelength columns.",
         "Only mean shift is corrected. Target means estimated from few or nonrepresentative "
         "samples are noisy, and using evaluation target data during fit causes leakage.",
-        "`n4m.transform.scatter.LocalCentering` calls `n4m_transform_local_centering_*`; the "
-        "paired-domain state and affine shift are in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "The fitted vector has one offset per wavelength. A common shift leaves the covariance "
+        "between wavelengths unchanged.",
         _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_localized_msc": _entry(
@@ -1503,11 +1319,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "local coefficients. The fitted reference is either supplied or learned from the "
         "training mean.",
         "Correcting scatter whose offset or gain changes gradually across the wavelength axis.",
-        "Local regressions become unstable in flat windows or with small windows; `eps` only "
-        "guards degeneracy. Moving coefficients can distort broad bands and require a stable "
-        "reference.",
-        "`n4m.transform.scatter.LocalizedMSC` wraps `n4m_transform_localized_msc_*`; the local "
-        "regressions are in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "The default returns the reference mean in a window if either spectrum is flat or the "
+        "absolute correlation is at most `eps`. A window counts as flat when its centred "
+        "Euclidean norm is at most `eps` times its uncentred norm. Small windows can distort "
+        "broad bands.",
+        "The `psnv` preset uses the reciprocal slope without the relative checks. An infinite or "
+        "undefined reciprocal gives the local reference mean.",
         "https://doi.org/10.1366/0003702854248656; "
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
@@ -1516,16 +1333,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Element-wise logarithmic transform",
         "No canonical paper: this is the mathematical logarithm with an implementation-defined "
         "offset policy.",
-        "Transform evaluates $\\log_b(x+c)$, using the natural logarithm when `base=0`. With "
-        "`auto_offset`, fit chooses an offset that moves the training minimum to at least "
-        "`min_value`; the same offset is reused on later data.",
+        "Let $m=\\min_{\\rm calibration}(X+a)$ for the supplied offset $a$. If `auto_offset` is "
+        "enabled and $m\\leq 0$, increase $a$ by `min_value` minus $m$. Use the fitted offset for "
+        "new values and replace any remaining nonpositive log argument with `min_value`.",
         "Compressing right-skewed positive intensities or expressing multiplicative changes on "
         "an additive scale.",
-        "Nonpositive shifted values are invalid. A data-derived offset changes interpretation "
-        "and must be fit without leakage; logs are not interchangeable with physical "
-        "absorbance unless the correct sign and base are used.",
-        "`n4m.transform.scaling.LogTransform` uses `n4m_transform_log_transform_*`; offset "
-        "fitting and base conversion are in `preprocessing/scaling/log_transform.c`.",
+        "A shifted value of zero or less is silently replaced by `min_value`. With the default "
+        "natural logarithm and `min_value=1e-8` this gives about −18.4. A single training zero "
+        "can then dominate its column.",
+        "The fitted offset is shared by all columns. Positive shifted values below `min_value` "
+        "retain their own logarithm.",
         _REPO + "cpp/src/core/preprocessing/scaling/log_transform.c",
     ),
     "pp_lsnv": _entry(
@@ -1533,75 +1350,43 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper defines this sliding-window variant. It locally applies "
         "the SNV concept of Barnes, Dhanoa & Lister (1989), "
         "https://doi.org/10.1366/0003702894202201.",
-        "For each wavelength, LSNV computes the mean and standard deviation in a centered "
-        "window of the same spectrum and standardizes the center sample. The population "
-        "variance is evaluated with centered differences. A constant window produces zero. "
-        "Reflect, edge, or constant padding supplies the boundary values.",
+        "Subtract the local mean from the centre intensity and divide by the local standard "
+        "deviation. A constant window returns zero by default and NaN with `preset=\"psnv\"`, as in "
+        "R PSNV 0.1.0. For a window of `m` values, divide the sum of squared deviations from its "
+        "mean by `m - ddof` before taking the square root.",
         "Removing wavelength-dependent local offset and scale variation that one global SNV "
         "cannot represent.",
         "It can suppress broad chemical bands and amplify noise where local variance is small. "
         "Window width and padding materially affect the output, especially near edges.",
-        "`n4m.transform.scatter.LSNV` calls `n4m_transform_local_snv_*`; rolling statistics "
-        "and padding modes are implemented in `preprocessing/scatter/local_snv.c`.",
+        "Pad the edges by default. The `psnv` preset truncates the window at each end and uses "
+        "the sample standard deviation.",
         "https://doi.org/10.1366/0003702894202201; "
         + _REPO
         + "cpp/src/core/preprocessing/scatter/local_snv.c",
     ),
     "pp_modpoly": _entry(
         "Modified-polynomial baseline correction (ModPoly)",
-        'Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518'
-        " (the default, `reference_spectrum = \"original\"`) and "
-        'Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009'
-        " (`reference_spectrum = \"previous\"`). The improved variant of "
-        'Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003'
-        " is IModPoly. The three records were checked against Crossref.",
-        "A least-squares polynomial of order `polyorder` is fitted to the working spectrum, the working spectrum "
-        "is clipped to the fit and fitted again. The defaults follow the papers. "
-        "Lieber and Mahadevan-Jansen (`original`): fit points higher than the input spectrum are \"reassigned to "
-        "the original intensity\", $s_k=\\min(p_k,y_0)$, and $p_{k+1}$ is fitted to $s_k$; the paper stops "
-        "\"when there are no longer any data points in the fit curve that require reassignment\" and adds that "
-        "\"the filtering process can also be halted if there is convergence in the number of data points affected "
-        "by each iteration, as determined by a standard root test for convergence\" (p. 1364). With "
-        "`stop_rule = \"paper\"` the native stops when no fit point lies above $y_0$ or when the number $c_k$ of "
-        "such points equals $c_{k-1}$. This is an interpretation: the root test applied to the integer sequence "
-        "$d_k=|c_k-c_{k-1}|$ passes, $d_k^{1/k}<1$, only when $d_k=0$; `tol` is not used. "
-        "Gan, Ruan and Mo (`previous`, Step 3 and Eq. 6): $b_k$ is fitted to $y_{k-1}$, "
-        "$y_k=\\min(y_{k-1},b_k)$, and the loop stops when "
-        "$\\lVert b_k-b_{k-1}\\rVert/\\lVert b_{k-1}\\rVert<$ `tol` (0.001 in the paper) with $b_0=y_0$. "
-        "Each loop is capped at `max_iter` clippings; the output is $y_0$ minus the last fit.",
+        "Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from "
+        "Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, "
+        "https://doi.org/10.1366/000370203322554518 (the default, `reference_spectrum = "
+        "\"original\"`) and Gan, Ruan & Mo (2006), *Baseline correction by improved iterative "
+        "polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory "
+        "Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009 "
+        "(`reference_spectrum = \"previous\"`). The improved variant of Zhao, Lui, McLean & Zeng "
+        "(2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical "
+        "Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, "
+        "https://doi.org/10.1366/000370207782597003 is IModPoly.",
+        "Scale channel positions to $[-1,1]$. Repeatedly fit a least-squares polynomial to the "
+        "working spectrum, clipping peak regions between fits. By default compare each polynomial "
+        "with the original spectrum and count channels where the fitted polynomial exceeds the "
+        "original intensity. Stop when that count is zero or unchanged.",
         "Subtracting smooth fluorescence from spectra containing mostly positive, relatively narrow "
         "peaks.",
-        "Broad peaks can be clipped into the baseline and high polynomial orders are unstable at edges. "
-        "Negative bands violate the one-sided clipping assumption. The reference packages cite these papers but "
-        "implement other stop rules; to compare with them the native adapts to their choices through "
-        "compatibility options. Divergences, none announced by the packages (`parity/discrepancy_register.json`): "
-        "R `baseline::modpolyfit` cites Lieber and Mahadevan-Jansen and clips like them, but stops when "
-        "$\\sum_i|s_{k,i}-s_{k-1,i}|/|s_{k-1,i}|<$ `tol` or after `rep` iterations and returns the fit of the "
-        "previous working spectrum (native `stop_rule = \"spectrum_change\"`); pybaselines `modpoly(use_original="
-        "True)`, attributed to Lieber and Mahadevan-Jansen, stops on the relative change of the baseline from the "
-        "first fit (native `stop_rule = \"baseline_change\"`); the pybaselines default, attributed to Gan et al., "
-        "starts its test at the second fit where Gan et al. test the first fit against $b_0=y_0$; and the "
-        "pybaselines notes describe Gan et al. as a slight modification of Lieber and Mahadevan-Jansen, whereas Gan "
-        "et al. do not cite that paper and clip against the previous iterate. On the campaign scenarios the paper "
-        "default differs from `modpolyfit` by up to 0.023 on spectra (pls-reflectance-wide-v1) and by about 2 on "
-        "the non-spectral scenarios; the Gan rule equals the pybaselines default there. Methods releases before "
-        "1.7.0 used the previous-spectrum clip with the pybaselines stop only (the ABI 1.0 "
-        "`n4m_transform_modpoly_create`).",
-        "`n4m.transform.baseline.ModPoly` and the generic role use `n4m_transform_modpoly_create_v2` "
-        "(ABI 2.29) with `reference_spectrum` and `stop_rule`; clipping and polynomial fitting (Householder QR on "
-        "positions mapped to $[-1,1]$) are in `preprocessing/baselines/modpoly.c`. Parity is measured only through "
-        "the compatibility options. Primary reference: R `baseline::baseline(method = 'modpolyfit')` (baseline "
-        "1.3-7, Liland & Mevik) against `reference_spectrum = \"original\"` with `stop_rule = "
-        "\"spectrum_change\"`, `degree` = `polyorder` and `rep` = `max_iter`: three scenarios at order 2 (250 "
-        "iterations), 4 and 5 (100 iterations) at tol 1e-3 and at a fixed 30 iterations, max abs difference "
-        "5.5e-13, inside the budget (atol 1e-12 + rtol 1e-10). Secondaries: pybaselines 1.2.1 `Baseline.modpoly` "
-        "with `use_original=True` against `original` with `stop_rule = \"baseline_change\"` (equivalent, max "
-        "8.0e-13), and its default `use_original=False` against `previous` with `stop_rule = "
-        "\"baseline_change\"` (equivalent for orders up to 5, max 7.9e-13; order 6 at tol 1e-6 reaches 1.9 times "
-        "the budget through conditioning). The paper stop rules have no published implementation to compare with. "
-        "Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_modpoly_original_rule_matches_baseline_modpolyfit` "
-        "and `::test_baselines_match_pybaselines_within_the_budget`.",
+        "High degrees can cause oscillations near the ends. Negative bands violate the one-sided "
+        "clipping assumption.",
+        "For R baseline 1.3-7 `modpolyfit`, use `reference_spectrum=\"original\"` and "
+        "`stop_rule=\"spectrum_change\"`. For pybaselines 1.2.1 use `stop_rule=\"baseline_change\"` "
+        "and choose the same clipping spectrum.",
         "https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; "
         "https://CRAN.R-project.org/package=baseline; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c",
@@ -1616,27 +1401,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "multiplicative scatter.",
         "Diffuse-reflectance calibration where particle size or path length mainly changes offset and "
         "scale.",
-        "MSC assumes a linear relation to a representative reference and becomes unstable when the "
-        "fitted slope is near zero; n4m refuses a row with a numerically zero slope. "
-        "Training-reference estimation must stay within folds, and chemical variation correlated with "
-        "scatter can be altered. The primary reference, R `prospectr::msc` (0.2.8) with "
-        "`ref_spectrum` set to the calibration mean, has a documented precision limit: its compiled "
-        "`get_msc_coeff` regresses each row on the reference and R then subtracts the offset and "
-        "divides by the slope, so under a large calibration offset (+500 on a reference with standard "
-        "deviation 0.19, condition number about 1.4e6) it differs from a centred two-pass "
-        "least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11. "
-        "That offset case is outside the agreement domain below, and the tolerance is not widened for "
-        "it.",
-        "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS "
-        "correction are in `preprocessing/scatter/msc.c`. Primary reference: R `prospectr::msc` "
-        "(prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package) with the calibration "
-        "mean as reference spectrum: max abs difference 6.5e-12 (worst budget ratio 0.047, atol 1e-12 "
-        "+ rtol 1e-10) on the three campaign scenarios. Secondary references: R `pls::msc` (pls "
-        "2.8-5, K. H. Liland, B.-H. Mevik and R. Wehrens), `equivalent` (7.8e-12, ratio 0.057); NumPy "
-        "mean with SciPy `lstsq` (LAPACK `gelsd`, the former primary), `equivalent`. Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_prospectr_msc`, "
-        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_pls_msc` "
-        "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
+        "A flat or poorly resolved training reference, a constant spectrum or a numerically zero "
+        "slope prevents correction. Fit the reference inside each training fold. Scatter "
+        "correction can remove chemical variation correlated with the reference.",
+        "Large offsets reduce precision. In a recorded comparison with a +500 offset and "
+        "reference standard deviation 0.19, deviations from a QR fit were about 6e-8 for "
+        "prospectr 0.2.8 and 8e-11 for Methods.",
         "https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; "
         "https://CRAN.R-project.org/package=pls; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c",
@@ -1650,34 +1420,32 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "mapped affinely from its observed minimum and maximum to the requested interval.",
         "Equalizing feature magnitudes before algorithms sensitive to Euclidean scale, or "
         "mapping every wavelength to a prescribed numeric range.",
-        "The transformer role retains calibration statistics. The stateless ABI computes "
-        "statistics per batch. A denominator below ten times binary64 machine epsilon "
-        "becomes one. Zero columns stay zero in L2 mode. Constant columns map to the "
-        "lower bound on calibration in range mode. The primary references are scikit-learn "
-        "1.9.1 normalize(axis=0) and MinMaxScaler, respectively.",
-        "`n4m.transform.scaling.Normalize` wraps `n4m_transform_normalize_*`; the exact "
-        "default-mode branch is in `preprocessing/scaling/normalize.c`.",
+        "The lower endpoint must be strictly below the upper one. The pair `(-1, 1)` selects "
+        "column L2 scaling, so that exact output range is unavailable. Norms and ranges below ten "
+        "times machine precision use a divisor of 1.",
+        "The fitted transformer uses the calibration norms or extrema for new rows. New values "
+        "can fall outside the calibration range.",
         _REPO + "cpp/src/core/preprocessing/scaling/normalize.c",
     ),
     "pp_norris_williams": _entry(
         "Norris–Williams segment-gap derivative",
-        "Norris & Williams (1984), *Optimization of mathematical treatments of raw "
-        "near-infrared signal in the measurement of protein in hard red spring wheat*, "
-        "Cereal Chemistry 61, 158–165 (bibliographic record: "
-        "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf).",
-        "Each row is first averaged in non-overlapping or sliding segments of length "
-        "`segment`; first or second finite differences are then taken between segment means "
-        "separated by `gap`, scaled by `delta`. Smoothing precedes differentiation.",
+        "Norris & Williams (1984), *Optimization of mathematical treatments of raw near-infrared "
+        "signal in the measurement of protein in hard red spring wheat. I. Influence of particle "
+        "size*, [Cereal Chemistry 61(2), 158–165]"
+        "(https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/chem61_158.pdf).",
+        "By default, smooth each row once with a moving mean of `segment` channels, shortening it "
+        "at the ends. For gap $g$ and spacing $\\delta$, the interior derivative is "
+        "$(S_{j+g}-S_{j-g})/(2g\\delta)$. Use one-sided differences at the ends. For order 2 "
+        "repeat the difference step.",
         "Traditional NIR pretreatment for attenuating noise while removing offsets or linear "
         "background and sharpening broad bands.",
-        "Segment and gap are channel counts and assume a uniform grid. The output loses edge "
-        "positions, large gaps blur narrow bands, and differentiation still amplifies residual "
-        "noise.",
-        "`n4m.transform.smoothing.NorrisWilliams` uses "
-        "`n4m_transform_norris_williams_*`; segment averaging and gap derivatives are in "
-        "`preprocessing/derivatives/norris_williams.c`.",
-        _REPO + "cpp/src/core/preprocessing/derivatives/norris_williams.c; "
-        "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf",
+        "Only `separated_segments` shortens the output. The default needs at least `2 * gap` "
+        "channels. With `preset=\"chemotools\"` (revision c7a5309), the first difference divides by "
+        "`gap` although the points are `gap - 1` channels apart. At gap 5 a unit slope gives 0.8 "
+        "in the interior. These values do not give derivatives in physical units.",
+        "For `preset=\"prospectr\"`, take differences between nonoverlapping segment means. The "
+        "separation of their centres is `segment + gap` channels.",
+        _REPO + "cpp/src/core/preprocessing/derivatives/norris_williams.c",
     ),
     "pp_osc": _entry(
         "Orthogonal signal correction (O-PLS orthogonal filter)",
@@ -1698,19 +1466,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "fitted, and fitting stops early when a direction vanishes.",
         "Supervised removal of structured spectral variation known to be unrelated to the calibration "
         "target.",
-        "OSC uses the response and therefore must be fit inside every validation fold. If the "
-        "calibration set is small or confounded, it can remove transferable analyte signal; "
-        "component count needs validation. With `scale=True` the columns of $X$ and $y$ are "
-        "centred and scaled by their sample standard deviation (a deviation below 1e-10 is "
-        "replaced by 1) and the corrected spectra are returned on the input scale. With "
-        "`scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred "
-        "matrix; pyopls with `scale=False` still centres; the direct comparison supplies both "
-        "implementations the same centered calibration. A centred $X$ of rank one has no "
-        "orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding "
-        "noise. The response must be univariate, a response with no covariance with $X$ is "
-        "refused, and the operator is not invertible.",
-        "`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component "
-        "extraction and deflation are in `preprocessing/orthogonalization/osc.c`.",
+        "Fit inside each validation fold. By default, centre predictors and response and divide "
+        "by their sample standard deviations (divisor $n-1$). Use a divisor of 1 when the "
+        "deviation is at most $10^{-10}$ times the root mean square of that column. With "
+        "`scale=False` use raw values without centring. The fit fails if the initial predictive "
+        "direction is unresolved relative to the sizes of $X$ and $y$.",
+        "The corrected spectra retain their original units. Extraction stops when a score or "
+        "orthogonal direction is negligible relative to the data or loading.",
         "https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; "
         "https://github.com/BiRG/pyopls; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c",
@@ -1724,42 +1486,30 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "absorbance and Kubelka–Munk transforms.",
         "The operator does not detect current units; applying it to fractional or absorbance "
         "data silently creates an invalid scale.",
-        "`n4m.transform.signal_conversion.PercentToFraction` calls "
-        "`n4m_transform_percent_to_fraction_*`; the kernel is "
-        "`signal_conversion/percent_to_fraction.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "astropy.units percent conversion within 2e-16 relative.",
+        "Use percentage inputs. The conversion preserves all rows and columns.",
         _REPO
         + "cpp/src/core/preprocessing/signal_conversion/percent_to_fraction.c",
     ),
     "pp_piecewise_direct_standardization": _entry(
         "Piecewise direct standardization (PDS)",
-        "Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure "
-        "for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent "
-        "Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct "
-        "standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument "
-        "standardization*, Analytical Chemistry 63(23), 2750–2756, "
-        "https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is "
-        "described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of "
-        "Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, "
-        "https://doi.org/10.1366/0003702924124808.",
+        "Wang, Veltkamp & Kowalski (1991). *Multivariate instrument standardization*. [DOI](https://doi.org/10.1021/ac00023a016).\n"
+        "\n"
+        "Wang & Kowalski (1992). *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*. [DOI](https://doi.org/10.1366/0003702924124808).\n"
+        "\n"
+        "Bouveresse & Massart (1996) discuss improvements to the existing procedure, including the choice of transfer samples. [DOI](https://doi.org/10.1016/0169-7439(95)00074-7).",
         "For target channel $j$, the paired target values are regressed by least squares, with an "
         "intercept (`fit_intercept`) and optional `ridge`, on the source channels of the window "
         "$[j-h,\\,j+h]$ with $h=\\lfloor \\mathrm{window\\_size}/2\\rfloor$, clipped at the spectrum ends. "
         "The local coefficients form a banded transfer map applied to new source spectra.",
         "Instrument transfer when wavelength-local response differences make one dense global DS map "
         "unnecessarily flexible.",
-        "Requires aligned paired standards. Window width trades locality against conditioning; edge "
-        "windows differ in size and local linear maps cannot correct nonlinear detector effects. With "
-        "too few pairs for a window, or a window of lower rank, the regression has the minimum norm, "
-        "as in direct standardization. An even `window_size` spans `window_size + 1` channels. The agreement with the published "
-        "implementation below holds for odd `window_size` and windows of at most n_pairs − 1 "
-        "channels.",
-        "`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses "
-        "`n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are "
-        "implemented in `cpp/src/c_api/c_api_advanced.cpp`.",
-        "https://doi.org/10.1016/0169-7439(95)00074-7; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
+        "Use paired standards with aligned channels. Edge windows are shorter. A setting of even "
+        "width spans one extra channel in the interior. With zero ridge, a rank-deficient window "
+        "uses the minimum-norm fit.",
+        "Each regression uses the supplied standards and a fixed window radius. The ridge penalty "
+        "applies to the local slopes only. There is no automatic sample selection or local rank "
+        "search.",
+        "https://doi.org/10.1021/ac00023a016; https://doi.org/10.1366/0003702924124808; https://doi.org/10.1016/0169-7439(95)00074-7; " + _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_piecewise_msc": _entry(
         "Piecewise multiplicative scatter correction",
@@ -1770,11 +1520,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "and row, local intercept and slope are estimated against the corresponding reference "
         "segment, and every value in that window is corrected by $(x-a)/b$.",
         "Scatter correction when gain and offset differ between broad spectral regions.",
-        "Independent windows can create discontinuities and short or flat segments make slopes "
-        "unstable. The reference is training-dependent and the method can remove regional "
-        "chemical amplitude differences.",
-        "`n4m.transform.scatter.PiecewiseMSC` wraps `n4m_transform_piecewise_msc_*`; reference "
-        "fitting and segment OLS are in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "The default returns the reference mean in a window if either spectrum is flat or the "
+        "absolute correlation is at most `eps`. A window counts as flat when its centred "
+        "Euclidean norm is at most `eps` times its uncentred norm. A single channel therefore "
+        "returns its reference value. With two varying channels the fit reproduces the reference "
+        "and removes all sample variation. Choose `window_size` or `segments` to keep at least "
+        "about five channels per block.",
+        "Use consecutive fixed-width blocks by default. With a positive `segments` count the "
+        "block widths differ by at most one channel.",
         "https://doi.org/10.1366/0003702854248656; "
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
@@ -1784,15 +1537,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single paper canonically defines this interval variant. It applies the SNV "
         "normalization of Barnes, Dhanoa & Lister (1989), "
         "https://doi.org/10.1366/0003702894202201, independently by interval.",
-        "The axis is partitioned into non-overlapping windows of `window_size`. Within each "
-        "window, each row is centered by its local mean and divided by its local standard "
-        "deviation using `ddof`, with variance floored by `eps`.",
+        "Centre each nonoverlapping block at its own mean. Divide by the larger of the block "
+        "standard deviation and `eps` times the block root mean square intensity.",
         "Removing region-dependent scatter while preserving separation between spectral "
         "regions better than a single global SNV statistic.",
         "Window boundaries can cause jumps, and low-variance or narrow intervals amplify "
         "noise. Local normalization may erase broad analyte differences between regions.",
-        "`n4m.transform.scatter.PiecewiseSNV` calls `n4m_transform_piecewise_snv_*`; the exact "
-        "interval and variance rules are in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "Use fixed widths or divide the spectrum into `segments` blocks differing by at most one "
+        "channel. The `psnv` preset uses the sample standard deviation and disables the lower "
+        "bound. Constant blocks then give NaN.",
         "https://doi.org/10.1366/0003702894202201; "
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
@@ -1806,12 +1559,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "monotonic numeric edges. Unlike k-bin discretization, no distribution statistics are "
         "learned from $X$.",
         "Applying domain-defined concentration or intensity bands consistently across datasets.",
-        "Discretization loses continuous information and results depend on edge inclusion "
-        "semantics. The same edges are applied to all columns and may be unsuitable for "
-        "wavelengths with different scales.",
-        "`n4m.transform.resampling.RangeDiscretizer` wraps "
-        "`n4m_transform_range_discretizer_*`; edge validation and bin lookup are in "
-        "`resampling/range_discretizer.c`.",
+        "A value equal to an edge enters the upper interval. All columns use the same edges and "
+        "lose within-bin variation.",
+        "Count the edges less than or equal to each input. A value below every edge has index "
+        "zero.",
         "https://numpy.org/doc/stable/reference/generated/numpy.digitize.html; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/range_discretizer.c",
@@ -1828,9 +1579,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "physical wavelength coordinates are unavailable.",
         "Normalized positions assume matching endpoints and uniform semantic coverage. The "
         "operator ignores actual wavelengths and linear interpolation can smooth narrow bands.",
-        "`n4m.transform.resampling.ResampleTransformer` uses "
-        "`n4m_transform_resample_transformer_*`; the linspace and interpolation arithmetic are "
-        "in `resampling/resample_transformer.c`.",
+        "Equal input and output widths give an exact copy. A width of −1 also returns a copy.",
         "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/resample_transformer.c",
@@ -1854,10 +1603,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "counts are per point and must not use `spectral_density`; radiance and irradiance "
         "per unit wavelength must. The converted grid is no longer evenly spaced. Axis "
         "values must be finite, positive and distinct.",
-        "The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed as "
-        "AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its state is "
-        "the source axis and the converted axis is the fit result entry `axis` (project 1.5.2, "
-        "ABI 2.24.0 unchanged).",
+        "The output columns follow the converted axis in increasing order. The optional density "
+        "conversion multiplies each value by the absolute Jacobian.",
         "https://doi.org/10.1039/9781847557889; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/axis_unit_conversion.cpp; "
@@ -1866,32 +1613,29 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_resampler": _entry(
         "Wavelength-grid resampler",
-        "No single canonical paper: the supported linear, nearest, and not-a-knot cubic "
-        "interpolants follow SciPy interpolation semantics documented at "
-        "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html.",
-        "Fit stores a strictly increasing or strictly decreasing source wavelength grid, optional crop indices, and "
-        "target bracketing. Transform evaluates each row on configured target wavelengths by "
-        "linear, nearest, or not-a-knot cubic interpolation, with explicit fill/extrapolation "
-        "rules.",
+        "For the interpolation rules see [SciPy 1.17.1 "
+        "interp1d](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html).",
+        "Interpolate each spectrum on the target grid using linear, nearest, zero-order, "
+        "quadratic or cubic interpolation. Supply target positions or generate them from "
+        "`tgt_min`, `tgt_step` and `tgt_n`. With no target grid, keep the available source "
+        "positions.",
         "Harmonizing spectra acquired on different physical wavelength grids before transfer "
         "or modeling.",
-        "Both grids must be ordered and represent the same physical coordinate. Extrapolation "
-        "is poorly constrained; cubic interpolation can overshoot and resampling introduces "
-        "correlated errors.",
-        "`n4m.transform.resampling.Resampler` wraps `n4m_transform_resampler_*`; cached "
-        "brackets and all three interpolation paths are in `resampling/resampler.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "scipy `interp1d` (linear, nearest) identical and `CubicSpline` (not-a-knot) "
-        "within 3e-15 relative.",
+        "Outside the source range the default silently writes zero. This is a fill value, not a "
+        "measurement. Keep the target inside the available range, choose a fill value or set "
+        "`bounds_error=True`. Specifying only `tgt_n` creates positions 0, 1, 2, … and can give "
+        "an entire row of zeros on a wavelength axis.",
+        "The source axis must be strictly increasing or decreasing. Quadratic interpolation needs "
+        "at least three source positions after cropping. Cubic interpolation needs at least four.",
         "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/resampler.c",
     ),
     "pp_rnv": _entry(
         "Robust normal variate (RNV)",
-        "Guo, Wu & Massart (1999), *The robust normal variate transform for pattern "
-        "recognition with near-infrared data*, Analytica Chimica Acta 382, 87–103, "
-        "https://doi.org/10.1016/S0003-2670(98)00737-5.",
+        "The calculation here is a row-wise robust z-score based on the median and median "
+        "absolute deviation. Its equivalence to the transform in Guo, Wu & Massart (1999) has not "
+        "been verified. [Related paper](https://doi.org/10.1016/S0003-2670(98)00737-5).",
         "For each row, RNV subtracts its median and divides by `k` times its median absolute "
         "deviation, according to the enabled centering/scaling flags. The default "
         "$k=1.4826$ makes MAD consistent for Gaussian scale.",
@@ -1900,8 +1644,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "MAD is zero for sufficiently flat or tied spectra, requiring guarded behaviour, and "
         "robust row scaling can still erase meaningful absolute intensity. It does not model "
         "wavelength-local scatter.",
-        "`n4m.transform.scatter.RNV` uses `n4m_transform_robust_snv_*`; median/MAD selection "
-        "and flags are implemented in `preprocessing/scatter/robust_snv.c`.",
+        "The `mioxpektron` preset omits NaNs and replaces undefined output with zero. The "
+        "`desctools` preset retains a zero denominator, so division can produce NaN or infinity. "
+        "Both presets require centring and scaling.",
         "https://doi.org/10.1016/S0003-2670(98)00737-5; "
         + _REPO
         + "cpp/src/core/preprocessing/scatter/robust_snv.c",
@@ -1911,18 +1656,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper defines this implementation. It robustifies direct "
         "standardization from Wang et al. (1991), https://doi.org/10.1021/ac00023a016, by "
         "iterative residual trimming.",
-        "A global affine DS map is fit on paired spectra. After each fit, row residual norms "
-        "are computed and only rows at or below `trim_quantile` are retained for the next fit, "
-        "up to `max_iter`; optional ridge regularization remains active.",
+        "First fit direct standardization on all pairs. After each fit, score every pair by its "
+        "Euclidean residual norm. Retain all pairs at or below the selected quantile for the next "
+        "fit. The ridge penalty applies to slopes only.",
         "Instrument transfer with a small proportion of mismatched or corrupted paired "
         "standards.",
-        "Hard trimming can discard legitimate domain extremes and the method is not a formal "
-        "high-breakdown estimator. It still assumes one global linear map and enough retained "
-        "pairs to identify it. With fewer pairs than `n_features + 1`, or spectra of lower rank, "
-        "it returns the minimum-norm map of `DirectStandardization` and cannot trim a pair.",
-        "`n4m.domain_adaptation.standardization.RobustDirectStandardization` calls "
-        "`n4m_domain_adaptation_robust_direct_standardization_*`; trimming is implemented in "
-        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "If the retained count would be at most the number of source channels, the next fit uses "
+        "every pair. Otherwise even valid extremes may be discarded. The final selection does not "
+        "trigger an extra fit.",
+        "The first fit uses all standards. A previously excluded pair can re-enter because every "
+        "fit scores the entire set.",
         "https://doi.org/10.1021/ac00023a016; "
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
@@ -1964,22 +1707,18 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_saps": _entry(
         "Score-augmented projection standardization (SAPS)",
-        "No canonical publication defines this exact n4m transform. It is an internal "
-        "score-augmented linear standardization inspired by projection-based calibration "
-        "transfer; the source is the normative specification.",
-        "Fit approximates leading source covariance eigenvectors by power iteration, computes "
-        "centered source scores, appends `score_weight` times those scores to the original "
-        "features, and fits a multi-output affine/ridge map to paired target spectra. Transform "
-        "recomputes scores using the stored source mean and loadings before applying that map.",
-        "Paired-instrument transfer where a direct linear map benefits from explicit source "
-        "latent coordinates.",
-        "Power iteration is fixed at 30 steps per deflated component and is not a full robust "
-        "PCA solver. It requires paired equal-shape data; component count, score weight, and "
-        "ridge penalty can overfit.",
-        "`n4m.domain_adaptation.standardization.ScoreAugmentedProjectionStandardization` uses "
-        "`n4m_transform_saps_*`; the exact augmentation and OLS/ridge fit are in "
-        "`cpp/src/c_api/c_api_advanced.cpp`.",
-        _REPO + "cpp/src/c_api/c_api_advanced.cpp#L356-L496",
+        "This instrument transfer method augments direct standardization with source principal "
+        "component scores. No publication has been verified for this specific combination.",
+        "Compute the leading directions of the centred source spectra by eigendecomposition or "
+        "singular value decomposition. Append their scores multiplied by `score_weight` to the "
+        "original channels. Fit a linear map to paired target spectra of the same shape.",
+        "Transfer a calibration between instruments measured on the same standards.",
+        "With the default intercept and `ridge=0` the scores are linear combinations of centred "
+        "channels. They add no information and give the direct standardization fit. A positive "
+        "ridge penalty reduces shrinkage along the augmented directions. The intercept is "
+        "unpenalized.",
+        "New spectra use the source means and loadings estimated from the paired standards.",
+        _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_savgol": _entry(
         "Savitzky–Golay smoothing and differentiation",
@@ -1994,15 +1733,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`delta`.",
         "Denoising while preserving polynomial peak shape, or estimating smoothed first and "
         "second derivatives.",
-        "Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. "
-        "Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` "
-        "because smoothing does not use spacing. Nonempty signals require at least "
-        "`window_length` columns in every mode. A flat spectrum comes back exactly, with derivatives of 0. Derivatives amplify noise, large windows "
-        "merge narrow bands, and edge modes produce different boundary values. Prefer an odd window: with an even "
-        "one, as in SciPy, each value away from the edges is read half a band further on (0.5 too high on a slope of 1 per band).",
-        "`n4m.transform.smoothing.SavitzkyGolay` wraps "
-        "`n4m_transform_savitzky_golay_*`; coefficient generation and modes are in "
-        "`preprocessing/derivatives/savitzky_golay.c`.",
+        "Use at least `window_length` channels and a polynomial degree below the window length. "
+        "Derivatives require nonzero spacing. The default `mirror` mode forces odd derivatives to "
+        "zero at both ends for odd windows. Use `mode=\"interp\"` for polynomial estimates at the "
+        "ends, as in SciPy 1.17.1 by default.",
+        "Odd windows have a channel at the centre. Even windows evaluate the polynomial halfway "
+        "between the two middle channels.",
         "https://doi.org/10.1021/ac60214a047; "
         + _REPO
         + "cpp/src/core/preprocessing/derivatives/savitzky_golay.c",
@@ -2019,9 +1755,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "bands.",
         "Second differentiation strongly amplifies high-frequency noise and assumes a uniform "
         "grid. Boundary estimates compound one-sided errors and smoothing is usually needed.",
-        "`n4m.transform.smoothing.SecondDerivative` calls "
-        "`n4m_transform_second_derivative_*`; both gradient passes are in "
-        "`preprocessing/derivatives/second_derivative.c`.",
+        "Use the same spacing and endpoint order for both passes.",
         "https://numpy.org/doc/stable/reference/generated/numpy.gradient.html; "
         + _REPO
         + "cpp/src/core/preprocessing/derivatives/second_derivative.c",
@@ -2036,13 +1770,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "scikit-learn 1.9.1 MinMaxScaler.",
         "Putting wavelength variables on a common bounded numeric scale before distance- or "
         "regularization-sensitive procedures.",
-        "Extrema are sensitive to outliers. The stateless C ABI recomputes "
-        "them for every input and maps constant columns to zero. The generic estimator and "
-        "the Python classes retain the calibration extrema. On a constant "
-        "calibration column they subtract the calibration minimum from held-out values. "
-        "Held-out values can fall outside [0, 1].",
-        "`n4m.transform.scaling.SimpleScale` uses `n4m_transform_simple_scale_*`; column extrema "
-        "and affine scaling are in `preprocessing/scaling/simple_scale.c`.",
+        "Extrema are sensitive to outliers. The fitted transformer retains calibration extrema, "
+        "so new values may lie outside [0, 1]. A constant training column maps to zero.",
+        "Use a unit denominator for any range smaller than ten times machine precision.",
         _REPO + "cpp/src/core/preprocessing/scaling/simple_scale.c",
     ),
     "pp_slope_bias": _entry(
@@ -2050,18 +1780,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper defines this two-parameter post-calibration operation. It "
         "is ordinary least-squares bias/slope correction, with source code as the exact "
         "specification.",
-        "Given paired source predictions $x$ and target values $y$, fit estimates "
-        "$y=ax+b$ by closed-form OLS. Transform returns $ax+b$ for new source predictions; it "
-        "acts on a one-dimensional prediction vector, not on spectra.",
+        "Supply paired predictions and a single measured response. Fit a separate least-squares "
+        "line to each prediction column against the same response. Apply each line to the "
+        "corresponding column of new predictions.",
         "Correcting a stable linear bias and gain error after moving a calibration between "
         "instruments or populations.",
         "A constant source prediction makes the slope unidentified. The correction cannot fix "
         "nonlinear, heteroscedastic, or wavelength-specific transfer errors and needs paired "
         "target values.",
-        "`n4m.domain_adaptation.standardization.SlopeBiasCorrection` wraps "
-        "`n4m_domain_adaptation_slope_bias_*`; the closed-form fit is in "
-        "`cpp/src/c_api/c_api_advanced.cpp`.",
-        _REPO + "cpp/src/c_api/c_api_advanced.cpp#L499-L523",
+        "Each prediction column must vary. A constant column leaves its slope undefined and the "
+        "fit fails.",
+        _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_snip": _entry(
         "Statistics-sensitive nonlinear iterative peak clipping (SNIP)",
@@ -2080,14 +1809,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`max_half_window` sets which structures are treated as peaks; broad bands can be removed and "
         "boundaries rely on the linear extrapolation. Published SNIP variants differ in transform and "
         "window order; this is the second-order (`filter_order=2`) clipping on raw data.",
-        "`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the clipping schedule and edge "
-        "extrapolation are in `preprocessing/baselines/snip.c`. Primary reference: Python "
-        "`pybaselines.Baseline.snip` (pybaselines 1.2.1, D. Erb, established package; Ryan et al. "
-        "clipping as adapted by Morháč et al. (1997, 2008, 2009) according to its documentation) with "
-        "`filter_order=2`, `decreasing=False` and no smoothing, `max_half_window` mapped one-to-one; "
-        "R baseline has no SNIP. Max abs difference at most 3.1e-15 for `max_half_window` 3 and 8 on "
-        "the three campaign scenarios, inside the budget (atol 1e-12 + rtol 1e-10). Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "The largest half-window is capped at `(p - 1) // 2` for `p` channels. With fewer than "
+        "three channels the corrected spectrum is zero.",
         "https://doi.org/10.1016/0168-583X(88)90063-8; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c",
     ),
@@ -2133,28 +1856,33 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Reflectance/transmittance-to-absorbance conversion",
         "Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, "
         "Annalen der Physik 162(5), 78–88, https://doi.org/10.1002/andp.18521620505.",
-        "Percent inputs are first divided by 100. The operator then computes "
-        "$A=-\\log_{10}(\\max(v,\\epsilon))$ on the fraction $v$, flooring values below `epsilon` "
-        "(negative values included) before the logarithm. `clip_negative` is kept for compatibility "
-        "and does not change the result, because the floor applies in either setting.",
+        "Divide percentages by 100 first. For fractional reflectance or transmittance $R$, "
+        "compute $A=-\\log_{10}R$. With `clip_negative=True`, raise values below `epsilon` to that "
+        "floor when it is positive. With `clip_negative=False`, apply no floor and reject zero or "
+        "negative values.",
         "Converting reflectance or transmittance into a log scale closer to additive optical density "
         "before calibration.",
-        "The transform assumes correct input units and positive signals. The floor hides invalid "
-        "measurements: a zero or negative signal returns the finite absorbance of `epsilon`, not an "
-        "error. Reflectance absorbance is an empirical pseudo-absorbance rather than a guaranteed "
-        "Beer–Lambert quantity.",
-        "`n4m.transform.signal_conversion.ToAbsorbance` uses `n4m_transform_to_absorbance_*`; "
-        "unit handling and guards are in `signal_conversion/to_absorbance.c`.",
+        "The default floor hides nonpositive measurements. With clipping enabled and `epsilon=0`, "
+        "zero gives positive infinity and negative inputs give NaN. Values above 1 yield negative "
+        "absorbance.",
+        "The default lower bound of 1e-10 limits absorbance to 10. Set `clip_negative=False` to "
+        "retain very small positive fractions.",
         "https://doi.org/10.1002/andp.18521620505; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
     ),
     "pp_correlation_weighted_snv": _entry(
         "Correlation-weighted SNV",
         "Original Methods transformation inspired by Rabatel et al. (2020).",
-        "Across-spectrum intensity correlation estimates fixed wavelength weights.",
+        "For calibration row means $m_i$, take "
+        "$v_j=\\max(\\epsilon,|\\operatorname{corr}(X_{:j},m)|)$ and normalize $w_j=v_j/\\sum_k v_k$. "
+        "Use $\\epsilon$ when either vector has centred sum of squares at most $10^{-24}$ times "
+        "its uncentred sum of squares. For each new row set $\\mu=\\sum_j w_jx_j$, $v=\\sum_j "
+        "w_j(x_j-\\mu)^2$ and $q=\\sum_j w_jx_j^2$. Divide $x_j-\\mu$ by "
+        "$\\sqrt{\\max(v,\\epsilon^2q)}$. With positive $\\epsilon$, a zero divisor becomes 1.",
         "Scatter correction using wavelength correlations with spectral mean intensity.",
         "Inspect calibration correlations for chemical or batch structure.",
-        "The generic transformer retains the historical n4m_transform_vsn_* ABI.",
+        "Fit the wavelength weights within each training fold. Each new spectrum uses those "
+        "weights to compute its own mean and scale.",
         "https://doi.org/10.1002/cem.3164; " + _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_vsn": _entry(
@@ -2179,8 +1907,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "features to a model.",
         "The coefficients are shift-sensitive and their length/order depend on wavelet family, "
         "boundary mode, and input width. They are not on the original wavelength grid.",
-        "`n4m.transform.wavelet.Wavelet` wraps `n4m_transform_wavelet_*`; orchestration is in "
-        "`preprocessing/wavelets/wavelet.c` and shared filters are in `wavelet_kernels.c`.",
+        "Filter each row independently. The output contains the approximation band first and the "
+        "detail band second.",
         "https://doi.org/10.1109/34.192463; "
         + _REPO
         + "cpp/src/core/preprocessing/wavelets/wavelet.c; "
@@ -2191,17 +1919,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Multilevel wavelet VisuShrink denoising",
         "Donoho & Johnstone (1994), *Ideal spatial adaptation by wavelet shrinkage*, "
         "Biometrika 81, 425–455, https://doi.org/10.1093/biomet/81.3.425.",
-        "Each row is decomposed to the requested feasible level. Noise scale is estimated from "
-        "the finest detail by MAD/0.6745 or population standard deviation; the universal "
-        "threshold $\\sigma\\sqrt{2\\log p}$ is applied by hard or soft shrinkage to every detail "
-        "band before inverse reconstruction.",
+        "Estimate noise from the finest details using their median absolute magnitude divided by "
+        "`mad_divisor` or their population standard deviation. Apply the threshold "
+        "$\\hat\\sigma\\sqrt{2\\log p}$ to each detail band of a spectrum with $p$ channels. "
+        "Reconstruct the spectrum after hard or soft thresholding.",
         "Removing approximately independent high-frequency noise while retaining multiscale "
         "spectral structure.",
-        "Universal thresholding can oversmooth weak bands, assumes a noise model, and is "
-        "shift-sensitive. Results depend on family, level, boundary mode, estimator, and "
-        "hard/soft choice.",
-        "`n4m.transform.wavelet.WaveletDenoise` calls `n4m_transform_wavelet_denoise_*`; the "
-        "threshold and reconstruction pipeline is in `wavelet_denoise.c`.",
+        "Thresholding can suppress weak bands. With `preset=\"skimage\"` and soft thresholding, a "
+        "constant spectrum gives NaN if all finest details are exactly zero. Nonzero rounding "
+        "residuals can change this result. The default preserves flat rows.",
+        "The `skimage` preset follows scikit-image 0.25.2. It uses symmetric extension, excludes "
+        "zero details and divides their median absolute magnitude by 0.6744897501960817.",
         "https://doi.org/10.1093/biomet/81.3.425; "
         + _REPO
         + "cpp/src/core/preprocessing/wavelets/wavelet_denoise.c",
@@ -2211,16 +1939,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper defines this exact four-statistic descriptor. It uses the "
         "multiresolution analysis of Mallat (1989), https://doi.org/10.1109/34.192463, with "
         "implementation-specific summaries.",
-        "After multilevel DWT, every approximation/detail band contributes four values: mean, "
-        "population standard deviation, energy $\\sum c_i^2$, and either normalized-energy "
-        "entropy or ten-bin histogram entropy. Output width is $4(L+1)$.",
+        "For $L$ decomposition levels, each of the $L+1$ bands contributes its mean, population "
+        "standard deviation, energy $\\sum_i c_i^2$ and entropy. Append the `n_coeffs_per_level` "
+        "signed coefficients of largest magnitude, padding with zeros if needed. The output width "
+        "is $(4+\\mathrm{n\\_coeffs\\_per\\_level})(L+1)$.",
         "Producing compact, fixed-size multiscale descriptors for classification or regression.",
         "Band summaries discard coefficient position and sign structure beyond the mean. "
         "Entropy definitions are implementation-specific and depend on family, mode, and "
         "feasible decomposition depth.",
-        "`n4m.transform.wavelet.WaveletFeatures` uses "
-        "`n4m_transform_wavelet_features_*`; all four summaries and entropy modes are in "
-        "`preprocessing/wavelets/wavelet_features.c`.",
+        "The approximation band comes first, followed by detail bands from coarse to fine.",
         "https://doi.org/10.1109/34.192463; "
         + _REPO
         + "cpp/src/core/preprocessing/wavelets/wavelet_features.c",
@@ -2239,8 +1966,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Both DWT and PCA are scale/shift sensitive; interpretation mixes bands and fitting is "
         "training-dependent. A variance threshold can yield changing output dimension across "
         "folds.",
-        "`n4m.transform.wavelet.WaveletPCA` wraps `n4m_transform_wavelet_pca_*`; packing, "
-        "centering, SVD, selection, and projection are in `wavelet_pca.c`.",
+        "By default fit the packed coefficient matrix. With `per_level=True`, fit each band "
+        "separately and concatenate the scores. Each band retains at most its width or the number "
+        "of training rows minus one, whichever is smaller.",
         "https://doi.org/10.1109/34.192463; "
         "https://doi.org/10.1080/14786440109462720; "
         + _REPO
@@ -2260,8 +1988,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Uncentered SVD can spend its first direction on mean offset. The learned basis is "
         "training-dependent, shift-sensitive through the DWT, and output rank may vary for a "
         "fraction threshold.",
-        "`n4m.transform.wavelet.WaveletSVD` calls `n4m_transform_wavelet_svd_*`; coefficient "
-        "packing and uncentered SVD are in `wavelet_svd.c`.",
+        "By default fit the packed coefficient matrix. With `per_level=True`, fit each band "
+        "separately and concatenate the scores. Each band retains at most its width or the number "
+        "of training rows, whichever is smaller.",
         "https://doi.org/10.1109/34.192463; https://doi.org/10.1007/BF02288367; "
         + _REPO
         + "cpp/src/core/preprocessing/wavelets/wavelet_svd.c",
@@ -2271,37 +2000,35 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No single canonical paper defines this exact weighted estimator. It generalizes the "
         "SNV transform of Barnes, Dhanoa & Lister (1989), "
         "https://doi.org/10.1366/0003702894202201.",
-        "Fit validates and normalizes supplied nonnegative wavelength weights, or uses uniform "
-        "weights. For every row it computes weighted mean and variance, applies the configured "
-        "`ddof` correction, floors variance by `eps`, and standardizes all wavelengths with "
-        "that weighted location and scale.",
+        "Normalize the supplied wavelength weights to sum to one. Empty weights give equal weight "
+        "to all channels. Estimate a weighted mean and variance separately in each row and "
+        "standardize every channel.",
         "Reducing scatter while making trusted or diagnostically useful wavelength regions "
         "dominate the normalization statistics.",
         "Weights require scientific justification and can bias the whole row statistic toward "
         "a small band. Negative/zero-total weights are invalid, and normalization can remove "
         "absolute amplitude information.",
-        "`n4m.transform.scatter.WeightedSNV` uses `n4m_transform_weighted_snv_*`; normalized "
-        "weights and weighted moments are in `cpp/src/c_api/c_api_advanced.cpp`.",
-        "https://doi.org/10.1366/0003702894202201; "
-        + _REPO
-        + "cpp/src/c_api/c_api_advanced.cpp#L526-L635",
+        "Apply the degrees-of-freedom correction before the relative lower bound on spread. With "
+        "positive `eps` a zero divisor becomes 1.",
+        "https://doi.org/10.1366/0003702894202201; " + _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_xcorr_align": _entry(
         "Whole-spectrum cross-correlation alignment",
         "No single canonical paper defines this bounded implementation. It applies the "
         "standard discrete cross-correlation lag estimator; the source defines padding and "
         "tie behaviour.",
-        "For each row, every integer lag in `[-max_shift,max_shift]` is evaluated by the "
-        "centered dot product with the fitted reference. The best lag is applied to the whole "
-        "spectrum using edge-replicated samples.",
+        "For each integer lag from `-max_shift` to `max_shift`, shift the row by that lag and "
+        "repeat the end values. Centre the shifted row and the reference separately. Divide their "
+        "dot product by the Euclidean norm of the centred row. This ranks nonconstant rows by "
+        "Pearson correlation for a nonconstant reference. A zero norm gives score zero.",
         "Correcting one global channel offset per spectrum before comparison or calibration.",
-        "It cannot model local stretching, and amplitude/shape changes can move the correlation "
-        "maximum. Edge replication affects shifted ends; weak or periodic spectra can have "
-        "ambiguous lags.",
+        "Equal scores select the most negative winning lag. A constant reference gives no "
+        "alignment information and can shift every row by `-max_shift`. One shift cannot correct "
+        "local stretching.",
         "`n4m.transform.alignment.CrossCorrelationAlignment` wraps "
         "`n4m_transform_xcorr_align_*`; reference fitting and lag search are in "
         "`cpp/src/c_api/c_api_advanced.cpp`.",
-        _REPO + "cpp/src/c_api/c_api_advanced.cpp#L798-L900",
+        _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "interval_generator": _entry(
         "Fixed and overlapping interval expansion",
@@ -2317,7 +2044,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`n4m.feature_selection.interval.IntervalGenerator` and `interval_generator` use "
         "`n4m_feature_selection_interval_generator_*`; construction/copying are in "
         "`cpp/src/c_api/c_api_advanced.cpp`.",
-        _REPO + "cpp/src/c_api/c_api_advanced.cpp#L1225-L1303",
+        _REPO + "cpp/src/c_api/c_api_advanced.cpp#L2150-L2178",
     ),
     "aom_pop_ridge_global": _entry(
         "AOM Ridge global operator selector",
@@ -2500,19 +2227,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "diagnostics_regression_metrics": _entry(
         "Regression and NIR prediction metrics",
-        "Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near "
-        "Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and "
-        "Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. "
-        "RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.",
-        "RMSE, MAE and bias average over all residuals. SEP is the sample standard deviation "
-        "of residuals about their mean, and RPD divides the sample target SD by SEP. Both sample "
-        "SDs use n − 1. RPIQ is the target IQR divided by RMSE, using linear quartiles. "
-        "R² is 1 − SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.",
+        "Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared "
+        "Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal "
+        "of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. For background "
+        "on RPIQ see Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.",
+        "Bias is the mean of prediction minus observation. RMSE is the square root of the mean "
+        "squared error. MAE averages absolute errors. SEP is the sample standard deviation of "
+        "residuals about their mean, and RPD divides the sample target SD by SEP. Both sample SDs use"
+        " n − 1. Here RPIQ is the target IQR divided by RMSE, using linear quartiles. R² is 1 − "
+        "SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.",
         "Reporting predictive error, systematic bias, and normalized performance in calibration "
         "and validation. Cross-validation scores use the same definitions.",
-        "Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also "
-        "gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined "
-        "for one observation. NRMSE divides by the signed target mean.",
+        "Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also gives "
+        "infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined for one "
+        "observation. NRMSE divides RMSE by the signed target mean. For nonzero RMSE it is negative "
+        "when the mean is negative. A zero mean gives positive infinity.",
         "Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, "
         "`rpd_population`, `rpd_rmse` (yardstick 1.5.0, chillR 0.77, valmetrics 1.0.0 and modelskill 0.1.1), `rpd_rmse_population` "
         "(rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick "
@@ -2541,14 +2270,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Shrout and Fleiss (1979), Intraclass correlations. https://doi.org/10.1037/0033-2909.86.2.420",
         "Pool within-group squared deviations using the residual degrees of freedom and report the intraclass correlation for balanced complete groups. For $r$ repeats and between and within mean squares $B,W$, the intraclass correlation is $(B-W)/(B+(r-1)W)$.",
         "Assess repeated acquisitions at each wavelength before averaging replicates.",
-        "Incomplete or unbalanced groups can make the correlation unavailable. Inspect the per-band status and complete-group counts.",
+        "For balanced complete groups the one-way intraclass correlation is ICC(1,1). Unbalanced "
+        "groups give a missing ICC (NaN, status 2). Use `diagnostics.variance_components` for "
+        "unbalanced designs.",
         "The generic procedure calls the same native kernel as the dedicated Preflight operation. Measure within-sample scatter separately from variability between physical samples.",
         _REPO + "cpp/src/c_api/c_api_preflight.cpp",
     ),
     "diagnostics_preflight_snv": _entry(
         "Grouped standard normal variate",
         "Barnes, Dhanoa and Lister (1989), Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra. https://doi.org/10.1366/0003702894202201.",
-        "Center each spectrum and divide by its population standard deviation before averaging within replicate groups. For a nonconstant spectrum $x$ of width $p$, use $z_j=(x_j-\\bar x)/\\sqrt{\\sum_i(x_i-\\bar x)^2/p}$.",
+        "Center each spectrum and divide by its population standard deviation. The variance divisor "
+        "is the number of channels $p$. Implementations using the sample standard deviation divide by"
+        " $p-1$. By default each row yields a normalized spectrum and a rounding error bound. With "
+        "consecutive group codes starting at zero, the procedure averages normalized spectra within "
+        "each group and returns one bound per group. For a nonconstant spectrum $x$ of width $p$, use"
+        " $z_j=(x_j-\\bar x)/\\sqrt{\\sum_i(x_i-\\bar x)^2/p}$.",
         "Compare spectral shapes across repeated scans with different baselines and amplitudes.",
         "Absolute intensity information is lost. Inspect near-constant rows and the reported error bounds before comparing groups.",
         "The generic procedure calls the same native kernel as the dedicated Preflight operation. Reduce additive and multiplicative scatter before comparing replicate spectra.",
@@ -2559,7 +2295,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Savitzky and Golay (1964), Smoothing and Differentiation of Data by Simplified Least Squares Procedures. https://doi.org/10.1021/ac60214a047",
         "Subtract a local polynomial smooth and normalize the residual root mean square by the gain of the residual filter. With smoothing weights $w$ and center impulse $e$, the noise gain is $\\lVert e-w\\rVert_2$. Only complete windows contribute.",
         "Compare instrument noise on equally spaced spectral bands where the signal is locally smooth.",
-        "Sharp spectral peaks also produce large residuals. Band counts distinguish missing estimates at the edges from low noise.",
+        "The gain correction assumes independent noise across channels. Smoothing or positive "
+        "correlation can lower the estimate. Sharp spectral peaks also produce large residuals. Band "
+        "counts distinguish missing estimates at the edges from low noise.",
         "The generic procedure calls the same native kernel as the dedicated Preflight operation. Estimate high-frequency residual variation at each usable wavelength.",
         _REPO + "cpp/src/c_api/c_api_preflight.cpp",
     ),
@@ -2568,7 +2306,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Good (2005), Permutation, Parametric, and Bootstrap Tests of Hypotheses. https://doi.org/10.1007/b138696.",
         "Compare between-level and total variation for a continuous response or compare observed and expected contingency counts for a categorical response. For a continuous target, $\\eta^2=SS_{between}/SS_{total}$. For a contingency table with $r$ rows and $c$ columns, $V=\\sqrt{\\chi^2/(n\\min(r-1,c-1))}$.",
         "Screen acquisition batches or instrument identifiers for possible confounding before splitting a calibration population.",
-        "Unrestricted permutations require exchangeable units. Repeated scans of one physical specimen violate that assumption.",
+        "With `n_permutations=0` (default), the p-value is NaN. For $B>0$ permutations, "
+        "$p=(1+b)/(1+B)$, where $b$ counts permuted $\\eta^2$ or $V^2$ values at least as large as the"
+        " observed value within $\\sqrt{\\epsilon}$ of double precision. Use at least 999 permutations "
+        "and exchangeable observations. Repeated scans of the same specimen violate exchangeability.",
         "The generic procedure calls the same native kernel as the dedicated Preflight operation. Quantify association between a categorical factor and the measured response.",
         _REPO + "cpp/src/c_api/c_api_preflight.cpp",
     ),
@@ -2581,37 +2322,38 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "*Intraclass correlations: uses in assessing rater reliability*, "
         "https://doi.org/10.1037/0033-2909.86.2.420). Factor association uses eta² with the "
         "one-way ANOVA F statistic, or Cramér's V with the Pearson chi-square statistic.",
-        "Eight caller-buffer kernels. PCA returns centered scores, loadings and $k$ eigenvalues "
-        "(ddof=1) plus the exact full-spectrum moments $\\sum\\lambda$ and $\\sum\\lambda^2$. "
-        "Repeatability returns, per feature, the pooled within-group SD and, for balanced groups "
-        "of $r$ repeats, $ICC(1,1)=(MS_B-MS_W)/(MS_B+(r-1)MS_W)$. The summary returns count, min, "
-        "max, mean, sample SD and type-7 quartiles. Nearest neighbors are Euclidean and can exclude "
-        "rows of the same group. Local contrast compares target disagreement among neighbors with "
-        "the disagreement expected over all admissible rows. The noise proxy is the RMS of "
-        "$x-\\mathrm{SG}(x)$ over interior features divided by the white-noise residual gain "
+        "PCA returns centered scores, loadings and $k$ eigenvalues (ddof=1) plus the exact "
+        "full-spectrum moments $\\sum\\lambda$ and $\\sum\\lambda^2$. Repeatability returns, per feature,"
+        " the pooled within-group SD and, for balanced groups of $r$ repeats, "
+        "$ICC(1,1)=(MS_B-MS_W)/(MS_B+(r-1)MS_W)$. The summary returns count, min, max, mean, sample "
+        "SD and type-7 quartiles. Nearest neighbors are Euclidean and can exclude rows of the same "
+        "group. Local contrast compares target disagreement among neighbors with the disagreement "
+        "expected over all admissible rows. The noise proxy is the RMS of $x-\\mathrm{SG}(x)$ over "
+        "interior features divided by the white-noise residual gain "
         "$g=\\sqrt{\\sum_k(\\delta_k-w_k)^2}$. Tolerance pairs list row pairs whose RMS feature "
-        "difference is at most a tolerance. Factor association returns eta² and F, or Cramér's V "
-        "and chi-square, with an optional seeded permutation p-value $(1+b)/(1+B)$.",
+        "difference is at most a tolerance. Factor association returns eta² and F, or Cramér's V and "
+        "chi-square, with an optional seeded permutation p-value $(1+b)/(1+B)$.",
         "Qualifying a spectral dataset before modelling: spectral rank and dominance, replicate "
         "repeatability, local target structure, a smoothing-based noise level, near-duplicate rows, "
         "and association between metadata factors and the target.",
         "These are descriptive diagnostics, not model-validation scores. The noise proxy assumes "
-        "equally spaced features and a locally polynomial signal; it is not an SNR. ICC is "
-        "computed only for balanced complete groups and is NaN otherwise. The association test "
-        "assumes exchangeable units and permutes targets as one unrestricted block. A PCA whose "
-        "guaranteed work bound (QL iteration at its ceiling) exceeds 40 billion compensated "
-        "product equivalents or whose live buffers exceed 1 GiB, and permutation tests above "
-        "250 million operations, return `N4M_ERR_UNSUPPORTED`; "
-        "neighbor and pair searches are exhaustive and quadratic in rows. The PCA limit is a "
-        "working bound, not a browser performance qualification: the WebAssembly kernel alone "
-        "(Methods 1.3.11, Node 24) took 0.51 s for 650 x 650, k = 10.",
-        "The ABI-2 symbols `n4m_preflight_{pca_compute,repeatability_compute,summary_compute,"
-        "nearest_neighbors,local_contrast,noise_proxy_compute,pairs_within_tolerance,"
-        "factor_association}` in `n4m/metrics.h` are implemented in "
-        "`cpp/src/c_api/c_api_preflight.cpp`. They reuse the Methods PCA helper, the "
-        "Savitzky–Golay engine and the PCG64 generator, seeded like `numpy.random.default_rng`. "
-        "The JS/WASM binding wraps them in `bindings/js/src/preflightDiagnostics.ts`. NumPy/SciPy "
-        "reference values are pinned in `cpp/tests/test_preflight.cpp`.",
+        "equally spaced features and a locally polynomial signal; it is not an SNR. ICC is computed "
+        "only for balanced complete groups and is NaN otherwise. The association test assumes "
+        "exchangeable units and permutes targets as one unrestricted block. A PCA whose guaranteed "
+        "work bound (QL iteration at its ceiling) exceeds 40 billion compensated product equivalents "
+        "or whose live buffers exceed 1 GiB, and permutation tests above 250 million operations, "
+        "return `N4M_ERR_UNSUPPORTED`; neighbor and pair searches are exhaustive and quadratic in "
+        "rows.",
+        "The example uses `pca`. Choose among eight functions in `n4m.metrics.preflight`.\n\n- `pca` "
+        "returns scores, loadings, sample eigenvalues and full-spectrum moments.\n- `repeatability` "
+        "estimates pooled within-group SD and ICC(1,1) by channel.\n- `summary` gives counts, extrema,"
+        " mean, sample SD and quartiles.\n- `nearest_neighbors` finds Euclidean neighbours and can "
+        "exclude the same group.\n- `local_contrast` compares target disagreement among neighbours "
+        "with that among eligible rows.\n- `noise_proxy` scales Savitzky–Golay residuals by their "
+        "white-noise gain.\n- `pairs_within_tolerance` lists row pairs within a specified RMS "
+        "difference.\n- `factor_association` measures association with a target and optionally tests "
+        "it by permutation.\n\nThe separate `snv` function standardizes each row and can average "
+        "replicates.",
         "https://doi.org/10.1021/ac60214a047; "
         "https://doi.org/10.1037/0033-2909.86.2.420; "
         + _REPO
@@ -2621,18 +2363,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "diagnostics_holm_adjust": _entry(
         "Holm step-down adjusted p-values",
-        "Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian "
-        "Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733 (the step-down "
-        "procedure and its family-wise error guarantee under arbitrary dependence; the paper has "
-        "no DOI, so volume and pages were checked against the OpenAlex and zbMATH records; the "
-        "JSTOR identifier comes from a secondary reference listing because the JSTOR page is "
-        "not machine-readable).\n\n"
-        "Reference implementations: R `stats::p.adjust(method = \"holm\")`, R Core Team (2024), "
-        "*R: A Language and Environment for Statistical Computing*, R Foundation for "
-        "Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels "
-        "0.15.0 `multipletests(method=\"holm\")`, Seabold & Perktold (2010), *Statsmodels: "
-        "Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in "
-        "Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.",
+        "Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal"
+        " of Statistics 6, 65–70, https://www.jstor.org/stable/4615733.\n\nReference implementations: R"
+        " `stats::p.adjust(method = \"holm\")`, R Core Team (2024), *R: A Language and Environment for "
+        "Statistical Computing*, R Foundation for Statistical Computing, Vienna, "
+        "https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method=\"holm\")`, "
+        "Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, "
+        "Proceedings of the 9th Python in Science Conference, 92–96, "
+        "https://doi.org/10.25080/Majora-92bf1922-011.",
         "For one family of $m$ p-values sorted ascending (stable sort) as "
         "$p_{(1)}\\le\\dots\\le p_{(m)}$, the adjusted value of the hypothesis of rank $i$ is "
         "$\\min(1,\\max_{j\\le i}(m-j+1)p_{(j)})$: the running maximum of the step-down "
@@ -2642,20 +2380,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "adjusted value is at most $\\alpha$.",
         "Controlling the family-wise error rate when several Preflight factor-association tests "
         "are reported together, without assuming independence between the tests.",
-        "Holm controls the family-wise error rate, not the false discovery rate, and is "
-        "conservative for many correlated tests. The caller defines the family. Inputs must lie "
-        "in $[0,1]$ and $m\\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below "
-        "$2^{-1022}$ (subnormal) are refused with `N4M_ERR_UNSUPPORTED`.\n\n"
-        "Reference implementations and parity. Primary: R `stats::p.adjust(method = \"holm\")` "
-        "(R 4.3.3, established package, deterministic). Six p-value vectors (ties, 0 and 1, "
-        "tiny values, singleton, n up to 500) agree with the native result with maximum absolute "
-        "and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 "
-        "|reference|. Secondaries: statsmodels 0.15.0 `multipletests(method=\"holm\")`, "
-        "equivalent, maximum absolute difference 0 on the same six vectors; NumPy sort with a "
-        "monotone cumulative adjustment, equivalent (campaign record, kept as an analytic "
-        "control). No divergence or domain restriction is declared. Reproduce with `python -m "
-        "benchmarks.cross_binding.model_references.run --library "
-        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.holm_adjust`.",
+        "Holm controls the family-wise error rate, not the false discovery rate, and is conservative "
+        "for many correlated tests. The caller defines the family. Inputs must lie in $[0,1]$ and "
+        "$m\\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below $2^{-1022}$ "
+        "(subnormal) are refused with `N4M_ERR_UNSUPPORTED`.",
         "The ABI-2 symbol `n4m_preflight_holm_adjust` (`n4m/metrics.h`, since ABI 2.19.0) takes "
         "one family of $m\\ge 1$ binary64 p-values and writes $m$ adjusted values; it has no "
         "parameters or defaults. It sorts a stable index permutation ascending and sweeps the "
@@ -2688,20 +2416,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Testing a monotone or linear association between a continuous covariate (for example "
         "a measurement temperature) and a continuous target over exchangeable units, as in the "
         "Preflight metadata-target association protocol.",
-        "The test assumes exchangeable units and permutes $y$ as one unrestricted block; "
-        "restricted or residual permutations need another protocol. The p-value resolution is "
-        "bounded by $1/(B+1)$ and by the number of distinct outcomes. A constant vector gives "
-        "NaN and runs no permutation. Work above 250 million operations returns "
-        "`N4M_ERR_UNSUPPORTED`. Correlation is not causation.",
-        "The ABI-2 symbols `n4m_stats_correlation_test` and `n4m_stats_correlation_exact` "
-        "(exhaustive enumeration of distinct arrangements: exact p-value and minimal attainable "
-        "p-value) in `n4m/metrics.h` are implemented in `cpp/src/c_api/c_api_preflight.cpp` and "
-        "wrapped in JS/WASM by `statsCorrelationTest` and `statsCorrelationExact`. Centering "
-        "uses an exact power-of-two scaling and a shifted origin, so $r$ is translation "
-        "invariant. "
-        "Draws reuse the PCG64 engine seeded like `numpy.random.default_rng`. SciPy "
-        "`pearsonr`/`spearmanr` coefficients and NumPy permutation counts are pinned in "
-        "`cpp/tests/test_preflight.cpp`.",
+        "The null hypothesis is independence of the paired measurements. A changing spread can give a"
+        " small p-value even when the population correlation is zero. The rows must be exchangeable. "
+        "Permutations are unrestricted. With B draws the smallest possible p-value is 1/(B+1). A "
+        "constant vector gives NaN and skips permutation.",
+        "The Python role uses Monte Carlo permutations. For exhaustive enumeration use "
+        "`n4m_stats_correlation_exact` in C or `statsCorrelationExact` in JavaScript. These return "
+        "the exact and minimum attainable p-values.",
         "https://doi.org/10.1098/rspl.1895.0041; "
         "https://doi.org/10.2307/1412159; "
         "https://doi.org/10.2202/1544-6115.1585; "
@@ -2721,9 +2442,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "with the smaller $N$ and evaluates eta² or Cramér's V² on each arrangement. It returns "
         "$N$, the exact p-value $\\#\\{T\\ge T_{obs}-\\sqrt{\\epsilon}\\}/N$, the minimal "
         "attainable exact p-value $\\#\\{T\\ge T_{max}-\\sqrt{\\epsilon}\\}/N$ and $T_{max}$.",
-        "Deciding whether a small permutation space can support a significance threshold after "
-        "multiplicity correction: the minimal attainable p-value, not $1/N$, is the resolution "
-        "of the test.",
+        "The role requires X only for the row count. Pass any matrix with one row per sample. Supply "
+        "factor codes in `labels` and the response in `y`. Categorical responses require integer "
+        "codes.",
         "Exhaustive enumeration is limited to $N\\le 10^7$ and to 250 million operations; larger "
         "spaces return `N4M_ERR_UNSUPPORTED`. Exchangeability of the units is assumed, as one "
         "unrestricted block.",
@@ -2811,13 +2532,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "conservative p-value counts them as ties.",
         "Comparing the distributions of spectra (or of other coordinates) across instruments, "
         "campaigns or partitions without a bandwidth or kernel to choose.",
-        "Rows must be exchangeable under the null. Euclidean distances weight every column "
-        "equally and are scale dependent. Supported domain: finite values, nonzero $|x|$ in "
-        "$[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return "
-        "`N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the "
-        "combination are double-double and each $E$ carries a conservative rounding estimate "
-        "(not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group "
-        "pairs, 10^12 operations) are checked before allocation.",
+        "The `energy` preset counts only strictly larger statistics. With ties or very small groups "
+        "this can give p-values that are too small. Ten identical rows give 0.001 with 999 "
+        "permutations. Keep the inclusive default for inference. Rows must be exchangeable under the "
+        "null. Euclidean distances weight every column equally and are scale dependent. Supported "
+        "domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most "
+        "$2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`. Distances come from local pairwise "
+        "differences; sums and the combination are double-double and each $E$ carries a conservative "
+        "rounding estimate (not a certified bound). Budgets (20 million pairs, 50 million cells, 10 "
+        "million group pairs, 10^12 operations) are checked before allocation.",
         "The ABI-2 symbol `n4m_stats_energy_distance` in `n4m/metrics.h` is implemented in "
         "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsEnergyDistance`. "
         "`parity/generators/domain_shift_v1.py` writes `parity/fixtures/domain_shift_v1.json` "
@@ -2846,12 +2569,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Measuring how much of a new domain (another instrument, campaign or a set of new "
         "samples) lies beyond the score and residual ranges of a reference domain, with limits "
         "that do not assume normal scores and are not computed on the rows used for the fit.",
-        "The tolerance is a conservative estimate, not a proven bound; rows within it are "
-        "numerically undetermined and never reported as decisions. Limits are empirical and "
-        "coarse with few reference rows; a fraction beyond a limit is descriptive, not a "
-        "probability of failure. Supported domain: finite values, nonzero $|x|$ in "
-        "$[2^{-256}, 2^{256}]$, spread at most $2^{32}$ (`N4M_ERR_UNSUPPORTED` otherwise); "
-        "workloads above 10 billion operations or 50 million cells are refused.",
+        "Row i goes to fold i modulo `n_folds`. Adjacent scans of the same sample can enter different"
+        " folds and make limits too narrow. Average replicates first. The tolerance is a conservative"
+        " estimate, not a proven bound; rows within it are numerically undetermined and never "
+        "reported as decisions. Limits are empirical and coarse with few reference rows; a fraction "
+        "beyond a limit is descriptive, not a probability of failure. Supported domain: finite "
+        "values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$, spread at most $2^{32}$ "
+        "(`N4M_ERR_UNSUPPORTED` otherwise); workloads above 10 billion operations or 50 million cells"
+        " are refused.",
         "The ABI-2 symbol `n4m_stats_pca_monitor` in `n4m/metrics.h` is implemented in "
         "`cpp/src/c_api/c_api_preflight.cpp` with the shared PCA helper and wrapped in JS/WASM "
         "by `statsPcaMonitor`. `parity/fixtures/domain_shift_v1.json` (exact rational inverse "
@@ -2872,8 +2597,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "+\\sum_j\\binom{b_j}{2}]-E)$, with $E=\\sum_i\\binom{a_i}{2}\\sum_j\\binom{b_j}{2}/"
         "\\binom{n}{2}$. It is computed from pair-confusion counts, as scikit-learn "
         "`adjusted_rand_score`.",
-        "Measuring the agreement of two clusterings of the same rows, for example HDBSCAN "
-        "partitions on subsamples when assessing cluster stability.",
+        "The role requires X only for the row count. Pass any matrix with one row per sample. "
+        "Measuring the agreement of two clusterings of the same rows, for example HDBSCAN partitions "
+        "on subsamples when assessing cluster stability.",
         "Every label value, including -1, is an ordinary class: callers must filter noise first. "
         "The result is NaN for fewer than two rows or for identical trivial partitions (one class "
         "or all singletons). The generic role's `trivial_partition='perfect_match'` option uses "
@@ -2925,16 +2651,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "and the condensed tree (parent, size, label, birth and death $\\lambda$, stability).",
         "Exploratory detection of dense sample groups and outliers in spectral or score spaces, "
         "without fixing the number of clusters in advance.",
-        "Results depend on `min_cluster_size`, `min_samples`, `selection_method` and "
-        "`allow_single_cluster`, and on the metric, here Euclidean on the supplied features. "
+        "With the default `min_cluster_size=5`, 12 samples of 100 uniform random points in two "
+        "dimensions gave two to seven clusters each. Increase the minimum size and check whether the "
+        "clusters persist. Results depend on `min_cluster_size`, `min_samples`, `selection_method` "
+        "and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. "
         "Membership is a relative strength, not a probability. Cost is quadratic in rows, and "
-        "workloads above 10^12 distance products are refused; finite inputs with nonzero "
-        "|x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges "
-        "keep Prim insertion order, which scikit-learn leaves unspecified, so designs with "
-        "tied mutual-reachability weights have a hierarchy that depends on row order.\n\n"
-        "The hdbscan generic path qualifies four campaign scenarios. Pure noise, the "
-        "continuum and duplicate rows exercise hierarchies sensitive to MST edge order. "
-        "The frozen stable-tree fixtures check native condensed-tree structure and ABI behavior.",
+        "workloads above 10^12 distance products are refused; finite inputs with nonzero |x| in "
+        "[2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges keep Prim "
+        "insertion order, which scikit-learn leaves unspecified, so designs with tied "
+        "mutual-reachability weights have a hierarchy that depends on row order.",
         "The ABI-2 symbol `n4m_cluster_hdbscan` (`n4m/metrics.h`, since ABI 2.19.0) is a C++ "
         "port of scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN` (`alpha` 1, no "
         "`cluster_selection_epsilon` or `max_cluster_size`), with GLOSH scores and persistence "
@@ -2996,9 +2721,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "differences, first model minus second.",
         "Comparison of two models on one test set or on out-of-fold predictions, with repeated scans or "
         "samples of one origin kept together.",
-        "The interval holds for the two fitted models, not for another training set. With 10 to 40 groups, "
-        "an interval at 95 % contains the true difference 86 to 92 times in 100. Without the groups it does "
-        "so 64 to 68 times in 100 when the samples of a group share an error.",
+        "The interval concerns the two fitted models. Small samples can give intervals that are too "
+        "narrow. In simulations, nominal 95% intervals covered the true difference in 85%, 92% and "
+        "95% of runs with 8, 10 and 40 independent samples. Coverage was 82% with five groups and "
+        "90–95% with 10–40 groups. Ignoring groups with shared errors reduced coverage to 63–81%. "
+        "These rates depend on the data.",
         "The defaults and the draws are those of `scipy.stats.bootstrap`, so the same seed gives the same "
         "resamples. A resample without a defined $R^2$ is left out and counted.",
         _REPO + "cpp/src/core/paired_bootstrap.cpp; " + _REPO + "parity/paired_bootstrap_reference.py; "
@@ -3061,20 +2788,19 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Exploratory variance partition of a multivariate structure (for example PCA scores of "
         "spectra) by categorical design factors such as instrument or campaign, with explicit "
         "detection of factors that cannot be separated from the others.",
-        "The test assumes exchangeable rows inside each stratum: it tests the term together with "
-        "any interaction with the strata, and a stratum where the term is constant contributes "
-        "nothing. A significant result can reflect dispersion as well as location differences "
-        "(see PERMDISP). The Freedman–Lane test is approximate (exchangeable reduced-model "
-        "residuals) and tests the main effect given the other main effects only. Only the "
-        "Euclidean metric on the supplied coordinates is offered. "
-        "Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, "
-        "max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before "
-        "any computation. A pseudo-F is undefined only when its residual SS is exactly zero; "
-        "otherwise it is published with a resolution ratio (a conservative first-order error "
-        "estimate of the residual SS divided by it) and flagged numerically unresolved when "
-        "that ratio is at least 1. "
-        "Terms above 2048 levels and workloads above 250 million operations return "
-        "`N4M_ERR_UNSUPPORTED`.",
+        "The test assumes exchangeable rows inside each stratum: it tests the term together with any "
+        "interaction with the strata, and a stratum where the term is constant contributes nothing. "
+        "With unequal group sizes, greater spread in the smaller group can produce false positives. "
+        "Greater spread in the larger group can hide a location difference. Check group sizes and "
+        "PERMDISP. The Freedman–Lane test is approximate (exchangeable reduced-model residuals) and "
+        "tests the main effect given the other main effects only. Only the Euclidean metric on the "
+        "supplied coordinates is offered. Inputs outside the supported numerical domain (nonzero "
+        "$|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return "
+        "`N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is undefined only when its residual"
+        " SS is exactly zero; otherwise it is published with a resolution ratio (a conservative "
+        "first-order error estimate of the residual SS divided by it) and flagged numerically "
+        "unresolved when that ratio is at least 1. Terms above 2048 levels and workloads above 250 "
+        "million operations return `N4M_ERR_UNSUPPORTED`.",
         "The ABI-2 symbols `n4m_stats_permanova` and `n4m_stats_permanova_freedman_lane` in "
         "`n4m/metrics.h` are implemented in `cpp/src/c_api/c_api_preflight.cpp` and wrapped in "
         "JS/WASM by `statsPermanova` and `statsPermanovaFreedmanLane`. Draws "
@@ -3104,28 +2830,25 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "PERMDISP test of multivariate dispersion",
         "Anderson (2006), *Distance-based tests for homogeneity of multivariate dispersions*, "
         "Biometrics 62, 245–253, https://doi.org/10.1111/j.1541-0420.2005.00440.x.",
-        "Each row's Euclidean distance $z_i$ to its group centroid is computed, then a one-way "
-        "ANOVA $F$ compares the groups' mean distances. As in vegan `betadisper(type = "
-        "\"centroid\")` and `permutest`, the Monte Carlo test permutes the ANOVA residuals "
-        "$z_i-\\bar z_{g(i)}$ over all rows, refits and counts permuted $F\\ge F_{obs}-\\sqrt{\\epsilon}$.",
+        "By default, multiply each Euclidean distance to the group centroid by $\\sqrt{m/(m-1)}$ for "
+        "groups of size $m>1$. A singleton has distance zero. Compare mean distances by one-way "
+        "ANOVA. Permute the centred within-group residuals across all rows to obtain the reference "
+        "distribution of F.",
         "Reporting whether groups differ in spread, alongside a PERMANOVA whose location test "
         "is sensitive to dispersion differences.",
-        "The residual-permutation test is approximate. Dispersion differences neither validate "
-        "nor invalidate exchangeability or a PERMANOVA result. Only centroids are offered (not "
-        "the spatial median variant). "
-        "Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, "
-        "max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before "
-        "any computation. A pseudo-F is undefined only when its residual SS is exactly zero; "
-        "otherwise it is published with a resolution ratio (a conservative first-order error "
-        "estimate of the residual SS divided by it) and flagged numerically unresolved when "
-        "that ratio is at least 1. "
-        "Workloads above 250 million operations return "
-        "`N4M_ERR_UNSUPPORTED`.",
-        "The ABI-2 symbol `n4m_stats_permdisp` in `n4m/metrics.h` is implemented in "
-        "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsPermdisp`. "
-        "The generic procedure can replay the residual permutations generated by vegan "
-        "2.7.3. The two recorded designs agreed within 3.8e-14 absolute across their "
-        "distances and ANOVA outputs.",
+        "The residual-permutation test is approximate. Estimating a centroid from its own rows "
+        "shortens distances most in small groups. The correction reduces this bias. In a simulation "
+        "with equal spread, groups of 4 and 20 rows and 50 columns, the unadjusted test rejected 50% "
+        "of runs at the 5% level. Applying the correction reduced this to 8.8%. Prefer balanced "
+        "groups or a few principal components. Only centroid distances are available. Inputs outside "
+        "the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$"
+        " at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is "
+        "undefined only when its residual SS is exactly zero; otherwise it is published with a "
+        "resolution ratio (a conservative first-order error estimate of the residual SS divided by "
+        "it) and flagged numerically unresolved when that ratio is at least 1. Workloads above 250 "
+        "million operations return `N4M_ERR_UNSUPPORTED`.",
+        "The role uses `bias_adjust=True`. The `vegan_2_7_3` preset and direct C function "
+        "`n4m_stats_permdisp` use unadjusted distances, as in vegan 2.7.3 with `bias.adjust=FALSE`.",
         "https://doi.org/10.1111/j.1541-0420.2005.00440.x; "
         + _REPO
         + "cpp/src/c_api/c_api_preflight.cpp; "
@@ -3245,7 +2968,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "from last to first, unassigned columns first on equal reduced cost), so equal-cost "
         "solutions are reproducible but arbitrary. NaN and $-\\infty$ costs are invalid; a "
         "matrix without a feasible assignment returns `N4M_ERR_NUMERICAL_FAILURE`. Cost is "
-        "$O(rc\\min(r,c))$ exact-arithmetic operations and is limited to 1e8.",
+        "$O(rc\\min(r,c))$ exact-arithmetic operations. A matrix that needs more than 256 MiB is refused.",
         "The ABI-2 symbol `n4m_linear_sum_assignment` in `n4m/metrics.h` is a port of SciPy "
         "1.18.1 `scipy.optimize.linear_sum_assignment` (BSD-3-Clause) in "
         "`cpp/src/core/optimization/_vendored/rectangular_lsap.cpp`, wrapped in JS/WASM by "
@@ -3273,18 +2996,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "(upper for $\\alpha\\le 0.5$, lower otherwise) is evaluated in logarithms from "
         "$G/\\kappa$ and inverted by bisection on the normal doubles; $r=0$ gives $T^2=0$ and "
         "UCL $0$.",
-        "Flagging multivariate score-space extremes directly from a calibration matrix when no "
-        "PLS model object is involved.",
-        "The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats "
-        "the same input as both PCA fit and scored set. The limit applies to a new row, so fewer "
-        "than $\\alpha$ of the scored rows exceed it: 0.009 instead of 0.05 for 30 normal rows and "
-        "three components. The finite-sample F limit assumes the "
-        "classical approximately normal model. The measured relative error of the UCL is below "
-        "$10^{-12}$ against mpmath references ($n$ up to $10^6$, $\\alpha$ from $10^{-300}$ to "
-        "$1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ "
-        "with $k=127$ and $\\alpha=10^{-100}$ give $7.2\\times10^{-12}$. A UCL that is not a finite normal double (only for "
-        "extreme $\\alpha$, e.g. $n=3$, $r=1$, $\\alpha<7.4\\times10^{-309}$) returns "
-        "`N4M_ERR_NUMERICAL_FAILURE`.",
+        "Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\\le k\\le p$ with $k<n$. "
+        "This procedure fits and scores the same rows. For separate reference and query spectra use "
+        "[PCA monitoring](diagnostics_pca_monitor.md).",
+        "Use finite data. The limit applies to a new row, so fewer than $\\alpha$ of the scored rows "
+        "exceed it: 0.009 instead of 0.05 for 30 normal rows and three components. The finite-sample "
+        "F limit assumes the classical approximately normal model. The measured relative error of the"
+        " UCL is below $10^{-12}$ against mpmath references ($n$ up to $10^6$, $\\alpha$ from "
+        "$10^{-300}$ to $1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 "
+        "of $H_{128}$ with $k=127$ and $\\alpha=10^{-100}$ give $7.2\\times10^{-12}$. A UCL that is not"
+        " a finite normal double (only for extreme $\\alpha$, e.g. $n=3$, $r=1$, "
+        "$\\alpha<7.4\\times10^{-309}$) returns `N4M_ERR_NUMERICAL_FAILURE`.",
         "`n4m.outlier_detection.hotelling_t2` wraps the stateless ABI-2 symbol "
         "`n4m_outlier_detection_hotelling_t2`; SVD, statistic, and UCL are in "
         "`cpp/src/core/utilities/hotelling_t2.c`.",
@@ -3309,22 +3031,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Everything runs at one power-of-two scale and is rescaled at the "
         "end, so the moments cannot overflow or underflow, and scaling X by $2^s$ scales Q and "
         "the UCL by exactly $4^s$.",
-        "Detecting observations whose variation lies outside a retained PCA subspace, "
-        "complementing score-space Hotelling T².",
-        "The implementation requires `rows >= cols` and fits/scores the same matrix. When no "
-        "residual direction is resolved ($k=p$, constant X, or numerical rank at most $k$), Q "
-        "and the UCL are exactly 0, a documented state rather than a measurement; Q values at "
-        "or below $(16\\max(n,p)\\,\\varepsilon\\,\\sigma_1)^2$ are rounding noise. Values that are "
-        "not representable, or a non-positive Jackson–Mudholkar base, return "
-        "`N4M_ERR_NUMERICAL_FAILURE`: the approximation then has no $\\alpha$-quantile. The base "
-        "is always positive when $h_0c_\\alpha\\ge0$, and when $h_0<0$ with "
+        "Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\\le k\\le p$ with $k<n$. "
+        "This procedure fits and scores the same rows. For separate reference and query spectra use "
+        "[PCA monitoring](diagnostics_pca_monitor.md).",
+        "At small tail probabilities the Jackson–Mudholkar limit can be much too high. The `specproc`"
+        " preset uses the limiting formula for $|h_0|<0.001$ as in specProc 0.9.0. The default uses "
+        "it only at zero. When no residual direction is resolved ($k=p$, constant X, or numerical "
+        "rank at most $k$), Q and the UCL are exactly 0, a documented state rather than a "
+        "measurement; Q values at or below $(16\\max(n,p)\\,\\varepsilon\\,\\sigma_1)^2$ are rounding "
+        "noise. Values that are not representable, or a non-positive Jackson–Mudholkar base, return "
+        "`N4M_ERR_NUMERICAL_FAILURE`: the approximation then has no $\\alpha$-quantile. The base is "
+        "always positive when $h_0c_\\alpha\\ge0$, and when $h_0<0$ with "
         "$\\alpha\\ge1-\\Phi(\\sqrt2)\\approx0.0786$; it can be non-positive for $h_0>0$ with "
-        "$\\alpha>0.5$, or for $h_0<0$ with a smaller $\\alpha$ (uneven residual spectra, e.g. "
-        "one residual eigenvalue 36.5 next to 159 equal to 1 at $\\alpha=0.01$). The "
-        "normal-quantile approximation has a relative error of about $1.15\\times10^{-9}$. "
-        "The Jackson–Mudholkar approximation "
-        "can be poor for small samples, nonnormal residuals, or near-degenerate residual "
-        "eigenvalues.",
+        "$\\alpha>0.5$, or for $h_0<0$ with a smaller $\\alpha$ (uneven residual spectra, e.g. one "
+        "residual eigenvalue 36.5 next to 159 equal to 1 at $\\alpha=0.01$). The normal-quantile "
+        "approximation has a relative error of about $1.15\\times10^{-9}$. The Jackson–Mudholkar "
+        "approximation can be poor for small samples, nonnormal residuals, or near-degenerate "
+        "residual eigenvalues.",
         "`n4m.outlier_detection.q_residuals` wraps "
         "`n4m_outlier_detection_q_residuals`; reconstruction and the moment-based UCL are in "
         "`cpp/src/core/utilities/q_residuals.c`.",
@@ -3343,9 +3066,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "best score divided by the score sum and is thresholded.",
         "Advisory detection of likely raw signal units before choosing absorbance or percentage "
         "conversion in an ingestion workflow.",
-        "Reflectance and transmittance ranges overlap, so classification is inherently "
-        "ambiguous. Water-band cues assume wavelengths in nm and representative NIR coverage. "
-        "The enum contains additional types that this heuristic does not currently score.",
+        "Reflectance and transmittance overlap in range. Without an axis, many reflectance spectra "
+        "remain `UNKNOWN`. In a synthetic test, fractional and percent reflectance scored 0.40 and "
+        "0.63, both below the default confidence threshold of 0.70. Set `wavelength_unit` to `nm` "
+        "(default), `um` or `cm-1`. The procedure converts the axis to nanometres for the water-band "
+        "checks.",
         "`n4m.transform.signal_conversion.signal_type_detector` wraps "
         "`n4m_transform_signal_type_detector`; all thresholds and the 256-byte reason string are "
         "defined in `cpp/src/core/utilities/signal_type_detector.c`.",
@@ -3360,23 +3085,26 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "([DOI](https://doi.org/10.1007/3-540-44668-0_68)); Lee & Verleysen (2009), "
         "*Quality assessment of dimensionality reduction: Rank-based criteria*, "
         "Neurocomputing 72(7–9), 1431–1443 ([DOI](https://doi.org/10.1016/j.neucom.2008.12.017)).",
-        "Declare equal, corresponding row order with `paired=true`. Linear CKA then "
-        "compares the centered input representations. The separate-PCA covariance "
-        "metric `covariance_similarity` also accepts unpaired domains. Trustworthiness "
-        "compares the common-length prefix of the separately fitted PCA scores and "
-        "requires `1 <= k_neighbors < min(n_source, n_target) / 2`.",
+        "Set `paired=true` only for the same specimens in matching order and equal row counts. For "
+        "centred input matrices $X,Y$, linear CKA is $\\|X^\\top Y\\|_F^2/(\\|X^\\top X\\|_F\\|Y^\\top "
+        "Y\\|_F)$. Unpaired or constant inputs give NaN for CKA. Fit PCA separately to each set. Let "
+        "$a,b$ be the retained component variances in descending order (sample divisor $n-1$ in each "
+        "set). Define $c(a,b)=a^\\top b/(\\|a\\|_2\\|b\\|_2)$. Then `rv_coefficient` is $c(a,b)$ and "
+        "`covariance_similarity` is $c(a^2,b^2)$ with elementwise squares. A zero denominator gives "
+        "NaN. Both can equal one for unrelated spectral directions or after multiplying one set by "
+        "three. Use `grassmann_distance` to compare directions on a common feature axis. The RV here "
+        "compares variance profiles. The Robert–Escoufier RV for paired rows uses the cross-products "
+        "between the two tables.",
         "Comparing source and target representations around calibration transfer.",
-        "Unpaired and constant representations yield NaN for CKA. Centroid and spread use a "
-        "single PCA fitted on the stacked domains. A shared origin preserves mean shifts along "
-        "the retained axes. Align features first. Unequal widths yield NaN for both distances. "
-        "Spread subsampling depends on `seed`. Set `compute_trust=false` in the procedure to "
-        "omit trustworthiness.",
-        "ABI 2.29 adds `n4m_domain_adaptation_transfer_metrics_compute_v2` and "
-        "`n4m_transfer_metrics_v2_t`. The legacy layout retains its covariance value "
-        "in the historical field. R exposes the paired flag through "
-        "its transfer metrics procedure constructor. The authors' notebook and scikit-learn 1.9.1 "
-        "agree with native CKA and trustworthiness on the three "
-        "ten-row audit matrices. NumPy SVD covers the separate isometric subspace profile.",
+        "Trustworthiness and Procrustes disparity compare row i with row i up to the shorter row "
+        "count, even with `paired=false` (default). Ignore both for unpaired data. Procrustes uses at"
+        " most the first two components. Trustworthiness requires `1 <= k_neighbors < min(n_source, "
+        "n_target) / 2`. Centroid and spread use a single PCA fitted on the stacked domains. A shared"
+        " origin preserves mean shifts along the retained axes. Align features first. Unequal widths "
+        "yield NaN for both distances. Spread subsampling depends on `seed`. Set "
+        "`compute_trust=false` in the procedure to omit trustworthiness.",
+        "The two PCA fits use the same number of retained components for covariance comparison. "
+        "Centroid and spread distances use a common PCA fitted to the stacked rows.",
         _REPO + "cpp/src/core/utilities/transfer_metrics.c",
     ),
     "utilities_transfer_choice": _entry(
@@ -3384,11 +3112,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "The score is a rule of n4m. For the practice of calibration transfer: Workman, J. J. (2018). A Review of "
         "Calibration Transfer Practices and Instrument Differences in Spectroscopy. Applied Spectroscopy 72(3), 340-365. "
         "[DOI](https://doi.org/10.1177/0003702817736064).",
-        "Apply each candidate to the spectra of both instruments and score how much closer it brings them. Then join the "
-        "best candidates in longer chains.",
+        "Apply each candidate to the spectra of both instruments and score how much closer it brings "
+        "them. Then join the best candidates in longer chains. For centroid distance $d$, spread "
+        "distance $s$, covariance similarity $C$ and source explained variance ratio $e$, the default"
+        " score is $0.4r(d)+0.3C+0.2r(s)+0.1h(e)$. Subscript 0 denotes the unprocessed data. Use "
+        "$r(x)=1-x/x_0$ clipped to $[-1,1]$ and $h(e)=\\min(1,e/e_0)$. For $x_0<10^{-10}$ use "
+        "$r(x)=-\\min(x,1)$. For $e_0<10^{-10}$ use 1 if $e$ is also below that threshold and 0 "
+        "otherwise. A nonfinite $C$ counts as zero. The other three inputs must be finite.",
         "Spectra of a second instrument without samples measured on both.",
-        "Four of the nine measures make the score: centroid distance, covariance similarity, spread distance and the "
-        "explained variance ratio of the first instrument. The five others are reported only. The score reads no target.",
+        "Covariance similarity ignores spectral directions and overall scale. Smoothing or a second "
+        "derivative can concentrate variance in a few components while removing information about the"
+        " target. Check the highest scoring chains on samples with measured reference values.",
         "The reference applies the candidates with NumPy, SciPy and PyWavelets, measures the two sets and searches the "
         "chains. It imports no n4m code.",
         _REPO + "cpp/src/core/utilities/transfer_choice.cpp; " + _REPO + "parity/transfer_choice_reference.py",

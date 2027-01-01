@@ -126,15 +126,17 @@ Candidate IDs and block IDs are attached by the host, preserving its vocabulary.
 
 The C ABI is caller-buffer based: ten F64 fields per candidate and nine summary
 fields documented in the header. Failure leaves both buffers unchanged.
-The native limits are 10000 candidates (2000 for dense batch BT), 100 million
-input cells and 100 million actual co-observed pairs. Offset arithmetic is
+The native limits are 10,000 candidates (2,000 for dense batch Bradley–Terry),
+100 million input cells and 10 billion co-observed pairs. A block with
+`k` observed candidates contributes `k(k−1)/2` pairs. The separate relative
+gain calculation accepts up to 100 million paired values. Offset arithmetic is
 checked before reading a strided view. Nonfinite/overflowing computations
 are rejected; numerical extremes are not replaced by invented estimates.
 
 ## References and validation
 
-The formulas follow [Weng and Lin (2011)](https://www.jmlr.org/papers/v12/weng11a.html),
-Algorithm 1 specialized to two singleton teams, and Microsoft's
+Related rating models are described by [Weng and Lin (2011)](https://www.jmlr.org/papers/v12/weng11a.html),
+Algorithm 1 for two singleton teams, and Microsoft's
 [TrueSkill1 description](https://www.microsoft.com/en-us/research/project/trueskill-ranking-system/).
 [The Cochrane handbook](https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-10)
 describes inverse-variance random-effects assumptions. Fixture provenance and
@@ -144,12 +146,3 @@ pinned independent implementations are stored in
 Native, Python, and actual WASM tests cover connected incomplete graphs,
 unsupported variants, explicit absence, direction, tolerance ties, strided
 buffers, output atomicity, and independent reference parity.
-
-
-The supervised `MethodSpec` training/timing registry and its estimator dashboard
-are not applicable to this matrix-valued ranking procedure. No supervised
-adapter or benchmark result is fabricated. Numerical parity is covered by the
-ranking fixtures and dedicated ABI/binding tests; a dedicated ranking timing
-registry is deferred. Linux native and Emscripten execution were validated.
-macOS/Windows symbol snapshots are derived from the Linux name set; native
-execution on those platforms was not run in this batch.

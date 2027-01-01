@@ -4,22 +4,22 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_asls_*`
 
 ## Description
 
-Asymmetric Least Squares (Eilers & Boelens 2005).
+Estimate and subtract a smooth background while downweighting likely positive peaks.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `lam` | `double` | `1000000.0` | Strength of second-difference smoothing of the baseline. Minimum `0.0`. |
-| `p` | `double` | `0.01` | Weight for a channel above the baseline, with the complementary weight used at or below it. Minimum `0.0`. Maximum `1.0`. |
+| `lam` | `double` | `1000000.0` | Smoothing penalty. Must be greater than zero. |
+| `p` | `double` | `0.01` | Weight above the baseline. Must be strictly between 0 and 1. Other channels receive `1 - p`. |
 | `max_iter` | `int` | `50` | Caps the number of baseline reweighting or clipping steps. Minimum `0`. |
 | `tol` | `double` | `0.001` | Relative L2 change in the reweighted least-squares weights used to stop iteration. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_asls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L28) · [`n4m_transform_asls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L31) · [`n4m_transform_asls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_asls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L28) · [`n4m_transform_asls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L31) · [`n4m_transform_asls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AsLS(*, lam=1000000, p=0.01, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5851).
+**Python (source-verified):** [`AsLS(*, lam=1000000, p=0.01, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5894).
 
 ```python
 from n4m.roles import AsLS
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`AsLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6325).
+**JavaScript / WASM (source-verified):** [`AsLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6340).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -106,13 +106,11 @@ Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is 
 
 ### Limits and validation
 
-Both $\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the binary residual weighting can converge slowly near ambiguous points. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured), so independent double-precision solvers agree with each other only to about 1e-10 (see the primary reference below), not to the 1e-12 budget used for well-conditioned operations.
+Tune both `lam` and `p`. Broad peaks can enter the baseline.
 
 ### Implementation
 
-`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system and weight updates live in `preprocessing/baselines/asls.c`. Primary reference: Python `pybaselines.Baseline.asls` (pybaselines 1.2.1, D. Erb, established package), with the same weights, second-difference penalty and relative weight-change stop; `lam`, `p`, `max_iter` and `tol` map one-to-one. Inside the budget (atol 1e-12 + rtol 1e-10) for lam up to 100 (worst ratio 0.38 on the three campaign scenarios); at the campaign setting lam 5e4 the max abs difference is 4.3e-10, 8.6e-11 and 1.6e-10 (ratios 54, 68 and 20). An exact-arithmetic replay (60 digits) of one row's weight trajectory puts the native 2.3e-10, pybaselines 2.9e-10 and R `baseline::als` 1.3e-10 from the exact solution, so no independent double-precision solver meets the budget at that penalty. Secondary reference: R `baseline::baseline(method = 'als')` (baseline 1.3-7, K. H. Liland), `equivalent-on-domain` (lam up to 100). Parity tests: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`, `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning` and `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_asls_matches_baseline_als_at_a_well_conditioned_penalty`.
-
-The ABI-2 implementation is the `n4m_transform_asls_*` lifecycle in libn4m.
+Each row starts with unit weights. The fit returns the input minus the last estimated baseline.
 
 ### Sources and provenance
 
@@ -120,7 +118,7 @@ https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; https:
 
 ### Agreement at large smoothing penalties
 
-Large smoothing penalties make AsLS sensitive to floating-point rounding. At a penalty of 50,000, the largest differences from pybaselines 1.2.1 ranged from 8.6e-11 to 4.3e-10 across the test spectra. The comparison tolerance is scaled to the penalty as described in the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties). The R baseline 1.3-7 reference is equivalent for penalties up to 100.
+A strong smoothing penalty amplifies rounding when the penalised system is solved directly. Methods centres each spectrum and refines the solution. On 120-channel spectra with penalties from 100 to 1,000,000 and a baseline of up to 60,000, its result agreed with a 40-digit solution to 1e-12. pybaselines 1.2.1 differed by 2e-12 to 3e-9 for a baseline near 1, and by 1e-7 to 5e-5 for a baseline near 60,000. The comparison tolerance is scaled to the penalty as described in the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties). The R baseline 1.3-7 reference is equivalent for penalties up to 100.
 
 
 ---

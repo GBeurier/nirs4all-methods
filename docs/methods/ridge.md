@@ -4,16 +4,22 @@ _Group_: **Regularised** · _ABI_: `n4m_estimators_ridge_fit`
 
 ## Description
 
-`ridge` fits the native closed-form multi-output Ridge model:
+By default, centre X and Y and divide each X column by its population
+standard deviation (divisor $n$). The penalty applies to the standardized
+coefficients. The intercept is free. For positive `alpha` and predictor
+scales $D$, the coefficients in the original units are
 
 ```text
-beta = (Xc'Xc + alpha I)^-1 Xc'Yc
+Z = (X - x_mean) D^-1
+beta = D^-1 (Z'Z + alpha I)^-1 Z'(Y - y_mean)
 intercept = y_mean - x_mean beta
 ```
 
-The solver is selected by shape: primal augmented-QR for `p <= n`, dual
-Gram-on-samples for `p > n`. This is distinct from `ridge_pls`, which is
-ridge-augmented SIMPLS.
+For $p\le n$, the solver uses Cholesky factorization with two refinement
+steps when $\|Z\|_F^2\le 10^{13}\alpha$. It falls back to augmented QR
+for smaller penalties or if factorization fails. For $p>n$, it solves
+the dual system on samples. At zero penalty, SVD gives the minimum-norm
+least-squares solution in the fitted coordinates.
 
 ## Python Usage
 

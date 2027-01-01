@@ -4,9 +4,9 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_stack
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_ensemble_linear_stack_compress`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L162). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ensemble_linear_stack_compress`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L162). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LinearStackCompress(*, base_intercepts=None, meta_weights=None, meta_intercept=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L927).
+**Python (source-verified):** [`LinearStackCompress(*, base_intercepts=None, meta_weights=None, meta_intercept=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L924).
 
 ```python
 from n4m.roles import LinearStackCompress
@@ -47,7 +47,7 @@ result = n4m.procedure('aom_pop.linear_stack_compress', base_coefficients, param
 
 For one target, supply features by base outputs, one intercept and weight per base output and the final intercept.
 
-**JavaScript / WASM (source-verified):** [`LinearStackCompress.run(coefficients)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L910).
+**JavaScript / WASM (source-verified):** [`LinearStackCompress.run(coefficients)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L907).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -96,15 +96,21 @@ Represent matrices with n4m::MatrixRef. x contains the fitted base coefficients.
 
 ### Bibliographic source
 
-No separate publication defines this ABI-2 deployment operation; it is the exact affine composition used by the versioned AOM stack contract. Source contract: https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h.
+Affine composition of linear predictors. See https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h.
 
 ### Mathematical principle
 
 Given base coefficient columns B, base intercepts b, meta weights w, and a meta intercept c, compute the deployment predictor with coefficients B w and intercept b w + c, preserving every output column without refitting.
 
+If the base predictions are $xB+b^\top$ for input row $x$, base coefficients $B$ and intercept vector $b$, and the meta-model has weight vector $w$ and intercept $c$, the combined coefficients are $Bw$ and the intercept is $b^\top w+c$.
+
 ### Appropriate uses
 
+Collapse a fitted affine stack into one linear calibration with an intercept.
+
 Collapsing an already fitted fully affine stack into one portable coefficient matrix and intercept vector for lower-cost replay.
+
+Every preprocessing and base predictor must already be affine in the supplied input coordinates. The operation performs no fitting, validation, or leakage check and cannot compress nonlinear or sample-adaptive transformations.
 
 ### Limits and validation
 
@@ -120,11 +126,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/linear_stack
 
 ## Qualification
 
-The primary reference uses NumPy affine matrix product (composed stock primitives).
+Comparison with NumPy affine matrix product.
 
 ## Catalog note
 
-Native affine coefficient/intercept composition, including multiple outputs. No fitting or prediction changes; fully affine inputs required.
+The composed predictor supports multiple outputs. All component models must be affine.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_calibration_contract.py`
 

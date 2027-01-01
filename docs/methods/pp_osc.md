@@ -4,20 +4,20 @@ _Group_: **Feature extraction** · _C ABI_: `n4m_transform_osc_*`
 
 ## Description
 
-Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
+Remove spectral variation orthogonal to the calibration response before fitting a predictor.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_components` | `int` | `1` | Number of response-orthogonal spectral directions to remove. Minimum `1`. |
+| `n_components` | `int` | `1` | Capped at `min(channels - 1, training rows - 2)`. Extraction can stop earlier if no orthogonal variation remains. Minimum `1`. |
 | `scale` | `bool` | `true` | Use calibration column means and sample standard deviations for the fit, then restore the input intensity scale. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_osc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L13) · [`n4m_transform_osc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L15) · [`n4m_transform_osc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L16) · [`n4m_transform_osc_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L22) · [`n4m_transform_osc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L25) · [`n4m_transform_osc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_osc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L13) · [`n4m_transform_osc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L15) · [`n4m_transform_osc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L16) · [`n4m_transform_osc_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L22) · [`n4m_transform_osc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L25) · [`n4m_transform_osc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/orthogonalization.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`OSC(*, n_components=1, scale=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6410).
+**Python (source-verified):** [`OSC(*, n_components=1, scale=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6453).
 
 ```python
 from n4m.roles import OSC
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`OSC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6936).
+**JavaScript / WASM (source-verified):** [`OSC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6951).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -103,13 +103,11 @@ Supervised removal of structured spectral variation known to be unrelated to the
 
 ### Limits and validation
 
-OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the corrected spectra are returned on the input scale. With `scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still centres; the direct comparison supplies both implementations the same centered calibration. A centred $X$ of rank one has no orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding noise. The response must be univariate, a response with no covariance with $X$ is refused, and the operator is not invertible.
+Fit inside each validation fold. By default, centre predictors and response and divide by their sample standard deviations (divisor $n-1$). Use a divisor of 1 when the deviation is at most $10^{-10}$ times the root mean square of that column. With `scale=False` use raw values without centring. The fit fails if the initial predictive direction is unresolved relative to the sizes of $X$ and $y$.
 
 ### Implementation
 
-`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component extraction and deflation are in `preprocessing/orthogonalization/osc.c`.
-
-The ABI-2 implementation is the `n4m_transform_osc_*` lifecycle in libn4m.
+The corrected spectra retain their original units. Extraction stops when a score or orthogonal direction is negligible relative to the data or loading.
 
 ### Sources and provenance
 
@@ -117,20 +115,9 @@ https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; 
 
 ## Qualification
 
-Primary reference: pyopls.OPLS (centered inputs) 20.3.post1.
+Comparison with [pyopls.OPLS (centered inputs) 20.3.post1](https://github.com/BiRG/pyopls).
+
 Common centered X and univariate y, centered calibration rank above the number of components, and scale=False in both implementations.
-
-[Package source or manual](https://github.com/BiRG/pyopls)
-
-Direct O-PLS transform on common centered calibration. Raw-scale output after an internal autoscaling fit uses native qualification.
-
-- Secondary: ml-pls oplsNipals 4.4.1 (`equivalent-on-domain`). One supervised orthogonal direction on centered predictors and centered response.
-
-Three centered 32 × 8 designs, one and two orthogonal components and six held-out rows.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 5.10703e-15 and relative 5.02460e-13.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_centered_osc`
 
 
 ---

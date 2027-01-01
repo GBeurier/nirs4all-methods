@@ -56,7 +56,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010). Baseline correction using adaptive iteratively reweighted penalized least squares. Analyst 135(5), 1138-1146. https://doi.org/10.1039/B922045C"
-notes: "Large smoothing penalties make airPLS sensitive to floating-point rounding. At a penalty of 4,000, the largest differences in the earlier tests that used a scaled tolerance with pybaselines 1.2.1 ranged from 2.6e-12 to 3.8e-11. The authors' airPLS.m returns no final weights. Estimate the final condition number with a binary64 replay for rows stopping within 11 solves. For later rows use the final weights from an 80-digit replay, since rounding in the residual can alter the trajectory. See the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties)."
+notes: "Large smoothing penalties amplify rounding errors. See the [comparison protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties) for the effect on the fitted baseline."
 c_surface:
   - "n4m_transform_airpls_create"
   - "n4m_transform_airpls_create_v2"

@@ -11,7 +11,7 @@ Univariate outlier filter on the target vector ``y``.
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `method` | `enum` | `"iqr"` | Select the statistic used to estimate acceptable bounds on the calibration response. Values are `iqr`, `zscore`, `percentile`, `mad`. |
-| `threshold` | `double` | `0.0` | Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected rule. 0 takes the published value of the rule: 1.5 for iqr, 3 for zscore, and 3.5 for mad (Iglewicz and Hoaglin 1993, with the MAD multiplied by 1.4826). |
+| `threshold` | `double` | `0.0` | Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected rule. Zero selects 1.5 for iqr, 3 for zscore and 3.5 for mad (Iglewicz and Hoaglin 1993, with the MAD multiplied by 1.4826). |
 | `lower_percentile` | `double` | `1.0` | Lowest accepted response quantile for the percentile rule. Minimum `0.0`. Maximum `100.0`. |
 | `upper_percentile` | `double` | `99.0` | Highest accepted response quantile for the percentile rule. Minimum `0.0`. Maximum `100.0`. |
 | `diagnostics` | `bool` | `false` | Return lower and upper training bounds, center and scale for the selected rule. |
@@ -27,9 +27,9 @@ Univariate outlier filter on the target vector ``y``.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_y_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L52) · [`n4m_outlier_detection_y_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L43) · [`n4m_outlier_detection_y_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L47) · [`n4m_outlier_detection_y_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L49) · [`n4m_outlier_detection_y_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_y_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L52) · [`n4m_outlier_detection_y_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L43) · [`n4m_outlier_detection_y_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L47) · [`n4m_outlier_detection_y_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L49) · [`n4m_outlier_detection_y_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`YOutlierFilter(*, method='iqr', threshold=0, lower_percentile=1, upper_percentile=99, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3871).
+**Python (source-verified):** [`YOutlierFilter(*, method='iqr', threshold=0, lower_percentile=1, upper_percentile=99, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3877).
 
 ```python
 from n4m.roles import YOutlierFilter
@@ -115,7 +115,7 @@ Auditable removal or flagging of extreme reference values before fitting a calib
 
 ### Limits and validation
 
-Filtering y narrows the calibration domain and can bias validation. Z score assumes a meaningful mean/scale; IQR and MAD can degenerate on tied values. Fit bounds only on the training partition.
+Rows with a missing response are rejected. Fit bounds on training data only. Filtering by y can narrow the calibration range and bias validation.
 
 ### Implementation
 

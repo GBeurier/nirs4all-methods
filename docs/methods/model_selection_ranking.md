@@ -4,9 +4,9 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.rank` · _Cata
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_ranking_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L37) · [`n4m_ranking_compute_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ranking_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L37) · [`n4m_ranking_compute_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Ranking(*, method='average_rank', higher_is_better=False, tie_tolerance=0, initial_mean=25, k_factor=32, elo_scale=400, prior_sigma=8.333333333333334, beta=4.166666666666667, dynamics=0, draw_margin=0.740466587452148, regularization=1, convergence_tolerance=1e-08, max_iterations=10000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3924).
+**Python (source-verified):** [`Ranking(*, method='average_rank', higher_is_better=False, tie_tolerance=0, initial_mean=25, k_factor=32, elo_scale=400, prior_sigma=8.333333333333334, beta=4.166666666666667, dynamics=0, draw_margin=0.740466587452148, regularization=1, convergence_tolerance=1e-08, max_iterations=10000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3930).
 
 ```python
 from n4m.roles import Ranking
@@ -77,7 +77,7 @@ Represent matrices with n4m::MatrixRef. x contains scores with comparison blocks
 | `beta` | `double` | `4.166666666666667` | Scale of variation in individual outcomes around a latent skill. |
 | `dynamics` | `double` | `0.0` | Additional skill standard deviation allowed per pairwise update. |
 | `draw_margin` | `double` | `0.740466587452148` | Width control for the outcome interval interpreted as a draw. |
-| `regularization` | `double` | `1.0` | Quadratic penalty on latent ratings in the Bradley–Terry likelihood. |
+| `regularization` | `double` | `1.0` | Subtract half this value times the sum of squared ratings from the Bradley–Terry log likelihood. |
 | `convergence_tolerance` | `double` | `1e-08` | Maximum absolute likelihood gradient at which to stop Bradley–Terry fitting. |
 | `max_iterations` | `int` | `10000` | Cap on optimization steps for the paired likelihood. Minimum `1`. Maximum `1000000`. |
 
@@ -89,7 +89,7 @@ Weng and Lin (2011), A Bayesian Approximation Method for Online Ranking, Journal
 
 ### Mathematical principle
 
-Rows are matched task/dataset/split comparison blocks; columns are arbitrary candidates. Only jointly present columns produce a pair outcome, with ties inside an absolute metric tolerance. Elo updates a rating by K times observed outcome minus its base-10 logistic win probability. Batch Bradley-Terry maximizes the pairwise logistic log likelihood minus an L2 penalty, with ties counted as half wins. TrueSkill1 applies the two-player truncated Gaussian mean/variance update; Weng-Lin applies Algorithm 1 to two singleton teams, with gamma_i=sigma_i/c. Available-case mean ranks average within-block tied ranks. For k candidates and N complete blocks, the Friedman statistic is $12\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$, where R_j is a complete-block rank sum and $C=1-\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its reported p-value is the chi-square upper tail with k-1 degrees of freedom.
+Rows are matched task/dataset/split comparison blocks; columns are arbitrary candidates. Only jointly present columns produce a pair outcome, with ties inside an absolute metric tolerance. Elo updates a rating by K times observed outcome minus its base-10 logistic win probability. Batch Bradley-Terry maximizes the pairwise logistic log likelihood minus half of `regularization` times the sum of squared ratings, with ties counted as half wins. TrueSkill1 applies the two-player truncated Gaussian mean/variance update; Weng-Lin applies Algorithm 1 to two singleton teams, with gamma_i=sigma_i/c. Available-case mean ranks average within-block tied ranks. For k candidates and N complete blocks, the Friedman statistic is $12\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$, where R_j is a complete-block rank sum and $C=1-\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its reported p-value is the chi-square upper tail with k-1 degrees of freedom.
 
 ### Appropriate uses
 
@@ -101,7 +101,22 @@ This is not a causal component attribution or a TrueSkill2, team or multiplayer 
 
 ### Implementation
 
-The dependency-free C++17 kernel owns all numerical updates. ABI 2.21 exposes initialized versioned options, strided F64 scores, a required explicit 0/1 presence mask and caller-owned candidate/summary buffers. Python and actual JS/WASM wrappers marshal this ABI; they do not reimplement ranking. Unsupported variants are refused, masked nonfinite values are allowed, and failed calls preserve output buffers. Resource/offset checks bound supported requests. Coverage, connectivity, win/tie/loss counts, convergence and uncertainty kind accompany scores. Pinned trueskill 0.4.5, openskill 6.2.0 and SciPy 1.18.1 fixtures independently qualify the implemented variants; R/MATLAB ranking wrappers are not claimed.
+The two matrices use the following column order. Each row of `candidates` corresponds to one input column. The single row of `summary` describes the whole comparison.
+
+| Column (zero-based) | `candidates` | `summary` |
+|---|---|---|
+| 0 | Score | Blocks |
+| 1 | Posterior SD for Bayesian ratings, otherwise NaN | Complete blocks |
+| 2 | Mean within-block rank | Pair comparisons |
+| 3 | Observations | Connected components |
+| 4 | Matches | Tie-corrected Friedman statistic |
+| 5 | Connected component index from zero | Degrees of freedom |
+| 6 | Wins | Converged (1 for yes, 0 for no) |
+| 7 | Ties | Iterations |
+| 8 | Losses | Approximate Friedman p-value |
+| 9 | Global rank | — |
+
+With incomplete blocks the average-rank method reports descriptive mean ranks and leaves global ranks undefined. The qualification below covers mean ranks and the Friedman test.
 
 ### Sources and provenance
 

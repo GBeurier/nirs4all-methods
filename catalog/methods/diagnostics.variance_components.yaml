@@ -77,11 +77,8 @@ notes: |
   Fit one-way random-effects REML per feature, with explicit boundary and convergence status.
   A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
   still yield a higher restricted likelihood.
-  Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-  cluster-bootstrap percentile intervals where requested. VCA REML is equivalent at the optimum on three
-  balanced interior fixtures under declared field bounds and per-band score and likelihood checks.
-  VCA ANOVA agrees at the strict budget on those fixtures. The tuned lme4 2.0.1 BOBYQA secondary
-  has its own two-fixture optimum warning.
+  The role offers chi-square intervals for the within-group standard deviation.
+  Use variance_component_intervals for exact balanced ICC intervals or cluster bootstrap intervals.
 c_surface:
   - "n4m_stats_variance_components_intervals"
   - "n4m_stats_variance_components_reml"

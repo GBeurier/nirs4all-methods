@@ -4,13 +4,13 @@ _Group_: **Feature extraction** · _C ABI_: `n4m_decomposition_flexible_svd_*`
 
 ## Description
 
-SVD with integer component selection.
+Represent spectra with a reduced set of singular-vector scores estimated from the calibration data.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_components` | `double` | `5.0` | Integer projection rank or a fraction of projected calibration variance to retain. Minimum `0.0`. |
+| `n_components` | `double` | `5.0` | Values of 1 or more give a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 give the fraction of variance to retain. Zero is invalid. |
 | `sign_orientation` | `enum` | `"left"` | Make the largest-magnitude entry of each left or right singular vector positive, using the first entry at a tie. Values are `left`, `right`. |
 | `algorithm` | `enum` | `"auto"` | Auto uses shape-dependent dispatch. Full uses compact SVD. Randomized requires an integer rank and adds up to eight sketch columns. Values are `auto`, `full`, `randomized`. |
 | `n_iter` | `int` | `2` | Number of subspace power iterations for the randomized range finder. Minimum `0`. |
@@ -18,9 +18,9 @@ SVD with integer component selection.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_decomposition_flexible_svd_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L52) · [`n4m_decomposition_flexible_svd_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L54) · [`n4m_decomposition_flexible_svd_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L55) · [`n4m_decomposition_flexible_svd_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L60) · [`n4m_decomposition_flexible_svd_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L62) · [`n4m_decomposition_flexible_svd_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_decomposition_flexible_svd_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L52) · [`n4m_decomposition_flexible_svd_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L54) · [`n4m_decomposition_flexible_svd_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L55) · [`n4m_decomposition_flexible_svd_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L60) · [`n4m_decomposition_flexible_svd_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L62) · [`n4m_decomposition_flexible_svd_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L57). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FlexibleSVD(*, n_components=5, sign_orientation='left', algorithm='auto', n_iter=2, random_state=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6299).
+**Python (source-verified):** [`FlexibleSVD(*, n_components=5, sign_orientation='left', algorithm='auto', n_iter=2, random_state=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6342).
 
 ```python
 from n4m.roles import FlexibleSVD
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FlexibleSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6831).
+**JavaScript / WASM (source-verified):** [`FlexibleSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6846).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -112,40 +112,15 @@ Uncentered SVD can devote its first direction to mean offset and is scale-sensit
 
 Use `n4m.roles.FlexibleSVD` in Python or `n4m_flexible_svd` in R to set `sign_orientation`. The factorization and transform are in `flexible_svd.c`.
 
-The ABI-2 implementation is the `n4m_decomposition_flexible_svd_*` lifecycle in libn4m.
-
 ### Sources and provenance
 
 https://doi.org/10.1007/BF02288367; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/feature_selection/flexible_svd.c
 
 ## Qualification
 
-Primary reference: sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1.
-Integer component count below the smaller matrix dimension, separated singular values and a separated largest-magnitude loading in each retained right singular vector. Native sign_orientation=right. Fractional retention uses a native analytic witness.
+Comparison with [sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html).
 
-[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html)
-
-scikit-learn 1.9.1 TruncatedSVD with algorithm=arpack, tol=0 and random_state=20. All three direct signed held-out comparisons pass at atol 1e-12 and rtol 1e-10, with max absolute 1.20e-14 and max relative 8.82e-14.
-
-- Secondary: ml-matrix SingularValueDecomposition 6.15.1 (`equivalent-on-domain`). Uncentered leading two right singular directions, sign-aligned scores.
-
-- Secondary: Octave svd 10.3.0 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
-
-- Secondary: base::svd 4.3.3 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
-
-- Secondary: numpy linalg.svd 2.4.6 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
-
-Right-vector orientation with ARPACK at tol=0 and random_state=20. Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices retain 3, 2 and 4 separated components respectively.
-Complete held-out array.
-
-All three signed held-out comparisons pass at elementwise atol 1e-12 + rtol 1e-10 (1.20e-14 max absolute, 8.82e-14 max relative).
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_integer_svd`
-
-A diagonal variance spectrum with a retention target of 0.8.
-One component with the known scores up to sign.
-
-Exact comparison or explicit floating-point tolerance in the witness.
-`bindings/python/tests/test_s20b_analytic_witnesses.py:test_fractional_svd_retains_only_the_dominant_variance_axis`
+For the comparison, set `sign_orientation="right"` and use an integer rank with well-separated singular values.
 
 
 ---

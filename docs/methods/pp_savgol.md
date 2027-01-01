@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_savitzky_golay_*`
 
 ## Description
 
-scipy.signal.savgol_filter parity.
+Fit a polynomial in a moving window and return its value or derivative at the centre.
 
 ## Parameters
 
@@ -19,9 +19,9 @@ scipy.signal.savgol_filter parity.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_savitzky_golay_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L76) · [`n4m_transform_savitzky_golay_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L83) · [`n4m_transform_savitzky_golay_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L84). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_savitzky_golay_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L76) · [`n4m_transform_savitzky_golay_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L83) · [`n4m_transform_savitzky_golay_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L84). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SavitzkyGolay(*, window_length=5, polyorder=2, deriv=0, delta=1, mode='mirror', cval=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6212).
+**Python (source-verified):** [`SavitzkyGolay(*, window_length=5, polyorder=2, deriv=0, delta=1, mode='mirror', cval=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6255).
 
 ```python
 from n4m.roles import SavitzkyGolay
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SavitzkyGolay.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6737).
+**JavaScript / WASM (source-verified):** [`SavitzkyGolay.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6752).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -107,13 +107,11 @@ Denoising while preserving polynomial peak shape, or estimating smoothed first a
 
 ### Limits and validation
 
-Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` because smoothing does not use spacing. Nonempty signals require at least `window_length` columns in every mode. A flat spectrum comes back exactly, with derivatives of 0. Derivatives amplify noise, large windows merge narrow bands, and edge modes produce different boundary values. Prefer an odd window: with an even one, as in SciPy, each value away from the edges is read half a band further on (0.5 too high on a slope of 1 per band).
+Use at least `window_length` channels and a polynomial degree below the window length. Derivatives require nonzero spacing. The default `mirror` mode forces odd derivatives to zero at both ends for odd windows. Use `mode="interp"` for polynomial estimates at the ends, as in SciPy 1.17.1 by default.
 
 ### Implementation
 
-`n4m.transform.smoothing.SavitzkyGolay` wraps `n4m_transform_savitzky_golay_*`; coefficient generation and modes are in `preprocessing/derivatives/savitzky_golay.c`.
-
-The ABI-2 implementation is the `n4m_transform_savitzky_golay_*` lifecycle in libn4m.
+Odd windows have a channel at the centre. Even windows evaluate the polynomial halfway between the two middle channels.
 
 ### Sources and provenance
 

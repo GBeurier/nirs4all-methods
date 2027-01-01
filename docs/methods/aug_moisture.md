@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_moisture_*`
 
 ## Description
 
-Water activity and moisture-content spectral perturbation.
+Simulate water-related displacement and amplitude changes in the main near-infrared water bands.
 
 ## Parameters
 
@@ -16,7 +16,7 @@ Water activity and moisture-content spectral perturbation.
 | `aw_high` | `double` | `1.0` | Upper bound on drawn activity changes. |
 | `reference_water_activity` | `double` | `0.5` | Nominal water activity from which perturbations are measured. |
 | `free_water_fraction` | `double` | `0.3` | Multiplier on the sigmoid fraction of free relative to bound water. |
-| `bound_water_shift` | `double` | `25.0` | Wavelength shift for the fully bound-water case at the first water band. |
+| `bound_water_shift` | `double` | `25.0` | Shift in nm per unit increase in bound fraction at the first band. |
 | `moisture_content` | `double` | `0.1` | Moisture fraction controlling the intensity perturbation relative to ten percent. |
 | `enable_shift` | `bool` | `true` | Include displacement of the spectral bands. |
 | `enable_intensity` | `bool` | `true` | Include changes to band intensities. |
@@ -26,9 +26,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_moisture_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L40) · [`n4m_augmentation_moisture_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L29) · [`n4m_augmentation_moisture_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L43). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_moisture_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L40) · [`n4m_augmentation_moisture_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L29) · [`n4m_augmentation_moisture_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L43). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Moisture(*, water_activity_delta=0, use_aw_range=False, aw_low=0, aw_high=1, reference_water_activity=0.5, free_water_fraction=0.3, bound_water_shift=25, moisture_content=0.1, enable_shift=True, enable_intensity=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1651).
+**Python (source-verified):** [`Moisture(*, water_activity_delta=0, use_aw_range=False, aw_low=0, aw_high=1, reference_water_activity=0.5, free_water_fraction=0.3, bound_water_shift=25, moisture_content=0.1, enable_shift=True, enable_intensity=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1645).
 
 ```python
 from n4m.roles import Moisture
@@ -59,7 +59,7 @@ result = n4m.procedure('augmentation.environmental.moisture', X_train, params, [
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`Moisture.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1658).
+**JavaScript / WASM (source-verified):** [`Moisture.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1652).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -93,29 +93,25 @@ No canonical paper specifies this combined sigmoid/free-bound-water model. It is
 
 ### Mathematical principle
 
-Set water activity $a_w=\operatorname{clip}(a_{ref}+\Delta a,0,1)$, with fixed or uniformly drawn $\Delta a$. A sigmoid allocates free versus bound water. Bound fraction shifts windows around 1435 and 1930; optional intensity adds Gaussian band profiles scaled by `moisture_content/0.10 - 1` and the row mean magnitude.
+Add the fixed or uniformly sampled activity change to the reference activity. Clip both reference and perturbed activities to [0, 1]. Only a change in bound fraction moves the water bands. Intensity depends separately on moisture content.
+
+For activity $a$ use $B(a)=1-f_0/(1+e^{-8(a-0.5)})$, with $f_0$ given by `free_water_fraction`. Set $d$ to `bound_water_shift` times $B(a)-B(a_{ref})$. Apply successive local shifts of $d$ and $0.8d$ nm at 1435 and 1930 nm, with Gaussian widths 50 and 40 nm. Ignore shifts below 0.01 nm in magnitude. At these centres add unit-height Gaussians of widths 40 and 35 nm scaled by $(m-0.10)|\bar x|$ for moisture fraction $m$ and shifted row mean $\bar x$.
 
 ### Appropriate uses
 
-Sensitivity studies for water-band displacement and amplitude changes in moist materials.
+Simulate water-related displacement and amplitude changes in the main near-infrared water bands.
 
 ### Limits and validation
 
-Band centers assume compatible wavelength units and coverage. The model is qualitative, not a calibration from water activity or moisture percentage to absorbance.
+Supply finite, strictly increasing wavelengths in nm. The band constants have no verified experimental source. The defaults leave the spectrum unchanged. Large shifts can reverse the local sampling order.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.MoistureAugmenter`; ABI 2 family `n4m_augmentation_moisture_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_moisture_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/environmental/moisture.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/environmental/moisture.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

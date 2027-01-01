@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_batch_effect_*`
 
 ## Description
 
-Random offset, slope and gain batch effects.
+Simulate additive baseline and multiplicative changes shared by acquisition sessions or varying by specimen.
 
 ## Parameters
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_batch_effect_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L72) · [`n4m_augmentation_batch_effect_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L66) · [`n4m_augmentation_batch_effect_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L75). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_batch_effect_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L72) · [`n4m_augmentation_batch_effect_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L66) · [`n4m_augmentation_batch_effect_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L75). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BatchEffect(*, offset_std=0, slope_std=0, gain_std=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2033).
+**Python (source-verified):** [`BatchEffect(*, offset_std=0, slope_std=0, gain_std=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2027).
 
 ```python
 from n4m.roles import BatchEffect
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.scattering.batch_effect', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2069).
+**JavaScript / WASM (source-verified):** [`BatchEffect.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2063).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,29 +85,27 @@ No canonical publication defines this three-component simulator. It is an intern
 
 ### Mathematical principle
 
-On centered normalized wavelength $t_j$, draw $a\sim N(0,\sigma_a^2)$, $b\sim N(0,\sigma_b^2)$ and $g\sim N(1,\sigma_g^2)$, then $X'_{ij}=gX_{ij}+a+bt_j$. `variation_scope=0` draws a tuple per row; scope 1 shares one tuple across the batch.
+For `variation_scope="sample"`, draw a separate offset, slope and gain for each row. With `variation_scope="batch"`, share all three draws across rows.
+
+At wavelength $\lambda_j$, form $u_j=(\lambda_j-\bar\lambda)/(\lambda_{\max}-\lambda_{\min})$ when the span is positive. Apply $x'_j=(1+g)x_j+a+bu_j$ with independent centred normal gain deviation $g$, offset $a$ and slope $b$. Draw once per sample or share one draw across the batch. All three default deviations are zero.
 
 ### Appropriate uses
 
-Simulating acquisition-session or instrument-to-instrument affine shifts.
+Simulate additive baseline and multiplicative changes shared by acquisition sessions or varying by specimen.
 
 ### Limits and validation
+
+Simulating acquisition-session or instrument-to-instrument affine shifts.
 
 Zero defaults make this a no-op until standard deviations are set. A shared batch draw models one batch only and does not attach batch labels.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.BatchEffectAugmenter`; ABI 2 family `n4m_augmentation_batch_effect_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_batch_effect_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/batch_effect.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/batch_effect.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

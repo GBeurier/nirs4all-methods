@@ -6,7 +6,7 @@ through a standalone C++ role worker and through Python, R, Octave, linked
 Rust and dynamic Rust. The producer runs the Methods WASM
 baseline through Node. It compares all ten default Linear Ridge views, the
 explicit tall and wide identity/detrend profiles, and all six default
-MomentStack bases for single and joint responses. The raw receipts retain
+MomentStack bases for single and joint responses. The output files retain
 fold IDs, candidate decisions, base predictions, OOF calibration and held-out
 predictions. Independent NumPy/SciPy/scikit-learn controls accompany the
 Linear Ridge profiles. MomentStack compares with the live public native
@@ -67,7 +67,7 @@ python scripts/qualify_stack_hosts.py \
   --out "$WORK/receipts"
 ```
 
-The producer copies the executables and binding runtimes into the receipt
+The producer copies the executables and binding runtimes into the record
 folder, hashes the retained artifacts and records the paired source revisions,
 commands and exit codes. A successful run writes `stack-receipts.json`. If a
 host fails, its original output and exit remain in `logs/` and `commands.json`.
@@ -77,10 +77,10 @@ When qualification-only commits sit above a runtime source revision, pass
 The producer checks the Methods ELF stamp and keeps the separate qualification
 source revisions. The DAG build source is supplied by the release build owner.
 
-## Verify a captured receipt
+## Verify a recorded run
 
 Keep the raw files, command logs and runtime artifacts alongside
-`stack-receipts.json`. The verifier accepts a relocated receipt directory
+`stack-receipts.json`. The verifier accepts a relocated record directory
 and rebuilds the numerical conclusions from raw observations using the DAG
 oracle checkout used for collection. Supply the intended runtime revisions and
 Methods ELF SHA-256 from the release build.
@@ -110,16 +110,14 @@ python -m benchmarks.cross_binding.run_stack_sdk_qualification \
 python -m benchmarks.cross_binding.run_stack_sdk_qualification \
   --core-sdk "$CORE_JS" --out "$WORK/sdk-joint-results" --joint-moment
 python -m benchmarks.cross_binding.run_stack_sdk_qualification \
-  --core-sdk "$CORE_JS" --replay path/to/python-binding.n4a
+  --core-sdk "$CORE_JS" --replay "$PYTHON_BINDING_ARCHIVE"
 ```
 
 The collector seals the dataset, complete recipe, run metadata and results
 with Core. Verification requires exactly those four artifact types and their
 manifest. Replay refits the recipe from the archived inputs and compares the
-saved result. These are SDK execution receipts for ordinary DAG-ML host fits.
-The catalogue displays held-out RMSE and the maximum prediction differences
-across both partitions and all responses. The browser plots the first held-out
-response. Each archive retains the full out-of-fold and held-out arrays and
+saved result. Set `PYTHON_BINDING_ARCHIVE` to the Python binding archive from
+the chosen run. Compare predictions separately for each partition and response. Each archive retains the full out-of-fold and held-out arrays and
 the ordered response IDs. Use the Python replay command above to refit these
 particular SDK recipes.
 

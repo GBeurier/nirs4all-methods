@@ -4,9 +4,9 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_component_normalize_loss_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/component_analysis.h#L11). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_component_normalize_loss_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/component_analysis.h#L11). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`NormalizeLoss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3914).
+**Python (source-verified):** [`NormalizeLoss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3920).
 
 ```python
 from n4m.roles import NormalizeLoss

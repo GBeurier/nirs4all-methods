@@ -4,9 +4,9 @@ _Namespace_: **`n4m.model_selection.sweep`** · _Fully-qualified_: `n4m.model_se
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_selection_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9592).
+**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9646).
 
 ```python
 from n4m.roles import Sweep
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.sweep', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10402).
+**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10420).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +85,7 @@ No canonical scientific paper defines this orchestration utility; it is a reprod
 
 ### Mathematical principle
 
-Evaluate every configuration in a declared finite grid under the supplied validation plan, collect scores and diagnostics, then expose a deterministic ranked table rather than silently choosing a configuration.
+Cross-validation scores each Ridge penalty or PLS component count by the square root of the mean squared error over all held-out rows and targets. The result gives every score and selects the first candidate with the lowest RMSE. Unless `score_only=True`, it refits that candidate on all rows and returns coefficients and predictions. Ridge minimizes $\|Y_c-X_s B\|_F^2+\lambda\|B\|_F^2$ with a sum of squared residuals. By default each training fold centres the responses and standardizes predictors using the population SD (divisor $n_{\rm train}$). With `scale_x=False` the penalty applies in the original predictor units.
 
 ### Appropriate uses
 
@@ -93,7 +93,7 @@ Small, explicit hyperparameter or method grids where the complete candidate reco
 
 ### Limits and validation
 
-A sweep increases selection-induced optimism; use nested or held-out evaluation. It cannot make an under-specified grid represent an untested method family and should not be confused with Bayesian optimization.
+The five default folds are contiguous blocks of rows. Sorted data can give misleading scores. Shuffle independent samples first or supply `fold_ids` that respect the sampling design. Use independent validation to estimate error after selection.
 
 ### Implementation
 
@@ -117,7 +117,7 @@ Five cross-validated RMSE values. The native singleton and other sweep profiles 
 
 ## Catalog note
 
-Native Ridge/PLS candidate screen. Ridge is exact over row-additive moments when efficient and uses native dual kernels in wide regimes; compatible single-target NIPALS/regression PLS1 grids score from train/held-out moments, with a scalar host loop for medium-width CUDA builds and a device-resident cuBLAS component loop plus reused exact-CV fold workspace for very wide p>=1024 CUDA moment screens; materialized prefix scoring remains for other PLS regimes. PLS fit-cost counters are exposed as n_pls_moment_cv_fits, n_pls_moment_host_cv_fits, n_pls_moment_cuda_device_cv_fits, n_pls_materialized_cv_fits, n_pls_moment_final_fits, n_pls_moment_host_final_fits, n_pls_moment_cuda_device_final_fits and n_pls_materialized_final_fits so timing screens can distinguish moment-prefix fits, host/device PLS1 moment execution, and materialized fallback fits. The generic score_only option returns the cross-validated candidate scores and selection diagnostics, with empty coefficient and prediction matrices. Supply fold_ids as a row-aligned input to use the same calibration partition across hosts. Score-only materialized fallback cells compute held-out SSE directly from linear fits when possible, and wide dual cross-kernel Ridge cells score directly from K_cross, to avoid held-out prediction-buffer allocation. This is not stream-parallel or fused batched IKPLS yet.
+Compare Ridge penalties and PLS component counts by pooled cross-validation RMSE. The default folds are contiguous. The winning candidate is fitted to all rows unless score_only is enabled.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_moment_sweep_timing.py`
 

@@ -1,13 +1,11 @@
 # `mb_pls_standardized_simpls` — Multi-block PLS with standardized SIMPLS
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
- · _Parity reference_: **published reference, recorded draws** (MBAnalysis::MBPLS)
+ · _Parity reference_: **published reference** (MBAnalysis::MBPLS)
 
 ## Description
 
-MB-PLS with standardized SIMPLS
-
-> **Registry note** — Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.
+Fit a joint calibration to spectral blocks with differing column scales and widths.
 
 ### Parameters
 
@@ -36,21 +34,27 @@ Reference implementations: R `multiblock::mbpls` 0.8.10, Liland (2025), *multibl
 
 ### Mathematical principle
 
-On the calibration rows, center each predictor column and divide it by its sample standard deviation (a constant column keeps scale one), divide each block by the square root of its column count, concatenate the blocks, center the responses (they are not scaled) and fit SIMPLS on the concatenation. Super scores, X weights and regression coefficients are then those of the single-block PLS; block weights and block scores are by-products that this profile does not return. The model is stored as an affine predictor in the original feature coordinates, and the same calibration transformation applies to every prediction batch.
+On the calibration rows, center each predictor column and divide it by its sample standard deviation (a constant column keeps scale one), divide each block by the square root of its column count, concatenate the blocks, center the responses (they are not scaled by default) and fit SIMPLS on the concatenation. Super scores, X weights and regression coefficients are then those of the single-block PLS; block weights and block scores are by-products that this profile does not return. The model is stored as an affine predictor in the original feature coordinates, and the same calibration transformation applies to every prediction batch.
+
+With standardised predictor block $Z_b$ of $p_b$ columns, form $[Z_1/\sqrt{p_1},\ldots,Z_B/\sqrt{p_B}]$ and fit SIMPLS to the centred response.
 
 ### Appropriate uses
 
-Joint calibration with blocks of different widths and units, such as spectral ranges or different instruments. Use fixed, explicitly declared feature order and block widths.
+Fit a joint calibration to spectral blocks with differing column scales and widths.
 
-### Limits and validation
+Joint calibration with blocks of different widths and units, such as spectral ranges or different instruments. Use fixed, explicitly declared feature order and block widths.
 
 Preserve the block partition and calibration fit scope; the block sizes must sum to the number of columns. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
 
-The default fits SIMPLS. With several responses, MBAnalysis 2.1.1 uses NIPALS-style deflation, which can change predictions from the second component onward. The `mbanalysis_2_1_1` preset reproduces this reference variant with the same calibration scaling. The held-out check measures both fits.
+### Limits and validation
+
+With multiple responses, SIMPLS and the NIPALS fit of MBAnalysis 2.1.1 can differ. Match the deflation and response scaling when comparing predictions.
 
 ### Implementation
 
-The generic `models.multiblock.mb_pls_standardized_simpls` role (Python `n4m.roles.MBPLSStandardizedSIMPLS`, parameter `n_components`, default 2) uses `n4m_estimators_mb_pls_fit` with predictor standardization and the SIMPLS solver; the block widths are an input of the fit. It stores an affine predictor in the original feature coordinates (coefficients and intercept), in `cpp/src/core/mb_pls.cpp`; the unscaled sibling `models.multiblock.mb_pls` shares the code with `scale_x` off.
+Supply the block widths in feature order. The fitted coefficients map spectra in the original units to predicted responses.
+
+MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE. Several responses need the `mbanalysis_2_1_1` preset, and scale.Y=TRUE needs `scale_y=True`.
 
 ### Sources and provenance
 
@@ -58,26 +62,14 @@ https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.C
 
 ## Qualification
 
-Primary reference: MBAnalysis::MBPLS 2.1.1.
-One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE. Several responses and scale.Y=TRUE need preset=mbanalysis_2_1_1, with scale_y=true for the second.
-
-[Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
-
-- Secondary: multiblock::mbpls + predict.mbpls 0.8.10 (`known-divergence`). The stock prediction method preprocesses the supplied query block independently.
-  All eight stock held-out cells fail, maximum 1.65752 absolute and 7.41732 relative.
-
-One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
-Held-out predictions.
-
-Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10.
-`bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1`
+Comparison with [MBAnalysis::MBPLS 2.1.1](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS).
 
 
 ### API and bindings
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MBPLSStandardizedSIMPLS(*, n_components=2, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4424).
+**Python (source-verified):** [`MBPLSStandardizedSIMPLS(*, n_components=2, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4430).
 
 ```python
 from n4m.roles import MBPLSStandardizedSIMPLS
@@ -146,21 +138,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. With the preset and scaled responses, four cells with two responses in different units pass, maximum absolute 4.27e-13 and relative 4.15e-14.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
-
-- **Parity evidence** — Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-- **Parity evidence** — With scale_y=True, predictions for two responses match scale.Y=TRUE at 2 and 3 components. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_scaled_responses_match_mbanalysis`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

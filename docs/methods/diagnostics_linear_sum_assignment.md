@@ -4,9 +4,9 @@ _Namespace_: **`n4m.optimize`** · _Fully-qualified_: `n4m.optimize.linear_sum_a
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_linear_sum_assignment`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_linear_sum_assignment`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LinearSumAssignment(*, maximize=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2946).
+**Python (source-verified):** [`LinearSumAssignment(*, maximize=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2940).
 
 ```python
 from n4m.roles import LinearSumAssignment
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.linear_sum_assignment', costs);
 
 Use the cost of each possible pairing as a matrix entry.
 
-**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3123).
+**JavaScript / WASM (source-verified):** [`LinearSumAssignment.run(costs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3117).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,7 +84,7 @@ Matching clusters across partitions by maximum total Jaccard overlap, and other 
 
 ### Limits and validation
 
-Inside the declared numerical domain (nonzero |cost| in [2^-256, 2^256], spread at most 2^32; other inputs are refused) duals and path costs are exact 192-bit fixed-point integers, so the result is an exact optimum even where SciPy's double arithmetic loses small differences next to large costs. Among optimal assignments, the returned one follows SciPy's tie order (columns scanned from last to first, unassigned columns first on equal reduced cost), so equal-cost solutions are reproducible but arbitrary. NaN and $-\infty$ costs are invalid; a matrix without a feasible assignment returns `N4M_ERR_NUMERICAL_FAILURE`. Cost is $O(rc\min(r,c))$ exact-arithmetic operations and is limited to 1e8.
+Inside the declared numerical domain (nonzero |cost| in [2^-256, 2^256], spread at most 2^32; other inputs are refused) duals and path costs are exact 192-bit fixed-point integers, so the result is an exact optimum even where SciPy's double arithmetic loses small differences next to large costs. Among optimal assignments, the returned one follows SciPy's tie order (columns scanned from last to first, unassigned columns first on equal reduced cost), so equal-cost solutions are reproducible but arbitrary. NaN and $-\infty$ costs are invalid; a matrix without a feasible assignment returns `N4M_ERR_NUMERICAL_FAILURE`. Cost is $O(rc\min(r,c))$ exact-arithmetic operations. A matrix that needs more than 256 MiB is refused.
 
 ### Implementation
 

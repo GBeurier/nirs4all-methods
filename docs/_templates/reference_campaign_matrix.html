@@ -9,7 +9,7 @@
 {% endmacro %}
 <div class="intro"><div><h1>Validation matrix</h1>
 <p>Methods 1.6.1 reference campaign. Open Measurements for individual fixtures, bindings, builds, deltas and elapsed times.</p></div>
-<a class="n4-validation-download" href="{{ pathto('benchmarks/local-qualification-1-6-1') }}">Campaign report and CSV</a></div>
+<a class="n4-validation-download" href="{{ pathto('benchmarks/local-qualification-1-6-1') }}">Scope of the 1.6.1 study</a></div>
 <div class="n4-validation-controls">
   <label>Method <input type="search" id="validation-search" placeholder="Name, path, or family"></label>
   <label>Family <select id="validation-category"><option value="">All families</option>{% for family in groups %}<option>{{ family | e }}</option>{% endfor %}</select></label>
@@ -48,6 +48,6 @@
 <p id="campaign-count" role="status"></p>
 <div class="n4-validation-scroll" role="region" aria-label="Comparison measurements" tabindex="0">
 <table class="campaign-detail-table"><thead><tr>
-  {% for label in ('Fixture', 'Variant', 'Comparison', 'Field and metric', 'Delta', 'Tolerance', 'Left (ms)', 'Right (ms)', 'Verdict', 'Timing scope and notes') %}<th scope="col">{{ label }}</th>{% endfor %}
+  {% for label in ('Fixture', 'Variant', 'Comparison', 'Field and metric', 'Delta', 'Tolerance', 'Left (ms)', 'Right (ms)', 'Status', 'Timing scope and notes') %}<th scope="col">{{ label }}</th>{% endfor %}
 </tr></thead><tbody></tbody></table></div>
 </dialog>

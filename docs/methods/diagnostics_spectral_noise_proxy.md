@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralNoiseProxy(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3435).
+**Python (source-verified):** [`SpectralNoiseProxy(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3441).
 
 ```python
 from n4m.roles import SpectralNoiseProxy
@@ -83,7 +83,7 @@ Describing high-frequency variation on an explicitly declared index-grid protoco
 
 ### Limits and validation
 
-Smooth signal structure, correlated/heteroscedastic noise and nonuniform physical sampling can invalidate an instrumental interpretation. This is not instrument SNR and is distinct from the existing SG residual/noise-gain estimator. Zero estimated noise does not create an infinite or arbitrarily large finite ratio.
+Smoothing and correlated noise can lower the estimate. In a test with a five-point filter the noise SD was 1.59 and the estimate was 0.63, about 2.5 times too low. Smooth signal structure, correlated/heteroscedastic noise and nonuniform physical sampling can invalidate an instrumental interpretation. This is not instrument SNR and is distinct from the existing SG residual/noise-gain estimator. Zero estimated noise does not create an infinite or arbitrarily large finite ratio.
 
 ### Implementation
 

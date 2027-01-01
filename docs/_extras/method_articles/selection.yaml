@@ -1,20 +1,22 @@
 # Scientific article records keyed by catalogue method ID.
 selection.bipls:
+  comparison_preset: mdatools
   purpose: >-
     Identify spectral regions that improve prediction by iteratively removing candidate wavelength intervals.
-  when_to_use: |-
-    Backward elimination of predefined spectral intervals using PLS validation error.
-
-    Greedy deletion cannot recover removed intervals and repeated CV comparison can produce optimistic subset estimates.
+  when_to_use: >-
+    Backward elimination of predefined spectral intervals using PLS validation error.  Greedy deletion
+    cannot recover removed intervals and repeated CV comparison can produce optimistic subset estimates.
+    Without `fold_ids`, folds are contiguous blocks of rows. Shuffle sorted data first or supply
+    `fold_ids`.
   principle: >-
     Partition channels as evenly as possible into contiguous intervals. Fit and score the subsets obtained
     by omitting one interval at a time, then continue backwards from the best omission. The default
-    `itoolbox` path compares the full model with all retained elimination steps. The `mdatools`
+    `nipals_segments` path compares the full model with all retained elimination steps. The `simpls_stepwise`
     profile uses the full model as a diagnostic and selects among subsets after at least one removal.
   mathematics: >-
     Let $S$ be the current set of intervals. At each step compare the CV errors of PLS fits on
     $S\setminus\{j\}$ for each $j\in S$, then remove the interval giving the smallest error.
-    In `itoolbox` the full model can win. In `mdatools` rank subsets by the pooled RMSE of the
+    In `nipals_segments` the full model can win. In `simpls_stepwise` rank subsets by the pooled RMSE of the
     response after component selection. Several responses are refused, except with `scoring=r2`,
     which averages $R^2$ over them. Accept successive component counts while every
     response RMSE is nonincreasing (a tie stops a two-count search). For `wold` with more
@@ -25,9 +27,9 @@ selection.bipls:
     combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
     scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools removes intervals stepwise with SIMPLS validation."
-    full_path: In `mdatools` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step.
-    max_steps: Maximum number of `mdatools` removal steps, also bounded by `min_intervals`.
-    component_selection: In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule.
+    full_path: In `simpls_stepwise` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step.
+    max_steps: Maximum number of `simpls_stepwise` removal steps, also bounded by `min_intervals`.
+    component_selection: For `simpls_stepwise`, use the initial decreasing error sequence, the Wold improvement rule or a fixed component count.
     procedure: Use segmented NIPALS or backward stepwise SIMPLS.
     n_components: Maximum number of PLS components tried per subset, 10 by default as in mdatools. Each fit lowers it to its number of columns and to the rows of the smallest calibration segment minus one.
     min_intervals: Minimum number of intervals retained by biPLS backward elimination.
@@ -37,16 +39,18 @@ selection.bipls:
     Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least
     squares and genetic algorithms for the selection of relevant spectral regions*. Journal of
     Chemometrics 18(11), 486–497. [DOI](https://doi.org/10.1002/cem.893).
-  implementation: |-
-    The generic selector exposes both profiles. The direct n4m_feature_selection_bipls_select_v2
-    entry point exposes the iToolbox path and its removal trace. [Native
-    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
-  reference_notes: |-
-    mdatools::ipls(method='backward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
-  validation: |-
-    64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.
+  implementation: >-
+    The fit returns the selected column indices. The transform keeps these columns in new spectra.
+  reference_notes: >-
+    The comparison with mdatools 0.15.0 uses `preset="mdatools"` (simpls_stepwise), one response and
+    matching folds and interval bounds. There is no package comparison for the default nipals_segments
+    search.
+  validation: >-
+    The 64 comparisons with mdatools 0.15.0 include the Wold rule and early stopping. The largest
+    absolute difference was $5.87\times10^{-15}$.
 
 selection.bve:
+  bounds_in_text: [ratio]
   purpose: Remove wavelengths by VIP while tracking how elimination affects PLS validation error.
   when_to_use: |-
     Backward elimination of low-VIP variables on one calibration/test split.
@@ -70,57 +74,62 @@ selection.bve:
     n_components: Number of latent components extracted (k).
     vip_threshold: BVE cutoff used to decide whether low-VIP wavelengths are eligible for elimination.
     seed: Seed that makes random draws reproducible.
-    ratio: Calibration fraction used for each candidate split or resampling run.
+    ratio: Calibration fraction strictly between 0 and 1. Leave at least two test rows.
   reference_notes: >-
     The selection is the set recorded at the first minimum of the test error; as in plsVarSel, the error
     of an iteration is measured before its removal and the set returned is the one after it.
 
 selection.cars:
+  comparison_preset: libpls_1_95
+  bounds_in_text: [fit_samples_ratio]
   purpose: Identify wavelengths with strong PLS coefficients through repeated competitive sampling.
   when_to_use: |-
     Competitive wavelength reduction by Monte Carlo PLS fits, an exponentially decreasing retained fraction and adaptive reweighted sampling.
 
     CARS is stochastic and keeps the subset of least RMSECV among many, so that RMSECV is optimistic; nested or external validation is required.
   principle: >-
-    With A = min(n, p, `n_components`) and Q = floor(0.9 n), each of the `n_runs` runs draws Q calibration
-    rows (Monte Carlo sampling) and fits PLS on the current variables, after centring or autoscaling (`pretreatment`).
-    The exponentially decreasing function keeps the K = round(p a e^(−k(i+1))) largest absolute regression
-    coefficients, with a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1); adaptive reweighted sampling then draws
-    p indices with replacement, weighted by those coefficients, and their distinct values form the next
-    subset. Each run's subset is cross-validated with `n_folds` folds (rows sorted by y, permuted or kept,
-    `cv_order`); its RMSECV is the minimum over components or the one-standard-deviation choice (`lv_rule`).
-    The selection is the subset of the first minimum RMSECV over the runs.
+    Each single-chain round fits PLS on a random sample of rows. Rank wavelengths by absolute
+    coefficients after the chosen pretreatment. With autoscaling these are coefficients in standard
+    deviation units. Apply an exponentially decreasing cutoff, then draw p indices with replacement in
+    proportion to the surviving magnitudes. Their distinct values form the next subset. Return the first
+    subset with minimum RMSECV over the rounds.
   mathematics: >-
     For $N$ Monte Carlo rounds and $p$ initial wavelengths, index rounds $i=0,\ldots,N-1$. The exponential
     schedule targets $p(2/p)^{i/(N-1)}$ wavelengths before integer rounding. In each round, fit up to
-    $A$ PLS components to the calibration subsample and rank the $Q$ wavelengths still under consideration
+    $A$ PLS components to the calibration subsample and rank the wavelengths still under consideration
     by absolute coefficients.
-    The auswahl adaptation runs independent paths to a target size. Each step retains a weighted
+    The auswahl 0.9.0 adaptation runs independent paths to a target size. Each step retains a weighted
     base sample of size $k$ without replacement and adds weighted draws with replacement. Lowest
-    mean fold MSE selects among final supports. The carsAlgo path instead schedules
+    mean fold MSE selects among final supports. The carsAlgo 0.5.0 path instead schedules
     $\lceil(p/4)\exp(-t/2)\rceil$ variables at iteration $t$ and advances with the best of
     several Monte Carlo subsets scored by pooled RMSECV.
   quantitative: true
   parameters:
     n_variables_ratio_end: Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start.
     n_variables_ratio_start: Initial fraction for a geometric schedule. Set the end fraction to request both endpoints.
-    preset: "auswahl_0_9 uses independent fixed-size chains with autoscaling. carsalgo_0_5 selects the centered replicate path."
+    preset: >-
+      The libpls_1_95 preset ranks coefficients in the original units of X even after autoscaling. The
+      auswahl_0_9 preset uses independent chains and carsalgo_0_5 uses centred replicates.
     procedure: Run a single shrinking chain, independent fixed-size chains, or a replicate path with fixed centering.
     top_k: Target number of wavelengths in the auswahl preset. Zero takes half.
     n_sample_runs: Maximum weighted elimination steps per auswahl run.
     n_cars_runs: Number of independent auswahl elimination paths.
-    fit_samples_ratio: Fraction of training rows sampled for each single-chain or independent-chain coefficient fit.
+    fit_samples_ratio: Fraction in (0, 1] used for each coefficient fit. The single chain draws floor(n × fit_samples_ratio) rows, at least three.
     max_iter: Maximum number of outer elimination iterations in carsAlgo.
     n_monte_carlo: Calibration subsamples per elimination iteration in carsAlgo.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.
-    lv_rule: Criterion used to choose the number of latent variables from the cross-validation trace.
+    lv_rule: >-
+      With `one_sd`, choose the smallest component count whose mean squared CV error is at most the
+      minimum plus the sample standard deviation of the individual squared errors at that minimum (divisor
+      n − 1). With `minimum`, take the first minimum.
     cv_order: Ordering of calibration observations before assigning cross-validation segments.
     pretreatment: Center or autoscale the calibration block.
     n_runs: Number of repeated randomized models or searches used to estimate the final ranking.
 
 selection.emcuve:
+  bounds_in_text: [noise_scale, vote_threshold]
   purpose: Identify wavelengths whose PLS coefficients are stable across several calibration resamples.
   when_to_use: |-
     Screening wavelengths by aggregating stability votes from independent Monte Carlo calibration runs.
@@ -131,14 +140,13 @@ selection.emcuve:
     with noise_scale=1e-10. Fit centred, unscaled PLS with A components on N independent subsets of M
     distinct calibration rows. For each coefficient, divide the mean across fits by the sample standard
     deviation (N - 1). A zero coefficient throughout scores zero and a constant nonzero coefficient scores
-    signed infinity. The literal Eq. 4 cutoff is abs(max(signed artificial reliability)). Choose threshold_mode=max_abs
+    signed infinity. The default cutoff is abs(max(signed artificial reliability)). Choose threshold_mode=max_abs
     to take max(abs(artificial reliability)), the other reading of the cutoff. With multiple targets,
     each real feature uses the largest absolute reliability across targets and the artificial cutoff pools
     all targets. A member keeps features meeting its cutoff. Select features with at least rho * K votes,
     ordered by vote frequency then mean absolute reliability. Set A, M, N, K and rho through n_components,
     sample_size, n_runs, n_ensembles and vote_threshold. With sample_size=0, M is the larger of A + 1
-    and three quarters of the calibration rows rounded down. Han et al. used N=100 and K=500 with M from
-    7 to 20 and rho from 0.2 to 0.8.
+    and three quarters of the calibration rows rounded down. A constant response is refused.
   mathematics: >-
     With $K$ ensemble members, retain a wavelength with at least $\rho K$ contributing votes, where $\rho$
     is the voting fraction. At the defaults, five of ten votes suffice. For signed noise stabilities $s_j$,
@@ -146,25 +154,26 @@ selection.emcuve:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    noise_features: Number of artificial noise variables appended to X for the UVE threshold.
+    noise_features: Number of artificial predictors per member. Zero adds one per input column.
     noise_seed: Seed for the appended noise variables.
     n_ensembles: Number of UVE replicates contributing votes. A feature qualifies at or above the specified vote fraction.
-    vote_threshold: Minimum fraction of selecting members, including equality.
+    vote_threshold: Fraction of votes required, strictly positive and at most one.
     threshold_mode: >-
       Whether to take the absolute value after finding the maximum signed noise stability or before taking
       the maximum.
     n_runs: Number of repeated randomized models or searches used to estimate the final ranking.
-    sample_size: Number of calibration observations used in each resampled fit.
-    noise_scale: Amplitude of the artificial variables used as a noise benchmark.
+    sample_size: Rows per fit. The effective size must exceed n_components and cannot exceed the number of rows.
+    noise_scale: Strictly positive upper bound for uniform artificial noise.
 
 selection.enpls_fs:
+  bounds_in_text: [ratio]
   title: Ensemble PLS feature importance
   purpose: >-
     Quantify how consistently a PLS regression assigns a large coefficient to each predictor
     when the calibration rows vary.
   when_to_use: >-
     Use for spectral or molecular descriptors whose importance should persist under resampling.
-    Compare correlated variables together when their regression coefficients trade off across fits.
+    A constant predictor in any replicate prevents autoscaling and stops the fit.
   principle: >-
     Fit a PLS1 model to each Monte Carlo subset or bootstrap replicate. Autoscale the predictors
     within the replicate and choose the component count by adjusted cross-validation prediction
@@ -188,7 +197,7 @@ selection.enpls_fs:
     max_components: Maximum candidate rank. Zero uses the dimension and CV-fold limit.
     cv_folds: Number of randomly assigned cross-validation folds within each replicate.
     n_runs: Number of replicate coefficient vectors aggregated into the importance scores.
-    ratio: Row fraction for Monte Carlo sampling. The row count rounds to even at exact ties.
+    ratio: Row fraction in (0, 1] for Monte Carlo sampling. Exact ties round to even.
     resampling: Monte Carlo samples distinct rows. Bootstrap draws the original row count with replacement.
     seed: Seed for native row samples and CV segments.
   interface_notes: >-
@@ -197,14 +206,15 @@ selection.enpls_fs:
     The draws input contains every replicate row sample before the replicate CV permutations.
     Coefficients and scores are available in the generic fit result.
   validation: >-
-    The published serial enpls 6.1.1 enpls.fs routine supplies the coefficients and scores.
-    The live check compares both resampling modes, component choices and the display ranking.
-    Across three live cases, max absolute and relative differences were 5.36e-12
-    and 1.17e-10 for coefficients, and 2.10e-10 and 2.15e-11 for importance. All
-    elements meet the combined equivalence budget. Constant replicate columns
-    are outside the comparison domain.
+    The comparison with serial enpls 6.1.1 uses three examples covering both resampling modes. It checks
+    component counts, coefficients, importance and rank. The largest absolute differences were
+    $5.36\times10^{-12}$ for coefficients and $2.10\times10^{-10}$ for importance. Every replicate must
+    have varying predictors.
 
 selection.ga:
+  comparison: >-
+    The comparison checks the selection, ranking, variable frequencies and final stepwise table.
+  bounds_in_text: [initial_variables_mean]
   purpose: Search wavelength masks for a high cross-validated fraction of explained response variance.
   when_to_use: >-
     Use for a nonlinear search over binary wavelength masks when simple sequential elimination may miss
@@ -219,39 +229,38 @@ selection.ga:
     a final stepwise over that ranking selects the prefix of maximum cross-validated variance.
     The plsVarSel search instead keeps the best fifth of a generation, samples two parents
     with rank-based weights for crossover and resets individual bits with a width-dependent
-    probability. It keeps the best terminal fitness.
+    probability. It returns the first widest terminal mask.
   mathematics: >-
     Maximize the cross-validated fraction of response variance explained by a mask at its selected PLS
     rank. Rank wavelengths by how often they enter the best masks in independent runs. The final subset
     is the leading prefix of this ranking whose validation score is highest. In the plsVarSel
-    profile, minimize ten-fold PRESS at $A-1$ components, where $Aleq 5$ is the fitted rank.
+    profile, minimize ten-fold PRESS at $A-1$ components, where $A\leq 5$ is the fitted rank.
     A chromosome with fewer than two variables has preset fitness 100.
   quantitative: true
   parameters:
     preset: "plsvarsel retains parent fitness at endpoint crossover and returns the first widest terminal mask."
-    population_size: Number of candidate feature subsets per generation.
+    population_size: Number of distinct masks per generation. The search can fail if too few different masks are available or too many tie for the best score.
     seed: Seed that makes random draws reproducible.
     mutation_probability: Probability controlling random edits to a candidate wavelength mask.
     crossover_probability: Probability of generating a candidate by combining parent masks.
     n_runs: Number of repeated randomized models or searches used to estimate the final ranking.
-    n_deletion_groups: Number of groups considered during the variable deletion step.
+    n_deletion_groups: Number of cross-validation groups of rows, assigned cyclically (venetian blinds).
     max_components: Upper limit on the PLS component counts scored within each candidate calibration.
     autoscaling: Standardize wavelength columns using their calibration variability.
-    max_variables: Maximum number of wavelengths allowed in a candidate mask.
-    initial_variables_mean: Expected number of active wavelengths in the initial candidate masks.
+    max_variables: Largest mask size. With one variable per mask, at most p distinct masks exist.
+    initial_variables_mean: Expected initial mask size before rejection. It must be positive and smaller than the number of predictors.
     n_evaluations: Budget of candidate evaluations for the genetic search.
-    backward_frequency: Frequency of attempts to prune variables by backward elimination.
+    backward_frequency: Number of evaluations between backward elimination steps.
     procedure: Use the hybrid stepwise search or a binary genetic algorithm with elitism.
     binary_population_size: Number of chromosomes per generation in the plsVarSel preset.
     generations: Number of scored generations in the plsVarSel preset.
     zero_to_one_ratio: Relative weight of zero versus one in initial and replacement bits.
   reference_notes: >-
-    Leardi's gapls.m in GNU Octave remains primary for the default. The secondary uses
-    plsVarSel 0.10.0 ga_pls and genalg 0.2.1. Its stock monitor provides the population
-    and fitness trajectory. Stock ga_pls returns the widest final mask, a documented
-    discrepancy from the minimum-fitness result.
+    The default search follows Leardi’s gapls.m. The plsvarsel preset uses the binary search of
+    plsVarSel 0.10.0 with genalg 0.2.1.
   validation: >-
-    Four replays of the byte-identical Leardi source qualify its printed support, returned rank, frequencies and final stepwise table. The 100-evaluation case exercises the published backward-step condition.
+    Four comparisons with Leardi’s MATLAB code use the same draws. The case with 100 evaluations reaches
+    the backward elimination step.
 
 selection.interval:
   purpose: Generate fixed or overlapping wavelength intervals.
@@ -270,21 +279,24 @@ selection.interval:
     interval_size: Width in channels of each window before truncation at the end of the axis.
 
 selection.interval_select:
+  comparison_preset: mdatools
   purpose: >-
     Choose wavelength intervals by their held-out PLS calibration error.
   when_to_use: >-
-    Use to select contiguous bands when nearby wavelengths may share chemical information. A coarse window
-    grid can split or dilute informative peaks. Use outer validation to include the effect of searching
-    multiple windows.
+    Use to select contiguous bands when nearby wavelengths may share chemical information. A coarse
+    window grid can split or dilute informative peaks. Use outer validation to include the effect of
+    searching multiple windows. Without `fold_ids`, folds are contiguous blocks of rows. Shuffle sorted
+    data first or supply `fold_ids`. Only complete windows are tested. Trailing columns can be missed.
+    For single windows the width must be at least `n_components` (two by default).
   principle: >-
-    The default `itoolbox` profile fits SIMPLS within each fixed candidate window and selects
-    the first window attaining the minimum pooled validation RMSE. The `mdatools` profile
+    The default `single_window` profile fits SIMPLS within each fixed candidate window and selects
+    the first window attaining the minimum pooled validation RMSE. The `forward_stepwise` profile
     starts with no windows and greedily adds the window whose combined columns give the lowest
     error. It can stop early or search the configured path before selecting the best addition step.
   mathematics: >-
-    For `itoolbox`, choose the fixed window $J$ with smallest $\sqrt{\sum_{i,r}(y_{ir}-\hat
+    For `single_window`, choose the fixed window $J$ with smallest $\sqrt{\sum_{i,r}(y_{ir}-\hat
     y_{ir,J})^2/(nq)}$ using $n$ held-out rows and $q$ responses at the requested component count.
-    For `mdatools`, at each step score the columns from $S\cup\{J\}$ for every unused window $J$,
+    For `forward_stepwise`, at each step score the columns from $S\cup\{J\}$ for every unused window $J$,
     where $S$ is the set already selected. For each trial, accept successive component counts
     while every response RMSE is nonincreasing (a tie stops a two-count search). With `wold` and
     more than two feasible counts, require each RMSE to be at most $\sqrt{0.95}$ times the previous
@@ -296,11 +308,11 @@ selection.interval_select:
     combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
     scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools adds intervals stepwise with SIMPLS validation."
-    full_path: In `mdatools` mode, continue to the addition limit even when error rises. Otherwise stop before recording the first worse step.
-    max_steps: Maximum number of windows added in `mdatools` mode, bounded by the number of candidate windows.
-    component_selection: In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule.
+    full_path: In `forward_stepwise` mode, continue to the addition limit even when error rises. Otherwise stop before recording the first worse step.
+    max_steps: Maximum number of windows added in `forward_stepwise` mode, bounded by the number of candidate windows.
+    component_selection: For `forward_stepwise`, use the initial decreasing error sequence, the Wold improvement rule or a fixed component count.
     search: Scan single windows or combine intervals by forward stepwise SIMPLS.
-    n_components: Fixed PLS component count for `itoolbox` and upper bound for `mdatools` component selection.
+    n_components: Fixed PLS component count for `single_window` and upper bound for `forward_stepwise` component selection.
     interval_width: Width (in variables) of each contiguous spectral interval.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     interval_step: Distance in channels between successive candidate window starts.
@@ -309,41 +321,45 @@ selection.interval_select:
     *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an
     Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419.
     [DOI](https://doi.org/10.1366/0003702001949500).
-  implementation: |-
-    The generic selector exposes both profiles and the selected feature support. [Native
-    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
-  reference_notes: |-
-    mdatools::ipls(method='forward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
-  validation: |-
-    64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.
+  implementation: >-
+    The fit returns the selected column indices. The transform keeps these columns in new spectra.
+  reference_notes: >-
+    The comparison with mdatools 0.15.0 uses `preset="mdatools"` (forward_stepwise), one response and
+    matching folds and interval bounds. There is no package comparison for the default single_window
+    search.
+  validation: >-
+    The 64 comparisons with mdatools 0.15.0 include the Wold rule and multiple windows. The largest
+    absolute difference was $3.33\times10^{-15}$.
 
 selection.ipw:
+  comparison_preset: plsvarsel
+  bounds_in_text: [threshold]
   purpose: Prune wavelengths iteratively using the importance of their PLS regression coefficients.
   when_to_use: |-
     Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.
 
     The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance. It takes one response: select for each target.
   principle: >-
-    With s the column standard deviations of X, the weights start at z = s / Σ s (X and y standardized
-    when `scale` is true). Each iteration fits kernel PLS on X · z with ten random cross-validation segments,
-    takes the number of components at the first minimum of the CV PRESS, and sets z = |b| s / Σ |b| s
-    from its regression coefficients b. Weights below `threshold` are set to 0; when every weight vanishes,
-    only the largest is kept and the iterations stop early. The selection is the set of weights at or
-    above `threshold` after `n_iterations`.
+    Use at least ten rows, one varying response and varying predictors. With `scale=True`, standardize X
+    and y and start with equal weights. Each iteration multiplies the columns by their weights and fits
+    kernel PLS. Choose the first minimum of PRESS in ten random folds. Update weights and set those
+    below the threshold to zero. If all would vanish, return the first highest-ranked predictor and
+    stop.
   mathematics: >-
-    Let $b_j$ be the coefficient for predictor $j$ in the current weighted design, after any
-    optional standardization and the multiplication by the iteration weight. Let $s_j$ be
-    the standard deviation of the original predictor column. Compute importance proportional
-    to $|b_j|s_j$, normalize across variables and prune scores below the cutoff.
+    Let $s_j=1$ after autoscaling. Otherwise use the original sample standard deviation (divisor $n-1$).
+    Start at $s_j/\sum_k s_k$. For coefficients $b_j$ of the weighted design, update to $|b_j|s_j/\sum_k
+    |b_k|s_k$. Keep final weights at or above the threshold.
   quantitative: true
   parameters:
+    preset: The plsvarsel preset uses the original column standard deviations for both initialization and updates even with scaling. Changing column units can then change the selection.
     n_components: Number of latent components extracted (k).
-    n_iterations: Number of selection iterations or Monte-Carlo passes.
-    threshold: Cutoff on normalized coefficient-and-scale importance used during iterative pruning.
+    n_iterations: Maximum number of successive PLS fits and weight updates.
+    threshold: Minimum normalized importance to keep, from zero inclusive to one exclusive.
     seed: Seed that makes random draws reproducible.
     scale: Standardize predictor and response columns before computing the IPW importance path.
 
 selection.irf:
+  comparison_preset: libpls_1_95
   purpose: Find informative contiguous wavelength regions by sampling subsets of overlapping windows.
   when_to_use: |-
     Searching contiguous wavelength intervals with random-frog proposals and a PLS cross-validation objective.
@@ -351,8 +367,7 @@ selection.irf:
     IRF here means Interval Random Frog: it uses no random forest or interaction-aware tree importance, and depends on interval width and chain mixing.
   principle: >-
     Treat every complete sliding wavelength window as a candidate. Compare proposals by cross-validation
-    on their union of wavelengths and rank windows by how often they occur along the accepted path. Choose
-    the best leading group of windows by prediction error.
+    on their union of wavelengths and rank windows by how often they occur along the accepted path. For each j, score the union of the first j ranked windows. Return the first union with minimum RMSECV. The default uses the same pretreatment for coefficient ranking and this final comparison.
   mathematics: >-
     With $Q$ windows currently active and $z\sim N(0,1)$, propose $\operatorname{round}(Q+0.3Qz)$ windows
     within the feasible range. Fit on the union of their wavelengths so channels shared by overlapping
@@ -362,7 +377,9 @@ selection.irf:
     candidates that share a wavelength with a chosen window.
   quantitative: true
   parameters:
-    preset: "auswahl_0_9 selects disjoint windows after a mean-fold-MSE chain with autoscaling and five folds."
+    preset: >-
+      The libpls_1_95 preset ranks coefficients in original units and only centres the data for the final
+      comparison. The auswahl presets select disjoint windows.
     procedure: Use the RMSECV chain with a prefix union or the mean-fold-MSE chain with disjoint windows.
     interval_output: Match best_prefix_union to rmsecv_chain and greedy_disjoint to mse_chain.
     cv: Fold count for response-sorted RMSECV or contiguous mean fold MSE.
@@ -371,7 +388,7 @@ selection.irf:
     acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
     n_intervals_to_select: Number of disjoint windows requested in the auswahl preset.
     n_components: Number of latent components extracted (k).
-    n_iterations: Number of selection iterations or Monte-Carlo passes.
+    n_iterations: Number of proposed changes to the current set of windows.
     window_size: Length of the moving window for recursive / interval-random-frog models.
     initial_intervals: Number of seed intervals for the interval-random-frog walk.
     seed: Seed that makes random draws reproducible.
@@ -381,18 +398,17 @@ selection.irf:
     *An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration*.
     Spectrochimica Acta Part A: Molecular and Biomolecular Spectroscopy 111, 31–36.
     DOI [10.1016/j.saa.2013.03.083](https://doi.org/10.1016/j.saa.2013.03.083).
-  reference_notes: |-
-    Interval Random Frog as the authors' libPLS 1.95 irf.m (Yun et al. 2013).
-
-    Each interval of the current subset is scored by the sum of the absolute regression coefficients of a libPLS PLS fit on the union of the subset, with n_components and the pretreatment.
-
-    The proposal is accepted against the 10-fold libPLS plscv minimum RMSECV over 1..n_components, with rows sorted by y: with probability 1 when better, otherwise 0.1 RMSECV0 / RMSECV*.
-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/selection.irf.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
-  validation: |
-    The primary is libPLS 1.95 irf.m, the code of the paper's authors, in GNU Octave. Exact against it on all 70 lane cases (35 designs, two profiles), with its recorded randperm, randn and rand draws injected through the draws fit input: identical selections, frequencies, window ranks and accepted sizes, RMSECV traces within 6.2e-16 absolute (atol 1e-12 + rtol 1e-10). The ABI 2.28 symbol refuses. irf.m fails below ten windows (its top10 output); the native has no such limit. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  reference_notes: >-
+    The comparison with libPLS 1.95 uses `preset="libpls_1_95"`. Each window score sums absolute
+    regression coefficients over its wavelengths.
+  validation: >-
+    The comparison uses identical random draws to check window frequencies, ranks, selected wavelengths
+    and validation errors.
 
 selection.iriv:
+  comparison_preset: libpls_1_95
+  preset_descriptions:
+    libpls_1_95: libPLS 1.95 iriv uses centred data. A new mask round requires at least five variables.
   purpose: >-
     Screen wavelengths by how their inclusion changes PLS validation error across candidate subsets.
   when_to_use: |-
@@ -400,37 +416,40 @@ selection.iriv:
 
     Repeated random subset tests are stochastic and computationally expensive; significance labels depend on the sampled combinations.
   principle: >-
-    Estimate how including a wavelength changes the cross-validation error in paired sets of candidate
-    masks. Keep wavelengths whose mean inclusion error is at most their mean exclusion error and
-    whose Mann–Whitney $p$-value is below one. Check the surviving wavelengths by backward removal.
-  mathematics: |-
-    1. Find the first minimum of the initial full-spectrum cross-validation trace. Its rank $A$ caps component counts scored during subset comparison.
-    2. Draw masks with at least two active wavelengths and compare them with versions that toggle one wavelength at a time. Use a Mann–Whitney comparison and retain wavelengths only if mean error with inclusion does not exceed mean error without it and $p<1$.
-    3. Continue until a round retains every candidate. A new round needs at least five candidate wavelengths for viable mask sampling. In the final backward check, remove a wavelength only if the resulting validation RMSE does not increase.
+    Start with at least five variables. Each round draws 20 to 500 binary masks. Each column is active
+    in half the masks and every mask contains at least two variables. Compute RMSECV for each mask, then
+    toggle each variable in turn and recompute the errors. Compare the groups with and without that
+    variable by mean RMSECV and a two-sided rank-sum test.
+  mathematics: >-
+    The first minimum of full-spectrum RMSECV sets the component cap. The significance flag uses
+    $p\leq0.05$. Retain a variable when inclusion does not raise mean error and $p<1$. If none survive,
+    fitting fails. When all survive or fewer than five remain, proceed to backward elimination. Accept a
+    deletion only if RMSECV does not increase.
   quantitative: true
   parameters:
-    preset: Does not change the result. The fit is refused when at most three active variables remain, and libpls_1_95 only changes the text of that error.
+    preset: The libpls_1_95 preset centres the data without autoscaling in the mask comparisons. It refuses a new round with four or fewer variables.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Centre or autoscale the calibration block.
   references: >-
     Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H. M. & Xu, Q. S. (2014).
     *A strategy that iteratively retains informative variables for selecting optimal variable subset in
-    multivariate calibration*. Analytica Chimica Acta 807, 36–43. Verified primary link: [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
+    multivariate calibration*. Analytica Chimica Acta 807, 36–43. DOI [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
   implementation: '`n4m_feature_selection_iriv_select_v2`.'
-  reference_notes: |-
-    libPLS::iriv (stock) 1.95. GNU Octave 10.3 statistics ranksum. Replay the package's randperm outputs with matching center or autoscaling pretreatment, component cap and fold count.
-  validation: |-
-    Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization.
+  reference_notes: >-
+    The comparison with libPLS 1.95 uses `preset="libpls_1_95"` and the same random permutations.
+  validation: >-
+    Three comparisons using the `libpls_1_95` preset gave identical p-values at double precision.
 
 selection.pso:
+  bounds_in_text: [n_swarm, v_max]
   purpose: >-
     Search wavelength masks collectively to find compact spectral calibrations with low validation error.
   when_to_use: |-
     Population-based exploration of binary wavelength masks under a PLS cross-validation RMSE.
 
-    Binary PSO has no global-optimum guarantee and can overfit the queried folds; masks with fewer than n_components variables are completed by a declared repair outside the paper.
+    The search can overfit the validation folds. Without `fold_ids`, folds are contiguous blocks of rows. Shuffle sorted data first or supply `fold_ids`. A constant response is refused.
   principle: >-
     Search binary wavelength subsets by moving a particle swarm according to validation performance.
   mathematics: >-
@@ -439,26 +458,29 @@ selection.pso:
     every particle by the CV RMSE of PLS on its variables; a personal best moves only on a strictly smaller
     RMSE, and the global best is updated once the whole swarm is evaluated (synchronous). The velocity
     becomes clamp(w v + c1 r1 (pbest − x) + c2 r2 (gbest − x), ±`v_max`) and each bit is set when a uniform
-    draw is below the sigmoid 1 / (1 + e^(−v)). Declared repair, outside the paper: a mask with fewer
+    draw is below the sigmoid 1 / (1 + e^(−v)). A mask with fewer
     than `n_components` variables gets random unselected variables turned on until it has `n_components`.
     The selection is the global-best mask.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    n_swarm: Number of particles in the binary PSO swarm.
-    n_iterations: Number of selection iterations or Monte-Carlo passes.
+    n_swarm: Number of binary particles. Use at least two.
+    n_iterations: Number of swarm updates. Including the initial positions gives n_iterations + 1 evaluations of the swarm.
     w: PSO inertia weight on the previous-velocity term.
     c1: PSO cognitive (personal-best) acceleration coefficient.
     c2: PSO social (global-best) acceleration coefficient.
-    v_max: Velocity clipping bound for binary PSO.
+    v_max: Strictly positive bound on the magnitude of each velocity.
     seed: Seed that makes random draws reproducible.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
-  reference_notes: |-
-    No published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties.
-  validation: |-
-    The native witness checks the stated analytic or limiting prediction through the public binding.
+  reference_notes: >-
+    No published implementation was verified for this combination of binary swarm search and PLS
+    cross-validation.
+  validation: >-
+    A test with two particles forces empty subsets. With inertia and both accelerations set to zero, the
+    search repairs the subsets four times and returns columns 1 and 4.
 
 selection.random_frog:
+  bounds_in_text: [initial_size]
   purpose: Rank wavelengths by how often they occur in a stochastic search for useful subsets.
   when_to_use: |-
     Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
@@ -467,7 +489,7 @@ selection.random_frog:
   principle: Use a stochastic walk over subsets and estimate variable inclusion from visited masks.
   mathematics: >-
     The chain starts from `initial_size` random variables (at least 2). Each of the `n_iterations` steps
-    draws a candidate size from a normal centred on the initial size (standard deviation 0.3 times it,
+    draws a candidate size from a normal centred on the current subset size (standard deviation 0.3 times that size,
     at least 2 and at most p). A larger candidate adds random variables outside the current set, refits
     PLS on the union and keeps the variables of largest absolute coefficients; a smaller one keeps the
     largest coefficients of the current set. The candidate replaces the current set when its RMSECV (3
@@ -489,19 +511,19 @@ selection.random_frog:
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.
-    initial_size: Starting subset size for the random-frog chain.
+    initial_size: Starting number of variables. The default RMSECV chain needs at least two.
     seed: Seed that makes random draws reproducible.
     pretreatment: Center or autoscale the calibration block.
   validation: >-
-    The auswahl secondary matches visit counts on four cases and support on three. The fourth has a visit-count tie across the support cutoff.
+    The auswahl 0.9.0 comparison matches visit counts on four cases and support on three. The fourth has a visit-count tie across the support cutoff.
 
 selection.randomization:
   purpose: >-
     Test whether the fitted importance of a wavelength exceeds what is expected under response exchangeability.
-  when_to_use: |-
-    Permutation testing of individual wavelength association under a specified exchangeability null.
-
-    Current selection uses p <= alpha without multiplicity correction; Benjamini--Hochberg is only a recommendation, not implemented.
+  when_to_use: >-
+    Use when the response labels are exchangeable under the null hypothesis. There is no adjustment for
+    multiple tests. The fit fails if no variable has a p-value at or below `alpha`. At 0.05, at least 19
+    permutations are needed to allow any selection.
   principle: >-
     Compare observed coefficient importance with the distribution obtained by permuting the responses.
   mathematics: >-
@@ -517,6 +539,7 @@ selection.randomization:
     alpha: Significance level for the permutation-based variable retention test.
 
 selection.rep:
+  bounds_in_text: [ratio]
   purpose: Retain wavelengths consistently chosen by backward VIP elimination across repeated data splits.
   when_to_use: |-
     Parsimonious selection by repeating VIP backward elimination over random splits and keeping frequently selected variables.
@@ -537,10 +560,11 @@ selection.rep:
     n_components: Number of latent components extracted (k).
     vip_threshold: Below-threshold VIP identifies candidates for backward elimination. A small candidate set triggers removal of the lowest-VIP variables. The default 0.5 is that of R `plsVarSel::rep_pls`.
     seed: Seed that makes random draws reproducible.
-    ratio: Calibration fraction used for each candidate split or resampling run.
+    ratio: Calibration fraction strictly between zero and one. Leave at least two test rows.
     n_repeats: Number of independent calibration and test splits used to estimate selection frequency.
 
 selection.scars:
+  bounds_in_text: [sample_ratio]
   purpose: >-
     Select wavelengths whose regression coefficients remain large and stable across Monte Carlo calibrations.
   when_to_use: |-
@@ -556,29 +580,30 @@ selection.scars:
     is cross-validated as in CARS (`n_folds`, `cv_order`, `lv_rule`); the selection is the subset of the
     first minimum RMSECV.
   mathematics: >-
-    For each active wavelength, divide the magnitude of its average original-scale regression
-    coefficient by the sample standard deviation over Monte Carlo fits. A nonfinite stability makes
-    the selection fail, including a zero dispersion with zero or nonzero mean.
+    Divide the absolute mean coefficient in original units by its sample standard deviation over the
+    Monte Carlo fits (divisor M − 1 for M fits). Constant predictors have zero coefficients and zero
+    stability. A constant nonzero coefficient or an entirely zero stability vector stops the fit.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.
     n_loops: Number of outer rounds of competitive variable reduction.
-    lv_rule: Criterion used to choose the number of latent variables from the cross-validation trace.
-    sample_ratio: Fraction of the calibration set used in each coefficient resample.
+    lv_rule: >-
+      With `one_sd`, choose the smallest component count whose mean squared CV error is at most the
+      minimum plus the sample standard deviation of the individual squared errors at that minimum (divisor
+      n − 1). With `minimum`, take the first minimum.
+    sample_ratio: Fraction strictly between zero and one. Each subsample must have at least three rows.
     cv_order: Ordering of calibration observations before assigning cross-validation segments.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Centre or autoscale the calibration block.
     n_monte_carlo: Number of resampled fits estimating coefficient variation in an outer round.
 
 selection.shaving:
+  bounds_in_text: [min_left, prop]
   purpose: Remove weak wavelengths progressively while tuning the PLS component count by validation error.
-  when_to_use: |-
-    Backward elimination of low-importance wavelengths to trace a nested sequence of compact PLS models.
-
-    Removed variables cannot re-enter and correlated importance rankings are unstable; subset choice can overfit CV.
-
-    All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 9.99e-16).
+  when_to_use: >-
+    Use to trace a sequence of smaller PLS models. Deleted variables cannot return. The selectivity
+    ratio uses the original X, so adding a constant can change the ranking.
   principle: >-
     Use the chosen importance statistic to remove weak wavelengths in successive steps. Evaluate candidate
     retained subsets on the same validation plan and select a component count using the chosen rule.
@@ -590,17 +615,13 @@ selection.shaving:
   parameters:
     n_components: Number of latent components extracted (k).
     seed: Seed that makes random draws reproducible.
-    prop: Proportion of active variables proposed for elimination at a shaving step.
-    method: Statistics used to rank active wavelengths before removing a fraction.
+    prop: Fraction to remove at each step, strictly between zero and one.
+    method: Rank by selectivity ratio (SR), VIP, absolute loading weight (LW) or absolute regression coefficient (RC). The fit refuses sMC.
     comp_type: Rule for choosing the number of latent components during shaving.
-    min_left: Smallest number of wavelengths allowed to remain after shaving.
+    min_left: Positive minimum retained size. Values below one specify a fraction.
     n_segments: Number of cross-validation segments used to compare PLS calibrations.
-  reference_notes: |-
-    Repeated shaving of variables, as R plsVarSel `shaving` (Mehmood et al. 2012, 2020).
-
-    The primary is R plsVarSel 0.10.0 `shaving` (pls 2.8-5), written by the method authors; there is no secondary.
-
-    The ABI 2.28 symbol refuses.
+  reference_notes: >-
+    The comparison with plsVarSel 0.10.0 `shaving` uses identical validation groups.
   validation: >-
     See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
   interface_notes: >-
@@ -627,13 +648,16 @@ selection.sipls:
     n_components: Number of latent components extracted (k).
     interval_width: Width (in variables) of each contiguous spectral interval.
     combination_size: Number of intervals combined into the synergistic siPLS subset.
-    cv: Number of cross-validation folds used for comparing candidate calibrations.
+    cv: Number of folds. Without fold_ids, folds are contiguous blocks of rows. Shuffle sorted data first or supply fold_ids.
   reference_notes: |-
     iToolbox sipls.m 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba. One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.
-  validation: |-
-    50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16.
+  validation: >-
+    In 50 comparisons the selected columns agreed exactly. The largest absolute difference across the
+    numerical outputs was $1.39\times10^{-16}$.
 
 selection.spa:
+  comparison: >-
+    The comparison covers both the second-stage and final selections.
   purpose: >-
     Select wavelengths with low collinearity using successive projections and prediction-error checks.
   when_to_use: |-
@@ -679,10 +703,10 @@ selection.spa:
     autoscaling: Standardize wavelength columns using their calibration variability.
     elimination: Apply the final backward deletion step after the projection search.
   reference_notes: >-
-    R plsVarSel 0.10.0 spa_pls is sub-window permutation analysis. auswahl 0.9.0 qualifies
-    on the declared domain with the explicit fixed-length SPA profile.
+    The fit requires a varying response. The comparison with the authors’ SPA code covers both the
+    second-stage and final selections. The auswahl 0.9.0 preset uses fixed-length PLS cross-validation.
   validation: >-
-    The stock two-output SPA qualifies the final support and the phase-2 support exactly. The auswahl secondary measures its separate fixed-length PLS-CV profile.
+    The comparison checks the wavelengths retained before and after the final elimination step.
 
 selection.st:
   purpose: >-
@@ -709,12 +733,14 @@ selection.st:
     seed: Seed that makes random draws reproducible.
     shrink: Candidate thresholds applied to the maximum-normalized component weights.
     n_segments: Number of cross-validation segments used to compare PLS calibrations.
-  reference_notes: |-
-    plsVarSel 0.10.0 `stpls` is the partial-output primary: its cross-validated PRESS grid, and the coefficients and support at the first PRESS minimum, with the recorded cross-validation segments injected.
-  validation: |-
-    The native witness checks the stated analytic or limiting prediction through the public binding.
+  reference_notes: >-
+    The comparison with plsVarSel 0.10.0 `stpls` uses identical folds. It covers the PRESS grid,
+    coefficients and selected variables at the first minimum.
+  validation: >-
+    Repeat the search within each training fold when estimating prediction error.
 
 selection.stability:
+  bounds_in_text: [ratio]
   purpose: >-
     Retain wavelengths whose fitted coefficients stay consistently large across calibration resamples.
   when_to_use: |-
@@ -736,17 +762,19 @@ selection.stability:
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     seed: Seed that makes random draws reproducible.
-    ratio: Calibration fraction used for each candidate split or resampling run.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    ratio: Calibration fraction in (0, 1]. Each subset needs at least two rows.
+    pretreatment: Centre or autoscale the predictors in each fit.
     n_runs: Number of repeated randomized models or searches used to estimate the final ranking.
-  reference_notes: |-
-    The reliability index of variable j is the mean of its coefficients divided by their sample standard deviation; the `top_k` variables of largest |reliability index| are selected, and the libPLS ranking by decreasing signed index is returned as `sorted_variables`.
-
-    The paper eliminates low-stability variables, but no published package implements its cutoff: libPLS returns a ranking only, so the native method keeps a declared `top_k` of the largest |mean/sd| rather than a threshold.
+  reference_notes: >-
+    libPLS 1.95 `mcuvepls` ranks signed reliability indices. The fit also reports that ranking in
+    `sorted_variables` and selects the largest absolute indices.
   validation: >-
-    Two stock libPLS 1.95 replays qualify RI, coefficient means and standard deviations, and signed rank. The absolute-RI top-k support is a native policy.
+    Two comparisons with libPLS 1.95 use the same calibration subsets to check coefficient means, sample
+    standard deviations, reliability indices and their signed ranking.
 
 selection.swpa_pls:
+  comparison_preset: plsvarsel
+  bounds_in_text: [ratio]
   title: Subwindow permutation analysis with PLS
   purpose: >-
     Find predictors whose permutation consistently worsens held-out calibration predictions.
@@ -776,50 +804,56 @@ selection.swpa_pls:
     n_components: Maximum number of latent components tried per subwindow, 10 by default as in plsVarSel. Each fit lowers it to the window size minus one and to the calibration rows.
     n_runs: Number of independently sampled submodels.
     window_size: Number of sampled features per fit. Zero uses the smaller of ten and the input width.
-    ratio: Fraction of rows sampled for calibration, rounded down.
-    alpha: Strict significance cutoff.
+    ratio: Calibration fraction strictly between zero and one. Allow at least three calibration rows and two validation rows.
+    alpha: Strict significance cutoff. The default procedure can return an empty selection, for example when alpha is zero.
     significance_test: Compare prediction losses by rank sum or paired signed ranks.
     permutation_rule: Compare matched models by default. The plsvarsel preset accumulates permuted losses over prefixes, reverses the signed-rank tail, gives unvisited features zero p-values and falls back to the largest p-values.
     seed: Seed for native row, feature and validation permutations.
   reference_notes: >-
-    Li et al. demonstrate SwPA for class discrimination. The Li default adapts
-    that procedure to numeric PLS1. The primary regression reference is plsVarSel
-    0.10.0 spa_pls, with known divergences reproduced by permutation_rule=cumulative_prefixes.
-    The libPLS 1.95 classification implementation is secondary with known divergence.
+    The regression comparison uses plsVarSel 0.10.0 spa_pls with `preset="plsvarsel"`. The
+    classification procedure in libPLS 1.95 addresses a different response type.
   interface_notes: >-
     Python uses `n4m.roles.method_class("selection.swpa_pls")(...)`.
     R uses `n4m::n4m_constructor("selection.swpa_pls")(...)`.
     Each draw group contains row and feature permutations followed by one validation
     permutation per sampled feature.
   validation: >-
-    Recorded stock draws qualify the ordered support, component counts, p-values
-    and prediction error traces of the legacy regression profile. Three live cases
-    match with max absolute 5.33e-14 and max relative 4.90e-15.
+    Using the same permutations as plsVarSel 0.10.0, the comparison checks the selection order,
+    component counts, p-values and prediction errors for the `plsvarsel` preset.
 
 selection.t2:
+  bounds_in_text: [ratio]
   purpose: >-
     Select wavelengths with large score-space contributions while tuning the cutoff by prediction error.
   when_to_use: >-
     Use an independent calibration-internal test split to select the cutoff, and evaluate the selected
     model on data excluded from the cutoff search.
   principle: >-
-    Fit PLS on the calibration split and use the loading-weight rows to score wavelengths. The selected
-    alpha is the one whose resulting refit gives the lowest test prediction error.
+    Randomly split rows into calibration and test sets. Use at least five predictors, ten calibration
+    rows and one test row. Select the PLS component count A by ten-fold cross-validation on the
+    calibration rows. For each of the p variables compute the squared Mahalanobis distance of its
+    loading weights from their mean using their sample covariance (divisor p − 1). A singular covariance
+    stops the fit.
   mathematics: >-
-    Compare wavelengthwise T² and beta limits rounded to two decimal places. Retain at least five variables,
-    and compare the resulting calibrations over the candidate alpha values by test RMSE.
+    For each $\alpha$, compare $T^2$ with $((p-1)^2/p) F^{-1}_{\mathrm{Beta}(A/2,(p-A-1)/2)}(1-\alpha)$.
+    For $A=p-1$ use 1 for the quantile. Round both values to two decimals. Keep variables strictly above
+    the limit, or the five largest if fewer pass. Choose components again by cross-validation for each
+    subset. Return the subset at the first minimum test RMSE.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
     alpha_thresholds: Sequence of significance levels (α) defining the T² acceptance regions to sweep.
     seed: Seed that makes random draws reproducible.
-    ratio: Calibration fraction used for each candidate split or resampling run.
-  reference_notes: |-
-    plsVarSel::T2_pls 0.10.0. Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
-  validation: |-
-    50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.
+    ratio: Fraction of rows used for calibration, strictly between zero and one. The number of rows rounds down.
+  reference_notes: >-
+    The comparison with plsVarSel 0.10.0 `T2_pls` uses identical calibration and test rows and the same
+    CV folds.
+  validation: >-
+    The test set chooses the cutoff. Evaluate the final model on separate observations.
 
 selection.uve:
+  comparison_preset: plsvarsel
+  bounds_in_text: [ratio, noise_scale]
   purpose: >-
     Remove wavelengths whose coefficient stability is comparable to that of synthetic noise variables.
   when_to_use: >-
@@ -835,8 +869,8 @@ selection.uve:
     generates its own subsets.
   mathematics: >-
     In `plan`, each variable's stability is the maximum across responses of
-    $|\bar b|/\max(s,\epsilon)$, where $s$ is the sample standard deviation of the coefficient
-    across fits and $\epsilon$ is machine epsilon. In the single-response
+    $|\bar b|/\max(s,\epsilon|\bar b|)$, where $s$ is the sample standard deviation of the coefficient
+    across fits (divisor number of fits minus one) and $\epsilon$ is machine epsilon. A zero mean scores zero. In the single-response
     `plsvarsel` preset, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$.
     Both procedures keep real wavelengths whose stability strictly exceeds the cutoff.
     The cutoff is the largest noise stability unless supplied for the Monte Carlo procedure.
@@ -844,7 +878,7 @@ selection.uve:
     the requested minimum. With `small_support_fallback` enabled and a nonzero `min_features`, the selector replaces a raw subset
     of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested
     components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after
-    any replacement. Set `min_features=0` to keep the raw threshold result.
+    any replacement. With the default `min_features=0`, the result can be empty.
   quantitative: true
   parameters:
     threshold_percentile: Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold.
@@ -856,18 +890,13 @@ selection.uve:
     resampling: Use the supplied validation plan or sample calibration subsets with an inner leave-one-out component search.
     small_support_fallback: Replace at most A+1 raw picks by the top A stability scores when completion is enabled.
     cv: Number of folds in `plan`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero.
-    noise_scale: Upper bound on uniform artificial variables. Use 1 for stock Monte Carlo replay.
+    noise_scale: Strictly positive upper bound for uniform artificial noise. The plsvarsel preset uses one by default.
     n_runs: Number of calibration resamples in the Monte Carlo procedure.
-    ratio: Fraction of rows drawn without replacement per plsVarSel replicate.
+    ratio: Fraction in (0, 1) for Monte Carlo sampling. Leave at least three calibration rows and one test row.
     stability_threshold: In the Monte Carlo procedure, a nonnegative reliability cutoff or minus one for the maximum artificial stability.
   reference_notes: >-
-    The primary R `plsVarSel::mcuve_pls` 0.10.0 reference applies to the Monte Carlo procedure.
-    Replay shares the unit-amplitude noise and calibration draws and checks the raw and
-    completed supports in package order. Three live comparisons of reliability and
-    cutoff have max absolute 7.82e-13 and max relative 1.49e-14. The Centner jackknife
-    remains the default.
-    Cai et al.'s MC-UVE coefficient stability without artificial noise is exposed separately
-    as `selection.stability`.
+    Only `preset="plsvarsel"` is compared with plsVarSel 0.10.0 `mcuve_pls`. The default uses training
+    folds instead of Monte Carlo subsets.
   validation: >-
     The cutoff depends on the folds and on the number of artificial variables; UVE must be rerun inside
     each validation fold.
@@ -895,12 +924,15 @@ selection.variable_select:
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     rank_method: Use VIP, largest regression coefficient or selectivity ratio to rank wavelengths.
-  reference_notes: |-
-    auswahl.VIP 0.9.0. VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set. Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.
-  validation: |-
-    50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.
+  reference_notes: >-
+    The comparison with auswahl 0.9.0 covers VIP with one response and centred, unscaled PLS. No package
+    comparison is available for coefficient magnitude or selectivity ratio.
+  validation: >-
+    The VIP comparison selected the same variables in all 50 cases. The largest absolute difference in
+    VIP scores was $1.39\times10^{-13}$.
 
 selection.vip_spa:
+  comparison_preset: auswahl_0_9
   purpose: >-
     Reduce the candidate wavelengths by response importance before searching for low-collinearity subsets.
   when_to_use: >-
@@ -936,11 +968,14 @@ selection.vip_spa:
     autoscaling: Standardize wavelength columns using their calibration variability.
     elimination: Apply the final backward deletion step after the projection search.
   reference_notes: >-
-    Stock auswahl 0.9.0 VIP_SPA is the primary for `preset=auswahl_0_9`. The paper-motivated default chains VIP and the authors' MLR SPA with a configurable threshold.
+    The comparison with auswahl 0.9.0 VIP_SPA uses `preset="auswahl_0_9"`. The default fits multiple
+    linear regressions along a projection chain and has no package comparison.
   validation: >-
-    Four explicit auswahl preset cases give exact support. The diagnostic mask is derived; maximum absolute 7.11e-15 and relative 1.35e-14 across numeric checks.
+    With `preset="auswahl_0_9"`, the same columns were selected in all four comparisons. The largest
+    absolute difference across numerical outputs was $7.11\times10^{-15}$.
 
 selection.vissa:
+  bounds_in_text: [ratio]
   purpose: Search for informative wavelength subsets by progressively reducing the candidate space.
   when_to_use: |-
     Iteratively shrinking the variable space by weighted binary matrix sampling while the RMSECV of the best sub-models improves.
@@ -965,23 +1000,20 @@ selection.vissa:
     max_iter: Maximum rounds of mask reweighting in the auswahl preset.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
-    n_submodels: Number of fixed-column-count binary masks evaluated at each inner step.
+    n_submodels: Masks per step. With the default ratio of 0.05 use at least 40.
     seed: Seed that makes random draws reproducible.
-    ratio: Fraction of best-performing candidate subsets contributing to the next sampling weights.
+    ratio: Fraction in (0, 1] used to update the weights. The default search requires floor(n_submodels × ratio) ≥ 2.
     pretreatment: Center or autoscale the calibration block.
   validation: >-
-    The stock Octave VISSA smoke replay reproduces the instrumented support and CV results exactly. The auswahl secondary qualified numeric frequencies and iterations on four cases; two have exact support and two have recorded cutoff ties.
+    The auswahl 0.9.0 comparison covers frequencies and iteration counts in four cases. Two cases have
+    ties at the selection cutoff.
 
 selection.wvc:
-  purpose: WVC weighted-variable-component top-k.
-  when_to_use: |-
-    Ranking wavelengths by the shipped weighted variable-contribution score across sequential PLS1 components.
-
-    The implementation uses PLS weights, score energy, and residual energy; it performs no SVD and should not be interpreted as a singular-value criterion.
-
-    All 62 cases matched exact support, the final scores, the exposed cumulative score entries, and sign-aligned W, P and Q at atol 1e-12 + rtol 1e-10 (maximum absolute 6.67e-15, relative 7.25e-12).
-
-    The former `pls` 2.8-5 `_WvcScoresPlsReference` remains an equivalent-on-domain secondary for the selected mask.
+  purpose: >-
+    Rank wavelengths by their cumulative weighted contributions to a PLS regression.
+  when_to_use: >-
+    Use for one response and fewer components than predictors. A component with zero score energy or
+    zero accumulated response contribution cannot be evaluated.
   principle: >-
     Centre and sample-standardize X. For the single response, normalize each residual cross-covariance
     vector into the next PLS weight and deflate X and y. Pool squared weights with the WVC2 component
@@ -989,19 +1021,20 @@ selection.wvc:
     using the final component's cumulative WVC2 scores. No singular-value decomposition or cross-validation
     occurs in this selector.
   mathematics: >-
-    For component $a$, compute each wavelength's contribution from its cumulative weighted loading contributions
-    through $a$. When normalizing, divide a resulting component column $v_{:a}$ by $\max_j v_{ja}$ if
-    that maximum is appreciably positive.
+    For $p$ predictors, score $t_k$, residual response $y_k$ and PLS weight $w_{jk}$, set $S_k=(t_k^\top
+    y_k)^2/(t_k^\top t_k)$ and $E_k=S_k/(t_k^\top t_k)$. Then $\mathrm{WVC}_{ja}=\sqrt{p\sum_{k\le a}E_k
+    S_k w_{jk}^2/\sum_{k\le a}E_k S_k}$. With `normalize=True`, divide each column by its maximum.
   quantitative: true
   parameters:
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     normalize: >-
       Divide each cumulative component-score column by its maximum when the maximum is appreciably positive.
-  reference_notes: |-
-    plsVarSel 0.10.0 `WVC_pls` is the partial-output primary for the WVC scores, W, P and Q. The native top-k ranking is outside its output.
-  validation: |-
-    The native witness checks the stated analytic or limiting prediction through the public binding.
+  reference_notes: >-
+    The comparison with plsVarSel 0.10.0 `WVC_pls` covers the scores and the matrices W, P and Q. The
+    package does not select the top k wavelengths.
+  validation: >-
+    Changing the response unit rescales the energy factors equally in the numerator and denominator.
 
 selection.wvc_threshold:
   purpose: Discard weak wavelengths as each latent direction is fitted and recomputed.
@@ -1015,20 +1048,14 @@ selection.wvc_threshold:
   mathematics: >-
     If the cumulative contribution of wavelength $j$ up to component $a$ is $v_{ja}$, normalization divides
     it by $\max_j v_{ja}$. Zero the current weight for wavelength $j$ when the resulting contribution
-    is below the cutoff and recompute the score from the remaining weights.
+    is below the fixed threshold (0.5 by default). Recompute the score from the remaining weights. Return variables with nonzero weight in at least one component.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
     normalize: Divide each cumulative component-score column by its maximum before thresholding.
     threshold: >-
       Componentwise cutoff below which current wavelength weights are zeroed before score recomputation.
-  reference_notes: |-
-    Thresholded PLS-WVC2 (Lin et al. 2018, Equations 14, 16 and 19), as R plsVarSel `WVC_pls` with a threshold, the implementation used by Mehmood et al. (2020).
-
-    The primary is R plsVarSel 0.10.0 `WVC_pls(threshold = ...)` (pls 2.8-5); there is no secondary.
-
-    The ABI 2.28 symbol refuses.
-  validation: |-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
-
-    All 62 deterministic lane cases match exact supports and traces (atol 1e-12 + rtol 1e-10, maximum absolute 1.87e-14 and relative 2.24e-12).
+  reference_notes: >-
+    The comparison uses plsVarSel 0.10.0 `WVC_pls` with the same fixed threshold.
+  validation: >-
+    The fit fails if thresholding leaves no nonzero weight for a component.

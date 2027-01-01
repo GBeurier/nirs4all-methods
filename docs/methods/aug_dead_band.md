@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_dead_band_*`
 
 ## Description
 
-Simulate dead spectral detector bands.
+Test whether a calibration tolerates complete signal loss inside contiguous detector regions.
 
 ## Parameters
 
@@ -12,7 +12,7 @@ Simulate dead spectral detector bands.
 |---|---|---|---|
 | `n_bands` | `int` | `1` | Number of contiguous wavelength regions eligible for the spectral perturbation. Minimum `0`. |
 | `width_low` | `int` | `5` | Low end of the range of defective band widths in channels. Minimum `1`. |
-| `width_high` | `int` | `10` | Upper width bound in channels for a faulty band. Minimum `1`. |
+| `width_high` | `int` | `10` | Inclusive upper width in channels. Use at least width_low (five by default). |
 | `noise_std` | `double` | `0.05` | Standard deviation of intensities sampled inside a failed band. Minimum `0.0`. |
 | `probability` | `double` | `0.0` | Probability of generating the dead-band perturbation. Minimum `0.0`. Maximum `1.0`. |
 | `variation_scope` | `enum` | `"sample"` | Draw a separate perturbation for each spectrum or share it across the batch. Values are `sample`, `batch`. |
@@ -22,9 +22,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_dead_band_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L105) · [`n4m_augmentation_dead_band_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L98) · [`n4m_augmentation_dead_band_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L108). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_dead_band_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L105) · [`n4m_augmentation_dead_band_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L98) · [`n4m_augmentation_dead_band_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L108). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DeadBand(*, n_bands=1, width_low=5, width_high=10, noise_std=0.05, probability=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2067).
+**Python (source-verified):** [`DeadBand(*, n_bands=1, width_low=5, width_high=10, noise_std=0.05, probability=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2061).
 
 ```python
 from n4m.roles import DeadBand
@@ -53,7 +53,7 @@ result = n4m.procedure('augmentation.scattering.dead_band', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`DeadBand.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2109).
+**JavaScript / WASM (source-verified):** [`DeadBand.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2103).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -87,29 +87,27 @@ No canonical paper defines this simulator. The number, width, probability, and r
 
 ### Mathematical principle
 
-With `probability`, select `n_bands`; sample each integer width and start, and replace the slice by independent $N(0,\text{noise_std}^2)$ values. Per-sample scope draws locations for each row; batch scope shares locations but still draws independent row noise.
+Replace affected detector bands by random values at the specified noise scale.
+
+With probability `probability`, draw `n_bands` integer widths uniformly from the inclusive bounds. For width $w$ and $p$ channels, draw a start uniformly from zero through $\max(0,p-w)$ inclusive. Replace up to $w$ channels by independent centred Gaussian noise with standard deviation `noise_std`. The last channel can be affected. Batch scope shares positions and widths across rows but draws fresh noise for each row.
 
 ### Appropriate uses
 
-Stress-testing models against failed or unusable contiguous detector regions.
+Test whether a calibration tolerates complete signal loss inside contiguous detector regions.
 
 ### Limits and validation
+
+Stress-testing models against failed or unusable contiguous detector regions.
 
 Replacement is centered at zero rather than the local baseline. At the default `probability=0`, the operator is a no-op. Overlapping bands may reduce affected coverage.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.DeadBandAugmenter`; ABI 2 family `n4m_augmentation_dead_band_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_dead_band_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/dead_band.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/dead_band.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

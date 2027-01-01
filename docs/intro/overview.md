@@ -1,43 +1,23 @@
-# What nirs4all Methods is, and why
+# What nirs4all Methods provides
 
-nirs4all Methods is one reference source for spectroscopy and chemometrics
-methods: preprocessing, calibration, classification, variable selection,
-sample splitting, diagnostics and data augmentation. It rests on three
-commitments.
-
-**Each method follows its paper.** The defaults are the ones the original
-publication describes. When a widely used package does something else, the
-difference is recorded, explained and available as a named option.
-
-**Each method is checked against the published implementations.** The same
-inputs are given to n4m and to the packages that chemometricians already use,
-in R, Python and MATLAB, and the results must agree within 1e-12, about
-twelve significant digits. The outcome of every comparison is public, method by method.
-
-**Each method is available in many programming languages from the same
-validated core.** The numerical work is written once, in C++, and every
-language calls that same code. A result checked once is therefore the same
-result in every language.
+The library implements preprocessing, calibration, classification,
+variable selection, sample splitting, diagnostics and data augmentation
+for spectroscopy and chemometrics.
 
 ## What this means for your work
 
-- **The same result whatever the language.** A model calibrated in R and
-  applied in Python, or a preprocessing chain shared between a laboratory
-  script and a web application, gives identical numbers. The campaign checks
-  this for every method in Rust, Python, R, JavaScript and GNU Octave.
-- **Known differences with the packages you already use.** If your previous
-  results came from pls, prospectr, scikit-learn, pybaselines or another
-  package, the method page and the
-  <a href="../divergence-register.html">Reference problems</a> page tell you
-  whether that package agrees with the paper and, if not, how n4m can
-  reproduce it.
-- **Reproducibility.** Defaults are stable and documented, random procedures
-  take an explicit seed, and a fitted model can be exported in a documented,
-  versioned format.
+- **Compare implementations.** The method pages describe the algorithm,
+  defaults and references. When a package makes a different choice, look
+  for a preset and check the measured difference on the relevant inputs.
+- **Compare languages.** Python, R, MATLAB or GNU Octave, JavaScript with
+  WebAssembly and Rust call a common native core. The
+  <a href="../validation.html">matrix</a> shows the operations tested
+  on each host. Agreement within tolerance can include rounding differences.
+- **Repeat an analysis.** Keep the software version, parameters, inputs,
+  sample order, splits and random seeds. Check the
+  [state format](../architecture/inputs_and_state.md) before transferring a fit.
 
 ## Language bindings and SDKs
-
-These are two different things.
 
 - A **language binding** makes the methods directly callable from a language:
   you pass a matrix of spectra and receive the result. Methods has bindings for
@@ -57,8 +37,7 @@ pipelines.
 
 1. [Get started](getting_started.md): install for your language and run a
    first calibration on spectra.
-2. [How we validate](concepts.md): what "Pass", "faulty reference",
-   "reference variant" and "Original" mean, and how the comparisons are made.
+2. [How we validate](concepts.md): how the comparisons are made and what the status labels mean.
 3. [Protocol](../benchmarks/protocol.md): how the validation campaign is run.
 4. [Catalogue](../methods/index.md): choose a method by analytical task and
    read its page.

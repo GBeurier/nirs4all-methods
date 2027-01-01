@@ -4,7 +4,7 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_domain_adaptation_piecewise_dire
 
 ## Description
 
-PDS: local regressions mapping source windows to target wavelengths.
+Transfer paired spectra between instruments using local wavelength regressions.
 
 ## Parameters
 
@@ -12,13 +12,13 @@ PDS: local regressions mapping source windows to target wavelengths.
 |---|---|---|---|
 | `window_size` | `int` | `5` | Sets the local source half-width to the integer part of half the setting, with both endpoints included. Minimum `1`. |
 | `fit_intercept` | `bool` | `true` | Fit an additive shift between the paired source and target spectra. |
-| `ridge` | `double` | `0.0` | Nonnegative squared-coefficient penalty stabilizing the transfer regression. Minimum `0.0`. |
+| `ridge` | `double` | `0.0` | Squared-coefficient penalty on slopes only. A fitted intercept is unpenalized. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_piecewise_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L251) · [`n4m_domain_adaptation_piecewise_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L254) · [`n4m_domain_adaptation_piecewise_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L256) · [`n4m_domain_adaptation_piecewise_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L262) · [`n4m_domain_adaptation_piecewise_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L259). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_piecewise_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L251) · [`n4m_domain_adaptation_piecewise_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L254) · [`n4m_domain_adaptation_piecewise_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L256) · [`n4m_domain_adaptation_piecewise_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L262) · [`n4m_domain_adaptation_piecewise_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L259). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PiecewiseDirectStandardization(*, window_size=5, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7500).
+**Python (source-verified):** [`PiecewiseDirectStandardization(*, window_size=5, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7543).
 
 ```python
 from n4m.roles import PiecewiseDirectStandardization
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`PiecewiseDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8181).
+**JavaScript / WASM (source-verified):** [`PiecewiseDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8196).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -92,7 +92,11 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each
 
 ### Bibliographic source
 
-Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, https://doi.org/10.1366/0003702924124808.
+Wang, Veltkamp & Kowalski (1991). *Multivariate instrument standardization*. [DOI](https://doi.org/10.1021/ac00023a016).
+
+Wang & Kowalski (1992). *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*. [DOI](https://doi.org/10.1366/0003702924124808).
+
+Bouveresse & Massart (1996) discuss improvements to the existing procedure, including the choice of transfer samples. [DOI](https://doi.org/10.1016/0169-7439(95)00074-7).
 
 ### Mathematical principle
 
@@ -104,32 +108,21 @@ Instrument transfer when wavelength-local response differences make one dense gl
 
 ### Limits and validation
 
-Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. With too few pairs for a window, or a window of lower rank, the regression has the minimum norm, as in direct standardization. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
+Use paired standards with aligned channels. Edge windows are shorter. A setting of even width spans one extra channel in the interior. With zero ridge, a rank-deficient window uses the minimum-norm fit.
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses `n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are implemented in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_domain_adaptation_piecewise_direct_standardization_*` lifecycle in libn4m.
+Each regression uses the supplied standards and a fixed window radius. The ridge penalty applies to the local slopes only. There is no automatic sample selection or local rank search.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1021/ac00023a016; https://doi.org/10.1366/0003702924124808; https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ## Qualification
 
-Primary reference: specProc::pds + predict 0.9.0.
-Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size−1)/2, ncomp=window_size, alpha=0.
+Comparison with [specProc::pds + predict 0.9.0](https://cran.r-project.org/web/packages/specProc/refman/specProc.html).
 
-[Package source or manual](https://cran.r-project.org/web/packages/specProc/refman/specProc.html)
-
-R 4.3.3, direct package fit and S3 predict on held-out source rows.
-
-32 transfer pairs and five held-out source rows, with exact and noisy targets.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. At radius three, local QR at 50 and 80 digits and the MF6 conditioning test check both arms. On the two held-out fixtures, n4m differs from QR by at most 4.0e-15. The stock SIMPLS error reaches 1.97e-10 and depends on BLAS.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer`
+The comparison used paired standards, an odd window width, an intercept, full local rank and zero ridge. At radius three the largest reported difference between specProc 0.9.0 and high-precision least squares was 1.97e-10. This figure has not been independently verified.
 
 
 ---

@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_unsharp_mask_*`
 
 ## Description
 
-Random unsharp spectral mask.
+Enhance some spectra's fine-scale detail to simulate differences in apparent band sharpness.
 
 ## Parameters
 
@@ -12,7 +12,7 @@ Random unsharp spectral mask.
 |---|---|---|---|
 | `amount_lo` | `double` | `0.1` | Lower bound on the high-frequency residual multiplier. |
 | `amount_hi` | `double` | `0.5` | Upper bound on the weight of the added high-frequency residual. |
-| `sigma` | `double` | `1.0` | Gaussian smoothing standard deviation in channel units. Minimum `0.0`. |
+| `sigma` | `double` | `1.0` | Gaussian standard deviation in channels. It must be greater than zero. |
 | `kernel_width` | `int` | `11` | Number of channels spanned by the Gaussian smoothing kernel. Minimum `1`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_unsharp_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L67) · [`n4m_augmentation_unsharp_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L62) · [`n4m_augmentation_unsharp_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_unsharp_mask_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L67) · [`n4m_augmentation_unsharp_mask_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L62) · [`n4m_augmentation_unsharp_mask_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`UnsharpMask(*, amount_lo=0.1, amount_hi=0.5, sigma=1, kernel_width=11, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2450).
+**Python (source-verified):** [`UnsharpMask(*, amount_lo=0.1, amount_hi=0.5, sigma=1, kernel_width=11, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2444).
 
 ```python
 from n4m.roles import UnsharpMask
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.spectral.unsharp_mask', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2540).
+**JavaScript / WASM (source-verified):** [`UnsharpMask.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2534).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,21 +85,23 @@ Unsharp masking is a classical signal/image sharpening construction, but no sing
 
 ### Mathematical principle
 
+Amplify fine-scale detail by adding a portion of the residual from Gaussian smoothing.
+
 Build a Gaussian-smoothed row $S_i=G_{\sigma,w}*X_i$, draw $a_i\sim U(\text{amount_lo},\text{amount_hi})$, and compute $X'_i=X_i+a_i(X_i-S_i)$. `sigma` and odd `kernel_width` set the low-pass scale; `amount_*` controls sharpening.
 
 ### Appropriate uses
 
-Varying apparent spectral resolution and sensitivity to narrow bands during training.
+Enhance some spectra's fine-scale detail to simulate differences in apparent band sharpness.
 
 ### Limits and validation
 
-Sharpening amplifies high-frequency noise and can create overshoot. Reflect padding changes behavior near the first and last wavelengths.
+Varying apparent spectral resolution and sensitivity to narrow bands during training.
+
+Sharpening amplifies high-frequency noise and can create overshoot. Reflection repeats each edge value.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.UnsharpMask`; ABI 2 family `n4m_augmentation_unsharp_mask_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_unsharp_mask_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/unsharp_mask.c`.
 
 ### Sources and provenance
 
@@ -107,10 +109,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: skimage.filters.unsharp_mask 0.25.2.
-Float64 spectra processed row by row with fixed amount and preserve_range=True. Map native sigma to radius and set kernel_width to 2*round(4*sigma)+1 for the tested integer radii.
+Comparison with [skimage.filters.unsharp_mask 0.25.2](https://scikit-image.org/docs/0.25.x/api/skimage.filters.html#skimage.filters.unsharp_mask).
 
-3 cases, maximum absolute 8.88e-16 and relative 1.20e-14.
+The check processes double-precision spectra row by row with a fixed amount and `preserve_range=True`. For the integer radii tested, the kernel width is $2\,\mathrm{round}(4\sigma)+1$.
+
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_unsharp_mask`
 
 

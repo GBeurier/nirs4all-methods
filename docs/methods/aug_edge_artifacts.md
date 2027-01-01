@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_edge_artifacts_*`
 
 ## Description
 
-Combined edge artifact augmenter.
+Stress-test spectral calibrations against several detector-edge distortions in a single perturbation.
 
 ## Parameters
 
@@ -22,9 +22,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_edge_artifacts_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L137) · [`n4m_augmentation_edge_artifacts_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L131) · [`n4m_augmentation_edge_artifacts_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L142). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_edge_artifacts_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L137) · [`n4m_augmentation_edge_artifacts_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L131) · [`n4m_augmentation_edge_artifacts_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L142). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EdgeArtifacts(*, detector_roll_off=True, stray_light=True, edge_curvature=True, truncated_peaks=True, overall_strength=1, detector_model='generic_nir', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1498).
+**Python (source-verified):** [`EdgeArtifacts(*, detector_roll_off=True, stray_light=True, edge_curvature=True, truncated_peaks=True, overall_strength=1, detector_model='generic_nir', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1492).
 
 ```python
 from n4m.roles import EdgeArtifacts
@@ -54,7 +54,7 @@ result = n4m.procedure('augmentation.edge_artifacts.edge_artifacts', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1491).
+**JavaScript / WASM (source-verified):** [`EdgeArtifacts.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1485).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -88,29 +88,25 @@ No paper defines this composite. It is an implementation-defined pipeline combin
 
 ### Mathematical principle
 
-`truncated_peaks`, `edge_curvature`, `stray_light` and `detector_roll_off` enable the four suboperators. Each receives a deterministic child PCG64 stream and source-defined defaults scaled by `overall_strength`. Enabled stages run in this exact order: truncated peaks, edge curvature, stray light, detector roll-off, with every stage consuming the previous stage's output.
+Enabled effects run in the fixed order truncated peaks, edge curvature, stray-light compression, then detector roll-off. Each stage receives the output of the preceding enabled stage.
+
+For stage transforms $T$ (truncated peaks), $S$ (stray light), $C$ (curvature) and $R$ (roll-off), return $R(S(C(T(x))))$ for input spectrum $x$. A disabled stage is the identity.
 
 ### Appropriate uses
 
-Combined stress tests of several boundary artifacts with one reproducible operator.
+Stress-test spectral calibrations against several detector-edge distortions in a single perturbation.
 
 ### Limits and validation
 
-Composition is noncommutative and `overall_strength` scales suboperators differently; it is not a universal scalar severity. Suboperator defaults are fixed rather than individually exposed.
+Supply finite, strictly increasing wavelengths in nm. The detector constants are illustrative. Their experimental basis is unverified. Each edge independently receives a peak with probability 0.3 when peaks are enabled. The separate truncated-peak method uses 0.5 by default.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.EdgeArtifactsAugmenter`; ABI 2 family `n4m_augmentation_edge_artifacts_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_edge_artifacts_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/c_api/c_api_augmenters_edge_splines_random.cpp`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_augmenters_edge_splines_random.cpp#L426
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

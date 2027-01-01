@@ -1,13 +1,11 @@
 # `ecr` — ECR — Elastic Component Regression
 
-_Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
- · _Parity reference_: **published reference, recorded draws** (libPLS::ecr + ecrpred)
+_Group_: **Regularised** · _Registry tolerance_: `1e-10`
+ · _Parity reference_: **published reference** (libPLS::ecr + ecrpred)
 
 ## Description
 
-Elastic Component Regression
-
-> **Registry note** — Stock libPLS ecr and ecrpred, without scaling, in GNU Octave.
+Trade off spectral variance and response association when constructing calibration directions.
 
 ### Parameters
 
@@ -33,19 +31,25 @@ Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). *Uncover the path from PCR to PLS vi
 
 ### Mathematical principle
 
-For each component the implementation forms $\mathbf H=(1-\alpha)\mathbf X^T\mathbf X+\alpha(\mathbf X^T\mathbf Y)(\mathbf X^T\mathbf Y)^T$, takes its dominant eigenvector, computes the corresponding scores and loadings, and sequentially deflates X and Y. alpha therefore interpolates the implemented variance and squared-covariance criteria.
+Centre X and Y without scaling. At each step take the dominant eigenvector of the matrix below, form scores and loadings, and deflate both blocks. When no predictor direction remains, the fit retains the components already extracted.
+
+Extract eigenvectors of $(1-\alpha)X^\top X+\alpha X^\top YY^\top X$ for centred matrices $X,Y$. The mixture $\alpha$ controls the relative contribution of predictor structure and response association.
 
 ### Appropriate uses
 
-Supervised dimension reduction that explicitly blends X variance and X--Y covariance before regression.
+Trade off spectral variance and response association when constructing calibration directions.
+
+Use the PCR endpoint at $\alpha=0$ and the PLS endpoint at $\alpha=1$ as baselines. The terms in the criterion have different units. For $0<\alpha<1$, changing the units of Y can change the fitted directions. Select the weight after fixing those units.
 
 ### Limits and validation
 
-alpha changes the eigensystem and must be validated; endpoint interpretations assume the implemented scaling and sequential deflation.
+By default the fit checks whether the power iteration found the leading direction. If the check is inconclusive, a matrix decomposition supplies the direction.
 
 ### Implementation
 
-The earlier scalar formula mixing $w^TX^TXw$ with $w^TX^TY$ was dimensionally incomplete for multivariate Y. The matrix H above is the authoritative implemented criterion.
+Extraction stops when the score sum of squares is negligible relative to the initial centred predictor sum of squares.
+
+For comparison with libPLS 1.95, use one centred response and `preset="libpls_1_95"`. This stops the power iteration on relative change alone. The result can be an eigenvector associated with a smaller eigenvalue if the starting column is orthogonal to the leading direction.
 
 ### Sources and provenance
 
@@ -53,23 +57,14 @@ Current implementation: [cpp/src/core/ecr.cpp](https://github.com/GBeurier/nirs4
 
 ## Qualification
 
-Primary reference: libPLS::ecr + ecrpred 1.95.
-Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged.
-
-[Package source or manual](https://www.libpls.net/)
-
-Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged. The power iteration stops at relative change 1e-10.
-Held-out predictions.
-
-Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [libPLS::ecr + ecrpred 1.95](https://www.libpls.net/) using `preset="libpls_1_95"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L419). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L419). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ECR(*, n_components=2, alpha=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5355).
+**Python (source-verified):** [`ECR(*, n_components=2, alpha=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5391).
 
 ```python
 from n4m.roles import ECR
@@ -105,7 +100,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ECR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5771).
+**JavaScript / WASM (source-verified):** [`ECR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5783).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -140,17 +135,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`ecr(X, y, *, alpha: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8876). Import it with `from n4m.estimators.regression.latent import ecr`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — libPLS::ecr + ecrpred (GNU Octave, authors-code): The relative eigenvector change criterion of libPLS powermethod.m gives maximum absolute error 2.67e-15 on three synthetic and one sampled reflectance case.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

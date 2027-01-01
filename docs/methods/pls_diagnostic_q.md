@@ -1,12 +1,10 @@
 # `pls_diagnostic_q` — Q residual (squared prediction error)
 
-_Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
+_Group_: **Diagnostic**
 
 ## Description
 
 PLS Q residuals / SPE (§9)
-
-> **Registry note** — R `mdatools::pls$xdecomp$Q`. SIMPLS-vs-NIPALS deflation ordering differences inflate the RMS divergence; both are valid Q computations on different latent bases.
 
 ### Parameters
 
@@ -20,11 +18,7 @@ Jackson, J. E. & Mudholkar, G. S. (1979). *Control procedures for residuals asso
 
 ### Mathematical principle
 
-Q (also called SPE — Squared Prediction Error) is the sum of squared residuals between $\mathbf{x}$ and its PLS reconstruction $\hat{\mathbf{x}} = \mathbf{T}\mathbf{P}^{\top}$: $Q_i = \|\mathbf{x}_i - \mathbf{t}_i \mathbf{P}^{\top}\|_2^2 = \sum_j (x_{ij} - \hat{x}_{ij})^2$. It measures the part of $\mathbf{x}$ that lies **orthogonal** to the latent space — variation in the predictor that the model could not capture.
-
-Under the assumption of Gaussian residuals, Jackson & Mudholkar (1979) derived a parametric upper control limit. High Q with low T² typically signals a sample with a fundamentally different spectral fingerprint from the calibration set (e.g. contamination, instrument failure); low Q with high T² signals an extreme combination of otherwise normal features.
-
-Reported per-sample as a 1-D vector aligned with the rows of the input.
+Q, or squared prediction error, measures what the model fails to reconstruct. For a row in model coordinates, $Q_i=\lVert x_i-t_iP^\top\rVert^2$. The PLS reconstruction need not be an orthogonal projection onto the loading space. A large Q can accompany ordinary scores. This procedure returns no limit. For a Jackson–Mudholkar limit use [PLS monitoring](pls_monitoring.md) with `limit_type=jm`.
 
 ### Appropriate uses
 
@@ -36,7 +30,7 @@ Q residuals do not detect all high-leverage points and are sensitive to preproce
 
 ### Implementation
 
-`n4m_metrics_pls_diagnostics_compute` with stat='q'. Reference: R `mdatools 0.15.0`.
+Read `q` from the PLS diagnostics result, one value per input spectrum.
 
 ### Sources and provenance
 
@@ -45,17 +39,12 @@ Current implementation: [cpp/src/core/pls_diagnostics.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** no standalone exported symbol is declared for this method.
 
-[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).
+[See the PLS diagnostics examples](diagnostics_pls_diagnostics.md#api-surface).
 
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-08) — R `mdatools::pls` with `predict()$xdecomp$T2 / $Q`. DModX is derived locally from $Q + DOF. mdatools uses different SIMPLS deflation / normalization conventions than pls4all, so cross-implementation parity is qualitative.
-
+:::{card} Reference calculation
+R mdatools 0.15.0 provides T² and Q. It has no DModX output. An analytic calibration example checks DModX.
 :::
 
 ### Benchmarks

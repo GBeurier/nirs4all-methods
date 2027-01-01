@@ -55,7 +55,7 @@ publications:
   - "Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data. Bioinformatics 31(3), 397-404. https://doi.org/10.1093/bioinformatics/btu660"
   - "Cox, D. R. (1972). Regression models and life-tables. Journal of the Royal Statistical Society: Series B 34(2), 187-202. https://doi.org/10.1111/j.2517-6161.1972.tb00899.x"
   - "Breslow, N. (1974). Covariance analysis of censored survival data. Biometrics 30(1), 89-99. https://doi.org/10.2307/2529620"
-notes: "Deviance-residual PLS-Cox (Bastien 2008): X is centred and divided by its population standard deviation, NIPALS PLS1 is run on the centred null-model deviance residuals, and the Breslow partial likelihood is maximised on the scores by undamped Newton-Raphson; strictly separated risk sets return N4M_ERR_CONVERGENCE_FAILED. Estimator role: Y has two columns, survival time then event indicator (1 = event, 0 = censored); predict returns the risk score (x - x_mean) . coefficients; state = coefficients + x_mean. Primary reference: R plsRcox::coxplsDR 1.8.2 with Breslow ties (established package, within the budget, largest difference 2.3e-12 absolute); secondary: survival::coxph + pls::oscorespls.fit (equivalent)."
+notes: "Supply the follow-up time and a binary event indicator. The output is a linear risk score."
 c_surface:
   - "n4m_estimators_pls_cox_fit"
 estimator:

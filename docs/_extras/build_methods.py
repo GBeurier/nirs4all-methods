@@ -130,43 +130,45 @@ _DETERMINISTIC_SELECTOR_PAGES = {
 _PLS_DIAGNOSTIC_PAGES = {"pls_diagnostic_dmodx", "pls_diagnostic_q", "pls_diagnostic_t2"}
 _RANK_METHOD_PAGES = {"variable_select_coef": "coefficient", "variable_select_sr": "selectivity_ratio"}
 _METHOD_ARTICLE_PAGES = {
-    "di_pls": "models.transfer.di_pls",
-    "mb_pls": "models.multiblock.mb_pls",
-    "models_ensembles_componentwise_boosting": "models.ensembles.componentwise_boosting",
-    "models_pls_kernel_rosipal_trejo": "models.pls.kernel_rosipal_trejo",
-    "models_pls_pls_canonical": "models.pls.pls_canonical",
-    "models_pls_pls_svd": "models.pls.pls_svd",
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",
     "pp_snv": "preprocessing.scatter.snv",
     "pp_vsn": "preprocessing.scatter.vsn",
     "pp_correlation_weighted_snv": "preprocessing.scatter.correlation_weighted_snv",
     "pp_rolling_ball": "preprocessing.baselines.rolling_ball",
-    "missing_aware_nipals": "models.specialized.missing_aware_nipals",
-    "continuum_regression": "models.regularized.continuum_regression",
     "pp_beads": "preprocessing.baselines.beads",
     "pp_icoshift_align": "preprocessing.alignment.icoshift_align",
-    "n_pls": "models.specialized.tensor_pls",
-    "bipls_select": "selection.bipls",
-    "interval_select": "selection.interval_select",
-    "uve_select": "selection.uve",
     "model_selection_mixed_effects": "model_selection.mixed_effects",
     "diagnostics_variance_components": "diagnostics.variance_components",
 }
 
 
-def _selector_science(record: dict, cat: dict) -> dict:
-    if not cat.get("publications"):
-        return record
-    principle, _, evidence = cat["notes"].partition("\n\n")
-    if not principle.strip() or not evidence.strip():
-        raise ValueError(f"{cat['method_id']}: expected algorithm and evidence in the catalog note")
+def _selection_augmentation_science(record: dict, cat: dict, stem: str) -> dict:
+    """Share the scientific text with the site and qualify only the ranking shown."""
+    mid = cat["method_id"]
+    authored = article(mid)
+    paper = authored.get("references", record["paper"])
+    if stem in _DETERMINISTIC_SELECTOR_PAGES and cat.get("publications") and "references" not in authored:
+        paper = "\n\n".join(cat["publications"])
+    limits = authored["when_to_use"]
+    implementation = f"The calculation is implemented in `{cat['tu'][0]}`."
+    if stem in _RANK_METHOD_PAGES:
+        limits = record["limitations"]
+        implementation += " No package comparison is available for this ranking."
+    else:
+        if authored.get("validation"):
+            limits += "\n\n" + authored["validation"]
+        if authored.get("reference_notes"):
+            implementation += "\n\n" + authored["reference_notes"]
+        elif _reference_model().get(mid, {}).get("no_reference"):
+            implementation += " No published implementation was verified for this procedure."
     return {
         **record,
-        "paper": "\n\n".join(cat["publications"]),
-        "principle": principle,
-        "limitations": f"{record['limitations']}\n\n{evidence.strip()}",
-        "implementation": f"The native implementation is in `{cat['tu'][0]}`.",
+        "paper": paper,
+        "principle": authored["principle"] + "\n\n" + authored["mathematics"],
+        "use_cases": authored["purpose"],
+        "limitations": limits,
+        "implementation": implementation,
     }
 
 
@@ -254,14 +256,26 @@ def scientific_content() -> dict[str, dict[str, str]]:
                     f"duplicate scientific record for {stem!r}: {source_name}")
             merged[stem] = record
     methods = {cat["method_id"]: cat for cat in parse_methods_catalog(METHODS_CATALOG_DIR)}
-    for stem, method in _DETERMINISTIC_SELECTOR_PAGES.items():
-        merged[stem] = _selector_science(merged[stem], methods[method])
-    for stem, method in _METHOD_ARTICLE_PAGES.items():
+    rename_map = _load_symbol_rename_map(RENAME_MAP_TSV)
+    pages = set(merged)
+    for mid, cat in methods.items():
+        if mid.startswith(("selection.", "augmentation.")):
+            stem = resolve_catalog_page(cat, pages, rename_map) or mid.replace(".", "_")
+            merged[stem] = _selection_augmentation_science(merged[stem], cat, stem)
+    for stem in _RANK_METHOD_PAGES:
+        cat = methods["selection.variable_select"]
+        merged[stem] = _selection_augmentation_science(merged[stem], cat, stem)
+    article_pages = dict(_METHOD_ARTICLE_PAGES)
+    for mid, cat in methods.items():
+        if mid.startswith(("models.", "aom_pop.")):
+            stem = resolve_catalog_page(cat, pages, rename_map) or mid.replace(".", "_")
+            article_pages[stem] = mid
+    for stem, method in article_pages.items():
         authored = article(method)
         legacy = merged[stem]
         implementation = (
             authored.get("implementation", legacy["implementation"]),
-            authored.get("direct_parameters"),
+            None if method.startswith(("models.", "aom_pop.")) else authored.get("direct_parameters"),
             authored.get("reference_notes"),
         )
         merged[stem] = {
@@ -506,19 +520,19 @@ GROUP_LABELS = {
 EXTRA_GROUPS = {
     "pls": "core", "pcr": "core", "opls": "core", "cppls": "core",
     "recursive_pls": "core",
-    "sparse_simpls": "sparse", "fused_sparse_pls": "sparse",
+    "sparse_simpls": "sparse", "fused_sparse_pls": "regularized",
     "group_sparse_pls": "sparse", "sparse_pls_da": "sparse",
     "bagging_pls": "ensemble", "boosting_pls": "ensemble",
     "random_subspace_pls": "ensemble",
     "robust_pls": "robust", "weighted_pls": "robust",
     "kernel_pls_rbf": "nonlinear", "lw_pls": "nonlinear",
-    "gpr_pls": "nonlinear", "continuum_regression": "nonlinear",
+    "gpr_pls": "nonlinear", "continuum_regression": "regularized",
     "mb_pls": "multi-block", "mb_pls_standardized_simpls": "multi-block",
     "mir_pls": "multi-block",
     "so_pls": "multi-block", "on_pls": "multi-block",
     "rosa": "multi-block", "n_pls": "multi-block", "o2pls": "multi-block",
     "di_pls": "calibration-transfer", "ds": "calibration-transfer",
-    "pds": "calibration-transfer", "ecr": "calibration-transfer",
+    "pds": "calibration-transfer", "ecr": "regularized",
     "pls_lda": "classification", "pls_logistic": "classification",
     "pls_qda": "classification", "pls_glm": "classification",
     "pls_cox": "classification",
@@ -617,14 +631,26 @@ def render_c_abi_surface(symbols: list[str]) -> str:
             rendered.append(f"[`{symbol}`]({url})")
         else:
             rendered.append(f"`{symbol}`")
-    return ("**C ABI (ABI 2):** " + " · ".join(rendered) + ". "
+    return ("**C ABI:** " + " · ".join(rendered) + ". "
             "Use the linked public header for the exact signature, configuration, and result handles.")
 
 
-def render_binding_examples(method: dict, binding: dict[str, Any]) -> str:
+def render_binding_examples(method: dict, binding: dict[str, Any], rank_method: str | None = None) -> str:
     """Show the entry point and a call in every language that offers the method."""
     parts = []
-    for example in article_examples(method):
+    if method["method_id"] in {"models.pls.pls_canonical", "models.pls.pls_svd"}:
+        parts.append("The default two components require at least two response columns. "
+                     "For a single response, set `n_components=1`.\n")
+    elif method["method_id"] == "models.multiblock.o2pls":
+        parts.append("The default component counts require at least four columns in each block.\n")
+    elif method["method_id"] == "preprocessing.orthogonalization.epo":
+        parts.append(
+            "In regression mode, pass a nuisance variable such as temperature as the second "
+            "argument. Passing the property to predict would remove its spectral signal. "
+            "In one test, this reduced the R² of a regression on four principal components "
+            "from 0.98 to 0.00.\n"
+        )
+    for example in article_examples(method, rank_method=rank_method):
         language, declaration = example["language"], example["declaration"]
         parts.append(f"**{language} (source-verified):** [`{declaration}`]({SOURCE}{example['source']}).\n")
         parts.append(f"```{example['lexer']}\n{example['code']}\n```\n")
@@ -778,9 +804,60 @@ def catalog_qualification(cat: dict | None) -> list[str]:
     reason = entry.get("no_reference", "")
     primary = entry.get("primary")
     composed = primary and primary["basis"] == "composed-primitives"
+    if cat["method_id"].startswith(("models.", "aom_pop.")):
+        # The article gives the comparison conditions and results for the relevant preset.
+        # Registry metrics can cover different defaults or older package versions.
+        if not primary:
+            return []
+        reference = f"{primary['implementation']} {primary.get('version', '')}".strip()
+        links = cat.get("parity", {}).get("references", [])
+        if links and not composed:
+            reference = f"[{reference}]({links[0]['doi_or_url']})"
+        setting = article(cat["method_id"]).get("comparison_preset")
+        suffix = f' using `preset="{setting}"`' if setting else ""
+        return ["## Qualification", "", f"Comparison with {reference}{suffix}.", ""]
+    if cat["method_id"].startswith(("selection.", "augmentation.")):
+        # The first profile describes the named comparison. Other profiles can
+        # use different presets or compare only an intermediate calculation.
+        checks = cat.get("parity", {}).get("profiles", [])
+        if not primary or not checks:
+            return []
+        check = checks[0]
+        sources = cat["parity"].get("references", [])
+        name = primary["implementation"].removesuffix(" (stock)")
+        version = primary.get("version") or (sources[0]["version"] if sources else "")
+        if version and version not in name and "SHA-256" not in version:
+            name += f" {version}"
+        if sources and not composed:
+            name = f"[{name}]({sources[0]['doi_or_url']})"
+        authored = article(cat["method_id"])
+        preset = authored.get("comparison_preset")
+        setting = f' using `preset="{preset}"`' if preset else ""
+        scope = authored.get("comparison")
+        if not scope:
+            if cat["method_id"].startswith("selection.") and not composed:
+                scope = "**Compared outputs**  \n" + check["output"]
+            else:
+                scope = check["scenario"]
+        return ["## Qualification", "", f"Comparison with {name}{setting}.", "",
+                scope, "", f"`{check['test']}`", ""]
+    if cat["method_id"] == "diagnostics.explain.linear_shap":
+        return ["## Qualification", "", article(cat["method_id"])["comparison"], ""]
     if not profiles and not composed and not reason.startswith("No published implementation verified"):
         return []
     lines = ["## Qualification", ""]
+    if cat["method_id"].startswith("preprocessing."):
+        if not primary:
+            return [*lines, "No published implementation has been verified for this calculation.", ""]
+        reference = f"{primary['implementation']} {primary.get('version', '')}".strip()
+        links = cat.get("parity", {}).get("references", [])
+        if links and not composed:
+            reference = f"[{reference}]({links[0]['doi_or_url']})"
+        lines.extend([f"Comparison with {reference}.", ""])
+        scope = article(cat["method_id"]).get("comparison") or primary.get("domain")
+        if scope:
+            lines.extend([scope, ""])
+        return lines
     if primary:
         if composed:
             lines.append(f"The primary reference uses {primary['implementation']} (composed stock primitives).")
@@ -846,13 +923,23 @@ def usage_section(method: str, spec: dict, cat: dict | None,
             "the original target cohort.\n"
         )
 
-    if method in _RANK_METHOD_PAGES:
-        parts.append(f"Set `rank_method` to `{_RANK_METHOD_PAGES[method]}` to get this ranking. "
-                     "The calls below use the default, `vip`.\n")
-    if method in _PLS_DIAGNOSTIC_PAGES:
-        parts.append("[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).\n")
-    else:
+    if cat and cat["method_id"].startswith(("models.", "aom_pop.")):
         parts.append(render_binding_examples(cat, binding))
+        if notes := article(cat["method_id"]).get("comparison_card"):
+            parts.append(f":::{{card}} Reference settings\n{notes}\n:::\n")
+        return "\n".join(parts)
+
+    if cat and cat["method_id"].startswith("selection."):
+        parts.append(render_binding_examples(cat, binding, _RANK_METHOD_PAGES.get(method)))
+        return "\n".join(parts)
+
+    if method in _PLS_DIAGNOSTIC_PAGES:
+        parts.append("[See the PLS diagnostics examples](diagnostics_pls_diagnostics.md#api-surface).\n")
+        parts.append(":::{card} Reference calculation\n"
+                     "R mdatools 0.15.0 provides T² and Q. It has no DModX output. "
+                     "An analytic calibration example checks DModX.\n:::\n")
+        return "\n".join(parts)
+    parts.append(render_binding_examples(cat, binding))
 
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
@@ -889,7 +976,13 @@ def markdown_table_cell(value: object) -> str:
 
 def parameters_section(cat: dict, binding: dict[str, Any]) -> str:
     """Render the parameters of the entry point that the page imports."""
+    if not cat.get("estimator") and cat["method_id"].startswith(("models.", "aom_pop.")):
+        if direct := article(cat["method_id"]).get("direct_parameters"):
+            return direct
     if cat.get("estimator"):
+        # Both splitters reject a single bin even though the catalogue allows it.
+        if cat["method_id"] in {"splitters.kbins_stratified", "splitters.binned_strat_group_kfold"}:
+            return article(cat["method_id"])["direct_parameters"]
         return parameter_table(cat, article(cat["method_id"])["parameters"])
     lines = [
         f"This table gives the parameters of the Python function `{binding['symbol']}`.",
@@ -903,6 +996,8 @@ def parameters_section(cat: dict, binding: dict[str, Any]) -> str:
         )
         for parameter in binding["parameters"]
     )
+    if cat["method_id"] in {"diagnostics.explain.linear_shap", "diagnostics.explain.model_agnostic"}:
+        lines.extend(["", article(cat["method_id"])["direct_parameters"]])
     return "\n".join(lines)
 
 
@@ -950,22 +1045,35 @@ def render_method_page(spec: dict, cat: dict | None, public_api: Any,
     bib = _legacy_science_record(name)
     if scientific_record is not None:
         bib = dict(scientific_record)
-    elif name in _DETERMINISTIC_SELECTOR_PAGES and cat:
-        bib = _selector_science(bib, cat)
+    elif cat and cat["method_id"].startswith(("models.", "aom_pop.")):
+        bib = scientific_content()[name]
+    elif cat and cat["method_id"].startswith("selection."):
+        bib = _selection_augmentation_science(bib, cat, name)
     title = bib.get("title") or spec.get("desc") or name
     grp = method_group(name)
     grp_label = GROUP_LABELS.get(grp, grp.capitalize())
 
     parts: list[str] = []
     parts.append(f"# `{name}` — {title}\n")
-    parts.append(f"_Group_: **{grp_label}** · "
-                  f"_Registry tolerance_: `{spec.get('rmse_tol')}`")
+    parts.append(f"_Group_: **{grp_label}**")
+    if name not in _PLS_DIAGNOSTIC_PAGES:
+        parts[-1] += f" · _Registry tolerance_: `{spec.get('rmse_tol')}`"
     original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
-    if original:
+    model_page = (cat or {}).get("method_id", "").startswith(("models.", "aom_pop."))
+    selector = (cat or {}).get("method_id", "").startswith("selection.")
+    if name in _RANK_METHOD_PAGES:
+        parts.append(" · No package comparison is available for this ranking.")
+    elif selector:
+        preset = article(cat["method_id"]).get("comparison_preset")
+        if preset:
+            parts.append(f' · Package comparison with `preset="{preset}"`.')
+    elif original:
         parts.append(" · **Original Methods operation**")
     elif published_reference(spec, cat):
         scope = (
-            "published reference" if _stock_selector_profile(cat)
+            "published reference" if _stock_selector_profile(cat) or (
+                model_page and published_reference(spec, cat)["primary"]["draws"] == "deterministic"
+            )
             else "published reference, recorded draws"
         )
         parts.append(f" · _Parity reference_: **{scope}** "
@@ -978,10 +1086,13 @@ def render_method_page(spec: dict, cat: dict | None, public_api: Any,
     parts.append("")
 
     parts.append("## Description\n")
-    parts.append(f"{spec.get('desc') or '_No registry description._'}\n")
+    description = article(cat["method_id"])["purpose"] if model_page or selector else spec.get("desc")
+    parts.append(f"{description or '_No registry description.'}\n")
 
     registry_note = REGISTRY_NOTES.get(name, spec.get("notes"))
-    if registry_note:
+    if name in _PLS_DIAGNOSTIC_PAGES or name in {"approximate_press", "one_se_rule"}:
+        registry_note = None
+    if registry_note and not (model_page or selector):
         parts.append("> **Registry note** — " + registry_note.replace("\n", " ")
                       + "\n")
 
@@ -1007,7 +1118,8 @@ def render_method_page(spec: dict, cat: dict | None, public_api: Any,
         else:
             bib["implementation"] = "Python-only reference; no exported C symbol."
     _append_scientific_sections(parts, bib)
-    parts.extend(catalog_qualification(cat))
+    if name not in _RANK_METHOD_PAGES:
+        parts.extend(catalog_qualification(cat))
 
     parts.append("")
 
@@ -1108,6 +1220,31 @@ _INDEX_PAGE_OVERRIDES: dict[str, str | None] = {
 }
 
 
+def _article_tables(method: dict) -> None:
+    """Prepare the documentation copy shared by the Markdown and site tables."""
+    estimator = method.get("estimator") or {}
+    # Some bounds are exclusive, conditional or have gaps. The article gives
+    # the complete domain in place of the catalogue's inclusive numeric range.
+    authored = article(method["method_id"])
+    described = authored.get("bounds_in_text", ())
+    for param in estimator.get("params", []):
+        if method["method_id"] == "selection.shaving" and param["name"] == "method":
+            param["choices"] = "[SR, VIP, LW, RC]"
+        if param["name"] in described:
+            param.pop("min", None)
+            param.pop("max", None)
+    # The article explains preset behaviour. List only user-settable options.
+    internal = {item["name"] for item in estimator.get("internal", [])}
+    descriptions = authored.get("preset_descriptions", {})
+    for preset in estimator.get("presets", []):
+        if preset["id"] in descriptions:
+            preset["reference"] = descriptions[preset["id"]]
+        if internal:
+            items = preset["fixed"].strip("[]").split(",")
+            public = [item.strip() for item in items if item.split("=")[0].strip() not in internal]
+            preset["fixed"] = "[" + ", ".join(public) + "]"
+
+
 def parse_methods_catalog(path: Path) -> list[dict]:
     """Load per-method declarations in stable ID order."""
     scripts = ROOT / "catalog" / "scripts"
@@ -1115,7 +1252,11 @@ def parse_methods_catalog(path: Path) -> list[dict]:
     try:
         from catalog_loader import load_methods
 
-        return load_methods(path)
+        methods = load_methods(path)
+        for method in methods:
+            if method["method_id"].startswith(("preprocessing.", "augmentation.", "selection.")):
+                _article_tables(method)
+        return methods
     finally:
         sys.path.remove(str(scripts))
 
@@ -1342,6 +1483,9 @@ def documentation_page_for_operator(
 def render_coverage_report(catalog: list[dict], page_for: dict[str, str],
                            content: dict[str, dict[str, str]]) -> str:
     """Small human-readable coverage artifact committed with the corpus."""
+    # Keep the status in the source used by the coverage audit. Only show it
+    # to readers when at least one record is missing.
+    complete = all(page in content for page in page_for.values())
     rows = [
         "# Method documentation coverage\n",
         "This generated report records the documentation source used for each "
@@ -1349,13 +1493,13 @@ def render_coverage_report(catalog: list[dict], page_for: dict[str, str],
         f"- Catalog entries: **{len(catalog)}**",
         f"- Curated scientific records: **{len(content)}**",
         f"- Resolved documentation pages: **{len(set(page_for.values()))}**\n",
-        "| Catalog id | Documentation page | Scientific record |",
-        "|---|---|---|",
+        "| Catalogue ID | Documentation page |" + ("" if complete else " Scientific record |"),
+        "|---|---|" + ("" if complete else "---|"),
     ]
     for method in sorted(catalog, key=lambda item: item["method_id"]):
         page = page_for[method["method_id"]]
-        source = "curated" if page in content else "missing"
-        rows.append(f"| `{method['method_id']}` | [{page}]({page}.md) | {source} |")
+        source = "" if complete else f" {'curated' if page in content else 'missing'} |"
+        rows.append(f"| `{method['method_id']}` | [{page}]({page}.md) |{source}")
     return "\n".join(rows) + "\n"
 
 
@@ -1367,14 +1511,21 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
     ns = method["namespace"]
     notes = (method.get("notes") or "").strip()
     syms = catalog_c_symbols(method)
-    parts = [
-        f"# `{leaf}` — {fq}\n",
-        f"_Namespace_: **`n4m.{ns}`** · _Fully-qualified_: `{fq}` · "
-        f"_Catalog id_: `{method['method_id']}`\n",
-    ]
+    binding = binding_for_catalog(method, public_api)
+    if method["method_id"].startswith(("selection.", "augmentation.")):
+        entry = f"{binding['module']}.{binding['symbol']}"
+        parts = [
+            f"# `{leaf}` — {science['title']}\n",
+            f"_Python_ `{entry}` · _Catalogue ID_ `{method['method_id']}`\n",
+        ]
+    else:
+        parts = [
+            f"# `{leaf}` — {fq}\n",
+            f"_Namespace_: **`n4m.{ns}`** · _Fully-qualified_: `{fq}` · "
+            f"_Catalog id_: `{method['method_id']}`\n",
+        ]
     parts.append("## API surface\n")
     parts.append(render_c_abi_surface(syms) + "\n")
-    binding = binding_for_catalog(method, public_api)
     parts.append(render_binding_examples(method, binding))
     parts.append("### Parameters\n")
     parts.append(parameters_section(method, binding) + "\n")
@@ -1397,21 +1548,6 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
         parts.append(f"_Timing benchmark_: `{reg}`\n")
     parts.append("\n_See also_: [methods index](index.md).")
     return "\n".join(parts)
-
-
-def _catalog_refs(method: dict) -> str:
-    """Short ref tag column for the index (sources of truth, not parity)."""
-    syms = catalog_c_symbols(method)
-    tags: list[str] = []
-    if syms:
-        tags.append("C")
-    py = (method.get("bindings", {}) or {}).get("python", {}) or {}
-    if py.get("module"):
-        tags.append("Py")
-    refs = (method.get("parity", {}) or {}).get("references", []) or []
-    if refs:
-        tags.append("ref")
-    return ", ".join(tags) if tags else "—"
 
 
 # Maintained method aliases, HPO/facade guides, and generated reference reports.
@@ -1466,19 +1602,17 @@ def render_catalog_index(catalog: list[dict],
         role = m["namespace"].split(".")[0]
         by_role[role].append(m)
 
-    total = len(catalog)
+    public = scan_public_api(N4M_PYTHON_DIR)
     out: list[str] = [
         "# Methods catalogue\n",
-        "Every native method in the library, grouped by the `n4m.<role>` "
-        "namespace (ABI 2.0). Each row links to the method's documentation "
-        "page and shows its fully-qualified name "
-        "`n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, "
-        "mathematical principles, binding signatures, and benchmark rows are "
-        "on the linked pages. The [current method-science reference index]"
-        "(scientific-references.md) collects every rendered citation and source "
-        "provenance.\n",
-        f"_Total catalogued native methods_: **{total}**. Additional Python "
-        "reference\nsurfaces are documented where relevant.\n",
+        f"Browse **{len(catalog)}** methods by family. Each row gives the catalogue ID and "
+        "the Python import path. For example, import a role class from `n4m.roles`. "
+        "Follow the method link for parameters, examples and validation. "
+        "See the [scientific reference index](scientific-references.md) for sources.\n",
+        "**Selection and augmentation inputs.** Supervised selectors require finite data "
+        "and a varying response. Local mixup and detector noise reject NaN intensities. "
+        "Other augmenters can propagate missing values. Mixup can spread a missing value "
+        "to a second spectrum. Handle missing values before augmentation.\n",
         "Python facade guides: [AOM calibration contracts](aom_calibration.md), "
         "[moment-based fitting and diagnostics](moments.md), "
         "[moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the "
@@ -1492,24 +1626,20 @@ def render_catalog_index(catalog: list[dict],
         label = ROLE_LABELS.get(role, role)
         members = sorted(by_role[role], key=lambda m: (m["namespace"], m["leaf"]))
         out.append(f"## {label}\n")
-        out.append("| Method | Fully-qualified name | Namespace | Refs |")
-        out.append("|--------|----------------------|-----------|------|")
+        out.append("| Method | Catalogue ID | Python entry point |")
+        out.append("|---|---|---|")
         for m in members:
             leaf = m["leaf"]
             page = page_for.get(m["method_id"], leaf)
-            fq = m["fq_name"]
-            ns = m["namespace"]
-            refs = _catalog_refs(m)
-            out.append(
-                f"| [`{leaf}`]({page}.md) | `{fq}` | `n4m.{ns}` | {refs} |")
+            binding = binding_for_catalog(m, public)
+            entry = f"{binding['module']}.{binding['symbol']}"
+            out.append(f"| [`{leaf}`]({page}.md) | `{m['method_id']}` | `{entry}` |")
         out.append("")
     out.append("---")
     out.append("\nSee the [benchmark overview](../benchmarks/overview.md) "
                "for how parity and timing are measured, and the "
                "[GitHub Pages dashboard](../landing/dashboard.md) for an "
-               "interactive cross-method comparison. The ABI 2.0 namespace "
-               "migration is documented in "
-               "[the ABI-2 migration guide](../MIGRATION_ABI2.md).")
+               "interactive comparison of methods.")
     return "\n".join(out)
 
 
@@ -1645,19 +1775,7 @@ OPERATOR_BIB: dict[str, dict] = {
             "reference spectrum, which is why SNV is robust to sample-to-sample "
             "path-length variation in diffuse-reflectance NIR."),
     },
-    "pp_rnv": {
-        "title": "Robust Normal Variate (RNV)",
-        "paper": "Guo, Q., Wu, W. & Massart, D. L. (1999). *The robust normal "
-                 "variate transform for pattern recognition with near-infrared "
-                 "data*. Analytica Chimica Acta 382(1–2), 87–103.",
-        "principle": (
-            "A median/IQR analogue of SNV: each spectrum is corrected as "
-            "$(\\mathbf{x}_i - \\mathrm{median}(\\mathbf{x}_i)) / "
-            "\\mathrm{IQR}(\\mathbf{x}_i)$. Replacing the mean and standard "
-            "deviation with robust location/scale estimators makes the "
-            "normalisation insensitive to a small number of strong absorption "
-            "bands or outlying channels."),
-    },
+    "pp_rnv": _REMAINING_SCIENCE["pp_rnv"],
     "pp_msc": {
         "title": "Multiplicative Scatter Correction (MSC)",
         "paper": "Geladi, P., MacDougall, D. & Martens, H. (1985). "
@@ -1887,7 +2005,9 @@ def render_operator_page(spec: dict, science: dict[str, str],
     grp = spec["group"]
     grp_label = OPERATOR_GROUP_LABELS.get(grp, grp.capitalize())
     title = science.get("title") or _humanize_class(cls)
-    summary = _docstring_summary(spec["doc"]) or science.get("principle", "")
+    use_article = cat["method_id"].startswith(("preprocessing.", "augmentation.", "selection."))
+    summary = (article(cat["method_id"])["purpose"] if use_article or cat["method_id"] == "splitters.split_splitter"
+               else _docstring_summary(spec["doc"]) or science.get("principle", ""))
     prefix_old_to_new = prefix_old_to_new or {}
     c_prefix = prefix_old_to_new.get(spec["c_prefix"], spec["c_prefix"])
     binding = binding_for_catalog(cat, public_api)
@@ -1911,10 +2031,11 @@ def render_operator_page(spec: dict, science: dict[str, str],
     p.append(render_binding_examples(cat, binding))
 
     record = dict(science)
-    record["implementation"] = (
-        record.get("implementation", "").strip() + "\n\n"
-        f"The ABI-2 implementation is the `{c_prefix}_*` lifecycle in libn4m."
-    ).strip()
+    if not use_article:
+        record["implementation"] = (
+            record.get("implementation", "").strip() + "\n\n"
+            f"The ABI-2 implementation is the `{c_prefix}_*` lifecycle in libn4m."
+        ).strip()
     conditioning = cat and _reference_model().get(cat["method_id"], {}).get("conditioning")
     whittaker = conditioning and conditioning["system"] == "whittaker"
     if whittaker and cat.get("publications"):
@@ -2132,7 +2253,10 @@ def main() -> None:
             m, cat, public_api,
             truth_sources=truth_sources.get(m["name"], {}),
             old_to_new=old_to_new, rename_pattern=rename_pattern,
-            scientific_record=science[m["name"]] if m["name"] in _METHOD_ARTICLE_PAGES else None)
+            scientific_record=science[m["name"]] if (
+                m["name"] in _METHOD_ARTICLE_PAGES
+                or (cat and cat["method_id"].startswith(("models.", "aom_pop.")))
+            ) else None)
         (out_dir / f"{m['name']}.md").write_text(page, encoding="utf-8")
         written.add(m["name"])
 
@@ -2182,7 +2306,7 @@ def main() -> None:
         (out_dir / f"{op['name']}.md").write_text(page, encoding="utf-8")
         written.add(op["name"])
 
-    # Catalog-driven index over the full 209-method namespace surface. The
+    # Catalog-driven index over all documented methods. The
     # catalog is the single source of truth for `namespace` / `leaf` /
     # `fq_name`; the index lists every method grouped by top-level role and
     # links to its page. Methods added during the namespace migration with no

@@ -219,9 +219,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "on_pls": (
-        "Multi-block exploratory modelling that separates globally joint, locally joint, and unique variation.",
-        "Component interpretation is sensitive to block scaling and rank choices; predictive claims require external validation.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Multi-block exploratory modelling that separates globally joint and block-specific variation.",
+        "Component interpretation is sensitive to block scaling and rank choices.",
+        _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "rosa": (
         "Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.",
@@ -360,28 +360,28 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "approximate_press": (
         "Selecting PLS component count from leave-one-out prediction error on small data sets.",
-        "The default performs n refits for every component count and is expensive; legacy mode uses a constant k/n inflation, not individual hat diagonals.",
+        "Counts above the smaller of the column count and n − 2 repeat the last available predictions.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "one_se_rule": (
-        "Choosing a parsimonious component count whose cross-validation error is statistically indistinguishable from the minimum.",
-        "The result depends on fold construction and on how the standard error is computed across genuinely independent validation units.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Choosing a simpler calibration when the mean validation errors are close.",
+        "Use at least two folds. Their training data overlap, so the standard error is only a guide. A NaN makes the corresponding mean undefined and can silently exclude a component count.",
+        _src("cpp/src/core/model_selection.cpp"),
     ),
     "aom_preprocess": (
-        "Automated comparison of candidate spectral preprocessing chains under an explicit validation protocol.",
-        "Searching many chains increases selection bias; every fitted transform and chain choice must be confined to training folds.",
-        _src("cpp/src/core/aom_preprocessing.cpp"),
+        "Apply fixed linear operators on a common wavelength grid.",
+        "The operation uses the supplied operators without fitting them.",
+        _src("cpp/src/core/estimator/aom_adapters.cpp"),
     ),
     "aom_pls": (
         "Joint automated choice of preprocessing and PLS complexity for a defined calibration task.",
         "The selected pipeline is conditional on the candidate grid and validation split and needs an untouched external assessment.",
-        _src("cpp/src/core/aom_preprocessing.cpp"),
+        _src("cpp/src/core/aom_selection.cpp"),
     ),
     "pop_pls": (
-        "Population-based search over PLS model configurations when exhaustive enumeration is impractical.",
-        "Stochastic search has no guarantee of the global optimum and must evaluate candidates on leakage-free validation data.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Study the effect of choosing an operator at each component.",
+        "The greedy choice is permanent and can miss the best sequence.",
+        _src("cpp/src/core/aom_selection.cpp"),
     ),
     "variable_select_vip": (
         "Ranking wavelengths by their aggregate contribution to response-oriented PLS components.",
@@ -528,26 +528,17 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
 }
 
 
-_OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation': 'Cost scales with n refits per component count. The '
-                                         'compatibility-only legacy branch avoids those refits '
-                                         'with a constant k/n residual inflation; it does not '
-                                         'calculate observation-specific leverage h_ii. '
-                                         'Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), '
-                                         'with PRESS pooled across responses. Four cases with one '
-                                         'to five components pass, including duplicate channels '
-                                         '(max absolute 7.4e-13). On the separate 40 by 60 reflectance '
-                                         'design, R pls is less accurate than n4m at rank four. Against '
-                                         '50- and 80-digit fold refits, the maximum absolute PRESS errors '
-                                         'are 8.5373e-12 for R and 4.1078e-15 for n4m.',
+_OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation': 'PRESS sums squared held-out errors over rows and responses. '
+                                         'RMSE divides PRESS by the number of predictions before '
+                                         'taking the square root. `selected_n_components` gives '
+                                         'the first count with minimum PRESS.',
                        'paper': 'Allen, D. M. (1974). *The relationship between variable selection '
                                 'and data augmentation and a method for prediction*. Technometrics '
                                 '16(1), 125–127. Verified primary link: '
                                 '[https://doi.org/10.1080/00401706.1974.10489157](https://doi.org/10.1080/00401706.1974.10489157).',
-                       'principle': 'The default path computes prediction residual error sums of '
-                                    'squares by leaving out each observation, refitting PLS, and '
-                                    'predicting the held-out row for every requested component '
-                                    'count. This is direct LOO PRESS rather than a hat-matrix '
-                                    'shortcut.',
+                       'principle': 'Despite its name, the procedure refits SIMPLS once per omitted row. '
+                                    'Each fit centres X and y on the remaining rows without scaling. '
+                                    'It predicts the omitted row for every requested component count.',
                        'title': 'PRESS by leave-one-out refitting'},
  'bagging_pls': {
      'paper': 'Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), '
@@ -562,7 +553,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'bipls_select': {'paper': 'Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward '
                            'interval partial least squares and genetic algorithms for the '
                            'selection of relevant spectral regions*. Journal of Chemometrics '
-                           '18(11), 486–497. Verified primary link: '
+                           '18(11), 486–497. DOI '
                            '[https://doi.org/10.1002/cem.893](https://doi.org/10.1002/cem.893).'},
  'boosting_pls': {'implementation': (
                       r"`n4m_ensemble_boosting_pls_fit` (role regressor, state `n4mm`). "
@@ -616,8 +607,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                   'references](../parity/selector_published_references.md)).',
                 'paper': 'Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). '
                          '*A partial least squares based algorithm for parsimonious variable '
-                         'selection*. Algorithms for Molecular Biology 6, 27. Verified primary '
-                         'link: '
+                         'selection*. Algorithms for Molecular Biology 6, 27. DOI '
                          '[https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). '
                          'The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. '
                          'Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., '
@@ -651,8 +641,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                    'references](../parity/selector_published_references.md)).',
                  'paper': 'Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening '
                           'using competitive adaptive reweighted sampling method for multivariate '
-                          'calibration*. Analytica Chimica Acta 648(1), 77–84. Verified primary '
-                          'link: '
+                          'calibration*. Analytica Chimica Acta 648(1), 77–84. DOI '
                           '[https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).',
                  'principle': 'With A = min(n, p, `n_components`) and Q = floor(0.9 n), each of '
                               'the `n_runs` runs draws Q calibration rows (Monte Carlo sampling) '
@@ -745,10 +734,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'ds': {'paper': 'Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). *Multivariate instrument '
                  'standardisation*. Analytical Chemistry 63(23), 2750–2756. Verified primary link: '
                  '[https://doi.org/10.1021/ac00023a016](https://doi.org/10.1021/ac00023a016).'},
- 'ecr': {'implementation': 'The earlier scalar formula mixing $w^TX^TXw$ with $w^TX^TY$ was '
-                           'dimensionally incomplete for multivariate Y. The matrix H above is the '
-                           'authoritative implemented criterion.',
-         'paper': 'Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). *Uncover the path from PCR to PLS '
+ 'ecr': {'paper': 'Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). *Uncover the path from PCR to PLS '
                   'via elastic component regression*. Chemometrics and Intelligent Laboratory '
                   'Systems 104(2), 341--346. DOI '
                   '[10.1016/j.chemolab.2010.08.003](https://doi.org/10.1016/j.chemolab.2010.08.003).',
@@ -761,12 +747,12 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                    'paper': 'Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An '
                             'ensemble of Monte Carlo uninformative variable elimination for '
                             'wavelength selection*. Analytica Chimica Acta 612(2), 121–125. '
-                            'Verified primary link: '
+                            'DOI '
                             '[https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). '
                             'UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., '
                             'Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative '
                             'variables for multivariate calibration*. Analytical Chemistry 68(21), '
-                            '3851–3858. Verified primary link: '
+                            '3851–3858. DOI '
                             '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).',
                    'principle': 'Each of K members adds p artificial columns by default, drawing '
                                 'entries uniformly from [0, noise_scale] with noise_scale=1e-10. '
@@ -826,7 +812,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'references](../parity/selector_published_references.md)).',
                'paper': 'Leardi, R. (2000). *Application of genetic algorithm–PLS for feature '
                         'selection in spectral data sets*. Journal of Chemometrics 14(5–6), '
-                        '643–655. Verified primary link: '
+                        '643–655. DOI '
                         '[https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). '
                         'The hybrid algorithm with backward stepwise elimination: Leardi, R. & '
                         'Lupiáñez González, A. (1998). *Genetic algorithms applied to feature '
@@ -854,7 +840,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'documented fit is deterministic for fixed inputs and parameters.',
              'paper': 'Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 '
                       '(Gaussian Processes). — combined with a preliminary PLS dimensionality '
-                      'reduction for spectroscopy. Verified primary link: '
+                      'reduction for spectroscopy. '
                       '[https://link.springer.com/book/9780387310732](https://link.springer.com/book/9780387310732).',
              'principle': 'The method first obtains PLS scores and performs Gaussian-process '
                           'regression in that reduced space with a unit-amplitude kernel, '
@@ -922,7 +908,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               'Engelsen, S. B. (2000). *Interval partial least-squares regression '
                               '(iPLS): a comparative chemometric study with an example from '
                               'near-infrared spectroscopy*. Applied Spectroscopy 54(3), 413–419. '
-                              'Verified primary link: '
+                              'DOI '
                               '[https://doi.org/10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).'},
  'ipw_select': {'implementation': '`cpp/src/core/ipw_selection.cpp`, the regression-coefficient '
                                   'filter (`filter = "RC"`). Primary reference: R plsVarSel 0.10 '
@@ -937,7 +923,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                 'paper': 'Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative '
                          'predictor weighting (IPW) PLS: a technique for the elimination of '
                          'useless predictors in regression problems*. Journal of Chemometrics '
-                         '13(2), 165–184. Verified primary link: '
+                         '13(2), 165–184. DOI '
                          '[https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).',
                 'principle': 'With s the column standard deviations of X, the weights start at z = '
                              's / Σ s (X and y standardized when `scale` is true). Each iteration '
@@ -967,8 +953,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'iriv_select': {'paper': 'Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. '
                           'S., Lu, H. M. & Xu, Q. S. (2014). *A strategy that iteratively retains '
                           'informative variables for selecting optimal variable subset in '
-                          'multivariate calibration*. Analytica Chimica Acta 807, 36–43. Verified '
-                          'primary link: '
+                          'multivariate calibration*. Analytica Chimica Acta 807, 36–43. DOI '
                           '[https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).'},
  'kernel_pls_rbf': {'implementation': 'The fit is the SIMPLS recursion of `pls::plsr(method = "simpls")` '
                                       'applied to the centred Gram matrix as the design '
@@ -1255,16 +1240,15 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'in-sample predictions and the RMSE.')},
  'on_pls': {'paper': 'Löfstedt, T. & Trygg, J. (2011). *OnPLS — a novel multiblock method for the '
                      'modelling of predictive and orthogonal variation*. Journal of Chemometrics '
-                     '25(8), 441–455. Verified primary link: '
+                     '25(8), 441–455. '
                      '[https://doi.org/10.1002/cem.1388](https://doi.org/10.1002/cem.1388).'},
  'one_se_rule': {'paper': 'Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of '
                           'Statistical Learning*, 2nd ed., Springer, §7.10. Verified primary link: '
                           '[https://doi.org/10.1007/978-0-387-84858-7](https://doi.org/10.1007/978-0-387-84858-7).'},
  'opls': {'implementation': (
-              '`Algorithm.OPLS`, `Solver.NIPALS` and `Deflation.ORTHOGONAL`. Primary: R '
-              '`ropls::opls` 1.34.0 for one response, one predictive and one orthogonal component. '
-              'Centered-only and autoscaled profiles pass on held-out predictions, with max '
-              'absolute 9.4e-15 at atol 1e-12 + rtol 1e-10.'),
+              'The comparison with R ropls 1.34.0 uses one response, one predictive component '
+              'and one orthogonal component. Both centred and autoscaled fits are compared on '
+              'held-out spectra.'),
           'paper': 'Trygg, J. & Wold, S. (2002). *Orthogonal projections to latent structures '
                    '(O-PLS)*. Journal of Chemometrics 16(3), 119--128. DOI '
                    '[10.1002/cem.695](https://doi.org/10.1002/cem.695).'},
@@ -1361,7 +1345,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                  r"for censored data*. Bioinformatics 31(3), 397--404. DOI "
                  r"[10.1093/bioinformatics/btu660](https://doi.org/10.1093/bioinformatics/btu660). "
                  r"The documentation of `plsRcox::coxplsDR` cites it for the deviance-residual "
-                 r"route. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). "
+                 r"method. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). "
                  r"*Partial Least Squares Regression for Cox Models and Related Techniques*. "
                  r"DOI [10.32614/CRAN.package.plsRcox](https://doi.org/10.32614/CRAN.package.plsRcox)." "\n\n"
                  r"Cox model and Breslow ties: Cox, D. R. (1972). *Regression models and "
@@ -1434,13 +1418,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'pls_lda': {'paper': 'Barker, M. & Rayens, W. (2003). *Partial least squares for discrimination*. '
                       'Journal of Chemometrics 17(3), 166--173. DOI '
                       '[10.1002/cem.785](https://doi.org/10.1002/cem.785).'},
- 'pls_logistic': {'implementation': 'Probabilities are produced by the multinomial softmax head in '
-                                    '`cpp/src/core/pls_logistic.cpp`. Component count, '
-                                    'regularization, and convergence settings all affect '
-                                    'calibration.',
+ 'pls_logistic': {'implementation': 'The slope penalty is fixed at 1e-4.',
                   'paper': 'Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS '
                            'generalised linear regression*. Computational Statistics & Data '
-                           'Analysis 48(1), 17–46. Verified primary link: '
+                           'Analysis 48(1), 17–46. '
                            '[https://doi.org/10.1016/j.csda.2004.02.005](https://doi.org/10.1016/j.csda.2004.02.005).',
                   'principle': 'The implementation extracts a fixed PLS score matrix, then fits a '
                                'ridge-regularized multinomial logistic model on those scores with '
@@ -1489,7 +1470,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                         r"row raises a $T^2$ alarm, a $Q$ alarm, or a combined alarm when the "
                         r"statistic is strictly greater than its limit. The reference statistics "
                         r"are in-sample for the PLS model."),
-                    'title': 'PLS monitoring (Hotelling T² and Q with empirical limits)'},
+                    'title': 'PLS monitoring with Hotelling T² and Q limits'},
  'pls_qda': {'implementation': 'SIMPLS fits centered one-hot targets. The QDA head uses '
                                'empirical class priors and sample covariances in latent space. '
                                'It requires positive definite covariances on the resolved '
@@ -1497,7 +1478,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
              'paper': 'Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome '
                       'with microarray data: a partial least squares discriminant analysis '
                       '(PLS-DA) approach*. Human Genetics 112, 581--592. DOI '
-                      '[10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9).',
+                      '[10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9). Background on PLS-DA.',
              'principle': 'PLS first supplies a low-dimensional supervised score space. QDA then '
                           'estimates a separate mean and sample covariance for each class and '
                           'compares Gaussian discriminant scores including the empirical log class '
@@ -1505,7 +1486,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'pso_select': {'implementation': 'The selector scores each mask by PLS CV RMSE. The fitted result exposes the count of minimum-size repairs.',
                 'paper': 'Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the '
                          'particle swarm algorithm*. IEEE International Conference on Systems, '
-                         'Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: '
+                         'Man, and Cybernetics, vol. 5, 4104–4108. DOI '
                          '[https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). '
                          'Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE '
                          'ICNN 1995, vol. 4, 1942–1948. '
@@ -1538,7 +1519,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'reversible jump Markov chain Monte Carlo-like approach for '
                                  'variable selection with applications to gene selection and '
                                  'disease classification*. Analytica Chimica Acta 740, 20–26. '
-                                 'Verified primary link: '
+                                 'DOI '
                                  '[https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).',
                         'principle': 'The chain starts from `initial_size` random variables (at '
                                      'least 2). Each of the `n_iterations` steps draws a candidate '
@@ -1573,14 +1554,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           'paper': 'Phipson, B. & Smyth, G. K. (2010). *Permutation p-values '
                                    'should never be zero: calculating exact p-values when '
                                    'permutations are randomly drawn*. Statistical Applications in '
-                                   'Genetics and Molecular Biology 9(1), article 39. Verified '
-                                   'primary link: '
-                                   '[https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585). '
-                                   'Westad, F. & Martens, H. (2000), JNIRS 8(2), 117–124 '
-                                   '([https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271)), '
-                                   'formerly cited here, describes a different method: '
-                                   'jack-knife significance tests of PLS coefficients in '
-                                   'cross-validation (R pls `jack.test`).',
+                                   'Genetics and Molecular Biology 9(1), article 39. DOI '
+                                   '[https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585).',
                           'principle': 'The PLS model is fitted on the observed responses, and the '
                                        'score of each variable is the largest absolute regression '
                                        'coefficient over the responses. The responses are permuted '
@@ -1604,8 +1579,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                   'references](../parity/selector_published_references.md)).',
                 'paper': 'Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). '
                          '*A partial least squares based algorithm for parsimonious variable '
-                         'selection*. Algorithms for Molecular Biology 6, 27. Verified primary '
-                         'link: '
+                         'selection*. Algorithms for Molecular Biology 6, 27. DOI '
                          '[https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).',
                 'principle': 'REP-PLS runs the BVE-PLS VIP elimination path on `n_repeats` '
                              'independent calibration/test splits. On each split the chosen step '
@@ -1620,9 +1594,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'and the selected PLS solver. It fits the augmented matrices '
                                  'without re-centring and maps coefficients back to the original units.',
                'paper': 'Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased '
-                        'estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. — '
-                        'combined with PLS via Tikhonov regularisation of the inner regression. '
-                        'Verified primary link: '
+                        'estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. '
                         '[https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).',
                'principle': 'The method augments the configured training design with '
                             '$\\sqrt{\\lambda}\\mathbf I_p$ rows in X and matching zero rows in Y, '
@@ -1709,7 +1681,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                            'Du, Y. (2012). *Stability competitive adaptive reweighted sampling '
                            '(SCARS) and its applications to multivariate calibration of NIR '
                            'spectra*. Chemometrics and Intelligent Laboratory Systems 112, 48–54. '
-                           'Verified primary link: '
+                           'DOI '
                            '[https://doi.org/10.1016/j.chemolab.2012.01.002](https://doi.org/10.1016/j.chemolab.2012.01.002).',
                   'principle': 'Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random '
                                'subsets of floor(n · `sample_ratio`) rows. The stability of '
@@ -1725,14 +1697,14 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'shaving_select': {'paper': 'Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review '
                              'of variable selection methods in partial least squares regression*. '
                              'Chemometrics and Intelligent Laboratory Systems 118, 62–69 (§3.2 '
-                             'Shaving). Verified primary link: '
+                             'Shaving). DOI '
                              '[https://doi.org/10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010).'},
  'sipls_select': {'paper': 'Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & '
                            'Engelsen, S. B. (2000). *Interval partial least-squares regression '
                            '(iPLS): a comparative chemometric study with an example from '
                            'near-infrared spectroscopy*. Applied Spectroscopy 54(3), 413–419 — '
                            'same paper as `interval_select`; siPLS is the synergy-combinations '
-                           'extension proposed in §3. Verified primary link: '
+                           'extension proposed in §3. DOI '
                            '[https://doi.org/10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).'},
  'so_pls': {'paper': ('Næs, T., Tomic, O., Mevik, B.-H. & Martens, H. (2011). *Path modelling by '
                       'sequential PLS regression*. Journal of Chemometrics 25(1), 28–40. DOI '
@@ -1774,8 +1746,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'spa_select': {'paper': 'Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., '
                          'Chame, H. C. & Visani, V. (2001). *The successive projections algorithm '
                          'for variable selection in spectroscopic multicomponent analysis*. '
-                         'Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. Verified '
-                         'primary link: '
+                         'Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI '
                          '[https://doi.org/10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).'},
  'sparse_pls_da': {'implementation': (
                        r"`n4m_estimators_sparse_pls_da_fit` (role classifier). Parameters: "
@@ -1871,7 +1842,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'st_select': {'implementation': 'The direct function takes n_components, a shrink grid, n_segments and the seed used to generate CV segments.',
                'paper': 'Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a '
                         'multi-directional nearest shrunken centroid type classifier via PLS*. '
-                        'Journal of Chemometrics 22(1), 54–62. Verified primary link: '
+                        'Journal of Chemometrics 22(1), 54–62. DOI '
                         '[https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).',
                'principle': 'For each shrinkage s of the `shrink` grid and each component, the '
                             "loading weight w = X'u / max |X'u| of the centred, deflated X is "
@@ -1902,8 +1873,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                       'paper': 'Cai, W., Li, Y. & Shao, X. (2008). *A variable selection method '
                                'based on uninformative variable elimination for multivariate '
                                'calibration of near-infrared spectra*. Chemometrics and '
-                               'Intelligent Laboratory Systems 90(2), 188–194. Verified primary '
-                               'link: '
+                               'Intelligent Laboratory Systems 90(2), 188–194. DOI '
                                '[https://doi.org/10.1016/j.chemolab.2007.10.001](https://doi.org/10.1016/j.chemolab.2007.10.001).',
                       'principle': 'Each of `n_runs` Monte Carlo runs draws a random permutation '
                                    'of the m rows and keeps the first floor(m * `ratio`) as a '
@@ -1949,7 +1919,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                    'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
                          'B. M. & Sterna, C. (1996). *Elimination of uninformative variables for '
                          'multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. '
-                         'Verified primary link: '
+                         'DOI '
                          '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).',
                 'principle': 'X is augmented with `noise_features` artificial variables (0 means '
                              'as many as X has columns) drawn as `noise_scale` · U(0, 1), without '
@@ -1980,7 +1950,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                   'weights orthonormalized in component order for the same calculation.',
      'paper': 'Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: '
                                   'a basic tool of chemometrics*. Chemometrics and Intelligent '
-                                  'Laboratory Systems 58(2), 109–130. Verified primary link: '
+                                  'Laboratory Systems 58(2), 109–130. DOI '
                                   '[https://doi.org/10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439(01)00155-1).'},
  'vissa_select': {'implementation': "`cpp/src/core/vissa_selection.cpp`, a port of the authors' "
                                     'MATLAB code of 3 April 2014 that the paper links (`vissa.m`, '
@@ -1999,7 +1969,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                   'paper': 'Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel '
                            'variable selection approach that iteratively optimizes variable space '
                            'using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. '
-                           'Verified primary link: '
+                           'DOI '
                            '[https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).',
                   'principle': 'Each step draws `n_submodels` sub-models (5000) by weighted binary '
                                'matrix sampling: variable j enters a sub-model with its current '
@@ -2032,8 +2002,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                 'paper': 'Andries, J. P. M. & Vander Heyden, Y. (2011). *Improved variable '
                          'reduction in partial least squares modelling based on '
                          'predictive-property-ranked variables and adaptation of partial least '
-                         'squares complexity*. Analytica Chimica Acta 705(1–2), 292–305. Verified '
-                         'primary link: '
+                         'squares complexity*. Analytica Chimica Acta 705(1–2), 292–305. DOI '
                          '[https://doi.org/10.1016/j.aca.2011.06.037](https://doi.org/10.1016/j.aca.2011.06.037).',
                 'principle': 'The code runs sequential PLS1/NIPALS: for each component it '
                              'normalizes $w=X^\\top y$, forms $t=Xw$, estimates loadings, and '
@@ -2131,8 +2100,8 @@ REGISTRY_NOTES = {
         "Strictly separated risk sets return `N4M_ERR_CONVERGENCE_FAILED`."
     ),
     "pls_monitoring": (
-        "R `mdatools::pls` 0.15.0 is compared on centred data (statistics, empirical limits and alarms). "
-        "Its stock moment-based limits and its uncentred T² are other definitions."
+        "The comparison with mdatools 0.15.0 covers T², Q and four types of limit. "
+        "Use `any_alarms` for the joint decision with `ddmoments` or `ddrobust`."
     ),
     "sparse_pls_da": (
         "With `classifier='lda'` and `select='simpls'`, R spls 2.3-2 agrees exactly on "

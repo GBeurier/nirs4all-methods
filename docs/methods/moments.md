@@ -1,6 +1,6 @@
 # moments
 
-Native moment substrate for exact row-additive linear screens.
+Compute column sums and cross-products for linear models from rows of predictors and responses.
 
 ## ABI
 
@@ -25,7 +25,7 @@ Scalars:
 - `n_features`
 - `n_targets`
 
-## Exact Fold Subtraction
+## Fold subtraction
 
 The raw buffers are additive over rows. A train fold can therefore be computed
 as:
@@ -35,8 +35,9 @@ as:
 3. `train = n4m_lowlevel_moments_subtract(all, heldout)`
 
 `n4m_lowlevel_moments_subtract` subtracts only raw sums/products and then recomputes
-`x_mean`, `y_mean`, `cxx`, `cxy` and `cyy` from the remaining row count. This is
-the important train-only centering invariant for PLS/Ridge screening.
+`x_mean`, `y_mean`, `cxx`, `cxy` and `cyy` from the remaining row count. The result agrees with computing the training moments directly up to rounding.
+Large offsets can cause cancellation. Subtract a common fixed offset before
+computing either set of moments.
 
 ## Python
 
@@ -109,5 +110,4 @@ keeps the decoded chains, so you can compare it later or fit its winner again.
 
 The default build accumulates in F64 on CPU. In CUDA-enabled builds the Gram
 products (`X'X`, `X'Y`, `Y'Y`) use the existing compile-time `linalg` dispatch
-to cuBLAS. This is a reusable moment substrate, not yet the fused batched CUDA
-operator-chain sweep.
+to cuBLAS.

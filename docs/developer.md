@@ -30,7 +30,6 @@ FANOVA
 MIXED_EFFECTS
 RANKING
 SHARED_SCORING_CONTRACT
-COMPONENT_ANALYSIS_VALIDATION
 architecture/inputs_and_state
 architecture/overview
 architecture/memory_model
@@ -43,8 +42,6 @@ native-default-r2
 benchmarks/index
 benchmarks/overview
 benchmarks/local-qualification-1-6-1
-benchmarks/cli-slowdowns
-benchmarks/representative_nirs_pca
 landing/dashboard
 dashboard_contract
 integration_boundaries

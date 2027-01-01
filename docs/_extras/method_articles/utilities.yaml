@@ -38,10 +38,10 @@ utilities.concentration_sampler:
       Correlation matrix of the logarithms, row by row. Empty means independent. A matrix that is not
       positive semidefinite is refused.
     seed: Seed that makes random draws reproducible.
-  validation: |-
-    With the same seed, the draws of all laws agree with the generator of NumPy within 2e-15. On 20,000 samples, the
-    margins of the Dirichlet law follow the beta law and the log-ratios of the logistic-normal law follow the normal
-    law (Kolmogorov-Smirnov test).
+  validation: >-
+    For 500 draws with seed 42 and Dirichlet parameters (2, 3, 4), the maximum absolute difference from
+    `numpy.random.default_rng(42).dirichlet` in NumPy 1.26.4 was 2.3e-16 or less. When a parameter is 1
+    or smaller, the same seed can produce different draws from the same law.
 
 utilities.target_sampler:
   purpose: Make the target of simulated samples, a number or an ordered class, from their concentrations.
@@ -117,7 +117,7 @@ utilities.hotelling_t2:
   when_to_use: |-
     Flagging multivariate score-space extremes directly from a calibration matrix when no PLS model object is involved.
 
-    The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats the same input as both PCA fit and scored set.
+    Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\le k\le p$ with $k<n$. This procedure fits and scores the same rows. For separate reference and query spectra use [PCA monitoring](diagnostics_pca_monitor.md).
 
     The finite-sample F limit assumes the classical approximately normal model.
 
@@ -147,10 +147,10 @@ utilities.hotelling_t2:
 utilities.moments:
   purpose: >-
     Accumulate additive calibration summaries that preserve the cross-products required by linear models.
-  when_to_use: |-
-    Auditable aggregation and replay of moment-compatible linear calibration calculations.
-
-    Moments do not retain row identities, nonlinear transformations, or arbitrary fold structure. Merging statistics is only valid for identically defined feature spaces and preprocessing; it cannot recover information discarded upstream.
+  when_to_use: >-
+    Combine batches with identical columns and preprocessing. Subtracting held-out raw moments and then
+    centring gives the training moments up to rounding. Large offsets can cause a loss of precision.
+    Subtract the same fixed constant from each batch before accumulation.
   principle: >-
     Accumulate quantities such as sample count, feature sums, cross-products, and response cross-products
     so compatible linear fits can be computed or updated without retaining every original row.
@@ -165,7 +165,7 @@ utilities.q_residuals:
   when_to_use: |-
     Detecting observations whose variation lies outside a retained PCA subspace, complementing score-space Hotelling T².
 
-    The implementation requires `rows >= cols` and fits/scores the same matrix.
+    Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\le k\le p$ with $k<n$. This procedure fits and scores the same rows. For separate reference and query spectra use [PCA monitoring](diagnostics_pca_monitor.md). At small tail probabilities the limit can be much too high.
 
     When no residual direction is resolved ($k=p$, constant X, or numerical rank at most $k$), Q and the UCL are exactly 0, a documented state rather than a measurement; Q values at or below $(16\max(n,p)\,\varepsilon\,\sigma_1)^2$ are rounding noise.
 
@@ -230,10 +230,11 @@ utilities.ragged_summary:
 
 utilities.signal_type_detector:
   purpose: Estimate the likely representation of supplied spectra from their observed values and profiles.
-  when_to_use: |-
-    Advisory detection of likely raw signal units before choosing absorbance or percentage conversion in an ingestion workflow.
-
-    Reflectance and transmittance ranges overlap, so classification is inherently ambiguous. Water-band cues assume wavelengths in nm and representative NIR coverage. The enum contains additional types that this heuristic does not currently score.
+  when_to_use: >-
+    Reflectance and transmittance overlap in range. Without an axis, many reflectance spectra remain
+    `UNKNOWN`. In a synthetic test, fractional and percent reflectance scored 0.40 and 0.63, both below
+    the default confidence threshold of 0.70. Set `wavelength_unit` to `nm` (default), `um` or `cm-1`.
+    The procedure converts the axis to nanometres for the water-band checks.
   principle: >-
     NaN-skipping global min, max, mean, and standard deviation first detect centered, standardized, or
     derivative-like data and return `UNKNOWN`. Otherwise range/mean rules score absorbance, fractional/percent
@@ -250,17 +251,19 @@ utilities.signal_type_detector:
 
 utilities.sweep:
   purpose: Search a declared calibration grid using a common held-out scoring criterion.
-  when_to_use: |-
-    Small, explicit hyperparameter or method grids where the complete candidate record is needed for audit and comparison.
-
-    A sweep increases selection-induced optimism; use nested or held-out evaluation. It cannot make an under-specified grid represent an untested method family and should not be confused with Bayesian optimization.
+  when_to_use: >-
+    The five default folds are contiguous blocks of rows. Sorted data can give misleading scores.
+    Shuffle independent samples first or supply `fold_ids` that respect the sampling design. Use
+    independent validation to estimate error after selection.
   principle: >-
-    Evaluate every configuration in a declared finite grid under the supplied validation plan, collect
-    scores and diagnostics, then expose a deterministic ranked table rather than silently choosing a configuration.
+    Cross-validation scores each Ridge penalty or PLS component count by the square root of the mean
+    squared error over all held-out rows and targets. The result gives every score and selects the first
+    candidate with the lowest RMSE. Unless `score_only=True`, it refits that candidate on all rows and
+    returns coefficients and predictions.
   mathematics: >-
-    Compare each candidate's held-out score under the same validation plan, keeping the candidate with
-    the best score according to the measure's direction. Use independent validation to estimate error
-    after this search.
+    Ridge minimizes $\|Y_c-X_s B\|_F^2+\lambda\|B\|_F^2$ with a sum of squared residuals. By default
+    each training fold centres the responses and standardizes predictors using the population SD
+    (divisor $n_{\rm train}$). With `scale_x=False` the penalty applies in the original predictor units.
   quantitative: true
   parameters:
     center_x: Subtract the column mean of X before fitting.
@@ -275,24 +278,27 @@ utilities.sweep:
   reference_notes: >-
     plsdof 0.5-0 ridge.cv qualifies the explicitly centered, predictor-scaled Ridge path with equal-size folds and multiple penalties. The native sweep can also score a single penalty, pool uneven folds and evaluate PLS candidates.
   validation: >-
-    1/1 role comparison passed across all five penalties. Maximum absolute 1.24900e-15 and relative 8.08807e-15. The package singleton call fails when indexing its coefficient vector.
+    On five penalties the largest absolute difference from `plsdof` 0.5-0 was 1.25e-15.
 
 utilities.transfer_metrics:
   purpose: >-
     Compare representations across instruments or campaigns using similarity or neighbourhood diagnostics.
   when_to_use: >-
-    Use paired linear CKA for row-aligned representations of the same specimens. Covariance comparison
-    can use unpaired populations, while prefix-based trustworthiness assumes correspondence for the compared
-    points.
+    Trustworthiness and Procrustes disparity compare row i with row i up to the shorter row count, even
+    with `paired=false` (default). Ignore both for unpaired data. Procrustes uses at most the first two
+    components. Trustworthiness requires `1 <= k_neighbors < min(n_source, n_target) / 2`.
   principle: >-
-    Declare equal, corresponding row order with `paired=true`. Linear CKA then compares the centered input
-    representations. The separate-PCA covariance metric `covariance_similarity` also accepts unpaired
-    domains. Trustworthiness compares the common-length prefix of the separately fitted PCA scores and
-    requires `1 <= k_neighbors < min(n_source, n_target) / 2`.
+    Set `paired=true` only for the same specimens in matching order and equal row counts. For centred
+    input matrices $X,Y$, linear CKA is $\|X^\top Y\|_F^2/(\|X^\top X\|_F\|Y^\top Y\|_F)$. Unpaired or
+    constant inputs give NaN for CKA.
   mathematics: >-
-    For paired centred representations $X,Y$, linear CKA divides $\|X^\top Y\|_F^2$ by $\|X^\top X\|_F\|Y^\top
-    Y\|_F$. For unpaired samples, compare covariance matrices in matching coordinates. Trustworthiness
-    penalizes output neighbours that were distant in the reference representation.
+    Fit PCA separately to each set. Let $a,b$ be the retained component variances in descending order
+    (sample divisor $n-1$ in each set). Define $c(a,b)=a^\top b/(\|a\|_2\|b\|_2)$. Then `rv_coefficient`
+    is $c(a,b)$ and `covariance_similarity` is $c(a^2,b^2)$ with elementwise squares. A zero denominator
+    gives NaN. Both can equal one for unrelated spectral directions or after multiplying one set by
+    three. Use `grassmann_distance` to compare directions on a common feature axis. The RV here compares
+    variance profiles. The Robert–Escoufier RV for paired rows uses the cross-products between the two
+    tables.
   quantitative: true
   parameters:
     compute_trust: Compute the neighbourhood rank statistic. False skips its neighbour bound and omits trustworthiness from the result.
@@ -306,12 +312,11 @@ utilities.transfer_metrics:
     `spread_distance` and `evr_source`.
 utilities.transfer_choice:
   purpose: Rank the preprocessing that brings the spectra of a second instrument close to those of the first one.
-  when_to_use: |-
-    Use it before a calibration is applied to another instrument, when no sample was measured on both. It needs spectra of
-    each instrument on the same channels, and no target.
-
-    The score compares spectra. It does not say that a model predicts well after these steps: a strong derivative can bring
-    two instruments together and lose the property of interest. Validate the first chains with a model.
+  when_to_use: >-
+    Use spectra measured on the same channels by two instruments. Covariance similarity ignores spectral
+    directions and overall scale. Smoothing or a second derivative can concentrate variance in a few
+    components while removing information about the target. Check the highest scoring chains on samples
+    with measured reference values.
   principle: |-
     Each candidate is fitted on the spectra of the first instrument (`X`) and applied to both instruments. The two sets are
     then measured as in `transfer_metrics`, and the score compares each measure with that of the spectra without a step.
@@ -323,17 +328,12 @@ utilities.transfer_choice:
 
     With `depth` above one, the `keep` best candidates are also tried one after the other. The spectra without a step are
     always in the ranking.
-  mathematics: |-
-    Let $d$ be a distance after the steps and $d_0$ the same distance without a step. The part of the distance that the
-    steps remove is $r(d)=(d_0-d)/d_0$, kept between $-1$ and $1$. With $c$ the centroid distance, $s$ the spread distance,
-    $a$ the covariance similarity and $v$ the explained variance ratio of the first instrument, the score is
-
-    $$
-    w_c\,r(c)+w_a\,a+w_s\,r(s)+w_v\min(v/v_0,1)
-    $$
-
-    When $d_0$ is below $10^{-10}$, $r(d)=-\min(d,1)$. When $v_0$ is below $10^{-10}$, the last term is zero. A covariance
-    similarity that is not finite counts as zero. A chain whose other measures are not finite has no score.
+  mathematics: >-
+    For centroid distance $d$, spread distance $s$, covariance similarity $C$ and source explained
+    variance ratio $e$, the default score is $0.4r(d)+0.3C+0.2r(s)+0.1h(e)$. Subscript 0 denotes the
+    unprocessed data. Use $r(x)=1-x/x_0$ clipped to $[-1,1]$ and $h(e)=\min(1,e/e_0)$. For
+    $x_0<10^{-10}$ use $r(x)=-\min(x,1)$. For $e_0<10^{-10}$ use 1 if $e$ is also below that threshold
+    and 0 otherwise. A nonfinite $C$ counts as zero. The other three inputs must be finite.
   quantitative: true
   parameters:
     n_components: Number of principal components of the measures.

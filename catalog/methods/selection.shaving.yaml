@@ -43,10 +43,7 @@ bindings: {}
 publications:
   - "Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in Partial Least Squares Regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. DOI [10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010)."
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
-notes: |
-  Repeated shaving of variables, as R plsVarSel `shaving` (Mehmood et al. 2012, 2020). At each step a kernel PLS model is cross-validated, with components chosen by CV or fixed. The variables are ranked by the filter: selectivity ratio on raw X, VIP, |loading weights| or |regression coefficients| (sMC is refused). The max(1, round(prop * left)) lowest are removed until `min_left` remain, a fraction of the columns when below 1. The subset at the last minimum CV RMSE is selected. The direct C signature is (X, Y, n_components, method, prop, min_left, comp_type, n_segments, seed): the seed draws the random CV segments, and the role adapter also takes `fold_ids`.
-
-  The primary is R plsVarSel 0.10.0 `shaving` (pls 2.8-5), written by the method authors; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 9.99e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+notes: "Remove the lowest-ranked variables until min_left remain. The default selectivity ratio uses uncentred X.\n\nThe comparison with plsVarSel 0.10.0 shaving uses matching validation folds."
 c_surface:
   - "n4m_feature_selection_shaving_select_v2"
   - "n4m_feature_selection_shaving_select"

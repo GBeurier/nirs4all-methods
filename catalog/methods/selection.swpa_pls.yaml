@@ -49,7 +49,7 @@ notes: |
   adaptation of the paper's PLS-LDA procedure. The plsvarsel preset uses
   paired signed ranks and sets permutation_rule=cumulative_prefixes to match
   plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
-  p-values of zero and decreasing-p fallback. Use this preset for stock replay.
+  p-values of zero and decreasing-p fallback. Use this preset to reproduce plsVarSel 0.10.0.
 c_surface: "none"
 estimator:
   kind: "estimator"

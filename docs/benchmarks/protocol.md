@@ -2,50 +2,53 @@
 
 ## In short
 
-The validation campaign gives the same inputs to n4m and to the published
-implementations of each method, then compares the outputs number by number.
+The published study compares matched inputs, parameters and output fields
+at the revisions listed under [campaign scope](#campaign-scope). These are
+archived measurements. The [changelog](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md)
+lists subsequent changes, including changes to defaults and fitted state.
 
-- **What is compared.** The tests pair the paper method or a documented package
-  preset with a primary reference and any measured secondary references. The method page names
-  each package, its version and the function used.
-- **On which data.** Each method runs on several test datasets: simulated
-  spectra with known properties, realistic near-infrared designs, and edge
-  cases such as constant spectra, ties or missing values. Random procedures use
-  recorded random draws, so both sides make the same choices.
-- **How it is compared.** Each comparison is made directly, and where possible
-  a second time with n4m running in R, Python, Octave or JavaScript with WASM.
-  The first check requires agreement within 1e-12 absolute plus 1e-10 relative, or exact equality for discrete outputs such as
-  selected wavelengths or classes.
-- **Every language.** The same datasets run through every language that can
-  call n4m and through each optional faster build, which must give the result
-  of the standard C++ build.
-- **Explaining differences.** Every remaining difference is investigated. When a
-  package departs from the paper, the departure is described and, where
-  possible, reproduced by a preset. When the cause is numerical precision, a
-  calculation with 50 or more significant digits decides which side is right.
-- **Publishing.** Every comparison, including the failed ones, is published
-  with its input digest and output differences. Raw datasets stay local.
+The study uses simulated spectra, realistic near-infrared designs and edge
+cases such as ties and missing values. Some stochastic comparisons replay
+recorded draws. Check the recorded inputs before interpreting agreement
+between two random procedures. A common seed alone need not produce the same draws.
 
-The rest of the page explains the statuses, then gives the technical details.
+The campaign first checks the outputs and coverage, then assigns a status to
+each reference. For ordinary binary64 arrays the initial tolerance is
+`1e-12 + 1e-10 × |reference|`. The publication test below is stricter.
 
 (how-verdicts-are-assigned)=
 ## How statuses are assigned
 
-The primary reference determines the method's status. Each secondary reference
-has its own flag, so you can see which package disagrees and why. A comparison
-uses the same inputs and checks every output. For a reference value $b$, the
-allowed absolute difference is $10^{-12} + 10^{-12}|b|$. Labels, variable
-selections and sample partitions must match exactly.
+A method with a primary reference needs at least two scored cases, including
+at least one realistic case. The count uses distinct pairs of execution mode
+and fixture digest. A case counts only if all scored primary comparisons pass
+or carry justified warnings. Deliberate probes of a registered discrepancy
+do not count. An unexplained primary failure or a failed required binding or
+build comparison prevents a pass.
 
-- **Pass** means the primary comparison agrees or independent 50- and
-  80-digit controls show that n4m meets all three rounding criteria below.
-- **Pass · reference variant** means a package differs from the paper and
-  n4m reproduces the package rule with the corresponding settings.
-- **Pass · faulty reference** means an independent high-precision calculation
-  or a verified optimum supports n4m and shows where the reference is wrong.
-- **Original** means there is no independent implementation of the complete
-  profile. Tests check the equations or a known solution. A comparison of
-  one stage alone cannot establish equivalence of the full method.
+For each ordinary numerical reference comparison, the publication test
+requires $|a-b| \le 10^{-12} + 10^{-12}|b|$ at every finite coordinate,
+where $b$ is the reference value. Exact and bitwise tests retain their
+own rules. A declared comparator without this elementwise result must pass
+its own test and report zero difference to establish direct agreement.
+
+After coverage checks, the least favourable primary status determines the
+method status. The validation matrix calls a reference variant “matched
+settings” and an independent check a “numerical control”. Secondary references have separate results.
+
+- **Pass** means direct agreement or rounding supported by the independent
+  controls described below.
+- **Pass · reference variant** (matched settings) means the comparison
+  reproduces a documented convention. Every differing case must have a
+  successful replay. When full replay is required, this includes cases that
+  already agreed. Only declared differences in support size or the handling
+  of an undefined index can qualify a structural mismatch this way.
+- **Pass · faulty reference** (numerical control in the matrix) means an
+  independent check supports n4m on the recorded discrepancy. Consult
+  Reference problems for the mechanism and its practical effect.
+- **Original** means there is no qualified independent primary for the
+  complete profile. Checks can use equations, known solutions or invariants.
+  A comparison of one stage alone cannot establish equivalence of the full method.
 
 The engine has two further statuses, for a difference that this evidence does
 not explain and for a failed comparison; no method has either in this
@@ -53,7 +56,7 @@ campaign. The {{ campaign_methods }} methods are {{ campaign_pass }} Pass,
 {{ campaign_deviates }} Pass · reference variant, {{ campaign_faulty }} Pass · faulty reference
 and {{ campaign_original }} Original.
 
-The [Methods verdict engine](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
+The [status calculation](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
 assigns these statuses after checking qualification coverage. The site reads
 that decision from the campaign. See <a href="../divergence-register.html">Reference problems</a>
 for package conventions, defects and references that implement another method.
@@ -61,20 +64,17 @@ for package conventions, defects and references that implement another method.
 (how-to-read-the-tables)=
 ## Read the results
 
-A card shows a reference only when an independent published implementation exists.
-Independent partial checks can appear beside an Original method. Δ is the
-largest difference between n4m and the references that agree with it, for each
-comparison mode. When a reference is flagged faulty or variant, a ⚑ line gives
-that package's own deviation, and for a variant the difference once the n4m
-preset reproduces it. A flagged deviation is never an n4m error. Mismatch
-fractions count disagreeing entries, so 0.01 means 1 percent.
+For each mode, Δ is the largest reported difference among primary and
+secondary references classified as passing. Measurement-only rows are excluded.
+The difference is normally the maximum absolute error in output units.
+When a mismatch fraction is shown, 0.01 means 1 percent of entries differ.
+A card can combine fields with different units. Inspect the metric and its
+tolerance in the run details before interpreting the magnitude.
 
-Each card and method page gives the number of comparisons in each mode. The
-in-language mode is a subset of the native-library mode: some requests cannot be
-expressed through a language's SDK (unsupported shapes, metadata or
-ordering), and the stress cases where packages fail mostly
-run in the native library only. Native-library differences can therefore look
-larger than in-language ones.
+The ⚑ symbol marks separate reference differences above `1e-12`. The tooltip
+can also show the largest difference after applying a preset, across the
+available replays for that method and reference. Open **?** for the explanation.
+The two modes can include different cases and therefore have different maxima.
 
 Open a score to select the comparison mode. Change the mode, implementation, metric
 or fixture to update the chart and comparison table together. In the matrix, each
@@ -89,8 +89,10 @@ click it to open the run details.
 This campaign covers {{ campaign_methods }} methods and {{ campaign_references }} references
 on Linux x86-64, in {{ campaign_comparisons }} comparisons, {{ campaign_native_comparisons }} of them in the
 native library. The measured source revisions are {{ campaign_revisions }}.
-Each comparison records one design and can cover several output fields.
+Each comparison counted here is one recorded test case, which can include
+several output fields and pairs of implementations.
 
+(cli-and-n4a)=
 ### Direct and in-language comparisons
 
 Two terms appear in the run details. **CLI** (command line) is the direct
@@ -108,7 +110,7 @@ called:
   analysis, with its data handling and its sample splits.
 - **Not recorded**: an older campaign did not keep this information.
 
-**Direct comparison.** The harness records the portable native output and the
+**Direct comparison.** The test program records the portable native output and the
 stock implementation on matched inputs, then compares bindings and build variants
 against portable C++. The campaign includes partial-output controls, recorded draws
 and expected refusals. Internal traces available only through the CLI stay in that mode.
@@ -132,8 +134,7 @@ a full matrix on every fixture.
 There are {{ campaign_primaries }} methods with a primary reference. Wavelet denoising has separate scikit-image and PyWavelets
 primary profiles. The latter uses symmetric db4, level two, and soft universal
 thresholding with finest-detail MAD divided by 0.6745. Each result applies to
-the recorded version, options, inputs and outputs. Defaults follow the paper
-where specified. The method pages list the presets for reproducing package rules.
+the recorded version, options, inputs and outputs. Check the settings recorded for each comparison. The method pages list the presets for reproducing package rules.
 
 Some primary references compose stock primitives. For example,
 the stratified splitter uses scikit-learn binning followed by a stratified
@@ -143,7 +144,7 @@ predictions do not establish parity for the fast or deeper search modes.
 A package used only to fit an inner PLS model cannot validate a locally
 written outer search such as particle swarm selection.
 
-**Original (no external reference)** describes the {{ campaign_original }} profiles without a qualified
+**Original** describes the {{ campaign_original }} profiles without a qualified
 primary. Their checks use native results, analytic controls, invariants and host
 evidence. The profile may have a published paper. For example, SCARS checks
 stability, folds and elimination with recorded draws. Moment stacking checks
@@ -156,6 +157,19 @@ Secondary checks on individual stages remain separate from this qualification.
 ```{include} methodology.md
 :start-line: 1
 ```
+
+(speed-on-large-data)=
+### Speed on large data
+
+The developer details of a method page give the speed of n4m relative to a
+published package on two simulated sets of spectra: 5,000 samples with 200
+variables, and 200 samples with 2,000 variables. Each run uses one core, and
+both sides receive the same data and comparable settings. The computer was
+busy with other work, so the figures are rounded and only indicative. They do
+not enter the validation statuses.
+
+The [measurement program](https://github.com/GBeurier/nirs4all-methods/tree/main/benchmarks/campaign/large_data)
+contains the data, the settings and the raw results.
 
 ### Reproduce a comparison
 

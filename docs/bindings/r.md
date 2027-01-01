@@ -4,7 +4,7 @@ The current R package is
 [`bindings/r/n4m`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/r/n4m),
 package name `n4m`. It builds against the same ABI-2 `libn4m` engine
 as the other bindings. The separately released `pls4all` R package is
-the slim PLS compatibility subset.
+a subset of `n4m`.
 
 Install the released package from R-universe:
 
@@ -12,7 +12,8 @@ Install the released package from R-universe:
 install.packages("n4m", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))
 ```
 
-From a copy of the repository, install the package directory instead:
+To install from a checkout, first [build the native library](../dev/build.md).
+Then run the following from the repository root.
 
 ```r
 install.packages("bindings/r/n4m", repos = NULL, type = "source")
@@ -24,8 +25,7 @@ The package exports direct method-result fits such as `gpr_pls_fit`,
 `sparse_simpls_fit`, `pls_diagnostics`, and `approximate_press`; selectors
 such as `cars_select` and `bipls_select`; and formula-facing PLS helpers such
 as `pls` and `pcr`. R source signatures are the authority for optional and
-required arguments. Generated method pages show a current R symbol only when
-it was found in this package's `NAMESPACE` and `R/` source.
+required arguments. See `bindings/r/n4m/NAMESPACE` for exported functions.
 
 ```r
 library(n4m)
@@ -46,7 +46,3 @@ typed <- n4m_run_typed(n4m_finite_column_quantiles(probabilities = 0.5), X)
 typed$finite_counts$kind   # "int64_vector"
 typed$finite_counts$value  # one decimal string per column
 ```
-
-Some catalog methods are exposed through R even when the full Python role
-package has no wrapper. Conversely, a catalog entry without an R symbol has no
-invented R call: use its linked C ABI surface or a binding that exports it.

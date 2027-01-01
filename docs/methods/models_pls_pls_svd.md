@@ -4,9 +4,11 @@ _Namespace_: **`n4m.transform.specialized`** · _Fully-qualified_: `n4m.transfor
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSSVD(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5008).
+The default two components require at least two response columns. For a single response, set `n_components=1`.
+
+**Python (source-verified):** [`PLSSVD(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5044).
 
 ```python
 from n4m.roles import PLSSVD
@@ -16,7 +18,7 @@ model.fit(X_train, y_train)
 transformed = model.transform(X_new)
 ```
 
-Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
 **R (source-verified):** [`n4m_pls_svd(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1401).
 
@@ -42,7 +44,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PLSSVD.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5397).
+**JavaScript / WASM (source-verified):** [`PLSSVD.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5409).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -58,7 +60,7 @@ try {
 }
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
 **Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -123,12 +125,10 @@ to keep validation responses out of the projection.
 
 Require $1\le k\le\min(n,p,q)$. A vanishing singular value can rule out a component within
 this bound. Tied singular values leave the basis ambiguous. Compare subspaces in that case.
-Scaled and unscaled scores on 12 unseen rows agreed with scikit-learn within $1.23\times10^{-12}$
-in maximum absolute error under the elementwise absolute and relative tolerances.
 
 ### Implementation
 
-The PLS adapter saves the rotation in N4MM inside N4ME. The estimator returns X scores only. The low-level C model also gives an affine prediction, which is an extension of Methods.
+The transformer returns X scores only. The C model also predicts Y by least-squares regression on the X scores.
 
 The reference is scikit-learn 1.9.1 PLSSVD.transform(X) (BSD-3-Clause). Its optional Y scores
 require Y at transformation time. The Methods role returns X scores only. The R package
@@ -140,16 +140,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp an
 
 ## Qualification
 
-Primary reference: sklearn.cross_decomposition.PLSSVD 1.9.1.
-X scores from a single cross-product SVD, centered blocks with or without scaling.
-
-[Package source or manual](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903)
-
-PCG64 seed 37, 48 calibration and 12 held-out rows, three responses, scaled and unscaled blocks.
-Held-out X scores.
-
-Maximum absolute error 1.23e-12. Elementwise atol 1e-12 + rtol 1e-10.
-`bindings/python/tests/test_estimator_roles.py:test_pls_svd_reference`
+Comparison with [sklearn.cross_decomposition.PLSSVD 1.9.1](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L903).
 
 ## Catalog note
 

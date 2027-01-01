@@ -63,6 +63,6 @@ def test_rust_examples_explain_distinct_data_requirements() -> None:
     }
     assert "Pair each row" in calls["models.transfer.pds"]["inputs"]
     assert "event indicator" in calls["models.heads.pls_cox"]["inputs"]
-    assert ".y(y)" in calls["preprocessing.orthogonalization.epo"]["code"]
+    assert ".y(external_parameter)" in calls["preprocessing.orthogonalization.epo"]["code"]
     assert 'result.scalar("rmse")' in calls["diagnostics.regression_metrics"]["code"]
     assert 'result.double_matrix("adjusted")' in calls["diagnostics.bh_adjust"]["code"]

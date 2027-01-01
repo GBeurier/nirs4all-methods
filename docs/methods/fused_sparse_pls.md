@@ -1,18 +1,18 @@
-# `fused_sparse_pls` — Fused-sparse PLS
+# `fused_sparse_pls` — SIMPLS with global shrinkage and coefficient smoothing
 
-_Group_: **Sparse** · _Registry tolerance_: `1e-10`
+_Group_: **Regularised** · _Registry tolerance_: `1e-10`
  · **Original Methods operation**
 
 ## Description
 
-Fused sparse PLS (§7)
+Shrink a PLS calibration and smooth its coefficient profiles across neighbouring wavelengths.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `l1_lambda` | `double` | `0.05` | Strength of post-fit whole-matrix coefficient shrinkage. Minimum `0.0`. |
+| `l1_lambda` | `double` | `0.05` | Whole-matrix shrinkage in coefficient units. Retune when the units of X or Y change. Minimum `0.0`. |
 | `fusion_lambda` | `double` | `0.05` | Strength of successive neighbour averaging applied to interior wavelength coefficients. Minimum `0.0`. |
 
 ## Explanations
@@ -23,40 +23,36 @@ Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alte
 
 ### Mathematical principle
 
-After SIMPLS and whole-matrix coefficient shrinkage, four fixed passes smooth adjacent coefficient rows. Each pass updates all interior coefficients from the preceding pass and fixes the endpoints. The qualification witness applies the fourth power of the smoothing matrix to the coefficients of R pls::simpls.fit 2.8-5.
+Fit SIMPLS, shrink the entire coefficient matrix together, then perform four simultaneous neighbour-averaging passes on interior rows. Both endpoints remain fixed during smoothing.
+
+For the fitted matrix $B$ and shrinkage strength $\lambda_s$, first multiply $B$ by $\max(0,1-\lambda_s/\|B\|_F)$ when $B$ is nonzero. For fusion strength $\lambda_f$, set $\rho=\lambda_f/(1+\lambda_f)$ and update each interior coefficient row $b_j$ from the previous pass as $(1-\rho)b_j+\rho(b_{j-1}+b_{j+1})/2$.
 
 ### Appropriate uses
 
-Exploratory smoothing of adjacent regression coefficients for ordered spectral variables.
+Shrink a PLS calibration and smooth its coefficient profiles across neighbouring wavelengths.
+
+Use this smoothing heuristic for ordered wavelengths. It does not solve the fused lasso or select individual wavelengths. A large enough penalty sets the whole coefficient matrix to zero.
 
 ### Limits and validation
 
-This is four fixed neighbour-averaging passes, not a fused-lasso/total-variation optimizer; l1_lambda uses post-SIMPLS group shrinkage.
+Compare with unmodified SIMPLS on held-out spectra. Both penalties at zero leave the fitted coefficients unchanged.
 
 ### Implementation
 
-`l1_lambda` shrinks the full predictive coefficient matrix as one group before four neighbour-averaging passes. `fusion_lambda` controls the strength of the n4m smoothing heuristic.
+The fit centres predictors and responses without scaling. Smoothing leaves the endpoints unchanged.
+
+No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-## Qualification
-
-original (no external reference). The native post-fit heuristic shrinks SIMPLS coefficients and applies four simultaneous neighbor-averaging passes. The closed-form three-feature and zero-coefficient limits are checked in bindings/python/tests/test_catalog_analytic_profiles.py::test_fused_sparse_pls_three_feature_fusion_has_closed_form.
-
-Three features with closed-form affine coefficients and four smoothing passes.
-Closed-form fused coefficients and predictions.
-
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_catalog_analytic_profiles.py:test_fused_sparse_pls_three_feature_fusion_has_closed_form`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_fused_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L273). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_fused_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L273). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FusedSparsePLS(*, n_components=2, l1_lambda=0.05, fusion_lambda=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5236).
+**Python (source-verified):** [`FusedSparsePLS(*, n_components=2, l1_lambda=0.05, fusion_lambda=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5272).
 
 ```python
 from n4m.roles import FusedSparsePLS
@@ -92,7 +88,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`FusedSparsePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5633).
+**JavaScript / WASM (source-verified):** [`FusedSparsePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5645).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -125,15 +121,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- **Original Methods operation**. The qualification protocol below records its analytic tests.
-
-:::
 
 ### Benchmarks
 

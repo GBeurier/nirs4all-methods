@@ -5,38 +5,48 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-PLS-Logistic — Logistic regression on PLS scores
-
-> **Registry note** — Strict parity uses SIMPLS and an independent SciPy fit of the baseline-class ridge softmax score equations.
+Estimate class probabilities from a supervised low-dimensional representation of the spectra.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `max_iter` | `int` | `500` | Maximum iterations for iterative solvers. Minimum `1`. |
+| `max_iter` | `int` | `500` | Maximum number of Newton iterations before the fit fails. Minimum `1`. |
 
 ## Explanations
 
 ### Bibliographic source
 
-Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear regression*. Computational Statistics & Data Analysis 48(1), 17–46. Verified primary link: [https://doi.org/10.1016/j.csda.2004.02.005](https://doi.org/10.1016/j.csda.2004.02.005).
+Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear regression*. Computational Statistics & Data Analysis 48(1), 17–46. [https://doi.org/10.1016/j.csda.2004.02.005](https://doi.org/10.1016/j.csda.2004.02.005).
 
 ### Mathematical principle
 
 The implementation extracts a fixed PLS score matrix, then fits a ridge-regularized multinomial logistic model on those scores with Newton updates and a softmax likelihood. Unlike iterative PLS-GLR variants, it does not recompute PLS directions from an IRLS working response.
 
+For score row $t$ and class $c$ with coefficients $\beta_c$ and intercept $b_c$, compute
+
+$$
+p_c(t)=\frac{\exp(b_c+t^\top\beta_c)}{\sum_d\exp(b_d+t^\top\beta_d)}.
+$$
+
+Fit the head by minimizing $-\sum_i\log p_{y_i}(t_i)+(10^{-4}/2)\sum_c\|\beta_c\|_2^2$, where $y_i$ is the class of observation $i$. Predict the class with the highest probability.
+
 ### Appropriate uses
 
-Multiclass probabilistic classification with a linear softmax model on a fixed PLS score representation.
+Estimate class probabilities from a supervised low-dimensional representation of the spectra.
+
+Use this model for class probabilities with linear decision boundaries. Select the number of components within training folds.
 
 ### Limits and validation
 
-The softmax head uses fixed PLS scores, free intercepts and a slope penalty of 1e-4. The component count needs validation.
+Choose the component count within training folds. The lowest class code has a fixed zero logit. With three or more classes, changing the baseline can change the penalized probabilities. The slope penalty is fixed at 1e-4. The fit fails if Newton iteration has not converged by `max_iter`.
 
 ### Implementation
 
-Probabilities are produced by the multinomial softmax head in `cpp/src/core/pls_logistic.cpp`. Component count, regularization, and convergence settings all affect calibration.
+The baseline class has zero intercept and zero slopes. The remaining intercepts are free.
+
+No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.
 
 ### Sources and provenance
 
@@ -44,25 +54,21 @@ Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeur
 
 ## Qualification
 
-The primary reference uses sklearn.cross_decomposition.PLSRegression + sklearn.linear_model.LogisticRegression (composed stock primitives).
-Binary class labels from normalized one-component PLS scores with unpenalized intercept and slope penalty 1e-4.
-
-Baseline logit equals zero and posterior probabilities sum to one.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_pls_logistic_baseline_and_posterior_normalization`
+Comparison with sklearn.cross_decomposition.PLSRegression + sklearn.linear_model.LogisticRegression.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSLogistic(*, n_components=2, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4083).
+**Python (source-verified):** [`PLSLogistic(*, n_components=2, max_iter=500)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4089).
 
 ```python
 from n4m.roles import PLSLogistic
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = PLSLogistic()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -127,15 +133,6 @@ let predicted_labels = model.predict_labels(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

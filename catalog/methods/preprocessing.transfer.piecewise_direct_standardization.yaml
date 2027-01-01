@@ -53,7 +53,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. and Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: "The default fits centred least squares on five channels. The separate PDS model with window_half_width=5 and preset=specproc matches the specProc defaults. Local SIMPLS scores can lose orthogonality when the component count approaches the window width."
 c_surface:
   - "n4m_domain_adaptation_piecewise_direct_standardization_create"
   - "n4m_domain_adaptation_piecewise_direct_standardization_destroy"

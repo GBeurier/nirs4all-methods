@@ -3,7 +3,7 @@
 Use these checks for changes to Methods, its bindings, the qualification
 catalog or release packaging. See the [contribution guide](https://github.com/GBeurier/nirs4all-methods/blob/main/CONTRIBUTING.md).
 
-## Core C++ gate
+## Core C++ tests
 
 ```bash
 cmake --preset dev-release
@@ -15,8 +15,10 @@ ctest --preset dev-release --output-on-failure
 
 ```bash
 cd parity/python_generator
-python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 or 3.11
-python -m pip install -r requirements-lock.txt -e .
+python3.11 -m venv .venv && . .venv/bin/activate
+python -m pip install -r requirements-lock.txt -e . mpmath==1.3.0
+export OPENBLAS_CORETYPE=HASWELL PYTHONHASHSEED=0
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
 generate-fixtures --check --out ../fixtures
 ```
 
@@ -65,7 +67,7 @@ python benchmarks/cross_binding/orchestrator.py \
   --timeout 180 --out-csv /tmp/n4m-cross-binding.csv --force
 ```
 
-Dual-gate unit regression:
+Test the numerical comparison rules separately.
 
 ```bash
 PYTHONPATH=. \
@@ -97,7 +99,7 @@ Run `python -m benchmarks.cross_binding.run_core_wasm_diagnostic_charts --help`
 for the Core WASM Preflight and Tree SHAP runner. It reads the sealed Python
 SDK datasets, runs a results-only DAG pipeline and replays its `.n4a` archive
 in a fresh Node process. Pass the independently verified native diagnostic
-receipt to compare the resulting fields with standalone C++ and the selected
+record to compare the resulting fields with standalone C++ and the selected
 reference. Pass the resulting `comparison-receipts` directory as
 `--diagnostic-procedure-hosts` to the SDK preview stager. The stager checks
 the original DAG archive against the recipe, inputs and detailed results
@@ -108,7 +110,7 @@ for the same Preflight and Tree SHAP scopes in GNU Octave. Set
 `DAG_ML_OCTAVE` to the Octave executable and `DAG_ML_OCTAVE_METHODS_PATH` to
 the Methods binding with the procedure, version and diagnostic statistics
 MEX modules built against the same `libn4m`. Supply the DAG-ML checkout that
-provides the signed Octave chart adapter. Use the same receipt staging
+provides the signed Octave chart adapter. Use the same record staging
 command for both hosts.
 
 For `python -m benchmarks.cross_binding.run_rust_diagnostic_charts --help`,
@@ -116,7 +118,7 @@ build `benchmarks/cross_binding/qualification_drivers/rust_diagnostic_charts`
 with `--no-default-features --features methods-dynamic` or
 `--no-default-features --features methods-linked`. Use the Core and DAG-ML
 revisions of the qualification and the same Methods library as the native
-receipt. The runner checks which linkage the driver actually used and reopens
+record. The runner checks which linkage the driver actually used and reopens
 the sealed charts in a new Rust process.
 
 Use the same chart runners with `--method diagnostics.explain.linear_shap`
@@ -140,14 +142,14 @@ and `--route` per selected method and binding. The runner preserves target,
 feature-axis and reference-domain operands from the archived scenarios.
 A failed host leaves the other hosts' verified comparisons available and
 sets a nonzero exit status. Re-run with a new `--out` and
-`--reuse-hosts <previous-output>` to verify and reuse completed host receipts.
+`--reuse-hosts <previous-output>` to verify and reuse completed host records.
 The WebAssembly PCA reference-QC chart compares the archived floating-point
 fields within the same relative tolerance as the standalone comparison.
 Integer fields must agree exactly, and the WebAssembly chart must reproduce
 its own complete record on cold replay.
 Use `run_diagnostic_refusal_hosts` for the expected invalid-argument
 scenarios of loss normalization. Repeated `--route` flags restrict that
-run to the required bindings. Attach both sets of receipts with
+run to the required bindings. Attach both sets of records with
 `--diagnostic-procedure-hosts`.
 
 For AOM Screen/Refit and Staged Chain Campaign, use
@@ -157,7 +159,7 @@ portable C++ campaign archives. The runner uses each archived DAG recipe,
 including its calibration rows, folds, ordered stages and configuration.
 It compares the retained candidates, screening and exact losses, winner and
 held-out predictions, then reruns from the sealed recipes in fresh host
-processes. Attach these receipts with `--prediction-host-replays` when
+processes. Attach these records with `--prediction-host-replays` when
 staging the SDK preview.
 
 For affine stack compression, run
@@ -167,7 +169,7 @@ built Methods JS binding from the qualification. The signed DAG-ML adapter
 runs the preset compression and predicts the same held-out rows. The Core
 archive retains the recipe, coefficients, intercepts and predictions for
 inspection. A fresh process replays that archive before the runner emits
-comparison receipts for `--prediction-host-replays`.
+comparison records for `--prediction-host-replays`.
 For `--host rust-linked` and `--host rust-dynamic`, use the corresponding
 `rust_diagnostic_charts` build and pass the same native Methods library used
 for the C++ reference. Each Rust chart verifies the actual library linkage
@@ -181,7 +183,7 @@ Run the same cases in R with
 matching `n4m` and `nirs4all` R packages on `R_LIBS`. The runner checks the
 loaded Methods library and the ordered binary64 inputs received by
 `nirs4all_run` and `nirs4all_predict`. It reads each sealed recipe back and
-repeats the fit and prediction in a new R process before publishing receipts.
+repeats the fit and prediction in a new R process before publishing records.
 
 ## Release preflight
 
@@ -195,22 +197,24 @@ readelf -d "$library" \
   | grep -E 'SONAME|NEEDED|RPATH|RUNPATH'
 ```
 
-The ABI symbol snapshot must match intentionally. If a new `n4m_*`
+The exported symbols must match the snapshots. If a new `n4m_*`
 symbol is public, update `cpp/abi/expected_symbols_linux.txt` and explain
 the ABI change in `docs/abi/changes_log.md`.
 
 ## Review the documentation locally
 
-Place the qualified receipts and their arrays in a local evidence directory.
-Point Sphinx at the prediction receipt and the checked-out revision. The
-builder loads the companion receipts from the same directory.
+For a release archive build, set `EVIDENCE` to the directory containing the
+qualified measurements and `SDK_ARCHIVES` to the verified pipeline directory.
+Point Sphinx at the prediction record and the checked-out revision. The
+builder loads the companion records from the same directory.
 
 ```bash
-N4M_PREDICT_EVIDENCE=/path/to/qualified-evidence/predict-evidence-v1.json \
+N4M_PIPELINE_EVIDENCE_ROOT="$SDK_ARCHIVES" \
+N4M_PREDICT_EVIDENCE="$EVIDENCE/predict-evidence-v1.json" \
 N4M_EVIDENCE_SHA="$(git rev-parse HEAD)" \
 N4M_REQUIRE_RELEASE_EVIDENCE=1 \
 python -m sphinx -W -b html docs docs/_build/html --keep-going
 ```
 
 Open the built comparison and method pages and review the displayed
-scenarios, validation results and timings before approving publication.
+scenarios and validation results before approving publication.

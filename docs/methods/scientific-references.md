@@ -8,44 +8,42 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `catalog/methods/selection.bipls.yaml` — SHA-256 `609a18c421896abd1e8fd4130f56130185a369fc35509ac7954eec7498b5de3f`
-- `catalog/methods/selection.interval_select.yaml` — SHA-256 `e0eea62f827382be1874a6340a450920921df5dcb248bfee06c06c53b3a3a679`
-- `catalog/methods/selection.shaving.yaml` — SHA-256 `6298854698851228dc286f101fef1599c5e897acf075180ec6794bdc0d5317b7`
+- `catalog/methods/selection.bipls.yaml` — SHA-256 `f83ad77f5254728376a48498e126d739b0b11eee6e67722abb49576b7b55dad0`
+- `catalog/methods/selection.interval_select.yaml` — SHA-256 `440780413b0617a66e055a7e192944aaeed2761ab54776b38a5585629474b3c4`
+- `catalog/methods/selection.shaving.yaml` — SHA-256 `d993675bab97f95a03ba7f206ccc5b91454d6400d9f5bb1c3b7a4dd9f4855103`
 - `catalog/methods/selection.sipls.yaml` — SHA-256 `1ae6a1716721856dadf2f09c987ce332729411b408b70b2874f375b62d31ec71`
-- `catalog/methods/selection.spa.yaml` — SHA-256 `7659654239dde6741a7d25de2ec9c13710392529738bbb9d6b46769892cea5da`
-- `catalog/methods/selection.t2.yaml` — SHA-256 `3908b51ef971776c1335d0fd6f43dfc7160bcf21815b0797ff2127ee08b63aa5`
+- `catalog/methods/selection.spa.yaml` — SHA-256 `884d541afbb5abea80a4cfc512935a9e38d6c2fd5b7996e91726f1154a29a2b4`
+- `catalog/methods/selection.t2.yaml` — SHA-256 `a53204c959d1a0f0641ab19f19f401913c2fa5ed42c0241577eddee27feac259`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `c0ea28e749da55d86d1114265eb2cce287bb9eefe0baf0d49654dcf2fbc27da0`
-- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `f40b78578f215529c3b3e95c2422d701859f53e27228cc7b711bb1cef03d5ac5`
-- `catalog/methods/selection.wvc.yaml` — SHA-256 `a9eab32a43ce844455ce5b16bc5ececb1b1ddbab17839ea4eec158c7eacb7ebd`
-- `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `cd67efa220e75691754aec6023903bc7e9189985d4f40356bf50507d12a1a198`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `c971bf0f52b59e27b816b67dc792e45382273c6e7f1d0458a2bd16e7efa9477c`
-- `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `12dcff8201119a50cbc7d4d871e361d85cbf17cce392fb7a0ae98a63a9f39725`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `3f6b430c2cf970cf080f0345aec91095ca40a7e3f467dfde81c1520a3c1ffb53`
-- `docs/_extras/method_articles/selection.yaml` — SHA-256 `0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066`
-- `docs/_extras/methods_bibliography.py` — SHA-256 `5806572b84ddbc27f7fe2aa157a06bef5fa1ab3094950c3ab1cecc71008a3cf2`
-- `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `a57853ea2c281153e3546f7b6672bb197e58e092a26a6cfe8740fe7f8093b718`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `dd784d4df00cdedf4cf04fc0027b1e9a7e7eeb1973c1653a6468dee8a224fff1`
+- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a`
+- `catalog/methods/selection.wvc.yaml` — SHA-256 `6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28`
+- `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `4fc58cfff067575d92c338351803a51358d5359ba9c17feeecc719b9d7776a5f`
+- `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `58e8bf3d6f1dd8699fb31cb8f02d8c0ae829168c7080b70da459961aeb6db87f`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d`
+- `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `359c0a422f6c57fdb1bc53fc7ab1cfe716bb088efd553988f741de25339c3a7f`
 
 ## References by documentation page
 
 ### [`aom_chain_ridge_pls`](aom_chain_ridge_pls.md) — Strict-chain AOM Ridge-PLS selector
 
-No canonical publication defines this strict-chain Ridge-PLS product surface. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_chain_ridge_pls.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
 ### [`aom_chain_sweep_run`](aom_chain_sweep_run.md) — AOM strict-chain sweep
 
-No single canonical paper defines this strict-chain ABI sweep. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_chain_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
 ### [`aom_operator_pls_stack`](aom_operator_pls_stack.md) — AOM operator latent-score Ridge stack
 
-No single paper defines this ABI-2 composition. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_operator_pls_stack.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ensemble.py
 
@@ -53,47 +51,47 @@ No single paper defines this ABI-2 composition. Beurier, G. et al. (2026). *AOM-
 
 Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. arXiv:2605.13587. https://arxiv.org/abs/2605.13587.
 
-**Provenance:** Current implementation: [cpp/src/core/aom_preprocessing.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_preprocessing.cpp).
+**Provenance:** Current implementation: [cpp/src/core/aom_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp).
 
 ### [`aom_pls_superblock`](aom_pls_superblock.md) — AOM PLS superblock
 
-No publication specifies this ABI-2 superblock wrapper; it composes the AOM-PLS family. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
 ### [`aom_pop_aom_chain_fixed_fit`](aom_pop_aom_chain_fixed_fit.md) — AOM fixed-chain refit
 
-No single canonical paper defines this fixed-candidate ABI wrapper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp
 
 ### [`aom_pop_aom_chain_scores`](aom_pop_aom_chain_scores.md) — AOM explicit-chain batch scores
 
-This original batch role exposes the Methods AOM score-only calculation. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp
 
 ### [`aom_pop_aom_chain_screen_refit`](aom_pop_aom_chain_screen_refit.md) — AOM chain screen and refit
 
-No single canonical paper defines this screen/refit orchestration surface. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_campaign.py
 
 ### [`aom_pop_aom_pls_da`](aom_pop_aom_pls_da.md) — AOM-PLS discriminant analysis
 
-Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). The paper reports the method but does not define its encoding, its selection criterion or its logistic head. PLS-DA: Barker, M. and Rayens, W. (2003). [DOI](https://doi.org/10.1002/cem.785).
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). The paper reports the method but does not define its encoding, its selection criterion or its logistic head. PLS-DA: Barker, M. and Rayens, W. (2003). [DOI](https://doi.org/10.1002/cem.785).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/aom_pls_da_reference.py
 
 ### [`aom_pop_aom_ridge_classifier`](aom_pop_aom_ridge_classifier.md) — AOM-Ridge classifier
 
-Beurier, G. et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. [arXiv](https://arxiv.org/abs/2605.13587). Ridge: Hoerl, A. and Kennard, R. (1970). [DOI](https://doi.org/10.1080/00401706.1970.10488634). Held-out outputs for the logistic head: Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). Ridge: Hoerl, A. and Kennard, R. (1970). [DOI](https://doi.org/10.1080/00401706.1970.10488634). Held-out outputs for the logistic head: Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/aom_ridge_classifier_reference.py
 
 ### [`aom_pop_calibration`](aom_pop_calibration.md) — Versioned AOM branch calibration
 
-No canonical publication defines this complete ABI-2 calibration protocol. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_calibration.py
 
@@ -105,73 +103,73 @@ Original Methods Linear Ridge Stack penalty grid. https://github.com/GBeurier/ni
 
 ### [`aom_pop_linear_ridge_stack`](aom_pop_linear_ridge_stack.md) — Nested-OOF linear Ridge stack
 
-No canonical publication defines this exact AOM candidate bank and affine-export surface; it is a product-specific stacked generalization protocol. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/linear_stack.cpp
 
 ### [`aom_pop_linear_stack_compress`](aom_pop_linear_stack_compress.md) — Affine linear-stack compression
 
-No separate publication defines this ABI-2 deployment operation; it is the exact affine composition used by the versioned AOM stack contract. Source contract: https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h.
+Affine composition of linear predictors. See https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/linear_stack.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_linear_stack.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py
 
 ### [`aom_preprocess`](aom_preprocess.md) — AOM (Adaptive Operator Mixture) preprocessing bank
 
-Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. arXiv:2605.13587. https://arxiv.org/abs/2605.13587 — introduces operator-adaptive PLS (AOM-PLS / POP-PLS) and the bench against 50+ NIRS datasets that the git-pinned oracle `nirs4all.operators.models.sklearn.aom_pls` is calibrated against.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. arXiv:2605.13587. https://arxiv.org/abs/2605.13587 introduces AOM-PLS and POP-PLS.
 
-**Provenance:** Current implementation: [cpp/src/core/aom_preprocessing.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_preprocessing.cpp).
+**Provenance:** Current implementation: [cpp/src/core/estimator/aom_adapters.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp).
 
 ### [`aom_ridge_active_superblock`](aom_ridge_active_superblock.md) — Active AOM Ridge superblock
 
-No canonical paper defines this active-superblock variant. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
 ### [`aom_ridge_blender`](aom_ridge_blender.md) — AOM Ridge out-of-fold simplex blender
 
-No canonical paper defines this exact n4m candidate bank; it uses non-negative stacking. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_ridge_blender.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ensemble.py
 
 ### [`aom_ridge_global`](aom_ridge_global.md) — AOM Ridge global selector
 
-No canonical paper defines this strict-linear Ridge route. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). Section 3.3 describes AOM-Ridge.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
 ### [`aom_ridge_mkl_superblock`](aom_ridge_mkl_superblock.md) — AOM Ridge MKL-light superblock
 
-No canonical publication defines this product-specific MKL-light surface. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
 ### [`aom_ridge_pls_superblock`](aom_ridge_pls_superblock.md) — AOM Ridge-PLS superblock
 
-No canonical publication defines this combined superblock head. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
 ### [`aom_ridge_superblock`](aom_ridge_superblock.md) — AOM Ridge superblock
 
-No canonical paper defines this ABI-2 superblock wrapper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). Supplement S1.5 describes weighted mixtures of operator kernels.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
 ### [`aom_robust_hpo`](aom_robust_hpo.md) — Strict-linear AOM robust-HPO screen
 
-No single canonical paper defines this ABI-2 compact/wide screen. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_robust_hpo.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp
 
 ### [`aom_staged_chain_campaign`](aom_staged_chain_campaign.md) — Staged strict-chain AOM campaign
 
-No single canonical paper defines this staged orchestration layer. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_campaign.py
 
 ### [`aom_sweep_run`](aom_sweep_run.md) — AOM strict-chain sweep
 
-The global AOM-PLS paper motivates operator selection; this ABI-2 sweep has no separate canonical paper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
@@ -273,13 +271,13 @@ No canonical paper specifies this saturation heuristic. Its fixed 90th-percentil
 
 ### [`aug_local_mixup`](aug_local_mixup.md) — Nearest-neighbor constrained mixup
 
-This is an internal local variant of Zhang et al.'s mixup (2018), arXiv:1710.09412 (https://arxiv.org/abs/1710.09412); no separate canonical paper defines the specific k-nearest-neighbor rule used here.
+Zhang et al. (2018). *mixup: Beyond Empirical Risk Minimization*. [Table 5](https://arxiv.org/pdf/1710.09412#page=9) compares random and nearest-neighbour pairing.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/local_mixup.h; https://arxiv.org/abs/1710.09412
 
 ### [`aug_local_warp`](aug_local_warp.md) — Piecewise-linear local wavelength warp
 
-No paper is canonical for this exact local-warp heuristic. The native source, rather than the historical cubic Python variant, defines the shipped behavior.
+No paper is canonical for this piecewise linear wavelength perturbation.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/local_warp.h
 
@@ -351,7 +349,7 @@ No canonical paper defines this exact spike simulator. It is an internal artifac
 
 ### [`aug_spline_curve_simplify`](aug_spline_curve_simplify.md) — Curve-control cubic-spline simplification
 
-No canonical paper defines this augmenter. It shares the internal interpolating B-spline engine with x simplification and exists for historical parity.
+No canonical paper defines this particular choice of cubic spline controls.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_curve_simplification.h
 
@@ -363,13 +361,13 @@ Reinsch (1967), *Smoothing by spline functions*, Numerische Mathematik 10, 177�
 
 ### [`aug_spline_x_perturb`](aug_spline_x_perturb.md) — Spline-based x-axis perturbation
 
-No canonical paper defines this random x-grid perturbation. The native implementation is a parity-oriented analogue of SciPy spline resampling.
+No canonical paper defines this random perturbation of spline knots.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_x_perturbations.h
 
 ### [`aug_spline_x_simplify`](aug_spline_x_simplify.md) — Cubic-spline reconstruction from sparse x controls
 
-No canonical paper defines this augmentation heuristic. It uses a classical interpolating B-spline but the control subset and parity rules are implementation-specific.
+No canonical paper defines this augmentation heuristic. It uses a classical interpolating B-spline but the choice of controls is implementation-specific.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_simplify_common.h
 
@@ -445,13 +443,13 @@ Related stagewise fitting of residuals with shrinkage: Friedman, J. H. (2001). *
 
 ### [`bve_select`](bve_select.md) — BVE — Backward Variable Elimination
 
-Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. Verified primary link: [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., Baeten, V. & Dardenne, P. (2009). *A Backward Variable Selection method for PLS regression (BVSPLS)*. Analytica Chimica Acta 642(1–2), 89–93. [https://doi.org/10.1016/j.aca.2008.12.002](https://doi.org/10.1016/j.aca.2008.12.002).
+Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. DOI [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., Baeten, V. & Dardenne, P. (2009). *A Backward Variable Selection method for PLS regression (BVSPLS)*. Analytica Chimica Acta 642(1–2), 89–93. [https://doi.org/10.1016/j.aca.2008.12.002](https://doi.org/10.1016/j.aca.2008.12.002).
 
 **Provenance:** Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/bve_selection.cpp).
 
 ### [`cars_select`](cars_select.md) — CARS — Competitive Adaptive Reweighted Sampling
 
-Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration*. Analytica Chimica Acta 648(1), 77–84. Verified primary link: [https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).
+Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration*. Analytica Chimica Acta 648(1), 77–84. DOI [https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).
 
 **Provenance:** Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/cars_selection.cpp).
 
@@ -522,13 +520,11 @@ Székely & Rizzo (2004), *Testing for equal distributions in high dimension*, In
 
 Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, Advances in Neural Information Processing Systems 30 (Corollary 1, Linear SHAP under input feature independence), https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html and https://arxiv.org/abs/1705.07874 (the paper has no DOI; title, authors and volume were checked against the proceedings record and the corollary against the arXiv text). The interventional value function follows Janzing, Minorics and Bloebaum (2020), Feature relevance quantification in explainable AI: A causal problem, Proceedings of the Twenty Third International Conference on Artificial Intelligence and Statistics, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html.
 
-Reference implementations: `shap.LinearExplainer` 0.51.0, the authors' package, cited as Lundberg and Lee (2017) above; scikit-learn 1.9.1 Ridge for the explained model, Pedregosa et al. (2011), Scikit-learn: Machine Learning in Python, Journal of Machine Learning Research 12, 2825-2830, https://jmlr.org/papers/v12/pedregosa11a.html.
-
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/linear_shap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_common.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_explain.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/EXPLAIN.md
 
 ### [`diagnostics_explain_model_agnostic`](diagnostics_explain_model_agnostic.md) — Ask/tell group Shapley, LIME and occlusion explanations of any model
 
-Shapley (1953), A Value for n-Person Games, in Contributions to the Theory of Games II, Annals of Mathematics Studies 28, 307-317, https://doi.org/10.1515/9781400881970-018. Permutation sampling: Strumbelj and Kononenko (2014), Explaining prediction models and individual predictions with feature contributions, Knowledge and Information Systems 41(3), 647-665, https://doi.org/10.1007/s10115-013-0679-x; antithetic (forward/reverse) orders: Mitchell, Cooper, Frank and Holmes (2022), Sampling Permutations for Shapley Value Estimation, Journal of Machine Learning Research 23, https://www.jmlr.org/papers/v23/21-0439.html. Kernel SHAP: Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, NeurIPS 30, https://arxiv.org/abs/1705.07874. LIME: Ribeiro, Singh and Guestrin (2016), "Why Should I Trust You?": Explaining the Predictions of Any Classifier, KDD, 1135-1144, https://doi.org/10.1145/2939672.2939778. Occlusion: Zeiler and Fergus (2014), Visualizing and Understanding Convolutional Networks, ECCV, LNCS 8689, 818-833, https://doi.org/10.1007/978-3-319-10590-1_53. Interventional value function: Janzing, Minorics and Bloebaum (2020), Feature relevance quantification in explainable AI: A causal problem, AISTATS, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html. Local gradient explanations: Baehrens, Schroeter, Harmeling, Kawanabe, Hansen and Mueller (2010), How to Explain Individual Classification Decisions, Journal of Machine Learning Research 11, 1803-1831, https://www.jmlr.org/papers/v11/baehrens10a.html.
+Shapley (1953), A Value for n-Person Games, in Contributions to the Theory of Games II, Annals of Mathematics Studies 28, 307-317, https://doi.org/10.1515/9781400881970-018. Permutation sampling: Strumbelj and Kononenko (2014), Explaining prediction models and individual predictions with feature contributions, Knowledge and Information Systems 41(3), 647-665, https://doi.org/10.1007/s10115-013-0679-x; antithetic (forward/reverse) orders: Mitchell, Cooper, Frank and Holmes (2022), Sampling Permutations for Shapley Value Estimation, Journal of Machine Learning Research 23, https://www.jmlr.org/papers/v23/21-0439.html. Kernel SHAP: Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, NeurIPS 30, https://arxiv.org/abs/1705.07874. LIME: Ribeiro, Singh and Guestrin (2016), "Why Should I Trust You?": Explaining the Predictions of Any Classifier, KDD, 1135-1144, https://doi.org/10.1145/2939672.2939778. Occlusion: Zeiler and Fergus (2014), Visualizing and Understanding Convolutional Networks, ECCV, LNCS 8689, 818-833, https://doi.org/10.1007/978-3-319-10590-1_53. Interventional value function: Janzing, Minorics and Bloebaum (2020), Feature relevance quantification in explainable AI: A causal problem, AISTATS, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_session.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/grouping.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_common.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_explain.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_explain.mjs; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/EXPLAIN.md; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/explain/explanation_v1.schema.json
 
@@ -560,7 +556,7 @@ Reference implementations: Python `hdbscan` 0.8.44, McInnes, Healy & Astels (201
 
 ### [`diagnostics_holm_adjust`](diagnostics_holm_adjust.md) — Holm step-down adjusted p-values
 
-Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733 (the step-down procedure and its family-wise error guarantee under arbitrary dependence; the paper has no DOI, so volume and pages were checked against the OpenAlex and zbMATH records; the JSTOR identifier comes from a secondary reference listing because the JSTOR page is not machine-readable).
+Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733.
 
 Reference implementations: R `stats::p.adjust(method = "holm")`, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, R Foundation for Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method="holm")`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
 
@@ -663,7 +659,7 @@ Barnes, Dhanoa and Lister (1989), Standard Normal Variate Transformation and De-
 
 ### [`diagnostics_regression_metrics`](diagnostics_regression_metrics.md) — Regression and NIR prediction metrics
 
-Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
+Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. For background on RPIQ see Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
 
 **Provenance:** https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
 
@@ -714,7 +710,7 @@ reliability. Psychological Bulletin 86(2), 420–428.
 
 ### [`ds`](ds.md) — Direct Standardisation
 
-Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). *Multivariate instrument standardisation*. Analytical Chemistry 63(23), 2750–2756. Verified primary link: [https://doi.org/10.1021/ac00023a016](https://doi.org/10.1021/ac00023a016).
+Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -726,7 +722,7 @@ Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). *Uncover the path from PCR to PLS vi
 
 ### [`emcuve_select`](emcuve_select.md) — EMCUVE — Ensemble MC-UVE
 
-Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. Verified primary link: [https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. Verified primary link: [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
+Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. DOI [https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. DOI [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
 
 **Provenance:** Current implementation: [cpp/src/core/emcuve_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/emcuve_selection.cpp).
 
@@ -740,7 +736,7 @@ No paper canonically defines this composition wrapper. Boolean aggregation of pr
 
 There is no single canonical feature-selection paper for this use of Pearson correlation. The absolute-score threshold and top-k policy are implementation-specific.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`filter_leverage`](filter_leverage.md) — Hat-matrix or PCA-score leverage filter
 
@@ -758,7 +754,7 @@ No canonical paper defines this conjunction of data-quality checks. It is an exp
 
 Variance thresholding is a basic descriptive-statistics filter with no single canonical method paper. The shipped scoring and tie behavior are defined by the ABI implementation.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`filter_x_outlier`](filter_x_outlier.md) — Multistrategy X-space outlier filter
 
@@ -772,7 +768,7 @@ No single paper defines this four-rule facade. IQR fences, z scores, percentiles
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/y_outlier.h
 
-### [`fused_sparse_pls`](fused_sparse_pls.md) — Fused-sparse PLS
+### [`fused_sparse_pls`](fused_sparse_pls.md) — SIMPLS with global shrinkage and coefficient smoothing
 
 Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
 
@@ -780,13 +776,13 @@ Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alte
 
 ### [`ga_select`](ga_select.md) — GA-PLS — Genetic Algorithm variable selection
 
-Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3). Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). *GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists*. Journal of Chemical Information and Computer Sciences 37(2), 306–310. [DOI](https://doi.org/10.1021/ci960047x).
+Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. DOI [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3). Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). *GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists*. Journal of Chemical Information and Computer Sciences 37(2), 306–310. [DOI](https://doi.org/10.1021/ci960047x).
 
 **Provenance:** Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ga_selection.cpp).
 
 ### [`gpr_pls`](gpr_pls.md) — Gaussian Process on PLS scores
 
-Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussian Processes). — combined with a preliminary PLS dimensionality reduction for spectroscopy. Verified primary link: [https://link.springer.com/book/9780387310732](https://link.springer.com/book/9780387310732).
+Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussian Processes). — combined with a preliminary PLS dimensionality reduction for spectroscopy. [https://link.springer.com/book/9780387310732](https://link.springer.com/book/9780387310732).
 
 **Provenance:** Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/gpr_pls.cpp).
 
@@ -802,7 +798,7 @@ Group-lasso penalty: Yuan, M. & Lin, Y. (2006). *Model selection and estimation 
 
 No canonical paper: this is a deterministic interval-construction and column-copy operation; `interval_fit` is its normative definition.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1225-L1303
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L2150-L2178
 
 ### [`interval_select`](interval_select.md) — iPLS — Interval PLS (moving-window)
 
@@ -815,19 +811,19 @@ Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419.
 
 ### [`ipw_select`](ipw_select.md) — IPW — Iterative Predictor Weighting
 
-Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
+Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. DOI [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
 
 **Provenance:** Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ipw_selection.cpp).
 
 ### [`irf_select`](irf_select.md) — Interval Random Frog (IRF) selection
 
-Yun, Y.-H. et al. (2013). *An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration*. Spectrochimica Acta Part A 111, 31--36. DOI [10.1016/j.saa.2013.03.083](https://doi.org/10.1016/j.saa.2013.03.083). The shipped libPLS-compatible path may differ in details; it is not the random-forest IRF of Basu et al.
+Yun, Y.-H., Li, H.-D., Wood, L. R. E., Fan, W., Wang, J.-J., Cao, D.-S., Xu, Q.-S. & Liang, Y.-Z. (2013). *An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration*. Spectrochimica Acta Part A: Molecular and Biomolecular Spectroscopy 111, 31–36. DOI [10.1016/j.saa.2013.03.083](https://doi.org/10.1016/j.saa.2013.03.083).
 
 **Provenance:** Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/irf_selection.cpp).
 
 ### [`iriv_select`](iriv_select.md) — IRIV — Iteratively Retaining Informative Variables
 
-Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H. M. & Xu, Q. S. (2014). *A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration*. Analytica Chimica Acta 807, 36–43. Verified primary link: [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
+Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H. M. & Xu, Q. S. (2014). *A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration*. Analytica Chimica Acta 807, 36–43. DOI [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
 
 **Provenance:** Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/iriv_selection.cpp).
 
@@ -945,13 +941,15 @@ Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–21
 
 ### [`models_ensembles_moment_stack`](models_ensembles_moment_stack.md) — Moment-stack ensemble
 
-No canonical paper defines this n4m moment-stack product route; its implementation is a documented linear stack over moment-compatible candidate predictions.
+Wolpert, D. H. (1992). [Stacked generalization](https://doi.org/10.1016/S0893-6080(05)80023-1).
+
+Breiman, L. (1996). [Stacked regressions](https://doi.org/10.1007/BF00117832).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ensemble.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/moment_facade.py
 
 ### [`models_local_local_ridge`](models_local_local_ridge.md) — Local Ridge with kernel neighborhoods
 
-Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11](https://arxiv.org/abs/2605.13587).
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). See Supplement S7, Tables S11–S14.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
@@ -1015,7 +1013,17 @@ Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applica
 
 ### [`models_specialized_koopman_pls`](models_specialized_koopman_pls.md) — PLS regression with extended dynamic mode decomposition of its scores
 
-PLS: Wold et al. (2001). PLS-regression: a basic tool of chemometrics. [DOI](https://doi.org/10.1016/S0169-7439(01)00155-1). Dynamics: Williams et al. (2015). A data-driven approximation of the Koopman operator: extending dynamic mode decomposition. [DOI](https://doi.org/10.1007/s00332-015-9258-5). Random features: Rahimi and Recht (2007). Random features for large-scale kernel machines. [Publication](https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines). No publication describes the whole under the name Koopman PLS.
+PLS regression: Wold, S., Sjöström, M. and Eriksson, L. (2001). PLS-regression: a basic tool of
+chemometrics. Chemometrics and Intelligent Laboratory Systems 58, 109–130.
+[DOI](https://doi.org/10.1016/S0169-7439(01)00155-1).
+
+Dynamics: Williams, M. O., Kevrekidis, I. G. and Rowley, C. W. (2015). A data-driven approximation of the
+Koopman operator: extending dynamic mode decomposition. Journal of Nonlinear Science 25, 1307–1346.
+[DOI](https://doi.org/10.1007/s00332-015-9258-5).
+
+Random features: Rahimi, A. and Recht, B. (2007). Random features for large-scale kernel machines. Advances
+in Neural Information Processing Systems 20.
+[Publication](https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/koopman_pls.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/koopman_pls_reference.py
 
@@ -1041,15 +1049,15 @@ Trygg, J. & Wold, S. (2003). *O2-PLS, a two-block (X–Y) latent variable regres
 
 ### [`on_pls`](on_pls.md) — OnPLS (Orthogonal N-block PLS)
 
-Löfstedt, T. & Trygg, J. (2011). *OnPLS — a novel multiblock method for the modelling of predictive and orthogonal variation*. Journal of Chemometrics 25(8), 441–455. Verified primary link: [https://doi.org/10.1002/cem.1388](https://doi.org/10.1002/cem.1388).
+Löfstedt, T. & Trygg, J. (2011). *OnPLS — a novel multiblock method for the modelling of predictive and orthogonal variation*. Journal of Chemometrics 25(8), 441–455. [https://doi.org/10.1002/cem.1388](https://doi.org/10.1002/cem.1388).
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 ### [`one_se_rule`](one_se_rule.md) — One-SE rule for component selection
 
 Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of Statistical Learning*, 2nd ed., Springer, §7.10. Verified primary link: [https://doi.org/10.1007/978-0-387-84858-7](https://doi.org/10.1007/978-0-387-84858-7).
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/model_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model_selection.cpp).
 
 ### [`opls`](opls.md) — Orthogonal PLS (OPLS)
 
@@ -1065,7 +1073,7 @@ Massy, W. F. (1965). *Principal Components Regression in Exploratory Statistical
 
 ### [`pds`](pds.md) — Piecewise Direct Standardisation
 
-Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). *Multivariate instrument standardization*. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016 — same paper as `ds`; PDS is introduced in §3 (piecewise local regression with a sliding window of width 2w+1).
+Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1079,7 +1087,7 @@ de Jong, S. (1993). *SIMPLS: an alternative approach to partial least squares re
 
 Bastien, P. (2008). *Deviance residuals based PLS regression for censored data in high dimensional setting*. Chemometrics and Intelligent Laboratory Systems 91(1), 78--86. DOI [10.1016/j.chemolab.2007.09.009](https://doi.org/10.1016/j.chemolab.2007.09.009).
 
-Reference package: Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). *Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data*. Bioinformatics 31(3), 397--404. DOI [10.1093/bioinformatics/btu660](https://doi.org/10.1093/bioinformatics/btu660). The documentation of `plsRcox::coxplsDR` cites it for the deviance-residual route. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). *Partial Least Squares Regression for Cox Models and Related Techniques*. DOI [10.32614/CRAN.package.plsRcox](https://doi.org/10.32614/CRAN.package.plsRcox).
+Reference package: Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). *Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data*. Bioinformatics 31(3), 397--404. DOI [10.1093/bioinformatics/btu660](https://doi.org/10.1093/bioinformatics/btu660). The documentation of `plsRcox::coxplsDR` cites it for the deviance-residual method. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). *Partial Least Squares Regression for Cox Models and Related Techniques*. DOI [10.32614/CRAN.package.plsRcox](https://doi.org/10.32614/CRAN.package.plsRcox).
 
 Cox model and Breslow ties: Cox, D. R. (1972). *Regression models and life-tables*. Journal of the Royal Statistical Society: Series B 34(2), 187--202. DOI [10.1111/j.2517-6161.1972.tb00899.x](https://doi.org/10.1111/j.2517-6161.1972.tb00899.x). Breslow, N. (1974). *Covariance analysis of censored survival data*. Biometrics 30(1), 89--99. DOI [10.2307/2529620](https://doi.org/10.2307/2529620). The article records were checked against Crossref (the abstract of Bastien 2008 could not be retrieved); the package citation is the output of R `citation("plsRcox")`.
 
@@ -1117,11 +1125,11 @@ Barker, M. & Rayens, W. (2003). *Partial least squares for discrimination*. Jour
 
 ### [`pls_logistic`](pls_logistic.md) — PLS-logistic regression
 
-Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear regression*. Computational Statistics & Data Analysis 48(1), 17–46. Verified primary link: [https://doi.org/10.1016/j.csda.2004.02.005](https://doi.org/10.1016/j.csda.2004.02.005).
+Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear regression*. Computational Statistics & Data Analysis 48(1), 17–46. [https://doi.org/10.1016/j.csda.2004.02.005](https://doi.org/10.1016/j.csda.2004.02.005).
 
 **Provenance:** Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_logistic.cpp).
 
-### [`pls_monitoring`](pls_monitoring.md) — PLS monitoring (Hotelling T² and Q with empirical limits)
+### [`pls_monitoring`](pls_monitoring.md) — PLS monitoring with Hotelling T² and Q limits
 
 Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product
 monitoring. Journal of Quality Technology 28(4), 409-428.
@@ -1134,7 +1142,7 @@ Laboratory Systems 198, 103937. [DOI](https://doi.org/10.1016/j.chemolab.2020.10
 
 ### [`pls_qda`](pls_qda.md) — PLS-QDA
 
-Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with microarray data: a partial least squares discriminant analysis (PLS-DA) approach*. Human Genetics 112, 581--592. DOI [10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9).
+Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with microarray data: a partial least squares discriminant analysis (PLS-DA) approach*. Human Genetics 112, 581--592. DOI [10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9). Background on PLS-DA.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1142,7 +1150,7 @@ Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with m
 
 Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. arXiv:2605.13587. https://arxiv.org/abs/2605.13587.
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/aom_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp).
 
 ### [`pp_airpls`](pp_airpls.md) — Adaptive iteratively reweighted penalized least squares (airPLS)
 
@@ -1232,13 +1240,13 @@ Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and s
 
 ### [`pp_epo`](pp_epo.md) — External parameter orthogonalization (EPO)
 
-Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
+For background on temperature correction, see Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
 
 **Provenance:** https://doi.org/10.1016/S0169-7439(03)00051-0; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
 
 ### [`pp_fck_static`](pp_fck_static.md) — Static fractional convolutional-kernel bank
 
-No canonical paper uniquely defines this n4m operator. It is an implementation-specific bank of fractional convolutional kernels; its generated kernel equation and fixed $\sigma=3$ are defined by `fck_kernel.h` and `fck_static.c`. The Grünwald-Letnikov weights are those of Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on Mathematical Analysis 17(3), 704-719. [DOI](https://doi.org/10.1137/0517050). On NIR spectra: Schmitt, J. M. (1998). Fractional derivative analysis of diffuse reflectance spectra. Applied Spectroscopy 52(6), 840-846. [DOI](https://doi.org/10.1366/0003702981944580).
+The Gaussian bank is defined by the formula below. For fractional differentiation see Lubich, C. (1986). Discretized fractional calculus. SIAM Journal on Mathematical Analysis 17(3), 704-719. [DOI](https://doi.org/10.1137/0517050). On NIR spectra: Schmitt, J. M. (1998). Fractional derivative analysis of diffuse reflectance spectra. Applied Spectroscopy 52(6), 840-846. [DOI](https://doi.org/10.1366/0003702981944580).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/specialized/fck_static.c; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/common/fck_kernel.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_grunwald_letnikov.py
 
@@ -1300,21 +1308,21 @@ alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
 
 ### [`pp_imodpoly`](pp_imodpoly.md) — Improved modified-polynomial baseline correction (IModPoly)
 
-Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003. It improves the modified polynomial fit (see ModPoly: Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518; Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009). The record was checked against Crossref.
+Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003. It improves the modified polynomial fit (see ModPoly: Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518; Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009).
 
 **Provenance:** https://doi.org/10.1366/000370207782597003; https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
 
 ### [`pp_kbins_disc`](pp_kbins_disc.md) — Per-feature integer k-bin discretization
 
-No single canonical paper: this is uniform or empirical-quantile scalar quantization. Scikit-learn documents the corresponding estimator at https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html.
+For uniform, quantile and one-dimensional k-means binning, see [KBinsDiscretizer in scikit-learn 1.9.1](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html).
 
 **Provenance:** https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.KBinsDiscretizer.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/kbins_discretizer.c
 
 ### [`pp_kubelka_munk`](pp_kubelka_munk.md) — Kubelka–Munk remission transform
 
-Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://doi.org/10.1002/col.5080010404.
+Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf.
 
-**Provenance:** https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c
+**Provenance:** https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c
 
 ### [`pp_local_centering`](pp_local_centering.md) — Source-to-target local centering
 
@@ -1342,7 +1350,7 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### [`pp_modpoly`](pp_modpoly.md) — Modified-polynomial baseline correction (ModPoly)
 
-Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518 (the default, `reference_spectrum = "original"`) and Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009 (`reference_spectrum = "previous"`). The improved variant of Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003 is IModPoly. The three records were checked against Crossref.
+Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518 (the default, `reference_spectrum = "original"`) and Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009 (`reference_spectrum = "previous"`). The improved variant of Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003 is IModPoly.
 
 **Provenance:** https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://CRAN.R-project.org/package=baseline; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
 
@@ -1360,9 +1368,9 @@ No canonical paper: the default is column L2 normalization; a non-default featur
 
 ### [`pp_norris_williams`](pp_norris_williams.md) — Norris–Williams segment-gap derivative
 
-Norris & Williams (1984), *Optimization of mathematical treatments of raw near-infrared signal in the measurement of protein in hard red spring wheat*, Cereal Chemistry 61, 158–165 (bibliographic record: https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf).
+Norris & Williams (1984), *Optimization of mathematical treatments of raw near-infrared signal in the measurement of protein in hard red spring wheat. I. Influence of particle size*, [Cereal Chemistry 61(2), 158–165](https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/chem61_158.pdf).
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/norris_williams.c; https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/norris_williams.c
 
 ### [`pp_osc`](pp_osc.md) — Orthogonal signal correction (O-PLS orthogonal filter)
 
@@ -1378,9 +1386,13 @@ No canonical paper: this is exactly the unit conversion $x=x_{\%}/100$.
 
 ### [`pp_piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) — Piecewise direct standardization (PDS)
 
-Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, https://doi.org/10.1366/0003702924124808.
+Wang, Veltkamp & Kowalski (1991). *Multivariate instrument standardization*. [DOI](https://doi.org/10.1021/ac00023a016).
 
-**Provenance:** https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+Wang & Kowalski (1992). *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*. [DOI](https://doi.org/10.1366/0003702924124808).
+
+Bouveresse & Massart (1996) discuss improvements to the existing procedure, including the choice of transfer samples. [DOI](https://doi.org/10.1016/0169-7439(95)00074-7).
+
+**Provenance:** https://doi.org/10.1021/ac00023a016; https://doi.org/10.1366/0003702924124808; https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_piecewise_msc`](pp_piecewise_msc.md) — Piecewise multiplicative scatter correction
 
@@ -1408,13 +1420,13 @@ No unique canonical paper: this is piecewise-linear interpolation on normalized 
 
 ### [`pp_resampler`](pp_resampler.md) — Wavelength-grid resampler
 
-No single canonical paper: the supported linear, nearest, and not-a-knot cubic interpolants follow SciPy interpolation semantics documented at https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html.
+For the interpolation rules see [SciPy 1.17.1 interp1d](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html).
 
 **Provenance:** https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/resampler.c
 
 ### [`pp_rnv`](pp_rnv.md) — Robust normal variate (RNV)
 
-Guo, Wu & Massart (1999), *The robust normal variate transform for pattern recognition with near-infrared data*, Analytica Chimica Acta 382, 87–103, https://doi.org/10.1016/S0003-2670(98)00737-5.
+The calculation here is a row-wise robust z-score based on the median and median absolute deviation. Its equivalence to the transform in Guo, Wu & Massart (1999) has not been verified. [Related paper](https://doi.org/10.1016/S0003-2670(98)00737-5).
 
 **Provenance:** https://doi.org/10.1016/S0003-2670(98)00737-5; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/robust_snv.c
 
@@ -1438,9 +1450,9 @@ Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016.
 
 ### [`pp_saps`](pp_saps.md) — Score-augmented projection standardization (SAPS)
 
-No canonical publication defines this exact n4m transform. It is an internal score-augmented linear standardization inspired by projection-based calibration transfer; the source is the normative specification.
+This instrument transfer method augments direct standardization with source principal component scores. No publication has been verified for this specific combination.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L356-L496
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_savgol`](pp_savgol.md) — Savitzky–Golay smoothing and differentiation
 
@@ -1464,7 +1476,7 @@ No canonical paper: this is the affine min–max transform $(x_j-\min x_j)/(\max
 
 No single canonical paper defines this two-parameter post-calibration operation. It is ordinary least-squares bias/slope correction, with source code as the exact specification.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L499-L523
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_snip`](pp_snip.md) — Statistics-sensitive nonlinear iterative peak clipping (SNIP)
 
@@ -1533,19 +1545,19 @@ No unique paper defines this composite. It combines Mallat's DWT (https://doi.or
 
 No single canonical paper defines this exact weighted estimator. It generalizes the SNV transform of Barnes, Dhanoa & Lister (1989), https://doi.org/10.1366/0003702894202201.
 
-**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L526-L635
+**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_xcorr_align`](pp_xcorr_align.md) — Whole-spectrum cross-correlation alignment
 
 No single canonical paper defines this bounded implementation. It applies the standard discrete cross-correlation lag estimator; the source defines padding and tie behaviour.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L798-L900
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`preprocessing_feature_selection_spectral_encoding`](preprocessing_feature_selection_spectral_encoding.md) — Training-fitted LVSE and GCU spectral encoders
 
-No single canonical paper specifies this combined n4m lifecycle. The exact local subspace and global nonnegative constructions are defined by the current C++ implementation and its spectral-encoding contract.
+LVSE uses local singular value decomposition. GCU uses nonnegative matrix factorization with NNDSVDa initialization. The scaling and window rules are implementation-specific.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/methods/spectral_encoding.md
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp
 
 ### [`preprocessing_resampling_axis_unit_conversion`](preprocessing_resampling_axis_unit_conversion.md) — Spectral axis conversion between wavelength and wavenumber
 
@@ -1555,13 +1567,13 @@ IUPAC (2007), *Quantities, Units and Symbols in Physical Chemistry* (Green Book)
 
 ### [`preprocessing_scaling_block_rms`](preprocessing_scaling_block_rms.md) — Train-fitted block RMS scaling
 
-No single canonical paper is asserted for this elementary block scaling rule. The exact normalization, finite-input boundary and retained-scalar state are specified by the native source and catalog declaration linked below; no external-reference parity is claimed.
+The divisor is implementation-specific. Divide the Frobenius norm of the calibration matrix by the square root of the number of rows.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/block_rms_adapter.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.block_rms.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
 ### [`preprocessing_scaling_row_l2_normalize`](preprocessing_scaling_row_l2_normalize.md) — Independent per-row Euclidean normalization
 
-No single canonical paper is asserted for this elementary Euclidean normalization. The implementation-specific finite-input, zero-row and portable-width-state contract is defined by the native source and analytic contract tests linked below.
+This is ordinary Euclidean normalization. The treatment of zero rows is implementation-specific.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scaling/row_l2_normalize.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_estimator.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_row_l2_normalize.mjs
 
@@ -1579,9 +1591,9 @@ Al Azah, M. and Chandler-Wilde, S. N. (2021). Computation of the complex error f
 
 ### [`preprocessing_signal_conversion_from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) — Inverse Kubelka–Munk remission function
 
-Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://doi.org/10.1002/col.5080010404.
+Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf.
 
-**Provenance:** https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py
+**Provenance:** https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp
 
 ### [`preprocessing_signal_conversion_reflectance_from_references`](preprocessing_signal_conversion_reflectance_from_references.md) — Reflectance or transmittance from sample, white and dark spectra
 
@@ -1603,13 +1615,13 @@ Harrick, N. J. and du Pré, F. K. (1966). Effective thickness of bulk materials 
 
 ### [`pso_select`](pso_select.md) — PSO-PLS — Particle Swarm Optimisation
 
-Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the particle swarm algorithm*. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: [https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE ICNN 1995, vol. 4, 1942–1948. [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
+Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the particle swarm algorithm*. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104–4108. DOI [https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE ICNN 1995, vol. 4, 1942–1948. [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
 
 **Provenance:** Current implementation: [cpp/src/core/pso_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pso_selection.cpp).
 
 ### [`random_frog_select`](random_frog_select.md) — Random Frog
 
-Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
+Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. DOI [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
 
 **Provenance:** Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/random_frog_selection.cpp).
 
@@ -1621,7 +1633,7 @@ Ho, T. K. (1998). *The random subspace method for constructing decision forests*
 
 ### [`randomization_select`](randomization_select.md) — Randomisation test (Y-permutation)
 
-Phipson, B. & Smyth, G. K. (2010). *Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn*. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. Verified primary link: [https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585). Westad, F. & Martens, H. (2000), JNIRS 8(2), 117–124 ([https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271)), formerly cited here, describes a different method: jack-knife significance tests of PLS coefficients in cross-validation (R pls `jack.test`).
+Phipson, B. & Smyth, G. K. (2010). *Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn*. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. DOI [https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585).
 
 **Provenance:** Current implementation: [cpp/src/core/randomization_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/randomization_selection.cpp).
 
@@ -1633,13 +1645,13 @@ Helland, K., Berntsen, H. E., Borgen, O. S. & Martens, H. (1992). *Recursive alg
 
 ### [`rep_select`](rep_select.md) — REP-PLS — Regularized elimination procedure
 
-Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. Verified primary link: [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).
+Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. DOI [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).
 
 **Provenance:** Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/rep_selection.cpp).
 
 ### [`ridge_pls`](ridge_pls.md) — Ridge-augmented PLS
 
-Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. — combined with PLS via Tikhonov regularisation of the inner regression. Verified primary link: [https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).
+Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. [https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1657,7 +1669,7 @@ Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of part
 
 ### [`scars_select`](scars_select.md) — SCARS — Stability-CARS
 
-Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012). *Stability competitive adaptive reweighted sampling (SCARS) and its applications to multivariate calibration of NIR spectra*. Chemometrics and Intelligent Laboratory Systems 112, 48–54. Verified primary link: [https://doi.org/10.1016/j.chemolab.2012.01.002](https://doi.org/10.1016/j.chemolab.2012.01.002).
+Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012). *Stability competitive adaptive reweighted sampling (SCARS) and its applications to multivariate calibration of NIR spectra*. Chemometrics and Intelligent Laboratory Systems 112, 48–54. DOI [https://doi.org/10.1016/j.chemolab.2012.01.002](https://doi.org/10.1016/j.chemolab.2012.01.002).
 
 **Provenance:** Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/scars_selection.cpp).
 
@@ -1767,13 +1779,13 @@ Galvão et al. (2005), *A method for calibration and validation subset partition
 
 This is an internal K-fold extension of Galvão et al.'s SPXY criterion (2005), DOI 10.1016/j.talanta.2005.03.025 (https://doi.org/10.1016/j.talanta.2005.03.025); the alternating fold assignment itself is not defined by that paper.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L146; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_fold.h; https://doi.org/10.1016/j.talanta.2005.03.025
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_fold.h; https://doi.org/10.1016/j.talanta.2005.03.025
 
 ### [`split_spxy_g_fold`](split_spxy_g_fold.md) — Group-preserving SPXY K-fold assignment
 
 This is an internal grouped extension of SPXY (Galvão et al., 2005, DOI 10.1016/j.talanta.2005.03.025, https://doi.org/10.1016/j.talanta.2005.03.025); no canonical paper defines its representative aggregation.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_g_fold.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L202; https://doi.org/10.1016/j.talanta.2005.03.025
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_g_fold.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py; https://doi.org/10.1016/j.talanta.2005.03.025
 
 ### [`split_systematic_circular`](split_systematic_circular.md) — Systematic circular sampling over sorted targets
 
@@ -1783,13 +1795,13 @@ No canonical paper defines this exact rotate-and-systematically-sample implement
 
 ### [`st_select`](st_select.md) — ST-PLS — Soft-threshold PLS
 
-Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS*. Journal of Chemometrics 22(1), 54–62. Verified primary link: [https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).
+Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS*. Journal of Chemometrics 22(1), 54–62. DOI [https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).
 
 **Provenance:** Current implementation: [cpp/src/core/st_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/st_selection.cpp).
 
 ### [`stability_select`](stability_select.md) — MC-UVE (Monte-Carlo coefficient stability)
 
-Cai, W., Li, Y. & Shao, X. (2008). *A variable selection method based on uninformative variable elimination for multivariate calibration of near-infrared spectra*. Chemometrics and Intelligent Laboratory Systems 90(2), 188–194. Verified primary link: [https://doi.org/10.1016/j.chemolab.2007.10.001](https://doi.org/10.1016/j.chemolab.2007.10.001).
+Cai, W., Li, Y. & Shao, X. (2008). *A variable selection method based on uninformative variable elimination for multivariate calibration of near-infrared spectra*. Chemometrics and Intelligent Laboratory Systems 90(2), 188–194. DOI [https://doi.org/10.1016/j.chemolab.2007.10.001](https://doi.org/10.1016/j.chemolab.2007.10.001).
 
 **Provenance:** Current implementation: [cpp/src/core/stability_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/stability_selection.cpp).
 
@@ -1867,7 +1879,7 @@ Kornblith, Norouzi, Lee & Hinton (2019), *Similarity of Neural Network Represent
 
 ### [`uve_select`](uve_select.md) — UVE — Uninformative Variable Elimination
 
-Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. Verified primary link: [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
+Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. DOI [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
 
 **Provenance:** Current implementation: [cpp/src/core/uve_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/uve_selection.cpp).
 
@@ -1913,13 +1925,13 @@ Galvão, R. K. H., Araújo, M. C. U., Fragoso, W. D., Silva, E. C., José, G. E.
 
 ### [`vissa_select`](vissa_select.md) — VISSA — Variable Iterative Space-Shrinkage
 
-Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. Verified primary link: [https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).
+Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. DOI [https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).
 
 **Provenance:** Current implementation: [cpp/src/core/vissa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vissa_selection.cpp).
 
 ### [`weighted_pls`](weighted_pls.md) — Sample-weighted PLS
 
-Martens, H. & Næs, T. (1989). *Multivariate Calibration*. Wiley. §4.5 'Weighted regression for non-i.i.d. errors'. Verified primary catalogue: [https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282](https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282).
+Dayal, B. S. & MacGregor, J. F. (1997). Improved PLS algorithms. Journal of Chemometrics 11(1), 73–85. https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 

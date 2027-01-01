@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_ridge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L917).
+**Python (source-verified):** [`LinearRidgeGrid()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L914).
 
 ```python
 from n4m.roles import LinearRidgeGrid
@@ -35,7 +35,7 @@ result = n4m.procedure('aom_pop.linear_ridge_grid', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`LinearRidgeGrid.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L883).
+**JavaScript / WASM (source-verified):** [`LinearRidgeGrid.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L880).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -73,11 +73,17 @@ Original Methods Linear Ridge Stack penalty grid. https://github.com/GBeurier/ni
 
 ### Mathematical principle
 
+Use the total calibration predictor variance to set the scale of the ridge penalty grid.
+
 Sum the population variances of the raw training columns (1 when all columns are constant), and multiply it by 50 logarithmically spaced values from `1e-6` to `1e6`.
 
 ### Appropriate uses
 
+Generate ridge penalties scaled to the total spectral variation of the calibration rows.
+
 Construct a fold-local grid for the prescribed raw or out-of-fold training rows.
+
+The caller supplies the training partition. The grid depends on the units and scales of its features, and the procedure refuses nonfinite input.
 
 ### Limits and validation
 
@@ -93,11 +99,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibrat
 
 ## Qualification
 
-The primary reference uses NumPy population variance and logspace (composed stock primitives).
+Comparison with NumPy population variance and logspace.
 
 ## Catalog note
 
-Fit-scope preparation on raw feature rows or aligned meta OOF rows, with O(p) workspace. Caller declares the training cohort.
+Compute the grid from training spectra or aligned out-of-fold predictions. Exclude validation rows.
 
 
 _See also_: [methods index](index.md).

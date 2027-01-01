@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_correlation_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L513) · [`n4m_stats_correlation_test`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L488). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_correlation_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L513) · [`n4m_stats_correlation_test`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L488). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationTest(*, method='pearson', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2801).
+**Python (source-verified):** [`CorrelationTest(*, method='pearson', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2795).
 
 ```python
 from n4m.roles import CorrelationTest
@@ -14,7 +14,7 @@ from n4m.roles import CorrelationTest
 result = CorrelationTest().run(values, y)
 ```
 
-Use two columns of paired measurements, values and y.
+Pass one column in values and the paired measurements in y.
 
 **R (source-verified):** [`n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L987).
 
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.correlation_test', values, struct(), [], y);
 
 Put one measurement in the single column of values and the paired one in y.
 
-**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2959).
+**JavaScript / WASM (source-verified):** [`CorrelationTest.run(values, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2953).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -44,7 +44,7 @@ await n4m.loadModule();
 const result = new n4m.CorrelationTest().run(values, y);
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use two columns of paired measurements, values and y.
+Use matrices with rows, cols and a row-major Float64Array named data. Pass one column in values and the paired measurements in y.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -88,11 +88,11 @@ Testing a monotone or linear association between a continuous covariate (for exa
 
 ### Limits and validation
 
-The test assumes exchangeable units and permutes $y$ as one unrestricted block; restricted or residual permutations need another protocol. The p-value resolution is bounded by $1/(B+1)$ and by the number of distinct outcomes. A constant vector gives NaN and runs no permutation. Work above 250 million operations returns `N4M_ERR_UNSUPPORTED`. Correlation is not causation.
+The null hypothesis is independence of the paired measurements. A changing spread can give a small p-value even when the population correlation is zero. The rows must be exchangeable. Permutations are unrestricted. With B draws the smallest possible p-value is 1/(B+1). A constant vector gives NaN and skips permutation.
 
 ### Implementation
 
-The ABI-2 symbols `n4m_stats_correlation_test` and `n4m_stats_correlation_exact` (exhaustive enumeration of distinct arrangements: exact p-value and minimal attainable p-value) in `n4m/metrics.h` are implemented in `cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsCorrelationTest` and `statsCorrelationExact`. Centering uses an exact power-of-two scaling and a shifted origin, so $r$ is translation invariant. Draws reuse the PCG64 engine seeded like `numpy.random.default_rng`. SciPy `pearsonr`/`spearmanr` coefficients and NumPy permutation counts are pinned in `cpp/tests/test_preflight.cpp`.
+The Python role uses Monte Carlo permutations. For exhaustive enumeration use `n4m_stats_correlation_exact` in C or `statsCorrelationExact` in JavaScript. These return the exact and minimum attainable p-values.
 
 ### Sources and provenance
 

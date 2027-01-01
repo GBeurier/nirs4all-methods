@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.neural`** · _Fully-qualified_: `n4m.estimators.n
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MultibranchRegressor(*, branch_kinds=(), branch_shapes=(), filters=4, kernel_size=5, pool_size=2, embedding_dim=8, head_hidden=8, epochs=100, batch_size=16, learning_rate=0.01, weight_decay=0.0001, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4579).
+**Python (source-verified):** [`MultibranchRegressor(*, branch_kinds=(), branch_shapes=(), filters=4, kernel_size=5, pool_size=2, embedding_dim=8, head_hidden=8, epochs=100, batch_size=16, learning_rate=0.01, weight_decay=0.0001, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4601).
 
 ```python
 from n4m.roles import MultibranchRegressor
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`MultibranchRegressor.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4940).
+**JavaScript / WASM (source-verified):** [`MultibranchRegressor.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4946).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -108,17 +108,23 @@ Implementation-specific compact architecture; no single canonical paper is asser
 
 X concatenates ordered blocks; each block feeds one branch. A dense branch maps its standardized block to an embedding e_b = act(W_b x_b + c_b). A conv1d branch applies a valid convolution with F filters of length K, a leaky ReLU act (slope 0.01), non-overlapping average pooling of width P and a dense embedding. A conv2d branch does the same on an H x W x C block with F kernels C x K x K and P x P pooling. Embeddings are concatenated in block order and a common head (optional hidden layer with act, then a linear output) predicts the standardized targets. All kernels, embeddings and head weights are trained jointly by backpropagation of the mean squared error with Adam and decoupled weight decay for a fixed number of epochs; the model after the last epoch is returned.
 
+For standardised input blocks $x_b$, form branch embeddings $e_b$ with dense or convolutional weights. Concatenate $[e_1,\ldots,e_B]$ and jointly minimize squared response error across the branch and regression-head weights.
+
 ### Appropriate uses
+
+Learn a joint predictor from spectral and other feature blocks using separate neural branches.
 
 Teaching and small-sample studies of intermediate (mid-level) fusion of several measurements of the same samples, for example spectra plus marker dosages or spectra plus small images, and per-source CNN baselines with a single branch.
 
+Small fixed architecture without early stopping or internal validation: epochs and every other hyperparameter must be fixed a priori or chosen inside a training scope, never on a retained test set. Networks can overfit or underperform linear models on small or linear data. Marker order is not a physical convolution axis, so markers should use a dense branch. Fit refuses NaN or infinity (no imputation). Images are not resized; the declared H x W x C must match the block. Bounded to 2,000,000 parameters; CPU only, no pretrained backbone. Results are deterministic for a build without floating-point contraction; other builds agree to rounding.
+
 ### Limits and validation
 
-Small fixed architecture without early stopping or internal validation: epochs and every other hyperparameter must be fixed a priori or chosen inside a training scope, never on a retained test set. Networks can overfit or underperform linear models on small or linear data. Marker order is not a physical convolution axis, so markers should use a dense branch. Fit refuses NaN or infinity (no imputation). Images are not resized; the declared H x W x C must match the block. Bounded to 2,000,000 parameters; CPU only, no pretrained backbone. Results are deterministic for a build without floating-point contraction; other builds agree to rounding.
+On small samples the seed can materially change predictions. Compare several seeds or average their predictions. Choose the number of epochs and other settings within the training folds.
 
 ### Implementation
 
-The native models.neural.multibranch_regressor estimator (regressor and transformer) runs cpp/src/core/neural/multibranch_network.cpp through the adapter in cpp/src/core/estimator/neural_adapters.cpp and the shared n4m_estimator_* lifecycle; strided inputs are copied to row-major. branch_kinds (0 dense, 1 conv1d, 2 conv2d) and branch_shapes (3 integers per branch) declare the branches against the optional blocks fit input. Standardization is fitted on training rows only (dense per column, conv1d per block, conv2d per channel, y per target). PCG64 seeds He/Glorot initialization and the per-epoch minibatch permutation. transform returns the learned embeddings; the fit result holds loss_history. The MBN1 N4ME block stores architecture, scaling and weights so import predicts without refitting. ABI 2.22.0 is unchanged.
+Use branch_kinds and branch_shapes to describe each block. Training rows determine the means and scales per dense column, 1D convolution block, 2D convolution channel and target. The seed controls initialization and minibatch order. The transform returns learned embeddings. The fit result includes the loss history.
 
 ### Sources and provenance
 
@@ -126,7 +132,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/neural/multi
 
 ## Catalog note
 
-Jointly trained multibranch neural regressor for intermediate (mid-level) multisource fusion through the shared n4m_estimator_* role API, ABI 2.22.0 unchanged. X is the concatenation of ordered blocks (optional blocks fit input; absent = one block). Each block feeds one branch declared by branch_kinds (0 dense, 1 conv1d, 2 conv2d; empty = all dense) and branch_shapes (3 ints per branch: dense/conv1d [width,1,1], conv2d HWC [H,W,C]). Branches: dense layer, or valid convolution + leaky ReLU + average pooling + dense embedding; embeddings are concatenated and a common head (optional hidden layer) regresses standardized y. All kernels, embeddings and head weights are trained jointly by backpropagation of MSE with Adam and decoupled weight decay, PCG64-seeded He/Glorot initialization and per-epoch Fisher-Yates minibatch order, for a fixed number of epochs (no early stopping, no validation split). Input/target standardization is fitted on training rows only (dense per column, conv1d per block, conv2d per channel). Transform returns the learned embeddings; the fit result holds loss_history. Fit refuses NaN/Inf (complete-data profile). No GPU, pretrained backbone or deep-learning framework parity claim.
+Each ordered input block supplies a dense or convolutional branch. The model learns the branches and their common regression head together.
 
 
 _See also_: [methods index](index.md).

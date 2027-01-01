@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L874) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L871) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L889) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L886) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L868) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L880) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L883) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L877). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L878) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L875) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L893) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L890) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L872) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L884) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L887) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L881). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RegressionMetrics(*, conventions='standard')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3349).
+**Python (source-verified):** [`RegressionMetrics(*, conventions='standard')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3355).
 
 ```python
 from n4m.roles import RegressionMetrics
@@ -72,11 +72,11 @@ Represent matrices with n4m::MatrixRef. x contains held-out predictions in sampl
 
 ### Bibliographic source
 
-Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
+Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. For background on RPIQ see Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
 
 ### Mathematical principle
 
-RMSE, MAE and bias average over all residuals. SEP is the sample standard deviation of residuals about their mean, and RPD divides the sample target SD by SEP. Both sample SDs use n − 1. RPIQ is the target IQR divided by RMSE, using linear quartiles. R² is 1 − SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.
+Bias is the mean of prediction minus observation. RMSE is the square root of the mean squared error. MAE averages absolute errors. SEP is the sample standard deviation of residuals about their mean, and RPD divides the sample target SD by SEP. Both sample SDs use n − 1. Here RPIQ is the target IQR divided by RMSE, using linear quartiles. R² is 1 − SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.
 
 ### Appropriate uses
 
@@ -84,7 +84,7 @@ Reporting predictive error, systematic bias, and normalized performance in calib
 
 ### Limits and validation
 
-Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined for one observation. NRMSE divides by the signed target mean.
+Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined for one observation. NRMSE divides RMSE by the signed target mean. For nonzero RMSE it is negative when the mean is negative. A zero mean gives positive infinity.
 
 ### Implementation
 

@@ -4,9 +4,9 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_selection_aom_chain_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L396). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_aom_chain_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L396). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AOMChainSweep(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L352).
+**Python (source-verified):** [`AOMChainSweep(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L349).
 
 ```python
 from n4m.roles import AOMChainSweep
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AOMChainSweep.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L346).
+**JavaScript / WASM (source-verified):** [`AOMChainSweep.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L343).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -116,28 +116,41 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `pls_components` | `int_array` | `[]` | Candidate numbers of PLS components to evaluate. Minimum `1`. |
 | `heads` | `enum` | `"ridge"` | Regression head or family of regression heads to evaluate. Values are `ridge`, `pls`, `ridge_pls`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `scale_x` | `bool` | `true` | Divide each centred output column of the chain by its training standard deviation (divisor n for ridge and n−1 for PLS). |
 | `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
-| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `scale_y` | `bool` | `true` | For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge predictions are unchanged by response scaling. |
 | `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
 
 ## Explanations
 
 ### Bibliographic source
 
-No single canonical paper defines this strict-chain ABI sweep. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Enumerate a declared bank of strict-linear preprocessing chains and head hyperparameters, score each by fold-local CV, and return a ranked result table with a refitted winner.
 
+A candidate $c$ combines a chain and a regression setting. On fold $f$, estimate all calibration statistics and the head on rows outside $f$ before predicting $y_i$ for rows inside it. Compare candidates using the collected held-out residuals $y_i-\hat y_{i,-f}(c)$.
+
 ### Appropriate uses
+
+Compare a grid of preprocessing chains and regression settings using fold-local prediction errors.
 
 Reproducible comparison of transparent, finite AOM candidate sets where ranking diagnostics are as important as the selected model.
 
+The sweep is a model-selection procedure, not a test-set estimate. It excludes stateful and nonlinear transformations from the fold-back guarantee and can be expensive as chains grow.
+
 ### Limits and validation
 
-The sweep is a model-selection procedure, not a test-set estimate. It excludes stateful and nonlinear transformations from the fold-back guarantee and can be expensive as chains grow.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -145,16 +158,15 @@ The sweep is a model-selection procedure, not a test-set estimate. It excludes s
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_chain_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
 ## Qualification
 
-The primary reference uses sklearn GridSearchCV over fixed one-step chains and Ridge (composed stock primitives).
-Three folds, identity and central difference chains, two ridge penalties.
+Comparison with sklearn GridSearchCV over fixed one-step chains and Ridge.
 
 ## Catalog note
 
-Native caller-provided strict-linear AOM chain sweep. Accepts flat descriptors for identity, detrend polynomial, Savitzky-Golay, Norris-Williams, finite difference, Whittaker and FCK chains; Ridge and compatible single-target NIPALS PLS1 candidates use dense, banded or structured exact operator-moment scoring where guarded, including structured low-rank detrend and pentadiagonal Whittaker transforms, with materialized fallbacks otherwise in auto mode. Repeated strict-linear prefixes are cached in bounded medium-width operator-moment grids and exposed via n_moment_prefix_cache_hits/misses. CPU auto routes Ridge p>n_train and PLS min_train<4p rows through exact materialized scorers; CUDA auto keeps the moment route. The moment_policy knob can force the legacy materialized-chain route for timing and production guarding, or force_moments/moments_only can fail fast if a candidate screen would leave operator moments. Route counters are split by head for Ridge/PLS operator-moment and materialized candidates; candidate_routes gives per-candidate route provenance without changing the stable candidate_scores shape, and Python decoded rows expose score_route_id/score_route. PLS fit-cost counters are split by route and phase via n_pls_moment_cv_fits, n_pls_materialized_cv_fits, n_pls_moment_final_fits and n_pls_materialized_final_fits. score_only=True returns ranking outputs without selected-model matrices for broad first-pass campaigns, and the result echoes the validated flat chain descriptor (`chain_offsets`, `op_kinds`, `param_offsets`, `chain_params`) so each chain_id can be decoded through `n4m.decode_aom_chains` or `n4m.aom_candidate_table`. Python also exposes `build_aom_strict_chain_grid`, `aom_chain_score_campaign`, `aom_evaluate_candidates`, `aom_candidate_rank_diagnostics`, `aom_candidate_report_records`, `aom_save_candidate_report`, `aom_load_candidate_report` and `aom_candidate_operator_summary` for deterministic strict-linear chain grids, chunked score-only execution, checkpoint/resume guarded by data/config fingerprints, bounded incremental max_chunks_per_run execution, route-counter aggregation, normalized throughput/route metrics including moment_prefix_cache_hit_fraction, PLS fit-cost metrics including pls_cv_fits_per_chain and pls_cv_fits_per_candidate, global top-k inspection, score-route summaries, operator/head candidate summaries, explicit CV-vs-holdout candidate reports, screen-recall rank diagnostics, and JSON/JSONL/CSV candidate report export/reload. NativeAOMChainSweepRegressor and NativeAOMFixedCandidateRegressor both use input_coefficients folded into the original feature space for sklearn-style prediction on new X, with the fixed-candidate wrapper intended for refitting one decoded top-k campaign row, including winners reloaded from candidate report files.
+Supply the ordered operators of each chain. Each candidate combines a chain with a ridge penalty or a PLS component count. The fitted coefficients apply directly to the original spectra.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_sweep_timing.py`
 

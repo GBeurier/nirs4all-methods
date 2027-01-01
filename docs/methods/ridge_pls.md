@@ -1,13 +1,10 @@
 # `ridge_pls` — Ridge-augmented PLS
 
 _Group_: **Regularised** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
 
 ## Description
 
-Ridge-augmented PLS
-
-> **Registry note** — sklearn PLSRegression on the (X augmented with sqrt(λ)·I, Y augmented with zeros) is the standard data-augmentation trick for L2-penalized PLS. pls4all now defaults to NIPALS on the augmented matrix to match the reference bit-for-bit; SIMPLS on the same augmented matrix introduces a different FP reduction order and diverges by ~1e-3 on small sizes.
+Stabilize PLS calibration on collinear spectra by penalizing large coefficients.
 
 ### Parameters
 
@@ -24,46 +21,40 @@ Ridge-augmented PLS
 
 ### Bibliographic source
 
-Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. — combined with PLS via Tikhonov regularisation of the inner regression. Verified primary link: [https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).
+Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. [https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).
 
 ### Mathematical principle
 
-The method augments the configured training design with $\sqrt{\lambda}\mathbf I_p$ rows in X and matching zero rows in Y, then fits PLS to that augmented problem. Consequently the penalty can alter the latent directions as well as shrink the final regression coefficients.
+Centre and scale columns according to the fit settings. Apply PLS to the augmented data without recentring. With all independent directions this gives ridge regression. With fewer components it gives a latent approximation. SIMPLS and NIPALS agree for one response but can give different fits with several responses because their deflations differ.
+
+With $p$ predictors, scaled matrices $X_s,Y_s$ and ridge penalty $\lambda$, append $\sqrt\lambda I_p$ below $X_s$ and $p$ zero response rows below $Y_s$. At $\lambda=0$ the augmentation contributes no penalty.
 
 ### Appropriate uses
 
-Stabilizing latent calibration when the predictor cross-product is ill-conditioned.
+Stabilize PLS calibration on collinear spectra by penalizing large coefficients.
+
+With few components the penalty affects the latent directions as well as the final coefficients. Tune both settings within the training folds.
 
 ### Limits and validation
 
-The ridge penalty is applied by augmenting X and Y before PLS, so it changes latent directions as well as coefficient shrinkage.
+With one centred predictor and scaling disabled, the full fit gives slope $x^\top y/(x^\top x+\lambda)$.
 
 ### Implementation
 
-The fit honours the requested centring and scaling for X and Y and the selected PLS solver. It fits the augmented matrices without re-centring and maps coefficients back to the original units.
+By default the fit centres X and Y and divides each column by its sample standard deviation (divisor n−1). NIPALS then operates on the augmented matrices. Coefficients are returned in the original units.
+
+Compare fits using the same PLS solver and the same scaling before augmentation.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-## Qualification
-
-No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit form this method.
-
-- Secondary: pls::plsr(method='simpls', scale=FALSE) 2.8.5 (`equivalent-on-domain`). Parameter subdomain ridge_lambda=0, center_x=center_y=true, scale_x=scale_y=false, one response: predictions equal stock centred unscaled SIMPLS (the zero augmentation rows leave X'X and X'y unchanged). The ridge augmentation itself (ridge_lambda>0) is outside.
-
-A centered rank-one design yields slope xᵀy/(xᵀx + λ).
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_ridge_pls_rank_one_shrinks_the_slope`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ridge_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_ridge_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RidgePLS(*, n_components=2, ridge_lambda=0.1, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5096).
+**Python (source-verified):** [`RidgePLS(*, n_components=2, ridge_lambda=0.1, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5132).
 
 ```python
 from n4m.roles import RidgePLS
@@ -99,7 +90,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RidgePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5501).
+**JavaScript / WASM (source-verified):** [`RidgePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5513).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -134,15 +125,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`ridge_pls(X, y, *, ridge_lambda: float = 0.1, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8828). Import it with `from n4m.estimators.regression.regularized import ridge_pls`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

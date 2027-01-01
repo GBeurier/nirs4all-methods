@@ -5,9 +5,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-10`
 
 ## Description
 
-Bagging PLS (§20)
-
-> **Registry note** — Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.
+Reduce calibration variance by averaging PLS predictions from bootstrap resamples.
 
 ### Parameters
 
@@ -29,17 +27,29 @@ Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), 123–140. htt
 
 Each member fits an unscaled, centered SIMPLS model on a full-size bootstrap sample. The ensemble predicts the arithmetic mean of the member predictions, including the intercepts.
 
+For $M$ bootstrap calibrations and query $x$, average $M^{-1}\sum_{m=1}^M \hat y_m(x)$. Each member has its own fitted predictor and response means, which are included before averaging.
+
 ### Appropriate uses
+
+Reduce calibration variance by averaging PLS predictions from bootstrap resamples.
 
 Reducing variance by averaging PLS models fitted to bootstrap samples.
 
+Each SIMPLS member estimates the X and Y means on its bootstrap sample.
+
+Predictions average the fitted intercepts and slopes.
+
+R pls SIMPLS agreed within 5.4e-15.
+
 ### Limits and validation
 
-Each SIMPLS member estimates the X and Y means on its bootstrap sample. Predictions average the fitted intercepts and slopes. Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with replayed bootstrap rows. Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
+Check predictions on held-out spectra. The mean of the individual model predictions must equal the ensemble prediction.
 
 ### Implementation
 
 `n4m_ensemble_bagging_pls_fit` averages the member slopes and predictions at the training X mean into one affine model. The draws fit input takes one record of bootstrap row indices per member.
+
+For comparison with scikit-learn 1.9.1, use `BaggingRegressor` with `PLSRegression(scale=False)`, one response and the same component count. Use identical bootstrap rows for corresponding fits.
 
 ### Sources and provenance
 
@@ -47,23 +57,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: BaggingRegressor(PLSRegression(scale=False), bootstrap=True) 1.9.1.
-Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.
-
-[Package source or manual](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html)
-
-Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.
-Held-out predictions.
-
-Two cases pass, maximum absolute 2.66e-15 and relative 1.10e-14. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
+Comparison with [BaggingRegressor(PLSRegression(scale=False), bootstrap=True) 1.9.1](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_ensemble_bagging_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ensemble_bagging_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BaggingPLS(*, n_components=2, n_estimators=50, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4140).
+**Python (source-verified):** [`BaggingPLS(*, n_components=2, n_estimators=50, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4146).
 
 ```python
 from n4m.roles import BaggingPLS
@@ -132,15 +133,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

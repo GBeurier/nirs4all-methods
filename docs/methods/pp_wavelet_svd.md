@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_transform_wavelet_svd_*`
 
 ## Description
 
-DWT coefficient projection through SVD scores.
+Reduce multiscale spectral features to a small set of singular-vector coordinates.
 
 ## Parameters
 
@@ -13,14 +13,14 @@ DWT coefficient projection through SVD scores.
 | `family` | `enum` | `"haar"` | Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments. Values are `haar`, `db4`, `sym4`, `coif1`, `db2`. |
 | `mode` | `enum` | `"periodization"` | Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it. Values are `periodization`, `symmetric`, `zero`, `reflect`. |
 | `max_level` | `int` | `2` | Maximum number of wavelet decomposition stages to retain, subject to filter and data width. Minimum `0`. |
-| `n_components` | `double` | `5.0` | Number of latent components extracted (k). Minimum `0.0`. |
-| `per_level` | `bool` | `false` | Fit separate decompositions to approximation and detail bands in wavedec order. n_components is then a positive integer rank per band. |
+| `n_components` | `double` | `5.0` | At least 1 selects a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 select a fraction of the sum of squared singular values. Zero is invalid. With `per_level=True` use a positive integer. |
+| `per_level` | `bool` | `false` | Fit each band separately. Each count is capped at the smaller of the band width and the number of training rows. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_wavelet_svd_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L118) · [`n4m_transform_wavelet_svd_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L124) · [`n4m_transform_wavelet_svd_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L126) · [`n4m_transform_wavelet_svd_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L131) · [`n4m_transform_wavelet_svd_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L133) · [`n4m_transform_wavelet_svd_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_wavelet_svd_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L118) · [`n4m_transform_wavelet_svd_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L124) · [`n4m_transform_wavelet_svd_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L126) · [`n4m_transform_wavelet_svd_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L131) · [`n4m_transform_wavelet_svd_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L133) · [`n4m_transform_wavelet_svd_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletSVD(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7764).
+**Python (source-verified):** [`WaveletSVD(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7807).
 
 ```python
 from n4m.roles import WaveletSVD
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8437).
+**JavaScript / WASM (source-verified):** [`WaveletSVD.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8452).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -110,9 +110,7 @@ Uncentered SVD can spend its first direction on mean offset. The learned basis i
 
 ### Implementation
 
-`n4m.transform.wavelet.WaveletSVD` calls `n4m_transform_wavelet_svd_*`; coefficient packing and uncentered SVD are in `wavelet_svd.c`.
-
-The ABI-2 implementation is the `n4m_transform_wavelet_svd_*` lifecycle in libn4m.
+By default fit the packed coefficient matrix. With `per_level=True`, fit each band separately and concatenate the scores. Each band retains at most its width or the number of training rows, whichever is smaller.
 
 ### Sources and provenance
 
@@ -120,13 +118,7 @@ https://doi.org/10.1109/34.192463; https://doi.org/10.1007/BF02288367; https://g
 
 ## Qualification
 
-The primary reference uses pywt.wavedec+sklearn.decomposition (composed stock primitives).
-
-An orthonormal nonredundant transform preserves the uncentered sample Gram matrix and singular values.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_orthonormal_wavelet_decomposition_preserves_the_sample_gram`
+Comparison with pywt.wavedec+sklearn.decomposition.
 
 
 ---

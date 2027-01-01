@@ -6,8 +6,6 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-10`
 
 Approximate-PRESS component selection (§29)
 
-> **Registry note** — Strict scalar-response leave-one-out PRESS compared with independent scikit-learn PLS1. R pls SIMPLS is measured as a diagnostic. The explicit approximate_press_legacy option enables the historical training-residual approximation.
-
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
@@ -22,7 +20,7 @@ Allen, D. M. (1974). *The relationship between variable selection and data augme
 
 ### Mathematical principle
 
-The default path computes prediction residual error sums of squares by leaving out each observation, refitting PLS, and predicting the held-out row for every requested component count. This is direct LOO PRESS rather than a hat-matrix shortcut.
+Despite its name, the procedure refits SIMPLS once per omitted row. Each fit centres X and y on the remaining rows without scaling. It predicts the omitted row for every requested component count.
 
 ### Appropriate uses
 
@@ -30,11 +28,11 @@ Selecting PLS component count from leave-one-out prediction error on small data 
 
 ### Limits and validation
 
-The default performs n refits for every component count and is expensive; legacy mode uses a constant k/n inflation, not individual hat diagonals.
+Counts above the smaller of the column count and n − 2 repeat the last available predictions.
 
 ### Implementation
 
-Cost scales with n refits per component count. The compatibility-only legacy branch avoids those refits with a constant k/n residual inflation; it does not calculate observation-specific leverage h_ii. Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), with PRESS pooled across responses. Four cases with one to five components pass, including duplicate channels (max absolute 7.4e-13). On the separate 40 by 60 reflectance design, R pls is less accurate than n4m at rank four. Against 50- and 80-digit fold refits, the maximum absolute PRESS errors are 8.5373e-12 for R and 4.1078e-15 for n4m.
+PRESS sums squared held-out errors over rows and responses. RMSE divides PRESS by the number of predictions before taking the square root. `selected_n_components` gives the first count with minimum PRESS.
 
 ### Sources and provenance
 
@@ -43,9 +41,9 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_approximate_press_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L901). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_approximate_press_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L905). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ApproximatePress(*, max_components=10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2730).
+**Python (source-verified):** [`ApproximatePress(*, max_components=10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2724).
 
 ```python
 from n4m.roles import ApproximatePress
@@ -74,7 +72,7 @@ result = n4m.procedure('diagnostics.approximate_press', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ApproximatePress.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2859).
+**JavaScript / WASM (source-verified):** [`ApproximatePress.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2853).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

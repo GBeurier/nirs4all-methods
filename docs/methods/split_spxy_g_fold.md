@@ -19,9 +19,9 @@ Group-aware SPXY k-fold splitter.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_spxy_g_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L109) · [`n4m_model_selection_spxy_g_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L113) · [`n4m_model_selection_spxy_g_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L114) · [`n4m_model_selection_spxy_g_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_spxy_g_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L109) · [`n4m_model_selection_spxy_g_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L113) · [`n4m_model_selection_spxy_g_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L114) · [`n4m_model_selection_spxy_g_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXYGroupFold(*, n_splits=5, y_metric='euclidean', aggregation='mean', metric='euclidean', pca_components=0, test_size=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9339).
+**Python (source-verified):** [`SPXYGroupFold(*, n_splits=5, y_metric='euclidean', aggregation='mean', metric='euclidean', pca_components=0, test_size=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9393).
 
 ```python
 from n4m.roles import SPXYGroupFold
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
 
-**JavaScript / WASM (source-verified):** [`SPXYGroupFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10114).
+**JavaScript / WASM (source-verified):** [`SPXYGroupFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10132).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -94,7 +94,7 @@ Preventing replicates, batches, subjects, or lots from crossing train/test folds
 
 ### Limits and validation
 
-Only int64 group labels cross the C ABI. A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced. As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance.
+The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. Group representatives can hide variation within groups. Fold sizes may differ.
 
 ### Implementation
 
@@ -104,7 +104,7 @@ The ABI-2 implementation is the `n4m_model_selection_spxy_g_fold_*` lifecycle in
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_g_fold.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L202; https://doi.org/10.1016/j.talanta.2005.03.025
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_g_fold.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py; https://doi.org/10.1016/j.talanta.2005.03.025
 
 ## Qualification
 

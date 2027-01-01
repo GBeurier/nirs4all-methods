@@ -4,9 +4,9 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_transfer_choice_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L169) · [`n4m_transfer_choice_create_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L177) · [`n4m_transfer_choice_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L181) · [`n4m_transfer_choice_next_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L186) · [`n4m_transfer_choice_submit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L194) · [`n4m_transfer_choice_leave_out_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L199) · [`n4m_transfer_choice_result_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L208) · [`n4m_transfer_choice_default_candidates_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transfer_choice_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L169) · [`n4m_transfer_choice_create_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L177) · [`n4m_transfer_choice_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L181) · [`n4m_transfer_choice_next_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L186) · [`n4m_transfer_choice_submit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L194) · [`n4m_transfer_choice_leave_out_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L199) · [`n4m_transfer_choice_result_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L208) · [`n4m_transfer_choice_default_candidates_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L215). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TransferChoice(*, n_components=10, depth=1, keep=5, centroid_weight=0.4, covariance_weight=0.3, spread_weight=0.2, evr_weight=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9685).
+**Python (source-verified):** [`TransferChoice(*, n_components=10, depth=1, keep=5, centroid_weight=0.4, covariance_weight=0.3, spread_weight=0.2, evr_weight=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9739).
 
 ```python
 from n4m.roles import TransferChoice
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.transfer_choice', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`TransferChoice.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10493).
+**JavaScript / WASM (source-verified):** [`TransferChoice.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10511).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,7 +84,7 @@ The score is a rule of n4m. For the practice of calibration transfer: Workman, J
 
 ### Mathematical principle
 
-Apply each candidate to the spectra of both instruments and score how much closer it brings them. Then join the best candidates in longer chains.
+Apply each candidate to the spectra of both instruments and score how much closer it brings them. Then join the best candidates in longer chains. For centroid distance $d$, spread distance $s$, covariance similarity $C$ and source explained variance ratio $e$, the default score is $0.4r(d)+0.3C+0.2r(s)+0.1h(e)$. Subscript 0 denotes the unprocessed data. Use $r(x)=1-x/x_0$ clipped to $[-1,1]$ and $h(e)=\min(1,e/e_0)$. For $x_0<10^{-10}$ use $r(x)=-\min(x,1)$. For $e_0<10^{-10}$ use 1 if $e$ is also below that threshold and 0 otherwise. A nonfinite $C$ counts as zero. The other three inputs must be finite.
 
 ### Appropriate uses
 
@@ -92,7 +92,7 @@ Spectra of a second instrument without samples measured on both.
 
 ### Limits and validation
 
-Four of the nine measures make the score: centroid distance, covariance similarity, spread distance and the explained variance ratio of the first instrument. The five others are reported only. The score reads no target.
+Covariance similarity ignores spectral directions and overall scale. Smoothing or a second derivative can concentrate variance in a few components while removing information about the target. Check the highest scoring chains on samples with measured reference values.
 
 ### Implementation
 

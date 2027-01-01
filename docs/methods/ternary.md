@@ -1,10 +1,10 @@
 # `ternary` — unimodal integer search
 
-**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_TERNARY` · **since:** ABI 2.1 (F1)
+**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_TERNARY`
 
-Ternary search over a single **unimodal integer** axis — a port of the nirs4all `BinarySearchSampler`. It anchors the search by probing the low bound, the high bound, and the midpoint, then repeatedly bisects the larger interval adjacent to the current best value, converging in O(log n) evaluations instead of the O(n) of a linear sweep. The canonical use is PLS `n_components`, whose CV-RMSE is unimodal in the component count.
+The sampler probes the endpoints and midpoint of an integer grid. It then bisects the larger gap next to the best completed value. If that point is taken, it searches outwards for an unused value. Once the grid is exhausted it repeats the best value.
 
-The proposal is a **pure function of the completed-trial history** (it recomputes the search state each `ask`), so it is deterministic and idempotent within a single ask — safe under constraint retries and reproducible across bindings.
+A common use is choosing the number of PLS components. Cross-validated RMSE often has a single minimum. With several local minima, a limited trial budget can miss the best one.
 
 The sampler tunes the **first integer parameter** in the search space; any other parameters are drawn uniformly at random by the base sampler. If the space has no integer parameter, it degrades to pure random search.
 
@@ -20,12 +20,3 @@ n4m_optimizer_options_init(&opts);
 opts.sampler = N4M_SAMPLER_TERNARY;
 /* ... ask/tell loop as for `random` ... */
 ```
-
-## Parity
-
-- **Tier A** (deterministic): the proposal sequence is a pure function of the completed history and the fixed bounds; it replays exactly and is bit-identical across bindings.
-- **Behavioural:** matches the nirs4all `BinarySearchSampler` intent (triplet anchor → bisect-toward-best). A tighter decision-level parity fixture against the Python sampler is scheduled with the Track-Q parity machinery.
-
-## References
-
-- Ports the nirs4all `BinarySearchSampler` (unimodal ternary search). See `docs/methods/_finetuning_bibliography.bib`.

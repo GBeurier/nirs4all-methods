@@ -1,11 +1,10 @@
 # `recursive_pls` — Recursive (moving-window) PLS
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
 
 ## Description
 
-Recursive (moving-window) PLS
+Adapt a PLS calibration over time using a fixed window of recent labelled samples.
 
 ### Parameters
 
@@ -24,46 +23,36 @@ Helland, K., Berntsen, H. E., Borgen, O. S. & Martens, H. (1992). *Recursive alg
 
 ### Mathematical principle
 
-Process-analytical instruments produce streams of spectra under drifting conditions (changing humidity, instrument warm-up, fouling). Recursive PLS maintains a fitted model that **adapts as new samples arrive** by re-fitting on a sliding window of the most recent $w$ samples.
+The estimator fits SIMPLS once on the last `window_size` training rows. It applies the same model to each new row. The component count must be smaller than the window.
 
-At time step $t$, the model is fit on $\{(\mathbf{x}_{t-w+1}, y_{t-w+1}), \ldots, (\mathbf{x}_t, y_t)\}$ and applied to incoming $\mathbf{x}_{t+1}$. Computational cost is $O(wpk)$ per step. The window width $w$ controls a stability/adaptability trade-off: short windows track drift aggressively but are noisier; long windows are stable but lag.
-
-More sophisticated recursive variants (Qin 1998) use exponential forgetting factors instead of a hard window. pls4all's variant uses the hard-window form for deterministic parity with R `pls` rolling refits.
+For a window of width $w$ ending at observation $t$, the calibration set is the rows $\max(1,t-w+1),\ldots,t$ in acquisition order.
 
 ### Appropriate uses
 
-Updating a linear calibration as new observations arrive.
+Adapt a PLS calibration over time using a fixed window of recent labelled samples.
+
+For process monitoring with periodically acquired reference measurements, a shorter window adapts more quickly and a longer window gives more stable estimates. Validate in time order.
 
 ### Limits and validation
 
-The chronological procedure refits SIMPLS on the preceding fixed-size window for each prediction. The estimator retains the fit from the final calibration window. For the R pls 2.8-5 batch SIMPLS secondary, use the full calibration size as `window_size` and disable `scale_x` and `scale_y`. The two held-out cells agree to 5.33e-13 absolute. Shorter windows use earlier observations differently and change predictions.
+The final window recovers a known affine calibration independently of the dropped prefix.
 
 ### Implementation
 
-`n4m_estimators_recursive_pls_run` (returns predictions only — no global coefficient export, since the model changes per step). The Python sklearn wrapper is an in-sample-only estimator.
+The C procedure `n4m_estimators_recursive_pls_run` refits on the preceding window before each prediction in a labelled sequence.
+
+To check the estimator, fit a single SIMPLS model on the final window with the same centring and scaling.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/recursive_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/recursive_pls.cpp).
 
-## Qualification
-
-No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.
-
-- Secondary: pls::plsr(method='simpls', scale=FALSE) on the final window 2.8.5 (`equivalent-on-domain`). Partial output: the fit/predict estimator with scale_x=scale_y=false and one response. Predictions equal the stock fit on the last window_size calibration rows. The chronological per-row C procedure is outside.
-
-The final window recovers a known affine calibration independently of the dropped prefix.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_recursive_pls_uses_only_the_final_window`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_recursive_pls_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_recursive_pls_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RecursivePLS(*, n_components=2, window_size=None, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5522).
+**Python (source-verified):** [`RecursivePLS(*, n_components=2, window_size=None, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5565).
 
 ```python
 from n4m.roles import RecursivePLS
@@ -101,7 +90,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RecursivePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5961).
+**JavaScript / WASM (source-verified):** [`RecursivePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5976).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -138,15 +127,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

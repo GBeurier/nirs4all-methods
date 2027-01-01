@@ -1,5 +1,5 @@
 {% import "campaign_filters.html" as filters with context %}
-{% set labels = {'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification', 'none': 'No reference in this SDK'} %}
+{% set labels = {'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending', 'pending-requalification': 'Pending requalification', 'none': 'No reference in this SDK'} %}
 {% set styles = {'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na', 'none': 'na'} %}
 {% set marks = {'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…', 'none': '–'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
@@ -7,7 +7,7 @@
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
     <h1 id="matrix-title">Validation matrix</h1>
-    <p class="n4c-lead">Native C++ and the in-n4a SDK runs are validated against the primary reference. Every binding and build variant is validated against native C++. {% if sdk_campaign %}<b>Primary reference</b> shows the CLI comparison and, for each SDK, the in-n4a comparison where the reference runs in that SDK. <b>In-n4a runs vs direct C++</b> shows whether each SDK's .n4a pipeline reproduces direct portable C++. Secondary references are measured without a verdict.{% else %}<b>Ref</b> gives the primary comparison. <b>Sec</b> shows secondary reference agreement.{% endif %}</p>
+    <p class="n4c-lead">The table compares native C++ and SDK runs with the primary reference where available. Binding and build checks use native C++. {% if sdk_campaign %}<b>Primary reference</b> shows the CLI comparison and, for each SDK, the in-n4a comparison where the reference runs in that SDK. <b>In-n4a runs vs direct C++</b> shows whether each SDK's .n4a pipeline reproduces direct portable C++. Secondary comparisons have separate results.{% else %}<b>Ref</b> gives the primary comparison. <b>Sec</b> shows secondary reference agreement.{% endif %}</p>
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
@@ -25,7 +25,7 @@
 <div class="n4-validation-scroll" role="region" aria-label="Validation matrix" tabindex="0">
 <table class="n4-validation-matrix n4c-matrix" aria-label="Method validation matrix" data-revision="{{ anchored_cache_key }}" data-measurement-root="{{ pathto('_static/anchored-campaign', 1) }}">
 <thead>
-<tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th><th scope="col" rowspan="2" class="n4c-verdict-col">Verdict</th><th scope="col" rowspan="2">In-n4a SDK</th>
+<tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th><th scope="col" rowspan="2" class="n4c-verdict-col">Status</th><th scope="col" rowspan="2">In-n4a SDK</th>
 {% for group in anchored_columns %}<th scope="colgroup" colspan="{{ group.columns | length }}" class="n4c-group-start" data-group="{{ group.key }}">{{ group.label }}</th>{% endfor %}</tr>
 <tr>{% for group in anchored_columns %}{% for column in group.columns %}<th scope="col" data-group="{{ group.key }}" data-backends="{{ column.backends }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-colhead" title="{{ column.name | e }}">{% if column.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ column.icon ~ '.svg', 1) }}" alt="" width="13" height="13">{% endif %}<abbr title="{{ column.name | e }}">{{ column.short }}</abbr></span></th>{% endfor %}{% endfor %}</tr>
 </thead>

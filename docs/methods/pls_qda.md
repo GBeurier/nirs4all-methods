@@ -1,13 +1,11 @@
 # `pls_qda` — PLS-QDA
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
- · _Parity reference_: **published reference, recorded draws** (rchemo::plsqda)
+ · _Parity reference_: **published reference** (rchemo::plsqda)
 
 ## Description
 
-PLS-QDA (§5) — quadratic discriminant on PLS scores
-
-> **Registry note** — Strict parity uses R SIMPLS and MASS moment-based quadratic discriminant analysis with empirical class priors.
+Classify spectra when the classes have different covariance structures in PLS score space.
 
 ### Parameters
 
@@ -29,23 +27,37 @@ PLS-QDA (§5) — quadratic discriminant on PLS scores
 
 ### Bibliographic source
 
-Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with microarray data: a partial least squares discriminant analysis (PLS-DA) approach*. Human Genetics 112, 581--592. DOI [10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9).
+Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with microarray data: a partial least squares discriminant analysis (PLS-DA) approach*. Human Genetics 112, 581--592. DOI [10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9). Background on PLS-DA.
 
 ### Mathematical principle
 
 PLS first supplies a low-dimensional supervised score space. QDA then estimates a separate mean and sample covariance for each class and compares Gaussian discriminant scores including the empirical log class prior.
 
+For score row $t$, class score mean $\mu_c$, prior $\pi_c$ and class covariance $\Sigma_c$, choose the class maximizing
+
+$$
+\log\pi_c-\tfrac12\log|\Sigma_c|-\tfrac12(t-\mu_c)^\top\Sigma_c^{-1}(t-\mu_c).
+$$
+
+Each class needs enough independent calibration observations to estimate covariance at the chosen score rank.
+
 ### Appropriate uses
+
+Classify spectra when the classes have different covariance structures in PLS score space.
 
 Classification on PLS scores when class-specific covariance matrices are supported by enough samples.
 
+Class priors are empirical in the current implementation; class-specific covariance estimates can be singular or unstable for small classes.
+
 ### Limits and validation
 
-Class priors are empirical in the current implementation; class-specific covariance estimates can be singular or unstable for small classes.
+With `preset="rchemo"`, the six comparisons with R rchemo 0.1-4 use three classes and one to three components. Each class must have enough independent scores to estimate its covariance.
 
 ### Implementation
 
-SIMPLS fits centered one-hot targets. The QDA head uses empirical class priors and sample covariances in latent space. It requires positive definite covariances on the resolved directions. The independent reference uses R pls and MASS.
+The default fit uses SIMPLS scores. Each class has its own score covariance.
+
+Use `preset="rchemo"` to compare labels with R rchemo 0.1-4 `plsqda`. The preset uses SVD PLS2 scores, empirical priors and unscaled blocks.
 
 ### Sources and provenance
 
@@ -53,29 +65,21 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: rchemo::plsqda 0.1-4.
-Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.
-
-[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R)
-
-preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
-
-Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three components.
-Held-out posterior matrix in sorted class order.
-
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Comparison with [rchemo::plsqda 0.1-4](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R) using `preset="rchemo"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSQDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4105).
+**Python (source-verified):** [`PLSQDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4111).
 
 ```python
 from n4m.roles import PLSQDA
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = PLSQDA()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -140,17 +144,6 @@ let predicted_labels = model.predict_labels(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — rchemo::plsqda (R, established-package): preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

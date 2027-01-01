@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_pca_compute_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L23). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_pca_compute_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L23). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightPCA(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3304).
+**Python (source-verified):** [`PreflightPCA(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3310).
 
 ```python
 from n4m.roles import PreflightPCA

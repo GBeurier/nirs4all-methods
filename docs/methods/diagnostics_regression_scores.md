@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.regression_scores`
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L858). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L862). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RegressionScores(*, constant_target='finite')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3372).
+**Python (source-verified):** [`RegressionScores(*, constant_target='finite')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3378).
 
 ```python
 from n4m.roles import RegressionScores
@@ -14,7 +14,7 @@ from n4m.roles import RegressionScores
 result = RegressionScores().run(predictions, observed)
 ```
 
-Align one column of held-out predictions with measured values in sample order.
+Align predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
 **R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1119).
 
@@ -24,7 +24,7 @@ spec <- n4m_regression_scores()
 result <- n4m_run(spec, predicted, y = observed)
 ```
 
-Pair a column of predictions with observed values.
+Pair predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
 **MATLAB / Octave (source-verified):** [`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m).
 
@@ -33,7 +33,7 @@ addpath('bindings/matlab');
 result = n4m.procedure('diagnostics.regression_scores', predicted, struct(), [], observed);
 ```
 
-Pair a column of predictions with observed values.
+Pair predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
 **JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3597).
 
@@ -44,7 +44,7 @@ await n4m.loadModule();
 const result = new n4m.RegressionScores().run(predictions, observed);
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Align one column of held-out predictions with measured values in sample order.
+Use matrices with rows, cols and a row-major Float64Array named data. Align predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 

@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_pca_monitor`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L750). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_pca_monitor`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L754). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PCAMonitor(*, max_components=5, n_folds=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3059).
+**Python (source-verified):** [`PCAMonitor(*, max_components=5, n_folds=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3053).
 
 ```python
 from n4m.roles import PCAMonitor
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_monitor', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put reference spectra in X and new spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3247).
+**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3241).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -62,14 +62,14 @@ let monitored_q = result.double_matrix("monitored_q")?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use reference samples in x and samples to monitor in x_target.
 
-**Python function:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L594). Import it with `from n4m.metrics.diagnostics import pca_monitor`. It has the parameters of this signature and not those of the table.
+**Python function:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L597). Import it with `from n4m.metrics.diagnostics import pca_monitor`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `max_components` | `int` | `5` | Highest component count considered in the diagnostic fit. Minimum `1`. |
-| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
+| `max_components` | `int` | `5` | Keep this many components, dropping only those below numerical resolution. No other selection is made. Minimum `1`. |
+| `n_folds` | `int` | `5` | Compute out-of-fold T² and Q for the limits. Row i goes to fold i modulo n_folds. Minimum `2`. |
 | `alpha` | `double` | `0.05` | Upper-tail probability for each fitted monitoring limit. Minimum `0.0`. Maximum `1.0`. |
 
 ## Explanations
@@ -88,7 +88,7 @@ Measuring how much of a new domain (another instrument, campaign or a set of new
 
 ### Limits and validation
 
-The tolerance is a conservative estimate, not a proven bound; rows within it are numerically undetermined and never reported as decisions. Limits are empirical and coarse with few reference rows; a fraction beyond a limit is descriptive, not a probability of failure. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$, spread at most $2^{32}$ (`N4M_ERR_UNSUPPORTED` otherwise); workloads above 10 billion operations or 50 million cells are refused.
+Row i goes to fold i modulo `n_folds`. Adjacent scans of the same sample can enter different folds and make limits too narrow. Average replicates first. The tolerance is a conservative estimate, not a proven bound; rows within it are numerically undetermined and never reported as decisions. Limits are empirical and coarse with few reference rows; a fraction beyond a limit is descriptive, not a probability of failure. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$, spread at most $2^{32}$ (`N4M_ERR_UNSUPPORTED` otherwise); workloads above 10 billion operations or 50 million cells are refused.
 
 ### Implementation
 

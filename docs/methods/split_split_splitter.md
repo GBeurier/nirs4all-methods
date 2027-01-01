@@ -4,7 +4,7 @@ _Group_: **Splitters** · _C ABI_: `n4m_model_selection_data_twinning_*`
 
 ## Description
 
-SPlit data-twinning splitter.
+Despite its name, `SPlitSplitter` performs data twinning, a different algorithm from the SPlit support-point method of Joseph and Vakayil.
 
 ## Parameters
 
@@ -17,9 +17,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_data_twinning_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L172) · [`n4m_model_selection_data_twinning_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L174) · [`n4m_model_selection_data_twinning_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_data_twinning_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L172) · [`n4m_model_selection_data_twinning_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L174) · [`n4m_model_selection_data_twinning_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPlitSplitter(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9254).
+**Python (source-verified):** [`SPlitSplitter(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9308).
 
 ```python
 from n4m.roles import SPlitSplitter
@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10016).
+**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10034).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,7 +83,7 @@ Vakayil, A. & Joseph, V. R. (2022). *Data Twinning*. Statistical Analysis and Da
 
 ### Mathematical principle
 
-Drop constant columns and z-score the rest. Set the test count to `ceil(test_size * n)` and choose a seeded start. Repeatedly take the nearest active samples to the current point, place the closest representative in the smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set near the farthest deactivated member. Training is the ascending complement.
+Drop constant columns and standardise the rest using population standard deviations (divisor n). Set the test count to `ceil(test_size * n)` and choose a seeded start. Repeatedly take the nearest active samples to the current point, place the closest representative in the smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set near the farthest deactivated member. Training is the ascending complement.
 
 ### Appropriate uses
 

@@ -66,7 +66,7 @@ publications:
   - "Wold, Sjöström and Eriksson (2001). PLS-regression: a basic tool of chemometrics. https://doi.org/10.1016/S0169-7439(01)00155-1"
   - "Williams, Kevrekidis and Rowley (2015). A data-driven approximation of the Koopman operator: extending dynamic mode decomposition. https://doi.org/10.1007/s00332-015-9258-5"
   - "Rahimi and Recht (2007). Random features for large-scale kernel machines. https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines"
-notes: "PLS regression on a feature map, then extended dynamic mode decomposition of its scores. Each part is published, no publication describes the whole under this name. groups names the series of each training row and external_parameter its time in steps. Without external_parameter the rows of a series follow each other. horizon asks predict for the value that many steps after each row. The identity map gives the predictions of PLS regression and the rbf map approximates kernel PLS."
+notes: "Use groups to identify each series and external_parameter to supply times in steps. Without explicit times, consecutive rows of a series are one step apart. The horizon gives the number of steps ahead to predict."
 c_surface: "none"
 estimator:
   kind: "estimator"

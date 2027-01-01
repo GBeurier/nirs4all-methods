@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_factor_association_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L510). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_factor_association_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L510). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FactorAssociationExact(*, categorical=False, max_arrangements=1000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2860).
+**Python (source-verified):** [`FactorAssociationExact(*, categorical=False, max_arrangements=1000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2854).
 
 ```python
 from n4m.roles import FactorAssociationExact
@@ -14,7 +14,7 @@ from n4m.roles import FactorAssociationExact
 result = FactorAssociationExact().run(X, y, labels=labels)
 ```
 
-Use one sample per row. Use a small sample so all distinct permutations can be enumerated. Put the corresponding measured responses in y. Assign an integer label to each row.
+Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Use integer codes for categorical y. Put the corresponding measured responses in y. Assign an integer label to each row.
 
 **R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L999).
 
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.factor_association_exact', X, struct(), [], 
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample. Use a small sample for exact enumeration.
 
-**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3017).
+**JavaScript / WASM (source-verified):** [`FactorAssociationExact.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3011).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -45,7 +45,7 @@ await n4m.loadModule();
 const result = new n4m.FactorAssociationExact().run(X, y, { labels });
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use a small sample so all distinct permutations can be enumerated. Put the corresponding measured responses in y. Assign an integer label to each row.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Use integer codes for categorical y. Put the corresponding measured responses in y. Assign an integer label to each row.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -66,7 +66,7 @@ Represent matrices with n4m::MatrixRef. Use a small set of matched observations 
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `categorical` | `bool` | `false` | Treat the target as categorical and use Cramér’s $V^2$. A numerical target uses $\eta^2$. |
+| `categorical` | `bool` | `false` | Use whole-number codes in y for a categorical target and compute Cramér’s $V^2$. A numerical target uses $\eta^2$. |
 | `max_arrangements` | `int` | `1000000` | Maximum number of permutations considered feasible for exact enumeration. Minimum `1`. Maximum `10000000`. |
 
 ## Explanations
@@ -81,7 +81,7 @@ Under uniform permutation of the target over $n$ exchangeable units, each distin
 
 ### Appropriate uses
 
-Deciding whether a small permutation space can support a significance threshold after multiplicity correction: the minimal attainable p-value, not $1/N$, is the resolution of the test.
+The role requires X only for the row count. Pass any matrix with one row per sample. Supply factor codes in `labels` and the response in `y`. Categorical responses require integer codes.
 
 ### Limits and validation
 

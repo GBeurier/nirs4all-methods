@@ -4,9 +4,9 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_hotelling_t2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L138) · [`n4m_outlier_detection_hotelling_t2_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_hotelling_t2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L138) · [`n4m_outlier_detection_hotelling_t2_resolved`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HotellingT2(*, n_components=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9457).
+**Python (source-verified):** [`HotellingT2(*, n_components=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9511).
 
 ```python
 from n4m.roles import HotellingT2
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.hotelling_t2', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`HotellingT2.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10229).
+**JavaScript / WASM (source-verified):** [`HotellingT2.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10247).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -80,11 +80,11 @@ The input matrix is column-centered with a corrected two-pass mean (constant col
 
 ### Appropriate uses
 
-Flagging multivariate score-space extremes directly from a calibration matrix when no PLS model object is involved.
+Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\le k\le p$ with $k<n$. This procedure fits and scores the same rows. For separate reference and query spectra use [PCA monitoring](diagnostics_pca_monitor.md).
 
 ### Limits and validation
 
-The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats the same input as both PCA fit and scored set. The limit applies to a new row, so fewer than $\alpha$ of the scored rows exceed it: 0.009 instead of 0.05 for 30 normal rows and three components. The finite-sample F limit assumes the classical approximately normal model. The measured relative error of the UCL is below $10^{-12}$ against mpmath references ($n$ up to $10^6$, $\alpha$ from $10^{-300}$ to $1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ with $k=127$ and $\alpha=10^{-100}$ give $7.2\times10^{-12}$. A UCL that is not a finite normal double (only for extreme $\alpha$, e.g. $n=3$, $r=1$, $\alpha<7.4\times10^{-309}$) returns `N4M_ERR_NUMERICAL_FAILURE`.
+Use finite data. The limit applies to a new row, so fewer than $\alpha$ of the scored rows exceed it: 0.009 instead of 0.05 for 30 normal rows and three components. The finite-sample F limit assumes the classical approximately normal model. The measured relative error of the UCL is below $10^{-12}$ against mpmath references ($n$ up to $10^6$, $\alpha$ from $10^{-300}$ to $1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ with $k=127$ and $\alpha=10^{-100}$ give $7.2\times10^{-12}$. A UCL that is not a finite normal double (only for extreme $\alpha$, e.g. $n=3$, $r=1$, $\alpha<7.4\times10^{-309}$) returns `N4M_ERR_NUMERICAL_FAILURE`.
 
 ### Implementation
 

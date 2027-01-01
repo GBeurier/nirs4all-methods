@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats`** Â· _Fully-qualified_: `n4m.stats.energy_distance` Â
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_energy_distance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L749). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_energy_distance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L753). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EnergyDistance(*, n_permutations=999, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2829).
+**Python (source-verified):** [`EnergyDistance(*, n_permutations=999, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2823).
 
 ```python
 from n4m.roles import EnergyDistance
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.energy_distance', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`EnergyDistance.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2989).
+**JavaScript / WASM (source-verified):** [`EnergyDistance.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2983).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -70,7 +70,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one i
 |---|---|---|---|
 | `n_permutations` | `int` | `999` | Number of random group membership permutations under the equal-distribution null. Minimum `0`. Maximum `1000000`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
-| `preset` | `enum` | `"none"` | The energy preset counts only permutation statistics strictly above the observation. Values are `none`, `energy`. |
+| `preset` | `enum` | `"none"` | The `energy` preset counts only strictly larger statistics. With ties or very small groups this can give p-values that are too small. Ten identical rows give 0.001 with 999 permutations. Keep the inclusive default for inference. Values are `none`, `energy`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -98,7 +98,7 @@ Comparing the distributions of spectra (or of other coordinates) across instrume
 
 ### Limits and validation
 
-Rows must be exchangeable under the null. Euclidean distances weight every column equally and are scale dependent. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group pairs, $10^{12}$ operations) are checked before allocation.
+The `energy` preset counts only strictly larger statistics. With ties or very small groups this can give p-values that are too small. Ten identical rows give 0.001 with 999 permutations. Keep the inclusive default for inference. Rows must be exchangeable under the null. Euclidean distances weight every column equally and are scale dependent. Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`. Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound). Budgets (20 million pairs, 50 million cells, 10 million group pairs, 10^12 operations) are checked before allocation.
 
 ### Implementation
 

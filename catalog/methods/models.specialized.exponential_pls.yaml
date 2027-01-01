@@ -45,7 +45,7 @@ bindings:
 publications:
   - "Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applications to adaptive control and prediction. https://doi.org/10.1016/S0959-1524(97)80001-7"
   - "Qin (1998). Recursive PLS algorithms for adaptive data modeling. https://doi.org/10.1016/S0098-1354(97)00262-7"
-notes: "Chronological exponentially weighted PLS. Updates centered moments per row. The exported N4MM model retains the final calibration and transforms. Each fit starts a new stream."
+notes: "Order the rows chronologically. Each fit starts a new series and retains the final calibration for prediction."
 c_surface: "none"
 estimator:
   kind: "estimator"

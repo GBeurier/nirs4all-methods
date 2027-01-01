@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_linear_drift_*`
 
 ## Description
 
-Add random offset and linear slope drift.
+Test sensitivity to additive offset and linear baseline tilt across the channel grid.
 
 ## Parameters
 
@@ -12,8 +12,8 @@ Add random offset and linear slope drift.
 |---|---|---|---|
 | `offset_min` | `double` | `-0.05` | Smallest additive offset drawn for an entire spectrum. |
 | `offset_max` | `double` | `0.05` | Largest additive offset drawn for an entire spectrum. |
-| `slope_min` | `double` | `-0.01` | Lowest tilt per channel used in generating additive linear drift. |
-| `slope_max` | `double` | `0.01` | Highest tilt per channel used in generating additive linear drift. |
+| `slope_min` | `double` | `-0.01` | Lower slope bound per axis unit or per channel. |
+| `slope_max` | `double` | `0.01` | Upper slope bound per axis unit or per channel. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `distribution` | `enum` | `"uniform"` | Law of the random draws. The parameters of the other law are not used. Values are `uniform`, `normal`. |
 | `offset_mean` | `double` | `0.0` | Mean of the normal offsets. |
@@ -25,9 +25,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_linear_drift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L21) · [`n4m_augmentation_linear_drift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L15) · [`n4m_augmentation_linear_drift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_linear_drift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L21) · [`n4m_augmentation_linear_drift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L15) · [`n4m_augmentation_linear_drift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LinearDrift(*, offset_min=-0.05, offset_max=0.05, slope_min=-0.01, slope_max=0.01, seed=None, distribution='uniform', offset_mean=0, offset_std=0.025, slope_mean=0, slope_std=0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1341).
+**Python (source-verified):** [`LinearDrift(*, offset_min=-0.05, offset_max=0.05, slope_min=-0.01, slope_max=0.01, seed=None, distribution='uniform', offset_mean=0, offset_std=0.025, slope_mean=0, slope_std=0.005)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1335).
 
 ```python
 from n4m.roles import LinearDrift
@@ -56,7 +56,7 @@ result = n4m.procedure('augmentation.drift.linear_drift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1338).
+**JavaScript / WASM (source-verified):** [`LinearDrift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1332).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -90,21 +90,21 @@ No unique paper defines this augmenter. Additive offset and slope perturbation i
 
 ### Mathematical principle
 
-For spectrum $i$, draw $a_i\sim U(a_{min},a_{max})$ and $b_i\sim U(b_{min},b_{max})$, then set $X'_{ij}=X_{ij}+a_i+b_i(j-\bar j)$. Centering the implicit channel index makes `offset_*` the drift at the spectral midpoint and `slope_*` the per-index gradient. With `distribution=normal`, $a_i$ and $b_i$ are normal with the means and standard deviations of the `_mean` and `_std` parameters.
+Each row receives a random offset and slope. The default draws are independent and uniform. For normal draws specify their means and standard deviations.
+
+For axis coordinate $u_j$ or channel index $j$ if no axis is given, return $x_j+a+b(u_j-\bar u)$. The offset $a$ applies at the mean coordinate. The slope $b$ is in intensity units per axis unit or per channel.
 
 ### Appropriate uses
 
-Robustness to baseline displacement and linear tilt between acquisitions.
+Test sensitivity to additive offset and linear baseline tilt across the channel grid.
 
 ### Limits and validation
 
-The ABI uses channel index, not physical wavelength. Consequently the same slope parameter has a different physical meaning after resampling or cropping.
+Choose slope limits for the span of the axis. With uniform defaults, the standard deviation of the tilt at either end is about 2.0 intensity units for 700 channels or 4.0 for evenly spaced wavelengths from 1100 to 2500 nm.
 
 ### Implementation
 
-Python role API `n4m.augmentation.drift.LinearBaselineDrift`; ABI 2 family `n4m_augmentation_linear_drift_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_linear_drift_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/drift/linear_drift.c`.
 
 ### Sources and provenance
 
@@ -112,12 +112,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
-Order 1, gain one, symmetric polynomial coefficients with common scale s, at least two channels. Replay each row's offset and slope using equal lower and upper bounds. Convert the normalized slope by 2/(p-1).
+Comparison with [chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py).
 
-- Secondary: numpy.random.Generator normal offsets and slopes, and a centered line 2.4.6 (`equivalent-on-domain`). distribution=normal with the same PCG64 seed and a wavelength axis.
+The comparison uses at least two channels, unit gain and equal symmetric bounds for the offset and slope. The slope on the normalized axis is multiplied by $2/(p-1)$ for a spectrum of width $p$.
 
-2 cases, maximum absolute 4.44e-16 and relative 6.74e-15.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 
 

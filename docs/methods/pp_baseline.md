@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_baseline_center_*`
 
 ## Description
 
-Column-mean baseline centering.
+Express each channel as a deviation from the mean intensity of its calibration spectra.
 
 ## Parameters
 
@@ -12,9 +12,9 @@ This operation has no declared tuning parameters.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_baseline_center_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L83) · [`n4m_transform_baseline_center_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L84) · [`n4m_transform_baseline_center_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L85) · [`n4m_transform_baseline_center_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L91) · [`n4m_transform_baseline_center_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L95) · [`n4m_transform_baseline_center_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_baseline_center_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L83) · [`n4m_transform_baseline_center_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L84) · [`n4m_transform_baseline_center_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L85) · [`n4m_transform_baseline_center_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L91) · [`n4m_transform_baseline_center_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L95) · [`n4m_transform_baseline_center_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BaselineCenter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6620).
+**Python (source-verified):** [`BaselineCenter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6663).
 
 ```python
 from n4m.roles import BaselineCenter
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`BaselineCenter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7154).
+**JavaScript / WASM (source-verified):** [`BaselineCenter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7169).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -104,9 +104,7 @@ It only removes a constant offset per feature and is stateful: fitting before a 
 
 ### Implementation
 
-`n4m.transform.scaling.BaselineCenter` uses `n4m_transform_baseline_center_*`; `scaling/baseline.c` stores and reuses the training column means.
-
-The ABI-2 implementation is the `n4m_transform_baseline_center_*` lifecycle in libn4m.
+Each new sample uses the wavelength means estimated from the training spectra.
 
 ### Sources and provenance
 

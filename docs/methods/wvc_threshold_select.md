@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Thresholded WVC-PLS selection
+Discard weak wavelengths as each latent direction is fitted and recomputed.
 
 ### Parameters
 
@@ -24,32 +24,45 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Thresholded PLS-WVC2 (Lin et al. 2018, equations 14, 16 and 19). With autoscaled X, accumulate variable contributions within each PLS component. Optionally normalize by the component maximum, then zero weights below the configured threshold (default 0.5) before recomputing the current score and deflating. An all-zero component weight vector after thresholding returns a numerical failure. The direct v2 ABI takes an explicit threshold.
+Accumulate wavelength contributions by component. Optionally normalize a component column by its maximum, then zero weights below the cutoff before recomputing the current score and deflating.
+
+If the cumulative contribution of wavelength $j$ up to component $a$ is $v_{ja}$, normalization divides it by $\max_j v_{ja}$. Zero the current weight for wavelength $j$ when the resulting contribution is below the fixed threshold (0.5 by default). Recompute the score from the remaining weights. Return variables with nonzero weight in at least one component.
 
 ### Appropriate uses
 
-Applying an explicit cutoff to WVC scores for a compact selected set.
+Discard weak wavelengths as each latent direction is fitted and recomputed.
 
 ### Limits and validation
 
-One cutoff max(score_threshold, threshold_factor*mean_score) is used, with a min_selected fallback; no competing-rule CV selection is performed.
+Use a componentwise cutoff to screen weak wavelengths as the PLS calibration is fitted. With the default maximum normalization and threshold 0.5, retain contributions at least half the component maximum. A component with no remaining nonzero weights causes a failure.
 
-The primary is R plsVarSel 0.10.0 `WVC_pls` (pls 2.8-5). All 62 measured cases matched supports and traces (atol 1e-12 + rtol 1e-10, maximum absolute 1.87e-14 and relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The fit fails if thresholding leaves no nonzero weight for a component.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/wvc_selection.cpp`.
+The calculation is implemented in `cpp/src/core/wvc_selection.cpp`.
+
+The comparison uses plsVarSel 0.10.0 `WVC_pls` with the same fixed threshold.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/wvc_selection.cpp).
 
+## Qualification
+
+Comparison with [plsVarSel 0.10.0 WVC_pls(threshold)](https://cran.r-project.org/package=plsVarSel).
+
+**Compared outputs**  
+Selected variables; W, P and Q with one joint sign per component, the WVC matrix and its last column.
+
+`benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L387) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L790). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L387) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L790). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WVCThreshold(*, n_components=2, normalize=True, threshold=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9095).
+**Python (source-verified):** [`WVCThreshold(*, n_components=2, normalize=True, threshold=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9149).
 
 ```python
 from n4m.roles import WVCThreshold
@@ -85,7 +98,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`WVCThreshold.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9846).
+**JavaScript / WASM (source-verified):** [`WVCThreshold.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9864).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -119,15 +132,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · exact selected-variable set (Jaccard = 1) — R plsVarSel::WVC_pls with threshold, union of nonzero weight rows.
-
-:::
 
 ### Benchmarks
 

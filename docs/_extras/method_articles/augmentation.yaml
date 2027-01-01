@@ -1,17 +1,20 @@
 # Scientific article records keyed by catalogue method ID.
 augmentation.drift.linear_drift:
+  comparison: >-
+    The comparison uses at least two channels, unit gain and equal symmetric bounds for the offset and
+    slope. The slope on the normalized axis is multiplied by $2/(p-1)$ for a spectrum of width $p$.
   purpose: Test sensitivity to additive offset and linear baseline tilt across the channel grid.
-  when_to_use: |-
-    Robustness to baseline displacement and linear tilt between acquisitions.
-
-    Consequently the same slope parameter has a different physical meaning after resampling or cropping.
+  when_to_use: >-
+    Choose slope limits for the span of the axis. With uniform defaults, the standard deviation of the
+    tilt at either end is about 2.0 intensity units for 700 channels or 4.0 for evenly spaced
+    wavelengths from 1100 to 2500 nm.
   principle: >-
-    For spectrum $i$, draw $a_i\sim U(a_{min},a_{max})$ and $b_i\sim U(b_{min},b_{max})$, then set $X'_{ij}=X_{ij}+a_i+b_i(j-\bar
-    j)$. Centering the implicit channel index makes `offset_*` the drift at the spectral midpoint and
-    `slope_*` the per-index gradient.
+    Each row receives a random offset and slope. The default draws are independent and uniform. For
+    normal draws specify their means and standard deviations.
   mathematics: >-
-    Add $a+bj$ to channel $j$, with independent draws $a$ for offset and $b$ for slope in intensity units
-    per channel. Resampling changes the physical wavelength interval represented by one channel.
+    For axis coordinate $u_j$ or channel index $j$ if no axis is given, return $x_j+a+b(u_j-\bar u)$.
+    The offset $a$ applies at the mean coordinate. The slope $b$ is in intensity units per axis unit or
+    per channel.
   quantitative: true
   parameters:
     distribution: Law of the random draws. The parameters of the other law are not used.
@@ -21,10 +24,9 @@ augmentation.drift.linear_drift:
     slope_std: Standard deviation of the normal slopes.
     seed: Seed that makes random draws reproducible.
     offset_max: Largest additive offset drawn for an entire spectrum.
-    slope_min: Lowest tilt per channel used in generating additive linear drift.
+    slope_min: Lower slope bound per axis unit or per channel.
     offset_min: Smallest additive offset drawn for an entire spectrum.
-    slope_max: Highest tilt per channel used in generating additive linear drift.
-  reference_notes: The ABI uses channel index, not physical wavelength.
+    slope_max: Upper slope bound per axis unit or per channel.
 
 augmentation.drift.path_length:
   purpose: Simulate the change in overall spectral intensity caused by a longer or shorter optical path.
@@ -44,6 +46,9 @@ augmentation.drift.path_length:
     path_length_std: Standard deviation of the multiplicative path-length factor before flooring.
 
 augmentation.drift.poly_drift:
+  comparison: >-
+    The comparison uses a cubic polynomial, unit gain and one symmetric interval for all coefficients.
+    It reuses the coefficients drawn for each row in increasing order of degree.
   purpose: Simulate curved, slowly varying backgrounds by adding a random polynomial to each spectrum.
   when_to_use: |-
     Generating smooth, low-frequency baseline shapes beyond an affine tilt.
@@ -53,8 +58,8 @@ augmentation.drift.poly_drift:
     Draw one coefficient for each polynomial term from its declared interval. The degree is determined
     by the common length of the two bound vectors minus one. The default three terms give degree two.
   mathematics: >-
-    Map $p$ channel positions to $t_j\in[-1,1]$. For $d+1$ coefficient bounds, draw $a_k$ uniformly from
-    its bounds for $k=0,\ldots,d$ and return $x_j+\sum_{k=0}^d a_kt_j^k$ at channel $j$.
+    Map the lowest and highest coordinates to −1 and 1, respectively. Scale the $p$ channel positions to $t_j\in[-1,1]$. For $d+1$ coefficient bounds, draw $a_k$ uniformly from
+    its bounds for $k=0,\ldots,d$ and return $x_j+\sum_{k=0}^d a_kt_j^k$ at channel $j$. In normal mode, draw each coefficient using its specified mean and standard deviation.
   quantitative: true
   parameters:
     distribution: Law of the random draws. The parameters of the other law are not used.
@@ -67,17 +72,17 @@ augmentation.drift.poly_drift:
 augmentation.edge_artifacts.detector_rolloff:
   purpose: Simulate the rise in noise and baseline distortion at the limits of a detector's usable range.
   when_to_use: >-
-    Use the detector presets for illustrative stress tests. Estimate effects from instrument characterization
-    for quantitative simulation.
+    Supply finite, strictly increasing wavelengths in nm. Use for illustrative stress tests. The
+    detector constants have no verified experimental source.
   principle: >-
-    The selected InGaAs, extended InGaAs, PbS, silicon CCD, or generic NIR preset defines an optimal range,
-    roll-off rate, and minimum sensitivity. Falling sensitivity toward the edges amplifies random noise
-    and, when enabled, adds a small baseline distortion; `effect_strength` and `noise_amplification` scale
-    these terms.
+    Sensitivity controls the added noise and baseline. The signal itself is not multiplied by
+    sensitivity. The optimal range (nm), decay rate (per nm) and minimum sensitivity are 1000–1600,
+    0.008, 0.30 for standard InGaAs, 1100–2200, 0.005, 0.20 for extended InGaAs, 1000–2800, 0.004, 0.25
+    for PbS, 400–900, 0.015, 0.10 for silicon and 900–1700, 0.006, 0.35 for generic NIR.
   mathematics: >-
     For distance $d$ outside the detector's optimal wavelength interval, sensitivity is $s(d)=s_{\min}+(1-s_{\min})e^{-khd}$,
     where $k$ is the detector roll-off coefficient and $h$ the effect strength. Sensitivity is one within
-    the interval. Add $\sigma_n[(\max(0.1,s))^{-1}-1]Z$ with $Z\sim N(0,1)$ and noise control $\sigma_n$.
+    the interval. Add $\sigma_n[(\operatorname{clip}(s,0.1,1))^{-1}-1]Z$ with $Z\sim N(0,1)$ and noise control $\sigma_n$.
     If enabled, add a baseline of $0.01h(1-s)$.
   quantitative: true
   parameters:
@@ -90,10 +95,10 @@ augmentation.edge_artifacts.detector_rolloff:
 augmentation.edge_artifacts.edge_artifacts:
   purpose: >-
     Stress-test spectral calibrations against several detector-edge distortions in a single perturbation.
-  when_to_use: |-
-    Combined stress tests of several boundary artifacts with one reproducible operator.
-
-    Composition is noncommutative and `overall_strength` scales suboperators differently; it is not a universal scalar severity. Suboperator defaults are fixed rather than individually exposed.
+  when_to_use: >-
+    Supply finite, strictly increasing wavelengths in nm. The detector constants are illustrative. Their
+    experimental basis is unverified. Each edge independently receives a peak with probability 0.3 when
+    peaks are enabled. The separate truncated-peak method uses 0.5 by default.
   principle: >-
     Enabled effects run in the fixed order truncated peaks, edge curvature, stray-light compression, then
     detector roll-off. Each stage receives the output of the preceding enabled stage.
@@ -112,19 +117,16 @@ augmentation.edge_artifacts.edge_artifacts:
 
 augmentation.edge_artifacts.edge_curvature:
   purpose: Simulate smooth baseline curvature concentrated near the ends of the wavelength range.
-  when_to_use: |-
-    Robustness to smooth baseline curvature near the boundaries of an instrument's range.
-
-    Template curvature is phenomenological and depends on the supplied wavelength span. It does not estimate optical smile or detector geometry from metadata.
+  when_to_use: >-
+    Supply a finite axis in increasing or decreasing order. At the default focus and strength a smile
+    adds about 0.0038 intensity units at each end before random scaling.
   principle: >-
-    A normalized wavelength coordinate drives a smooth edge-focused curve. `curvature_type` selects random,
-    smile, frown, or asymmetric shape; `curvature_strength` sets amplitude, `asymmetry` differentiates
-    left and right, and `edge_focus` concentrates the effect toward edges.
+    Normalize the wavelength span to [0, 1]. Choose a smile, a frown or an asymmetric curve. Only the
+    asymmetric curve uses `asymmetry`. Its sign is random.
   mathematics: >-
-    Map wavelength to $u=(\lambda-\lambda_{\min})/(\lambda_{\max}-\lambda_{\min})$, or $u=0.5$ on a flat
-    axis. Let $q=2+2f$ for focus $f$ and $a$ be curvature strength. Smile and frown add $\pm2a|u-0.5|^q$.
+    Map wavelength to $u=(\lambda-\lambda_{\min})/(\lambda_{\max}-\lambda_{\min})$. Let $q=2+2f$ for focus $f$ and $a$ be curvature strength. Smile and frown add $\pm2a|u-0.5|^q$.
     Asymmetric curvature chooses a sign and multiplies $a|u-0.5|^q$ by $1+h$ on the left and $1-h$ on
-    the right, with jittered asymmetry $h$ clipped to $[-1,1]$. A common factor $1+0.1Z$, $Z\sim N(0,1)$,
+    the right, with uniform jitter from −0.2 to 0.2 added to the asymmetry $h$ clipped to $[-1,1]$. A common factor $1+0.1Z$, $Z\sim N(0,1)$,
     scales the row perturbation.
   quantitative: true
   parameters:
@@ -146,10 +148,10 @@ augmentation.edge_artifacts.stray_light:
     compute $T_{obs}=(T+s)/(1+s)$, and return $A'=-\log_{10}T_{obs}$. `edge_width` and `edge_enhancement`
     shape $s$; optional peak truncation models loss of high absorbance.
   mathematics: >-
-    For absorbance $A$, form $T=\operatorname{clip}(10^{-A},10^{-10},1)$. For the edge-weighted stray
-    fraction $s_0$, take $s=\operatorname{clip}(s_0(1+0.1Z),0,0.1)$ with channelwise $Z\sim N(0,1)$. The
-    output is $A'=-\log_{10}((T+s)/(1+s))$. When optional peak truncation is on and $A>1.5$, multiply
-    $A'$ by $1-0.05\operatorname{clip}(A-1.5,0,2)$.
+    For the edge-weighted fraction $s_0$, take $s=\max(0,s_0(1+0.1Z))$ with an independent standard
+    normal $Z$ per channel and row. Neither the fraction nor transmittance has an upper cap. With zero
+    stray light, retain the input absorbance, including negative values and values above 10. Optional
+    truncation still multiplies the output by $1-0.05\operatorname{clip}(A-1.5,0,2)$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -159,11 +161,11 @@ augmentation.edge_artifacts.stray_light:
     stray_light_fraction: Proportion of background optical signal before amplification at the edges.
 
 augmentation.edge_artifacts.truncated_peak:
+  bounds_in_text: [width_min, width_max]
   purpose: Add the observable tail of a peak whose centre lies outside the measured spectral range.
-  when_to_use: |-
-    Testing sensitivity to partially observed absorption bands at cropped spectral edges.
-
-    Each enabled edge can contribute a Gaussian tail. The default amplitude bounds give positive tails, and signed bounds can give negative tails. Match width and amplitude units to the wavelength axis and intensity scale.
+  when_to_use: >-
+    Supply a finite axis in increasing or decreasing order. Use positive widths in the units of the
+    axis. The maximum visible fraction of each peak is exp(−1/8), about 88%.
   principle: >-
     Test each enabled edge independently for a peak. Its centre lies 0.5–1.5 Gaussian standard deviations
     outside that boundary.
@@ -173,10 +175,10 @@ augmentation.edge_artifacts.truncated_peak:
   quantitative: true
   parameters:
     peak_probability: Probability of drawing a peak at each enabled edge.
-    width_max: Upper bound on the Gaussian standard deviation in axis units.
+    width_max: Positive upper bound, at least width_min.
     right_edge: Allow peaks outside the upper end of the wavelength range.
     seed: Seed that makes random draws reproducible.
-    width_min: Lower bound on the Gaussian standard deviation in axis units.
+    width_min: Positive lower bound on the Gaussian standard deviation in axis units.
     left_edge: Allow peaks outside the lower end of the wavelength range.
     amplitude_max: Upper bound on the drawn perturbation amplitude in intensity units.
     amplitude_min: Lower bound on the drawn perturbation amplitude in intensity units.
@@ -184,21 +186,20 @@ augmentation.edge_artifacts.truncated_peak:
 augmentation.environmental.moisture:
   purpose: >-
     Simulate water-related displacement and amplitude changes in the main near-infrared water bands.
-  when_to_use: |-
-    Sensitivity studies for water-band displacement and amplitude changes in moist materials.
-
-    Band centers assume compatible wavelength units and coverage. The model is qualitative, not a calibration from water activity or moisture percentage to absorbance.
+  when_to_use: >-
+    Supply finite, strictly increasing wavelengths in nm. The band constants have no verified
+    experimental source. The defaults leave the spectrum unchanged. Large shifts can reverse the local
+    sampling order.
   principle: >-
-    Set water activity $a_w=\operatorname{clip}(a_{ref}+\Delta a,0,1)$, with fixed or uniformly drawn
-    $\Delta a$. A sigmoid allocates free versus bound water. Bound fraction shifts windows around 1435
-    and 1930; optional intensity adds Gaussian band profiles scaled by `moisture_content/0.10 - 1` and
-    the row mean magnitude.
+    Add the fixed or uniformly sampled activity change to the reference activity. Clip both reference
+    and perturbed activities to [0, 1]. Only a change in bound fraction moves the water bands. Intensity
+    depends separately on moisture content.
   mathematics: >-
-    For reference activity $a_0$ and perturbation $\Delta a$, use $a=\operatorname{clip}(a_0+\Delta a,0,1)$
-    and free-water fraction $f=f_0/(1+e^{-8(a-0.5)})$, where $f_0$ sets its maximum. The centres at 1435
-    and 1930 nm shift locally by $\beta(1-f)$ and $0.8\beta(1-f)$, where $\beta$ is the bound-water shift.
-    Zero activity change can still shift both bands because $1-f$ can be positive. Moisture content independently
-    scales the intensity contribution around both bands relative to 10% moisture.
+    For activity $a$ use $B(a)=1-f_0/(1+e^{-8(a-0.5)})$, with $f_0$ given by `free_water_fraction`. Set
+    $d$ to `bound_water_shift` times $B(a)-B(a_{ref})$. Apply successive local shifts of $d$ and $0.8d$
+    nm at 1435 and 1930 nm, with Gaussian widths 50 and 40 nm. Ignore shifts below 0.01 nm in magnitude.
+    At these centres add unit-height Gaussians of widths 40 and 35 nm scaled by $(m-0.10)|\bar x|$ for
+    moisture fraction $m$ and shifted row mean $\bar x$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -211,20 +212,20 @@ augmentation.environmental.moisture:
     enable_intensity: Include changes to band intensities.
     free_water_fraction: Multiplier on the sigmoid fraction of free relative to bound water.
     water_activity_delta: Fixed change in water activity before bounding to the physical unit interval.
-    bound_water_shift: Wavelength shift for the fully bound-water case at the first water band.
+    bound_water_shift: Shift in nm per unit increase in bound fraction at the first band.
 
 augmentation.environmental.temperature:
   purpose: Explore how temperature changes may shift, broaden and rescale near-infrared bands.
-  when_to_use: |-
-    Qualitative robustness experiments for temperature-sensitive NIR band positions and shapes.
-
-    The coefficients are presets, not fitted thermodynamic parameters. Physical wavelengths are required; data outside the encoded regions receive little or averaged effect. Changes below 0.01 degree-equivalent are ignored.
+  when_to_use: >-
+    Supply finite, strictly increasing wavelengths in nm. Use these coefficients for sensitivity
+    studies. Their experimental basis is unverified. The default temperature change is zero. Enable
+    range sampling to draw from −5 to +5 °C by default.
   principle: >-
     Use fixed `temperature_delta` or draw one from `temp_low`–`temp_high`. In six built-in O–H/C–H/N–H/water
     regions, sigmoid windows blend coefficient-scaled wavelength shift, intensity change, and Gaussian
     broadening. With `region_specific=False`, averages of those coefficients act over the full axis.
   mathematics: |-
-    With temperature change $\Delta T$ in degrees Celsius, a region with shift coefficient $a$, intensity coefficient $b$ and broadening coefficient $c$ uses shift $a\Delta T$, gain $1+b\Delta T$ and Gaussian width $3c\Delta T$ channels when the latter is positive. Smooth region weights taper the effects outside each band.
+    For a change $D$ in °C, the three coefficients $a,b,c$ give a shift $aD$ nm and gain $1+bD$. Only warming adds blur. For a region of width $W$ nm the added variance is $(W/4)^2[(1+cD)^2-1]$ in nm². Divide by the squared local wavelength step to obtain channel variance. Weight shifts, gain changes and added variances by smooth regional windows and divide by the larger of one and the sum of weights. Overlapping regions thus share the effect.
 
     | Region | Range (nm) | Shift (nm/°C) | Intensity (per °C) | Broadening (per °C) |
     |---|---:|---:|---:|---:|
@@ -248,42 +249,43 @@ augmentation.environmental.temperature:
     use_temp_range: Draw the change in temperature separately for each spectrum.
 
 augmentation.mixup.local_mixup:
+  bounds_in_text: [alpha]
   purpose: >-
     Add synthetic spectra between similar specimens while preserving their numerical target relationships.
-  when_to_use: |-
-    Interpolating locally within a spectral manifold while avoiding arbitrary distant pairs.
-
-    Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is quadratic in sample count.
+  when_to_use: >-
+    Supply numeric targets y and at least k_neighbors + 1 rows (six by default). Missing spectral values
+    are refused. Distances depend on the scales of the input columns.
   principle: Choose a neighbouring spectrum, then interpolate the two samples with a shared weight.
   mathematics: >-
     Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest
     non-self rows, draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$.
-    The query is excluded by row index, and equal distances are ordered by increasing row index. When
-    targets are supplied, the same beta weight mixes the spectra and their targets.
+    The query is excluded by row index, and equal distances are ordered by increasing row index. The same beta weight mixes the spectra and their targets.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
     return_lineage: Retain the identity and mixing weights of source spectra alongside synthetic rows.
-    alpha: >-
-      Shape of the symmetric beta distribution. Small values favour mixtures close to one of the source
-      observations.
+    alpha: Strictly positive shape parameter of the symmetric beta distribution. Small values favour mixtures close to either source.
     k_neighbors: Number of nearest spectra eligible as interpolation donors for an observation.
   references: >-
-    This is an internal local variant of Zhang et al.'s mixup (2018), arXiv:1710.09412 (https://arxiv.org/abs/1710.09412);
-    no separate canonical paper defines the specific k-nearest-neighbor rule used here.
+    Zhang et al. (2018). *mixup: Beyond Empirical Risk Minimization*. [Table
+    5](https://arxiv.org/pdf/1710.09412#page=9) compares random and nearest-neighbour pairing.
   reference_notes: >-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/augmentation.mixup.local_mixup.yaml)
-    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+    In the image classification experiment of Zhang et al. (2018) at weight decay $10^{-4}$, test error
+    was 4.98% with neighbours and 4.24% with random pairs. Validate the choice on the spectra of
+    interest.
 
 augmentation.mixup.mixup:
+  comparison: >-
+    The comparison uses numeric regression targets and double-precision features. It reuses the partner
+    permutation and the beta weight drawn for each row.
+  bounds_in_text: [alpha]
   purpose: >-
     Regularize a calibration by interpolating between pairs of spectra and their numerical responses.
-  when_to_use: |-
-    Regularizing models by filling linear neighborhoods between observed spectra.
-
-    Pairing is restricted to the batch. Use numeric targets that can be interpolated.
+  when_to_use: >-
+    Supply numeric targets y that can be interpolated. Pairing is restricted to the batch. A missing
+    value can propagate to a second row.
   principle: >-
-    A random permutation pairs rows. The role applies the same convex interpolation to spectra and targets.
+    A random permutation pairs rows. Apply the same convex interpolation to spectra and targets.
     By default, an independent Beta(alpha, alpha) weight is sampled per row. Set per_batch to share a
     single weight across the minibatch, as the paper's training code does.
   mathematics: >-
@@ -293,14 +295,14 @@ augmentation.mixup.mixup:
   parameters:
     seed: Seed that makes random draws reproducible.
     return_lineage: Retain the identity and mixing weights of source spectra alongside synthetic rows.
-    alpha: >-
-      Shape of the symmetric beta distribution. Small values favour mixtures close to one of the source
-      observations.
+    alpha: Strictly positive shape parameter of the symmetric beta distribution. Small values favour mixtures close to either source.
     per_batch: Share one mixing weight across all spectra in a batch.
   validation: |-
     The published Keras profile compares the per-row weights on float64 inputs with interpolable targets.
 
 augmentation.noise.detector_noise:
+  comparison: >-
+    The check uses the EMVA 1288 linear camera model and the same PCG64 seed for the noise draws.
   purpose: >-
     Add the noise of a photodetector to spectra, from a count of electrons: shot, dark, read and 1/f noise,
     saturation and the steps of the converter.
@@ -356,23 +358,26 @@ augmentation.noise.detector_noise:
     full_well: Electrons where the detector saturates. Zero means no limit.
     adc_bits: Bits of the converter, whose range is the full well. Zero means no rounding.
     seed: Seed that makes random draws reproducible.
-  validation: |-
-    With the same seed, the counts are equal to those of NumPy for the Poisson and normal draws, for saturation and for
-    rounding. The distribution and the variance agree with the detector noise of GalSim on 40,000 draws at three light
-    levels. The 1/f noise agrees within 8.5e-14 electrons with an inverse Fourier transform in NumPy, and its structure
-    function within 3 percent with the `colorednoise` package.
+  validation: >-
+    With the same seed, simulated counts agree with NumPy 2.4.6 for Poisson and normal draws, saturation
+    and rounding. The distribution and variance agree with GalSim 2.8.5 on 40,000 draws at three light
+    levels. The flicker noise agrees with an inverse Fourier transform in NumPy to within
+    $8.5\times10^{-14}$ electrons. Its structure function agrees with colorednoise 2.2.0 to within 3
+    percent.
 
 augmentation.noise.gaussian_noise:
-  purpose: Simulate independent detector noise scaled to the amplitude variation of each spectrum.
+  purpose: >-
+    Add Gaussian noise scaled to the amplitude variation of each spectrum.
   when_to_use: >-
     Use to probe white measurement noise whose magnitude follows the dynamic range of each spectrum. This
     model leaves flat calibration spectra unchanged.
   principle: >-
-    Scale independent standard normal draws by the population standard deviation of the corresponding
-    spectrum. Constant spectra are unchanged.
+    Without smoothing, the noise is independent across channels. Gaussian smoothing correlates
+    neighbouring channels and reduces the standard deviation. Away from the edges, widths of 1, 3 and 10
+    channels give about 0.53, 0.31 and 0.17 times the unsmoothed standard deviation.
   mathematics: >-
     For a spectrum $x$ of $p$ channels with mean $\bar x$, set $s_x^2=p^{-1}\sum_j(x_j-\bar x)^2$ and
-    return $x'_j=x_j+\sigma s_x Z_j$, with independent $Z_j\sim N(0,1)$.
+    before smoothing return $x'_j=x_j+\sigma s_x Z_j$, with independent $Z_j\sim N(0,1)$.
   quantitative: true
   parameters:
     smoothing_kernel_width: Gaussian standard deviation in channels for reflected convolution of the noise before scaling. Zero disables smoothing.
@@ -380,16 +385,16 @@ augmentation.noise.gaussian_noise:
     sigma: Noise standard deviation as a fraction of the spectrum's population standard deviation.
     seed: Seed that makes random draws reproducible.
   reference_notes: >-
-    Thus `sigma` is a fraction of each spectrum's own spread; it is not an absolute noise standard deviation.
-    `seed` or the supplied PCG64 stream fixes the draw sequence: one row-major block of standard normals,
-    as `numpy.random.default_rng(seed).normal(0, 1, (n, p))`.
+    For normalized smoothing weights, the noise standard deviation is multiplied by the square root of
+    the sum of squared weights away from the edges.
 
 augmentation.noise.hetero_noise:
   purpose: Simulate detector noise that grows with the absolute intensity of each channel.
   when_to_use: >-
     Use when measurement noise increases with signal level. Estimate the two scales from replicate measurements
     if a quantitative detector model is needed.
-  principle: Add independent Gaussian perturbations with an intensity-dependent standard deviation.
+  principle: >-
+    Add Gaussian noise whose standard deviation is an affine function of absolute intensity.
   mathematics: >-
     At a channel with intensity $x$, return $x'=x+(b+c|x|)Z$, where $Z\sim N(0,1)$, $b$ is the baseline
     scale and $c$ the signal-dependent coefficient. The conditional variance is $(b+c|x|)^2$.
@@ -401,16 +406,19 @@ augmentation.noise.hetero_noise:
     noise_signal_dep: Change in noise standard deviation per unit increase in absolute intensity.
 
 augmentation.noise.multiplicative_noise:
-  purpose: Simulate changes in optical gain by scaling all channels of a spectrum together.
-  when_to_use: |-
-    Simulating sample-wise optical gain, concentration scale, or path-length changes.
-
-    The public operator implements per-sample gain only: it does not draw an independent gain at every wavelength and does not constrain $g_i$ to be positive. Large `sigma_gain` can invert a spectrum.
-  principle: Draw a single real-valued gain for each row and apply it uniformly across the wavelength
-    range.
+  comparison: >-
+    The comparison is limited to one channel per spectrum. In this case each spectrum receives a single
+    Gaussian gain.
+  purpose: >-
+    Simulate optical gain changes across spectra or wavelengths.
+  when_to_use: >-
+    Use a shared gain across wavelengths to model changes in optical path length. Large gain deviations
+    can invert intensities.
+  principle: >-
+    Draw one gain per spectrum by default. With `per_wavelength=True`, draw a gain for each value. With
+    batch scope, all rows share the scalar or vector of gains.
   mathematics: >-
-    For spectrum $x$, draw $Z\sim N(0,1)$ once and return $x'=(1+\sigma_gZ)x$, where $\sigma_g$ is the
-    gain standard deviation.
+    For each gain draw $Z\sim N(0,1)$ and multiply the corresponding intensities by $1+\sigma_gZ$.
   quantitative: true
   parameters:
     per_wavelength: Draw one gain per wavelength instead of a scalar gain.
@@ -429,8 +437,8 @@ augmentation.noise.spike_noise:
 
     Candidate channel indices and amplitudes $a\sim U(a_{min},a_{max})$ are drawn, indices are sorted and deduplicated, and $X'_{i,j}=X_{i,j}+a$ at the retained locations.
   mathematics: >-
-    Sample channel positions and add the drawn spike amplitudes at those positions. Repeated draws can
-    add multiple spike contributions at one channel.
+    Two spikes on the same channel count once. Sort the distinct channel indices and assign one
+    amplitude to each.
   quantitative: true
   parameters:
     variation_scope: Draw independently per spectrum or share one random realization across the batch.
@@ -439,15 +447,17 @@ augmentation.noise.spike_noise:
     n_spikes_max: Maximum number of spike events drawn for a row.
     amplitude_max: Upper bound on the drawn perturbation amplitude in intensity units.
     amplitude_min: Lower bound on the drawn perturbation amplitude in intensity units.
-  validation: The deterministic draw order and the deduplication quirk are part of parity.
 
 augmentation.random.random_x_op:
+  comparison: >-
+    The comparison uses `op_kind=add` and `arithmetic=float32`. It reuses the uniform values drawn for
+    each element of a finite float32 image with NumPy 1.26.4.
   purpose: Test model sensitivity to simple random perturbations of spectral amplitudes.
   when_to_use: >-
-    Use as a generic perturbation baseline. Independent amplitude changes can disrupt expected spectral
-    smoothness, so compare useful effect sizes with actual instrument variation.
+    The default interval from 0.97 to 1.03 suits multiplication. For `add` and `subtract`, choose an
+    interval around zero in intensity units.
   principle: >-
-    Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$,
+    Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per intensity and apply the chosen operation to obtain $X'_{ij}=X_{ij}u_{ij}$,
     $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$.
   mathematics: >-
     For sampled factor or offset $u$ and intensity $x$, the output is $ux$, $x+u$, or $x-u$. The chosen
@@ -472,15 +482,14 @@ augmentation.random.rotate_translate:
     there. The resulting rotation/translation pattern is scaled by each row's standard deviation and by
     `p_range`/`y_factor`, then added to the spectrum.
   mathematics: >-
-    For normalized channel $t\in[0,1]$ and hinge $h\sim U(0,1)$, add $s_x[b_\ell(t-h)+v]$ to the left
-    and $s_x[b_r(t-h)+v]$ to the right of $h$. The two slopes are uniform on $[-P/5,P/5]$, $s_x$ is the
-    row population SD and $v$ is uniform up to $\max(0,\max_j x_j/Y)$, where $P$ and $Y$ are the respective
-    slope and height controls.
+    For normalized channel $t\in[0,1]$ and hinge $h\sim U(0,1)$, add $s_x[b(t-h)+u/Y]$. Draw $u\sim
+    U(0,1)$ and separate slopes $b\sim U(-P/5,P/5)$ on each side. Here $P$ is `p_range`, $Y$ is
+    `y_factor` and $s_x$ is the row standard deviation with divisor equal to the channel count.
   quantitative: true
   parameters:
     p_range: Sets the magnitude of the sampled slopes per unit normalized channel coordinate.
     seed: Seed that makes random draws reproducible.
-    y_factor: Divisor of the spectrum's maximum when setting the upper hinge-height bound.
+    y_factor: Nonzero divisor of the random hinge height in row standard deviation units.
 
 augmentation.scattering.batch_effect:
   purpose: >-
@@ -491,13 +500,11 @@ augmentation.scattering.batch_effect:
 
     Zero defaults make this a no-op until standard deviations are set. A shared batch draw models one batch only and does not attach batch labels.
   principle: >-
-    On centered normalized wavelength $t_j$, draw $a\sim N(0,\sigma_a^2)$, $b\sim N(0,\sigma_b^2)$ and
-    $g\sim N(1,\sigma_g^2)$, then $X'_{ij}=gX_{ij}+a+bt_j$. `variation_scope=0` draws a tuple per row;
-    scope 1 shares one tuple across the batch.
+    For `variation_scope="sample"`, draw a separate offset, slope and gain for each row. With
+    `variation_scope="batch"`, share all three draws across rows.
   mathematics: >-
     At wavelength $\lambda_j$, form $u_j=(\lambda_j-\bar\lambda)/(\lambda_{\max}-\lambda_{\min})$ when
-    the span is positive. Apply $x'_j=(1+g)x_j+a+bu_j$ with random gain deviation $g$, offset $a$ and
-    slope $b$. Draw once per sample or share one draw across the batch. All three default deviations are
+    the span is positive. Apply $x'_j=(1+g)x_j+a+bu_j$ with independent centred normal gain deviation $g$, offset $a$ and slope $b$. Draw once per sample or share one draw across the batch. All three default deviations are
     zero.
   quantitative: true
   parameters:
@@ -508,6 +515,7 @@ augmentation.scattering.batch_effect:
     slope_std: Standard deviation of the additive tilt over the normalized wavelength span.
 
 augmentation.scattering.dead_band:
+  bounds_in_text: [width_high]
   purpose: Test whether a calibration tolerates complete signal loss inside contiguous detector regions.
   when_to_use: |-
     Stress-testing models against failed or unusable contiguous detector regions.
@@ -515,9 +523,11 @@ augmentation.scattering.dead_band:
     Replacement is centered at zero rather than the local baseline. At the default `probability=0`, the operator is a no-op. Overlapping bands may reduce affected coverage.
   principle: Replace affected detector bands by random values at the specified noise scale.
   mathematics: >-
-    With `probability`, select `n_bands`; sample each integer width and start, and replace the slice by
-    independent $N(0,\text{noise_std}^2)$ values. Per-sample scope draws locations for each row; batch
-    scope shares locations but still draws independent row noise.
+    With probability `probability`, draw `n_bands` integer widths uniformly from the inclusive bounds.
+    For width $w$ and $p$ channels, draw a start uniformly from zero through $\max(0,p-w)$ inclusive.
+    Replace up to $w$ channels by independent centred Gaussian noise with standard deviation
+    `noise_std`. The last channel can be affected. Batch scope shares positions and widths across rows
+    but draws fresh noise for each row.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -525,15 +535,14 @@ augmentation.scattering.dead_band:
     noise_std: Standard deviation of intensities sampled inside a failed band.
     width_low: Low end of the range of defective band widths in channels.
     n_bands: Number of contiguous wavelength regions eligible for the spectral perturbation.
-    width_high: Upper width bound in channels for a faulty band.
+    width_high: Inclusive upper width in channels. Use at least width_low (five by default).
     probability: Probability of generating the dead-band perturbation.
 
 augmentation.scattering.emsc_distort:
   purpose: Stress-test a calibration against linked gain and baseline scatter effects.
-  when_to_use: |-
-    Training against correlated additive, multiplicative, and smooth baseline scatter effects.
-
-    Ranges are converted to mean and one-quarter-range standard deviations, then clipped; they are not uniform draws. Required wavelengths must span a nonzero range.
+  when_to_use: >-
+    Supply a finite increasing or decreasing wavelength axis spanning a nonzero range. Use for
+    correlated offset and gain changes with a smooth baseline.
   principle: >-
     Normalize wavelength to $t\in[-1,1]$. Draw clipped multiplicative $b_i$ and an additive $a_i$ whose
     mean is correlated with the standardized $b_i$ deviation. For orders $k=1..q$, draw $c_{ik}\sim N(0,s^2/k)$
@@ -541,14 +550,12 @@ augmentation.scattering.emsc_distort:
   mathematics: >-
     Convert each gain and offset interval into a normal midpoint and a standard deviation equal to one
     quarter of its span, then clip each draw to its interval. Given the clipped gain $b$, offset midpoint
-    $\mu_a$, offset deviation $\sigma_a$, gain deviation $\sigma_b$ and correlation control $\rho$, the
-    conditional offset before clipping has mean $\mu_a-\rho\sigma_a(b-1)/\sigma_b$ and standard deviation
+    $\mu_a$, offset deviation $\sigma_a$, gain midpoint $\mu_b$, gain deviation $\sigma_b$ and correlation control $\rho$, the
+    conditional offset before clipping has mean $\mu_a-\rho\sigma_a(b-\mu_b)/\sigma_b$ and standard deviation
     $\sigma_a\sqrt{1-\rho^2}$. The standardized gain deviation is zero when its scale vanishes.
   quantitative: true
   parameters:
-    correlation: >-
-      Strength and sign of the dependence. Positive values shift offsets downward for gains above one
-      before clipping.
+    correlation: Positive values lower the expected offset for gains above the midpoint of the gain interval.
     seed: Seed that makes random draws reproducible.
     add_high: Maximum allowed additive scatter offset.
     polynomial_order: Highest degree of the wavelength-dependent additive baseline.
@@ -558,40 +565,42 @@ augmentation.scattering.emsc_distort:
     mult_high: Maximum allowed multiplicative scatter gain.
 
 augmentation.scattering.instrument_broaden:
+  comparison: >-
+    The comparison uses a fixed FWHM on a regular grid with spacing 1 or 1.5, reflected edges and a
+    Gaussian truncated at four standard deviations.
+  bounds_in_text: [fwhm, fwhm_low, fwhm_high]
   purpose: Simulate measurements from an instrument with lower wavelength resolution.
   when_to_use: |-
-    Testing transfer across instruments with different spectral resolution.
+    Supply an increasing or decreasing axis, or omit it to measure FWHM in channels.
 
     The line-spread function is assumed Gaussian and stationary. Irregular wavelength grids are summarized by one median step, and broadening cannot sharpen a low-resolution spectrum.
   principle: Convolve the spectra with a Gaussian on the sampled wavelength grid.
   mathematics: >-
     Convert full width at half maximum to channel standard deviation as $\sigma_p=\mathrm{FWHM}/[2\sqrt{2\ln2}\,\Delta\lambda]$,
-    where $\Delta\lambda$ is the median wavelength step (or 1 without wavelengths), and Gaussian-convolve
+    where $\Delta\lambda$ is the absolute value of the median wavelength step (or 1 without wavelengths), and Gaussian-convolve
     each row. A fixed FWHM or uniform range may be used per row or batch.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
     variation_scope: Draw a separate perturbation for each spectrum or share it across the batch.
     use_fwhm_range: Draw a broadening width from a range instead of using the fixed FWHM.
-    fwhm_high: Upper bound on drawn full width at half maximum in wavelength units.
-    fwhm_low: Lower bound on sampled full width at half maximum in wavelength units.
-    fwhm: Fixed full width at half maximum in wavelength units.
+    fwhm_high: Maximum sampled FWHM, at least fwhm_low.
+    fwhm_low: Positive minimum FWHM for range sampling.
+    fwhm: Strictly positive fixed FWHM in axis units, also required in range mode.
 
 augmentation.scattering.particle_size:
   purpose: >-
     Stress-test powder calibrations against particle-size-dependent scatter and optical path length.
-  when_to_use: |-
-    Qualitative robustness studies for powders with particle-size and path-length variation.
-
-    The coefficients and power law are heuristic; wavelengths are required and assumed compatible with the 1500-unit scale. It should not be used for quantitative optical simulation.
+  when_to_use: >-
+    Supply finite, strictly increasing wavelengths in nm and particle sizes in micrometres. The
+    coefficients have no verified experimental source.
   principle: >-
     Draw a particle size and use its ratio to the reference size to control a wavelength-dependent baseline.
     Path-length scaling is optional, and the smoothed noise term is applied independently of that switch.
   mathematics: >-
     For particle size $d$ and reference size $d_0$, let $r=d/d_0$, $w_j=\operatorname{clip}(\lambda_j/1500,0.1,10)^{-e}$
     at wavelength $\lambda_j$ and $s_0=a(\operatorname{clip}(r,0.1,10)^{-1/2}-1)$, with exponent $e$ and
-    strength $a$. Add $s_0(w_j-\bar w)$, where $\bar w$ is the wavelength-factor mean. When enabled, multiply
-    by $\operatorname{clip}(1+h\log r,0.7,1.5)$ with path-length sensitivity $h$. Then independently add
+    strength $a$. Add $s_0(w_j-\bar w)$, where $\bar w$ is the wavelength-factor mean. Only the baseline calculation clips the size ratio to [0.1, 10]. When enabled, multiply the spectrum including this baseline by $\operatorname{clip}(1+h\log r,0.7,1.5)$ with path-length sensitivity $h$. Then independently add
     Gaussian-filtered noise of input standard deviation $0.005a$ and smoothing width three channels.
   quantitative: true
   parameters:
@@ -608,15 +617,19 @@ augmentation.scattering.particle_size:
     use_size_range: Sample sizes uniformly instead of drawing them from the normal size model.
 
 augmentation.scattering.scatter_sim_msc:
+  comparison: >-
+    The comparison uses a constant offset with bounds symmetric about zero and a gain with bounds
+    symmetric about one. Both methods use the same draws.
   purpose: Add global offsets and gains to test robustness to spectrally uniform scatter.
-  when_to_use: |-
-    Training robustness to additive baseline and multiplicative scatter variability.
-
-    Only wavelength-independent offset and gain are represented. The operator ignores wavelength input and does not implement a global-mean reference branch.
-  principle: Apply a constant offset and gain to each spectrum.
+  when_to_use: >-
+    Use to simulate uniform scatter. To apply the gain change to a mean spectrum, supply the training
+    mean as the reference vector.
+  principle: >-
+    Draw an offset and gain for each spectrum. The optional reference supplies the shape of the gain
+    perturbation.
   mathematics: >-
-    For each spectrum draw $a_i\sim U(a_{low},a_{high})$ and $b_i\sim U(b_{low},b_{high})$, then compute
-    $X'_i=a_i+b_iX_i$. This is the forward affine scatter model; it does not estimate or correct coefficients.
+    Draw $a$ and $b$ uniformly from their respective intervals. Without a reference return $a+bX$. With
+    a reference spectrum $r$, return $X+a+(b-1)r$.
   quantitative: true
   parameters:
     reference: Optional training reference r, one value per channel. Empty uses each spectrum. For global mean use GroupMeans on one training group and reuse its means row.
@@ -633,11 +646,12 @@ augmentation.spectral.band_mask:
 
     Zero is not a neutral absorbance for every representation, while interpolation can create unrealistically straight segments. Edge clipping and band overlap mean realized masked width may be below the requested sum.
   principle: >-
-    Independently choose centres and widths for the masked regions of each spectrum. Replace each selected
-    region by zeros or a linear interpolant between its neighbouring channels.
+    For each spectrum draw a count from `n_bands_lo` through `n_bands_hi` inclusive. Draw centres and
+    integer widths from `bw_lo` up to but excluding `bw_hi`. Replace each band by zeros or linear
+    interpolation.
   mathematics: >-
-    For a zero-based centre $c$, sampled width $w$ and spectrum length $p$, mask the half-open interval
-    $[\max(0,c-\lfloor w/2\rfloor),\min(p,c+\lfloor w/2\rfloor))$.
+    For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use
+    $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges.
   quantitative: true
   parameters:
     n_bands_lo: Lower bound on the number of masked bands per row.
@@ -645,19 +659,18 @@ augmentation.spectral.band_mask:
     mode: Replacement value for channels in a masked interval.
     seed: Seed that makes random draws reproducible.
     n_bands_hi: Inclusive upper bound on the number of masked bands per row.
-    bw_hi: Exclusive upper sampled band width in channels.
+    bw_hi: Exclusive upper width in channels. It must exceed bw_lo.
 
 augmentation.spectral.band_perturb:
   purpose: Model sensitivity and baseline changes affecting a limited wavelength region.
-  when_to_use: |-
-    Robustness to wavelength-local sensitivity and baseline changes.
-
-    Band boundaries are abrupt and overlapping bands compound in draw order. The operator exposes per-sample variation only, not one shared perturbation per batch.
+  when_to_use: >-
+    Overlapping bands compound in draw order. With `variation_scope="batch"`, every spectrum receives
+    the same bands, gains and offsets.
   principle: Apply an affine perturbation independently in each drawn wavelength band.
   mathematics: >-
-    For each row and each of `n_bands`, draw a center, width $w$, gain $g$ and offset $a$. Within the
-    clipped band, update values sequentially as $X'_{ij}=gX_{ij}+a$. Parameter ranges `bw_*`, `gain_*`,
-    and `offset_*` control extent and amplitude.
+    For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use
+    $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges. Draw the gain $g$
+    and offset $a$ uniformly from their respective ranges. Update each intensity in the band to $gx+a$.
   quantitative: true
   parameters:
     variation_scope: Draw independently per spectrum or share one random realization across the batch.
@@ -666,11 +679,14 @@ augmentation.spectral.band_perturb:
     gain_hi: Upper edge of the range of multiplicative gains.
     gain_lo: Lower edge of the range of multiplicative gains.
     offset_lo: Lower edge of the range of additive offsets.
-    bw_hi: Upper width bound in channels for the perturbed band.
+    bw_hi: Exclusive upper width in channels. It must exceed bw_lo.
     offset_hi: Upper bound on the additive intensity shift of a selected band.
     n_bands: Number of contiguous wavelength regions eligible for the spectral perturbation.
 
 augmentation.spectral.channel_dropout:
+  comparison: >-
+    The check uses a shared PCG64 seed and zero replacement at probability one on 8-bit image values
+    converted to double precision. It does not cover linear interpolation.
   purpose: Test whether prediction depends too heavily on a small number of functioning detector channels.
   when_to_use: |-
     Simulating sporadic dead pixels/channels and discouraging reliance on single wavelengths.
@@ -678,7 +694,7 @@ augmentation.spectral.channel_dropout:
     Real sensor failures are often persistent or contiguous rather than IID. If too few channels survive, interpolation becomes poorly informative; zero mode is representation-dependent.
   principle: Replace individually selected channels by zero or interpolated intensities.
   mathematics: >-
-    Each cell is marked independently with probability `dropout_prob`. Marked values are either set to
+    Each intensity is marked independently with probability `dropout_prob`. Marked values are either set to
     zero or linearly interpolated from surviving channel indices in that row. The latter uses endpoint
     values beyond the first or last survivor.
   quantitative: true
@@ -688,6 +704,10 @@ augmentation.spectral.channel_dropout:
     dropout_prob: Probability that an individual channel is replaced.
 
 augmentation.spectral.gauss_jitter:
+  comparison: >-
+    The comparison uses one double-precision spectrum at a time, an odd horizontal kernel and reflection
+    without repeating endpoints. Both methods use the same Gaussian width for each row.
+  bounds_in_text: [sigma_lo, sigma_hi]
   purpose: Vary effective spectral resolution by smoothing each spectrum by a different amount.
   when_to_use: |-
     Robustness to small variations in spectral resolution or smoothing strength.
@@ -695,15 +715,15 @@ augmentation.spectral.gauss_jitter:
     This is smoothing, despite the name “jitter”; it adds no random residual noise. Finite kernel width and reflected boundaries affect edge bands.
   principle: Smooth each spectrum at a randomly drawn Gaussian scale.
   mathematics: >-
-    For each spectrum draw $s_i\sim U(\text{sigma_lo},\text{sigma_hi})$, build the normalized odd-width
-    kernel $k(t)\propto\exp[-t^2/(2s_i^2)]$, and convolve along wavelength with reflect padding. `kernel_width`
-    truncates the Gaussian.
+    Draw $s$ uniformly between the two positive sigma bounds for each row. Normalize the kernel
+    $k(t)\propto\exp[-t^2/(2s^2)]$ to unit sum. Convolve with mirror padding that does not repeat the
+    edge value.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
-    kernel_width: Number of channels spanned by the Gaussian smoothing kernel.
-    sigma_hi: Maximum Gaussian standard deviation in channel units.
-    sigma_lo: Minimum Gaussian standard deviation in channel units.
+    kernel_width: Width in channels. An even value is increased by one.
+    sigma_hi: Maximum standard deviation in channels, at least sigma_lo.
+    sigma_lo: Strictly positive minimum standard deviation in channels.
 
 augmentation.spectral.local_clip:
   purpose: Simulate localized detector saturation by clipping the highest intensities within random bands.
@@ -714,8 +734,9 @@ augmentation.spectral.local_clip:
     Compute the linearly interpolated 90th percentile inside each region and cap values above it. This
     applies to negative intensities too.
   mathematics: >-
-    For a selected region $I$, let $q_I=Q_{0.90}(\{x_j:j\in I\})$. Set $x'_j=\min(x_j,q_I)$ for $j\in
-    I$.
+    For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use
+    $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges. Cap each value at
+    the 90th percentile of the clipped region. A single-channel region is unchanged.
   quantitative: true
   parameters:
     n_regions: Number of affected regions drawn per spectrum.
@@ -724,11 +745,12 @@ augmentation.spectral.local_clip:
     width_lo: Lower sampled width in channels.
 
 augmentation.spectral.magnitude_warp:
+  bounds_in_text: [n_control_points]
   purpose: >-
     Simulate smoothly varying detector sensitivity by multiplying spectra by wavelength-dependent gains.
   when_to_use: >-
-    Use moderate gains supported by plausible instrument response. An interpolated gain curve can overshoot
-    and may become negative.
+    Use to test wavelength-dependent gains. Linear interpolation stays between neighbouring control
+    values. Negative gains can reverse the signal.
   principle: >-
     At equally spaced control wavelengths draw gains from $U(\text{gain_lo},\text{gain_hi})$, linearly
     interpolate a gain field $g_i(\lambda)$, and return $X'_i(\lambda)=g_i(\lambda)X_i(\lambda)$. `n_control_points`
@@ -740,15 +762,20 @@ augmentation.spectral.magnitude_warp:
   parameters:
     seed: Seed that makes random draws reproducible.
     gain_lo: Lower edge of the range of multiplicative gains.
-    n_control_points: Number of regularly placed anchors defining the smooth distortion.
+    n_control_points: Number of equally spaced gain controls. Use at least two.
     gain_hi: Upper edge of the range of multiplicative gains.
 
 augmentation.spectral.unsharp_mask:
+  comparison: >-
+    The check processes double-precision spectra row by row with a fixed amount and
+    `preserve_range=True`. For the integer radii tested, the kernel width is
+    $2\,\mathrm{round}(4\sigma)+1$.
+  bounds_in_text: [sigma]
   purpose: Enhance some spectra's fine-scale detail to simulate differences in apparent band sharpness.
   when_to_use: |-
     Varying apparent spectral resolution and sensitivity to narrow bands during training.
 
-    Sharpening amplifies high-frequency noise and can create overshoot. Reflect padding changes behavior near the first and last wavelengths.
+    Sharpening amplifies high-frequency noise and can create overshoot. Reflection repeats each edge value.
   principle: Amplify fine-scale detail by adding a portion of the residual from Gaussian smoothing.
   mathematics: >-
     Build a Gaussian-smoothed row $S_i=G_{\sigma,w}*X_i$, draw $a_i\sim U(\text{amount_lo},\text{amount_hi})$,
@@ -759,7 +786,7 @@ augmentation.spectral.unsharp_mask:
     seed: Seed that makes random draws reproducible.
     amount_hi: Upper bound on the weight of the added high-frequency residual.
     kernel_width: Number of channels spanned by the Gaussian smoothing kernel.
-    sigma: Gaussian smoothing standard deviation in channel units.
+    sigma: Gaussian standard deviation in channels. It must be greater than zero.
     amount_lo: Lower bound on the high-frequency residual multiplier.
 
 augmentation.splines.spline_curve_simplification:
@@ -769,9 +796,9 @@ augmentation.splines.spline_curve_simplification:
     The distinction from x simplification is only the uniform-index deduplication rule. It is not a geometry-aware
     arc-length simplifier despite the name.
   principle: >-
-    Reduce each spectrum to `spline_points` controls (default $p/4$), fit a not-a-knot cubic interpolant,
-    and reconstruct the dense curve. Random mode is identical to x simplification; in uniform mode this
-    variant additionally deduplicates rounded linspace indices.
+    Choose equally spaced positions or sample channels without replacement and add both endpoints.
+    Remove duplicate indices. If fewer than four distinct controls remain or interpolation fails, return
+    the original spectrum.
   mathematics: >-
     From $p$ original channels, keep the requested number of control abscissae and intensities. Interpolate
     through those pairs with a not-a-knot cubic, then evaluate the interpolant at all $p$ positions to
@@ -781,11 +808,15 @@ augmentation.splines.spline_curve_simplification:
     seed: Seed that makes random draws reproducible.
     uniform: Keep evenly spaced control points rather than drawing their locations.
     spline_points: >-
-      Number of spline control points. The automatic setting selects about a quarter of the spectral width.
-  validation: Parity with the historical curve-simplification operator and sparse-curve stress tests.
+      Automatic sampling uses $\lfloor p/4\rfloor$ points for $p$ channels, with a minimum of four in
+      uniform mode. Uniform positions are truncated to integer indices.
 
 augmentation.splines.spline_smoothing:
+  comparison: >-
+    The check uses the default fit on finite spectra with at least four channels.
   title: FITPACK cubic smoothing
+  preset_descriptions:
+    scipy_1_18_1: SciPy 1.18.1 UnivariateSpline. Keep the curve even when the residual limit is missed.
   purpose: Generate smoother spectra by fitting a cubic smoothing spline along the channel grid.
   when_to_use: |-
     Creating a smoothed view of spectra to reduce high-frequency variation during training.
@@ -794,8 +825,9 @@ augmentation.splines.spline_smoothing:
 
     A fixed $1/p$ smoothing choice may be inappropriate across data scales.
   principle: >-
-    Choose cubic spline knots using the FITPACK smoothing criterion with unit observation weights. Leave
-    unchanged rows with fewer than four channels.
+    Fit a cubic smoothing spline to each row using unit weights and channel indices. Copy rows shorter
+    than four channels. By default also return the original row if the fitted curve exceeds the residual
+    limit.
   mathematics: >-
     For $p$ channels, the cubic spline $f$ uses the residual sum of squares
     $R=\sum_{j=0}^{p-1}(x_j-f(j))^2$ with target $s=1/p$. FITPACK accepts a smoothing solution
@@ -803,18 +835,14 @@ augmentation.splines.spline_smoothing:
     satisfy the smoothing bound with $R<s$.
   quantitative: true
   parameters:
-    preset: The scipy_1_18_1 preset retries the knot search with the full workspace.
+    preset: The scipy_1_18_1 preset uses the full knot capacity from the start and keeps the fitted curve even when it misses the residual limit.
     seed: Retained for interface compatibility. The fit is deterministic and does not use the seed.
-  reference_notes: |-
-    Fit a cubic smoothing spline independently to each row on the channel grid and evaluate it on that same grid, following `scipy.interpolate.UnivariateSpline(x, y, k=3, s=1/p)` for $p$ channels: FITPACK `curfit` knot selection and smoothing followed by `splev`.
-
-    SciPy 1.18.1 chooses different knots on the same input and differs by up to 0.1305.
-  validation: |-
-    On the 3 × 32 augmentation test fixture, SciPy 1.17.1 and n4m agree.
-
-    SciPy 1.18 ported FITPACK to C. [Test fixture](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_catalog_augmentation_references.py) · [SciPy release notes](https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html)
-
-    Both fits meet the solver's tolerance around the requested residual sum of squares.
+  reference_notes: >-
+    The default comparison uses SciPy 1.17.1 `UnivariateSpline` with cubic degree and smoothing target
+    $1/p$. The separate `scipy_1_18_1` preset retains the curve even if the smoothing search fails.
+  validation: >-
+    The default accepts the evaluated curve only for $R\leq1.01/p$. Check residuals when using the SciPy
+    preset because a failed smoothing search can produce large deviations.
 
 augmentation.splines.spline_x_perturbations:
   purpose: Simulate small, smoothly linked deviations in the placement of wavelength channels.
@@ -834,7 +862,7 @@ augmentation.splines.spline_x_perturbations:
     seed: Seed that makes random draws reproducible.
     perturbation_density: Relative number of anchors used for wavelength perturbation.
     perturbation_range_max: Maximum displacement of a wavelength anchor.
-    spline_degree: Degree of the spline used for the wavelength-perturbation fit.
+    spline_degree: Spline degree from one to five. Cubic interpolation is the default.
     perturbation_range_min: Minimum displacement of a wavelength anchor.
 
 augmentation.splines.spline_x_simplification:
@@ -843,7 +871,7 @@ augmentation.splines.spline_x_simplification:
   when_to_use: |-
     Testing robustness to reduced effective spectral resolution and sparse sampling.
 
-    Fine features between controls are irrecoverable and cubic interpolation may overshoot. This x variant does not apply the curve variant's final `unique` step in uniform mode.
+    Fine features between controls are irrecoverable and cubic interpolation may overshoot. Uniform mode retains repeated indices.
   principle: >-
     Keep uniformly spaced channel indices or sample indices without replacement using PCG64.
     In nonuniform mode, insert the first and last indices, then sort and deduplicate, so the
@@ -857,19 +885,19 @@ augmentation.splines.spline_x_simplification:
   parameters:
     seed: Seed that makes random draws reproducible.
     uniform: Keep evenly spaced control points rather than drawing their locations.
-    spline_points: Requested number of controls before endpoint insertion and deduplication in nonuniform mode. The automatic count is $\lfloor p/4\rfloor$ for $p$ channels.
+    spline_points: >-
+      Automatic sampling uses $\lfloor p/4\rfloor$ points for $p$ channels, with a minimum of four in
+      uniform mode. Uniform positions are truncated to integer indices.
 
 augmentation.splines.spline_y_perturbations:
   purpose: Add smooth baseline changes that remain correlated across nearby wavelengths.
-  when_to_use: |-
-    Generating smooth additive baseline fluctuations instead of channelwise white noise.
-
-    Intensity is tied to the global maximum, not absolute magnitude; all-negative data therefore invert the intended interval. Many controls can approach high-frequency noise, while few reduce the effect to broad drift. The last anchor lies at p, one step beyond the final queried channel p-1.
+  when_to_use: >-
+    The largest value across the whole input sets the size. If that maximum is zero, nothing changes.
+    Cubic interpolation can overshoot the sampled controls. Changes around 2.2 times the absolute value of the largest entry times `perturbation_intensity` are possible.
   principle: Construct a smooth additive perturbation from sampled spline controls.
   mathematics: >-
-    Let $v=\max(X)$ times `perturbation_intensity` and draw one batch-shared baseline from $U(-v,v)$.
-    For every row, draw y offsets at `spline_points` controls (automatic count $\max(4,\lfloor p/2\rfloor)$) from the baseline-shifted
-    interval, fit a not-a-knot cubic curve on [0,p], evaluate it on channels 0 through p-1, and add that
+    Let $v=|\max(X)|$ times `perturbation_intensity` and draw one batch-shared baseline from $U(-v,v)$.
+    For every row, draw y offsets at `spline_points` controls (automatic count $\max(4,\lfloor p/2\rfloor)$) from the interval $[-v,v]$ shifted by that baseline, fit a not-a-knot cubic curve on [0,p], evaluate it on channels 0 through p-1, and add that
     curve to the row.
   quantitative: true
   parameters:
@@ -878,7 +906,9 @@ augmentation.splines.spline_y_perturbations:
     spline_points: Requested number of spline controls, with a minimum of four. The automatic count is $\max(4,\lfloor p/2\rfloor)$ for $p$ channels.
 
 augmentation.wavelength.local_warp:
-  purpose: Simulate small, smooth local errors in wavelength registration.
+  bounds_in_text: [n_control_points]
+  purpose: >-
+    Simulate local wavelength registration errors with a piecewise linear displacement.
   when_to_use: >-
     Use displacements small enough to preserve wavelength ordering. Large displacements can fold the sampling
     grid or produce endpoint plateaus.
@@ -896,7 +926,7 @@ augmentation.wavelength.local_warp:
     shift_std: Standard deviation of the normal shifts of the control points, in the unit of the axis.
     seed: Seed that makes random draws reproducible.
     max_shift: Maximum magnitude of the wavelength displacement at a control point.
-    n_control_points: Number of regularly placed anchors defining the smooth distortion.
+    n_control_points: Number of equally spaced shift controls. Use at least two.
 
 augmentation.wavelength.wavelength_shift:
   purpose: Simulate a uniform offset in the wavelength calibration of each spectrum.

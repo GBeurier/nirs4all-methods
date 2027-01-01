@@ -46,7 +46,7 @@ bindings:
 publications:
   - "Holland, P. and Welsch, R. (1977). Robust regression using iteratively reweighted least-squares. https://doi.org/10.1080/03610927708827533"
   - "Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). Partial robust M-regression. Chemometrics and Intelligent Laboratory Systems 79(1–2), 55–64. https://doi.org/10.1016/j.chemolab.2005.04.007"
-notes: "Partial robust M-regression (Serneels et al. 2005). The spectra and the scores are centred at their L1 median, as in the paper and in chemometrics::prm(opt='l1m'), the default of that package; centring=column_median takes the median of each column. No scaling by default. When scale_* is set, each training column is divided by its MAD as defined by R mad(), before the L1 median. chemometrics subtracts the score medians in column-major order, so its fit changes with the order of the rows: presets chemometrics_1_4_4 (opt='median') and chemometrics_1_4_4_l1m (opt='l1m') do the same. The legacy option runs Huber IRLS over weighted PLS."
+notes: "PRM centres spectra and scores at their L1 median by default. Optional scaling divides each column by its median absolute deviation multiplied by 1.4826 before centring."
 c_surface:
   - "n4m_estimators_robust_pls_fit"
 estimator:

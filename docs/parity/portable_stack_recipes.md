@@ -1,6 +1,7 @@
 # Portable fixed stacking recipes
 
-These profiles use the public n4m roles for fixed recipes. The method pages describe [Linear Ridge Stack](../methods/aom_pop_linear_ridge_stack.md) and [Moment Stack](../methods/models_ensembles_moment_stack.md).
+The 4–6 December 2026 study of Methods 1.6.0 examined fixed stacks and
+fold assignments. These profiles use the public n4m roles for fixed recipes. The method pages describe [Linear Ridge Stack](../methods/aom_pop_linear_ridge_stack.md) and [Moment Stack](../methods/models_ensembles_moment_stack.md).
 
 ## Fixed-view Ridge recipe
 
@@ -51,15 +52,10 @@ profiles.
 
 ## SDK recipe qualification
 
-`models.ensembles.moment_stack` is an SDK recipe. The catalog declares no ABI symbol and `c_surface: none` for it, and
-the estimator manifest does not hold it. Each scope composes owner Ridge fits and PLS sweep runs fold by fold, and the
-out-of-fold columns, the held-out projections and the meta solve run on the host. No single native operation exists for
-a portable C++ reference to execute, so the method owes no canonical C++ reference. It stays an original method, and its
-public ID and documentation are unchanged.
-
-The release matrix replaces that one obligation with a proof for each declared scope. A scope is proven only by its own
-sealed SDK archive on the baseline build, whose recorded recipe step, output names and partitions are the declared role,
-and by its control on the same dataset.
+The Moment Stack recipe combines fitted base predictors in the host.
+An individual Ridge fit or PLS sweep checks only one part of that workflow.
+The following comparisons distinguish the assembled out-of-fold columns
+from predictions on held-out rows.
 
 | Scope | Role | Recorded step | Output and partition | Control |
 | --- | --- | --- | --- | --- |
@@ -85,10 +81,4 @@ The same qualification runner handles the tall and wide identity-view Linear Rid
 archived Ridge candidate grid and places each outer validation block outside its corresponding training rows during
 base selection. The portable C++ workflow supplies its reference.
 
-Running the 20 owner fits of the two fixed-role scopes directly in C++ is recorded as constituent evidence. Each scope
-makes 4 out-of-fold and 1 final Ridge fit, and the same number of PLS sweep runs. Their published entries equal the SDK
-entries bit for bit. The out-of-fold columns, the meta-model and the stacked held-out prediction remain host
-computations, so these checks are not a C++ run of MomentStack and credit none of its scopes.
-
-The declaration lives in `benchmarks/cross_binding/sdk_recipes.py` and names this method only. If the catalog later
-gains an ABI symbol for it, the declaration no longer applies and the method owes its native canonical reference again.
+See `benchmarks/cross_binding/sdk_recipes.py` for the recipe declaration.

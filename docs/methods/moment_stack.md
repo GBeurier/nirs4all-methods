@@ -1,11 +1,11 @@
-# `moment_stack` — OOF stack over native moment heads
+# `moment_stack` — Stacking linear calibrations
 
 _Group_: **Ensemble** · _Registry tolerance_: `n/a`
 
 ## Description
 
 `MomentStack` builds a small linear meta-model over out-of-fold
-predictions from native moment-compatible base models:
+predictions from the following base models.
 
 - Ridge (`Ridge`)
 - PLS via `MomentSweepRegressor(heads=("pls", ...))`
@@ -18,9 +18,7 @@ The base models are fit only on training folds when producing OOF predictions.
 The final reusable estimator refits the same base models on all training rows,
 then applies a small Ridge meta-model on their predictions.
 
-This is intentionally still a strict moment-model composition. It does not add
-RFF/RBF lifts, trees, neural models, TabPFN, transformed-spectrum stacking, or
-dataset-name routing.
+The ridge meta-model fits the same rows used to compute `oof_rmse_`. This value measures its training error. Use an outer validation loop or independent samples to assess the complete stack.
 
 ## Parameters
 
@@ -37,8 +35,8 @@ dataset-name routing.
 | `cppls_gamma` | `float` | `0.5` | CPPLS gamma. |
 | `continuum_alpha` | `float` | `0.5` | Stone-Brooks continuum parameter in [0, 1). |
 | `ecr_alpha` | `float` | `0.5` | ECR alpha. |
-| `center_x`, `scale_x`, `center_y`, `scale_y` | bool or `None` | mixed | Forwarded to bases that expose those options. |
-| `cuda_pls_parallel_folds`, `cuda_pls_min_device_features`, `cuda_pls_many_batched` | optional | `None` | Forwarded to the PLS sweep base. |
+| `center_x`, `scale_x`, `center_y`, `scale_y` | bool or `None` | `None`, `False`, `None`, `False` | Passed to models that accept them. |
+| `cuda_pls_parallel_folds`, `cuda_pls_min_device_features`, `cuda_pls_many_batched` | bool, int, bool | `None` | Optional GPU settings for PLS folds, minimum feature count and batching. |
 
 ## Usage
 
@@ -80,29 +78,8 @@ Key fitted attributes:
 - `base_oof_diagnostics_`
 - `base_final_diagnostics_`
 
-`get_diagnostics()` includes aggregate PLS route counters for both phases, for
-example `n_base_oof_pls_moment_cuda_device_cv_fits` and
-`n_base_final_pls_moment_cuda_device_cv_fits`. These counters are audit-only;
-they do not affect the OOF split, meta-model fit, or production selection.
+## Background
 
-CUDA smoke used for release readiness:
+Wolpert, D. H. (1992). [Stacked generalization](https://doi.org/10.1016/S0893-6080(05)80023-1).
 
-```bash
-CUDA_VISIBLE_DEVICES=0 \
-PYTHONPATH=bindings/python/src \
-N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  python benchmarks/cross_binding/bench_moment_stack_timing.py \
-  --output build/benchmarks/moment_stack_timing_cuda_smoke.csv \
-  --repeats 1 --shapes 80x1024 --base-models pls --cv 4 --inner-cv 4 \
-  --n-components 1 --cuda-pls-min-device-features 1 \
-  --cuda-pls-parallel-folds
-```
-
-The smoke should show nonzero OOF and final
-`n_base_*_pls_moment_cuda_device_cv_fits` and zero corresponding host PLS CV
-fits.
-
-## Validation
-
-Covered by `bindings/python/tests/test_moment_model_wrappers.py` and
-`benchmarks/cross_binding/bench_moment_stack_timing.py`.
+Breiman, L. (1996). [Stacked regressions](https://doi.org/10.1007/BF00117832).

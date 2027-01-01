@@ -4,8 +4,7 @@
 estimators of a feature-group game, LIME, occlusion, exact linear SHAP and
 path-dependent TreeSHAP, a local finite-difference gradient explainer (ABI
 2.24) and model-intrinsic importance profiles (ABI 2.24, see
-[Model-intrinsic importances](#model-intrinsic-importances-abi-224)). The numerics live once in the C++17 core and reach
-every host (Python `n4m.explain`, JavaScript/WebAssembly `explainModel`, Rust
+[Model-intrinsic importances](#model-intrinsic-importances-abi-224)). The C++17 core supplies the numerical implementation to several hosts (Python `n4m.explain`, JavaScript/WebAssembly `explainModel`, Rust
 FFI) through the same C ABI. Results are exchanged as the
 [`nirs4all.explanation.v1`](explain/explanation_v1.schema.json) envelope built
 by the host.
@@ -37,18 +36,18 @@ Status vocabulary: **implemented** (tested in this release), **experimental**
 * **Outputs.** Each output column is whatever the host predicts: a regression
   target in original units, one class probability or a decision score.
 * **Groups.** `feature_group[j]` assigns feature `j` to one of `n_groups`
-  groups that partition the features (`NULL` = one group per feature). For the
-  session explainers a group is a *player* of the coalition game: the group is
-  present or absent as a whole, so group values are true group Shapley values,
-  not sums of per-wavelength values. Linear group sums coincide with group
-  Shapley values (the model is additive). TreeSHAP group values are sums of
+  groups that partition the features (`NULL` = one group per feature). In the SHAP
+  sessions each group is a player in the coalition game. Exact SHAP
+  calculates its Shapley value. Sampling estimates it. For an additive
+  linear model with a fixed background, the individual values within
+  each group sum to the group value. TreeSHAP group values are sums of
   per-feature values (`group_aggregation = sum_of_feature_values`).
 * **Value function.** `v(S)` is the model output when the groups in `S` take
   their values from the explained row and the other groups take baseline
-  values. `v(full) = f(x)`; `v(empty)` is the expected value.
+  values. `v(full) = f(x)`; `v(empty)` is the SHAP baseline. LIME uses its own fitted intercept.
 * **Additivity.** For the SHAP family,
   `sum_g attributions[r][g][o] + expected[r][o] == predictions[r][o]` up to
-  rounding. LIME and occlusion are not additive.
+  rounding. LIME and occlusion need not satisfy this identity.
 
 ### Baselines
 
@@ -66,16 +65,13 @@ feature is absent the row is replaced by the line from its first to its last
 value. It requires every group to be a contiguous index range and needs no
 background (the expected value is therefore per row).
 
-**NIR spectra.** Neighbouring wavelengths are strongly correlated. Per-wavelength
-Shapley values with marginal baselines splice background values into the
-explained spectrum, producing off-manifold spectra, and split credit almost
-arbitrarily among correlated wavelengths. Prefer grouped explanations
-(`n4m_explain_groups_fixed_width_v1` for windows of 10–50 wavelengths, or
-`n4m_explain_groups_from_ranges_v1` for chemically informed bands already mapped
-to feature indices by the host) together with the `INTERPOLATE` baseline, which
-removes a band's absorption feature while keeping the spectrum continuous. Use
-`BACKGROUND` with a small representative background (20–100 rows) when an
-interventional expectation over the population is required.
+**NIR spectra.** Adjacent wavelengths often correlate. Replacing a single
+value from a background row can introduce an unrealistic discontinuity.
+Use `n4m_explain_groups_fixed_width_v1` for windows of adjacent channels
+or `n4m_explain_groups_from_ranges_v1` for bands mapped to feature indices.
+Interpolation can attenuate an absorption band. The result depends on the
+chosen boundaries and the surrounding spectrum. Use `BACKGROUND` for an
+interventional expectation over the supplied background rows.
 
 ## Ask/tell protocol
 
@@ -84,32 +80,51 @@ predicts them with any backend (Python estimator, WASM pipeline, ONNX Runtime,
 asynchronous worker) and submits the predictions. `next_batch` and `submit`
 strictly alternate.
 
+The following C11 example explains a predictor that sums three columns.
+It uses one group per column and the default ten permutation pairs.
+
 ```c
-n4m_explain_options_v1_t opt;
-n4m_explain_options_init_v1(&opt);            /* permutation SHAP, 10 pairs */
-opt.method = N4M_EXPLAIN_PERMUTATION_SHAP;
-opt.baseline = N4M_EXPLAIN_BASELINE_INTERPOLATE;
-opt.n_outputs = 1;
-opt.seed = 42;
+#include <n4m/n4m.h>
+#include <stdio.h>
 
-n4m_explain_session_t* s = NULL;
-n4m_explain_session_create_v1(ctx, &X, NULL, feature_group, n_groups, &opt, &s);
-int64_t total = 0;                              /* exact plan size, for progress */
-n4m_explain_session_info_v1(s, NULL, NULL, NULL, NULL, &total);
-
-double* rows = malloc(cap * n_features * sizeof(double));
-double* pred = malloc(cap * opt.n_outputs * sizeof(double));
-for (;;) {
-    int64_t n = 0;
-    if (n4m_explain_session_next_batch_v1(ctx, s, rows, cap, &n) != N4M_OK) break;
-    if (n == 0) break;                          /* plan complete */
-    host_predict(rows, n, n_features, pred);    /* n x n_outputs, row-major */
-    if (n4m_explain_session_submit_v1(ctx, s, pred, n) != N4M_OK) break;
+int main(void) {
+    n4m_context_t *ctx = NULL;
+    n4m_explain_session_t *s = NULL;
+    n4m_explain_options_v1_t opt;
+    n4m_matrix_view_t X;
+    double data[] = {1, 4, 3};
+    double rows[8 * 3], pred[8], phi[3], expected, prediction, se[3];
+    int status = 1;
+    if (n4m_context_create(&ctx) != N4M_OK) return 1;
+    if (n4m_matrix_view_init_rowmajor(&X, data, 1, 3, N4M_DTYPE_F64) != N4M_OK)
+        goto cleanup;
+    if (n4m_explain_options_init_v1(&opt) != N4M_OK) goto cleanup;
+    opt.method = N4M_EXPLAIN_PERMUTATION_SHAP;
+    opt.baseline = N4M_EXPLAIN_BASELINE_INTERPOLATE;
+    opt.n_outputs = 1;
+    opt.seed = 42;
+    if (n4m_explain_session_create_v1(ctx, &X, NULL, NULL, 3, &opt, &s) != N4M_OK)
+        goto cleanup;
+    for (;;) {
+        int64_t n = 0;
+        if (n4m_explain_session_next_batch_v1(ctx, s, rows, 8, &n) != N4M_OK)
+            goto cleanup;
+        if (n == 0) break;
+        for (int64_t i = 0; i < n; ++i)
+            pred[i] = rows[3*i] + rows[3*i+1] + rows[3*i+2];
+        if (n4m_explain_session_submit_v1(ctx, s, pred, n) != N4M_OK)
+            goto cleanup;
+    }
+    if (n4m_explain_session_result_v1(ctx, s, phi, 3, &expected, 1,
+                                      &prediction, 1, se, 3) != N4M_OK)
+        goto cleanup;
+    printf("%g + %g + %g + %g = %g\n", expected, phi[0], phi[1], phi[2], prediction);
+    status = 0;
+cleanup:
+    if (s) n4m_explain_session_destroy(s);
+    n4m_context_destroy(ctx);
+    return status;
 }
-n4m_explain_session_result_v1(ctx, s, attributions, n_rows * n_groups * n_outputs,
-                              expected, n_rows * n_outputs, predictions, n_rows * n_outputs,
-                              std_error, n_rows * n_groups * n_outputs);
-n4m_explain_session_destroy(s);
 ```
 
 Protocol rules:
@@ -118,8 +133,9 @@ Protocol rules:
   batch sizes. Rows are generated lazily; memory is bounded by the rows spanned
   by one batch (per-row coalition sums, permutations or sampled masks), never by
   the full plan.
-* Every request includes `f(x)` itself and the empty coalition, so `expected`
-  and `predictions` come from the model. For `BACKGROUND`/`MEAN` the empty
+* Each session evaluates `f(x)`. LIME returns the fitted intercept as
+  `expected`. Other methods also evaluate the empty coalition to obtain
+  `expected`. For `BACKGROUND`/`MEAN` this
   coalition (the background rows, or the mean row) is evaluated once at the
   start of the plan and shared by all explained rows.
 * A second `next_batch` before `submit`, a `submit` without a pending batch, or
@@ -141,7 +157,7 @@ Let `R` explained rows, `G` groups and `B` evaluations per non-full coalition
 total = E0 + R * (1 + B * C)
 ```
 
-where `E0 = B` for `BACKGROUND`/`MEAN` (shared empty coalition) and 0 otherwise,
+where `E0 = 0` for LIME. For other methods `E0 = B` for `BACKGROUND`/`MEAN` (shared empty coalition) and 0 otherwise,
 and `C` is the number of non-full coalitions per row:
 
 | Method | `C` (BACKGROUND, MEAN) | `C` (INTERPOLATE) |
@@ -188,14 +204,13 @@ estimates and `std_error` their standard error (`sd / sqrt(P)`, NaN when
 Solves the Shapley-kernel weighted least squares
 `v(S) - v(empty) = sum_{g in S} phi_g` with the efficiency constraint
 `sum_g phi_g = v(full) - v(empty)` enforced exactly by eliminating the last
-group (as `shap.KernelExplainer`). When the budget covers every proper
+group. When the budget covers every proper
 coalition, all `2^G - 2` coalitions are enumerated with weights
 `(G - 1) / (C(G, |S|) |S| (G - |S|))` and the result equals exact SHAP.
 Otherwise coalition sizes are sampled proportionally to their total kernel
 weight `(G - 1) / (k (G - k))`, members uniformly, and every sample is paired
-with its complement (equal weights). Sampled Kernel SHAP is consistent, not
-unbiased, and reports no standard error. If the normal equations are
-numerically rank deficient (fewer independent coalitions than groups), a ridge
+with its complement (equal weights). Sampling can introduce bias. No standard error is reported. If the normal equations are
+numerically rank deficient (rank below `G - 1` after elimination), a ridge
 of `1e-8` times their mean diagonal is added once; a still-singular system
 returns `N4M_ERR_NUMERICAL_FAILURE`.
 
@@ -217,7 +232,8 @@ local surrogate: it is not additive and depends on the kernel width.
 
 One coalition per group, "everything present except `g`":
 `attribution[g] = f(x) - v(all except g)` and `expected = v(empty)`. Cheap and
-easy to read for band ablation; not additive and blind to interactions.
+useful for band ablation. Two groups can each receive the full effect of
+an interaction, so their contributions need not add to the total effect.
 
 ### Linear SHAP — implemented
 
@@ -230,17 +246,15 @@ linear pipeline whose coefficients are expressed in the explained space.
 
 ### Path-dependent TreeSHAP — implemented
 
-Lundberg et al. 2020, Algorithm 2, written after the reference
-`shap/cext/tree_shap.h` with an explicit stack (deep trees cannot exhaust small
-WebAssembly stacks). The flat ensemble format concatenates the nodes of all
+The implementation uses an explicit stack for tree traversal.
+The flat ensemble format concatenates the nodes of all
 trees; tree `t` owns nodes `[tree_offsets[t], tree_offsets[t+1])` with local
 child indices (`-1/-1` for leaves). Covers must be finite and positive on every
 reachable node; thresholds and leaf values finite; nodes must form a tree.
 Zero fractions are `cover[child] / (cover[left] + cover[right])` and the expected
-value is the same recursive cover-weighted mean, so additivity is exact for any
-tree, even when a stored parent cover differs from the sum of its children.
-`decision_type` 0 sends `x <= threshold` left (scikit-learn, LightGBM), 1 sends
-`x < threshold` left (XGBoost). NaN inputs follow `default_left` when given and
+value is the same recursive cover-weighted mean, so additivity holds up to rounding, even when a stored parent cover differs from the sum of its children.
+`decision_type` 0 sends `x <= threshold` left, 1 sends
+`x < threshold` left. NaN inputs follow `default_left` when given and
 are rejected otherwise. Leaf values may have several outputs. The ensemble
 output is `base_offset[o] + tree_scale * sum_t leaf_t[o]` (`tree_scale` =
 `1 / n_trees` for averaging forests, the learning rate or 1 for boosting
@@ -293,8 +307,8 @@ per-method lists):
     of the supplied rows; the formula of
     `n4m_feature_selection_variable_select_rank` (shared kernel). Mean of
     `VIP_j^2` is 1. All outputs together.
-  * Selectivity ratio: target projection (Rajalahti et al. 2009) on one output:
-    `Z = (X - row mean) / x_scale`, `w = B_model[:, o] / ||B_model[:, o]||`
+  * Selectivity ratio: target projection on one output:
+    `Z = (X - column means of X) / x_scale`, `w = B_model[:, o] / ||B_model[:, o]||`
     (`B_model = x_scale * B`), `t = Z w`, `p = Z't / t't`,
     `SR_j = ||t p_j||^2 / ||z_j - t p_j||^2` (shared ratio kernel; `+inf` for a
     column reconstructed exactly). Any affine estimator. This is not the
@@ -309,15 +323,8 @@ per-method lists):
   named in the refusal. The method-level traits `N4M_CAP_AFFINE_TRANSFORM`
   and `N4M_CAP_COLUMN_ALIGNED` are reported by `n4m_method_info_v1`, the
   manifest (`affine_transform`, `column_aligned`) and, per step,
-  `n4m_role_pipeline_step_info_v1` (`affine`, `column_aligned`). Every
-  declaration of `N4M_CAP_AFFINE_TRANSFORM` is checked exactly
+  `n4m_role_pipeline_step_info_v1` (`affine`, `column_aligned`). The tests check the affine identity
   (`T(a x + (1 - a) z) = a T(x) + (1 - a) T(z)`) by `cpp/tests/test_importance.cpp`.
-
-The raw-input map is as exact as the pipeline itself. Columns that are zero up
-to rounding no longer inflate it: every autoscaling path maps a standard
-deviation below `10 * DBL_EPSILON` to 1 (scikit-learn `_handle_zeros_in_scale`
-rule), and the mirror-mode Savitzky-Golay odd derivative writes its exactly
-zero edge values as 0.
 
 Hosts wrap global profiles in the
 [`nirs4all.importance_profile.v1`](explain/importance_profile_v1.schema.json)
@@ -333,7 +340,7 @@ and in Rust (`n4m::explain`).
 the text `"<seed>:<row>"`. This is bottom-k sampling: E. Cohen and H. Kaplan
 (2007), Summarizing data using bottom-k sketches, PODC, 225-234,
 <https://doi.org/10.1145/1281100.1281133>. The draw does not depend on the order
-of the rows or on the language.
+of the supplied row identifiers. Renumbering the rows can change the sample.
 
 **Default groups.** `n4m_explain_default_group_width_v1` (`default_group_width`)
 gives a width, and `n4m_explain_groups_by_source_v1` (`groups_by_source`) makes
@@ -359,7 +366,8 @@ mean row `r` of the background, then `r` with one column moved at a time. Column
 This is a forward difference with a large step, exact for an affine model up to
 rounding. The form is accepted only if it gives the prediction of every row of
 `X` and of the background within `tolerance * max(1, largest |prediction|)`.
-The usual tolerance is `1e-6`. Otherwise the model is not affine there: Python and
+The usual tolerance is `1e-6`. Agreement on these rows cannot establish
+that the predictor is affine elsewhere. If the check fails, Python and
 Rust return nothing (`None`), and `out_follows` is 0 in C. In C, call
 `n4m_explain_affine_probes_v1` for the rows to predict, then
 `n4m_explain_affine_form_v1`. The cost is `p + 1` predictions and those of the rows.

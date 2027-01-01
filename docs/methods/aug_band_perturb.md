@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_band_perturb_*`
 
 ## Description
 
-Random band-local gain and offset perturbations.
+Model sensitivity and baseline changes affecting a limited wavelength region.
 
 ## Parameters
 
@@ -12,7 +12,7 @@ Random band-local gain and offset perturbations.
 |---|---|---|---|
 | `n_bands` | `int` | `3` | Number of contiguous wavelength regions eligible for the spectral perturbation. Minimum `0`. |
 | `bw_lo` | `int` | `5` | Minimum sampled perturbation width in channels. Minimum `1`. |
-| `bw_hi` | `int` | `15` | Upper width bound in channels for the perturbed band. Minimum `1`. |
+| `bw_hi` | `int` | `15` | Exclusive upper width in channels. It must exceed bw_lo. Minimum `1`. |
 | `gain_lo` | `double` | `0.9` | Lower edge of the range of multiplicative gains. |
 | `gain_hi` | `double` | `1.1` | Upper edge of the range of multiplicative gains. |
 | `offset_lo` | `double` | `-0.01` | Lower edge of the range of additive offsets. |
@@ -24,9 +24,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_band_perturb_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L26) · [`n4m_augmentation_band_perturb_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L19) · [`n4m_augmentation_band_perturb_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_band_perturb_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L26) · [`n4m_augmentation_band_perturb_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L19) · [`n4m_augmentation_band_perturb_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BandPerturb(*, n_bands=3, bw_lo=5, bw_hi=15, gain_lo=0.9, gain_hi=1.1, offset_lo=-0.01, offset_hi=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2301).
+**Python (source-verified):** [`BandPerturb(*, n_bands=3, bw_lo=5, bw_hi=15, gain_lo=0.9, gain_hi=1.1, offset_lo=-0.01, offset_hi=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2295).
 
 ```python
 from n4m.roles import BandPerturb
@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.spectral.band_perturb', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`BandPerturb.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2371).
+**JavaScript / WASM (source-verified):** [`BandPerturb.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2365).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -89,29 +89,25 @@ No canonical paper specifies this bandwise affine perturbation. It is a native s
 
 ### Mathematical principle
 
-For each row and each of `n_bands`, draw a center, width $w$, gain $g$ and offset $a$. Within the clipped band, update values sequentially as $X'_{ij}=gX_{ij}+a$. Parameter ranges `bw_*`, `gain_*`, and `offset_*` control extent and amplitude.
+Apply an affine perturbation independently in each drawn wavelength band.
+
+For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges. Draw the gain $g$ and offset $a$ uniformly from their respective ranges. Update each intensity in the band to $gx+a$.
 
 ### Appropriate uses
 
-Robustness to wavelength-local sensitivity and baseline changes.
+Model sensitivity and baseline changes affecting a limited wavelength region.
 
 ### Limits and validation
 
-Band boundaries are abrupt and overlapping bands compound in draw order. The operator exposes per-sample variation only, not one shared perturbation per batch.
+Overlapping bands compound in draw order. With `variation_scope="batch"`, every spectrum receives the same bands, gains and offsets.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.BandPerturbationAugmenter`; ABI 2 family `n4m_augmentation_band_perturb_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_band_perturb_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/band_perturb.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/band_perturb.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

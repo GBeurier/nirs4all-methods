@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.target_sam
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`TargetSampler(*, coefficients=None, law='linear', lognormal_sigma=0.5, target_range=(), noise_std=0, thresholds=(), class_weights=(), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9639).
+**Python (source-verified):** [`TargetSampler(*, coefficients=None, law='linear', lognormal_sigma=0.5, target_range=(), noise_std=0, thresholds=(), class_weights=(), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9693).
 
 ```python
 from n4m.roles import TargetSampler
@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.target_sampler', concentrations, params);
 
 concentrations holds the concentrations of two components, one sample for each row.
 
-**JavaScript / WASM (source-verified):** [`TargetSampler.run(concentrations)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10448).
+**JavaScript / WASM (source-verified):** [`TargetSampler.run(concentrations)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10466).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

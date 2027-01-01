@@ -57,12 +57,7 @@ bindings:
     legacy_aliases:
       - "pop_pls"
 publications: []
-notes: >-
-  Original Methods calibration. Greedily choose the best preprocessing extension at each PLS
-  component using cross-validation, then select and refit the best prefix. Both predictors and
-  responses are column-centred and unscaled in every fold and in the refit. The defaults, the nine operators of the compact bank, at most 15
-  components and five folds, are the settings of Beurier et al. (2026),
-  https://arxiv.org/abs/2605.13587.
+notes: "Each step extends the selected sequence by one operator. Earlier choices are final. Cross-validation selects the length of the sequence."
 c_surface:
   - "n4m_model_selection_pop_pls_result_destroy"
   - "n4m_model_selection_pop_pls_result_get_best_score"

@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_particle_size_*`
 
 ## Description
 
-Particle-size and path-length scattering simulation.
+Stress-test powder calibrations against particle-size-dependent scatter and optical path length.
 
 ## Parameters
 
@@ -26,9 +26,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_particle_size_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L39) · [`n4m_augmentation_particle_size_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L30) · [`n4m_augmentation_particle_size_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L42). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_particle_size_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L39) · [`n4m_augmentation_particle_size_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L30) · [`n4m_augmentation_particle_size_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L42). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ParticleSize(*, mean_size_um=50, size_variation_um=15, use_size_range=False, size_range_low_um=5, size_range_high_um=500, reference_size_um=50, wavelength_exponent=1.5, size_effect_strength=0.1, include_path_length=True, path_length_sensitivity=0.5, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2184).
+**Python (source-verified):** [`ParticleSize(*, mean_size_um=50, size_variation_um=15, use_size_range=False, size_range_low_um=5, size_range_high_um=500, reference_size_um=50, wavelength_exponent=1.5, size_effect_strength=0.1, include_path_length=True, path_length_sensitivity=0.5, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2178).
 
 ```python
 from n4m.roles import ParticleSize
@@ -58,7 +58,7 @@ result = n4m.procedure('augmentation.scattering.particle_size', X_train, struct(
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`ParticleSize.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2243).
+**JavaScript / WASM (source-verified):** [`ParticleSize.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2237).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -92,29 +92,25 @@ No single paper defines this simulator. It is physically motivated by diffuse sc
 
 ### Mathematical principle
 
-Draw a particle size $d_i$ from the configured uniform range or a normal law clipped to 5–500 µm. With $r_i=d_i/d_0$ and $w(\lambda)=\operatorname{clip}(\lambda/1500,0.1,10)^{-e}$, add the zero-mean baseline $s(r_i^{-1/2}-1)w(\lambda)$. Optionally multiply by $\operatorname{clip}[1+p\log r_i,0.7,1.5]$ and add smoothed Gaussian scatter noise.
+Draw a particle size and use its ratio to the reference size to control a wavelength-dependent baseline. Path-length scaling is optional, and the smoothed noise term is applied independently of that switch.
+
+For particle size $d$ and reference size $d_0$, let $r=d/d_0$, $w_j=\operatorname{clip}(\lambda_j/1500,0.1,10)^{-e}$ at wavelength $\lambda_j$ and $s_0=a(\operatorname{clip}(r,0.1,10)^{-1/2}-1)$, with exponent $e$ and strength $a$. Add $s_0(w_j-\bar w)$, where $\bar w$ is the wavelength-factor mean. Only the baseline calculation clips the size ratio to [0.1, 10]. When enabled, multiply the spectrum including this baseline by $\operatorname{clip}(1+h\log r,0.7,1.5)$ with path-length sensitivity $h$. Then independently add Gaussian-filtered noise of input standard deviation $0.005a$ and smoothing width three channels.
 
 ### Appropriate uses
 
-Qualitative robustness studies for powders with particle-size and path-length variation.
+Stress-test powder calibrations against particle-size-dependent scatter and optical path length.
 
 ### Limits and validation
 
-The coefficients and power law are heuristic; wavelengths are required and assumed compatible with the 1500-unit scale. It should not be used for quantitative optical simulation.
+Supply finite, strictly increasing wavelengths in nm and particle sizes in micrometres. The coefficients have no verified experimental source.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.ParticleSizeAugmenter`; ABI 2 family `n4m_augmentation_particle_size_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_particle_size_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/particle_size.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/particle_size.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

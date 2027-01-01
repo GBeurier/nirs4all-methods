@@ -11,13 +11,13 @@ Model-agnostic feature filter by absolute correlation to ``y``.
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `threshold` | `double` | `0.0` | Strict cutoff on absolute correlation when no top count is requested. |
-| `top_k` | `int` | `-1` | Retain this many wavelengths with the largest absolute correlations, taking precedence over the threshold. Minimum `-1`. |
+| `top_k` | `int` | `-1` | Keep the largest absolute correlations. Set to -1 to use the threshold instead. Minimum `-1`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_correlation_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L26) · [`n4m_feature_selection_correlation_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L28) · [`n4m_feature_selection_correlation_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L30) · [`n4m_feature_selection_correlation_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L38) · [`n4m_feature_selection_correlation_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L36) · [`n4m_feature_selection_correlation_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L33). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_correlation_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L26) · [`n4m_feature_selection_correlation_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L28) · [`n4m_feature_selection_correlation_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L30) · [`n4m_feature_selection_correlation_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L38) · [`n4m_feature_selection_correlation_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L36) · [`n4m_feature_selection_correlation_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L33). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationFilter(*, threshold=0, top_k=-1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3600).
+**Python (source-verified):** [`CorrelationFilter(*, threshold=0, top_k=-1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3606).
 
 ```python
 from n4m.roles import CorrelationFilter
@@ -114,7 +114,7 @@ The ABI-2 implementation is the `n4m_feature_selection_correlation_*` lifecycle 
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
 ---

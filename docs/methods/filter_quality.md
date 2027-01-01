@@ -22,9 +22,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_spectral_quality_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L93) · [`n4m_outlier_detection_spectral_quality_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L84) · [`n4m_outlier_detection_spectral_quality_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_spectral_quality_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L93) · [`n4m_outlier_detection_spectral_quality_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L84) · [`n4m_outlier_detection_spectral_quality_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SpectralQualityFilter(*, max_nan_ratio=0.1, max_zero_ratio=0.5, min_variance=1e-08, max_value=None, min_value=None, check_inf=True, diagnostics=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3653).
+**Python (source-verified):** [`SpectralQualityFilter(*, max_nan_ratio=0.1, max_zero_ratio=0.5, min_variance=1e-08, max_value=None, min_value=None, check_inf=True, diagnostics=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3659).
 
 ```python
 from n4m.roles import SpectralQualityFilter
@@ -110,7 +110,7 @@ Rejecting empty, flat, non-finite, saturated, or out-of-range acquisitions befor
 
 ### Limits and validation
 
-Thresholds are scale- and representation-specific. NaNs count as nonzero for the zero-ratio rule, and a row can pass these syntactic checks while remaining chemically implausible.
+The default minimum variance of $10^{-8}$ requires a population standard deviation of at least $10^{-4}$ across nonmissing channels. Lower `min_variance` for small signals such as absorbance derivatives.
 
 ### Implementation
 

@@ -4,15 +4,15 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_transform_piecewise_snv_*`
 
 ## Description
 
-Apply SNV independently inside fixed wavelength intervals.
+Standardize distinct spectral regions to account for wavelength-dependent scatter.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `window_size` | `int` | `32` | Number of consecutive channels per disjoint segment. The last segment may be shorter. Minimum `1`. |
-| `ddof` | `int` | `0` | Adjustment to the variance divisor within each segment. Minimum `0`. |
-| `eps` | `double` | `1e-12` | Small positive floor guarding correction in near-degenerate spectra or windows. Minimum `0.0`. |
+| `ddof` | `int` | `0` | For a block of length `L` use divisor `L - ddof`. If `ddof` is at least `L`, ignore it and use `L`. Minimum `0`. |
+| `eps` | `double` | `1e-12` | Relative lower bound on the standard deviation as a fraction of block root mean square intensity. Zero disables the bound. Minimum `0.0`. |
 | `segments` | `int` | `0` | Number of package-style intervals with at most one channel of difference in their lengths. Zero uses the native window size. Minimum `0`. |
 | `preset` | `enum` | `"none"` | `preset="psnv"` sets `ddof=1`, `eps=0.0` (PSNV toolbox `lsnv.m`, disjoint segments, revision fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc). Values are `none`, `psnv`. |
 
@@ -26,9 +26,9 @@ Apply SNV independently inside fixed wavelength intervals.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_piecewise_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L278) · [`n4m_transform_piecewise_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L281) · [`n4m_transform_piecewise_snv_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L282) · [`n4m_transform_piecewise_snv_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L287) · [`n4m_transform_piecewise_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L284). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_piecewise_snv_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L278) · [`n4m_transform_piecewise_snv_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L281) · [`n4m_transform_piecewise_snv_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L282) · [`n4m_transform_piecewise_snv_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L287) · [`n4m_transform_piecewise_snv_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L284). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PiecewiseSNV(*, window_size=32, ddof=0, eps=1e-12, segments=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6913).
+**Python (source-verified):** [`PiecewiseSNV(*, window_size=32, ddof=0, eps=1e-12, segments=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6956).
 
 ```python
 from n4m.roles import PiecewiseSNV
@@ -64,7 +64,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`PiecewiseSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7576).
+**JavaScript / WASM (source-verified):** [`PiecewiseSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7591).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -106,7 +106,7 @@ No single paper canonically defines this interval variant. It applies the SNV no
 
 ### Mathematical principle
 
-The axis is partitioned into non-overlapping windows of `window_size`. Within each window, each row is centered by its local mean and divided by its local standard deviation using `ddof`, with variance floored by `eps`.
+Centre each nonoverlapping block at its own mean. Divide by the larger of the block standard deviation and `eps` times the block root mean square intensity.
 
 ### Appropriate uses
 
@@ -118,9 +118,7 @@ Window boundaries can cause jumps, and low-variance or narrow intervals amplify 
 
 ### Implementation
 
-`n4m.transform.scatter.PiecewiseSNV` calls `n4m_transform_piecewise_snv_*`; the exact interval and variance rules are in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_transform_piecewise_snv_*` lifecycle in libn4m.
+Use fixed widths or divide the spectrum into `segments` blocks differing by at most one channel. The `psnv` preset uses the sample standard deviation and disables the lower bound. Constant blocks then give NaN.
 
 ### Sources and provenance
 
@@ -128,21 +126,9 @@ https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-m
 
 ## Qualification
 
-Primary reference: PSNV::lsnv 0.1.0.
-Nonoverlapping balanced segments with sample standard deviation. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
+Comparison with [PSNV::lsnv 0.1.0](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lsnv.R).
 
-[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lsnv.R)
-
-Use preset=psnv with 3, 4 and 3 segments for widths 48, 63 and 96, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14.
-
-- Secondary: PSNV lsnv fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). Compare Methods with `preset=psnv` against the authors' MATLAB implementation in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
-  3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-
-The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Uneven segment sizes are retained.
-All transformed held-out channels, including edge windows.
-
-3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Use `preset="psnv"` and balanced segments. Tests used 3, 4 and 3 segments for 48, 63 and 96 channels respectively.
 
 
 ---

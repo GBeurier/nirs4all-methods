@@ -1,11 +1,11 @@
 # `cars_select` — CARS — Competitive Adaptive Reweighted Sampling
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 carspls)
+ · Package comparison with `preset="libpls_1_95"`.
 
 ## Description
 
-CARS competitive adaptive reweighted sampling
+Identify wavelengths with strong PLS coefficients through repeated competitive sampling.
 
 ### Parameters
 
@@ -15,19 +15,19 @@ CARS competitive adaptive reweighted sampling
 | `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
 | `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
 | `n_runs` | `int` | `50` | Number of repeated randomized models or searches used to estimate the final ranking. Minimum `2`. |
-| `lv_rule` | `enum` | `"one_sd"` | Criterion used to choose the number of latent variables from the cross-validation trace. Values are `one_sd`, `minimum`. |
+| `lv_rule` | `enum` | `"one_sd"` | With `one_sd`, choose the smallest component count whose mean squared CV error is at most the minimum plus the sample standard deviation of the individual squared errors at that minimum (divisor n − 1). With `minimum`, take the first minimum. Values are `one_sd`, `minimum`. |
 | `cv_order` | `enum` | `"sorted"` | Ordering of calibration observations before assigning cross-validation segments. Values are `sorted`, `random`, `original`. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `procedure` | `enum` | `"single_chain"` | Run a single shrinking chain, independent fixed-size chains, or a replicate path with fixed centering. Values are `single_chain`, `independent_fixed_size_chains`, `replicate_path`. |
 | `top_k` | `int` | `0` | Target number of wavelengths in the auswahl preset. Zero takes half. Minimum `0`. |
 | `n_sample_runs` | `int` | `100` | Maximum weighted elimination steps per auswahl run. Minimum `2`. |
 | `n_cars_runs` | `int` | `20` | Number of independent auswahl elimination paths. Minimum `1`. |
-| `fit_samples_ratio` | `double` | `0.9` | Fraction of training rows sampled for each single-chain or independent-chain coefficient fit. Minimum `0`. Maximum `1`. |
+| `fit_samples_ratio` | `double` | `0.9` | Fraction in (0, 1] used for each coefficient fit. The single chain draws floor(n × fit_samples_ratio) rows, at least three. |
 | `max_iter` | `int` | `100` | Maximum number of outer elimination iterations in carsAlgo. Minimum `1`. |
 | `n_monte_carlo` | `int` | `50` | Calibration subsamples per elimination iteration in carsAlgo. Minimum `1`. |
 | `n_variables_ratio_start` | `double` | `1.0` | Initial fraction for a geometric schedule. Set the end fraction to request both endpoints. Minimum `0`. Maximum `1`. |
 | `n_variables_ratio_end` | `double` | `0.0` | Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start. Minimum `0`. Maximum `1`. |
-| `preset` | `enum` | `"none"` | auswahl_0_9 uses independent fixed-size chains with autoscaling. carsalgo_0_5 selects the centered replicate path. Values are `none`, `auswahl_0_9`, `carsalgo_0_5`, `carsalgo_0_5_no_plot`. |
+| `preset` | `enum` | `"none"` | The libpls_1_95 preset ranks coefficients in the original units of X even after autoscaling. The auswahl_0_9 preset uses independent chains and carsalgo_0_5 uses centred replicates. Values are `none`, `auswahl_0_9`, `carsalgo_0_5`, `carsalgo_0_5_no_plot`, `libpls_1_95`. |
 
 ### Presets
 
@@ -37,40 +37,54 @@ CARS competitive adaptive reweighted sampling
 |---|---|---|---|
 | `auswahl_0_9` | auswahl 0.9.0 CARS | `procedure=independent_fixed_size_chains` | `pretreatment=autoscaling` |
 | `carsalgo_0_5` | carsAlgo 0.5.0 fit.CARSAlgorithm | `procedure=replicate_path` | — |
-| `carsalgo_0_5_no_plot` | carsAlgo 0.5.0 fit with plot=FALSE in a clean R session | `procedure=replicate_path`, `plot_result=unassigned` | — |
+| `carsalgo_0_5_no_plot` | carsAlgo 0.5.0 fit with plot=FALSE in a clean R session | `procedure=replicate_path` | — |
+| `libpls_1_95` | libPLS 1.95 carspls, coefficients ranked in the units of X | — | — |
 
 ## Explanations
 
 ### Bibliographic source
 
-Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration*. Analytica Chimica Acta 648(1), 77–84. Verified primary link: [https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).
+Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration*. Analytica Chimica Acta 648(1), 77–84. DOI [https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).
 
 ### Mathematical principle
 
-With A = min(n, p, `n_components`) and Q = floor(0.9 n), each of the `n_runs` runs draws Q calibration rows (Monte Carlo sampling) and fits PLS on the current variables, after centring or autoscaling (`pretreatment`). The exponentially decreasing function keeps the K = round(p a e^(−k(i+1))) largest absolute regression coefficients, with a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1); adaptive reweighted sampling then draws p indices with replacement, weighted by those coefficients, and their distinct values form the next subset. Each run's subset is cross-validated with `n_folds` folds (rows sorted by y, permuted or kept, `cv_order`); its RMSECV is the minimum over components or the one-standard-deviation choice (`lv_rule`). The selection is the subset of the first minimum RMSECV over the runs.
+Each single-chain round fits PLS on a random sample of rows. Rank wavelengths by absolute coefficients after the chosen pretreatment. With autoscaling these are coefficients in standard deviation units. Apply an exponentially decreasing cutoff, then draw p indices with replacement in proportion to the surviving magnitudes. Their distinct values form the next subset. Return the first subset with minimum RMSECV over the rounds.
+
+For $N$ Monte Carlo rounds and $p$ initial wavelengths, index rounds $i=0,\ldots,N-1$. The exponential schedule targets $p(2/p)^{i/(N-1)}$ wavelengths before integer rounding. In each round, fit up to $A$ PLS components to the calibration subsample and rank the wavelengths still under consideration by absolute coefficients. The auswahl 0.9.0 adaptation runs independent paths to a target size. Each step retains a weighted base sample of size $k$ without replacement and adds weighted draws with replacement. Lowest mean fold MSE selects among final supports. The carsAlgo 0.5.0 path instead schedules $\lceil(p/4)\exp(-t/2)\rceil$ variables at iteration $t$ and advances with the best of several Monte Carlo subsets scored by pooled RMSECV.
 
 ### Appropriate uses
 
-Competitive wavelength reduction by Monte Carlo PLS fits, an exponentially decreasing retained fraction and adaptive reweighted sampling.
+Identify wavelengths with strong PLS coefficients through repeated competitive sampling.
 
 ### Limits and validation
+
+Competitive wavelength reduction by Monte Carlo PLS fits, an exponentially decreasing retained fraction and adaptive reweighted sampling.
 
 CARS is stochastic and keeps the subset of least RMSECV among many, so that RMSECV is optimistic; nested or external validation is required.
 
 ### Implementation
 
-`cpp/src/core/cars_selection.cpp`, the libPLS 1.95 `carspls` algorithm with `originalVersion = 1`, including the libPLS `plscv` fold layout. Primary reference: libPLS 1.95 `carspls`, run in GNU Octave with the statistics package. The explicit auswahl and carsAlgo profiles fit their own sampling and CV paths. R enpls 6.1.1 enpls.fs is an ensemble-importance selector. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The calculation is implemented in `cpp/src/core/cars_selection.cpp`.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/cars_selection.cpp).
 
+## Qualification
+
+Comparison with [libPLS 1.95 carspls](https://doi.org/10.1016/j.chemolab.2018.03.003) using `preset="libpls_1_95"`.
+
+**Compared outputs**  
+Selected variables, coefficients, RMSECV and retained ratio per run.
+
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7901).
+**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7944).
 
 ```python
 from n4m.roles import CARS
@@ -106,7 +120,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8592).
+**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8607).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -140,21 +154,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — libPLS 1.95 carspls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li) carspls, originalVersion 1, GNU Octave 10.3; rand/randn/randperm/randsample recorded. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — carsAlgo 0.5.0 fit.CARSAlgorithm (R) · `equivalent-on-domain` with `preset=carsalgo_0_5`. R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Secondary** — auswahl 0.9.0 CARS (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

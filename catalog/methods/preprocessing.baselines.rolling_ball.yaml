@@ -68,15 +68,7 @@ bindings: {}
 publications:
   - "Kneen, M. A. and Annegarn, H. J. (1996). Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds. Nuclear Instruments and Methods in Physics Research Section B 109-110, 209-213. https://doi.org/10.1016/0168-583X(95)00908-6"
   - "Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016. https://doi.org/10.1366/000370210792434350"
-notes: >-
-  Subtract the baseline estimated by a centred minimum filter, a centred maximum filter and
-  optional smoothing. The fixed-radius default truncates windows at both ends. Use
-  preset=liland_2010 with half_window=wm and smooth_half_window=ws for primary R baseline 1.3-7.
-  It requires finite spectra, both radii at least two and width at least twice the larger radius
-  plus two. Use radius_rule=fixed and edge_mode=linear_extrapolate for secondary pybaselines 1.2.1. Use
-  preset=kneen_1996 with the default calculated radii and integer background rounding for the corrected
-  1996 Pascal secondary, measured in CLI only. The printed extrema comparisons are inverted, and
-  the corrected harness also floors negative radii at zero.
+notes: "The default uses a flat window truncated at both ends. The liland_2010 preset uses the endpoint rules of R baseline 1.3-7. The kneen_1996 preset uses a radius per channel and rounds the estimated background."
 c_surface:
   - "n4m_transform_rolling_ball_create"
   - "n4m_transform_rolling_ball_destroy"

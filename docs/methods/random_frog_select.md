@@ -1,11 +1,10 @@
 # `random_frog_select` — Random Frog
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 randomfrog_pls)
 
 ## Description
 
-Random Frog selection
+Rank wavelengths by how often they occur in a stochastic search for useful subsets.
 
 ### Parameters
 
@@ -15,7 +14,7 @@ Random Frog selection
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
 | `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
 | `n_iterations` | `int` | `10000` | Number of selection iterations or Monte-Carlo passes. Minimum `1`. |
-| `initial_size` | `int` | `2` | Starting subset size for the random-frog chain. Minimum `1`. |
+| `initial_size` | `int` | `2` | Starting number of variables. The default RMSECV chain needs at least two. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `procedure` | `enum` | `"rmsecv_chain"` | Optimize RMSECV across components or compare mean fold MSE at fixed component count. Values are `rmsecv_chain`, `mse_chain`. |
 | `variance_factor` | `double` | `0.3` | Gaussian proposal standard deviation divided by the current subset size. Minimum `0`. |
@@ -30,41 +29,56 @@ Random Frog selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position`, `cutoff_order=median_partition` | `pretreatment=autoscaling`, `cv=5` |
-| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position`, `cutoff_order=median_partition` | `cv=5` |
+| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 RandomFrog | `procedure=mse_chain` | `cv=5` |
 
 ## Explanations
 
 ### Bibliographic source
 
-Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
+Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. DOI [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
 
 ### Mathematical principle
 
-The chain starts from `initial_size` random variables (at least 2). Each of the `n_iterations` steps draws a candidate size from a normal centred on the initial size (standard deviation 0.3 times it, at least 2 and at most p). A larger candidate adds random variables outside the current set, refits PLS on the union and keeps the variables of largest absolute coefficients; a smaller one keeps the largest coefficients of the current set. The candidate replaces the current set when its RMSECV (3 folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate. Every variable of the resulting set is counted; the selection probability is the count over the iterations, and the selection is the `top_k` most probable variables.
+Use a stochastic walk over subsets and estimate variable inclusion from visited masks.
+
+The chain starts from `initial_size` random variables (at least 2). Each of the `n_iterations` steps draws a candidate size from a normal centred on the current subset size (standard deviation 0.3 times that size, at least 2 and at most p). A larger candidate adds random variables outside the current set, refits PLS on the union and keeps the variables of largest absolute coefficients; a smaller one keeps the largest coefficients of the current set. The candidate replaces the current set when its RMSECV (3 folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate. Every variable of the resulting set is counted; the selection probability is the count over the iterations, and the selection is the `top_k` most probable variables. The auswahl preset centres the proposal distribution on the current subset size and uses the original PLS component cap as its lower size bound. It compares mean fold MSE, accepting worsening proposals with probability proportional to the current-to-proposed error ratio. Visit counts determine the fixed-size output.
 
 ### Appropriate uses
 
-Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
+Rank wavelengths by how often they occur in a stochastic search for useful subsets.
 
 ### Limits and validation
 
+Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
+
 Finite-chain probabilities depend on the chain length, initial size and draws; they are not Bayesian posterior probabilities, and top_k sets the subset size.
+
+The auswahl 0.9.0 comparison matches visit counts on four cases and support on three. The fourth has a visit-count tie across the support cutoff.
 
 ### Implementation
 
-`cpp/src/core/random_frog_selection.cpp`, the reversible-jump chain of libPLS 1.95 `randomfrog_pls` with the regression-coefficient criterion; `top_k` is required. Primary reference: libPLS 1.95 `randomfrog_pls`, run in GNU Octave. The auswahl profile uses its own proposal chain and candidate-size policy. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The calculation is implemented in `cpp/src/core/random_frog_selection.cpp`.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/random_frog_selection.cpp).
 
+## Qualification
+
+Comparison with [libPLS 1.95 randomfrog_pls](https://doi.org/10.1016/j.chemolab.2018.03.003).
+
+**Compared outputs**  
+Top-k variables, selection probability, RMSEP and subset size per iteration, variable rank.
+
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L658). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L658). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomFrog(*, top_k=None, n_components=10, pretreatment='center', n_iterations=10000, initial_size=2, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=3, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8424).
+**Python (source-verified):** [`RandomFrog(*, top_k=None, n_components=10, pretreatment='center', n_iterations=10000, initial_size=2, seed=0, procedure='rmsecv_chain', variance_factor=0.3, subset_expansion_factor=3, acceptance_factor=0.1, cv=3, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8478).
 
 ```python
 from n4m.roles import RandomFrog
@@ -101,7 +115,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RandomFrog.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9116).
+**JavaScript / WASM (source-verified):** [`RandomFrog.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9134).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -137,19 +151,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — libPLS 1.95 randomfrog_pls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The preset assigns coefficients by position. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

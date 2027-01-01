@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`KoopmanPLS(*, n_components=2, standardize=True, feature_map='identity', degree=2, include_original=True, n_random_features=100, gamma=0, seed=None, horizon=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5430).
+**Python (source-verified):** [`KoopmanPLS(*, n_components=2, standardize=True, feature_map='identity', degree=2, include_original=True, n_random_features=100, gamma=0, seed=None, horizon=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5466).
 
 ```python
 from n4m.roles import KoopmanPLS
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KoopmanPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5880).
+**JavaScript / WASM (source-verified):** [`KoopmanPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5892).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -99,23 +99,112 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ### Bibliographic source
 
-PLS: Wold et al. (2001). PLS-regression: a basic tool of chemometrics. [DOI](https://doi.org/10.1016/S0169-7439(01)00155-1). Dynamics: Williams et al. (2015). A data-driven approximation of the Koopman operator: extending dynamic mode decomposition. [DOI](https://doi.org/10.1007/s00332-015-9258-5). Random features: Rahimi and Recht (2007). Random features for large-scale kernel machines. [Publication](https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines). No publication describes the whole under the name Koopman PLS.
+PLS regression: Wold, S., Sjöström, M. and Eriksson, L. (2001). PLS-regression: a basic tool of
+chemometrics. Chemometrics and Intelligent Laboratory Systems 58, 109–130.
+[DOI](https://doi.org/10.1016/S0169-7439(01)00155-1).
+
+Dynamics: Williams, M. O., Kevrekidis, I. G. and Rowley, C. W. (2015). A data-driven approximation of the
+Koopman operator: extending dynamic mode decomposition. Journal of Nonlinear Science 25, 1307–1346.
+[DOI](https://doi.org/10.1007/s00332-015-9258-5).
+
+Random features: Rahimi, A. and Recht, B. (2007). Random features for large-scale kernel machines. Advances
+in Neural Information Processing Systems 20.
+[Publication](https://papers.nips.cc/paper/3182-random-features-for-large-scale-kernel-machines).
 
 ### Mathematical principle
 
-Fit PLS on a feature map, then the linear matrix that moves its scores by one time step.
+1. The spectra are centred and scaled, then mapped to features: the variables themselves, their powers, or
+   random cosines that approximate a Gaussian kernel.
+2. A PLS regression on the centred features gives the scores and the response.
+3. Every pair of training rows of one series that are one time step apart shows how the scores move. Least
+   squares on these pairs gives one linear matrix. This is extended dynamic mode decomposition with the
+   scores as observables.
+4. The matrix, applied as many times as there are steps in `horizon`, moves the scores of a new spectrum
+   forward, and the PLS turns them into a response.
+
+Each step is published. No publication was found that describes them together, or that uses the name
+Koopman PLS. The dynamics has no effect on the PLS directions: they follow the response only.
+
+Let $x$ be a spectrum of $p$ variables, standardized to $z$ with the mean and the population deviation of the
+training rows. The feature map $\psi(z)$ is one of
+
+$$
+z,\qquad (z,z^2,\ldots,z^g),\qquad \sqrt{2/D}\,\cos(\Omega^\top z+b),
+$$
+
+where powers apply to each variable, $g$ is the degree and $D$ the number of random features. The entries of
+the $p\times D$ matrix $\Omega$ are normal with variance $2\gamma$ and those of $b$ are uniform on
+$[0,2\pi)$. The product of two such rows approximates $\exp(-\gamma\|z-z'\|^2)$.
+
+With $\bar\psi$ the mean feature row and $R$ the PLS rotations, the scores and the response are
+
+$$
+t=R^\top(\psi(z)-\bar\psi),\qquad \hat y=\bar y+C^\top t,
+$$
+
+where $\bar y$ is the mean response and $C$ holds the response loadings in the unit of the response.
+
+Let $\mathcal P$ be the pairs $(i,j)$ of training rows of one series with $j$ one step after $i$. The
+dynamics is
+
+$$
+F=\arg\min_{F}\sum_{(i,j)\in\mathcal P}\|t_j-F\,t_i\|^2,\qquad F^\top=G^{+}A,\qquad
+G=\sum_{(i,j)\in\mathcal P} t_i t_i^\top,\qquad A=\sum_{(i,j)\in\mathcal P} t_i t_j^\top,
+$$
+
+with $G^{+}$ the pseudoinverse. The forecast $h$ steps after a spectrum is $\bar y+C^\top F^{h}t$. An
+eigenvalue $\lambda$ of $F$ describes a motion that is multiplied by $|\lambda|$ at each step and turns by
+$\arg\lambda$. Above one in absolute value, the forecasts grow with $h$.
 
 ### Appropriate uses
 
-Forecast a response from a spectrum, or describe the evolution of the scores of a process.
+Calibrate spectra measured over time with PLS, describe how the PLS scores evolve, and predict the response some time steps later.
+
+Use for spectra acquired at regular intervals from a process, a reaction or a storage trial, when the
+evolution of the scores or a forecast is the question. Give the series and the time of every training row.
+
+For a prediction at the time of the spectrum, this method brings nothing new. With `feature_map=identity`
+the predictions are those of PLS regression. With `feature_map=rbf` they approximate kernel PLS with a
+Gaussian kernel. What it adds is the matrix of the dynamics and the forecast. The random features also avoid the
+matrix of all pairs of training rows that kernel PLS needs.
+
+Compare a forecast with the last prediction carried forward, on later rows or on complete series left out.
 
 ### Limits and validation
 
-Without a forecast, the identity map gives the predictions of PLS regression and the Gaussian map approximates kernel PLS. The time step must be constant. Random validation folds break the pairs.
+Eight stored cases cover the three maps, one and two responses, one to three series, rows in random order
+with some of them lost, and forecasts of zero to four steps. The largest absolute differences from
+scikit-learn and PyDMD are 5.0e-14 on the scores, 5.9e-15 on the dynamics and 2.5e-14 on the predictions.
+
+Noiseless spectra of a linear system with a known matrix give back its eigenvalues to 4.6e-16 and its
+response 1, 5 and 20 steps later to 1.8e-15.
 
 ### Implementation
 
-Pairs come from the series and the time of the rows. Without a time, the rows of a series count as consecutive. The reference composes scikit-learn 1.9.1 and PyDMD 2025.8.1.
+`groups` names the series of every training row and `external_parameter` gives its time, counted in steps. The
+rows can come in any order. Without `external_parameter`, the rows of a series are taken as consecutive, in
+their order: do not omit it when rows were removed or shuffled, as in a cross-validation. A new spectrum
+needs neither input.
+
+A random validation fold breaks pairs: with 80 % of the rows, about 64 % of the pairs remain. Leave out blocks
+of time or complete series.
+
+The fit result holds `dynamics`, `score_coefficients`, `intercept` and `n_pairs`. The transform gives the
+scores. Without more pairs than components, `dynamics` is absent and a forecast is refused. Two rows of
+one series with the same time are refused.
+
+**No complete reference exists.** On 25 December 2026 a search of the web, PyPI, CRAN and Crossref found
+no publication and no independent program for PLS scores followed by Koopman dynamics. The reference composes
+published packages: scikit-learn 1.9.1 for the map and the PLS, PyDMD 2025.8.1 for the dynamics and the
+forecast.
+
+**Random features and kernel PLS.** On one simulated set (80 training rows, 20 variables, three components, five
+seeds), the held-out predictions differ from those of kernel PLS with the same `gamma` by 0.341, 0.124, 0.041
+and 0.014 (root mean square) for 100, 1,000, 10,000 and 100,000 features. The predictions had a standard
+deviation of 0.63. With 100 features the prediction error was 0.649, against 0.578 for kernel PLS.
+
+**The mean.** The dynamics applies to centred scores, so a forecast far ahead of a damped system returns to the
+training mean. Use series that vary around a common mean.
 
 ### Sources and provenance
 
@@ -123,12 +212,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/koopman_pls.
 
 ## Qualification
 
-The primary reference uses scikit-learn PLSRegression on the feature map, PyDMD DMD on its scores (composed stock primitives).
-Identity, powers and random Fourier features, one and two targets, one to three series with lost rows, forecasts of 0 to 4 steps.
+Comparison with scikit-learn PLSRegression on the feature map, PyDMD DMD on its scores 2025.8.1.
 
 ## Catalog note
 
-PLS regression on a feature map, then extended dynamic mode decomposition of its scores. Each part is published, no publication describes the whole under this name. groups names the series of each training row and external_parameter its time in steps. Without external_parameter the rows of a series follow each other. horizon asks predict for the value that many steps after each row. The identity map gives the predictions of PLS regression and the rbf map approximates kernel PLS.
+Use groups to identify each series and external_parameter to supply times in steps. Without explicit times, consecutive rows of a series are one step apart. The horizon gives the number of steps ahead to predict.
 
 
 _See also_: [methods index](index.md).

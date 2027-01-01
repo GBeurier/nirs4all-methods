@@ -1,4 +1,4 @@
-# `pls_monitoring` — PLS monitoring (Hotelling T² and Q with empirical limits)
+# `pls_monitoring` — PLS monitoring with Hotelling T² and Q limits
 
 _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
  · [Qualification](#qualification)
@@ -7,7 +7,7 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
 
 PLS process monitoring (T²/Q thresholds + alarms) (§19)
 
-> **Registry note** — R `mdatools::pls` 0.15.0 is compared on centred data (statistics, empirical limits and alarms). Its stock moment-based limits and its uncentred T² are other definitions.
+> **Registry note** — The comparison with mdatools 0.15.0 covers T², Q and four types of limit. Use `any_alarms` for the joint decision with `ddmoments` or `ddrobust`.
 
 ### Parameters
 
@@ -18,9 +18,9 @@ PLS process monitoring (T²/Q thresholds + alarms) (§19)
 | `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
 | `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
 | `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
-| `alpha` | `double` | `0.05` | Upper-tail probability of each of the two limits. With empirical limits it is the share of the reference rows above the limit, not the false alarm rate for new rows. Minimum `0.0`. Maximum `1.0`. |
+| `alpha` | `double` | `0.05` | Nominal upper-tail probability for the joint data-driven limit or for each separate limit. New rows can exceed empirical limits more often. Minimum `0.0`. Maximum `1.0`. |
 | `score_scale` | `enum` | `"centered_variance"` | Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$. Values are `centered_variance`, `uncentered_second_moment`. |
-| `limit_type` | `enum` | `"empirical"` | Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit. Values are `empirical`, `ddmoments`, `chisq`, `ddrobust`, `jm`. |
+| `limit_type` | `enum` | `"empirical"` | Use empirical quantiles, a joint line (`ddmoments` or `ddrobust`), or an F limit for T² with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) limit for Q. The latter sets a floor of 0.001 on the power $h_0$. The separate Q residuals procedure retains its sign by default. Values are `empirical`, `ddmoments`, `chisq`, `ddrobust`, `jm`. |
 
 ## Explanations
 
@@ -35,7 +35,7 @@ Laboratory Systems 198, 103937. [DOI](https://doi.org/10.1016/j.chemolab.2020.10
 
 ### Mathematical principle
 
-Estimate a PLS score-space and residual-space reference on calibration spectra from the process operating normally. Evaluate each new spectrum against the fitted model and flag it when its statistic exceeds the corresponding limit.
+With `ddmoments` or `ddrobust`, the thresholds are intercepts of one line. The decision is `any_alarms`: $T^2/T^2_{\rm limit}+Q/Q_{\rm limit}>1$. The separate flags only record exceedances of the intercepts. Both can be zero during a joint alarm. With `empirical`, `chisq` or `jm`, either statistic strictly above its own limit triggers the alarm.
 
 In model space, for predictor row $x$, score row $t$ and loadings $P$, compute reconstruction error $Q=\|x-tP^\top\|_2^2$. Compute $T^2=\sum_a t_a^2/s_a^2$. For $m$ reference rows the default scale is $s_a^2=\sum_i(t_{ia}-\bar t_a)^2/(m-1)$. `uncentered_second_moment` instead uses $s_a^2=\sum_i t_{ia}^2/(m-1)$. The default thresholds are the empirical type-7 $1-\alpha$ quantiles of the calibration statistics. Distribution-based options use moments, robust distance summaries, or the residual eigenvalues, according to the selected convention.
 
@@ -54,15 +54,13 @@ The default limits are empirical quantiles of the reference rows, which also fit
 | 120 | 0.07 | 0.07 | 0.13 |
 | 500 | 0.06 | 0.05 | 0.11 |
 
-`any_alarms` combines two tests at `alpha`. With exact limits it would flag about $2\alpha$ of the in-control rows, 0.10 here. For few reference rows use the parametric limits: on the same data `limit_type=jm` gives 0.05, 0.09 and 0.13 with 30 rows, and 0.05, 0.06 and 0.10 with 60 rows. They assume approximately normal scores and residuals.
+These rates apply to empirical limits. On the same data, `limit_type=jm` gave 0.05, 0.09 and 0.13 with 30 rows, and 0.05, 0.06 and 0.10 with 60 rows. This approximation assumes approximately normal scores and residuals.
 
 The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
 
 ### Limits and validation
 
-The four stock-limit comparisons had maximum absolute error 2.49e-14 and maximum
-relative error 1.04e-14. An analytic rank-one case verifies the default empirical
-quantiles and the individual and combined alarm flags.
+The comparison with mdatools 0.15.0 covers T², Q and four types of limit. An analytic example checks empirical quantiles and alarms.
 
 ### Implementation
 
@@ -71,10 +69,7 @@ spectra. The monitoring fit retains the score convention and thresholds when ass
 separate and combined alarms. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
 
-The primary compares directly returned R mdatools 0.15.0 fit and prediction distances
-and extremes limits. Use `score_scale=centered_variance` on the centered, unscaled
-two-component single-response profile with `alpha=0.05`. Select `ddmoments`, `ddrobust`,
-`chisq` or `jm` for the corresponding stock limits.
+The comparison with mdatools 0.15.0 uses centred, unscaled single-response data, two components and alpha 0.05. It covers `ddmoments`, `ddrobust`, `chisq` and `jm`.
 
 ### Sources and provenance
 
@@ -87,9 +82,9 @@ Centered, unscaled single-response fits on the 40-row, 12-channel, two-component
 
 [Package source or manual](https://rdrr.io/cran/mdatools/man/setDistanceLimits.pls.html)
 
-T2, Q, reference T2 and Q, and stock extremes limits.
+Calibration and monitoring T² and Q, plus limits for ddmoments, ddrobust, chisq and jm.
 
-4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage.
+Across four comparisons the largest absolute difference was 2.49e-14 and the largest relative difference was 1.04e-14. An analytic example checks empirical limits and alarms.
 `benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring`
 
 Known calibration scores and residuals with independent query excursions.
@@ -100,9 +95,9 @@ atol 1e-12 + rtol 1e-10 for distances and limits; exact alarms.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_monitoring_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L924). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_pls_monitoring_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L928). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSMonitoring(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, alpha=0.05, score_scale='centered_variance', limit_type='empirical')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3204).
+**Python (source-verified):** [`PLSMonitoring(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, alpha=0.05, score_scale='centered_variance', limit_type='empirical')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3210).
 
 ```python
 from n4m.roles import PLSMonitoring

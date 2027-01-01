@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMRidgeGlobal(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), cv=5, ridge_lambdas=(0.0001, 0.01, 1, 100), center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1120).
+**Python (source-verified):** [`AOMRidgeGlobal(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), cv=5, ridge_lambdas=(0.0001, 0.01, 1, 100), center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1117).
 
 ```python
 from n4m.roles import AOMRidgeGlobal
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeGlobal.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1134).
+**JavaScript / WASM (source-verified):** [`AOMRidgeGlobal.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1131).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -88,7 +88,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `cv` | `int` | `5` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
 | `ridge_lambdas` | `double_array` | `[0.0001, 0.01, 1.0, 100.0]` | Ridge penalty strengths compared for each candidate preprocessing view. Minimum `0.0`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `scale_x` | `bool` | `true` | Divide each centred output column by its training standard deviation (divisor n). |
 | `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
 | `scale_y` | `bool` | `true` | Does not change the result. With a fixed penalty, ridge coefficients follow the scale of the response, so the fit never scales it. |
 | `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
@@ -97,19 +97,30 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical paper defines this strict-linear Ridge route. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). Section 3.3 describes AOM-Ridge.
 
 ### Mathematical principle
 
 Treat each declared strict AOM operator as a one-step chain, choose the operator and positive Ridge penalty by CV RMSE, then export the selected linear predictor in original input coordinates.
 
+Compare pairs $(A_b,\lambda)$ of a fixed spectral transform and a positive ridge penalty by validation RMSE. The chosen ridge fit is based on the single transformed view $XA_b^\top$ for the calibration spectra $X$.
+
 ### Appropriate uses
 
-A concise, auditable global preprocessing choice for Ridge calibration models.
+Select one preprocessing view and ridge penalty for the entire spectral calibration.
+
+Use this model to select a single operator. Section 3.3 of Beurier et al. (2026) describes AOM-Ridge. The defaults here use a different operator bank, standardize columns after transformation and test four fixed penalties. Set `scale_x=False` for the unscaled kernel. The paper uses 50 penalties relative to the kernel.
 
 ### Limits and validation
 
-It cannot model interactions among sequential operators. A low CV score after selection is optimistic unless evaluated in an outer split; only strict linear transformations can be folded back.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -121,12 +132,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Qualification
 
-The primary reference uses sklearn GridSearchCV over identity, finite difference and Ridge (composed stock primitives).
-Three folds, identity and central difference operators, two ridge penalties.
+Comparison with sklearn GridSearchCV over identity, finite difference and Ridge.
 
 ## Catalog note
 
-Python-backed donor-style AOM Ridge global selector constrained to strict-linear single-operator AOM views. It delegates scoring and final fit to the native aom_chain_sweep_run Ridge-only path, selects one operator plus one positive Ridge alpha by train CV, and returns folded input_coefficients plus intercept for replay through NativeAOMRidgeGlobalRegressor. It intentionally excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes; native v1 builds in CUDA-enabled configurations but this is not yet a fused GPU grinder.
+Use `scale_x=False` to preserve the relative scales of the transformed columns.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_global_timing.py`
 

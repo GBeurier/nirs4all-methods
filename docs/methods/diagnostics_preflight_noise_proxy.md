@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_noise_proxy_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L349). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_noise_proxy_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L349). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightNoiseProxy(*, valid_mask=(), window_length=None, polyorder=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3282).
+**Python (source-verified):** [`PreflightNoiseProxy(*, valid_mask=(), window_length=None, polyorder=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3288).
 
 ```python
 from n4m.roles import PreflightNoiseProxy
@@ -89,7 +89,7 @@ Compare instrument noise on equally spaced spectral bands where the signal is lo
 
 ### Limits and validation
 
-Sharp spectral peaks also produce large residuals. Band counts distinguish missing estimates at the edges from low noise.
+The gain correction assumes independent noise across channels. Smoothing or positive correlation can lower the estimate. Sharp spectral peaks also produce large residuals. Band counts distinguish missing estimates at the edges from low noise.
 
 ### Implementation
 

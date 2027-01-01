@@ -1,6 +1,6 @@
 # Fitted-model wire serialization
 
-The C ABI implements three fitted-model wire formats behind:
+The following C functions export, read and inspect three versions of N4MM.
 
 - `n4m_model_export_size`
 - `n4m_model_export_to_buffer`
@@ -26,9 +26,8 @@ magic, truncated payloads, impossible dimensions, length mismatches and checksum
 failures with `N4M_ERR_CORRUPT_BUFFER`; unsupported format versions return
 `N4M_ERR_VERSION_INCOMPATIBLE`.
 
-Format 1 remains byte-for-byte unchanged and is still emitted for every model
-without a pipeline that records no component resolution. Format 2 is emitted
-only for such a model fitted with the exact
+Format 1 stores models without a pipeline or recorded component resolution. Format 2 is emitted
+for a model without recorded resolution fitted with the exact
 `SNV(no params) -> Savitzky-Golay smooth(window, poly)` pipeline. Format 3
 (ABI 2.20) is emitted for every model that records a component resolution:
 the PLS regression solvers (also for PLS-DA) and PCR fitted from 1.3.7 on,
@@ -49,10 +48,10 @@ Imports and inspection reject other counts, values (negative, non-finite or
 checksum is recomputed. A model imported from format 1 or 2 has no recorded
 resolution: `N4M_MODEL_COMPONENT_RESOLUTION` and
 `N4M_MODEL_UNRESOLVED_COMPONENTS` then return `N4M_ERR_UNSUPPORTED`, and it
-re-exports as format 1 or 2. Readers before ABI 2.20 reject format 3 with
-`N4M_ERR_VERSION_INCOMPATIBLE`.
+re-exports as format 1 or 2.
 
-The format-2 pipeline block (also used by format 3) follows.
+The format-2 pipeline block (also used by format 3) follows, including
+the single checksum that ends the entire payload.
 When the SG operator omits parameters, model-pipeline parsing uses the public
 nirs4all defaults `window=11` and `poly=3`; export always records them explicitly.
 In format 2 it follows the eleven format-1 vectors directly:
@@ -88,14 +87,13 @@ minor returns `N4M_ERR_VERSION_INCOMPATIBLE`. The patch number is informational.
 Inspection can report the writer ABI even when import would fail. Fit the
 model again if it was saved by an earlier release.
 
-`N4MM` is a raw fitted-model payload. It has no canonical filename extension
-yet and is not the nirs4all `.n4a` pipeline bundle. The possible `.n4am`
-envelope remains a future contract and is not part of any N4MM version.
+`N4MM` is a raw fitted-model payload. It has no canonical filename extension.
+The nirs4all `.n4a` pipeline archive has a separate format.
 The FNV-1a trailer detects corruption; it is not a content-address or a
 training-data fingerprint.
 
 `n4m_serialization_inspect_model_v1` is the authoritative, allocation-free
-inspection gate for a complete fitted-model payload. It validates the header,
+inspection function for a complete fitted-model payload. It validates the header,
 supported format, checksum, algorithm/solver/deflation recipe, dimensions,
 flags, all eleven length-delimited array sections, the format-3
 component-resolution section, the pipeline block when present, and exact

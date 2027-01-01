@@ -36,7 +36,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
-notes: "Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.\n\n64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14."
+notes: "The comparison with mdatools 0.15.0 uses `preset=\"mdatools\"` (forward_stepwise), one response and matching folds and interval bounds. There is no package comparison for the default single_window search.\n\n64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14."
 c_surface: "none"
 estimator:
   kind: "estimator"

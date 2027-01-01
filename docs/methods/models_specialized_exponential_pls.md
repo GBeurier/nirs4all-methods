@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.online`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ExponentialPLS(*, n_components=2, forgetting_factor=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5383).
+**Python (source-verified):** [`ExponentialPLS(*, n_components=2, forgetting_factor=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5419).
 
 ```python
 from n4m.roles import ExponentialPLS
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ExponentialPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5803).
+**JavaScript / WASM (source-verified):** [`ExponentialPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5815).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -96,11 +96,15 @@ Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applica
 
 ### Mathematical principle
 
-Discount the previous centered predictor and predictor-response cross-products before adding the new row. Extract the final regression from those moments by improved kernel PLS.
+For rows $i=1,\ldots,n$ in time order, the weight is $f^{n-i}$ with $f$ equal to `forgetting_factor`. The means, standard deviations and cross-products all use these weights. Divide weighted sums of squared deviations by the sum of weights. Fit PLS to the resulting moments.
+
+With old mass $m$ and decay $f$, let $b=fm$. The new mass is $b+1$. Add $(x-\mu_x)/(b+1)$ to the old mean and similarly for y. Using deviations from the old means, update $C_{xy}$ to $f C_{xy}+b(x-\mu_x)(y-\mu_y)^T/(b+1)$.
 
 ### Appropriate uses
 
-Adapt a calibration to gradual process drift when observations arrive in chronological order.
+Fit a calibration giving recent samples more influence than older samples.
+
+Supply a chronological training stream. Tune the decay in forward validation and avoid fitting moments on future rows. The final model predicts on independent rows.
 
 ### Limits and validation
 
@@ -114,9 +118,13 @@ Each update uses a rank-one correction to the discounted cross-products. The ind
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
+## Qualification
+
+Comparison with [ikpls.numpy.PLS(algorithm=2, ddof=0) with geometric weights 6.3.0](https://ikpls.readthedocs.io/en/latest/source/numpy.html).
+
 ## Catalog note
 
-Chronological exponentially weighted PLS. Updates centered moments per row. The exported N4MM model retains the final calibration and transforms. Each fit starts a new stream.
+Order the rows chronologically. Each fit starts a new series and retains the final calibration for prediction.
 
 
 _See also_: [methods index](index.md).

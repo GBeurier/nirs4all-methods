@@ -4,9 +4,9 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSRegression(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, kernel_variant='standard', max_iter=500, tol=1e-06, sparse_alpha=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4948).
+**Python (source-verified):** [`PLSRegression(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, kernel_variant='standard', max_iter=500, tol=1e-06, sparse_alpha=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4984).
 
 ```python
 from n4m.roles import PLSRegression
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PLSRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5352).
+**JavaScript / WASM (source-verified):** [`PLSRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5364).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -104,21 +104,33 @@ Reference implementations: R `pls::plsr`, Mevik & Wehrens (2007), *The pls Packa
 
 ### Mathematical principle
 
-PLS regression centers and (optionally) scales $X$ and $Y$ to unit sample standard deviation on the training rows, then extracts $k$ latent components $t_a = X_a w_a$ whose weights maximize the covariance between predictors and responses, deflates, and regresses $Y$ on the scores. The fitted model is the affine predictor $\hat Y = \bar y + (X-\bar x) B$ with $B = W(P^T W)^{-1} Q^T$. The `solver` selects how each component is found. `nipals` and `orthogonal_scores` alternate between an X score and a Y score and deflate $X$ by the score. `simpls` takes the dominant left singular vector of the deflated cross-product $X^T Y$ and deflates only that cross-product. `kernel_algorithm` and `wide_kernel` run the same alternation on the score kernel $X X^T u$, formed matrix-free as $X(X^T u)$. `svd`, `power` and `randomized_svd` take the dominant singular pair of $X_a^T Y$ by exact SVD, power iteration or a seeded random-start iteration, then deflate $X$. With several responses the iterated direction is accepted only when it is certified against the dominant singular pair of the deflated cross-covariance, which replaces it otherwise, so the result does not depend on an early stop of the inner iteration.
+Centre and optionally scale the calibration predictors and responses, then extract directions that account for their covariance. The selected solver controls the extraction and deflation path. Multiresponse fits can differ between solver families.
+
+With fitted standardized coefficient matrix $B_s$, diagonal scale matrices $D_X,D_Y$ and calibration means $\mu_X,\mu_Y$, the raw-scale predictor is
+
+$$
+B_{\rm raw}=D_X^{-1}B_sD_Y,\qquad
+b=\mu_Y-\mu_X B_{\rm raw},\qquad
+\hat y=xB_{\rm raw}+b.
+$$
+
+A disabled scale uses an identity matrix and a disabled centring operation uses a zero mean in this expression.
 
 ### Appropriate uses
 
-General multivariate calibration of spectra to one or several responses, as the reference linear model and as a latent-score feature extractor ahead of another estimator.
+Build a spectral calibration from latent directions chosen for association with the response.
+
+Use this linear calibration for one or more responses. Select the component count within training folds. Different deflation rules can give different multiresponse predictions.
 
 ### Limits and validation
 
-The component count must be chosen by validation on held-out data; solvers can differ at the last digits and SIMPLS deflates only the cross-covariance, so multi-response scores are not identical across solvers. Scaling choices change the fitted subspace. The fit needs at least two rows and `n_components` at most min(rows, columns); a component whose cross-covariance does not exceed the numerical resolution is published as a flagged null component (zero columns, no contribution to the coefficients) and every later component is null as well.
-
-Stock pls::plsr qualification uses scale_y=False. The native also exposes independent response scaling.
+Compare predictions directly. Align the signs of corresponding scores before comparing them.
 
 ### Implementation
 
-Generic role estimator `models.pls.pls_regression` (regressor and transformer, Python `n4m.roles.PLSRegression`) over `n4m_model_fit` with algorithm PLS regression; state is an N4MM model inside the N4ME format. Parameters: `n_components` (default 2), `solver` (`nipals` default, `simpls`, `orthogonal_scores`, `kernel_algorithm`, `wide_kernel`, `svd`, `power`, `randomized_svd`), and `center_x`, `scale_x`, `center_y`, `scale_y` (all true by default; scaling divides by the sample standard deviation, ddof 1). The iterative solvers run at the configuration defaults `tol` 1e-6 and 500 iterations, which the role does not expose.
+Iterative extraction stops at `tol` (default 1e-6) or after `max_iter` steps (default 500). By default the fit centres both blocks and divides each column by its sample standard deviation (divisor n−1).
+
+pls::plsr 2.8.5. Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
 
 ### Sources and provenance
 
@@ -126,28 +138,7 @@ https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/0003-2670
 
 ## Qualification
 
-Primary reference: pls::plsr 2.8.5.
-Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
-
-[Package source or manual](https://rdrr.io/cran/pls/man/mvr.html)
-
-- Secondary: mixOmics::pls 6.26.0 (`equivalent`).
-
-- Secondary: sklearn.cross_decomposition.PLSRegression 1.9.1 (`equivalent-on-domain`). NIPALS solver; one response at the scikit-learn defaults. With several responses it agrees only with tol and max_iter tightened (the defaults tol=1e-6 and max_iter=500 stop the PLS2 power iteration early: 4e-5 to 6e-4 off).
-  Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
-
-- Secondary: ikpls.numpy.PLS(algorithm=1) 6.3.0 (`equivalent`).
-  ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
-
-- Secondary: ml-pls PLS.train and PLS.predict 4.4.1 (`equivalent-on-domain`). Single-response standardized NIPALS with two components.
-
-- Secondary: fastpls.PLS(method='kernelpls', kernel='linear') 0.1.0 (`equivalent-on-domain`). Direct SIMPLS on unscaled predictors and centered response, one to three components.
-
-Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
-Held-out predictions.
-
-26 cells pass with direct predictions and sign-aligned scores where applicable, maximum absolute 1.01e-12 and relative 5.51e-12. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [pls::plsr 2.8.5](https://rdrr.io/cran/pls/man/mvr.html).
 
 ## Catalog note
 

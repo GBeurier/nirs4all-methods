@@ -1,20 +1,18 @@
 # `di_pls` — Domain-Invariant PLS (di-PLS)
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
- · _Parity reference_: **published reference, recorded draws** (diPLSlib.models.DIPLS)
+ · _Parity reference_: **published reference** (diPLSlib.models.DIPLS)
 
 ## Description
 
-Domain-invariant PLS
-
-> **Registry note** — diPLSlib DIPLS with one target in a list and target_domain=1 for target-mean rescaling.
+Transfer a PLS calibration to a new spectral domain using unlabeled target-domain spectra.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `di_lambda` | `double` | `1.0` | Domain-invariance penalty weight balancing covariance alignment vs response fit. Minimum `0.0`. |
+| `di_lambda` | `double` | `1.0` | Penalty for a covariance difference. Its effect depends on predictor and response units. Tune it by validation after choosing units. Minimum `0.0`. |
 | `preset` | `enum` | `"none"` | The diplslib_2_5 preset selects the sum guard. Values are `none`, `diplslib_2_5`. |
 
 ### Presets
@@ -35,7 +33,7 @@ Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018). *
 
 Centre source and target predictors separately. Penalize directions that carry unequal covariance across the two domains using the absolute eigenvalues of their covariance difference. After each component, deflate each domain using its own scores and loadings. Use the target predictor mean when predicting in the target domain.
 
-Let $C_s,C_t$ be covariance matrices of the separately centred source and target predictors. For eigendecomposition $C_s-C_t=U\operatorname{diag}(d)U^\top$, penalize a direction $w$ using $w^\top U\operatorname{diag}(|d|)U^\top w$. This penalizes discrepancy in either direction.
+For source and target residual matrices $X_s,X_t$, compute $C_s=X_s^\top X_s/n_s$ and $C_t=X_t^\top X_t/n_t$. Write $C_s-C_t=U\operatorname{diag}(d)U^\top$. For the current single response residual $y$, normalize $w\propto(I+\lambda U\operatorname{diag}(|d|)U^\top/(y^\top y))^{-1}X_s^\top y$ to unit length.
 
 ### Appropriate uses
 
@@ -45,10 +43,7 @@ Use when source labels are available but the target cohort is unlabeled. Include
 
 ### Limits and validation
 
-Seeds 341, 343 and 344 pass with maximum absolute error 4.45e-15. Seed 344 has a mirrored
-target with exact zero sum. On seed 342 only the package obtains a rounded zero after the
-first update. The 50- and 80-digit paper controls agree with Methods within 1.34e-15 and
-differ from diPLSlib by up to 0.0016311.
+For a target domain with zero residual sum, check whether the scores are nonzero. The two deflation rules can give different predictions in this case.
 
 ### Implementation
 
@@ -59,12 +54,7 @@ implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c
 diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
 `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
 array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
-even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard.
-
-For the default algorithm, the live registry passes the same block as `xt=[X_target]`
-with `target_domain=1`. The list path deflates the target at every component and uses
-its mean at prediction. In the 32 × 96 reflectance case (seed 24571), the array path
-can skip the second deflation when the residual sum rounds to zero.
+even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard. To reproduce the default, pass `xt=[X_target]` and `target_domain=1`. The list form deflates the target at every component.
 
 ### Sources and provenance
 
@@ -72,25 +62,16 @@ Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nir
 
 ## Qualification
 
-Primary reference: diPLSlib.models.DIPLS 2.5.0.
-Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 requires a nonzero sum of the target residual before deflation.
-
-[Package source or manual](https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html)
-
-Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 skips deflation when the sum of the target residual is zero. This guard can depend on rounding. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
-Held-out predictions.
-
-Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [diPLSlib.models.DIPLS 2.5.0](https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L286). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L286). Use the linked public header for the exact signature, configuration, and result handles.
 
 The scikit-learn-compatible `n4m.roles.DIPLS` estimator accepts `fit(X_source, y_source, X_target=X_target)` and predicts fresh spectra from native input-space coefficients. The unlabeled target cohort contributes to training and must be chosen within each validation fold; it is not stored in the fitted estimator. Cross-language retraining therefore still requires the original target cohort.
 
-**Python (source-verified):** [`DIPLS(*, n_components=2, di_lambda=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5569).
+**Python (source-verified):** [`DIPLS(*, n_components=2, di_lambda=1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5612).
 
 ```python
 from n4m.roles import DIPLS
@@ -126,7 +107,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Use unlabelled target-domain calibration spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6026).
+**JavaScript / WASM (source-verified):** [`DIPLS.fit(X_train, y_train, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6041).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -159,17 +140,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Supply the second matrix as x_target. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — diPLSlib.models.DIPLS (Python, authors-code): Seeds 341, 343 and 344 pass. The mirrored target of seed 344 has exact zero sum. Seed 342 yields a rounded zero in diPLSlib only. Its disagreement is measured against an independent 50- and 80-digit deflation control.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

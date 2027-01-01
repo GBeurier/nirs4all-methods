@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_snv_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L371). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_snv_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L371). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightSNV()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3339).
+**Python (source-verified):** [`PreflightSNV()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3345).
 
 ```python
 from n4m.roles import PreflightSNV
@@ -73,7 +73,7 @@ Barnes, Dhanoa and Lister (1989), Standard Normal Variate Transformation and De-
 
 ### Mathematical principle
 
-Center each spectrum and divide by its population standard deviation before averaging within replicate groups. For a nonconstant spectrum $x$ of width $p$, use $z_j=(x_j-\bar x)/\sqrt{\sum_i(x_i-\bar x)^2/p}$.
+Center each spectrum and divide by its population standard deviation. The variance divisor is the number of channels $p$. Implementations using the sample standard deviation divide by $p-1$. By default each row yields a normalized spectrum and a rounding error bound. With consecutive group codes starting at zero, the procedure averages normalized spectra within each group and returns one bound per group. For a nonconstant spectrum $x$ of width $p$, use $z_j=(x_j-\bar x)/\sqrt{\sum_i(x_i-\bar x)^2/p}$.
 
 ### Appropriate uses
 

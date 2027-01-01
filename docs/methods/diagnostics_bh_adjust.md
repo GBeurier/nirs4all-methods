@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.multiple_testing`** · _Fully-qualified_: `n4m.metri
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_bh_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L524). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_bh_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L524). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BhAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2746).
+**Python (source-verified):** [`BhAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2740).
 
 ```python
 from n4m.roles import BhAdjust
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.bh_adjust', p_values);
 
 Use a single column of p-values.
 
-**JavaScript / WASM (source-verified):** [`BhAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2881).
+**JavaScript / WASM (source-verified):** [`BhAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2875).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -4,7 +4,7 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_transform_piecewise_msc_*`
 
 ## Description
 
-Apply MSC independently inside fixed wavelength intervals.
+Correct local baseline and gain shifts separately across contiguous blocks of wavelengths.
 
 ## Parameters
 
@@ -12,14 +12,14 @@ Apply MSC independently inside fixed wavelength intervals.
 |---|---|---|---|
 | `window_size` | `int` | `32` | Number of channels in each disjoint regression block. Minimum `1`. |
 | `reference` | `double_array` | `[]` | Spectrum against which the local additive and multiplicative scatter are estimated. |
-| `eps` | `double` | `1e-12` | Small positive floor guarding correction in near-degenerate spectra or windows. Minimum `0.0`. |
+| `eps` | `double` | `1e-12` | Relative threshold on centred norms and absolute correlation. Minimum `0.0`. |
 | `segments` | `int` | `0` | Number of package-style intervals with at most one channel of difference in their lengths. Zero uses the native window size. Minimum `0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_piecewise_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L292) · [`n4m_transform_piecewise_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L295) · [`n4m_transform_piecewise_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L297) · [`n4m_transform_piecewise_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L302) · [`n4m_transform_piecewise_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L299). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_piecewise_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L292) · [`n4m_transform_piecewise_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L295) · [`n4m_transform_piecewise_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L297) · [`n4m_transform_piecewise_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L302) · [`n4m_transform_piecewise_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L299). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PiecewiseMSC(*, window_size=32, reference=(), eps=1e-12, segments=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6888).
+**Python (source-verified):** [`PiecewiseMSC(*, window_size=32, reference=(), eps=1e-12, segments=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6931).
 
 ```python
 from n4m.roles import PiecewiseMSC
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`PiecewiseMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7541).
+**JavaScript / WASM (source-verified):** [`PiecewiseMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7556).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -105,13 +105,11 @@ Scatter correction when gain and offset differ between broad spectral regions.
 
 ### Limits and validation
 
-Independent windows can create discontinuities and short or flat segments make slopes unstable. The reference is training-dependent and the method can remove regional chemical amplitude differences.
+The default returns the reference mean in a window if either spectrum is flat or the absolute correlation is at most `eps`. A window counts as flat when its centred Euclidean norm is at most `eps` times its uncentred norm. A single channel therefore returns its reference value. With two varying channels the fit reproduces the reference and removes all sample variation. Choose `window_size` or `segments` to keep at least about five channels per block.
 
 ### Implementation
 
-`n4m.transform.scatter.PiecewiseMSC` wraps `n4m_transform_piecewise_msc_*`; reference fitting and segment OLS are in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_transform_piecewise_msc_*` lifecycle in libn4m.
+Use consecutive fixed-width blocks by default. With a positive `segments` count the block widths differ by at most one channel.
 
 ### Sources and provenance
 
@@ -119,21 +117,9 @@ https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-m
 
 ## Qualification
 
-Primary reference: PSNV::lmsc 0.1.0.
-Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
+Comparison with [PSNV::lmsc 0.1.0](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R).
 
-[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R)
-
-The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
-
-- Secondary: PSNV lmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors' MATLAB implementation runs in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
-  3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 9.59233e-14 and relative 1.65548e-12.
-
-The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Uneven segment sizes are retained.
-All transformed held-out channels, including edge windows.
-
-3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+The comparison used 3, 4 and 3 balanced segments for 48, 63 and 96 channels respectively.
 
 
 ---

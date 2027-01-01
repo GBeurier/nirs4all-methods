@@ -1,17 +1,14 @@
 {% extends 'layout.html' %}
 {% import "campaign_filters.html" as filters with context %}
-{% block title %}Reference problems · nirs4all Methods{% endblock %}
+{% block title %}Differences between Methods and reference packages · nirs4all Methods{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
   <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
   <script src="{{ pathto('_static/campaign-ui.js', 1) }}" defer></script>
   <script src="{{ pathto('_static/reference-problems.js', 1) }}" defer></script>
 {% endblock %}
-{% set kind_marks = {'faulty': '⚑', 'variant': '⚑', 'choice': 'i'} %}
-{% set badge_marks = {'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○'} %}
-
 {% macro kind_tag(kind) -%}
-<span class="rp-kind is-{{ kind }}"><span aria-hidden="true">{{ kind_marks[kind] }}</span> {{ {'faulty': 'Faulty reference', 'variant': 'Reference variant', 'choice': 'Documented choice'}[kind] }}</span>
+<span class="rp-kind is-{{ kind }}"><span aria-hidden="true">{{ '⚑' if kind == 'faulty' else 'i' }}</span> {{ problems.labels[kind] }}</span>
 {%- endmacro %}
 
 {% macro options(entry) -%}
@@ -22,16 +19,18 @@
 
 {% macro entry_details(entry) %}
 <section class="rp-entry" id="{{ entry.id | e }}">
-  <h3>{{ entry.aspect | e | capitalize }}</h3>
-  <p>{{ (entry.assessment.sentence if entry.assessment else entry.summary) | e }}</p>
+  <h3>{{ entry.aspect | e }}</h3>
+  <p>{{ entry.summary | e }}</p>
   <dl>
-    <dt>What the paper says</dt><dd>{{ entry.paper_rule | e }}{% if entry.cited_paper and entry.cited_paper.startswith(('http://', 'https://')) %} <a href="{{ entry.cited_paper | e }}">Cited paper ↗</a>{% elif entry.cited_paper %} {{ entry.cited_paper | e }}{% endif %}</dd>
+    <dt>{{ entry.rule_label }}</dt><dd>{{ entry.paper_rule | e }}{% if entry.cited_paper and entry.cited_paper.startswith(('http://', 'https://')) %} <a href="{{ entry.cited_paper | e }}">Source ↗</a>{% elif entry.cited_paper %} {{ entry.cited_paper | e }}{% endif %}</dd>
     <dt>What the package does</dt><dd>{{ entry.implemented_rule | e }}</dd>
     {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement | e }}</dd>{% endif %}
     <dt>Measured effect</dt><dd>{{ entry.magnitude | e }}</dd>
-    <dt>Reproduce in n4m</dt><dd>{{ entry.compatibility_status | replace('-', ' ') | capitalize }}.{{ options(entry) }}
+    {% if entry.preset_gap %}<dt>Preset comparison</dt><dd>With <code>preset="{{ entry.native_compatibility.preset | e }}"</code> the largest absolute difference in the campaign was {{ entry.preset_gap }}.</dd>{% endif %}
+    {% if entry.target %}<dt>Corresponding method</dt><dd><a href="{{ pathto('methods/' ~ entry.target.page) }}">{{ entry.target.name | e }}</a></dd>{% endif %}
+    <dt>Settings and limits in Methods</dt><dd>{{ entry.compatibility_status | replace('-', ' ') | capitalize }}.{{ options(entry) }}
       {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement | e }}</p>{% endif %}</dd>
-    <dt>Reproduction test</dt><dd><code>{{ entry.reproduction | e }}</code></dd>
+    <dt>Reproduction</dt><dd>{{ entry.reproduction | e }}</dd>
   </dl>
 </section>
 {% endmacro %}
@@ -39,18 +38,16 @@
 {% macro reference_card(card, section) %}
 <article class="n4c-card rp-card is-{{ section }}" id="{{ card.id | e }}" data-rp-card
   data-name="{{ card.name | lower | e }}"
-  data-difference="{{ card.difference if card.difference is not none else '' }}" data-count="{{ card.references | length }}"
+  data-count="{{ card.references | length }}"
   style="--n4mc-accent:{{ card.accent }}">
   <header class="n4c-card-head">
     <h3 class="n4c-card-title">{% if card.page %}<a href="{{ pathto('methods/' ~ card.page) }}">{{ card.name | e }}</a>{% else %}{{ card.name | e }}{% endif %}</h3>
     <span class="rp-family"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ card.family_label | e }}</span>
-    {% set state = card.status %}
-    {% if state %}<span class="n4c-badge is-{{ state.status }} is-compact"><span aria-hidden="true">{{ badge_marks.get(state.status, '') }}</span> {{ state.label | e }}</span>{% endif %}
   </header>
   <ul class="rp-refs">
   {% for ref in card.references %}{% set rid = ref.id | replace('.', '-') %}
     <li class="rp-ref" id="{{ ref.id | e }}" data-rp-ref data-family="{{ card.family | e }}" data-kind="{{ ref.kind }}" data-language="{{ ref.languages | join(' ') }}"
-      data-search="{{ ([card.name, card.method_id, ref.package, ref.version, ref.function, ref.language, ref.sentence or ''] + ref.entries | map(attribute='summary') | list) | join(' ') | lower | e }}">
+      data-search="{{ ([card.name, card.method_id, ref.package, ref.version, ref.function, ref.language] + ref.entries | map(attribute='summary') | list) | join(' ') | lower | e }}">
       <div class="rp-ref-head">
         {{ kind_tag(ref.kind) }}
         {% if ref.role %}<span class="rp-role">{{ 'Main reference' if ref.role == 'primary' else 'Secondary reference' }}</span>{% endif %}
@@ -60,20 +57,12 @@
         {% if ref.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ ref.icon ~ '.svg', 1) }}" alt="{{ ref.language | e }}" width="15" height="15">{% endif %}
         <span class="n4c-ident-text"><span class="n4c-pkg">{% if not ref.icon %}{{ ref.language | e }} · {% endif %}{{ ref.package | e }} {{ ref.version | e }}</span><b>{{ ref.function | e }}</b></span>
       </p>
-      {% if ref.sentence %}<p class="rp-what">{{ ref.sentence | e }}</p>
-      {% elif ref.entries | length == 1 %}<p class="rp-what">{{ ref.entries[0].summary | e }}</p>
+      {% if ref.entries | length == 1 %}<p class="rp-what">{{ ref.entries[0].summary | e }}</p>
       {% else %}<ul class="rp-what">{% for entry in ref.entries %}<li>{{ entry.summary | e }}</li>{% endfor %}</ul>{% endif %}
-      {% if ref.deviation_display or ref.after_preset %}
-      <p class="rp-diff">
-        {% if ref.deviation_display %}<span>{{ 'The package deviates by' if ref.flag == 'faulty' else 'The package convention differs by' }}</span> <b>{{ ref.deviation_display }}</b> <small>largest of {{ ref.deviation_cells }} comparison{{ 's' if ref.deviation_cells != 1 }} with the paper default</small>{% endif %}
-        {% if ref.after_preset %}<br><span>With the n4m preset</span> <b>{{ ref.after_preset }}</b>{% endif %}
-      </p>{% endif %}
       <dialog class="n4c-verdict-dialog rp-dialog" id="dialog-{{ rid }}" aria-labelledby="dialog-title-{{ rid }}">
         <form method="dialog" class="rp-dialog-close"><button type="submit" class="n4c-reset" aria-label="Close" autofocus>Close</button></form>
         <h2 id="dialog-title-{{ rid }}">{{ ref.package | e }} {{ ref.version | e }} · <code>{{ ref.function | e }}</code></h2>
-        <p class="rp-dialog-method">{{ card.name | e }} · {{ ref.language | e }} · {{ {'faulty': 'faulty reference: an independent control supports n4m', 'variant': 'reference variant not stated in the package documentation', 'choice': 'documented by the package'}[ref.kind] }}</p>
-        {% if ref.sentence %}<p>{{ ref.sentence | e }}</p>{% endif %}
-        {% if ref.presets %}<p>Preset{{ 's' if ref.presets | length > 1 else '' }}: {% for preset in ref.presets %}<code>{{ preset.id | e }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        <p class="rp-dialog-method">{{ card.name | e }} · {{ ref.language | e }} · {{ problems.labels[ref.kind] }}</p>
         {% for entry in ref.entries %}{{ entry_details(entry) }}{% endfor %}
         <form method="dialog">{% if card.page %}<a href="{{ pathto('methods/' ~ card.page) }}">Method page</a>{% endif %}<a href="method-results.html?method={{ card.method_id | urlencode }}">Run details</a><button type="submit" class="n4c-reset">Close</button></form>
       </dialog>
@@ -87,26 +76,26 @@
 <div class="site-shell rp-page">
 <section class="n4c-hero" aria-labelledby="problems-title">
   <div>
-    <h1 id="problems-title">Reference problems</h1>
+    <h1 id="problems-title">Differences between Methods and reference packages</h1>
     {% if archived_register %}<p>This page reports the archived five-host reference study. The release candidate has separate qualification checks.</p>{% endif %}
-    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. n4m follows the paper by default. <b>Scientific problems</b> are packages that are wrong, where an independent high-precision control supports n4m, and package variants that the package does not document; an n4m preset reproduces each variant. <b>Documented package choices</b>, further down, are legitimate departures that the package states; they are not problems. The flags describe the archived campaign. Updated control measurements appear in each entry.</p>
+    <p class="n4c-lead">These comparisons separate faults, different choices and differences due to rounding or solver tolerance. Open a reference to see the settings, test data and size of each difference.</p>
+    <p>A Methods preset can reproduce a package rule, including a fault. A small difference in the original comparison can grow with the number of channels or components, a large background or a strong smoothing penalty.</p>
+    <p>Counts group entries for the same method, package version and function within each class. Relative errors use the largest absolute error divided by the largest absolute reference value for that test unless stated otherwise.</p>
   </div>
   <ul class="n4c-stats" aria-label="Totals">
-    <li><strong>{{ problems.problem_count }}</strong> references with problems</li>
-    <li><strong>{{ problems.kinds.faulty }}</strong> faulty</li>
-    <li><strong>{{ problems.kinds.variant }}</strong> undocumented variants</li>
-    <li><a href="#warnings"><strong>{{ problems.choice_count }}</strong> documented package choices</a></li>
+    <li><a href="#scientific-problems"><strong>{{ problems.problem_count }}</strong> references with faults</a></li>
+    <li><a href="#warnings"><strong>{{ problems.choice_count }}</strong> different choices</a></li>
+    <li><a href="#verified-rounding"><strong>{{ problems.rounding_count }}</strong> rounding or solver tolerance</a></li>
   </ul>
 </section>
 
 <div class="n4c-filter-panel" id="problems-filters" data-campaign-filters>
-<div class="n4c-toolbar" role="search" aria-label="Filter reference problems">
-  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search reference problems</span>
-    <input type="search" id="problems-search" placeholder="Search methods, packages, functions or problems — press /" autocomplete="off"></label>
+<div class="n4c-toolbar" role="search" aria-label="Filter reference comparisons">
+  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search reference comparisons</span>
+    <input type="search" id="problems-search" placeholder="Search methods, packages or functions (press /)" autocomplete="off"></label>
   <div class="n4c-sort-controls">
     <label>Sort <select id="problems-sort" aria-label="Sort" data-sort>
       <option value="name">Name</option>
-      <option value="difference" data-field="difference" data-descending="true">Package deviation</option>
       <option value="count" data-field="count" data-descending="true">Number of references</option>
     </select></label>
     <div class="n4c-segmented" id="problems-direction" role="group" aria-label="Sort direction" data-direction>
@@ -117,15 +106,14 @@
   <button type="button" class="n4c-reset" id="problems-reset" data-reset hidden>Reset filters</button>
 </div>
 <div class="n4c-filter-rows">
-  {% set total = problems.problem_count %}
+  {% set total = problems.total %}
   {% call filters.row('problems', 'family', 'Family') %}
   {{ filters.chip('', 'All families', total, pressed=true) }}
   {% for family in problems.families %}{{ filters.chip(family.key, family.label, family.count, accent=family.accent) }}{% endfor %}
   {% endcall %}
-  {% call filters.row('problems', 'kind', 'Flag') %}
-  {{ filters.chip('', 'All flags', total, pressed=true) }}
-  {{ filters.chip('faulty', 'Faulty reference', problems.kinds.faulty, kind='faulty') }}
-  {{ filters.chip('variant', 'Reference variant', problems.kinds.variant, kind='deviates') }}
+  {% call filters.row('problems', 'kind', 'Class') %}
+  {{ filters.chip('', 'All classes', total, pressed=true) }}
+  {% for kind, label in problems.labels.items() %}{{ filters.chip(kind, label, problems.kinds[kind], kind=kind) }}{% endfor %}
   {% endcall %}
   {% call filters.row('problems', 'language', 'Language') %}
   {{ filters.chip('', 'All languages', total, pressed=true) }}
@@ -133,65 +121,37 @@
   {% endcall %}
 </div>
 </div>
-<p id="problems-count" class="n4c-count" role="status">{{ total }} of {{ total }} references with problems</p>
+<p id="problems-count" class="n4c-count" role="status">{{ problems.problem_count }} of {{ problems.problem_count }} references with problems</p>
 
-<section class="rp-section" id="scientific-problems" data-rp-kind="problems" aria-labelledby="scientific-problems-title">
+{% for key, anchor, count, label, explanation in [
+  ('problems', 'scientific-problems', problems.problem_count, 'faulty', 'On plausible inputs the package gives a wrong result, fails or contradicts its help. A calculation can lose digits that a standard formula keeps. A solver can also report success far from the solution.'),
+  ('choices', 'warnings', problems.choice_count, 'choice', 'The implementations use different conventions, algorithms or defaults. The right choice depends on the analysis.'),
+  ('rounding', 'verified-rounding', problems.rounding_count, 'rounding', 'Two stable calculations can round differently. A solver can also stop close to the solution at a documented tolerance. Check the size of the difference on the scale you use.')
+] %}
+<section class="rp-section" id="{{ anchor }}" data-rp-kind="{{ key }}" aria-labelledby="{{ anchor }}-title">
   <div class="rp-section-head">
-    <h2 id="scientific-problems-title">Scientific problems</h2>
-    <span class="rp-section-count" data-rp-count>{{ problems.problem_count }} references</span>
+    <h2 id="{{ anchor }}-title">{{ problems.labels[label] }}</h2>
+    <span class="rp-section-count" data-rp-count>{{ count }} references</span>
   </div>
-  <p class="rp-section-lead"><b>Faulty reference</b>: the package gives a wrong result, and an independent calculation with 50 or more significant digits supports n4m. <b>Reference variant</b>: the package computes something other than the paper without saying so; an n4m preset reproduces it. The deviation shown is the package’s, measured against n4m with paper defaults; it is never an n4m error.</p>
+  <p class="rp-section-lead">{{ explanation }}</p>
   <div class="n4c-cards rp-cards" data-rp-list>
-    {% for card in problems.problems %}{{ reference_card(card, 'problems') }}{% endfor %}
+    {% for card in problems[key] %}{{ reference_card(card, key) }}{% endfor %}
   </div>
-  <p class="rp-empty" data-rp-empty hidden>No scientific problem matches these filters.</p>
-  {% if problems.unexercised %}<p class="rp-section-lead">The register also records {{ problems.unexercised }} undocumented package behaviours that the tested inputs do not reach, such as degenerate or invalid inputs. They change no result in this campaign and are listed in the downloads below.</p>{% endif %}
+  <p class="rp-empty" data-rp-empty hidden>No reference in this class matches these filters.</p>
+  {% if key == 'problems' and problems.unexercised %}<p class="rp-section-lead">The main comparisons do not identify {{ problems.unexercised }} of the behaviours described across these sections. Some require particular data or options and can change results. Each method page links to the relevant entries.</p>{% endif %}
 </section>
-
-<section class="rp-section" id="warnings" data-rp-kind="choices" aria-labelledby="warnings-title">
-  <div class="rp-section-head">
-    <h2 id="warnings-title">Documented package choices</h2>
-    <span class="rp-section-count" data-rp-count>{{ problems.choice_count }} references</span>
-  </div>
-  <p class="rp-section-lead">These packages deliberately do something other than the paper, and say so in their documentation. They are legitimate choices, not problems, and they are not counted above. n4m follows the paper by default; the options in each card reproduce the package.</p>
-  <div class="n4c-cards rp-cards" data-rp-list>
-    {% for card in problems.choices %}{{ reference_card(card, 'choices') }}{% endfor %}
-  </div>
-  <p class="rp-empty" data-rp-empty hidden>No documented choice matches these filters.</p>
-</section>
+{% endfor %}
 
 <section class="rp-section" id="for-information" aria-labelledby="information-title">
   <div class="rp-section-head"><h2 id="information-title">For information</h2></div>
-  <h3 id="other-method">Packages that implement another method</h3>
-  <p class="rp-section-lead">These packages were once listed for a method they do not implement. Each is now compared with the method it really implements, or with none when no n4m method uses its definition.</p>
-  <ul class="rp-pairs">
-    {% for item in problems.other %}{% set impl = item.entry.implementation %}
-    <li id="{{ item.entry.id | e }}"><strong>{{ impl.package | e }} <code>{{ impl.function | e }}</code></strong>: {{ item.entry.summary | e }}
-      {% if item.target %}Compared with <a href="{{ pathto('methods/' ~ item.target_page) }}">{{ item.target | e }}</a>, not with {% if item.source_page %}<a href="{{ pathto('methods/' ~ item.source_page) }}">{{ item.source | e }}</a>{% else %}{{ item.source | e }}{% endif %}.
-      {% else %}Not compared: no n4m method uses this definition.{% endif %}</li>
-    {% endfor %}
-  </ul>
-  {% if problems.open %}
-  <h3 id="open-differences">Secondary references with an open difference</h3>
-  <p class="rp-section-lead">These secondary references differ from n4m by more than 1e-12 without evidence that either side is more accurate. Secondary references do not change a method’s status.</p>
-  <ul class="rp-pairs">
-    {% for item in problems.open %}
-    <li{% if item.entries %} id="{{ item.entries[0].id | e }}"{% endif %}><strong>{% if item.page %}<a href="{{ pathto('methods/' ~ item.page) }}">{{ item.method | e }}</a>{% else %}{{ item.method | e }}{% endif %}</strong> · {{ item.reference | e }} ({{ item.language | e }}): {{ item.sentence | e }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  {% if problems.rounding %}
-  <h3 id="verified-rounding">Passes confirmed by a high-precision control</h3>
-  <p class="rp-section-lead">These references differ from n4m by rounding only, slightly above 1e-12. An independent calculation with 50 or 80 significant digits shows that n4m is stable and at least as accurate, so the method passes.</p>
-  <ul class="rp-pairs">
-    {% for item in problems.rounding %}
-    <li id="{{ item.entries[0].id | e }}"><strong>{% if item.page %}<a href="{{ pathto('methods/' ~ item.page) }}">{{ item.method | e }}</a>{% else %}{{ item.method | e }}{% endif %}</strong> · {{ item.reference | e }} ({{ item.language | e }}): {{ item.sentence | e }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+  {% for entry in problems.notes %}
+  <details id="{{ entry.id | e }}"><summary>{{ entry.implementation.package | e }} {{ entry.implementation.version | e }} · {{ entry.implementation.function | e }}</summary>
+    <p>{{ entry.summary | e }}</p><p>{{ entry.magnitude | e }}</p>
+  </details>
+  {% endfor %}
   {% if problems.pairs %}
   <h3 id="between-references">Disagreements between references</h3>
-  <p class="rp-section-lead">Two published implementations of the same method that disagree with each other. These comparisons do not involve n4m.</p>
+  <p class="rp-section-lead">These pairs of published implementations disagree on the same method. Each comparison uses the two packages alone.</p>
   <ul class="rp-pairs">
     {% for pair in problems.pairs %}
     <li><strong>{% if pair.page %}<a href="{{ pathto('methods/' ~ pair.page) }}">{{ pair.name | e }}</a>{% else %}{{ pair.name | e }}{% endif %}</strong> {{ pair.sentence | e }}{% if pair.count %} <a class="rp-pair-link" href="method-results.html?method={{ pair.method_id | urlencode }}#reference-pairs">{{ pair.count }} comparison{{ 's' if pair.count != 1 }} ↗</a>{% endif %}</li>
@@ -205,6 +165,7 @@
 </section>
 
 <section class="rp-section rp-notes" aria-labelledby="numerical-notes-title">
+  {% for anchor in problems.internal_anchors %}<span id="{{ anchor | e }}"></span>{% endfor %}
   <div class="rp-section-head"><h2 id="numerical-notes-title">Downloads and numerical controls</h2></div>
   <div class="site-actions">
     <a class="site-button site-primary" href="{{ pathto('_static/discrepancy-register.csv', 1) }}" download>Download CSV</a>

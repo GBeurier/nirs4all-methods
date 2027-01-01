@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_area_normalization_*`
 
 ## Description
 
-Per-row area normalisation.
+Reduce overall intensity variation by scaling a spectrum to its integrated signal.
 
 ## Parameters
 
@@ -14,9 +14,9 @@ Per-row area normalisation.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_area_normalization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L65) · [`n4m_transform_area_normalization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L67) · [`n4m_transform_area_normalization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_area_normalization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L65) · [`n4m_transform_area_normalization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L67) · [`n4m_transform_area_normalization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AreaNormalization(*, method='sum')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6726).
+**Python (source-verified):** [`AreaNormalization(*, method='sum')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6769).
 
 ```python
 from n4m.roles import AreaNormalization
@@ -52,7 +52,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`AreaNormalization.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7346).
+**JavaScript / WASM (source-verified):** [`AreaNormalization.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7361).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -94,7 +94,7 @@ No single canonical paper: total-area normalization is a direct normalization ru
 
 ### Mathematical principle
 
-Each spectrum $x_i$ is divided by a scalar area $a_i$: the signed sum, the sum of absolute values, or the unit-spacing trapezoidal integral. The implementation uses $a_i=1$ when $|a_i|<10^{-10}$ to avoid division by a near-zero area.
+For the signed sum or unit-spacing trapezoidal area $a$, leave the spectrum unchanged when $|a|\le 10^{-10}\sum_j|x_j|$. Otherwise divide by $a$. For the absolute sum, divide by $\sum_j|x_j|$ unless the row is zero.
 
 ### Appropriate uses
 
@@ -106,9 +106,7 @@ Signed sums can cancel and all modes couple every wavelength to one scalar. Norm
 
 ### Implementation
 
-`n4m.transform.scatter.AreaNormalization` uses `n4m_transform_area_normalization_*`; `area_normalization.c` implements all three row-wise denominators.
-
-The ABI-2 implementation is the `n4m_transform_area_normalization_*` lifecycle in libn4m.
+The trapezoidal rule gives the two endpoints half weight. A one-channel spectrum has zero trapezoidal area.
 
 ### Sources and provenance
 
@@ -116,26 +114,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: mdatools::prep.norm 0.16.0.
-Signed-sum and absolute-sum profiles with finite nonzero denominators above the native area floor.
+Comparison with [mdatools::prep.norm 0.16.0](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R).
 
-[Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R)
-
-method=sum maps to type=sum; method=abs_sum maps to type=area. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
-
-- Secondary: ml-spectra-processing xNormed 14.35.1 (`equivalent-on-domain`). Normalize each positive spectrum to unit sum.
-
-- Secondary: Octave sum 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-- Secondary: base::rowSums 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-- Secondary: numpy sum 2.4.6 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-Three designs and both sum modes on the nondegenerate campaign query rows.
-Entire normalized spectra.
-
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+The comparison covered signed and absolute sums for rows without cancellation or zero denominators.
 
 
 ---

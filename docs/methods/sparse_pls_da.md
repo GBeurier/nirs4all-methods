@@ -5,9 +5,7 @@ _Group_: **Sparse** · _Registry tolerance_: `1e-10`
 
 ## Description
 
-Sparse PLS-DA (§7)
-
-> **Registry note** — With `classifier='lda'` and `select='simpls'`, R spls 2.3-2 agrees exactly on selected-variable support and held-out labels in all nine qualified cases. The indicator head uses the fitted class indicators directly. [R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)
+Classify spectra using PLS components constructed from selected wavelengths and indicator-coded classes.
 
 ### Parameters
 
@@ -34,21 +32,28 @@ Reference package: Chung, D., Chun, H. & Keleş, S. (2025). *spls: sparse partia
 
 ### Mathematical principle
 
-Class labels $0,\dots,C-1$ are one-hot coded in $\mathbf Y\in\mathbb R^{n\times C}$ and $\mathbf Y$ is centred (not scaled); X is centred and divided by its sample standard deviation (divisor $n-1$). The sparse PLS of Chun and Keleş (2010) is run with the settings of `spls::splsda`. For component $k=1,\dots,K$, let $\mathbf Z=\mathbf X_1^\top\mathbf Y_c$ divided by the median of $|\mathbf Z|$, where $\mathbf X_1$ is the current deflated predictor matrix ($\mathbf X_1=\mathbf X$ at the start). The sparse direction $\mathbf c$ comes from the $\kappa=0.5$ power iteration $\mathbf a\propto\mathbf M\mathbf c$, $\mathbf c\leftarrow\operatorname{soft}_{\eta}(\mathbf M\mathbf a)$ with $\mathbf M=\mathbf Z\mathbf Z^\top$, where $\operatorname{soft}_\eta$ soft-thresholds at $\eta\max|\cdot|$. The columns with a non-zero direction in any step so far form the active set; a SIMPLS regression of $\mathbf Y_c$ on the active columns with $\min(k,|\text{active}|)$ components gives $\hat{\mathbf B}$ and the SIMPLS projection $\mathbf R$; the next step uses $\mathbf X_1=\mathbf X$ with its active columns replaced by $\mathbf X_A-\mathbf X_A\mathbf R(\mathbf R^\top\mathbf R)^{-1}\mathbf R^\top$ (deflation of X, the `simpls` rule of `spls::splsda`; the response is not deflated). The coefficients are mapped back to the input scale. Prediction selects the class with the largest score. With the indicator head, the scores are fitted class indicators.
+Standardize predictor columns and centre the class indicators. At each component, threshold the current direction relative to its largest absolute entry. The default then deflates the active predictor columns by the fitted SIMPLS rotations. The alternative deflates the response. The indicator head selects the largest fitted indicator. The LDA head, the default, fits a pooled-covariance discriminant with empirical priors on the final sparse scores. Its binary fit uses a single 0/1 response.
 
-With `classifier='lda'`, binary labels use a single $0/1$ response. The head fits pooled within-class covariance and empirical priors on the final latent scores, then folds the discriminant back into the input features. The published profile uses `select='simpls'` and full-rank within-class score covariance.
+For direction $z$ and relative threshold $\eta$, use $z'_j=\operatorname{sgn}(z_j)\max(|z_j|-\eta\max_i|z_i|,0)$. For the default next predictor residual, replace the active column block $X_A$ with $X_A-X_AR(R^\top R)^{-1}R^\top$, where $R$ is the projection from the current refit on the active set.
 
 ### Appropriate uses
 
-Sparse multiclass discrimination with one-hot responses and an interpretable wavelength subset.
+Classify spectra using PLS components constructed from selected wavelengths and indicator-coded classes.
+
+Use to select wavelengths and classify spectra jointly. The argmax output is a class decision. Tune the threshold and number of components on validation data and assess probability calibration separately if required.
 
 ### Limits and validation
 
-The prediction surface returns the class with the highest score. Tune $\eta$ and the component count on validation data. The active set grows with the component index. `classifier='lda'` fits the discriminant on sparse SIMPLS scores as in `spls::splsda` and is the default. `classifier='indicator'` assigns the class with the largest fitted indicator.
+A singular SIMPLS projection stops the fit. Keep the component count within the rank of the selected predictors in every fold. The comparison with R spls 2.3-2 covers the LDA classifier.
 
 ### Implementation
 
-`n4m_estimators_sparse_pls_da_fit` (role classifier). Parameters: `n_components` (default 2) and `sparsity_lambda` (the sparsity level $\eta$, default 0.05, in $[0,1)$); labels are non-negative integers and at least two classes are required. The `spls::splsda` settings $\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and `maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with `select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is refused. The native role exposes `classifier='lda'` (default) for the published two-stage algorithm and `classifier='indicator'` for the indicator regression. Both heads store an affine score per class and select its largest value. The dedicated C function uses the LDA head and has a legacy flag (`sparse_simpls_legacy`), not exposed by the role, that restores an older absolute soft-thresholding recipe.
+Fit the selection and classification steps together in each training fold. Predict class labels from the selected score space.
+
+R spls 2.3-2 `splsda(classifier="lda")` and `predict` qualify native
+`classifier="lda", select="simpls"` on sample-standardized data with full-rank within-class
+score covariance. Map `n_components` to `K` and `sparsity_lambda` to `eta`,
+with `kappa=0.5`, `eps=1e-4` and `maxstep=100`.
 
 ### Sources and provenance
 
@@ -56,27 +61,21 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: spls::splsda + predict.splsda 2.3.2.
-Native classifier=lda and select=simpls, centered unit-variance calibration predictors, at least K selected variables, full-rank within-class score covariance and no prediction ties. The package uses K=n_components, eta=sparsity_lambda, kappa=0.5, eps=1e-4 and maxstep=100.
-
-[Package source or manual](https://rdrr.io/cran/spls/man/splsda.html)
-
-classifier=lda and select=simpls. Two to four classes, sample-standardized calibration predictors, full-rank within-class score covariance and matched K and eta.
-Selected-variable support and held-out class labels, including prediction after N4ME reload.
-
-9/9 strict passes, with exact support and labels (zero maximum absolute and relative differences). Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [spls::splsda + predict.splsda 2.3.2](https://rdrr.io/cran/spls/man/splsda.html).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L22). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_sparse_pls_da_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L22). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SparsePLSDA(*, n_components=2, sparsity_lambda=0.05, select='simpls', classifier='lda')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5298).
+**Python (source-verified):** [`SparsePLSDA(*, n_components=2, sparsity_lambda=0.05, select='simpls', classifier='lda')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5334).
 
 ```python
 from n4m.roles import SparsePLSDA
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = SparsePLSDA()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -108,7 +107,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`SparsePLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5704).
+**JavaScript / WASM (source-verified):** [`SparsePLSDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5716).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -141,15 +140,6 @@ let predicted_labels = model.predict_labels(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

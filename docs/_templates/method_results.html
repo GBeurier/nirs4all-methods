@@ -36,7 +36,7 @@
   <div id="method-result-content" hidden>
     <section class="n4c-summary" aria-label="Campaign summary">
       <div><div class="n4c-modes is-wide" id="method-result-scores"></div>
-      <p class="n4c-mode-note" id="method-result-subset" hidden>The in-language comparisons are a subset: some requests cannot be expressed through a language’s SDK, and the stress cases where packages fail mostly run in the native library only.</p>
+      <p class="n4c-mode-note" id="method-result-subset" hidden>The two modes can cover different datasets. Some shapes, metadata and orderings cannot be expressed through a particular SDK.</p>
       <p class="n4c-mode-note" id="method-result-place" hidden></p></div>
       <dl class="n4c-facts" id="method-result-facts"></dl>
     </section>
@@ -51,7 +51,7 @@
     </details>
     <details class="n4c-definition" id="method-result-agreement" hidden>
       <summary>Reference agreement</summary>
-      <p>Each published reference is compared with n4m, and references that share fixtures are compared with each other. A reference agrees when the difference is within 1e-12 absolute plus 1e-10 relative, or when discrete outputs such as selected variables, classes or splits are identical. A larger numerical difference can pass when independent high-precision controls establish stability and comparable accuracy. The primary reference determines the method’s status. Secondary references have separate flags.</p>
+      <p>The initial binary64 comparison and comparisons between references use 1e-12 absolute plus 1e-10 relative. Direct numerical agreement for the published status uses 1e-12 absolute plus 1e-12 times the absolute reference value. Discrete checks require exact agreement. Independent high-precision controls can establish that a larger difference is due to rounding. After coverage checks the primary references determine the method status. Secondary references have separate flags.</p>
       <div class="n4-validation-scroll" role="region" aria-label="Reference agreement" tabindex="0"></div>
     </details>
     <details class="n4c-definition" id="method-result-definition">
@@ -65,7 +65,7 @@
       <div class="n4c-type-filter" role="group" aria-label="Implementation type" id="method-result-types"></div>
       <div class="n4c-type-filter" role="group" aria-label="Binding" id="method-result-routes" hidden></div>
       <div class="n4c-type-filter" role="group" aria-label="n4m build" id="method-result-builds" hidden></div>
-      <div class="n4c-filters" role="group" aria-label="Verdict" id="method-result-verdict"></div>
+      <div class="n4c-filters" role="group" aria-label="Status" id="method-result-verdict"></div>
       <details class="n4c-fixture-filter" open>
         <summary>Fixtures</summary>
         <div class="n4c-filters" role="group" aria-label="Fixture" id="method-result-fixture"></div>

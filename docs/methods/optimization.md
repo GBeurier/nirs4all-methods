@@ -1,6 +1,9 @@
 # Optimization role — native hyperparameter finetuning
 
-The `optimization` role (C ABI header [`n4m/optimization.h`](../../cpp/include/n4m/optimization.h), ABI 2.2) is a **portable ask/tell hyperparameter optimizer**: the search algorithm lives once in `libn4m` and can be reused by every binding. The native core and Python binding are implemented. R, JS/WASM and MATLAB/Octave expose the native optimizer lifecycle, rich trace and N4MOPT checkpoint in the source checkout. R, JS/WASM and Octave reproduce the 14 published Python/native HPO golden traces and resume selected checkpoints bidirectionally with Python. They also reproduce all 45 sampler-pruner compositions under a fixed score tape in [cross-binding CI](https://github.com/GBeurier/nirs4all-methods/actions/runs/36548060107). MATLAB runtime qualification is deferred until a license is available and does not gate current work; checkpoint replay of every composition and DAG-level tuning remain open. Design rationale is in [developer documentation](../dev/documentation.md); the ABI freeze is detailed in [developer documentation](../dev/documentation.md).
+Use [the optimizer](../../cpp/include/n4m/optimization.h) to search for hyperparameters.
+Call `ask()` to get a configuration, evaluate it on your validation data and
+report the score with `tell()`. A sampler chooses configurations. An optional
+pruner uses intermediate scores to stop unpromising trials.
 
 ## Model
 
@@ -126,24 +129,19 @@ owning native handle and reject use after `close()`.
 
 ## Samplers and pruners
 
-Selected via `n4m_optimizer_options_t.sampler` / `.pruner`. Algorithms sit behind reserved enum values; a value not yet implemented returns `N4M_ERR_NOT_IMPLEMENTED` at `n4m_optimizer_create`, so activating one in a later phase adds **no** new ABI symbol.
+Start with [random search](random.md) as a baseline. To cover numeric ranges
+without using scores, try [Sobol](sobol.md) or [Latin hypercube sampling](lhs.md).
+For a single integer such as a PLS component count, [ternary](ternary.md)
+bisects gaps around the best value found so far.
 
-| Kind | Status | Phase | Page |
-|---|---|---|---|
-| sampler `random` | ✅ implemented | F0 | [random.md](random.md) |
-| sampler `ternary` | ✅ implemented | F1 | [ternary.md](ternary.md) |
-| sampler `lhs` | ✅ implemented | F1 | [lhs.md](lhs.md) |
-| sampler `ga` | ✅ implemented | F3 | [ga_search.md](ga_search.md) |
-| sampler `pso` | ✅ implemented | F3 | [pso_search.md](pso_search.md) |
-| sampler `cmaes` | ✅ implemented | F4 | [cmaes.md](cmaes.md) |
-| sampler `tpe` | ✅ implemented | F4 | [tpe.md](tpe.md) |
-| sampler `sobol` | ✅ implemented | F1 | [sobol.md](sobol.md) |
-| sampler `gp_ei` | ✅ implemented | F4 | [gp_ei.md](gp_ei.md) |
-| pruner `none` | ✅ implemented | F0 | — |
-| pruner `median` | ✅ implemented | F2 | [median_pruner.md](median_pruner.md) |
-| pruner `asha` | ✅ implemented | F2 | [asha.md](asha.md) |
-| pruner `racing` | ✅ implemented | F2 | [racing.md](racing.md) |
-| pruner `hyperband` | ✅ implemented | F5 | [hyperband.md](hyperband.md) |
+For expensive, smooth objectives with few numeric parameters, try [GP-EI](gp_ei.md).
+[CMA-ES](cmaes.md) adapts the spread along each numeric axis. [TPE](tpe.md)
+learns from categorical and conditional parameters too. The [genetic algorithm](ga_search.md)
+and [particle swarm](pso_search.md) evaluate populations of 16 configurations.
+
+Use [median stopping](median_pruner.md) to compare scores at the same step.
+[ASHA](asha.md) and [Hyperband](hyperband.md) compare trials at increasing
+resource levels. [Racing](racing.md) needs many repeated observations to prune.
 
 The following matrix describes the current native behavior. “Hard constraints”
 means `mutex_group`, `requires` and `exclude`; `condition_in` and
@@ -153,7 +151,7 @@ means `mutex_group`, `requires` and `exclude`; `condition_in` and
 |---|---|---|---|---|---|
 | `random` | supported | retry, at most 200 draws | independently sampled | supported, except tuple values | independent asks |
 | `lhs` | supported | retry, at most 200 draws | independently sampled | supported, except tuple values | numeric LHS startup, otherwise random |
-| `ternary` | supported | retry, at most 200 draws | independently sampled | supported, except tuple values | completed-history ternary decision |
+| `ternary` | supported | retry, at most 200 draws | independently sampled | supported, except tuple values | bisection around the best completed value |
 | `tpe` | supported | retry, at most 200 draws | independently sampled, not modelled | supported, except tuple values | completed-history model |
 | `sobol` | supported | **rejected at create** | independently sampled, not Sobol | supported, except tuple values | one Sobol point per ask |
 | `ga` | supported | **rejected at create** | base RNG; genome coordinate unused | unsupported | synchronous generations of 16 |
@@ -178,11 +176,7 @@ Pruners compose with samplers through the options struct, but only in the
 host-driven ask/tell loop. `hyperband` requires `max_resource > 0`; all other
 pruners require `max_resource = 0`. `reduction_factor` is accepted only by
 `asha` and `hyperband` (`0` means the default 3, otherwise it must be at least
-2). API composition alone is not the proof: Track-Q separately executes all 45
-sampler/pruner pairs through the native/Python compatibility gate. That result
-proves deterministic conformance on the contracted plain numeric space, not
-45 independent algorithm-oracle results. The separate cross-binding CI runner
-reproduces these 45 tapes in R, JS/WASM and Octave.
+2).
 
 The portable, ordered wire format for future DAG-level tuning is specified in
 [`ordered_search_space.md`](../architecture/ordered_search_space.md). Axis and
@@ -193,7 +187,7 @@ maps or keyword aliases, but it must compile them to that ordered form.
 
 Always call `n4m_optimizer_options_init()` before overriding fields. It zeroes
 the full struct, sets `struct_size = sizeof(n4m_optimizer_options_t)`, and applies
-these ABI 2.1 defaults:
+the following defaults.
 
 | Option | Default | Meaning or restriction |
 |---|---|---|
@@ -210,10 +204,9 @@ these ABI 2.1 defaults:
 | `reduction_factor` | `0` | Default factor 3 for ASHA/Hyperband. |
 | `reserved` | all zero | Any non-zero current reserved byte is invalid. |
 
-ABI 2.1 is the first published options layout and does **not** accept a truncated
-prefix: `struct_size < sizeof(n4m_optimizer_options_t)` (including zero) returns
+The options structure must include all known fields. A size of `struct_size < sizeof(n4m_optimizer_options_t)` (including zero) returns
 `N4M_ERR_INVALID_ARGUMENT`. A larger future layout is accepted; the current
-library reads only the known ABI 2.1 prefix and ignores its tail. This is why a
+library reads only the known fields and ignores its tail. This is why a
 zero-initialized struct is not a substitute for `n4m_optimizer_options_init()`.
 
 Validation is deliberately fail-closed: malformed field values and non-extensible
@@ -241,7 +234,7 @@ fallback. The option preconditions still apply:
 | Pruner keyword | Sampler coverage | Required options and effect |
 |---|---|---|
 | `none` | all nine | Intermediate values are recorded and always return `should_prune=false`. |
-| `median` | all nine | `n_startup_trials > 0`; compares the current rung with completed history. |
+| `median` | all nine | `n_startup_trials > 0`; compares the latest value with the median of all other trials reporting at the same step, including running and pruned trials. |
 | `asha` | all nine | `reduction_factor` is `0` (default 3) or at least 2; may prune at successive rungs. |
 | `hyperband` | all nine | `max_resource > 0`; `reduction_factor` is `0` or at least 2; assigns deterministic brackets/rungs. |
 | `racing` | all nine | Consumes repeated bounded observations in their recorded order. |
@@ -400,8 +393,7 @@ with `n4m_method_result_destroy`. Before the first `ask()`, the snapshot has zer
 trial rows but still publishes the ordered parameter names and width from the
 validated search space.
 
-The five original ABI 2.1 matrices are preserved so existing consumers keep
-working. New consumers should use `trial_ids_i64`, because the compatibility
+Use `trial_ids_i64`, because the compatibility
 `trial_ids` double matrix cannot exactly represent ids above 2^53. Rich trace v1
 uses row-major matrices plus flattened streams and offsets:
 
@@ -483,26 +475,8 @@ steps are strictly ordered, and one `TERMINAL` closes it. Sequential-history
 samplers consume each terminal history update before the next ask. GA, PSO and
 CMA-ES instead consume updates at the generation boundary described above.
 
-Track-Q commits 14 selected native golden specs: one per sampler, four
-random-sampler pruner decision cells (median, ASHA, Hyperband and racing), and a
-failed-trial lifecycle cell. Those traces are acceptance targets for future
-bindings. In addition,
-`parity/hpo/contracts/sampler_pruner_compatibility.v1.json` declares and executes
-the exhaustive 9 × 5 composition matrix on a plain ordered numeric space. Every
-cell must terminalize 20 trials, cross the relevant startup/generation boundary,
-replay exactly, and continue exactly through a public checkpoint. Its transverse
-refusal catalogue checks stable C ABI status codes rather than error messages.
-
-The native matrix result is **native/Python deterministic conformance**, not 45
-independent algorithm references. Only Sobol has an external sampler oracle;
-the four selected pruner cells have independent decision-rule implementations.
-R, JS/WASM and Octave also reproduce all 45 tapes in cross-binding CI; this
-does not qualify a licensed MATLAB runtime. Parallel execution
-is reproducible only when the binding records and replays the same logical event
-stream and fixed tell order. Arbitrary wall-clock completion order is not
-interchangeable with event order, and `trial_duration` is intentionally excluded
-from exact replay comparisons. The exact proof boundaries are documented in
-`parity/hpo/README.md`.
+Parallel runs can finish trials in different orders. Replay the same report
+order to reproduce the proposals. Trial durations may differ.
 
 ## Portable checkpoint and resume
 
@@ -574,7 +548,7 @@ write is not crash-atomic. Format v1 has no lossy migration path. A future
 format version is rejected with `N4M_ERR_VERSION_INCOMPATIBLE` until an explicit
 reader/migration is added.
 
-## Current ABI 2.2 limitations
+## Limitations
 
 - non-`mean` `eval_mode` and non-`none` constant-liar values are exported enum
   reservations but are explicitly rejected with `N4M_ERR_NOT_IMPLEMENTED`;

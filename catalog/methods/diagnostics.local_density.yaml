@@ -65,16 +65,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Breunig, M. M., Kriegel, H.-P., Ng, R. T., Sander, J. (2000). LOF: identifying density-based local outliers. ACM SIGMOD Record 29(2), 93-104. https://doi.org/10.1145/335191.335388"
-notes: >-
-  Local Outlier Factor compares each row’s local reachability density with the densities of its
-  nearest neighbours. Training mode excludes the row itself, and novelty mode scores separate
-  queries against a frozen reference. A nonempty valid_mask must contain one entry per input cell
-  in row-major order, with every entry equal to one. The default k_distance neighbourhood is the
-  paper's neighbourhood (Breunig et al. 2000): every neighbour at or within the k-distance and no
-  additive constant, in training and novelty mode; where both densities are infinite (more
-  duplicates than neighbours) the undefined ratio is 1, as in R dbscan::lof. The sklearn preset
-  reproduces scikit-learn: exactly k neighbours with distance ties broken by row index, and 1e-10
-  added to the mean reachability distance.
+notes: "Training excludes the query itself. Novelty uses a fixed reference population. Supply complete spectra. The default includes all ties at the k-distance. The sklearn preset keeps exactly k neighbours in distance and row order."
 c_surface: "none"
 estimator:
   kind: "procedure"

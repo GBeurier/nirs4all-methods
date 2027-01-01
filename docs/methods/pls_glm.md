@@ -1,12 +1,11 @@
 # `pls_glm` — PLS generalized linear regression
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
+ · [Qualification](#qualification)
 
 ## Description
 
-PLS-GLM (§5) — softmax/Poisson IRLS on PLS scores
-
-> **Registry note** — Related R plsRglm; native PLS score extraction and GLM conventions are explicit.
+Build PLS components from Gaussian, Poisson or binomial regression fits.
 
 ### Parameters
 
@@ -25,30 +24,38 @@ Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear 
 
 ### Mathematical principle
 
-Component $k$ weights column $j$ by the coefficient of the deflated $\mathbf X_j$ in the GLM of $y$ on $(1,\mathbf t_1,\dots,\mathbf t_{k-1},\mathbf X_j)$; the normalized weights give the score $\mathbf t_k$ and $\mathbf X$ is deflated on it. A final GLM of $y$ on $(1,\mathbf T)$ with the identity, log or logit link is folded back to the input scale through $\mathbf W(\mathbf P^\top\mathbf W)^{-1}$.
+At each component, regress the response on each residual predictor in turn, adjusting for earlier scores. Normalize the resulting GLM coefficients to form the next PLS direction. After extracting the scores, fit a final generalized linear model on them by iteratively reweighted least squares.
+
+For score row $t$, the linear predictor is $\eta=\beta_0+t^\top\beta$. The mean is $\eta$, $e^\eta$ or $(1+e^{-\eta})^{-1}$ for Gaussian, Poisson or binomial outcomes, respectively. For successive deviances $D_k$ in nonlinear IRLS, stop when $|D_k-D_{k-1}|/(|D_k|+0.1)$ is below tolerance or the iteration cap is reached.
 
 ### Appropriate uses
 
-Generalized linear regression of continuous (Gaussian), count (Poisson) or proportion (binomial) responses on many collinear spectral predictors.
+Build PLS components from Gaussian, Poisson or binomial regression fits.
+
+Use Gaussian regression for continuous outcomes, Poisson for counts and binomial for proportions. Predictors remain unscaled. For Poisson and binomial models, each component requires a separate fit for every predictor.
 
 ### Limits and validation
 
-Weights come from one GLM fit per column and component, so the Poisson and binomial fits cost p IRLS solves per component; X is not scaled (plsRglm scaleX = FALSE), and separable binomial data make the logit coefficients diverge.
+Separable binomial data can produce diverging coefficients without raising an error. Check coefficient magnitudes and held-out predictions.
 
 ### Implementation
 
-One model per response column, as plsRglm with scaleX = FALSE: Gaussian weights use the closed-form partial regression, Poisson and binomial weights and the final score model use IRLS as R stats::glm.fit runs it (start, at most `max_iter` steps, stop when the relative deviance change is below `tol`; defaults 25 and 1e-8, the glm.control defaults). Predictions are the mean response $g^{-1}(\mathbf X\mathbf B+b_0)$.
+At each step the coefficient of the deflated predictor contributes to the next direction. Poisson and binomial fits use iteratively reweighted least squares (IRLS).
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Comparison with plsRglm::plsRglm.
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_glm_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L361). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_pls_glm_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L361). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSGLM(*, n_components=2, family='gaussian', max_iter=25, tol=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4279).
+**Python (source-verified):** [`PLSGLM(*, n_components=2, family='gaussian', max_iter=25, tol=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4285).
 
 ```python
 from n4m.roles import PLSGLM
@@ -117,15 +124,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_plsrglm`** (R · r) — `plsRglm` 1.7.0 · strict (rmse_rel ≤ 1e-06) — R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) with the `pls-glm-gaussian` / `pls-glm-poisson` family. The native n4m kernel implements the same algorithm (ABI 2.13).
-
-:::
 
 ### Benchmarks
 

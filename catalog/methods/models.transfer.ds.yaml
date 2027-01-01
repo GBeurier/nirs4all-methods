@@ -48,10 +48,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
-notes: >-
-  Fit a minimum-norm map through the origin by SVD, as in chemotools. Zero tolerance
-  uses max(n,p) times machine epsilon as the relative rank cutoff. The specProc preset
-  centers both blocks and uses a relative cutoff of 1e-8 unless overridden.
+notes: "The default fit passes through the origin. A zero tolerance uses a relative rank cutoff of machine epsilon times the larger dimension of the source matrix."
 c_surface:
   - "n4m_domain_adaptation_ds_fit"
 estimator:

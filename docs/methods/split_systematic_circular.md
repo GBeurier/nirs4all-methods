@@ -17,9 +17,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_systematic_circular_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L162) · [`n4m_model_selection_systematic_circular_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L164) · [`n4m_model_selection_systematic_circular_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L166). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_systematic_circular_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L162) · [`n4m_model_selection_systematic_circular_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L164) · [`n4m_model_selection_systematic_circular_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L166). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SystematicCircular(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9389).
+**Python (source-verified):** [`SystematicCircular(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9443).
 
 ```python
 from n4m.roles import SystematicCircular
@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SystematicCircular.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10145).
+**JavaScript / WASM (source-verified):** [`SystematicCircular.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10163).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -91,7 +91,7 @@ Spreading calibration samples across the ordered response range without bin boun
 
 ### Limits and validation
 
-It uses y and therefore is inappropriate for a blind final test. Periodic ordering and rounding can create structure; ties are resolved by sorting behavior, and multicolumn y is rejected. The current Python binding requires y as `(n_samples, 1)` because its generic 1-D promotion creates the wrong orientation.
+The Python role accepts a one-dimensional response. Use a single response per row. The split uses y, so reserve independent data for blind testing. Periodic patterns in sorted data can distort the split.
 
 ### Implementation
 

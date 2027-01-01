@@ -11,13 +11,13 @@ Model-agnostic feature filter by variance.
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `threshold` | `double` | `0.0` | Strict population-variance cutoff in squared measurement units. |
-| `top_k` | `int` | `-1` | Number of features to retain. Minimum `-1`. |
+| `top_k` | `int` | `-1` | Keep the largest variances. Set to -1 to use the threshold instead. Minimum `-1`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_variance_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L12) · [`n4m_feature_selection_variance_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L14) · [`n4m_feature_selection_variance_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L15) · [`n4m_feature_selection_variance_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L22) · [`n4m_feature_selection_variance_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L20) · [`n4m_feature_selection_variance_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L17). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_variance_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L12) · [`n4m_feature_selection_variance_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L14) · [`n4m_feature_selection_variance_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L15) · [`n4m_feature_selection_variance_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L22) · [`n4m_feature_selection_variance_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L20) · [`n4m_feature_selection_variance_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L17). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VarianceFilter(*, threshold=0, top_k=-1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3687).
+**Python (source-verified):** [`VarianceFilter(*, threshold=0, top_k=-1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3693).
 
 ```python
 from n4m.roles import VarianceFilter
@@ -114,7 +114,7 @@ The ABI-2 implementation is the `n4m_feature_selection_variance_*` lifecycle in 
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
 ---

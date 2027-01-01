@@ -45,7 +45,7 @@ bindings:
     function: "n4m_reflectance_from_references"
     legacy_aliases: []
 publications: []
-notes: "Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. clip=unit_interval clips the fractional result to [0,1] before unit conversion (default none: the unclipped ratio); preset=plantcv sets it (PlantCV 4.7 calibrate). Width-only WTD1 state; N4ME replays the references."
+notes: ""
 c_surface: "none"
 estimator:
   kind: "estimator"

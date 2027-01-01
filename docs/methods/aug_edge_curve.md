@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_edge_curvature_*`
 
 ## Description
 
-Curved edge response artifact.
+Simulate smooth baseline curvature concentrated near the ends of the wavelength range.
 
 ## Parameters
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_edge_curvature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L90) · [`n4m_augmentation_edge_curvature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L83) · [`n4m_augmentation_edge_curvature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L95). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_edge_curvature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L90) · [`n4m_augmentation_edge_curvature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L83) · [`n4m_augmentation_edge_curvature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L95). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EdgeCurvature(*, curvature_strength=0.02, curvature_type='random', asymmetry=0, edge_focus=0.7, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1544).
+**Python (source-verified):** [`EdgeCurvature(*, curvature_strength=0.02, curvature_type='random', asymmetry=0, edge_focus=0.7, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1538).
 
 ```python
 from n4m.roles import EdgeCurvature
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.edge_artifacts.edge_curvature', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EdgeCurvature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1529).
+**JavaScript / WASM (source-verified):** [`EdgeCurvature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1523).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,29 +86,25 @@ No canonical paper defines the smile/frown/asymmetric templates. They are intern
 
 ### Mathematical principle
 
-A normalized wavelength coordinate drives a smooth edge-focused curve. `curvature_type` selects random, smile, frown, or asymmetric shape; `curvature_strength` sets amplitude, `asymmetry` differentiates left and right, and `edge_focus` concentrates the effect toward edges.
+Normalize the wavelength span to [0, 1]. Choose a smile, a frown or an asymmetric curve. Only the asymmetric curve uses `asymmetry`. Its sign is random.
+
+Map wavelength to $u=(\lambda-\lambda_{\min})/(\lambda_{\max}-\lambda_{\min})$. Let $q=2+2f$ for focus $f$ and $a$ be curvature strength. Smile and frown add $\pm2a|u-0.5|^q$. Asymmetric curvature chooses a sign and multiplies $a|u-0.5|^q$ by $1+h$ on the left and $1-h$ on the right, with uniform jitter from −0.2 to 0.2 added to the asymmetry $h$ clipped to $[-1,1]$. A common factor $1+0.1Z$, $Z\sim N(0,1)$, scales the row perturbation.
 
 ### Appropriate uses
 
-Robustness to smooth baseline curvature near the boundaries of an instrument's range.
+Simulate smooth baseline curvature concentrated near the ends of the wavelength range.
 
 ### Limits and validation
 
-Template curvature is phenomenological and depends on the supplied wavelength span. It does not estimate optical smile or detector geometry from metadata.
+Supply a finite axis in increasing or decreasing order. At the default focus and strength a smile adds about 0.0038 intensity units at each end before random scaling.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.EdgeCurvatureAugmenter`; ABI 2 family `n4m_augmentation_edge_curvature_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_edge_curvature_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/edge_artifacts/edge_curvature.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/edge_curvature.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

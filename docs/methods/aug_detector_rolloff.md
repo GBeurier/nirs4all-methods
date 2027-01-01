@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_detector_rolloff_*`
 
 ## Description
 
-Detector edge roll-off artifact.
+Simulate the rise in noise and baseline distortion at the limits of a detector's usable range.
 
 ## Parameters
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_detector_rolloff_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L56) · [`n4m_augmentation_detector_rolloff_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L49) · [`n4m_augmentation_detector_rolloff_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L61). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_detector_rolloff_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L56) · [`n4m_augmentation_detector_rolloff_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L49) · [`n4m_augmentation_detector_rolloff_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L61). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DetectorRolloff(*, detector_model='generic_nir', effect_strength=1, noise_amplification=0.02, include_baseline_distortion=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1458).
+**Python (source-verified):** [`DetectorRolloff(*, detector_model='generic_nir', effect_strength=1, noise_amplification=0.02, include_baseline_distortion=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1452).
 
 ```python
 from n4m.roles import DetectorRolloff
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.edge_artifacts.detector_rolloff', X_train, 
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`DetectorRolloff.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1451).
+**JavaScript / WASM (source-verified):** [`DetectorRolloff.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1445).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,29 +86,25 @@ No single paper defines the five detector presets in this implementation. They a
 
 ### Mathematical principle
 
-The selected InGaAs, extended InGaAs, PbS, silicon CCD, or generic NIR preset defines an optimal range, roll-off rate, and minimum sensitivity. Falling sensitivity toward the edges amplifies random noise and, when enabled, adds a small baseline distortion; `effect_strength` and `noise_amplification` scale these terms.
+Sensitivity controls the added noise and baseline. The signal itself is not multiplied by sensitivity. The optimal range (nm), decay rate (per nm) and minimum sensitivity are 1000–1600, 0.008, 0.30 for standard InGaAs, 1100–2200, 0.005, 0.20 for extended InGaAs, 1000–2800, 0.004, 0.25 for PbS, 400–900, 0.015, 0.10 for silicon and 900–1700, 0.006, 0.35 for generic NIR.
+
+For distance $d$ outside the detector's optimal wavelength interval, sensitivity is $s(d)=s_{\min}+(1-s_{\min})e^{-khd}$, where $k$ is the detector roll-off coefficient and $h$ the effect strength. Sensitivity is one within the interval. Add $\sigma_n[(\operatorname{clip}(s,0.1,1))^{-1}-1]Z$ with $Z\sim N(0,1)$ and noise control $\sigma_n$. If enabled, add a baseline of $0.01h(1-s)$.
 
 ### Appropriate uses
 
-Robustness testing near detector range limits or across detector technologies.
+Simulate the rise in noise and baseline distortion at the limits of a detector's usable range.
 
 ### Limits and validation
 
-Presets are not manufacturer response calibrations and require a meaningful wavelength axis. They should not be used to identify a detector or predict its signal-to-noise ratio.
+Supply finite, strictly increasing wavelengths in nm. Use for illustrative stress tests. The detector constants have no verified experimental source.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.DetectorRollOffAugmenter`; ABI 2 family `n4m_augmentation_detector_rolloff_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_detector_rolloff_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/edge_artifacts/detector_rolloff.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/detector_rolloff.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

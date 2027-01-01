@@ -4,20 +4,20 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_second_derivative_*`
 
 ## Description
 
-Two passes of ``np.gradient`` (shape-preserving).
+Enhance overlapping bands and suppress linear backgrounds while retaining the wavelength grid.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `delta` | `double` | `1.0` | Spacing between adjacent spectral channels in axis units. |
-| `edge_order` | `int` | `2` | Accuracy order for the one-sided differences at the spectral endpoints. Minimum `1`. Maximum `2`. |
+| `edge_order` | `int` | `2` | One-sided differences at each end. Order 1 needs at least two channels and order 2 needs at least three. Minimum `1`. Maximum `2`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_second_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L111) · [`n4m_transform_second_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L113) · [`n4m_transform_second_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_second_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L111) · [`n4m_transform_second_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L113) · [`n4m_transform_second_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SecondDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6252).
+**Python (source-verified):** [`SecondDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6295).
 
 ```python
 from n4m.roles import SecondDerivative
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SecondDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6768).
+**JavaScript / WASM (source-verified):** [`SecondDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6783).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -107,9 +107,7 @@ Second differentiation strongly amplifies high-frequency noise and assumes a uni
 
 ### Implementation
 
-`n4m.transform.smoothing.SecondDerivative` calls `n4m_transform_second_derivative_*`; both gradient passes are in `preprocessing/derivatives/second_derivative.c`.
-
-The ABI-2 implementation is the `n4m_transform_second_derivative_*` lifecycle in libn4m.
+Use the same spacing and endpoint order for both passes.
 
 ### Sources and provenance
 
@@ -117,14 +115,9 @@ https://numpy.org/doc/stable/reference/generated/numpy.gradient.html; https://gi
 
 ## Qualification
 
-Primary reference: prospectr::gapDer(m=2, w=1, s=1) 0.2.8.
-Partial output: the interior columns 2..p-3 (zero-based), where both gradient passes are central differences, for any delta and edge_order. gapDer(X, m=2, w=1, s=1, delta.wav=delta) applies the filter (1, 0, -2, 0, 1)/4 divided by delta^2. The two edge columns per side follow the edge_order rule of the repeated gradient and are outside this reference.
+Comparison with [prospectr::gapDer(m=2, w=1, s=1) 0.2.8](https://cran.r-project.org/package=prospectr).
 
-For a quadratic with order-two edges and uniform spacing, every second derivative equals twice the quadratic coefficient.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_second_derivative_is_exact_for_a_quadratic_with_order_two_edges`
+The comparison covers interior channels where both passes use centred differences. It excludes the first and last two channels.
 
 
 ---

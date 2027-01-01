@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_kmeans_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L124) · [`n4m_model_selection_kmeans_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L127) · [`n4m_model_selection_kmeans_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_kmeans_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L124) · [`n4m_model_selection_kmeans_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L127) · [`n4m_model_selection_kmeans_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KMeans(*, test_size=0.25, seed=None, max_iter=100, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9219).
+**Python (source-verified):** [`KMeans(*, test_size=0.25, seed=None, max_iter=100, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9273).
 
 ```python
 from n4m.roles import KMeans
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`KMeans.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9986).
+**JavaScript / WASM (source-verified):** [`KMeans.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10004).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -94,11 +94,11 @@ Selecting observed spectra near cluster centers as a representative training sub
 
 ### Limits and validation
 
-Deduplication can yield fewer training samples than requested when centroids choose the same row. Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn KMeans. With the same initial centres, R `stats::kmeans(algorithm = 'Lloyd')` selects the same rows when the number of clusters is at most half the rows; at 30 clusters of 40 rows the two Lloyd fits stop in different partitions.
+If several centroids choose the same row, deduplication reduces the training count. Scaling and the random seed affect the result.
 
 ### Implementation
 
-Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 family `n4m_model_selection_kmeans_{create,split,destroy}`. Primary reference: scikit-learn `KMeans` with explicit starting centres and one Lloyd fit (shared initialisation, `bindings/python/tests/test_catalog_splitter_references.py::test_kmeans_representatives_with_shared_initial_centroids`). Secondary reference: R `stats::kmeans(algorithm = 'Lloyd')` (R 4.3.3, `iter.max = 100`) with the native k-means++ centres passed as `centers` and the training rows taken as the observed row nearest to each fitted centre, `equivalent-on-domain` (clusters at most half the rows): identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 clusters of 40 to 200 rows (`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kmeans_matches_r_lloyd_on_clustered_rows`).
+The reference for clustering is scikit-learn 1.4.2 `KMeans` with the same initial centres and one Lloyd fit. The full splitter also selects observed representatives. No published implementation of the complete procedure has been verified.
 
 The ABI-2 implementation is the `n4m_model_selection_kmeans_*` lifecycle in libn4m.
 

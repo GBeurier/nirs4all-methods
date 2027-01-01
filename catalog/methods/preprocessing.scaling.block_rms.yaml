@@ -41,7 +41,7 @@ bindings:
     function: "n4m_block_rms"
     legacy_aliases: []
 publications: []
-notes: "Train-fitted scalar block RMS normalization: s=sqrt(sum(X_train^2)/n_train), without implicit centering. Transform divides a source block by its fitted scalar; an all-zero block keeps scale one. Width and scalar are persisted as BRS1 state; optional y is ignored. No new public ABI symbol or host numerical implementation."
+notes: ""
 c_surface: "none"
 estimator:
   kind: "estimator"

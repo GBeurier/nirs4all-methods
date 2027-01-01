@@ -51,11 +51,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Lafaye de Micheaux, P., Liquet, B. and Sutton, M. (2019). PLS for Big Data: A unified parallel algorithm for regularised group PLS. Statistics Surveys 13, 119-149. https://doi.org/10.1214/19-SS125"
-notes: >-
-  Mode A with symmetric deflation and a choice of NIPALS or SVD. predict regresses the response on
-  the X scores by least squares. scikit-learn multiplies the X rotations by the loadings of the Y
-  scores instead (preset scikit_learn_1_9_1). That prediction depends on the unit of X and can be
-  worse than the mean.
+notes: "By default prediction regresses responses on X scores. The scikit_learn_1_9_1 preset applies the Y loadings to X scores. With unscaled X the latter prediction depends on the units of X."
 c_surface:
   - "n4m_model_fit"
 estimator:

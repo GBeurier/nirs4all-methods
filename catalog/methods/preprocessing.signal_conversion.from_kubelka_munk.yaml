@@ -45,7 +45,7 @@ bindings:
     function: "n4m_from_kubelka_munk"
     legacy_aliases: []
 publications: []
-notes: "Inverse Kubelka-Munk function through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = 1 / (1 + F + sqrt(F (F + 2))), the root in (0, 1] of F = (1 - R)^2 / (2 R), written without cancellation. is_percent scales the output by 100. F < 0 gives NaN; NaN propagates. Width-only WTD1 state."
+notes: ""
 c_surface: "none"
 estimator:
   kind: "estimator"

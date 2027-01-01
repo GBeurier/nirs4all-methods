@@ -4,7 +4,7 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_selection_aom_chain_fixed_fit_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L427). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_aom_chain_fixed_fit_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L427). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`AOMFixedCandidate(*, op_kinds=None, param_offsets=None, chain_params=(), head='ridge', param=0.1, center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L23).
 
@@ -105,28 +105,36 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `head` | `enum` | `"ridge"` | Type of final regression fit for the declared preprocessing chain. Values are `ridge`, `pls`. |
 | `param` | `double` | `0.1` | Ridge penalty or PLS component count, according to the final head. Minimum `0.0`. |
 | `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
-| `scale_x` | `bool` | `true` | Divide centred predictors by their calibration standard deviations when enabled. |
+| `scale_x` | `bool` | `true` | Divide each centred output column of the chain by its training standard deviation (divisor n for ridge and n−1 for PLS). |
 | `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
-| `scale_y` | `bool` | `true` | Scale response columns using variation in the calibration set. |
+| `scale_y` | `bool` | `true` | For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge predictions are unchanged by response scaling. |
 | `moment_policy` | `enum` | `"auto"` | Does not change the result. It chooses how validation scores are computed, and one fixed chain has none. Values are `auto`, `materialized`, `force`. |
 
 ## Explanations
 
 ### Bibliographic source
 
-No single canonical paper defines this fixed-candidate ABI wrapper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Fit one already-selected strict AOM chain and head on the supplied calibration data. The operation separates candidate choice from the final refit, preserving the selected chain's configuration and prediction surface.
 
+For a declared sequence of linear preprocessing operators $A_1,\ldots,A_s$, fit the selected head on their composed spectral view. A ridge head with penalty $\lambda$ minimizes calibration squared error plus $\lambda\|b\|_2^2$, with $b$ the head coefficient vector.
+
 ### Appropriate uses
+
+Fit an already selected preprocessing chain and calibration head on the available training spectra.
 
 Materializing a model selected by a prior, recorded search or by an external validation protocol.
 
+This operation performs no independent model selection and cannot repair leakage in the upstream choice. Its result is valid only for the recorded chain/head parameters and compatible input wavelength layout.
+
 ### Limits and validation
 
-This operation performs no independent model selection and cannot repair leakage in the upstream choice. Its result is valid only for the recorded chain/head parameters and compatible input wavelength layout.
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -138,12 +146,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_metho
 
 ## Qualification
 
-The primary reference uses sklearn.linear_model.Ridge on explicit identity or derivative chain (composed stock primitives).
-Fixed central difference with centered ridge.
+Comparison with sklearn.linear_model.Ridge on explicit identity or derivative chain.
 
 ## Catalog note
 
-Native final-only reusable fit for one already-selected caller-provided strict-linear AOM chain/head/parameter. This is the individual winner reuse surface behind `NativeAOMFixedCandidateRegressor(fit_mode="final_only")` and the final model-building step of `NativeAOMScreenRefitRegressor`: it fits the selected Ridge lambda or PLS component count on all training rows, folds transformed coefficients back into original input space, and returns final predictions, input_coefficients and intercept without running CV. It is not a ranking endpoint: OOF/fold outputs are empty and CV score fields are NaN unless a higher-level wrapper injects an exact-CV score that was already verified by `aom_refit_candidates`.
+Fit the specified chain and regression on all training rows. The result includes predictions, coefficients in the original coordinates and an intercept. No validation score is computed.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_sweep_timing.py`
 

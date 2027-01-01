@@ -1,11 +1,10 @@
 # `vissa_select` — VISSA — Variable Iterative Space-Shrinkage
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (Deng et al. vissa.m (2014))
 
 ## Description
 
-VISSA-PLS — Variable Iterative Space Shrinkage (§49)
+Search for informative wavelength subsets by progressively reducing the candidate space.
 
 ### Parameters
 
@@ -14,8 +13,8 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
 | `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
 | `pretreatment` | `enum` | `"center"` | Center or autoscale the calibration block. Values are `center`, `autoscaling`. |
-| `n_submodels` | `int` | `5000` | Number of fixed-column-count binary masks evaluated at each inner step. Minimum `2`. |
-| `ratio` | `double` | `0.05` | Fraction of best-performing candidate subsets contributing to the next sampling weights. Minimum `0.0`. Maximum `1.0`. |
+| `n_submodels` | `int` | `5000` | Masks per step. With the default ratio of 0.05 use at least 40. Minimum `2`. |
+| `ratio` | `double` | `0.05` | Fraction in (0, 1] used to update the weights. The default search requires floor(n_submodels × ratio) ≥ 2. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `procedure` | `enum` | `"nested_shrinking_rounds"` | Use nested shrinking rounds from the 2014 authors’ code of Deng et al. or select the top frequencies. Values are `nested_shrinking_rounds`, `frequency_top_k`. |
 | `top_k` | `int` | `0` | Fixed number of wavelengths in the auswahl preset. Zero takes half. Minimum `0`. |
@@ -28,41 +27,56 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 VISSA | `procedure=frequency_top_k`, `cutoff_order=median_partition` | `pretreatment=autoscaling`, `n_submodels=1000` |
-| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 VISSA | `procedure=frequency_top_k`, `cutoff_order=median_partition` | `n_submodels=1000` |
+| `auswahl_0_9` | auswahl 0.9.0 VISSA | `procedure=frequency_top_k` | `pretreatment=autoscaling`, `n_submodels=1000` |
+| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 VISSA | `procedure=frequency_top_k` | `n_submodels=1000` |
 
 ## Explanations
 
 ### Bibliographic source
 
-Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. Verified primary link: [https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).
+Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. DOI [https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).
 
 ### Mathematical principle
 
-Each step draws `n_submodels` sub-models (5000) by weighted binary matrix sampling: variable j enters a sub-model with its current weight. Every sub-model is scored by its minimum RMSECV over 1 to `n_components` components (`n_folds` folds, centred or autoscaled data); the new weight of a variable is its frequency in the best `ratio` (5 %) of the sub-models. A step is kept only while it lowers the mean RMSECV of the best sub-models. Outer rounds repeat these inner shrinking steps on the variables of weight 1 and stop at the first round that does not improve the RMSECV; the selection is the last improving variable space.
+Use weighted binary sampling with a fixed inclusion count for each variable and independently permute the inclusion columns. Use the best mask from the final inner step to propose the next outer subset. Reject an outer round that does not improve the validation score.
+
+For a binary matrix of candidate masks, independently shuffle each column while preserving its prescribed number of ones. Evaluate the calibration prediction error row by row to update the sampling weights. The auswahl preset sets the next quota for wavelength $j$ to $\lfloor B\overline{m}_j\rfloor$, where $B$ is the number of masks and the mean uses the lowest-error masks. Keep the previous quotas if the mean error stabilizes or the next quotas include too few wavelengths. The largest retained quotas define a fixed-size support.
 
 ### Appropriate uses
 
-Iteratively shrinking the variable space by weighted binary matrix sampling while the RMSECV of the best sub-models improves.
+Search for informative wavelength subsets by progressively reducing the candidate space.
 
 ### Limits and validation
 
+Iteratively shrinking the variable space by weighted binary matrix sampling while the RMSECV of the best sub-models improves.
+
 Thousands of sub-models per step make it costly; sampling weights are path-dependent and stochastic, so reported subsets need independent assessment.
+
+The auswahl 0.9.0 comparison covers frequencies and iteration counts in four cases. Two cases have ties at the selection cutoff.
 
 ### Implementation
 
-`cpp/src/core/vissa_selection.cpp`, a port of the authors' MATLAB code of 3 April 2014 that the paper links (`vissa.m`, `vissa_round.m`, `plscvfold.m`). Primary reference: that code (SourceForge `multivariate-analysis`, VISSA.rar), run in GNU Octave; it is not redistributed, and the harness reads it from the `N4M_SELECTOR_REFERENCES` directory, pinned by SHA-256. The later File Exchange version (BSD-2, August 2014) is a different procedure. The auswahl profile uses fixed-cardinality ranking and an integer-truncated resampling quota. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The calculation is implemented in `cpp/src/core/vissa_selection.cpp`.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/vissa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vissa_selection.cpp).
 
+## Qualification
+
+Comparison with [Deng et al. vissa.m (2014)](https://sourceforge.net/projects/multivariate-analysis/files/VISSA/).
+
+**Compared outputs**  
+Selected variables, RMSECV per round, final RMSECV and mean RMSECV per step.
+
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L686). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L686). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VISSA(*, n_components=10, n_folds=5, pretreatment='center', n_submodels=5000, ratio=0.05, seed=0, procedure='nested_shrinking_rounds', top_k=0, max_iter=100, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9015).
+**Python (source-verified):** [`VISSA(*, n_components=10, n_folds=5, pretreatment='center', n_submodels=5000, ratio=0.05, seed=0, procedure='nested_shrinking_rounds', top_k=0, max_iter=100, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9069).
 
 ```python
 from n4m.roles import VISSA
@@ -98,7 +112,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VISSA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9771).
+**JavaScript / WASM (source-verified):** [`VISSA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9789).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -132,19 +146,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — Deng et al. vissa.m (2014) (GNU Octave, authors-code): The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3. A stock run with unmodified helper and no recording shadows reproduces the selected support and package CV results. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — auswahl 0.9.0 VISSA (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No tie crosses the retained frequency cutoff or the elite MSE cutoff. 2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

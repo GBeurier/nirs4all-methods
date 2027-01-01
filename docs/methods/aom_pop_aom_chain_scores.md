@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AomChainScores(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', pls_score_mode='cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L149).
+**Python (source-verified):** [`AomChainScores(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', pls_score_mode='cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L146).
 
 ```python
 from n4m.roles import AomChainScores
@@ -51,7 +51,7 @@ result = n4m.procedure('aom_pop.aom_chain_scores', X, params, [], y, aux);
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Assign each row to a fold from 0 to 4. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AomChainScores.run(X, y, { foldIds: fold_ids })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L183).
+**JavaScript / WASM (source-verified):** [`AomChainScores.run(X, y, { foldIds: fold_ids })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L180).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -100,9 +100,9 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `pls_components` | `int_array` | `[]` | Candidate numbers of PLS components to evaluate. Minimum `1`. |
 | `heads` | `enum` | `"ridge"` | Regression head or family of regression heads to evaluate. Values are `ridge`, `pls`, `ridge_pls`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `scale_x` | `bool` | `true` | Divide each centred output column of the chain by its training standard deviation (divisor n for ridge and n−1 for PLS). |
 | `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
-| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `scale_y` | `bool` | `true` | For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge predictions are unchanged by response scaling. |
 | `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
 | `pls_score_mode` | `enum` | `"cv"` | Select exact fold-wise cross-validation or approximate generalized cross-validation for screening. Values are `cv`, `gcv_proxy`. |
 
@@ -110,19 +110,27 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-This original batch role exposes the Methods AOM score-only calculation. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-Given explicit chain descriptors, Ridge or PLS candidate grids, and fold IDs for the calibration population, return candidate observations ordered by chain and grid. The candidate score table contains candidate ID, chain ID, head ID, head parameter, and loss. Exact CV scores and PLS GCV proxy scores have separate declared policies.
+Compare candidate preprocessing chains crossed with their declared head settings on the same calibration population. Exact cross-validation estimates prediction error on held-out folds. A GCV option approximates prediction error for screening the PLS candidates.
+
+Given observed $y_i$ and fold-held-out predictions $\hat y_{i,-f(i)}$ for candidate $c$, the exact squared-error score is $\sum_i(y_i-\hat y_{i,-f(i)}(c))^2$. The alternative approximate GCV score is used to screen, followed by exact validation of survivors when requested.
 
 ### Appropriate uses
 
-Score finite preprocessing banks while leaving candidate retention, exact rescoring, and final refit to the campaign scheduler.
+Estimate the predictive error of competing preprocessing chains without choosing or refitting a final model.
+
+Use to compare a large finite bank on the same calibration set. Approximate GCV is useful for screening candidates before a common exact cross-validation comparison.
 
 ### Limits and validation
 
-Proxy screening can change retention. The role leaves fitted coefficients and both prediction fields empty. A named original control checks two chains and two Ridge strengths against independently fitted training folds.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -134,12 +142,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cp
 
 ## Qualification
 
-The primary reference uses sklearn Ridge + NumPy finite differences (composed stock primitives).
-Fold-local centered ridge RMSE for the identity and central difference.
+Comparison with sklearn Ridge + NumPy finite differences.
 
 ## Catalog note
 
-Score-only transport for exact or proxy-ranked explicit AOM chain batches. Fold IDs address the calibration population. This procedure never fits or returns a selected model.
+Supply a fold number for each spectrum. The result lists candidate losses without fitting a final model.
 
 _Timing benchmark_: `benchmarks/cross_binding/run_diagnostic_qualification.py`
 

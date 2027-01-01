@@ -1,12 +1,10 @@
 # `pls_diagnostic_dmodx` — DModX (distance to the model in X)
 
-_Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
+_Group_: **Diagnostic**
 
 ## Description
 
 PLS Distance-to-Model X (§9)
-
-> **Registry note** — mdatools has no native DModX; the R script computes it from `$xdecomp$Q` and the same dof formula pls4all uses.
 
 ### Parameters
 
@@ -41,17 +39,12 @@ Current implementation: [cpp/src/core/pls_diagnostics.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L925). Use the linked public header for the exact signature, configuration, and result handles.
 
-[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).
+[See the PLS diagnostics examples](diagnostics_pls_diagnostics.md#api-surface).
 
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-08) — R `mdatools::pls` with `predict()$xdecomp$T2 / $Q`. DModX is derived locally from $Q + DOF. mdatools uses different SIMPLS deflation / normalization conventions than pls4all, so cross-implementation parity is qualitative.
-
+:::{card} Reference calculation
+R mdatools 0.15.0 provides T² and Q. It has no DModX output. An analytic calibration example checks DModX.
 :::
 
 ### Benchmarks

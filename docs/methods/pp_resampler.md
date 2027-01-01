@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_resampler_*`
 
 ## Description
 
-Interpolate spectra from a fitted source wavelength grid to a target grid.
+Put spectra acquired on different wavelength grids onto a common target grid.
 
 ## Parameters
 
@@ -20,16 +20,16 @@ Interpolate spectra from a fitted source wavelength grid to a target grid.
 | `extrapolate` | `bool` | `false` | Continue the interpolation rule outside the available wavelength range. |
 | `tgt_min` | `double` | `0.0` | First wavelength of the generated target grid. |
 | `tgt_step` | `double` | `1.0` | Wavelength spacing of the generated target grid. |
-| `tgt_n` | `int` | `0` | Number of positions on the generated target grid. Minimum `0`. |
+| `tgt_n` | `int` | `0` | Number of generated positions. Set the origin and step in the same units as the source axis. Minimum `0`. |
 | `axis_unit` | `enum` (optional) | `"unspecified"` | Unit used to interpret wavelength coordinates and explicit grid settings. Values are `unspecified`, `nm`, `um`, `cm-1`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_resampler_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L13) · [`n4m_transform_resampler_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L21) · [`n4m_transform_resampler_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L22) · [`n4m_transform_resampler_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L25) · [`n4m_transform_resampler_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L27) · [`n4m_transform_resampler_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_resampler_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L13) · [`n4m_transform_resampler_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L21) · [`n4m_transform_resampler_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L22) · [`n4m_transform_resampler_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L25) · [`n4m_transform_resampler_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L27) · [`n4m_transform_resampler_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Resampler(*, target_wavelengths=(), method='linear', crop_min=0, crop_max=0, use_crop=False, fill_value=0, bounds_error=False, extrapolate=False, tgt_min=0, tgt_step=1, tgt_n=0, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6553).
+**Python (source-verified):** [`Resampler(*, target_wavelengths=(), method='linear', crop_min=0, crop_max=0, use_crop=False, fill_value=0, bounds_error=False, extrapolate=False, tgt_min=0, tgt_step=1, tgt_n=0, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6596).
 
 ```python
 from n4m.roles import Resampler
@@ -66,7 +66,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Choose new wavelengths inside the measured range.
 
-**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7121).
+**JavaScript / WASM (source-verified):** [`Resampler.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7136).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -104,11 +104,11 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Give wave
 
 ### Bibliographic source
 
-No single canonical paper: the supported linear, nearest, and not-a-knot cubic interpolants follow SciPy interpolation semantics documented at https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html.
+For the interpolation rules see [SciPy 1.17.1 interp1d](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html).
 
 ### Mathematical principle
 
-Fit stores a strictly increasing or strictly decreasing source wavelength grid, optional crop indices, and target bracketing. Transform evaluates each row on configured target wavelengths by linear, nearest, or not-a-knot cubic interpolation, with explicit fill/extrapolation rules.
+Interpolate each spectrum on the target grid using linear, nearest, zero-order, quadratic or cubic interpolation. Supply target positions or generate them from `tgt_min`, `tgt_step` and `tgt_n`. With no target grid, keep the available source positions.
 
 ### Appropriate uses
 
@@ -116,13 +116,11 @@ Harmonizing spectra acquired on different physical wavelength grids before trans
 
 ### Limits and validation
 
-Both grids must be ordered and represent the same physical coordinate. Extrapolation is poorly constrained; cubic interpolation can overshoot and resampling introduces correlated errors.
+Outside the source range the default silently writes zero. This is a fill value, not a measurement. Keep the target inside the available range, choose a fill value or set `bounds_error=True`. Specifying only `tgt_n` creates positions 0, 1, 2, … and can give an entire row of zeros on a wavelength axis.
 
 ### Implementation
 
-`n4m.transform.resampling.Resampler` wraps `n4m_transform_resampler_*`; cached brackets and all three interpolation paths are in `resampling/resampler.c`. External-reference parity (project 1.5.2, parity/spectral_conversions): scipy `interp1d` (linear, nearest) identical and `CubicSpline` (not-a-knot) within 3e-15 relative.
-
-The ABI-2 implementation is the `n4m_transform_resampler_*` lifecycle in libn4m.
+The source axis must be strictly increasing or decreasing. Quadratic interpolation needs at least three source positions after cropping. Cubic interpolation needs at least four.
 
 ### Sources and provenance
 
@@ -130,18 +128,9 @@ https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpli
 
 ## Qualification
 
-Primary reference: scipy.interpolate.interp1d 1.17.1.
-Linear, nearest and not-a-knot cubic interpolation on explicit ascending physical axes. The bounds probes cover exact nearest ties and explicit fill.
+Comparison with [scipy.interpolate.interp1d 1.17.1](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html).
 
-[Package source or manual](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html)
-
-Stock interp1d along channels. The related SDK operator is binding evidence.
-
-Linear, nearest and cubic on irregular nm, µm and cm⁻¹ grids.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Nine of nine pass; linear and nearest exact. Cubic maximum absolute 4.44089e-16 and relative 5.65113e-15. Midpoint and explicit fill probes are exact.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_resampler`
+The comparison covered linear, nearest and cubic interpolation on increasing axes, including nearest-neighbour ties and explicit fill values.
 
 
 ---

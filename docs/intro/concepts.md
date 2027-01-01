@@ -1,77 +1,59 @@
 # How we validate scientifically
 
-Every method in nirs4all Methods is checked against the software that
-chemometricians already use. This page explains the ideas behind that check,
-so that the results on the catalogue, the matrix and the method pages can be
-read with confidence.
+The campaign checks methods against independent implementations where
+available. A separate check compares language bindings with native C++.
 
 ## Paper defaults
 
-A method's defaults are the ones its original paper describes: the same
-equations, the same order of operations and the same default parameters, such
-as the window of a smoothing filter or the stopping rule of an iterative
-algorithm. When a paper leaves a choice open, the method page says which choice
-n4m makes and why. You can always change a parameter; the defaults are simply
-the published method.
+Read the method page for the equations, defaults and choices left open by
+the publication. Record the version and the parameter values when you fit
+a model. Defaults can change across releases.
 
 ## References
 
-A **reference** is a published implementation of the same method, usually the
-package that most users run: for example pls or prospectr in R, scikit-learn or
-pybaselines in Python, or the authors' own MATLAB code.
-
-- The **main reference** is the implementation closest to the paper, often the
-  authors' own code or the most widely cited package.
-- **Secondary references** are other widely used packages for the same method.
-  Each has a separate flag and explanation. The main reference determines
-  the method verdict.
-
-The exact package, version and function of every reference appear on the
-method page. A method with no published implementation is called
-**original**: it is checked with mathematical controls and known solutions
-instead of another package.
+A **primary reference** supplies the independent comparison for a specified
+operation. It can be a package function, the authors' code or a documented
+combination of published operations. Some methods have several primary
+profiles. **Secondary references** provide additional comparisons and receive
+separate flags. **Original** means the complete profile lacks a qualified
+primary reference, even if a paper exists or one stage can be checked.
 
 ## What "agreement" means
 
 The same inputs are given to n4m and to the reference, and their outputs are
 compared number by number.
 
-- For continuous outputs, such as corrected spectra, predictions or scores,
-  the tolerance is 1e-12 plus 1e-12 times the absolute reference value.
-- For discrete outputs, such as selected wavelengths, classes, clusters or the
-  samples in a calibration split, they must be **identical**.
+- For ordinary binary64 arrays the initial check allows `1e-12` plus
+  `1e-10` times the absolute reference value. Direct agreement for the
+  published status uses `1e-12` for both terms.
+- Discrete outputs are checked under their specified equivalence rule.
+  For example, a partition can be identical after renumbering clusters.
 
 Where possible, each comparison is made twice: once directly, and once with
-n4m running inside the reference's own language (R, Python or Octave), so that
+n4m running inside the reference's own language (for example R, Python or Octave), so that
 the reference and n4m read exactly the same data in the same environment. The
 column **Where it ran** of the run details tells whether each function was
 called directly, as in your own script, or as a step of a nirs4all pipeline.
 
 ## Package presets
 
-Packages sometimes depart from the paper: a different default, an extra
-normalisation step, or a known defect. When you need to match results obtained
-earlier with such a package, a **preset** makes n4m behave like that package,
-defects included. For example, `preset="multiblock_0_8_10"` reproduces the R
-package multiblock, version 0.8.10. The method page lists the presets
-available for each method, and the
-<a href="../divergence-register.html">Reference problems</a> page describes
-what each package does differently.
+A named `preset` selects the conventions of a particular package version.
+Check the method page for the available settings and the
+<a href="../divergence-register.html">Reference problems</a> page for
+differences in defaults, equations or numerical behaviour.
 
 ## Reading the status
 
-The primary reference determines the method's status. Each secondary reference
-has its own flag, so you can see which package disagrees and why. A comparison
-uses the same inputs and checks every output. For a reference value $b$, the
-allowed absolute difference is $10^{-12} + 10^{-12}|b|$. Labels, variable
-selections and sample partitions must match exactly.
+After coverage checks, the least favourable primary result determines the
+status. The [protocol](../benchmarks/protocol.md) explains the exceptions.
 
-- **Pass** means the primary comparison agrees.
-- **Pass · reference variant** means a package differs from the paper and
-  n4m reproduces the package rule with the corresponding settings.
+- **Pass** means agreement or independently verified rounding.
+- **Pass · reference variant** means n4m reproduces a documented convention
+  with the corresponding settings.
 - **Pass · faulty reference** means an independent high-precision calculation
-  or a verified optimum supports n4m and shows where the reference is wrong.
-- **Original** means there is no independent implementation of the complete
+  or a verified optimum supports n4m on the recorded difference.
+  The matrix calls this a numerical control. Read the explanation for the cause.
+- **Original** means there is no qualified independent implementation of the complete
   profile. Tests check the equations or a known solution. A comparison of
   one stage alone cannot establish equivalence of the full method.
 
@@ -80,22 +62,20 @@ explain and for a failed comparison. No method has either in the current
 campaign: {{ campaign_pass }} methods pass, {{ campaign_deviates }} pass with a reference variant,
 {{ campaign_faulty }} pass with a faulty reference, and {{ campaign_original }} are original.
 
-## The same result in every language
+## Comparing languages and builds
 
-The numerical work is written once, in C++. Every language calls that same
-code, and the campaign checks that each language, and each optional faster
-build, gives the same result as the standard C++ build on every test dataset.
-The matrix lists the hosts and builds actually checked for each method.
+The matrix summarizes the measured checks against the standard C++ build.
+A pass applies to the tested inputs, fields and tolerances. Coverage varies
+by binding and build.
 
 ## Where the results appear
 
 - The <a href="../index.html">catalogue</a> shows each method's status and its
   largest difference with the references that agree with it; a flagged
   reference's own deviation is shown separately, and the **?** button explains
-  each flag in one sentence.
+  the difference.
 - The <a href="../validation.html">matrix</a> shows, for every method, one
   column per reference, then one column per language and per build.
 - The <a href="../divergence-register.html">Reference problems</a> page lists
-  the differences that packages do not disclose, and separately the choices
-  they document.
+  documented conventions, numerical differences and faults.
 - The [protocol](../benchmarks/protocol.md) describes how the campaign is run.

@@ -30,8 +30,8 @@ parity:
       kind: "independent_reference"
       reference: "mdatools::pls and predict.pls (stock extremes limits) 0.15.0."
       scenario: "Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm."
-      output: "T2, Q, reference T2 and Q, and stock extremes limits."
-      metric: "4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage."
+      output: "Calibration and monitoring T² and Q, plus limits for ddmoments, ddrobust, chisq and jm."
+      metric: "Across four comparisons the largest absolute difference was 2.49e-14 and the largest relative difference was 1.04e-14. An analytic example checks empirical limits and alarms."
       test: "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring"
     - id: "analytic_diagnostic_v1"
       operation: "measure"
@@ -50,7 +50,7 @@ bindings: {}
 publications:
   - "Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product monitoring. Journal of Quality Technology 28(4), 409-428. https://doi.org/10.1080/00224065.1996.11979699"
   - "Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937"
-notes: "Fits PLS on the reference rows and scores a separate monitoring cohort. The default uses centered sample score variance and type-7 empirical quantiles, with strict exceedance alarms. Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm. 4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage."
+notes: "Fit PLS on calibration data and monitor independent spectra. The data-driven limits use a joint alarm. The empirical, chisq and jm limits use separate tests."
 c_surface:
   - "n4m_metrics_pls_monitoring_run"
 estimator:

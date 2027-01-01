@@ -1,10 +1,8 @@
 # Methods documentation
 
-nirs4all Methods is one reference source for spectroscopy and chemometrics
-methods. Each method follows its paper, is checked against the published
-implementations that scientists already use, and is available in many
-programming languages from the same validated core. Read the pages below in
-order for a first visit.
+nirs4all Methods provides numerical methods for spectroscopy and chemometrics.
+The catalogue documents their defaults, language interfaces and comparisons
+with published implementations or mathematical controls.
 
 1. [What nirs4all Methods is, and why](intro/overview.md): what this means for
    your results, and the difference between a language binding and a full SDK.
@@ -66,7 +64,7 @@ The main Python framework: datasets, modelling pipelines and predictions.
 :::
 :::{grid-item-card} nirs4all-formats
 :link: https://nirs4all-formats.readthedocs.io/en/latest/
-Readers for about 58 spectrometer and spectroscopy file formats.
+Readers for spectrometer and spectroscopy file formats.
 :::
 :::{grid-item-card} nirs4all-io
 :link: https://nirs4all-io.readthedocs.io/en/latest/
@@ -74,7 +72,7 @@ Assembles spectra, reference values and metadata into a dataset.
 :::
 :::{grid-item-card} nirs4all-datasets
 :link: https://nirs4all-datasets.readthedocs.io/en/latest/
-A curated catalogue of published NIRS datasets, each with its DOI.
+A curated catalogue of published NIRS datasets, with source information.
 :::
 :::{grid-item-card} nirs4all-core
 :link: https://nirs4all-core.readthedocs.io/en/latest/
@@ -82,7 +80,7 @@ The shared core of the nirs4all SDKs, for Rust, Python, R, JavaScript and MATLAB
 :::
 :::{grid-item-card} dag-ml
 :link: https://dag-ml.readthedocs.io/en/latest/
-Runs model training, cross-validation and selection reproducibly, without data leakage.
+Runs model training, cross-validation and selection.
 :::
 :::{grid-item-card} dag-ml-data
 :link: https://dag-ml-data.readthedocs.io/en/latest/

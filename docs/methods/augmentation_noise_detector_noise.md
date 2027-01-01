@@ -1,12 +1,12 @@
-# `detector_noise` — n4m.augmentation.noise.detector_noise
+# `detector_noise` — Photodetector noise in electrons
 
-_Namespace_: **`n4m.augmentation.noise`** · _Fully-qualified_: `n4m.augmentation.noise.detector_noise` · _Catalog id_: `augmentation.noise.detector_noise`
+_Python_ `n4m.roles.DetectorNoise` · _Catalogue ID_ `augmentation.noise.detector_noise`
 
 ## API surface
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`DetectorNoise(*, signal='absorbance', reference_electrons=1000000, dark_electrons=0, shot_noise=True, read_noise=100, flicker_noise=0, flicker_exponent=1, full_well=0, adc_bits=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1793).
+**Python (source-verified):** [`DetectorNoise(*, signal='absorbance', reference_electrons=1000000, dark_electrons=0, shot_noise=True, read_noise=100, flicker_noise=0, flicker_exponent=1, full_well=0, adc_bits=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1787).
 
 ```python
 from n4m.roles import DetectorNoise
@@ -35,7 +35,7 @@ result = n4m.procedure('augmentation.noise.detector_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`DetectorNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1824).
+**JavaScript / WASM (source-verified):** [`DetectorNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1818).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,19 +86,57 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ### Mathematical principle
 
-Turn the light of each channel into electrons, add shot, dark, read and 1/f noise, then saturate and round.
+Each channel becomes a count of electrons. The steps follow the linear camera model of EMVA 1288:
+
+1. The light and the dark current give a mean count, and the shot noise draws a Poisson number with this mean.
+2. Normal read noise is added, then 1/f noise that links neighbouring channels.
+3. The count is limited to the full well and rounded to the steps of the converter.
+4. The mean dark count is taken off, and the count is divided by the count of the white reference.
+
+For absorbance, a count below one electron is set to one before the logarithm. `reference_electrons` therefore
+sets the largest absorbance that can come out.
+
+Let $T_{ij}$ be the transmittance or reflectance of channel $j$ in spectrum $i$, or $10^{-A_{ij}}$ for an
+absorbance $A_{ij}$. $N_0$ is `reference_electrons` and $D$ is `dark_electrons`. The count is
+
+$$
+n_{ij}=\operatorname{Poisson}(N_0T_{ij}+D)+\sigma_rZ_{ij}+F_{ij},
+$$
+
+with $Z_{ij}$ standard normal and $\sigma_r$ `read_noise`. Its variance without $F$ is $N_0T_{ij}+D+\sigma_r^2$. The
+noise of an absorbance is then close to $\sqrt{N_0T+D+\sigma_r^2}/(\ln(10)\,N_0T)$.
+
+$F$ is the noise of Timmer and König, for channels read one after the other:
+
+$$
+F_{ij}=\sigma_f\sum_{k=1}^{p}q_k\Bigl(a_{ik}\cos\frac{\pi jk}{p}+b_{ik}\sin\frac{\pi jk}{p}\Bigr),\qquad
+q_k^2=\frac{k^{-\beta}}{\sum_{m=1}^{p}m^{-\beta}},
+$$
+
+where $p$ is the number of channels, $j$ counts from zero, $a_{ik}$ and $b_{ik}$ are standard normal, $\sigma_f$ is
+`flicker_noise` and $\beta$ is `flicker_exponent`. The expected mean square of $F$ is $\sigma_f^2$.
+
+With a full well $W$, the count is limited to $[0,W]$. With $B$ bits, it is rounded to a multiple of $W/(2^B-1)$. The
+output is $T'=(n-D)/N_0$ or $A'=-\log_{10}T'$.
 
 ### Appropriate uses
 
-Noise that depends on the light, as in an instrument.
+Add the noise of a photodetector to spectra, from a count of electrons: shot, dark, read and 1/f noise, saturation and the steps of the converter.
 
 ### Limits and validation
 
-The noise of the reference scan is not added. One value of each setting holds for all channels.
+Use when the noise must depend on the light as in an instrument: dark channels get much more noise in
+absorbance than bright ones. Set `reference_electrons` to the electrons collected from the white reference in one
+channel. With shot noise alone, the signal-to-noise ratio of the white reference is the square root of this number.
+
+The noise of the reference scan itself is not added. Use `gaussian_noise` for noise that follows the spread of each
+spectrum. Dark current is a mean of `dark_electrons` with its own shot noise, taken off after the measurement.
+
+With the same seed, simulated counts agree with NumPy 2.4.6 for Poisson and normal draws, saturation and rounding. The distribution and variance agree with GalSim 2.8.5 on 40,000 draws at three light levels. The flicker noise agrees with an inverse Fourier transform in NumPy to within $8.5\times10^{-14}$ electrons. Its structure function agrees with colorednoise 2.2.0 to within 3 percent.
 
 ### Implementation
 
-The PCG64 stream of a seed gives the Poisson matrix, the read noise matrix, then the 1/f noise, each only when it is used. The first two are the draws of numpy.random.default_rng.
+The calculation is implemented in `cpp/src/core/augmentation/noise/detector_noise.cpp`.
 
 ### Sources and provenance
 
@@ -106,8 +144,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-The primary reference uses numpy.random.Generator poisson and standard_normal, numpy.fft.irfft, numpy.clip and numpy.rint (composed stock primitives).
-The linear camera model of EMVA 1288 with the same PCG64 seed, and the 1/f noise of Timmer and Koenig (1995).
+Comparison with numpy.random.Generator poisson and standard_normal, numpy.fft.irfft, numpy.clip and numpy.rint 2.4.6.
+
+The check uses the EMVA 1288 linear camera model and the same PCG64 seed for the noise draws.
+
+`bindings/python/tests/test_synthesis_references.py:test_detector_noise_numpy`
 
 ## Catalog note
 

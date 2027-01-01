@@ -1,20 +1,18 @@
 # `mb_pls` — Multi-block PLS (Westerhuis 1998)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
- · _Parity reference_: **published reference, recorded draws** (MBAnalysis::MBPLS)
+ · _Parity reference_: **published reference** (MBAnalysis::MBPLS)
 
 ## Description
 
-MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
-
-> **Registry note** — Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.
+Fit a joint latent calibration while limiting the contribution of blocks with many wavelengths.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `block_weighting` | `enum` | `"sqrt_width"` | Choose how width or calibration inertia determines the magnitude of each centred feature block. Values are `sqrt_width`, `none`, `sum_squares`, `uniform_inertia`. |
+| `block_weighting` | `enum` | `"sqrt_width"` | By default divide by the square root of block width. As in R multiblock 0.8.10 `ssq`, `sum_squares` divides by $S_b$ and leaves sum of squares $1/S_b$. Use `uniform_inertia` for equal total variance across blocks. Values are `sqrt_width`, `none`, `sum_squares`, `uniform_inertia`. |
 | `solver` | `enum` | `"nipals"` | Select the inner PLS algorithm, using NIPALS or SIMPLS on the concatenated calibrated blocks. Values are `nipals`, `simpls`. |
 | `max_iter` | `int` | `500` | Maximum NIPALS iterations per latent component. Minimum `1`. |
 | `tol` | `double` | `1e-06` | Positive threshold on the squared distance between successive normalized weights. Minimum `0`. |
@@ -63,8 +61,7 @@ Use for aligned spectral ranges or measurements from several instruments. Choose
 
 ### Limits and validation
 
-Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.
-With `scale_y=True`, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14, directly and through the pipeline of the R SDK.
+For unequal block widths, the default weighting changes predictions relative to unweighted blocks. Match the block weights and response scaling before comparing fits.
 
 ### Implementation
 
@@ -80,26 +77,14 @@ Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/ni
 
 ## Qualification
 
-Primary reference: MBAnalysis::MBPLS 2.1.1.
-Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE, or scale.Y=TRUE with scale_y=true. Use block_weighting=none for unequal widths.
-
-[Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
-
-- Secondary: multiblock::mbpls + predict.mbpls 0.8.10 (`known-divergence`). The stock prediction method preprocesses the supplied query block independently.
-  All eight stock held-out cells fail, maximum 1.02829 absolute and 53.0232 relative.
-
-Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
-Held-out predictions.
-
-Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [MBAnalysis::MBPLS 2.1.1](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MBPLS(*, n_components=2, block_weighting='sqrt_width', solver='nipals', max_iter=500, tol=1e-06, standardize=False, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4367).
+**Python (source-verified):** [`MBPLS(*, n_components=2, block_weighting='sqrt_width', solver='nipals', max_iter=500, tol=1e-06, standardize=False, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4373).
 
 ```python
 from n4m.roles import MBPLS
@@ -168,21 +153,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. With scaled responses, four cells with two responses in different units pass, maximum absolute 3.42e-13 and relative 4.07e-14.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
-
-- **Parity evidence** — Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-- **Parity evidence** — With scale_y=True, predictions for two responses match scale.Y=TRUE at 2 and 3 components. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_scaled_responses_match_mbanalysis`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

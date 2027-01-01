@@ -1,11 +1,10 @@
 # `spa_select` — SPA — Successive Projections Algorithm
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (octave::spa.m (stock))
 
 ## Description
 
-SPA Successive Projections
+Select wavelengths with low collinearity using successive projections and prediction-error checks.
 
 ### Parameters
 
@@ -29,7 +28,7 @@ SPA Successive Projections
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 SPA | `procedure=fixed_length_pls`, `null_projection=first_remaining` | — |
+| `auswahl_0_9` | auswahl 0.9.0 SPA | `procedure=fixed_length_pls` | — |
 
 ## Explanations
 
@@ -45,32 +44,49 @@ Paiva, H. M., Soares, S. F. C., Galvão, R. K. H. & Araújo, M. C. U. (2012). *A
 
 The authors' spa.m (Araújo et al. 2001, with the variable elimination of Galvão et al. 2008). X is mean-centred, and divided by its sample standard deviation with `autoscaling`. From every start column k, which is first rescaled to twice the largest column norm, the projection chain is the column-pivot order of a QR factorisation (LAPACK dgeqp3/dlaqp2 order, first m_max pivots). Each chain prefix of m_min..m_max columns is scored by the PRESS of an MLR with intercept on raw X: on the validation rows, or by leave-one-out cross-validation without them. The first minimum over the prefix length, then over the start, gives the phase-2 subset. The elimination ranks its columns by |b_j·s_j| of the calibration MLR and keeps the smallest number of most relevant columns, at least m_min, whose PRESS falls below PRESS_min·F_0.75(e, e), with e the number of prediction errors. `m_max = 0` selects min(N − 2, K) with leave-one-out and min(N − 1, K) with a validation set. The authors also allow N − 1 under leave-one-out, which gives underdetermined fits; the native method refuses it. The estimator role takes the validation rows from `fold_ids == validation_fold`, or uses leave-one-out when `validation_fold` is −1.
 
+Starting from a selected column, project each remaining candidate onto the complement of the current direction and choose the largest remaining projection norm. Use validation prediction error to select among candidate chains and simplify the retained subset. With auswahl 0.9.0, form raw fixed-length chains by modified Gram–Schmidt. For unit direction $u$, replace each residual $x_j$ by $x_j-u(u^\top x_j)$. Use the chain with lowest mean fold PLS MSE for the requested wavelength budget.
+
 ### Appropriate uses
 
-Selecting minimally collinear wavelengths for compact spectrometer or interpretable calibration designs.
+Select wavelengths with low collinearity using successive projections and prediction-error checks.
 
 ### Limits and validation
 
+Selecting minimally collinear wavelengths for compact spectrometer or interpretable calibration designs.
+
 SPA's projection criterion is only indirectly response-aware and the starting variable/target subset size can change the result.
 
-preset=auswahl_0_9 follows auswahl 0.9.0 SPA. Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order. Choose top_k (zero takes half), n_components, cv and scale. Scaling acts on PLS calibration only; m_min, m_max, autoscaling and elimination govern the authors’ profile.
 
-Primary reference is the authors’ SPA GUI in GNU Octave. R plsVarSel 0.10.0 spa_pls is sub-window permutation analysis, a different method.
+The current GUI ships as p-code and is not runnable.
+
+The sources carry no redistribution licence: they are pinned by hash and fetched at run time, never committed.
+
+The comparison checks the wavelengths retained before and after the final elimination step.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/spa_selection.cpp`.
+The calculation is implemented in `cpp/src/core/spa_selection.cpp`.
+
+The fit requires a varying response. The comparison with the authors’ SPA code covers both the second-stage and final selections. The auswahl 0.9.0 preset uses fixed-length PLS cross-validation.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spa_selection.cpp).
 
+## Qualification
+
+Comparison with [octave::spa.m](https://www.ele.ita.br/~kawakami/spa/).
+
+The comparison covers both the second-stage and final selections.
+
+`benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L151) · [`n4m_feature_selection_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L737). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L151) · [`n4m_feature_selection_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L737). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPA(*, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, n_components=2, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8668).
+**Python (source-verified):** [`SPA(*, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, n_components=2, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8722).
 
 ```python
 from n4m.roles import SPA
@@ -106,7 +122,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9387).
+**JavaScript / WASM (source-verified):** [`SPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9405).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -140,23 +156,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — octave::spa.m (stock) (GNU Octave, authors-code): Original gui_spa.zip SHA-256-pinned spa.m, projections_qr.m and validation.m in GNU Octave 10.3.0 with statistics 1.7.7. Plotting and progress shims only. Both returned support sets are measured. The 56 archived holdout and leave-one-out cases compare both supports exactly. The native and published calls use the same calibration matrix.
-
-- **Secondary** — auswahl 0.9.0 SPA (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Parity evidence** — Both support sets match exactly in all 56 cells. Projection and PRESS traces remain native diagnostics. `benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-- 📐 **`ref.matlab_gui_spa`** (matlab · gui_spa) — `gui_spa` sha256:fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173 · exact selected-variable set (Jaccard = 1) — Stock spa.m with leave-one-out validation and final elimination.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::spa_pls` — sub-window permutation analysis, a different method under the SPA acronym (known divergence).
-
-:::
 
 ### Benchmarks
 

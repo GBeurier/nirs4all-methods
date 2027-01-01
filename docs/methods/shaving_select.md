@@ -1,20 +1,19 @@
 # `shaving_select` — Shaving (recursive elimination)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 shaving)
 
 ## Description
 
-Repeated shaving of variables
+Remove weak wavelengths progressively while tuning the PLS component count by validation error.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
-| `method` | `enum` | `"SR"` | Statistics used to rank active wavelengths before removing a fraction. Values are `SR`, `VIP`, `sMC`, `LW`, `RC`. |
-| `prop` | `double` | `0.2` | Proportion of active variables proposed for elimination at a shaving step. Minimum `0.0`. Maximum `1.0`. |
-| `min_left` | `double` | `2.0` | Smallest number of wavelengths allowed to remain after shaving. Minimum `0.0`. |
+| `method` | `enum` | `"SR"` | Rank by selectivity ratio (SR), VIP, absolute loading weight (LW) or absolute regression coefficient (RC). The fit refuses sMC. Values are `SR`, `VIP`, `LW`, `RC`. |
+| `prop` | `double` | `0.2` | Fraction to remove at each step, strictly between zero and one. |
+| `min_left` | `double` | `2.0` | Positive minimum retained size. Values below one specify a fraction. |
 | `comp_type` | `enum` | `"CV"` | Rule for choosing the number of latent components during shaving. Values are `CV`, `max`. |
 | `n_segments` | `int` | `10` | Number of cross-validation segments used to compare PLS calibrations. Minimum `2`. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
@@ -29,32 +28,45 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Repeated shaving of variables, as R plsVarSel `shaving` (Mehmood et al. 2012, 2020). At each step a kernel PLS model is cross-validated, with components chosen by CV or fixed. The variables are ranked by the filter: selectivity ratio on raw X, VIP, |loading weights| or |regression coefficients| (sMC is refused). The max(1, round(prop * left)) lowest are removed until `min_left` remain, a fraction of the columns when below 1. The subset at the last minimum CV RMSE is selected. The direct C signature is (X, Y, n_components, method, prop, min_left, comp_type, n_segments, seed): the seed draws the random CV segments, and the role adapter also takes `fold_ids`.
+Use the chosen importance statistic to remove weak wavelengths in successive steps. Evaluate candidate retained subsets on the same validation plan and select a component count using the chosen rule.
+
+At each step, fit the current PLS calibration, remove the declared fraction of least useful variables according to the chosen ranking, and validate each retained subset and its eligible component count by prediction error.
 
 ### Appropriate uses
 
-Backward elimination of low-importance wavelengths to trace a nested sequence of compact PLS models.
+Remove weak wavelengths progressively while tuning the PLS component count by validation error.
 
 ### Limits and validation
 
-Removed variables cannot re-enter and correlated importance rankings are unstable; subset choice can overfit CV.
+Use to trace a sequence of smaller PLS models. Deleted variables cannot return. The selectivity ratio uses the original X, so adding a constant can change the ranking.
 
-The primary is R plsVarSel 0.10.0 `shaving` (pls 2.8-5), written by the method authors; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 9.99e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/shaving_selection.cpp`.
+The calculation is implemented in `cpp/src/core/shaving_selection.cpp`.
+
+The comparison with plsVarSel 0.10.0 `shaving` uses identical validation groups.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/shaving_selection.cpp).
 
+## Qualification
+
+Comparison with [plsVarSel 0.10.0 shaving](https://cran.r-project.org/package=plsVarSel).
+
+**Compared outputs**  
+Selected variables and the per-step CV RMSE, component count and retained-variable count, best step and error.
+
+`benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L324) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L768). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L324) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L768). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Shaving(*, n_components=10, method='SR', prop=0.2, min_left=2, comp_type='CV', n_segments=10, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8596).
+**Python (source-verified):** [`Shaving(*, n_components=10, method='SR', prop=0.2, min_left=2, comp_type='CV', n_segments=10, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8650).
 
 ```python
 from n4m.roles import Shaving
@@ -90,7 +102,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Shaving.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9296).
+**JavaScript / WASM (source-verified):** [`Shaving.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9314).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -124,17 +136,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — plsVarSel 0.10.0 shaving (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

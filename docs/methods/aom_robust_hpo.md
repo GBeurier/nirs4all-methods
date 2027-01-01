@@ -4,9 +4,9 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_selection_robust_hpo_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L469). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_robust_hpo_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L469). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AOMRobustHPO(*, profile='compact', cv=5, heads='ridge_pls')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1308).
+**Python (source-verified):** [`AOMRobustHPO(*, profile='compact', cv=5, heads='ridge_pls')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1302).
 
 ```python
 from n4m.roles import AOMRobustHPO
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRobustHPO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1294).
+**JavaScript / WASM (source-verified):** [`AOMRobustHPO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1288).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -90,19 +90,27 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No single canonical paper defines this ABI-2 compact/wide screen. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-Evaluate a finite bank of strict-linear spectral chains with Ridge and/or PLS heads by contiguous-fold CV RMSE, select the minimum-score tuple, refit on all calibration rows, and fold its linear coefficients back to the original feature space.
+The fixed ridge penalties are 1e-4, 0.01, 1 and 100. PLS tests 2, 4 and 8 components, plus 12 in the wide profile. Spectra are centred without scaling, so the penalties depend on the units of X. The search uses ordinary RMSE, with no robust weighting. It refits the winning model on all training rows.
+
+Compare candidate configurations using the arithmetic mean of their contiguous-fold RMSEs. Candidate restrictions bound the search space and can exclude a better calibration outside the bank.
 
 ### Appropriate uses
 
-Fast, reproducible comparison of a declared preprocessing bank when the final model must remain a replayable linear predictor.
+Select a spectral preprocessing and model configuration by a declared calibration search.
+
+Use for a bounded search in which all candidates can be compared on the same contiguous folds. Interpret the selected candidate using outer validation or an independent test set.
 
 ### Limits and validation
 
-Candidate selection must be nested inside external validation. Native v1 excludes stateful, sample-fitted, nonlinear, and source-routed transformations; a CUDA build does not make the complete candidate bank a fused GPU search.
+Folds are contiguous. Shuffle independent samples first if sorted by response.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -114,7 +122,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_robust_h
 
 ## Catalog note
 
-Native strict-linear AOM robust-HPO screen over compact/wide preprocessing banks and Ridge/PLS heads. Compact has 12 chains; wide has 31 strict-linear chains, including Gaussian, FCK and Whittaker variants. Exposes input_coefficients plus intercept for replay in original feature space and backs NativeAOMRobustHPORegressor. Builds in CPU and CUDA-enabled libn4m configurations; native v1 is not the fused batched GPU grinder.
+The search compares fixed grids. Its loss is ordinary RMSE and gives no special protection against outliers.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_robust_hpo_timing.py`
 

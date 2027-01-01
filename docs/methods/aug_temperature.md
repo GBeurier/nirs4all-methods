@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_temperature_*`
 
 ## Description
 
-Temperature-induced shift, intensity and broadening perturbations.
+Explore how temperature changes may shift, broaden and rescale near-infrared bands.
 
 ## Parameters
 
@@ -24,9 +24,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_temperature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L21) · [`n4m_augmentation_temperature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L13) · [`n4m_augmentation_temperature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_temperature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L21) · [`n4m_augmentation_temperature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L13) · [`n4m_augmentation_temperature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1700).
+**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1694).
 
 ```python
 from n4m.roles import Temperature
@@ -57,7 +57,7 @@ result = n4m.procedure('augmentation.environmental.temperature', X_train, params
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`Temperature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1708).
+**JavaScript / WASM (source-verified):** [`Temperature.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1702).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -93,27 +93,32 @@ No publication canonically defines the six coefficient presets used here. This i
 
 Use fixed `temperature_delta` or draw one from `temp_low`–`temp_high`. In six built-in O–H/C–H/N–H/water regions, sigmoid windows blend coefficient-scaled wavelength shift, intensity change, and Gaussian broadening. With `region_specific=False`, averages of those coefficients act over the full axis.
 
+For a change $D$ in °C, the three coefficients $a,b,c$ give a shift $aD$ nm and gain $1+bD$. Only warming adds blur. For a region of width $W$ nm the added variance is $(W/4)^2[(1+cD)^2-1]$ in nm². Divide by the squared local wavelength step to obtain channel variance. Weight shifts, gain changes and added variances by smooth regional windows and divide by the larger of one and the sum of weights. Overlapping regions thus share the effect.
+
+| Region | Range (nm) | Shift (nm/°C) | Intensity (per °C) | Broadening (per °C) |
+|---|---:|---:|---:|---:|
+| O–H first overtone | 1400–1520 | −0.30 | −0.002 | 0.001 |
+| O–H combination | 1900–2000 | −0.40 | −0.003 | 0.0012 |
+| C–H first overtone | 1650–1780 | −0.05 | −0.0005 | 0.0008 |
+| N–H first overtone | 1490–1560 | −0.20 | −0.0015 | 0.001 |
+| Free water | 1380–1420 | −0.10 | 0.003 | 0.0008 |
+| Bound water | 1440–1500 | −0.35 | −0.004 | 0.0015 |
+
 ### Appropriate uses
 
-Qualitative robustness experiments for temperature-sensitive NIR band positions and shapes.
+Explore how temperature changes may shift, broaden and rescale near-infrared bands.
 
 ### Limits and validation
 
-The coefficients are presets, not fitted thermodynamic parameters. Physical wavelengths are required; data outside the encoded regions receive little or averaged effect. Changes below 0.01 degree-equivalent are ignored.
+Supply finite, strictly increasing wavelengths in nm. Use these coefficients for sensitivity studies. Their experimental basis is unverified. The default temperature change is zero. Enable range sampling to draw from −5 to +5 °C by default.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.TemperatureAugmenter`; ABI 2 family `n4m_augmentation_temperature_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_temperature_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/environmental/temperature.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/environmental/temperature.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

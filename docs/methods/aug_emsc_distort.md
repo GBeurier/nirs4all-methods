@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_emsc_distort_*`
 
 ## Description
 
-Random EMSC-like multiplicative, additive and polynomial distortion.
+Stress-test a calibration against linked gain and baseline scatter effects.
 
 ## Parameters
 
@@ -16,16 +16,16 @@ Random EMSC-like multiplicative, additive and polynomial distortion.
 | `add_high` | `double` | `0.05` | Maximum allowed additive scatter offset. |
 | `polynomial_order` | `int` | `2` | Highest degree of the wavelength-dependent additive baseline. Minimum `0`. |
 | `polynomial_strength` | `double` | `0.02` | Amplitude scale of the polynomial background. Minimum `0.0`. |
-| `correlation` | `double` | `0.3` | Strength and sign of the dependence. Positive values shift offsets downward for gains above one before clipping. |
+| `correlation` | `double` | `0.3` | Positive values lower the expected offset for gains above the midpoint of the gain interval. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_emsc_distort_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L56) · [`n4m_augmentation_emsc_distort_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L47) · [`n4m_augmentation_emsc_distort_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_emsc_distort_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L56) · [`n4m_augmentation_emsc_distort_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L47) · [`n4m_augmentation_emsc_distort_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`EMSCDistort(*, mult_low=0.9, mult_high=1.1, add_low=-0.05, add_high=0.05, polynomial_order=2, polynomial_strength=0.02, correlation=0.3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2107).
+**Python (source-verified):** [`EMSCDistort(*, mult_low=0.9, mult_high=1.1, add_low=-0.05, add_high=0.05, polynomial_order=2, polynomial_strength=0.02, correlation=0.3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2101).
 
 ```python
 from n4m.roles import EMSCDistort
@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.scattering.emsc_distort', X_train, struct()
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2153).
+**JavaScript / WASM (source-verified):** [`EMSCDistort.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2147).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -91,27 +91,23 @@ Martens & Stark (1991), *Extended multiplicative signal correction and spectral 
 
 Normalize wavelength to $t\in[-1,1]$. Draw clipped multiplicative $b_i$ and an additive $a_i$ whose mean is correlated with the standardized $b_i$ deviation. For orders $k=1..q$, draw $c_{ik}\sim N(0,s^2/k)$ and return $X'_i=a_i+b_iX_i+\sum_k c_{ik}t^k$.
 
+Convert each gain and offset interval into a normal midpoint and a standard deviation equal to one quarter of its span, then clip each draw to its interval. Given the clipped gain $b$, offset midpoint $\mu_a$, offset deviation $\sigma_a$, gain midpoint $\mu_b$, gain deviation $\sigma_b$ and correlation control $\rho$, the conditional offset before clipping has mean $\mu_a-\rho\sigma_a(b-\mu_b)/\sigma_b$ and standard deviation $\sigma_a\sqrt{1-\rho^2}$. The standardized gain deviation is zero when its scale vanishes.
+
 ### Appropriate uses
 
-Training against correlated additive, multiplicative, and smooth baseline scatter effects.
+Stress-test a calibration against linked gain and baseline scatter effects.
 
 ### Limits and validation
 
-Ranges are converted to mean and one-quarter-range standard deviations, then clipped; they are not uniform draws. Required wavelengths must span a nonzero range.
+Supply a finite increasing or decreasing wavelength axis spanning a nonzero range. Use for correlated offset and gain changes with a smooth baseline.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.EMSCDistortionAugmenter`; ABI 2 family `n4m_augmentation_emsc_distort_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_emsc_distort_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/emsc_distort.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/emsc_distort.h; https://doi.org/10.1016/0731-7085(91)80188-F
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

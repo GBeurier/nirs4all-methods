@@ -4,20 +4,20 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_crop_*`
 
 ## Description
 
-Slice wavelength columns in the half-open interval ``[start, end)``.
+Retain a contiguous set of measured channels for calibration or inspection.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `start` | `int` (required) | `—` | Initial channel boundary of the retained wavelength interval. Minimum `0`. |
-| `end` | `int` (required) | `—` | Upper channel boundary of the retained grid interval. Minimum `-1`. |
+| `end` | `int` (required) | `—` | Exclusive upper index. Use -1 to include the last channel. Values beyond the width also include the last channel. Minimum `-1`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_crop_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L35) · [`n4m_transform_crop_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L37) · [`n4m_transform_crop_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L38) · [`n4m_transform_crop_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_crop_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L35) · [`n4m_transform_crop_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L37) · [`n4m_transform_crop_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L38) · [`n4m_transform_crop_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CropTransformer(*, start=None, end=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6466).
+**Python (source-verified):** [`CropTransformer(*, start=None, end=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6509).
 
 ```python
 from n4m.roles import CropTransformer
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CropTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6993).
+**JavaScript / WASM (source-verified):** [`CropTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7008).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -111,9 +111,7 @@ Indices are positions, not physical wavelengths; grids must already be consisten
 
 ### Implementation
 
-`n4m.transform.resampling.CropTransformer` wraps `n4m_transform_crop_*`; the copy and bounds checks are in `preprocessing/resampling/crop.c`.
-
-The ABI-2 implementation is the `n4m_transform_crop_*` lifecycle in libn4m.
+The first retained channel is `start`. The upper endpoint is excluded. A slice cannot start beyond the last channel.
 
 ### Sources and provenance
 
@@ -121,18 +119,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: numpy.ndarray.__getitem__ 1.26.4.
-Three starts and endpoints, including oversized and omitted endpoints, on three widths.
-
-[Package source or manual](https://numpy.org/doc/1.26/user/basics.indexing.html)
-
-Half-open column slice; end=-1 maps to an omitted endpoint. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+Comparison with [numpy.ndarray.__getitem__ 1.26.4](https://numpy.org/doc/1.26/user/basics.indexing.html).
 
 Three starts and endpoints, including oversized and omitted endpoints, on three widths.
-Entire output matrix.
-
-9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
 ---

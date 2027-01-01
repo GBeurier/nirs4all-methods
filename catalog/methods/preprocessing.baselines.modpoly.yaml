@@ -61,7 +61,7 @@ bindings: {}
 publications:
   - "Lieber, C. A. and Mahadevan-Jansen, A. (2003). Automated Method for Subtraction of Fluorescence from Biological Raman Spectra. Applied Spectroscopy 57(11), 1363-1367. https://doi.org/10.1366/000370203322554518"
   - "Gan, F., Ruan, G. and Mo, J. (2006). Baseline correction by improved iterative polynomial fitting with automatic threshold. Chemometrics and Intelligent Laboratory Systems 82(1-2), 59-65. https://doi.org/10.1016/j.chemolab.2005.08.009"
-notes: "Modified polynomial baseline. The defaults follow the papers: reference_spectrum = original clips against the original spectrum and stop_rule = paper stops when no fit point lies above it or the number of such points is unchanged (Lieber and Mahadevan-Jansen 2003, tol unused); reference_spectrum = previous clips against the previous working spectrum and stops at a relative baseline change below tol with b_0 the input spectrum (Gan, Ruan and Mo 2006 Eq. 6). The compatibility options reproduce the reference packages: stop_rule = spectrum_change is R baseline::modpolyfit (primary, within the budget, max absolute 5.5e-13 on 12 cells) and stop_rule = baseline_change is pybaselines modpoly (use_original True or False, within the budget). The packages cite the papers but stop differently; parity/discrepancy_register.json lists the differences. Releases before 1.7.0 used the previous-spectrum rule with the pybaselines stop only. N4ME records reference_spectrum and stop_rule."
+notes: "By default, clip against the original spectrum and stop when the count of points where the fit exceeds the spectrum is zero or unchanged. This stopping rule ignores tol."
 c_surface:
   - "n4m_transform_modpoly_create"
   - "n4m_transform_modpoly_create_v2"

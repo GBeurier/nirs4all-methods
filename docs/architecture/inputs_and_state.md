@@ -1,7 +1,7 @@
 # Inputs, fitted state and model exchange
 
 A method ID identifies a native algorithm. A reference identifies a separate
-implementation, frozen output or analytic witness used to check a particular
+implementation, frozen output or analytic result used to check a particular
 operation. A binding identifies the path a host uses to execute Methods.
 These identities are recorded separately so that a binding-to-native agreement
 and a comparison with an independent library can be reviewed individually.
@@ -21,16 +21,14 @@ estimator roles. Read the method page to choose the applicable contract.
 
 ## Reading a comparison
 
-Start with the method, operation and scenario. The dataset seed identifies
-the generated input. A stochastic method can also have its own algorithm
+Start with the method, operation and scenario. Reproducing generated input requires the generator, its parameters and
+the dataset seed. A stochastic method can also have its own algorithm
 seed. A binding delta compares outputs with the native result. A reference
 delta compares the named operands using the reported metric and tolerance.
 For held-out prediction profiles, the score measures prediction error against
 held-out responses.
 
-The method catalog links each observation to its evidence and all available
-builds. Missing results and expected refusals remain visible alongside
-successful comparisons. [Validation protocol](../benchmarks/protocol.md) ·
+[Validation protocol](../benchmarks/protocol.md) ·
 [Comparison data contract](../dashboard_contract.md)
 
 ## Exchanging a fitted model

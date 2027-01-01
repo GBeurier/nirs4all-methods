@@ -4,7 +4,7 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_fanova_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L44) · [`n4m_fanova_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L45) · [`n4m_fanova_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L73). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_fanova_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L44) · [`n4m_fanova_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L45) · [`n4m_fanova_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/fanova.h#L73). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`fanova(X: ArrayLike, y: ArrayLike, feature_types: ArrayLike, bounds: ArrayLike, *, n_trees: int = 32, max_depth: int | None = None, min_samples_leaf: int = 2, max_features: int = 0, seed: int | None = None, max_order: int = 2, max_marginal_evaluations: int = 1000000, X_valid: ArrayLike | None = None, y_valid: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L229).
 
@@ -14,7 +14,7 @@ from n4m.component_analysis import fanova
 result = fanova(X, y, feature_types, bounds)
 ```
 
-Enable the fANOVA backend. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count.
+Use a build with N4M_WITH_RFR=ON and check the returned state. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count.
 
 **R (source-verified):** [`fanova(x, y, feature_types, bounds, x_validation = NULL, y_validation = NULL, num_trees = NULL, max_depth = NULL, min_samples_leaf = NULL, max_features = NULL, seed = NULL, max_order = NULL, max_marginal_evaluations = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/fanova.R).
 
@@ -23,7 +23,7 @@ library(n4m)
 result <- fanova(settings, losses, feature_types, bounds)
 ```
 
-Use a build with fANOVA enabled. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
+Use a build with N4M_WITH_RFR=ON. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
 
 **MATLAB / Octave (source-verified):** [`n4m.fanova(x, y, feature_types, bounds, x_validation, y_validation, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/fanova.m).
 
@@ -32,7 +32,7 @@ addpath('bindings/matlab');
 result = n4m.fanova(settings, losses, feature_types, bounds);
 ```
 
-Use a build with fANOVA enabled. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
+Use a build with N4M_WITH_RFR=ON. Supply one row per trial, its validation loss, and the type and bounds of each parameter.
 
 **JavaScript / WASM (source-verified):** [`fanova(X, y, featureTypes, bounds)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/componentAnalysis.ts).
 
@@ -43,7 +43,7 @@ await n4m.loadModule();
 const result = n4m.fanova(X, y, featureTypes, bounds);
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Enable the fANOVA backend. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count. Supply featureTypes as a Uint32Array.
+Use matrices with rows, cols and a row-major Float64Array named data. Use a build with N4M_WITH_RFR=ON and check the returned state. Use one trial per row of X, a score column y and two bounds per parameter. Code continuous parameters as zero and categorical ones by their category count. Supply featureTypes as a Uint32Array.
 
 **Rust (source-verified):** [`n4m::component_analysis::fanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/component_analysis.rs).
 
@@ -93,11 +93,11 @@ Descriptive surrogate attribution of observed pipeline, component or hyperparame
 
 ### Limits and validation
 
-Correlated or conditional parameters can make the product measure include unsupported combinations. Fractions describe the fitted surrogate and are not causal effects. Tree sample SD is variability across normalized trees, not an SE or confidence interval. Constant trees are excluded and counted; constant responses and noninformative forests withhold attribution. Training RMSE is descriptive; optional validation RMSE and R-squared do not confer a generalization guarantee. The host owns matching and dependence policy.
+The shares describe the fitted forest. Even with random responses, a simulation of 400 trials assigned 12% to 19% of the variance to each of three parameters. Supply `X_valid` and `y_valid`. Avoid interpreting the shares when validation R² is near zero or negative. The domain assumes independent parameters. Variation across trees is not a confidence interval.
 
 ### Implementation
 
-An optional compile-time C++17 backend vendors only the reviewed BSD-3-Clause header closure of automl/random_forest_run at 1ba17650e734edd3ea536efc91d32815c4874e72, including cereal BSD-3-Clause and RapidJSON MIT headers and notices. No Python fanova code is used. The native adapter independently implements the decomposition, preserves strides and output atomicity, bounds tree and query resources, and retains backend-unavailable C ABI stubs by default. Tests include additive, XOR, category, constant, repeated-fit, holdout, stride, seed, invalid-input and budget cases.
+Use a library built with `N4M_WITH_RFR=ON`. Check `result['state']` first. The Python function returns `'unavailable'` if the backend is absent.
 
 ### Sources and provenance
 

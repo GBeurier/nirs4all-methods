@@ -57,7 +57,7 @@ notes: >-
   reliability)). Each member votes for variables whose absolute reliability meets
   or exceeds its cutoff, and the n_ensembles (K) votes keep a feature when its
   fraction reaches vote_threshold (rho). A tiny positive rho retains the union of
-  member selections. See the parity profile for the controlled plsVarSel stage check.
+  member selections.
 c_surface:
   - "n4m_feature_selection_emcuve_select_v2"
   - "n4m_feature_selection_emcuve_select"

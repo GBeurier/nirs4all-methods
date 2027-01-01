@@ -53,7 +53,7 @@ _DIRECT = {
         "componentAnalysis.ts",
         "fanova(X, y, featureTypes, bounds)",
         (
-            "Enable the fANOVA backend. Use one trial per row of X, a score column y and two bounds per "
+            "Use a build with N4M_WITH_RFR=ON and check the returned state. Use one trial per row of X, a score column y and two bounds per "
             "parameter. Code continuous parameters as zero and categorical ones by their category count."
         ),
     ),
@@ -62,7 +62,7 @@ _DIRECT = {
         "componentAnalysis.ts",
         "mixedEffects(X, y, groups)",
         (
-            "Enable the mixed-effects backend. Include any intercept in the design matrix X. "
+            "Use a build with N4M_WITH_MIXEFF=ON and check the returned state. Include any intercept in the design matrix X. "
             "Give each row a response y and a group code."
         ),
     ),
@@ -116,7 +116,7 @@ _DATA = {
     "diagnostics.correlation_test": (
         "values",
         "y",
-        "Use two columns of paired measurements, values and y.",
+        "Pass one column in values and the paired measurements in y.",
     ),
     "diagnostics.classification_metrics": (
         "predicted_codes",
@@ -146,7 +146,7 @@ _DATA = {
     "diagnostics.regression_scores": (
         "predictions",
         "observed",
-        "Align one column of held-out predictions with measured values in sample order.",
+        "Align predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.",
     ),
     "model_selection.normalize_loss": (
         "losses",
@@ -161,7 +161,7 @@ _DATA = {
     "model_selection.relative_gain": (
         "losses",
         "",
-        "Supply two columns of positive losses, baseline first and candidate second.",
+        "The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.",
     ),
     "preprocessing.signal_conversion.component_mixture": (
         "X_train",
@@ -189,12 +189,15 @@ _HINTS = {
     "splitters.binned_strat_group_kfold": "The default five folds need at least five groups.",
     "splitters.spxy_g_fold": "The default five folds need at least five groups.",
     "utilities.transfer_metrics": "The default ten neighbours need more than 20 spectra in X and in X_target.",
-    "diagnostics.cluster_jaccard_matrix": "Give the cluster counts of the two partitions.",
-    "diagnostics.factor_association_exact": "Use a small sample so all distinct permutations can be enumerated.",
-    "models.multiblock.o2pls": "Use a multivariate response block y_train with at least three columns.",
-    "preprocessing.alignment.cow_align": "The default interval spans 32 channels.",
+    "diagnostics.adjusted_rand_index": "The role requires X only for the row count. Pass any matrix with one row per sample.",
+    "diagnostics.cluster_jaccard_matrix": "The role requires X only for the row count. Pass any matrix with one row per sample. Give both cluster counts.",
+    "diagnostics.factor_association_exact": "The role requires X only for the row count. Pass any matrix with one row per sample. Use integer codes for categorical y.",
+    "models.multiblock.o2pls": "The default fit needs at least four columns in each block.",
+    "preprocessing.alignment.cow_align": "The default interval spans 32 channel spacings. Supply at least 33 channels.",
     "selection.irf": "Allow at least 29 channels for the 20 initial windows of width 10.",
     "splitters.kbins_stratified": "Use enough samples in each response bin to form both subsets.",
+    "models.pls.pls_canonical": "Use at least two response columns for the default two components.",
+    "models.pls.pls_svd": "Use at least two response columns for the default two components.",
     "models.specialized.tensor_pls": "Each row is a flattened sample of dimensions mode_j by mode_k.",
     "preprocessing.signal_conversion.reflectance_from_references": "Supply a white reference value for each channel.",
     "preprocessing.signal_conversion.splice_correction": "Give the detector join positions in the units of the axis.",
@@ -257,6 +260,26 @@ def _direct(method: dict, binding: dict) -> list[dict[str, str]]:
         return [_python(binding, f"{fit}(X_train, y_train)", code, hint)]
 
     call, file, js_call, hint = _DIRECT[key]
+    code = "result = " + call
+    if key == "diagnostics.explain.tree_shap":
+        code = """import numpy as np
+from n4m.explain import TreeEnsemble
+
+# forest is a fitted single-output scikit-learn RandomForestRegressor.
+trees = [model.tree_ for model in forest.estimators_]
+left = np.concatenate([t.children_left for t in trees])
+ensemble = TreeEnsemble(
+    tree_offsets=np.cumsum([0] + [t.node_count for t in trees]),
+    feature=np.where(left < 0, -1, np.concatenate([t.feature for t in trees])),
+    threshold=np.concatenate([t.threshold for t in trees]),
+    left=left,
+    right=np.concatenate([t.children_right for t in trees]),
+    cover=np.concatenate([t.weighted_n_node_samples for t in trees]),
+    value=np.concatenate([t.value[:, 0, 0] for t in trees]),
+    n_outputs=1,
+    tree_scale=1 / len(trees),
+)
+result = tree_shap(X, ensemble)"""
     if not call.startswith(name + "("):
         raise ValueError(f"{key} does not match the Python export {name}")
     prefix = "await " if js_call.startswith("explainModel(") else ""
@@ -268,7 +291,7 @@ def _direct(method: dict, binding: dict) -> list[dict[str, str]]:
         "model_selection.mixed_effects": " Use a BigInt64Array for the data in the groups matrix.",
     }
     return [
-        _python(binding, call, "result = " + call, hint),
+        _python(binding, call, code, hint),
         _javascript(
             file,
             js_call,
@@ -322,10 +345,14 @@ def examples(method: dict) -> list[dict[str, str]]:
     required = {
         k for k, status in role.get("inputs", {}).items() if status == "required"
     }
+    if key == "diagnostics.pls_diagnostics":
+        required.add("target_domain")
     if key == "preprocessing.orthogonalization.epo":
-        required.add(
-            "y"
-        )  # Default regression mode needs the measured nuisance variable.
+        required.add("y")
+        y = "external_parameter"
+    elif key == "preprocessing.transfer.slope_bias":
+        x = "predictions"
+        hints.append("Use one column per model in predictions and new_predictions.")
     if key == "models.regularized.weighted_pls":
         required.add("sample_weight")
     if task == "classifier":
@@ -337,7 +364,7 @@ def examples(method: dict) -> list[dict[str, str]]:
         hints.append(
             {
                 "models.heads.pls_cox": "The two response columns are time and event indicator.",
-                "preprocessing.orthogonalization.epo": "Use the measured nuisance variable as y_train.",
+                "preprocessing.orthogonalization.epo": "Supply the measured nuisance variable, such as temperature, for each training sample. Passing the property to predict would remove its spectral signal.",
             }.get(key, f"Put the corresponding measured responses in {y}.")
         )
 
@@ -408,14 +435,27 @@ def examples(method: dict) -> list[dict[str, str]]:
                 f"getMask({', '.join(args)})",
             )
         else:
-            hints.append("Keep the same columns for new samples in X_new.")
+            if key != "preprocessing.transfer.slope_bias":
+                hints.append("Keep the same columns for new samples in X_new.")
             out, py_apply, js_apply = {
                 "regressor": ("predictions", "predict(X_new)", "predict(X_new)"),
                 "classifier": ("classes", "predict(X_new)", "predictLabels(X_new)"),
                 "selector": ("selected", "transform(X_new)", "transform(X_new)"),
                 "transformer": ("transformed", "transform(X_new)", "transform(X_new)"),
             }[task]
+            if key == "preprocessing.transfer.slope_bias":
+                py_apply = js_apply = "transform(new_predictions)"
         py_body = f"model = {py_init}\nmodel.{py_call}\n{out} = model.{py_apply}"
+        if task == "classifier" and key.startswith(("models.", "aom_pop.")):
+            py_body = (
+                "import numpy as np\n\n"
+                "class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.\n"
+                + py_body
+            )
+        elif key == "preprocessing.transfer.slope_bias":
+            py_body = "predictions = old_model_predictions.reshape(-1, 1)\n" + py_body
+        elif key == "models.specialized.tensor_pls":
+            py_body = "mode_j, mode_k = 6, 5  # X_train has 6 * 5 columns.\n" + py_body
         js_apply_line = f"  {out} = model.{js_apply};"
         if role["roles"] == "[regressor, transformer]":
             py_body += "\ntransformed = model.transform(X_new)"
@@ -436,6 +476,19 @@ def examples(method: dict) -> list[dict[str, str]]:
             py_expr = f"list({py_expr})"
         py_body = f"{py_out} = {py_expr}"
         js_body = f"const {js_out} = {js_init}.{js_call};"
+    if key == "preprocessing.feature_selection.spectral_encoding":
+        py_body += """
+
+# Standalone encoders and affine export
+from n4m.decomposition import LVSE, GCU
+
+local = LVSE(width=32, rank=2, overlap=0.5).fit(X_train)
+Z_new = local.transform(X_new)
+A, offset = local.export_linear_operator()
+# Z_new == X_new @ A.T + offset
+
+global_factors = GCU(rank=16, max_iter=60).fit(X_train)
+H_new = global_factors.transform(X_new)"""
     hint = " ".join(hints)
     return [
         _python(binding, f"{name}.{py_call}", py_body, hint),

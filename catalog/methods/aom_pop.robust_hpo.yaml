@@ -57,7 +57,7 @@ bindings:
     class: "aom_robust_hpo"
     legacy_aliases: []
 publications: []
-notes: "Native strict-linear AOM robust-HPO screen over compact/wide preprocessing banks and Ridge/PLS heads. Compact has 12 chains; wide has 31 strict-linear chains, including Gaussian, FCK and Whittaker variants. Exposes input_coefficients plus intercept for replay in original feature space and backs NativeAOMRobustHPORegressor. Builds in CPU and CUDA-enabled libn4m configurations; native v1 is not the fused batched GPU grinder."
+notes: "The search compares fixed grids. Its loss is ordinary RMSE and gives no special protection against outliers."
 c_surface:
   - "n4m_model_selection_robust_hpo_fit"
 estimator:

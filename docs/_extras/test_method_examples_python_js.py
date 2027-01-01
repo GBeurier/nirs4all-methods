@@ -87,6 +87,6 @@ def test_examples_explain_distinct_inputs() -> None:
     for example in calls["utilities.transfer_metrics"]:
         assert "X_train" not in example["inputs"]
     for example in calls["preprocessing.orthogonalization.epo"]:
-        assert "model.fit(X_train, y_train)" in example["code"]
+        assert "model.fit(X_train, external_parameter)" in example["code"]
     for example in calls["models.heads.pls_cox"]:
         assert "event indicator" in example["inputs"]

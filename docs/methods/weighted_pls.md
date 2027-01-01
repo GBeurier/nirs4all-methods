@@ -1,23 +1,21 @@
 # `weighted_pls` — Sample-weighted PLS
 
 _Group_: **Robust / weighted** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (ikpls.sklearn.PLS)
+ · _Parity reference_: **published reference** (ikpls.sklearn.PLS)
 
 ## Description
 
-Sample-weighted PLS (sqrt(w)-prescaled NIPALS)
-
-> **Registry note** — sklearn PLSRegression on the sqrt(w)-prescaled centered data is mathematically equivalent to weighted PLS. Both sides default to NIPALS, matching to ~1e-12. SIMPLS is still available as an opt-in via ``cfg.solver = pls4all.Solver.SIMPLS``.
+Calibrate spectra while giving each training observation a declared relative influence.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
-| `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
-| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `center_x` | `bool` | `true` | Subtract the weighted mean of each predictor. |
+| `scale_x` | `bool` | `true` | Divide each predictor by its weighted standard deviation using the positive-weight count. |
+| `center_y` | `bool` | `true` | Subtract the weighted mean of each response. |
+| `scale_y` | `bool` | `true` | Divide each response by its weighted standard deviation using the positive-weight count. |
 | `ddof` | `int` | `1` | Subtract this many degrees of freedom from the positive-weight count when estimating variance. Minimum `0`. |
 | `uncentered_scale` | `enum` | `"origin"` | When scaling without centering, measure spread around zero or around the weighted mean. Values are `origin`, `weighted_mean`. |
 | `preset` | `enum` | `"none"` | ikpls measures uncentered spread about the weighted mean. Values are `none`, `ikpls`. |
@@ -34,23 +32,31 @@ Sample-weighted PLS (sqrt(w)-prescaled NIPALS)
 
 ### Bibliographic source
 
-Martens, H. & Næs, T. (1989). *Multivariate Calibration*. Wiley. §4.5 'Weighted regression for non-i.i.d. errors'. Verified primary catalogue: [https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282](https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282).
+Dayal, B. S. & MacGregor, J. F. (1997). Improved PLS algorithms. Journal of Chemometrics 11(1), 73–85. https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23
 
 ### Mathematical principle
 
 Weighted PLS applies nonnegative row weights when estimating centres and the latent regression. This changes each observation's contribution while retaining one global linear coefficient matrix.
 
+For each predictor or response $x$, let $m$ count the rows of positive weight. Compute $\bar x_w=\sum_i w_ix_i/\sum_iw_i$ and $s_w=\sqrt{\frac{m}{m-d}\sum_iw_i(x_i-\bar x_w)^2/\sum_iw_i}$, with $d$ equal to `ddof` (default 1). Scaling requires $m>d$. Multiply each processed row of both blocks by $\sqrt{w_i}$ before fitting without further centring.
+
 ### Appropriate uses
+
+Calibrate spectra while giving each training observation a declared relative influence.
 
 Calibration with known nonnegative sample reliabilities, frequency weights, or deliberate regime reweighting.
 
+Weights change the estimand and require substantive justification; zero or extreme weights reduce effective sample size.
+
 ### Limits and validation
 
-Weights change the estimand and require substantive justification; zero or extreme weights reduce effective sample size.
+Weights must be finite and nonnegative. At least one row must have positive weight. Test the chosen weights on held-out rows.
 
 ### Implementation
 
-The centring and scaling flags control weighted preprocessing of X and Y. The fit multiplies the preprocessed rows by the square roots of their weights and fits PLS without re-centring. It exports a replayable affine coefficient matrix in the original coordinates.
+With centring disabled the default scale is measured about zero. The ikpls 6.3.0 preset measures spread about the weighted mean. The coefficient matrix, offsets and scales give a replayable linear predictor.
+
+Compare with ikpls 6.3.0 on one or two responses. Row weights must be nonnegative and have positive total weight. Scaling requires at least two rows of positive weight.
 
 ### Sources and provenance
 
@@ -58,25 +64,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: ikpls.sklearn.PLS 6.3.0.
-Resolved one- and two-response weighted calibrations. Nonnegative weights with positive total and enough positive rows for the scaling degrees of freedom.
-
-[Package source or manual](https://pypi.org/project/ikpls/6.3.0/)
-
-preset=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
-
-Two 50 × 14 designs with unequal weights, one to three components and scaled profiles with zero-weight rows.
-Held-out predictions for centered and uncentered regressions.
-
-18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Comparison with [ikpls.sklearn.PLS 6.3.0](https://pypi.org/project/ikpls/6.3.0/).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WeightedPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, ddof=1, uncentered_scale='origin', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5189).
+**Python (source-verified):** [`WeightedPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, ddof=1, uncentered_scale='origin', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5225).
 
 ```python
 from n4m.roles import WeightedPLS
@@ -112,7 +107,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Supply a positive weight for each training sample.
 
-**JavaScript / WASM (source-verified):** [`WeightedPLS.fit(X_train, y_train, { sampleWeight: sample_weight })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5598).
+**JavaScript / WASM (source-verified):** [`WeightedPLS.fit(X_train, y_train, { sampleWeight: sample_weight })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5610).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -147,17 +142,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`weighted_pls(X, y, *, sample_weights=None, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8751). Import it with `from n4m.estimators.regression.robust import weighted_pls`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — ikpls.sklearn.PLS (Python, established-package): preset=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

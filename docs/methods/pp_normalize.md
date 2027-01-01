@@ -4,20 +4,20 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_normalize_*`
 
 ## Description
 
-Column-wise normalisation with the statistics of the training rows.
+Scale calibration columns to comparable lengths or map intensities to a declared range.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `feature_min` | `double` | `-1.0` | Lower bound used in the explicit range scaling profile. |
-| `feature_max` | `double` | `1.0` | Upper bound used in the explicit range scaling profile. |
+| `feature_min` | `double` | `-1.0` | Lower endpoint. Must be less than `feature_max`. The pair `(-1, 1)` selects column L2 scaling. |
+| `feature_max` | `double` | `1.0` | Upper endpoint. The pair `(-1, 1)` is reserved for column L2 scaling. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_normalize_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L15) · [`n4m_transform_normalize_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L18) · [`n4m_transform_normalize_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_normalize_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L15) · [`n4m_transform_normalize_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L18) · [`n4m_transform_normalize_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Normalize(*, feature_min=-1, feature_max=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6665).
+**Python (source-verified):** [`Normalize(*, feature_min=-1, feature_max=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6708).
 
 ```python
 from n4m.roles import Normalize
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Normalize.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7237).
+**JavaScript / WASM (source-verified):** [`Normalize.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7252).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -103,13 +103,11 @@ Equalizing feature magnitudes before algorithms sensitive to Euclidean scale, or
 
 ### Limits and validation
 
-The transformer role retains calibration statistics. The stateless ABI computes statistics per batch. A denominator below ten times binary64 machine epsilon becomes one. Zero columns stay zero in L2 mode. Constant columns map to the lower bound on calibration in range mode. The primary references are scikit-learn 1.9.1 normalize(axis=0) and MinMaxScaler, respectively.
+The lower endpoint must be strictly below the upper one. The pair `(-1, 1)` selects column L2 scaling, so that exact output range is unavailable. Norms and ranges below ten times machine precision use a divisor of 1.
 
 ### Implementation
 
-`n4m.transform.scaling.Normalize` wraps `n4m_transform_normalize_*`; the exact default-mode branch is in `preprocessing/scaling/normalize.c`.
-
-The ABI-2 implementation is the `n4m_transform_normalize_*` lifecycle in libn4m.
+The fitted transformer uses the calibration norms or extrema for new rows. New values can fall outside the calibration range.
 
 ### Sources and provenance
 
@@ -117,32 +115,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: sklearn.preprocessing.MinMaxScaler (fitted range) 1.9.1.
+Comparison with [sklearn.preprocessing.MinMaxScaler (fitted range) 1.9.1](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html).
+
 Explicit non-default bounds selecting fitted range scaling, clip=False. Default (-1, 1) selects native fitted column L2.
-
-[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html)
-
-MinMaxScaler owns fit and held-out transform. The default fitted column-L2 mode uses a native witness.
-
-- Secondary: Octave norm 10.3.0 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
-
-- Secondary: base::norm 4.3.3 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
-
-- Secondary: ml-matrix Matrix.norm 6.15.1 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
-
-- Secondary: numpy linalg.norm 2.4.6 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
-
-Three ranges with a constant training column and held-out rows outside the fitted ranges.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Three of three pass; maximum absolute 2.77556e-16. The maximum relative error is 1 on a stock value 2.77556e-16 from zero.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_normalize_range`
-
-Nonzero and all-zero fit-time columns with distinct held-out row norms.
-Exact held-out transform using the fit-time divisors.
-
-Exact comparison or explicit floating-point tolerance in the witness.
-`bindings/python/tests/test_s20b_analytic_witnesses.py:test_fitted_column_l2_keeps_training_divisors`
 
 
 ---

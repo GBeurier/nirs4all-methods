@@ -1,11 +1,10 @@
 # `wvc_select` — WVC — Weighted Variable Contribution
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel::WVC_pls (threshold=NULL))
 
 ## Description
 
-WVC weighted-variable-component top-k
+Rank wavelengths by their cumulative weighted contributions to a PLS regression.
 
 ### Parameters
 
@@ -25,21 +24,25 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Rank variables using the final component's cumulative WVC2 scores. The native top-k selection can normalize each component's score column by its maximum. No singular-value decomposition or cross-validation occurs in this selector.
+Centre and sample-standardize X. For the single response, normalize each residual cross-covariance vector into the next PLS weight and deflate X and y. Pool squared weights with the WVC2 component energy factors and optionally divide each component's score column by its maximum. Rank variables using the final component's cumulative WVC2 scores. No singular-value decomposition or cross-validation occurs in this selector.
+
+For $p$ predictors, score $t_k$, residual response $y_k$ and PLS weight $w_{jk}$, set $S_k=(t_k^\top y_k)^2/(t_k^\top t_k)$ and $E_k=S_k/(t_k^\top t_k)$. Then $\mathrm{WVC}_{ja}=\sqrt{p\sum_{k\le a}E_k S_k w_{jk}^2/\sum_{k\le a}E_k S_k}$. With `normalize=True`, divide each column by its maximum.
 
 ### Appropriate uses
 
-Ranking wavelengths by the shipped weighted variable-contribution score across sequential PLS1 components.
+Rank wavelengths by their cumulative weighted contributions to a PLS regression.
 
 ### Limits and validation
 
-The implementation uses PLS weights, score energy, and residual energy; it performs no SVD and should not be interpreted as a singular-value criterion.
+Use for one response and fewer components than predictors. A component with zero score energy or zero accumulated response contribution cannot be evaluated.
 
-plsVarSel::WVC_pls is the partial-output primary for the WVC scores, W, P and Q; the top-k ranking is outside its output.
+Changing the response unit rescales the energy factors equally in the numerator and denominator.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/wvc_selection.cpp`.
+The calculation is implemented in `cpp/src/core/wvc_selection.cpp`.
+
+The comparison with plsVarSel 0.10.0 `WVC_pls` covers the scores and the matrices W, P and Q. The package does not select the top k wavelengths.
 
 ### Sources and provenance
 
@@ -47,21 +50,19 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 ## Qualification
 
-Primary reference: plsVarSel::WVC_pls (threshold=NULL) 0.10.0.
-Partial output, numeric single response, no threshold, n_components and normalize as given: wvc_scores (all cumulative columns), final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).
+Comparison with [plsVarSel::WVC_pls (threshold=NULL) 0.10.0](https://cran.r-project.org/package=plsVarSel).
 
-One component and two equal-variance orthogonal predictors, with and without normalization.
-Closed-form scores from the 3:4 covariance ratio and exact support [1].
+**Compared outputs**  
+Cumulative WVC scores (p x n_components), final scores, W, P and Q with one joint sign per component.
 
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_reference_selection_witnesses.py:test_wvc_top_k_single_component`
+`benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L372). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_wvc_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L372). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WVC(*, top_k=None, n_components=2, normalize=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9073).
+**Python (source-verified):** [`WVC(*, top_k=None, n_components=2, normalize=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9127).
 
 ```python
 from n4m.roles import WVC
@@ -98,7 +99,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`WVC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9812).
+**JavaScript / WASM (source-verified):** [`WVC.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9830).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -134,17 +135,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — plsVarSel::WVC_pls (threshold=NULL) (R, established-package): Six profiles cover the band 40 x 30 and latent-reflectance 40 x 120 designs. Only W and P exceed budget on reflectance at three and five components (maximum absolute 4.41e-12, maximum ratio 1.49). The 50- and 80-digit control verifies the native values. See benchmarks/campaign/pls_precision.py and benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — The signal components, scores and Q retain atol 1e-12 and rtol 1e-10. The residual weights and loadings require MF6. On reflectance, plsVarSel is less accurate than n4m against the 50- and 80-digit control. Maximum absolute errors for weights and loadings are 2.2174e-12 and 4.1699e-12 at rank three and 3.2548e-12 and 4.4041e-12 at rank five. The largest native error is 1.6654e-15. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

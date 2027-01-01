@@ -1,13 +1,11 @@
 # `on_pls` — OnPLS (Orthogonal N-block PLS)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference** (OnPLS.estimators.OnPLS (upstream))
 
 ## Description
 
-OnPLS — Orthogonal multi-block decomposition (§18)
-
-> **Registry note** — Upstream OnPLS block-zero reconstruction after common scaling of centered inputs to total sum of squares 50000.
+Extract joint latent scores from aligned spectral blocks after filtering block-specific variation.
 
 ### Parameters
 
@@ -15,56 +13,59 @@ OnPLS — Orthogonal multi-block decomposition (§18)
 |---|---|---|---|
 | `n_joint` | `int` | `1` | Requested joint score count for each centred block. Minimum `1`. |
 | `n_unique_per_block` | `int_array` (required) | `—` | Maximum number of unique components to remove in each block. Minimum `0`. |
+| `joint_basis` | `enum` | `"all_blocks"` | `all_blocks` takes the leading left singular vectors of the concatenated loadings. `first_block` takes the first columns of that matrix instead. Values are `all_blocks`, `first_block`. |
+| `preset` | `enum` | `"none"` | `onpls_0_0_1` selects `first_block` to reproduce OnPLS 0.0.1. Values are `none`, `onpls_0_0_1`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `onpls_0_0_1` | OnPLS 0.0.1, commit 4ba52aa. It computes the SVD of the concatenated loadings but keeps the columns of the first other block, so its result depends on the order of three blocks or more. | `joint_basis=first_block` | — |
 
 ## Explanations
 
 ### Bibliographic source
 
-Löfstedt, T. & Trygg, J. (2011). *OnPLS — a novel multiblock method for the modelling of predictive and orthogonal variation*. Journal of Chemometrics 25(8), 441–455. Verified primary link: [https://doi.org/10.1002/cem.1388](https://doi.org/10.1002/cem.1388).
+Löfstedt, T. & Trygg, J. (2011). *OnPLS — a novel multiblock method for the modelling of predictive and orthogonal variation*. Journal of Chemometrics 25(8), 441–455. [https://doi.org/10.1002/cem.1388](https://doi.org/10.1002/cem.1388).
 
 ### Mathematical principle
 
-OnPLS generalises OPLS to multiple blocks: it decomposes the joint structure into a globally predictive component shared by all blocks plus block-unique orthogonal components per block. This separates 'integrated' biology / chemistry information from block-specific noise.
+Centre each block on the calibration rows. Estimate a joint loading basis for each block from its pairwise cross-products with the other blocks. Use that basis to estimate and remove block-specific components, then extract joint scores by multiblock latent component analysis. This is an unsupervised transformer. It takes no response and returns joint scores grouped by block.
 
-The procedure iteratively refines a joint component by alternating projections and orthogonalisations across blocks. Compared to SO-PLS — which is asymmetric in block order — OnPLS is **symmetric**: no causal directionality is implied between blocks. This is the right choice when blocks are observation modalities of the same underlying process (e.g. transcriptomics + metabolomics + proteomics on the same biological samples).
-
-The CRAN `OnPLS` package was archived in 2024 so the Python implementation is vendored at `bindings/python/vendor/OnPLS/` to remove the dependency.
+For centred blocks $X_i,X_j$, use the leading right singular vectors of $X_j^\top X_i$ as candidate joint loadings for block $i$. Concatenate them across the other blocks. The leading left singular vectors of this matrix form $W_i$ by default. During unique filtering, form $T_i=X_iW_i$ and $E_i=X_i-T_iW_i^\top$. Use the leading direction from $T_i^\top E_i$ to estimate a unique score $t_{io}$ and loading $p_{io}$, then deflate $X_i$ by $t_{io}p_{io}^\top$. Extract joint components from the resulting blocks together, deflating each block by its joint score and loading after every retained component.
 
 ### Appropriate uses
 
-Multi-block exploratory modelling that separates globally joint, locally joint, and unique variation.
+Extract joint latent scores from aligned spectral blocks after filtering block-specific variation.
+
+Use aligned measurements of the same specimens to separate variation shared by all blocks from variation unique to each block. This fit does not estimate components shared only by a subset of blocks.
 
 ### Limits and validation
 
-Component interpretation is sensitive to block scaling and rank choices; predictive claims require external validation.
+The default joint subspace is independent of block order. With three or more blocks the preset can give different results when blocks are reordered. Signs and bases within tied subspaces can vary.
 
 ### Implementation
 
-`n4m_estimators_on_pls_fit` — requires `n_joint`, `n_unique_per_block`, `block_sizes`. The CRAN OnPLS package is archived; pls4all carries an in-tree vendored port for the parity reference.
+The joint basis and the removal of unique components are computed in `cpp/src/core/multiblock_extensions.cpp`.
+
+For comparison with the Python package [OnPLS 0.0.1](https://github.com/tomlof/OnPLS) (commit 4ba52aa), use `preset="onpls_0_0_1"`. Its absolute stopping threshold can stop the fit earlier on small values.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 ## Qualification
 
-Primary reference: OnPLS.estimators.OnPLS (upstream) 0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e.
-Center the calibration columns. For upstream OnPLS, scale all blocks by one factor to a combined sum of squares of 50000 and restore the original units after prediction. This maps its absolute nPLS stopping threshold of 5e-8 to a relative threshold of 1e-12. Set off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block, with eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.
-
-[Package source or manual](https://github.com/tomlof/OnPLS/tree/4ba52aa183eeadecd83edc4f56deb24a3d24d61e)
-
-Center the calibration columns. For upstream OnPLS, scale all blocks by one factor to a combined sum of squares of 50000 and restore the original units after prediction. This maps its absolute nPLS stopping threshold of 5e-8 to a relative threshold of 1e-12. Set off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block, with eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.
-Direct block-zero calibration reconstruction from predict(blocks)[0].
-
-Three cells pass with maximum absolute error 6.56e-15 and maximum relative error 9.10e-13. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [OnPLS.estimators.OnPLS (upstream) 0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e](https://github.com/tomlof/OnPLS/tree/4ba52aa183eeadecd83edc4f56deb24a3d24d61e).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_on_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_on_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`OnPLS(*, n_joint=1, n_unique_per_block=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4494).
+**Python (source-verified):** [`OnPLS(*, n_joint=1, n_unique_per_block=None, joint_basis='all_blocks', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4500).
 
 ```python
 from n4m.roles import OnPLS
@@ -76,7 +77,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1317).
+**R (source-verified):** [`n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL, joint_basis = "all_blocks", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1317).
 
 ```r
 library(n4m)
@@ -101,7 +102,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Give the number of columns in each block. Specify a unique component count for each block.
 
-**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4836).
+**JavaScript / WASM (source-verified):** [`OnPLS.fit(X_train, undefined, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4840).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -136,15 +137,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

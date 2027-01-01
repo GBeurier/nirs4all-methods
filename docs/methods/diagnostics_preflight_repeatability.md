@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_repeatability_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_repeatability_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightRepeatability(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3320).
+**Python (source-verified):** [`PreflightRepeatability(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3326).
 
 ```python
 from n4m.roles import PreflightRepeatability
@@ -84,7 +84,7 @@ Assess repeated acquisitions at each wavelength before averaging replicates.
 
 ### Limits and validation
 
-Incomplete or unbalanced groups can make the correlation unavailable. Inspect the per-band status and complete-group counts.
+For balanced complete groups the one-way intraclass correlation is ICC(1,1). Unbalanced groups give a missing ICC (NaN, status 2). Use `diagnostics.variance_components` for unbalanced designs.
 
 ### Implementation
 

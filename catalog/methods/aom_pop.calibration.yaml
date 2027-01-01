@@ -51,7 +51,7 @@ bindings:
     class: "AOMPLSRegressor"
     legacy_aliases: []
 publications: []
-notes: "Versioned strict10 native global/Fast PLS and Ridge branch-CV protocols. Also exposes AOMRidgeRegressor, FastAOMPLSRegressor and experimental FastAOMRidgeRegressor. See docs/methods/aom_calibration.md."
+notes: "See [AOM calibration](aom_calibration.md) for branch definitions, operator settings and examples."
 c_surface:
   - "n4m_model_selection_aom_calibration_fit"
   - "n4m_model_selection_aom_calibration_predict"

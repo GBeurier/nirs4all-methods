@@ -59,7 +59,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. Supplement S1.8. https://arxiv.org/abs/2605.13587"
-notes: "Native L2-augmented-design Ridge-PLS on strict/raw-base chains (core fit_aom_chain_ridge_pls), distinct from donor Ridge-on-PLS-scores SingleChainPLSRidge; not a parity port. It applies each strict-linear AOM chain sequentially (default: the compact native chain bank), selects one chain plus PLS component count and Ridge-PLS lambda by train-fold CV, fits the native ridge-augmented SIMPLS, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes SNV, MSC, EMSC, OSC, row-reference-dependent preprocessing, nonlinear lifts, kernels and dataset/source routing."
+notes: "The default grid applies PLS to each transformed design augmented with the ridge penalty. Adaptive policies screen chains within each training fold. All policies return coefficients and an intercept for the original spectra."
 c_surface: "none"
 estimator:
   kind: "estimator"

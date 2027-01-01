@@ -1,10 +1,12 @@
 # `random` — uniform random search
 
-**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_RANDOM` · **since:** ABI 2.1 (F0)
+**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_RANDOM`
 
-Uniform random sampling over the typed search space. Each parameter is drawn independently from its declared distribution: uniform for `int`/`float`, log-uniform for `log_int`/`log_float`, uniform-over-choices for `categorical`/`ordinal`, and (for `sorted_tuple`) a sorted vector of uniform draws. Conditional parameters are activated per their `condition_in`/`_not_in` constraint; `mutex`/`requires`/`exclude` constraints are enforced by bounded rejection sampling.
+Each active parameter starts with an independent draw. Linear axes use a uniform draw over the interval or grid. Categories and ordinal values have equal probabilities. A sorted tuple contains sorted uniform draws. The optimizer checks conditions and retries infeasible combinations.
 
-Random search is the default non-adaptive baseline and the startup-seeding strategy for the adaptive samplers. It is competitive with grid search at a fraction of the cost when only a few hyperparameters matter, per Bergstra & Bengio (2012).
+For `log_float`, draw uniformly between the logarithms of the bounds and exponentiate. For `log_int`, use $\log(L-0.5)$ and $\log(H+0.5)$ for integer bounds $L,H$, then exponentiate and round. Both endpoints receive a full rounding interval.
+
+Use random search as a baseline. Bergstra and Bengio (2012) compared it with grid search on their benchmark problems.
 
 ## Usage (C ABI)
 
@@ -31,11 +33,6 @@ for (int i = 0; i < n_trials; ++i) {
 n4m_trial_t* best; double best_score;
 n4m_optimizer_best(opt, &best, &best_score);
 ```
-
-## Parity
-
-- **Tier C** (self-consistency + regret): a random study replays bit-identically for a fixed seed, and reaches a known optimum within the expected budget on benchmark spaces.
-- **Cross-binding:** identical seed → identical trial sequence across all bindings (1e-12), via the shared `n4m_rng` (`splitmix64`).
 
 ## References
 

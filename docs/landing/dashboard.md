@@ -1,12 +1,11 @@
 # Method comparisons
 
-Open the [comparison table](https://methods.nirs4all.org/) to search native methods,
-select a scenario and compare implementations. A method opens in one click.
-The expanded table includes the primary reference, native result, secondary
-references and Methods bindings and build variants. Select a metric to change the
-summary column. Each expanded entry links to its method documentation.
+Open the [campaign catalogue](https://methods.nirs4all.org/) to search by
+method, family, status or reference language. Open a comparison to see its
+mode, inputs, metric and measured difference. The
+<a href="../validation.html">validation matrix</a> separates comparisons
+against external references from checks of language bindings and builds.
 
-The evidence selector identifies the measurement campaign. Historical rows
-retain their original software versions. An empty numeric cell means the
-corresponding measurement was unavailable. The raw evidence download retains
-the original precision. See the [timing protocol](../benchmarks/protocol.md).
+An empty measurement differs from a measured zero. The
+[validation protocol](../benchmarks/protocol.md) explains the tolerances
+and links to the recorded results and revisions.

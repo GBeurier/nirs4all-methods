@@ -51,7 +51,7 @@ bindings:
 publications:
   - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. Supplement S1.8. https://arxiv.org/abs/2605.13587"
   - "Cortes, Mohri and Rostamizadeh (2012). Algorithms for Learning Kernels Based on Centered Alignment. https://jmlr.org/papers/v13/cortes12a.html"
-notes: "Native AOM Ridge MKL-light superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It learns non-negative train-only kernel-target-alignment weights over the top operator blocks inside every alpha-CV fold, refits the weights on all rows, fits Ridge on the equivalent weighted superblock, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes donor branch_global, row-reference-dependent preprocessing, nonlinear kernels and nonlinear AOM Ridge modes."
+notes: "The default ranks operators by kernel alignment. With `weight_strategy=\"sparse_nnls\"`, an active-set solver fits nonnegative weights on the selected kernel responses."
 c_surface: "none"
 estimator:
   kind: "estimator"

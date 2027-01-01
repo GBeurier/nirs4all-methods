@@ -18,7 +18,8 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the default is refused when the controlling enum has another choice; the
    default is always accepted, so the resolved parameters returned by
    `n4m_estimator_get_params` recreate the estimator unchanged. For example,
-   `selection.cars` accepts `top_k` only with `profile=native`.
+   `selection.cars` uses `top_k` only with
+   `procedure=independent_fixed_size_chains`, as in `preset="auswahl_0_9"`.
 2. Create the estimator with `n4m_estimator_create` and fit it with
    `n4m_estimator_fit`. Supply the required targets and fit only on training rows.
 3. Apply a supported operation to new sample rows. A failed refit preserves the
@@ -55,8 +56,7 @@ is empty for a method without presets:
 
 Use `estimator.params` for independently selectable conventions and
 `estimator.internal` for package-specific behaviour. Each internal option
-declares only its name, enum type, choices and default. The first choice
-is the paper default. Bind each option in at least one preset's `fixed`
+declares only its name, enum type, choices and default. The internal default is the first choice. Bind each option in at least one preset's `fixed`
 map. The generator rejects name collisions, unused options and internal
 assignments in `defaults`.
 
@@ -99,14 +99,14 @@ reproduce the estimator. For example,
 | --- | --- | --- |
 | X outlier | `sklearn_1_9` | `mcd_schedule=partition_500` uses random h-subsets and retains duplicate finalists. Above 500 rows provide partition, local-start and merge permutations in draw order. |
 | X outlier | `robustbase_0_99_det` | `mcd_schedule=refine_all` concentrates every recorded zero-based initial support. The FAST-MCD preset `robustbase_0_99` uses the partition sizes and trial budget. Neither generates R random streams. |
-| Spline smoothing | `scipy_1_18_1` | Restart the knot search with full workspace after exhaustion. |
+| Spline smoothing | `scipy_1_18_1` | Start with the full knot workspace and keep the returned curve. The default returns the input spectrum when the weighted residual exceeds 1.01 times the smoothing budget. |
 | SO-PLS, ROSA, MB-PLS and standardized SIMPLS | `multiblock_0_8_10` | Use pooled prediction, recycled means and query-local preprocessing respectively. Query-dependent predictions have no fixed affine export. |
 | Continuum regression | `jico_0_1` | Normalize nonzero residual directions even after numerical exhaustion. Only the first OLS direction is identifiable. |
 | CPPLS | `pls_2_8_5` | Use the responses without centring them in the canonical step. |
 | Robust PLS | `chemometrics_1_4_4`, `chemometrics_1_4_4_l1m` | Subtract the medians of the scores in column-major order, after column medians (`opt = "median"`) or L1 medians (`opt = "l1m"`, the default of the package). |
 | GA | `plsvarsel` | Keep parent fitness and return the first widest chromosome. |
 | Random Frog, IRF, SPA, VISSA | `auswahl_0_9` | Match scalar partition ties, exhausted interval starts and zero-norm projection. The centered profile uses the same rules. |
-| CARS, IRIV | `carsalgo_0_5_no_plot`, `libpls_1_95` | Report the missing plot object or the infeasible sampling loop at three or fewer variables. |
+| CARS, IRIV | `carsalgo_0_5_no_plot`, `libpls_1_95` | The CARS preset reproduces a missing plot object. The IRIV preset refuses a sampling round with fewer than five variables. Native IRIV proceeds to backward elimination. |
 | VSN | `matlab` | MBA-GUI scalar one-pair reduction, nonfinite normalization and undefined weights for mixed automatic controls. |
 | VSN | `matlab_prompt` | Supply the two answers as tolerance and order. Replay only the final fit draws after the interactive grid. The frozen Octave case uses 0.1 and 2. |
 | VSN | `nirapi_1_0`, `nirapi_1_0_integer` | Sample two wavelengths, retry singular draws, use strict residual scoring, mean of products and population SD. One row receives unit weights. Select integer storage explicitly because the matrix input is double. |
@@ -117,6 +117,16 @@ reproduce the estimator. For example,
 Use the method's own scientific page for its output convention, observed
 comparison profiles and tolerances. The public header specifies the status,
 ownership and shape contract of each operation.
+
+The following choices affect the interpretation of a comparison.
+
+- `PLSCanonical.predict` regresses the response on the X scores. The
+  `scikit_learn_1_9_1` preset uses the package prediction rule.
+- `MissingAwareNIPALS` uses observed cells for its final loadings.
+  The `mixomics` preset retains the package denominator.
+- With three or more blocks the default OnPLS calculation treats the
+  blocks symmetrically. The `onpls_0_0_1` preset preserves the package
+  update order.
 
 OnPLS publishes calibration diagnostics through `n4m_estimator_fit_result`.
 The block suffix is zero-based. `block_reconstruction_0` contains the centered
@@ -134,7 +144,7 @@ the call. This holds for `augmentation.mixup.mixup` and
 `augmentation.splines.spline_y_perturbations`, whose amplitude comes from the
 maximum of the matrix, and for `augmentation.noise.detector_noise`, whose number
 of random draws for a row depends on its values. Give these methods all training rows of a fold in one
-call. If the rows are split into several calls, the results change even with
+call. If the rows are split into several calls, the results can change even with
 the same seed. The flag is in the JSON manifest only, not in the capability
 bits of `n4m_method_info_v1`.
 
@@ -191,7 +201,8 @@ Consult `required_when` to decide whether to supply an optional input for a
 specific parameter choice. Alignment describes how the rows relate when that
 input is present. `axis_unit_required` is `"nm"` for augmenters requiring
 wavelengths in nanometres and `null` otherwise. Supply finite, strictly
-increasing wavelengths in the declared unit. The library does no conversion.
+increasing wavelengths in the declared unit. `InstrumentBroaden` also accepts
+a strictly decreasing axis. The library does no unit conversion.
 
 [Estimator C header](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h) ·
 [Method index](../methods/index.md) · [Fitted-model wire serialization](../architecture/serialization.md)
@@ -213,11 +224,9 @@ augmentation. Never share a batch draw across a train and validation boundary.
 | Transfer metrics | `compute_trust=false` skips the neighbourhood calculation and omits the result key. It leaves `paired` and every other output unchanged. |
 | Detrend, EMSC | `bp` gives strictly increasing interior channel indices, with at least order + 1 channels per segment. EMSC degree zero regresses each row on the training reference and an intercept. |
 | SNIP | `decreasing` reverses the half-window sequence. Positive `smooth_half_window` replaces retained values with a reflected moving average. On extrapolated linear triples the mean equals the central value mathematically. With smoothing enabled, differences within 64 binary64 machine epsilons times the largest absolute value of the triple take the smooth branch. A strict floating-point comparison in pybaselines can choose clipping at these ties. |
-| Absorbance | `clip_negative=false` requires strictly positive fractions and applies the decadic logarithm without flooring. This changes previous explicit false calls, including the positional API. |
+| Absorbance | `clip_negative=false` requires strictly positive fractions and computes `−log10(fraction)` without flooring. |
 
-The perturbation controls are acquisition models. [Bjerrum et al.](https://arxiv.org/abs/1710.01927)
-describe the spectral augmentation setting. The choices of shared draws
-and correlation width are explicit extensions. The splitter extensions use
+Shared draws and correlation width control how perturbations vary across spectra. The splitter extensions use
 [principal component analysis](https://doi.org/10.1098/rsta.2015.0202) and
 [Lloyd quantization](https://doi.org/10.1109/TIT.1982.1056489).
 See the [pybaselines SNIP definition](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.snip.html)
@@ -239,11 +248,14 @@ for the window conventions.
   Zero derives the divisor from the neighbour count as before.
 - `models.regularized.robust_pls` defaults to PRM. With `weighting=huber`
   or `tukey`, each iteration fits weighted PLS and computes row residual
-  norms. Divide each norm by 1.4826 times the upper median norm and
-  `huber_k` to obtain u. The weights are min(1,1/u) or max(0,1−u²)²
-  respectively. A vanishing median uses unit scale before the factor
-  1.4826. Positive `tol` stops when the maximum absolute weight change
-  is at most that value. See [Holland and Welsch (1977)](https://doi.org/10.1080/03610927708827533).
+  norms. Let `m` be their median, averaging the middle two norms for
+  even sample counts. If `m ≤ 1e-12 × sqrt(sum(Y²)/n)`, use `m = 1`.
+  Divide each norm by `1.4826 m huber_k` to obtain `u`. The Huber
+  weight is one for `u ≤ 1` and `1/u` otherwise. The Tukey weight is
+  `max(0, 1 − u²)²`. Setting `huber_k=0` selects 1.345 for Huber,
+  4.685 for Tukey and 4 for PRM. Positive `tol` stops the iteration
+  when the maximum absolute weight change is at most that value.
+  See [Holland and Welsch (1977)](https://doi.org/10.1080/03610927708827533).
 
 ### Coordinate and projection controls
 
@@ -371,10 +383,9 @@ query block. The coefficient rows are ordered by lag, current first,
 then by predictor. Prepend known history explicitly if appropriate.
 Never fill missing history with a later prediction.
 
-The method implements [Dong and Qin, Table 1](https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf).
-The inner design uses predictor scores alone. Trendfitter 0.0.6 adds
-lagged responses in its calibration design. The stock comparison is
-restricted to a zero fitted autoregressive coefficient. The direct SVD
+The inner design uses predictor scores alone. A comparison with a model
+that includes lagged responses is restricted to the common case of a zero
+fitted autoregressive coefficient. The direct SVD
 control covers one response and multiple lags. This method has separate
 semantics from domain-invariant `models.transfer.di_pls`.
 
@@ -516,9 +527,7 @@ evidence. Use an outer test partition for an independent evaluation.
 
 For `AOMRidgeMKLSuperblock(weight_strategy="sparse_nnls")`, each active
 operator contributes one kernel. The fit normalizes nonnegative masses
-before tuning the shared penalty. The chain screen follows
-[Beurier et al., supplement S1.8](https://arxiv.org/abs/2605.13587).
-Use explicit fold identities for a seeded partition. The SVD is deterministic.
+before tuning the shared penalty. Use explicit fold identities for a seeded partition. The SVD is deterministic.
 
 ### Local ridge
 
@@ -531,4 +540,3 @@ original order for exact ties. A neighborhood
 that spans the training set gives global ridge. For each inner training
 partition fit all branch transforms and evaluate the grid of neighborhood
 sizes, penalties and blend coefficients on that fold's validation rows.
-See [Beurier et al., supplements S7 and S11](https://arxiv.org/abs/2605.13587).

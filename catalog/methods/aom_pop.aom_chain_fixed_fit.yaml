@@ -59,7 +59,7 @@ bindings:
     class: "aom_chain_fixed_fit_run"
     legacy_aliases: []
 publications: []
-notes: "Native final-only reusable fit for one already-selected caller-provided strict-linear AOM chain/head/parameter. This is the individual winner reuse surface behind `NativeAOMFixedCandidateRegressor(fit_mode=\"final_only\")` and the final model-building step of `NativeAOMScreenRefitRegressor`: it fits the selected Ridge lambda or PLS component count on all training rows, folds transformed coefficients back into original input space, and returns final predictions, input_coefficients and intercept without running CV. It is not a ranking endpoint: OOF/fold outputs are empty and CV score fields are NaN unless a higher-level wrapper injects an exact-CV score that was already verified by `aom_refit_candidates`."
+notes: "Fit the specified chain and regression on all training rows. The result includes predictions, coefficients in the original coordinates and an intercept. No validation score is computed."
 c_surface:
   - "n4m_model_selection_aom_chain_fixed_fit_run"
 estimator:

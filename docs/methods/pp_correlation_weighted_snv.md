@@ -4,9 +4,9 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_transform_vsn_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L185) · [`n4m_transform_vsn_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L186) · [`n4m_transform_vsn_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L187) · [`n4m_transform_vsn_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L192) · [`n4m_transform_vsn_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L189). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_vsn_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L185) · [`n4m_transform_vsn_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L186) · [`n4m_transform_vsn_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L187) · [`n4m_transform_vsn_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L192) · [`n4m_transform_vsn_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L189). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationWeightedSNV(*, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6749).
+**Python (source-verified):** [`CorrelationWeightedSNV(*, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6792).
 
 ```python
 from n4m.roles import CorrelationWeightedSNV
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CorrelationWeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7370).
+**JavaScript / WASM (source-verified):** [`CorrelationWeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7385).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -80,7 +80,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the 
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `eps` | `double` | `1e-12` | Floor for fitted wavelengths and weighted population variance, with default 1e-12. Minimum `0.0`. |
+| `eps` | `double` | `1e-12` | Minimum raw weight and relative lower bound on standard deviation as a fraction of weighted root mean square intensity. Minimum `0.0`. |
 
 ## Explanations
 
@@ -92,7 +92,7 @@ This is an original Methods weighting variant. The use of data-derived weights i
 
 Compute each wavelength's absolute Pearson correlation with the calibration spectra's row means, then floor and normalize the weights. Weighted SNV estimates the center and scale separately for each input spectrum.
 
-For calibration matrix $X$ with $p$ wavelengths, let $m_i=p^{-1}\sum_j X_{ij}$ be row $i$'s mean. Define raw weights $v_j=\max(\epsilon,|\operatorname{corr}(X_{:j},m)|)$, using $\epsilon$ when the correlation denominator is at most $\epsilon$, then normalize $w_j=v_j/\sum_k v_k$. For spectrum $x$, subtract $\mu_w=\sum_j w_jx_j$ and divide by $\sqrt{\max(\epsilon,\sum_j w_j(x_j-\mu_w)^2)}$.
+For calibration row means $m_i$, take $v_j=\max(\epsilon,|\operatorname{corr}(X_{:j},m)|)$ and normalize $w_j=v_j/\sum_k v_k$. Use $\epsilon$ when either vector has centred sum of squares at most $10^{-24}$ times its uncentred sum of squares. For each new row set $\mu=\sum_j w_jx_j$, $v=\sum_j w_j(x_j-\mu)^2$ and $q=\sum_j w_jx_j^2$. Divide $x_j-\mu$ by $\sqrt{\max(v,\epsilon^2q)}$. With positive $\epsilon$, a zero divisor becomes 1.
 
 ### Appropriate uses
 
@@ -102,21 +102,11 @@ Use when sensitivity to global brightness is a plausible scatter marker. Learn t
 
 ### Limits and validation
 
-The analytic fixture uses absolute and relative tolerances of 1e-14. The independent NumPy
-comparison uses absolute tolerance 2e-12 and relative tolerance 2e-11. The archived VSN
-comparison with the NumPy correlation callable documents this profile.
+If every raw weight is zero the fit fails. This can occur with `eps=0` and constant training row means.
 
 ### Implementation
 
-Python exposes `n4m.transform.scatter.CorrelationWeightedSNV(eps=...)` and R exposes
-`n4m::n4m_correlation_weighted_snv(eps=...)` through the generic estimator API.
-Direct C callers continue using the historical `n4m_transform_vsn_*` symbols.
-N4ME records the method ID `preprocessing.scatter.correlation_weighted_snv`.
-[Native implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
-
-The analytic reference evaluates NumPy `corrcoef` and `average` on two training shapes, including
-a constant column, with separate held-out rows. The closed-form test fits `[4, 4, 1]/9` and
-checks the entire held-out row. No published implementation verified for these fitted weights.
+Fit the wavelength weights within each training fold. Each new spectrum uses those weights to compute its own mean and scale.
 
 ### Sources and provenance
 
@@ -124,11 +114,7 @@ https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/b
 
 ## Qualification
 
-The primary reference uses numpy.corrcoef+numpy.average (correlation-weighted SNV) (composed stock primitives).
-
-## Catalog note
-
-This n4m-original correlation-weighted SNV retains the historical n4m_transform_vsn_* ABI. The separate preprocessing.scatter.vsn method implements Rabatel et al. (2020).
+Comparison with numpy.corrcoef+numpy.average (correlation-weighted SNV).
 
 
 _See also_: [methods index](index.md).

@@ -50,7 +50,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Roger, J.-M., Chauchard, F. and Bellon-Maurel, V. (2003). EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits. Chemometrics and Intelligent Laboratory Systems 66(2), 191–204. https://doi.org/10.1016/S0169-7439(03)00051-0"
-notes: "Groups mode needs group codes and can omit y. Regression mode requires y and uses external_parameter when supplied, or univariate y as the measured parameter otherwise. All regression transforms apply the same fitted projection."
+notes: "Use one measured nuisance variable for regression, sample identifiers for groups or a matrix of nuisance variables for design mode."
 c_surface:
   - "n4m_domain_adaptation_epo_create"
   - "n4m_domain_adaptation_epo_destroy"

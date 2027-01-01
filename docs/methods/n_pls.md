@@ -1,13 +1,11 @@
 # `n_pls` — N-way PLS (trilinear PLS, Bro 1996)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
- · _Parity reference_: **published reference, recorded draws** (N-way Toolbox 3.5 npls + npred)
+ · _Parity reference_: **published reference** (N-way Toolbox 3.5 npls + npred)
 
 ## Description
 
-N-PLS — supervised 3-way tensor partial least squares
-
-> **Registry note** — `npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/) (GPL), executed in GNU Octave 10.3.0, are the independent reference for one response. The NumPy calculation listed under registry parity references is an analytical control.
+Predict responses from multiway spectra while retaining their experimental mode structure.
 
 ### Parameters
 
@@ -60,31 +58,27 @@ The generic NPLS regressor stores the affine prediction coefficients in flattene
 channel coordinates. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
-For the primary N-way Toolbox 3.5 `npls` and `npred` in GNU Octave 10.3.0, use the standard
-n4m fit with matching `mode_j`, `mode_k` and `n_components`, and one response. Centre the
-toolbox calibration and query inputs using calibration means and restore the response mean to
-its predictions. The toolbox archive has SHA-256
-`ea55dfe017c94eabcaccb82256dac60b085a28209ae977be5953a8885bace2a7` and is obtained from the
-[authors'
-N-way Toolbox page](https://ucphchemometrics.com/n-way-toolbox/).
-
-The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR`
-on the single-response domain.
+For N-way Toolbox 3.5 `npls` and `npred` in GNU Octave 10.3.0, match the two mode sizes and component count. Centre both training and query data using training means. Restore the response mean to the predictions. See the [N-way Toolbox](https://ucphchemometrics.com/nway/).
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
+## Qualification
+
+Comparison with [N-way Toolbox 3.5 npls + npred](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C).
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L197). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L197). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`NPLS(*, n_components=2, mode_j=None, mode_k=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5547).
+**Python (source-verified):** [`NPLS(*, n_components=2, mode_j=None, mode_k=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5590).
 
 ```python
 from n4m.roles import NPLS
 
+mode_j, mode_k = 6, 5  # X_train has 6 * 5 columns.
 model = NPLS(mode_j=mode_j, mode_k=mode_k)
 model.fit(X_train, y_train)
 predictions = model.predict(X_new)
@@ -117,7 +111,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. The two mode sizes must multiply to the number of columns.
 
-**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5996).
+**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6011).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -153,19 +147,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. Each row of x is a flattened sample of dimensions mode_j by mode_k. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — N-way Toolbox 3.5 npls + npred (Octave, authors-code): Bro and Andersson, N-way Toolbox 3.5 (University of Copenhagen, GPL), run in GNU Octave 10.3.0; archive fetched from ucphchemometrics.com and pinned by SHA-256. The native and published calls use the same calibration matrix.
-
-- **Secondary** — TensorLy CP_PLSR (supervised) (Python) · `equivalent-on-domain` · registered comparison: Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.
-
-- **Parity evidence** — Per-element absolute 1e-12 plus relative 1e-10 of the reference. Largest measured difference 1.8e-15 absolute and 3.0e-14 relative; every cell is inside the budget. Several responses are not compared: the toolbox deflates only Y and extracts jointly, the native extracts with two successive SVDs. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

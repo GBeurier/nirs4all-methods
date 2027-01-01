@@ -65,7 +65,7 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
   {% call row(prefix, 'reference', 'Reference') %}
   {{ chip('', 'Any reference', cards | length, pressed=true) }}
   {% if referenced %}{{ chip('external', 'External reference', referenced) }}{% endif %}
-  {% if originals %}{{ chip('original', 'Original (equation tests)', originals) }}{% endif %}
+  {% if originals %}{{ chip('original', 'Original (no primary reference)', originals) }}{% endif %}
   {% if pending_references %}{{ chip('pending', 'Reference pending', pending_references) }}{% endif %}
   {% endcall %}
   {% if languages %}{% call row(prefix, 'language', 'Reference language') %}

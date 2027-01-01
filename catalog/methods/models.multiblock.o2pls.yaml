@@ -46,7 +46,7 @@ bindings: {}
 publications:
   - "Trygg, J. and Wold, S. (2003). O2-PLS, a two-block (X-Y) latent variable regression (LVR) method with an integral OSC filter. Journal of Chemometrics 17(1), 53-64. https://doi.org/10.1002/cem.775"
   - "El Bouhaddani, S., Uh, H.-W., Jongbloed, G., Hayward, C., Klaric, L., Kielbasa, S. M. and Houwing-Duistermaat, J. (2018). Integrating omics datasets with the OmicsPLS package. BMC Bioinformatics 19, 371. https://doi.org/10.1186/s12859-018-2371-3"
-notes: "O2-PLS in the joint-SVD formulation of the R package OmicsPLS (Trygg and Wold 2003; Bouhaddani et al. 2018): uncentred blocks, orthogonal components removed from X and Y after an SVD of Y'X, a final SVD giving the joint weights and the inner regression, and a single coefficient matrix for the prediction of Y from X. The primary is R OmicsPLS::o2m 2.1.0 (5 held-out configurations, max absolute 6.5e-13); the in-repository NumPy control is an equivalent secondary. The native refuses orthogonal counts that OmicsPLS accepts, which bounds the domain of the comparison."
+notes: "The joint SVD uses the paired blocks as supplied. Apply any required centring and scaling before fitting."
 c_surface:
   - "n4m_estimators_o2pls_fit"
 estimator:

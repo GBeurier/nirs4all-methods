@@ -37,11 +37,12 @@ Verify them with `(cd docs/benchmarks/mf1 && sha256sum -c SHA256SUMS)`. The
 build refuses them when `parity/reference_model.json` or
 `parity/discrepancy_register.json` changed after the campaign.
 
-One command imports the results of a new campaign, regenerates the pages, builds
-the site in `docs/_build/html` and checks it:
+Set `CAMPAIGN_OUTPUT` to the results directory of the new campaign. This
+command imports the measurements, regenerates the pages and checks the site
+in `docs/_build/html`.
 
 ```bash
-scripts/refresh_docs.sh path/to/campaign/out
+scripts/refresh_docs.sh "$CAMPAIGN_OUTPUT"
 ```
 
 The numbers in the protocol pages come from these files.
@@ -50,8 +51,8 @@ path and keep its companion files beside it. Preview and release evidence
 have their own revision checks.
 
 `comparison_site.py` selects the evidence. `anchored_campaign.py` builds
-the cards and run tables. `sdk_campaign.py` joins same-language reference
-clocks and the five host catalogues. The [validation protocol](../benchmarks/protocol.md)
+the cards and run tables. `sdk_campaign.py` checks the five host catalogues and the problem summary
+against the campaign digest. Large-data timings are supplied separately. The [validation protocol](../benchmarks/protocol.md)
 defines how to read each comparison. The [campaign guide](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/campaign/README.md)
 covers the pinned environments for collecting new measurements.
 

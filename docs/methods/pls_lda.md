@@ -1,13 +1,11 @@
 # `pls_lda` — PLS-LDA
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (rchemo::plslda)
+ · _Parity reference_: **published reference** (rchemo::plslda)
 
 ## Description
 
-PLS-LDA — LDA on PLS scores
-
-> **Registry note** — Centered unscaled SIMPLS followed by shared-covariance moment LDA with empirical priors.
+Classify spectra by applying a pooled-covariance discriminant rule after supervised PLS compression.
 
 ### Parameters
 
@@ -33,23 +31,25 @@ Barker, M. & Rayens, W. (2003). *Partial least squares for discrimination*. Jour
 
 ### Mathematical principle
 
-PLS-LDA is a two-stage classifier: first project $\mathbf{X}$ into the PLS latent space using one-hot encoded class labels as $\mathbf{Y}$, then fit Linear Discriminant Analysis on the resulting scores $\mathbf{T} = \mathbf{X}\mathbf{W}$.
+Fit PLS to indicator-coded class labels, then estimate class score means and one pooled within-class covariance for linear discriminant classification.
 
-LDA in the latent space is well-conditioned (the score matrix has $k \ll p$ columns by construction), and the PLS projection has already aligned the latent axes with the class separation direction. This is more robust than applying LDA directly to high-dimensional $\mathbf{X}$, where the within-class covariance is singular.
-
-The decision boundary is **linear in the latent space** (and therefore also linear in the original feature space via $\mathbf{W}$). For non-linear class boundaries use PLS-QDA or PLS-logistic.
+For score vector $t$, class mean $\mu_c$, prior $\pi_c$ and common covariance $\Sigma$, choose the class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
 
 ### Appropriate uses
 
-Multiclass classification using supervised PLS scores followed by a shared-covariance Gaussian discriminant.
+Classify spectra by applying a pooled-covariance discriminant rule after supervised PLS compression.
+
+Use when classes are approximately separated by linear boundaries in a small set of PLS scores. The pooled within-class score covariance needs sufficient calibration rank. Logistic regression also gives linear boundaries in fixed scores, while QDA allows quadratic boundaries.
 
 ### Limits and validation
 
-LDA covariance assumptions apply in score space; score extraction and class imbalance must be handled inside validation.
+With `preset="rchemo"`, all held-out labels agree with R rchemo 0.1-4 in the six comparisons. The pooled score covariance must be nonsingular.
 
 ### Implementation
 
-The public estimator centers X and the one-hot response, extracts unscaled SIMPLS scores, and fits a shared-covariance LDA with empirical class priors. Qualification compares R `pls::simpls.fit` and `MASS::lda(method='moment')`. The scikit-learn default NIPALS pipeline is measured as a diagnostic.
+The default fit uses SIMPLS scores. Both logistic regression and LDA on these scores give linear boundaries. QDA allows curved boundaries.
+
+Use `preset="rchemo"` to compare labels with R rchemo 0.1-4 `plslda`. The preset uses SVD PLS2 scores, empirical priors and unscaled blocks.
 
 ### Sources and provenance
 
@@ -57,29 +57,21 @@ Current implementation: [cpp/src/core/pls_lda.cpp](https://github.com/GBeurier/n
 
 ## Qualification
 
-Primary reference: rchemo::plslda 0.1-4.
-Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.
-
-[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R)
-
-preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-
-Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three components.
-Held-out class labels in the sorted label encoding.
-
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Comparison with [rchemo::plslda 0.1-4](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R) using `preset="rchemo"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_lda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_pls_lda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSLDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4048).
+**Python (source-verified):** [`PLSLDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4054).
 
 ```python
 from n4m.roles import PLSLDA
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = PLSLDA()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -144,17 +136,6 @@ let predicted_labels = model.predict_labels(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer label per row. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — rchemo::plslda (R, established-package): preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

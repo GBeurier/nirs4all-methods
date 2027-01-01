@@ -1,13 +1,11 @@
 # `ds` — Direct Standardisation
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
- · _Parity reference_: **published reference, recorded draws** (chemotools.adaptation.DirectStandardization)
+ · _Parity reference_: **published reference** (chemotools.adaptation.DirectStandardization)
 
 ## Description
 
-DS — Direct Standardization (§13)
-
-> **Registry note** — Base R minimum-norm least squares through the origin on all bands.
+Transfer spectra from one instrument to another with a paired, affine wavelength map.
 
 ### Parameters
 
@@ -30,27 +28,29 @@ DS — Direct Standardization (§13)
 
 ### Bibliographic source
 
-Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). *Multivariate instrument standardisation*. Analytical Chemistry 63(23), 2750–2756. Verified primary link: [https://doi.org/10.1021/ac00023a016](https://doi.org/10.1021/ac00023a016).
+Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016
 
 ### Mathematical principle
 
-Direct Standardisation (DS) learns a **single global transfer matrix** $\mathbf{F}$ that maps secondary-instrument spectra back onto the primary instrument: $\hat{\mathbf{X}}_{\mathrm{primary}} = \mathbf{X}_{\mathrm{secondary}} \mathbf{F}$. The matrix is fit by least squares on a small set of transfer-standard samples measured on both instruments, typically with a Tikhonov ridge for stability.
+Fit a map from paired secondary spectra to the primary grid by singular value decomposition. The default `fit_intercept=False` cannot model a constant offset. With an intercept, centre both blocks and restore the primary mean after mapping.
 
-DS is the simplest member of the calibration-transfer family and works well when the inter-instrument response is approximately linear and stationary — i.e. when instrument differences amount to a constant linear transformation that is invariant across the spectrum. When the transformation varies across wavelength bands (common in dispersive vs FT spectrometers) the global transfer matrix produces band-mixing artefacts and PDS should be used instead.
-
-A canonical workflow: fit DS on $\le 30$ transfer standards, apply $\mathbf{F}$ to all subsequent secondary-instrument spectra, then use a single PLS model fit only on primary data.
+For paired standards $X,Y$, fit $B=X^+Y$ and predict $xB$. With an intercept, compute $B$ from centered standards and predict $(x-\bar x)B+\bar y$.
 
 ### Appropriate uses
 
-Transferring spectra from a secondary instrument to a reference instrument using paired standards.
+Transfer spectra from one instrument to another with a paired, affine wavelength map.
+
+DS can represent wavelength-dependent linear changes. It estimates one coefficient per source channel for each target wavelength. With fewer standards than channels, the minimum-norm solution can transfer poorly outside the calibration range. PDS needs fewer coefficients for local changes.
 
 ### Limits and validation
 
-Requires representative paired transfer samples and a stable linear relation between instruments.
+Check transfer on independent paired spectra. With an intercept, the source standards must have resolved variation.
 
 ### Implementation
 
-`n4m_domain_adaptation_ds_fit` (TransformerMixin in tier 2). Reference: R `chemometrics::stdize`.
+The default uses the minimum-norm solution. The specProc 0.9.0 preset centres both blocks and uses a relative singular-value cutoff of 1e-8.
+
+For comparison with chemotools `DirectStandardization` (revision c7a53094), use an uncentred minimum-norm fit and the NumPy SVD rank cutoff.
 
 ### Sources and provenance
 
@@ -58,28 +58,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298.
-Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff. The measured designs are full-rank paired standards at widths 4 and 9, with binary32 rounding before native and reference fits.
-
-[Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py)
-
-fit_intercept=false (default), tol=0. The secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
-
-- Secondary: specProc::ds 0.9.0 (`equivalent-on-domain`). Centered paired standards with a resolved truncated singular subspace.
-  2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.
-
-Campaign paired affine calibration with 32 standards at widths 4 and 9.
-Full held-out spectra transferred to the primary instrument.
-
-2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+Comparison with [chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L318). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_ds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L318). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5600).
+**Python (source-verified):** [`DS(*, fit_intercept=False, n_components=0, tol=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5643).
 
 ```python
 from n4m.roles import DS
@@ -115,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`DS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6058).
+**JavaScript / WASM (source-verified):** [`DS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6073).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -148,19 +134,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Pair each row of x_target with the same sample in x. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — chemotools.adaptation.DirectStandardization (Python, established-package): fit_intercept=false (default), tol=0. The secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — specProc::ds (R) · `equivalent-on-domain` with `preset=specproc`. Centered paired standards with a resolved truncated singular subspace. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.
-
-- **Parity evidence** — 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

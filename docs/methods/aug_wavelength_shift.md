@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_wavelength_shift_*`
 
 ## Description
 
-Random spectral shift with linear interpolation.
+Simulate a uniform offset in the wavelength calibration of each spectrum.
 
 ## Parameters
 
@@ -21,9 +21,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_wavelength_shift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L20) · [`n4m_augmentation_wavelength_shift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L15) · [`n4m_augmentation_wavelength_shift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L23). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_wavelength_shift_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L20) · [`n4m_augmentation_wavelength_shift_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L15) · [`n4m_augmentation_wavelength_shift_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/wavelength.h#L23). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WavelengthShift(*, shift_lo=-1, shift_hi=1, seed=None, distribution='uniform', shift_mean=0, shift_std=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2631).
+**Python (source-verified):** [`WavelengthShift(*, shift_lo=-1, shift_hi=1, seed=None, distribution='uniform', shift_mean=0, shift_std=0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2625).
 
 ```python
 from n4m.roles import WavelengthShift
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.wavelength.wavelength_shift', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`WavelengthShift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2767).
+**JavaScript / WASM (source-verified):** [`WavelengthShift.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2761).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,31 +86,29 @@ No unique paper defines this interpolation augmenter. It is an internal model of
 
 ### Mathematical principle
 
-For each spectrum draw $s_i\sim U(\text{shift_lo},\text{shift_hi})$ and evaluate $X'_i(\lambda_j)=X_i(\lambda_j-s_i)$ by linear interpolation. Outside the measured interval, endpoint values are held as in `numpy.interp`. With `distribution=normal`, $s_i$ is normal with mean `shift_mean` and standard deviation `shift_std`.
+Evaluate the trace on a translated wavelength grid by interpolation.
+
+For each spectrum draw $s_i\sim U(\text{shift_lo},\text{shift_hi})$ and evaluate $X'_i(\lambda_j)=X_i(\lambda_j-s_i)$ by linear interpolation.
 
 ### Appropriate uses
 
-Robustness to small calibration offsets in the wavelength axis.
+Simulate a uniform offset in the wavelength calibration of each spectrum.
 
 ### Limits and validation
+
+Robustness to small calibration offsets in the wavelength axis.
 
 Interpolation smooths sharp features and clamps beyond the endpoints. If no wavelength array is supplied, shift units are channel indices rather than nm.
 
 ### Implementation
 
-Python role API `n4m.augmentation.wavelength.WavelengthShift`; ABI 2 family `n4m_augmentation_wavelength_shift_{create,apply,destroy}`.
+The calculation is implemented in `cpp/src/core/augmentation/wavelength/wavelength_shift.c`.
 
-The ABI-2 implementation is the `n4m_augmentation_wavelength_shift_*` lifecycle in libn4m.
+Outside the measured interval, endpoint values are held as in `numpy.interp`.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/wavelength_shift.h
-
-## Qualification
-
-No published implementation verified.
-
-- Secondary: numpy.random.Generator normal shifts and numpy.interp 2.4.6 (`equivalent-on-domain`). distribution=normal with the same PCG64 seed and a wavelength axis.
 
 
 ---

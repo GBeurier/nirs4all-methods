@@ -1,18 +1,9 @@
 # Shared intrinsic diagnostic procedures
 
-Methods 1.3.10 adds five discoverable generic procedures through the existing
-ABI 2.20 `n4m_procedure_run` interface. The authoritative input/output contract
-is [the versioned JSON](../intrinsic_diagnostics_contract.v1.json). Python, R,
-MATLAB/Octave and JS/WASM only translate parameters, matrix layouts and native
-named results. Rust consumers use that same generic C ABI. No binding maintains
-an algorithm list or implements these numerical methods.
-
-A binary with ABI 2.20 can predate these methods: call `n4m_method_find` or inspect
-the manifest before using an ID. Source version, binary capability and registry
-publication are separate facts.
-
-A sixth procedure, `diagnostics.spectral_population_events_qc`, was added later
-under the unchanged ABI 2.23; discover it by method ID in the same way.
+Use these six procedures to compare spectra with a reference, locate unusual
+bands or rows and measure high-frequency variation. Pass one spectrum per row.
+See the [input and output definitions](../intrinsic_diagnostics_contract.v1.json)
+for the arrays returned by each procedure.
 
 | ID | Native behavior |
 | --- | --- |
@@ -20,7 +11,7 @@ under the unchanged ABI 2.23; discover it by method ID in the same way.
 | `diagnostics.spectral_events_qc` | Row and pooled jump/spike counts, fractions and eligible denominators; physical-axis derivatives are distinct from index differences. Clipping requires declared sensor bounds. Observed-extrema occupancy is a separate descriptive proxy. |
 | `diagnostics.spectral_population_events_qc` | Jump/spike events judged against the other spectra at the same band position (median and normal-scaled MAD across spectra, floored at the median scale of that derivative order), with the same derivatives and signal names as `spectral_events_qc` plus per-band event and evaluated counts. Positions with fewer than `min_spectra` eligible spectra are not evaluated; heterogeneous populations widen the scale. |
 | `diagnostics.spectral_noise_proxy` | Descriptive second-difference MAD proxy, normalization `1.4826/sqrt(6)`, amplitude ratio and `20 log10` ratio. This is neither instrumental SNR nor the existing SG residual proxy. |
-| `diagnostics.local_density` | Real native fixed-k LOF with stable distance/index ties; training scores exclude self. Novelty uses the fitted reference neighborhood. The legacy distance-ratio proxy is not called LOF by this protocol. |
+| `diagnostics.local_density` | Local outlier factor (LOF) includes all neighbours at or within the k-distance by default. The `sklearn` preset takes exactly k and resolves ties by row index. Training excludes the row itself. Novelty uses the fitted reference population. |
 | `diagnostics.pca_reference_qc` | Native exact Gram/Jacobi PCA fit on `X_target` only; exposes means, loadings, retained ddof-1 eigenvalues, train/query scores and Q/T² without computing exact full-spectrum moments. |
 
 ## Frozen reference PCA
@@ -44,26 +35,18 @@ for key in ("reference_mean", "loadings", "eigenvalues", "reference_scores"):
     np.testing.assert_array_equal(report[key], changed_test[key])
 ```
 
-The existing `FlexiblePCA.fit/transform` remains the reusable fitted estimator.
-Its serialized N4ME state is unchanged, including its calibration means and
-loadings. Its fast randomized path is retained. The new descriptive procedure
-uses the same fitted representation and the existing native exact Gram/Jacobi
-kernels, rather than adding another PCA implementation. It returns the retained
-statistics needed for domain scoring while the separate exact-moment endpoint
-retains its existing semantics and tests.
+Use `FlexiblePCA.fit/transform` to reuse a fitted model. The diagnostic procedure
+fits the reference data for each call and returns the retained statistics.
 
 PCA centers features and does not standardize them implicitly. Q reconstructs
 only resolved retained components. T² divides score squares by the corresponding
 retained sample eigenvalues and is unavailable if no component is resolved.
 Resolution is `16 * max(n_train, p) * eps * lambda_1`. No p-value, confidence
-limit or effective full rank is inferred from truncated eigenvalues. The existing
-`n4m_stats_pca_monitor` remains a separate out-of-fold empirical-limit protocol.
+limit or effective full rank is inferred from truncated eigenvalues. Use `n4m_stats_pca_monitor` for empirical limits from held-out folds.
 
-The computation is checked before allocation against the existing whole-PCA
-budget including the eigensolver iteration ceiling, plus the new query/output
-passes: 40 billion multiply-add equivalents, 1 GiB buffers and 50 million input
-cells. A refusal returns `N4M_ERR_UNSUPPORTED` with an actionable explanation.
-This is a work/memory bound, not a browser latency promise.
+PCA checks the estimated work and memory before allocation. The limits are
+40 billion multiply-add equivalents, 1 GiB of buffers and 50 million input
+values. Exceeding a limit returns `N4M_ERR_UNSUPPORTED`.
 
 ## Availability, masks and physical meaning
 
@@ -76,8 +59,7 @@ value/median/p95 entry, with explicit status/count retained.
 For mask-aware procedures, the adapter supplies finite X with invalid coordinates
 zero-filled and an explicit row-major validity mask. Reference metrics use common
 valid bands; derivatives require adjacent valid pairs/triples and do not bridge
-missing bands. This differs deliberately from the legacy Datasets imputation and
-fixed denominator protocol. LOF and PCA require complete data and a declared
+missing bands. LOF and PCA require complete data and a declared
 upstream train-fitted missingness policy.
 
 Physical derivatives require a finite strictly monotonic `axis_values` array.
@@ -107,8 +89,3 @@ report = n4m.procedure('diagnostics.spectral_reference_qc', X, ...
                        struct('reference_mode', 'supplied'), reference);
 % Result row indices retain the native zero-based convention.
 ```
-
-Independent tests compare OLS, RMS/SAM, masks, smooth/rough spectra, injected
-spikes/jumps, sensor bounds, physical axes, noise normalization, genuine training
-and novelty LOF, and frozen PCA against NumPy/sklearn. A shared transport fixture
-is replayed through the Python, R, WASM and Octave bindings.

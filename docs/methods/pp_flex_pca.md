@@ -4,21 +4,21 @@ _Group_: **Feature extraction** · _C ABI_: `n4m_decomposition_flexible_pca_*`
 
 ## Description
 
-PCA with integer or explained-variance component selection.
+Compress correlated wavelengths into scores that explain a chosen amount of calibration variation.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_components` | `double` | `5.0` | Number of latent components extracted (k). Minimum `0.0`. |
+| `n_components` | `double` | `5.0` | Values of 1 or more give a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 give the fraction of variance to retain. Zero is invalid. |
 | `whiten` | `bool` | `false` | Rescale scores to unit training sample variance. Requires nonzero retained singular values. |
 | `svd_solver` | `enum` | `"auto"` | Use automatic decomposition or a full compact SVD. Whitening always uses the full decomposition. Values are `auto`, `full`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_decomposition_flexible_pca_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L37) · [`n4m_decomposition_flexible_pca_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L39) · [`n4m_decomposition_flexible_pca_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L40) · [`n4m_decomposition_flexible_pca_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L45) · [`n4m_decomposition_flexible_pca_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L47) · [`n4m_decomposition_flexible_pca_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L42). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_decomposition_flexible_pca_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L37) · [`n4m_decomposition_flexible_pca_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L39) · [`n4m_decomposition_flexible_pca_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L40) · [`n4m_decomposition_flexible_pca_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L45) · [`n4m_decomposition_flexible_pca_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L47) · [`n4m_decomposition_flexible_pca_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L42). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FlexiblePCA(*, n_components=5, whiten=False, svd_solver='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6271).
+**Python (source-verified):** [`FlexiblePCA(*, n_components=5, whiten=False, svd_solver='auto')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6314).
 
 ```python
 from n4m.roles import FlexiblePCA
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FlexiblePCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6797).
+**JavaScript / WASM (source-verified):** [`FlexiblePCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6812).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -108,9 +108,7 @@ PCA maximizes variance rather than relevance to a response, is scale-sensitive, 
 
 ### Implementation
 
-`n4m.decomposition.FlexiblePCA` wraps `n4m_decomposition_flexible_pca_*`; centering, SVD, variance selection, and projection are in `flexible_pca.c`.
-
-The ABI-2 implementation is the `n4m_decomposition_flexible_pca_*` lifecycle in libn4m.
+Whitening divides each retained score by its training sample standard deviation. A zero singular value cannot be whitened.
 
 ### Sources and provenance
 

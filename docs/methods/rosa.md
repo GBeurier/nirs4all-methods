@@ -1,13 +1,11 @@
 # `rosa` — ROSA (Response-Oriented Sequential Alternation)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
- · _Parity reference_: **published reference, recorded draws** (multiblock::rosa(canonical=TRUE))
+ · _Parity reference_: **published reference** (multiblock::rosa(canonical=TRUE))
 
 ## Description
 
-ROSA — Response-Oriented Sequential Alternation (§19)
-
-> **Registry note** — Single-response qualification uses the canonical R algorithm. The NumPy control also covers separate centering for each response in multi-response fits.
+Build a multiblock calibration by choosing one candidate block direction at each step.
 
 ### Parameters
 
@@ -33,21 +31,39 @@ Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of part
 
 ### Mathematical principle
 
-The blocks are centred column-wise on the calibration rows and are neither scaled nor weighted; every response is centred by its own mean. Components are added one at a time. For component $a$ and each block $b$, with $\mathbf R$ the current response residual and $\mathbf X_b$ the block after the deflations so far, the candidate weight is $\mathbf w_b\propto\mathbf W_0\mathbf a$ with $\mathbf W_0=\mathbf X_b^\top\mathbf R$ and $\mathbf a$ the first canonical coefficient vector of the centred, undeflated $\mathbf X_b\mathbf W_0$ against $\mathbf R$ (the canonical PLS weight of `multiblock::rosa(canonical = TRUE)`, the default `weight_rule = "canonical"`); `weight_rule = "pls2"` takes the dominant left singular vector of $\mathbf W_0$ instead (`canonical = FALSE`), and the candidate score $\mathbf t_b=\mathbf X_b\mathbf w_b$ is orthogonalised against the scores already extracted. The block whose candidate maximises $\sum_j(\mathbf t_b^\top\mathbf r_j)^2/(\mathbf t_b^\top\mathbf t_b)$, the reduction of the residual sum of squares of Y, is selected (the lowest block index wins a tie). The response loading $\mathbf q=\mathbf R^\top\mathbf t/(\mathbf t^\top\mathbf t)$ is added to the fit, $\mathbf R$ is updated, and only the selected block is deflated by $\mathbf t$ with the loading $\mathbf p=\mathbf X_b^\top\mathbf t/(\mathbf t^\top\mathbf t)$; the package does not deflate the blocks, which gives the same scores because every candidate score is orthogonalised against the earlier ones. With one response both rules give the normalised $\mathbf X_b^\top\mathbf r$. The number of components is an input and is not cross-validated by the native fit. The maps of all components are accumulated into one affine predictor over the concatenated blocks, so held-out rows are centred with the calibration means, and the block selected for each component is returned as `selected_block_per_component`.
+The blocks are centred column-wise on the calibration rows and are neither scaled nor weighted; every response is centred by its own mean.
+
+Components are added one at a time.
+
+The block whose candidate maximises $\sum_j(\mathbf t_b^\top\mathbf r_j)^2/(\mathbf t_b^\top\mathbf t_b)$, the reduction of the residual sum of squares of Y, is selected (the lowest block index wins a tie).
+
+The response loading $\mathbf q=\mathbf R^\top\mathbf t/(\mathbf t^\top\mathbf t)$ is added to the fit, $\mathbf R$ is updated, and only the selected block is deflated by $\mathbf t$ with the loading $\mathbf p=\mathbf X_b^\top\mathbf t/(\mathbf t^\top\mathbf t)$; the package does not deflate the blocks, which gives the same scores because every candidate score is orthogonalised against the earlier ones.
+
+With one response both rules give the normalised $\mathbf X_b^\top\mathbf r$.
+
+The number of components is an input and is not cross-validated by the native fit.
+
+The maps of all components are accumulated into one affine predictor over the concatenated blocks, so held-out rows are centred with the calibration means, and the block selected for each component is returned as `selected_block_per_component`.
+
+At step $a$, form a candidate covariance direction from each current block residual $X_b^{(a)}$ and the current response residual. Select the most explanatory score, then deflate for the next step. The superscript distinguishes deflated blocks from the original calibration inputs.
 
 ### Appropriate uses
 
-Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.
+Build a multiblock calibration by choosing one candidate block direction at each step.
 
-### Limits and validation
+Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.
 
 Greedy block selection and block scaling can change the extraction order and the resulting interpretation. The blocks are not scaled, so a block with larger variance or more columns can win the selection unless the caller scales the blocks beforehand. The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.
 
-The comparison uses common centered responses. Stock multiblock 0.8.10 cycles distinct response means during centering.
+### Limits and validation
+
+The comparison with R multiblock 0.8.10 uses response columns with a common mean. Predictions can differ when the means differ.
 
 ### Implementation
 
-`n4m_estimators_rosa_fit` (`fit_rosa` in `cpp/src/core/multiblock_extensions.cpp`; Python role `n4m.roles.ROSA`). Parameters: `n_components` (default 2) and `weight_rule`. The fit input `blocks` lists the ordered block widths, which sum to the number of columns. No block scaling or block weights are applied. Parameter `weight_rule` (`canonical`, default, or `pls2`; `n4m_estimators_rosa_fit_v2`, ABI 2.29). Singular vectors come from the one-sided Jacobi SVD. The result holds the coefficients over the concatenated blocks, the per-block coefficient rows `block_coefficients_<b>`, `x_mean`, `y_mean`, `selected_block_per_component` and the in-sample predictions.
+Supply block widths in column order. Their sum must equal the total number of columns. The fit applies no block scaling. It returns regression coefficients, means, the block chosen at each component and fitted responses.
+
+For the canonical rule, use `rosa(canonical=TRUE, validation="none")` in R multiblock 0.8.10.
 
 ### Sources and provenance
 
@@ -55,29 +71,14 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 ## Qualification
 
-Primary reference: multiblock::rosa(canonical=TRUE) 0.8.10.
-Common centered response columns, validation='none', weight_rule=canonical.
-
-[Package source or manual](https://rdrr.io/cran/multiblock/man/rosa.html)
-
-- Secondary: multiblock::rosa(canonical=FALSE) 0.8.10 (`equivalent-on-domain`). Common centered responses and native weight_rule=pls2.
-  6/6 cells, max absolute 3.55e-15 and relative 2.33e-13.
-
-- Secondary: multiblock::rosa with distinct response offsets 0.8.10 (`known-divergence`). The package cycles response means through each column during centering.
-  2/2 outside budget; maximum absolute 3.15 and relative 0.452.
-
-Common centered response columns, validation='none', weight_rule=canonical.
-Held-out predictions.
-
-Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+Comparison with [multiblock::rosa(canonical=TRUE) 0.8.10](https://rdrr.io/cran/multiblock/man/rosa.html).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_rosa_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L92) · [`n4m_estimators_rosa_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L109). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_rosa_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L92) · [`n4m_estimators_rosa_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L109). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ROSA(*, n_components=2, weight_rule='canonical', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4516).
+**Python (source-verified):** [`ROSA(*, n_components=2, weight_rule='canonical', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4538).
 
 ```python
 from n4m.roles import ROSA
@@ -113,7 +114,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
 
-**JavaScript / WASM (source-verified):** [`ROSA.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4865).
+**JavaScript / WASM (source-verified):** [`ROSA.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4871).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -146,21 +147,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. List the column counts of successive blocks in block_sizes. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — multiblock::rosa(canonical=TRUE) (R, authors-code): Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — multiblock::rosa(canonical=FALSE) (R) · `equivalent-on-domain` · registered comparison: Common centered responses and native weight_rule=pls2.
-
-- **Secondary** — multiblock::rosa with distinct response offsets (R) · `known-divergence` · registered comparison: The package cycles response means through each column during centering.
-
-- **Parity evidence** — Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

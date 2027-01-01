@@ -16,7 +16,7 @@ The first golden contract is
 - libn4m receives the ordered axis definitions and returns trial values in that
   same order.
 - DAG-ML evaluates the patched pipeline and reports the score through ask/tell.
-- DAG-ML does not link to libn4m, and n4m does not execute a host DAG.
+- The host executes the pipeline.
 
 ## Canonical values
 
@@ -91,7 +91,7 @@ bounded by the current C ABI's signed 32-bit argument.
 
 Display names, documentation and UI metadata are deliberately outside the
 fingerprinted object. Changing axis order, choice order, target, activation or
-constraint always changes the fingerprint.
+constraint changes the canonical input to the hash.
 
 The test-only oracle in `parity/hpo/ordered_space_contract.py` validates the V1
 invariants and pins the golden fingerprint. Production bindings must use the

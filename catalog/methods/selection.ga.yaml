@@ -35,7 +35,7 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "Leardi's stock SHA-256-pinned gapls.m in GNU Octave 10.3.0, with its draws recorded and injected."
-      scenario: "Stock autoscaling, five deletion groups, 30 chromosomes, 100 runs, 100-evaluation backward frequency, candidate limit 30 and maximum 15 PLS components. Four seeded designs use 60 or 100 evaluations."
+      scenario: "Stock autoscaling, five cross-validation groups, 30 chromosomes, 100 runs, 100-evaluation backward frequency, candidate limit 30 and maximum 15 PLS components. Four seeded designs use 60 or 100 evaluations."
       output: "Published support, rank, variable frequencies and final stepwise table."
       metric: "Four stock replays. Support, ordering and frequencies are exact; stepwise table maximum absolute difference 1.42e-14."
       test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls"
@@ -58,10 +58,9 @@ publications:
   - "Leardi, R. & Lupianez Gonzalez, A. (1998). Genetic algorithms applied to feature selection in PLS regression: how and when to use them. Chemometrics and Intelligent Laboratory Systems 41(2), 195-207. https://doi.org/10.1016/S0169-7439(98)00051-3"
   - "Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists. Journal of Chemical Information and Computer Sciences 37(2), 306-310. https://doi.org/10.1021/ci960047x"
 notes: |
-  The Leardi default follows gapls.m with 30 chromosomes, five deletion groups,
+  The Leardi default follows gapls.m with 30 chromosomes, five cross-validation groups,
   backward stepwise every 100 evaluations, 100 runs and a final stepwise based
-  on selection frequency. Leardi's published MATLAB source is the primary
-  reference, run in Octave from the SHA-256-pinned genpls.zip provided locally.
+  on selection frequency. The comparison runs Leardi's MATLAB code in Octave.
   preset=plsvarsel runs the binary genalg search of plsVarSel ga_pls. Fitness is
   10-fold PRESS at the penultimate fitted component, with 100 for support
   below two. Population initialization and mutation use zero_to_one_ratio,

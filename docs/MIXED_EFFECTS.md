@@ -24,6 +24,10 @@ preserve caller order even when the upstream engine pivots/reorders internally.
 
 ## Inputs, limits and outcomes
 
+The defaults are REML, 1,000 evaluations, a relative objective tolerance
+of `1e-8`, a relative rank threshold of `1e-10` and a boundary threshold
+of `1e-8` for the ratio of random to residual variance.
+
 The C ABI accepts finite F64 strided `X` (n by p), F64 strided `y` (n by 1),
 and nonnegative I64 strided group IDs (n by k). It adds no contrasts, centering,
 normalization or implicit fixed intercept. The adapter builds an internal AST
@@ -137,15 +141,15 @@ Four additional deterministic 96-row fixtures in
 `parity/fixtures/mixed_effects_reference_v1.json` come from R 4.3.3 lme4 2.0.1
 `lmer` with the bobyqa optimizer (`maxfun = 1e6`), with crossed and nested
 intercept factors, ML/REML and three fixed columns including an intercept in
-the second position. On these and on unbalanced designs, lme4 bobyqa reaches an
-independent dense-likelihood optimum to about 5e-7 relative in the variance
-components; statsmodels `MixedLM` with L-BFGS, the previous reference, stopped up
-to 7.8e-4 away while reporting convergence. The local generator records the R,
+the second position. The local generator records the R,
 lme4 and NumPy versions. Conditional covariance is independently computed with
 NumPy as `inverse(X.T solve(V, X))` from the lme4 components, matching this
-API's target rather than a full observed-Hessian parameter coupling. The native
-adapter agrees within beta atol 1e-8/rtol 1e-5, variance/covariance atol
+API's target rather than a full observed-Hessian parameter coupling. The comparison uses beta atol 1e-8/rtol 1e-5, variance/covariance atol
 1e-8/rtol 5e-5, and log-likelihood absolute tolerance 1e-6.
+
+The adapter first subtracts the projection of the response on the fixed
+design and adds it back to the coefficients. The mean of the response
+therefore does not reduce the precision of the variance estimates.
 
 The `tolerance` option controls the relative changes in objective and theta
 used to stop COBYLA after TrustBQ. A nearly flat objective can meet this
@@ -154,15 +158,18 @@ the adapter evaluates the profiled variance score and observed information
 in the fixed design's orthonormal basis. Up to five evaluations refine
 nonnegative ratios of random to residual variance. Each Newton step requires
 positive curvature of the free deviance directions and a nonincreasing
-objective within working precision. A zero variance with negative likelihood
+objective within working precision. After a relative step of at most `1e-3`
+the objective is too flat to compare, and the steps continue while each is
+less than half the previous one. A zero variance with negative likelihood
 score satisfies the one-sided optimality condition. The refinement uses
 matrices of order at most the summed group levels plus fixed columns.
 The estimates, conditional covariance and likelihood use the same final point.
 
-Regenerate with R and lme4 (`Rscript` on `PATH`, or the R prefix in `N4M_R_ENV`):
+Check a build with `N4M_WITH_MIXEFF` enabled using R and lme4 (`Rscript` on `PATH`, or the R prefix in `N4M_R_ENV`):
 
 ```bash
-python parity/generate_mixed_effects_reference.py --check-native
+out=$(mktemp -d)
+python parity/generate_mixed_effects_reference.py --check-native --output "$out/mixed.json"
 cargo test --locked --manifest-path cpp/backends/mixeff/Cargo.toml
 cargo clippy --locked --manifest-path cpp/backends/mixeff/Cargo.toml --all-targets --no-deps -- -D warnings
 ```

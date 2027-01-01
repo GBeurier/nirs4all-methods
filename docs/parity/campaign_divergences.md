@@ -1,10 +1,18 @@
 # Reference campaign divergences
 
+This replay used Methods 1.6.1, native revision `5cea3903` of
+11 December 2026. It covers the failed comparisons from the
+[December study](../benchmarks/local-qualification-1-6-1.md).
+
 ## Verification runs
 
-All 66 comparisons that previously failed were executed again. The same fixture digests, sample identities, modes and output fields were checked with the same numerical budgets. Six methods now pass. Kernel PLS carries a warning because stock R exceeds the budget on one sigmoid-kernel calibration fold and the n4m outputs agree with the 60-digit control. The [verification receipt](campaign-failure-replay.json) contains the run and build digests, the measured deltas and budget scores, and 48 additional comparisons between the freshly executed operands.
+Of 66 previously failing comparisons, 62 passed on replay. The remaining
+four exceeded the numerical budget. The [replay data](campaign-failure-replay.json)
+record them as failures. The historical analysis classified the kernel
+discrepancy as a warning after a separate high-precision check.
+The table reports the raw numerical test.
 
-| Method | Earlier failing comparisons | Pass | Warning | Largest current score among these comparisons |
+| Method | Earlier failing comparisons | Pass | Fail | Largest replay score among these comparisons |
 | --- | ---: | ---: | ---: | ---: |
 | [AOM Linear Ridge Stack](#aom-linear-ridge-stack) | 20 | 20 | 0 | 0.0756 |
 | [Kernel PLS](#kernel-pls) | 8 | 4 | 4 | 25.59 |
@@ -14,9 +22,9 @@ All 66 comparisons that previously failed were executed again. The same fixture 
 | [OnPLS](#onpls) | 2 | 2 | 0 | 0.0966 |
 | [MomentStack](#momentstack) | 10 | 10 | 0 | 0.00292 |
 
-The CLI verification uses the standalone C ABI probe for the Python reference pairs. On n4a those fixtures use the public Python SDK drivers. The R jobs fit the R binding, a C++ role runner and the stock R reference in both modes. The n4a lane runs nirs4all R 0.8.0. The Python stacks fit directly in CLI and through `nirs4all.run` on DAG-ML in n4a. Each uses the portable C++ composition for its mode and verifies the portable, BLAS, OpenMP, combined BLAS/OpenMP and CUDA builds. The CUDA label identifies the compiled variant and does not attest dispatch to the GPU.
+The CLI verification uses the standalone C ABI probe for the Python reference pairs. On n4a those fixtures use the public Python SDK drivers. The R jobs fit the R binding, a C++ role runner and the stock R reference in both modes. The n4a comparison runs nirs4all R 0.8.0. The Python stacks fit directly in CLI and through `nirs4all.run` on DAG-ML in n4a. Each uses the portable C++ composition for its mode and verifies the portable, BLAS, OpenMP, combined BLAS/OpenMP and CUDA builds. The CUDA label identifies the compiled variant and does not attest dispatch to the GPU.
 
-Build the library and qualification executables with the `dev-release` preset and `N4M_BUILD_BENCH=ON`. The library and all four variants in the receipt embed source revision `5cea3903`. In the pinned campaign environment, make the current binding sources, Core Python sources and the OnPLS dependency `six` available. Point `R_LIBS` at the recorded R SDK package. Set `N4M_LIB_PATH` to the portable library and run:
+Build the library and qualification executables with the `dev-release` preset and `N4M_BUILD_BENCH=ON`. The library and all four variants in the replay embed source revision `5cea3903`. In the pinned campaign environment, make the current binding sources, Core Python sources and the OnPLS dependency `six` available. Point `R_LIBS` at the recorded R SDK package. Set `N4M_LIB_PATH` to the portable library and run:
 
 ```bash
 python -m benchmarks.cross_binding.replay_failed_scopes \
@@ -25,7 +33,7 @@ python -m benchmarks.cross_binding.replay_failed_scopes \
   --stack "$DAG_CLI" "$DAG_SOURCE" "$CPP_STACK_WORKER" "$CPP_SDK_STACK_ANCHOR" \
   --variant blas-on "$BLAS_LIBRARY" --variant omp-on "$OPENMP_LIBRARY" \
   --variant blas-omp "$BLAS_OPENMP_LIBRARY" --variant cuda-on "$CUDA_LIBRARY" \
-  --out /path/to/campaign-failure-replay.json
+  --out "$CAMPAIGN_ROOT/campaign-failure-replay.json"
 ```
 
 ## AOM Linear Ridge Stack
@@ -38,29 +46,36 @@ The first differing intermediates are the base-learner refits inside the Python 
 
 The wide sigmoid-kernel fixture compares n4m with the Gram matrix from R kernlab and the regression from R pls. Both the held-out prediction and the calibration result exceed the elementwise budget. At the worst calibration coordinate, the reference predicts about `-0.18552` and the absolute difference is `8.35e-10`. The worst fold relative RMSE is about `5.34e-11`.
 
-The Gram matrices of the two arms are bitwise equal. The first differing intermediate is the centred Gram matrix. On this fixture `gamma <x, z> + coef0` lies between 5.4 and 26, so every `tanh` entry rounds to within a few units in the last place of 1. Centring subtracts that common level and keeps only the rounding residue. n4m now evaluates each entry relative to the saturation level, for example `tanh(z) - 1 = -2 / (1 + exp(2 z))`, and centring removes the constant. Other kernels and unsaturated sigmoid Gram matrices are bitwise unchanged.
+Centring an almost constant Gram matrix subtracts quantities close to
+one. For kernel arguments from 5.4 to 26, `1 − tanh(z)` ranges from about
+`4.08e-5` down to `5.22e-23`. The smallest differences disappear when
+`tanh(z)` rounds to one. Computing `tanh(z) − 1 = −2 / (1 + exp(2z))`
+before centring avoids that subtraction. Centring removes the constant
+in exact arithmetic.
 
-The receipt includes a control that evaluates the declared operation exactly. It computes the sigmoid Gram matrix, the training-mean centring and single-response PLS on the centred Gram matrix in 60-digit decimal arithmetic from the binary64 fixture values. The table gives the budget score of each binary64 arm against this exact result.
+The control computed the sigmoid kernel, centring and single-response
+PLS at 60 decimal digits from the binary64 inputs. These are ratios
+to the error budget against that high-precision result.
 
 | Arm | Held-out | Fold 0 | Fold 1 |
 | --- | ---: | ---: | ---: |
 | Earlier n4m, C++ controller and R binding | 0.699 | 0.299 | 31.63 |
-| Current n4m, C++ controller and R binding | 2.31e-4 | 1.19e-4 | 1.51e-3 |
+| Replay n4m, C++ controller and R binding | 2.31e-4 | 1.19e-4 | 1.51e-3 |
 | R kernlab with pls (reproduced) | 0.862 | 0.300 | 25.59 |
 
-Against R, the current C++ controller passes the held-out prediction (score `0.862`) and fold 0 in both modes. The relative RMSE on fold 1 is `4.19e-11`, and the largest absolute prediction difference is `1.09e-9`. The worst elementwise budget score is `25.59`. Against the 60-digit operation, the R score is `25.59` and the n4m score is `0.00151`. Stock `kernlab::tanhdot` rounds the near-saturated entries before centring. Those rounding errors dominate the remaining discrepancy. The CLI and n4a output digests match for all three executed arms. The catalog marks this reference limitation **Warning** and retains the out-of-budget score. <a href="../method-results.html?method=models.pls.kernel&amp;verdict=warning">Run details</a>
+Against R, the replay C++ controller passes the held-out prediction (score `0.862`) and fold 0 in both modes. The relative RMSE on fold 1 is `4.19e-11`, and the largest absolute prediction difference is `1.09e-9`. The worst elementwise budget score is `25.59`. Against the 60-digit operation, the R score is `25.59` and the n4m score is `0.00151`. Stock `kernlab::tanhdot` rounds the near-saturated entries before centring. Those rounding errors dominate the remaining discrepancy. The CLI and n4a output digests match for all three executed arms.
 
 ## PLS GLM
 
 The failure is confined to calibration predictions on the two Poisson fixtures compared with `plsRglm::plsRglm`. The held-out comparisons pass. In the 44 × 28 fixture the worst calibration coordinate has a reference prediction of `0.53540` and an absolute difference of `1.66e-9`.
 
-The declared method is PLS generalized linear regression as plsRglm runs it. plsRglm fits each component's GLM with `stats::glm.fit` and the default `glm.control`, which stops when the relative deviance change falls below `1e-8` or after 25 iterations. n4m iterated to full convergence. The first differing intermediates are the component weights, which inherit the GLM coefficients. n4m now runs the Poisson and binomial IRLS as `glm.fit` does. It uses the same starting means and link bounds and the relative-deviance stop, with defaults `max_iter = 25` and `tol = 1e-8`. As a control, plsRglm with every GLM fitted to convergence matches the earlier n4m output within `1.5e-14`. In both the `cli` and `sdk` modes, the current C++ controller passes both fixtures against the unchanged plsRglm reference, with a worst fold score of `1.57e-5`. The R binding returns the same output. Gaussian fits are unchanged. <a href="../method-results.html?method=models.heads.pls_glm">Run details</a>
+The declared method is PLS generalized linear regression as plsRglm runs it. plsRglm fits each component's GLM with `stats::glm.fit` and the default `glm.control`, which stops when the relative deviance change falls below `1e-8` or after 25 iterations. n4m iterated to full convergence. The first differing intermediates are the component weights, which inherit the GLM coefficients. n4m now runs the Poisson and binomial IRLS as `glm.fit` does. It uses the same starting means and link bounds and the relative-deviance stop, with defaults `max_iter = 25` and `tol = 1e-8`. As a control, plsRglm with every GLM fitted to convergence matches the earlier n4m output within `1.5e-14`. In both the `cli` and `sdk` modes, the replay C++ controller passes both fixtures against the unchanged plsRglm reference, with a worst fold score of `1.57e-5`. The R binding returns the same output. Gaussian fits are unchanged. <a href="../method-results.html?method=models.heads.pls_glm">Run details</a>
 
 ## Q Residuals
 
 The earlier failure concerns the Jackson–Mudholkar upper control limit. All three profiles are on the positive-`h₀` branch. Replacing only the reference normal quantile with the native rational approximation reproduces each earlier native limit within `3.6e-14`. This isolates the discrepancy to the approximation of the normal quantile in the earlier n4m build.
 
-Current Methods source refines the rational approximation against the normal tail. The refined limits pass all three fixtures through the standalone C ABI and the public Python SDK. The largest limit score is `2.38e-5`. <a href="../method-results.html?method=utilities.q_residuals">Run details</a>
+The replay revision refines the rational approximation against the normal tail. The refined limits pass all three fixtures through the standalone C ABI and the public Python SDK. The largest limit score is `2.38e-5`. <a href="../method-results.html?method=utilities.q_residuals">Run details</a>
 
 ## GPR PLS
 
@@ -76,36 +91,16 @@ The reference adapter for this campaign passes `eps=1e-14` to the same `OnPLS` c
 
 ### OnPLS at small amplitudes in Methods 1.11
 
-The synthetic registry case `tall-normal-small-seed24570-v1` exposed a second
-difference in the joint nPLS iterations. The authors’ Python code stops when
-the objective changes by less than `5e-8`. Multiplying every block by the
-same factor multiplies this objective by the square of that factor. On
-the original 96 × 24 matrix scaled by 0.01, the upstream iterations ended
-after 11 and 22 steps. The first-block reconstruction differed from the
-relative-stop fit by 0.00479 relative RMSE.
-
-Methods uses `1e-12` times the sum of squares across all centered blocks.
-The comparison supplies upstream with one common scale giving a total
-sum of squares of 50000 and converts the reconstruction back to the input
-units. This preserves relative block weights and aligns the stopping
-criteria. The two components took 19 and 48 iterations. All 12 synthetic
-cases met the registered relative RMSE limit of `1e-10` in the local replay.
-The raw-unit comparison remains a separate diagnostic.
+An absolute stopping threshold depends on the units of the blocks.
+Multiplying all blocks by `c` scales the sum of squares by `c²`.
+A relative threshold of `1e-12` corresponds to `5e-8` when the total
+centred sum of squares is 50,000. The comparison can therefore rescale
+the blocks together and convert the reconstruction back to its original
+units. A separate change affects the update order for three or more blocks.
+Use `preset="onpls_0_0_1"` for the package convention.
 
 ## MomentStack
 
 The original joint-response workflow is checked against the portable C++ composition on the same recorded fold and sample identities. Only the out-of-fold prediction exceeds the elementwise budget in the failed profile. Its worst coordinate has a reference value of `-0.074765` and an absolute difference of `1.57e-11`. The held-out prediction passes.
 
 The cause is the one described for the [AOM Linear Ridge Stack](#aom-linear-ridge-stack). The Python `MomentStack` computed its base refits and Ridge meta-head in NumPy rather than through the Methods roles. After the binding delegates to the roles, the portable CLI and n4a routes reproduce the C++ composition bitwise. All four other Python builds pass, with a worst score of `0.00292`. <a href="../method-results.html?method=models.ensembles.moment_stack">Run details</a>
-
-## Continuum regression
-
-R JICO 0.1 calls nleqslv 3.3.7 with its default Newton stopping tolerance of
-`1e-8`. The 96 matched prediction cells cover seeds 121–123, 45 calibration
-rows, eight predictors, alpha values from zero to 0.9 and one to four
-components. Ninety-three cells met the common budget. The maximum absolute
-differences in the three remaining cells ranged from `6.4e-12` to `3.4e-10`.
-On those cells a 50-digit mpmath replay of the same fit was `2e-15` to
-`5e-15` from native. The declared warning retains the strict-budget failure
-and is limited to the matched JICO profiles and a maximum absolute prediction
-difference of `3.4e-10`.

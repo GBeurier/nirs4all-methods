@@ -13,7 +13,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_chain_ridge_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp"
         }
       ],
       "page": "aom_chain_ridge_pls"
@@ -30,7 +30,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_chain_sweep.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp"
         }
       ],
       "page": "aom_chain_sweep_run"
@@ -60,7 +60,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_preprocessing.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp"
         }
       ],
       "page": "aom_pls"
@@ -267,7 +267,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_preprocessing.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp"
         }
       ],
       "page": "aom_preprocess"
@@ -594,6 +594,10 @@
         {
           "kind": "url",
           "value": "https://arxiv.org/abs/1710.09412"
+        },
+        {
+          "kind": "url",
+          "value": "https://arxiv.org/pdf/1710.09412#page=9"
         },
         {
           "kind": "url",
@@ -1272,10 +1276,6 @@
         },
         {
           "kind": "url",
-          "value": "https://jmlr.org/papers/v12/pedregosa11a.html"
-        },
-        {
-          "kind": "url",
           "value": "https://proceedings.mlr.press/v108/janzing20a.html"
         },
         {
@@ -1366,10 +1366,6 @@
         {
           "kind": "url",
           "value": "https://proceedings.mlr.press/v108/janzing20a.html"
-        },
-        {
-          "kind": "url",
-          "value": "https://www.jmlr.org/papers/v11/baehrens10a.html"
         },
         {
           "kind": "url",
@@ -2168,7 +2164,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "filter_correlation"
@@ -2203,7 +2199,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "filter_variance"
@@ -2358,7 +2354,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1225-L1303"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L2150-L2178"
         }
       ],
       "page": "interval_generator"
@@ -2844,6 +2840,22 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.1007/BF00117832"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/S0893-6080(05)80023-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/BF00117832"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0893-6080(05)80023-1"
+        },
+        {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/moment_facade.py"
         },
@@ -3227,7 +3239,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp"
         }
       ],
       "page": "on_pls"
@@ -3244,7 +3256,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model_selection.cpp"
         }
       ],
       "page": "one_se_rule"
@@ -3522,7 +3534,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_selection.cpp"
         }
       ],
       "page": "pop_pls"
@@ -4021,16 +4033,12 @@
     {
       "links": [
         {
-          "kind": "doi",
-          "value": "10.1002/col.5080010404"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1002/col.5080010404"
-        },
-        {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf"
         }
       ],
       "page": "pp_kubelka_munk"
@@ -4170,7 +4178,7 @@
         },
         {
           "kind": "url",
-          "value": "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf"
+          "value": "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/chem61_158.pdf"
         }
       ],
       "page": "pp_norris_williams"
@@ -4314,6 +4322,10 @@
         },
         {
           "kind": "url",
+          "value": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/resampler.c"
         }
       ],
@@ -4386,7 +4398,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L356-L496"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_saps"
@@ -4434,7 +4446,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L499-L523"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_slope_bias"
@@ -4640,7 +4652,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L526-L635"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_weighted_snv"
@@ -4649,7 +4661,7 @@
       "links": [
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L798-L900"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_xcorr_align"
@@ -4659,10 +4671,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp"
-        },
-        {
-          "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/docs/methods/spectral_encoding.md"
         }
       ],
       "page": "preprocessing_feature_selection_spectral_encoding"
@@ -4783,20 +4791,12 @@
     {
       "links": [
         {
-          "kind": "doi",
-          "value": "10.1002/col.5080010404"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1002/col.5080010404"
-        },
-        {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py"
+          "value": "https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf"
         }
       ],
       "page": "preprocessing_signal_conversion_from_kubelka_munk"
@@ -4935,15 +4935,7 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1255/jnirs.271"
-        },
-        {
-          "kind": "doi",
           "value": "10.2202/1544-6115.1585"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1255/jnirs.271"
         },
         {
           "kind": "url",
@@ -5420,7 +5412,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L146"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py"
         },
         {
           "kind": "url",
@@ -5441,7 +5433,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L202"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py"
         },
         {
           "kind": "url",
@@ -5914,12 +5906,16 @@
     {
       "links": [
         {
-          "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "kind": "doi",
+          "value": "10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23"
         },
         {
           "kind": "url",
-          "value": "https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282"
+          "value": "https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
         }
       ],
       "page": "weighted_pls"
@@ -5977,25 +5973,23 @@
   ],
   "schema": 1,
   "source_digests": {
-    "catalog/methods/selection.bipls.yaml": "609a18c421896abd1e8fd4130f56130185a369fc35509ac7954eec7498b5de3f",
-    "catalog/methods/selection.interval_select.yaml": "e0eea62f827382be1874a6340a450920921df5dcb248bfee06c06c53b3a3a679",
-    "catalog/methods/selection.shaving.yaml": "6298854698851228dc286f101fef1599c5e897acf075180ec6794bdc0d5317b7",
+    "catalog/methods/selection.bipls.yaml": "f83ad77f5254728376a48498e126d739b0b11eee6e67722abb49576b7b55dad0",
+    "catalog/methods/selection.interval_select.yaml": "440780413b0617a66e055a7e192944aaeed2761ab54776b38a5585629474b3c4",
+    "catalog/methods/selection.shaving.yaml": "d993675bab97f95a03ba7f206ccc5b91454d6400d9f5bb1c3b7a4dd9f4855103",
     "catalog/methods/selection.sipls.yaml": "1ae6a1716721856dadf2f09c987ce332729411b408b70b2874f375b62d31ec71",
-    "catalog/methods/selection.spa.yaml": "7659654239dde6741a7d25de2ec9c13710392529738bbb9d6b46769892cea5da",
-    "catalog/methods/selection.t2.yaml": "3908b51ef971776c1335d0fd6f43dfc7160bcf21815b0797ff2127ee08b63aa5",
+    "catalog/methods/selection.spa.yaml": "884d541afbb5abea80a4cfc512935a9e38d6c2fd5b7996e91726f1154a29a2b4",
+    "catalog/methods/selection.t2.yaml": "a53204c959d1a0f0641ab19f19f401913c2fa5ed42c0241577eddee27feac259",
     "catalog/methods/selection.variable_select.yaml": "c0ea28e749da55d86d1114265eb2cce287bb9eefe0baf0d49654dcf2fbc27da0",
-    "catalog/methods/selection.vip_spa.yaml": "f40b78578f215529c3b3e95c2422d701859f53e27228cc7b711bb1cef03d5ac5",
-    "catalog/methods/selection.wvc.yaml": "a9eab32a43ce844455ce5b16bc5ececb1b1ddbab17839ea4eec158c7eacb7ebd",
-    "catalog/methods/selection.wvc_threshold.yaml": "cd67efa220e75691754aec6023903bc7e9189985d4f40356bf50507d12a1a198",
-    "docs/_extras/method_articles/diagnostics.yaml": "c971bf0f52b59e27b816b67dc792e45382273c6e7f1d0458a2bd16e7efa9477c",
-    "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
-    "docs/_extras/method_articles/models.yaml": "12dcff8201119a50cbc7d4d871e361d85cbf17cce392fb7a0ae98a63a9f39725",
-    "docs/_extras/method_articles/preprocessing.yaml": "3f6b430c2cf970cf080f0345aec91095ca40a7e3f467dfde81c1520a3c1ffb53",
-    "docs/_extras/method_articles/selection.yaml": "0ad68a4d7301f4dbc7fc67b6bb8a7f2a534cea548ad663e00f85cafd9c9ea066",
-    "docs/_extras/methods_bibliography.py": "5806572b84ddbc27f7fe2aa157a06bef5fa1ab3094950c3ab1cecc71008a3cf2",
-    "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
-    "docs/_extras/scientific_augmentation_filter_split.py": "5e571aa1a43bdb9c0a98b8bac9dcae0f08518589804d64b06edfb0c5a3b7d152",
-    "docs/_extras/scientific_legacy.py": "a57853ea2c281153e3546f7b6672bb197e58e092a26a6cfe8740fe7f8093b718",
-    "docs/_extras/scientific_remaining.py": "dd784d4df00cdedf4cf04fc0027b1e9a7e7eeb1973c1653a6468dee8a224fff1"
+    "catalog/methods/selection.vip_spa.yaml": "33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a",
+    "catalog/methods/selection.wvc.yaml": "6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28",
+    "catalog/methods/selection.wvc_threshold.yaml": "dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f",
+    "docs/_extras/method_articles/diagnostics.yaml": "4fc58cfff067575d92c338351803a51358d5359ba9c17feeecc719b9d7776a5f",
+    "docs/_extras/method_articles/model_selection.yaml": "5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77",
+    "docs/_extras/method_articles/preprocessing.yaml": "58e8bf3d6f1dd8699fb31cb8f02d8c0ae829168c7080b70da459961aeb6db87f",
+    "docs/_extras/methods_bibliography.py": "be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d",
+    "docs/_extras/scientific_aom.py": "4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468",
+    "docs/_extras/scientific_augmentation_filter_split.py": "eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277",
+    "docs/_extras/scientific_legacy.py": "06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949",
+    "docs/_extras/scientific_remaining.py": "359c0a422f6c57fdb1bc53fc7ab1cfe716bb088efd553988f741de25339c3a7f"
   }
 }

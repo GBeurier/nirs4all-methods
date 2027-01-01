@@ -5,9 +5,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-GPR-on-PLS — RBF Gaussian Process on PLS scores (§47)
-
-> **Registry note** — Independent sklearn PLS1 scores with unit-L2 columns, then RBF GP.
+Model a nonlinear response to spectra using a Gaussian process on supervised PLS scores.
 
 ### Parameters
 
@@ -15,29 +13,35 @@ GPR-on-PLS — RBF Gaussian Process on PLS scores (§47)
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
 | `length_scale` | `double` | `1.0` | Distance in PLS score space governing how rapidly the Gaussian kernel decays. Minimum `0.0`. |
-| `noise_level` | `double` | `0.001` | Positive amount added to the kernel diagonal. Minimum `0.0`. |
+| `noise_level` | `double` | `0.001` | Noise variance in squared response units relative to unit signal variance. It is added to the kernel diagonal. Minimum `0.0`. |
 
 ## Explanations
 
 ### Bibliographic source
 
-Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussian Processes). — combined with a preliminary PLS dimensionality reduction for spectroscopy. Verified primary link: [https://link.springer.com/book/9780387310732](https://link.springer.com/book/9780387310732).
+Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussian Processes). — combined with a preliminary PLS dimensionality reduction for spectroscopy. [https://link.springer.com/book/9780387310732](https://link.springer.com/book/9780387310732).
 
 ### Mathematical principle
 
-The method first obtains PLS scores and performs Gaussian-process regression in that reduced space with a unit-amplitude kernel, caller-supplied length scale, and caller-supplied diagonal noise level. Posterior means follow the usual kernel solve for those fixed hyperparameters.
+Centre X and y without scaling. Fit a Gaussian process on the SIMPLS scores using a unit signal variance and fixed length scale and noise variance.
+
+On score vectors $t_i,t_j$ use the unit-amplitude kernel $K_{ij}=\exp[-\|t_i-t_j\|^2/(2\ell^2)]$ with length scale $\ell$. Solve $(K+\sigma_n^2 I)a=y-\bar y$, where $\sigma_n^2$ is the diagonal noise level. For query score $t$, predict $\bar y+\sum_i a_i\exp[-\|t-t_i\|^2/(2\ell^2)]$.
 
 ### Appropriate uses
 
-Gaussian-process regression on a low-dimensional PLS representation when smooth nonlinear residual structure is expected.
+Model a nonlinear response to spectra using a Gaussian process on supervised PLS scores.
+
+Use for a single response. Each SIMPLS score column has unit Euclidean norm, so its root mean square is $1/\sqrt n$. Retune `length_scale` when the calibration size changes.
 
 ### Limits and validation
 
-length_scale and noise_level are fixed inputs, amplitude is one, and no marginal-likelihood optimizer is run; seed is currently unused.
+Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the origin.
 
 ### Implementation
 
-No marginal-likelihood search or L-BFGS hyperparameter optimization is run. The seed is currently unused, so the documented fit is deterministic for fixed inputs and parameters.
+The fit uses the supplied kernel settings without optimizing marginal likelihood.
+
+No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF- PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is required.
 
 ### Sources and provenance
 
@@ -45,20 +49,14 @@ Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/n
 
 ## Qualification
 
-The primary reference uses sklearn PLSRegression + GaussianProcessRegressor (composed stock primitives).
-
-Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the origin.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_gpr_pls_origin_predicts_the_response_mean_for_odd_targets`
+Comparison with sklearn PLSRegression + GaussianProcessRegressor.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_gpr_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L311). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_gpr_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L311). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GPRPLS(*, n_components=2, length_scale=1, noise_level=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5408).
+**Python (source-verified):** [`GPRPLS(*, n_components=2, length_scale=1, noise_level=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5444).
 
 ```python
 from n4m.roles import GPRPLS
@@ -94,7 +92,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`GPRPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5838).
+**JavaScript / WASM (source-verified):** [`GPRPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5850).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -127,15 +125,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

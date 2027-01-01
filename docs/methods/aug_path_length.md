@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_path_length_*`
 
 ## Description
 
-Simulate multiplicative path-length variation.
+Simulate the change in overall spectral intensity caused by a longer or shorter optical path.
 
 ## Parameters
 
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_path_length_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L40) · [`n4m_augmentation_path_length_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L35) · [`n4m_augmentation_path_length_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L39). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_path_length_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L40) · [`n4m_augmentation_path_length_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L35) · [`n4m_augmentation_path_length_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/drift.h#L39). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PathLength(*, path_length_std=0.05, min_path_length=0.1, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1390).
+**Python (source-verified):** [`PathLength(*, path_length_std=0.05, min_path_length=0.1, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1384).
 
 ```python
 from n4m.roles import PathLength
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.drift.path_length', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`PathLength.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1377).
+**JavaScript / WASM (source-verified):** [`PathLength.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1371).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,29 +84,27 @@ There is no paper canonical to this random simulator. Its physical motivation is
 
 ### Mathematical principle
 
+Apply a single nonnegative optical path-length factor across each spectrum.
+
 For row $i$, draw $L_i=1+sZ_i$ with `path_length_std` $s$ and $Z_i\sim\mathcal N(0,1)$, clamp $L_i$ below by `min_path_length`, and return $X'_{ij}=L_iX_{ij}$.
 
 ### Appropriate uses
 
-Training against moderate sample-thickness or optical path-length variability.
+Simulate the change in overall spectral intensity caused by a longer or shorter optical path.
 
 ### Limits and validation
+
+Training against moderate sample-thickness or optical path-length variability.
 
 Every wavelength receives the same factor, so wavelength-dependent scattering and additive baselines are absent. The lower clamp makes the factor distribution non-Gaussian when variability is large.
 
 ### Implementation
 
-Python role API `n4m.augmentation.drift.PathLengthAugmenter`; ABI 2 family `n4m_augmentation_path_length_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_path_length_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/drift/path_length.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/drift/path_length.h; https://doi.org/10.1016/0731-7085(91)80188-F
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

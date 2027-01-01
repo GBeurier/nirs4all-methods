@@ -4,13 +4,13 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_gaussian_*`
 
 ## Description
 
-SciPy-compatible 1-D Gaussian filter along the wavelength axis.
+Smooth noise or estimate derivatives with a Gaussian window along the wavelength grid.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `sigma` | `double` | `1.0` | Gaussian standard deviation in channel units. Minimum `0.0`. |
+| `sigma` | `double` | `1.0` | Gaussian standard deviation in channels. Must be greater than zero. |
 | `order` | `int` | `0` | Gaussian derivative order, with zero returning smoothed intensity. Minimum `0`. |
 | `mode` | `enum` | `"reflect"` | Extension convention for wavelengths outside the measured grid. Values are `reflect`, `constant`, `nearest`, `mirror`, `wrap`. |
 | `cval` | `double` | `0.0` | Intensity assigned outside the grid when constant padding is selected. |
@@ -18,9 +18,9 @@ SciPy-compatible 1-D Gaussian filter along the wavelength axis.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_gaussian_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L158) · [`n4m_transform_gaussian_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L163) · [`n4m_transform_gaussian_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L164). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_gaussian_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L158) · [`n4m_transform_gaussian_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L163) · [`n4m_transform_gaussian_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L164). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Gaussian(*, sigma=1, order=0, mode='reflect', cval=0, truncate=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7387).
+**Python (source-verified):** [`Gaussian(*, sigma=1, order=0, mode='reflect', cval=0, truncate=4)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7430).
 
 ```python
 from n4m.roles import Gaussian
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Gaussian.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8077).
+**JavaScript / WASM (source-verified):** [`Gaussian.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8092).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -106,13 +106,11 @@ Low-pass denoising, or smoothed derivative estimation, with a continuously tunab
 
 ### Limits and validation
 
-Smoothing broadens narrow bands and derivative orders amplify noise. `sigma` is in channel units, so unequal wavelength grids require resampling; boundary mode affects edge bands.
+Use evenly spaced channels. Derivatives can be biased for `sigma` below one channel. At `sigma=0.5` a linear slope of 0.5 gave about 0.430 in the interior, 14% too low. Wider filters broaden narrow bands.
 
 ### Implementation
 
-`n4m.transform.smoothing.Gaussian` calls `n4m_transform_gaussian_*`; kernel generation and boundary handling are in `preprocessing/smoothing/gaussian.c`.
-
-The ABI-2 implementation is the `n4m_transform_gaussian_*` lifecycle in libn4m.
+Round `truncate * sigma` to the nearest whole channel, rounding half upwards, to obtain the filter radius.
 
 ### Sources and provenance
 

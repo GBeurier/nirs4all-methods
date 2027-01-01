@@ -1,11 +1,11 @@
 # `iriv_select` — IRIV — Iteratively Retaining Informative Variables
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (libPLS::iriv (stock))
+ · Package comparison with `preset="libpls_1_95"`.
 
 ## Description
 
-Iteratively Retains Informative Variables
+Screen wavelengths by how their inclusion changes PLS validation error across candidate subsets.
 
 ### Parameters
 
@@ -13,9 +13,9 @@ Iteratively Retains Informative Variables
 |---|---|---|---|
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
 | `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. Minimum `2`. |
-| `pretreatment` | `enum` | `"center"` | Use raw, centred or autoscaled calibration intensities as available for the selector. Values are `center`, `autoscaling`. |
+| `pretreatment` | `enum` | `"center"` | Centre or autoscale the calibration block. Values are `center`, `autoscaling`. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
-| `preset` | `enum` | `"none"` | Does not change the result. The fit is refused when at most three active variables remain, and libpls_1_95 only changes the text of that error. Values are `none`, `libpls_1_95`. |
+| `preset` | `enum` | `"none"` | The libpls_1_95 preset centres the data without autoscaling in the mask comparisons. It refuses a new round with four or fewer variables. Values are `none`, `libpls_1_95`. |
 
 ### Presets
 
@@ -23,31 +23,37 @@ Iteratively Retains Informative Variables
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `libpls_1_95` | libPLS 1.95 iriv, impossible binary mask at three or fewer columns | `small_round=infeasible` | — |
+| `libpls_1_95` | libPLS 1.95 iriv uses centred data. A new mask round requires at least five variables. | — | — |
 
 ## Explanations
 
 ### Bibliographic source
 
-Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H. M. & Xu, Q. S. (2014). *A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration*. Analytica Chimica Acta 807, 36–43. Verified primary link: [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
+Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H. M. & Xu, Q. S. (2014). *A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration*. Analytica Chimica Acta 807, 36–43. DOI [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
 
 ### Mathematical principle
 
-IRIV classifies each variable into four categories at each iteration: **strongly informative**, **weakly informative**, **uninformative**, **interfering**. The first two are retained, the last two eliminated. Iteration continues until no further interfering variables remain.
+Start with at least five variables. Each round draws 20 to 500 binary masks. Each column is active in half the masks and every mask contains at least two variables. Compute RMSECV for each mask, then toggle each variable in turn and recompute the errors. Compare the groups with and without that variable by mean RMSECV and a two-sided rank-sum test.
 
-Categories are determined by Monte-Carlo subset analysis with a permutation-based reference distribution: each variable's CV-RMSE contribution distribution is compared against the distribution under random subset inclusion. This four-way classification is more nuanced than single-threshold methods and tends to handle correlated predictors well (correlated features can both be 'weakly informative').
+The first minimum of full-spectrum RMSECV sets the component cap. The significance flag uses $p\leq0.05$. Retain a variable when inclusion does not raise mean error and $p<1$. If none survive, fitting fails. When all survive or fewer than five remain, proceed to backward elimination. Accept a deletion only if RMSECV does not increase.
 
 ### Appropriate uses
 
-Iteratively comparing variable subsets to classify informative and interfering wavelengths.
+Screen wavelengths by how their inclusion changes PLS validation error across candidate subsets.
 
 ### Limits and validation
 
+Iteratively comparing variable subsets to classify informative and interfering wavelengths.
+
 Repeated random subset tests are stochastic and computationally expensive; significance labels depend on the sampled combinations.
+
+Three comparisons using the `libpls_1_95` preset gave identical p-values at double precision.
 
 ### Implementation
 
-`n4m_feature_selection_iriv_select`.
+The calculation is implemented in `cpp/src/core/iriv_selection.cpp`.
+
+The comparison with libPLS 1.95 uses `preset="libpls_1_95"` and the same random permutations.
 
 ### Sources and provenance
 
@@ -55,23 +61,19 @@ Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBe
 
 ## Qualification
 
-Primary reference: libPLS::iriv (stock) 1.95.
-GNU Octave 10.3 statistics ranksum. Replay the package's randperm outputs with matching center or autoscaling pretreatment, component cap and fold count.
+Comparison with [libPLS::iriv 1.95](https://www.libpls.net/) using `preset="libpls_1_95"`.
 
-[Package source or manual](https://www.libpls.net/)
-
-GNU Octave 10.3 statistics ranksum. Replay the package's randperm outputs with matching center or autoscaling pretreatment, component cap and fold count.
+**Compared outputs**  
 Selected variables, counts retained per round, variable identities and public p-values.
 
-Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_selector_iriv_published.py:test_iriv_libpls`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L526) · [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L538). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_iriv_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L526) · [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L538). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IRIV(*, n_components=10, n_folds=5, pretreatment='center', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8346).
+**Python (source-verified):** [`IRIV(*, n_components=10, n_folds=5, pretreatment='center', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8400).
 
 ```python
 from n4m.roles import IRIV
@@ -107,7 +109,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`IRIV.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9010).
+**JavaScript / WASM (source-verified):** [`IRIV.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9028).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -141,17 +143,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — libPLS::iriv (stock) (GNU Octave, authors-code): Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization.. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_iriv_published.py:test_iriv_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

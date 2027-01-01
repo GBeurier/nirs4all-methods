@@ -4,9 +4,9 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.aom_operator
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_ensemble_aom_operator_pls_stack_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ensemble_aom_operator_pls_stack_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AOMOperatorPLSStack(*, profile='compact', cv=5, components=(2, 4, 8), alphas=(0.001, 0.01, 0.1, 1, 10, 100), std_penalty=0, gap_penalty=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L949).
+**Python (source-verified):** [`AOMOperatorPLSStack(*, profile='compact', cv=5, components=(2, 4, 8), alphas=(0.001, 0.01, 0.1, 1, 10, 100), std_penalty=0, gap_penalty=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L946).
 
 ```python
 from n4m.roles import AOMOperatorPLSStack
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMOperatorPLSStack.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L946).
+**JavaScript / WASM (source-verified):** [`AOMOperatorPLSStack.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L943).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -93,19 +93,28 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No single paper defines this ABI-2 composition. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-For each declared strict AOM view, standardize its $n\times p$ matrix, fit a PLS1 projector with $k_{eff}$ retained components, and concatenate the resulting latent scores into an $n\times\sum_b k_{eff,b}$ design. A Ridge head is fitted on that design. Cross-validation scores and selects the component count and Ridge penalty; it does not use base-model prediction stacking.
+For each declared strict AOM view, standardize its $n\times p$ matrix, fit a PLS1 projector with $k_{eff}$ retained components, and concatenate the resulting latent scores into an $n\times\sum_b k_{eff,b}$ design. Fit a ridge head with centred score columns and a centred response, both unscaled. Cross-validation selects the component count and ridge penalty from the stacked scores.
+
+Standardize each view with training standard deviations (divisor $n$). Let $L$ and $T$ be mean validation and training RMSE across $F$ folds. Minimize $L+a s+b\max(0,L-T)$, where $s$ is the standard deviation of validation RMSE (divisor $F-1$). The weights `std_penalty` and `gap_penalty` both default to zero.
 
 ### Appropriate uses
 
-Combining complementary strict AOM views through a compact supervised latent design for a univariate response.
+Combine supervised latent scores from several spectral preprocessing views in one calibration.
+
+Use complementary strict-linear spectral views for a univariate calibration. Correlated view scores can make the final ridge weights unstable. Use outer assessment for settings chosen on out-of-fold error.
 
 ### Limits and validation
 
-The implementation supports one response and relies on each view's PLS1 score projection. OOF predictions are used to score candidate component/penalty settings, not as the columns of the final Ridge design. Correlated views can still make the Ridge weights unstable and selection needs an outer assessment.
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -117,7 +126,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_operator
 
 ## Catalog note
 
->-
+Each view supplies PLS1 scores. Ridge fits the centred scores and response without further scaling.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py`
 

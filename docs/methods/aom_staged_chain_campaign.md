@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.aom_campaign`** · _Fully-qualified_: `n4m.m
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AomStagedChainCampaign(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', stage_offsets=None, pls_score_mode='cv', top_k=50, refit_top_k=0, refit_per_head_top_k=10, final_rank=0, chain_chunk_size=4096, split_head_scoring=True, refit_execution='auto', refit_auto_max_extra_fraction=1, refit_moment_policy='inherit', final_moment_policy='inherit', cuda_pls_parallel_folds=False, cuda_pls_many_batched=False, cuda_pls_min_device_features=1024)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L683).
+**Python (source-verified):** [`AomStagedChainCampaign(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', stage_offsets=None, pls_score_mode='cv', top_k=50, refit_top_k=0, refit_per_head_top_k=10, final_rank=0, chain_chunk_size=4096, split_head_scoring=True, refit_execution='auto', refit_auto_max_extra_fraction=1, refit_moment_policy='inherit', final_moment_policy='inherit', cuda_pls_parallel_folds=False, cuda_pls_many_batched=False, cuda_pls_min_device_features=1024)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L680).
 
 ```python
 from n4m.roles import AomStagedChainCampaign
@@ -60,7 +60,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AomStagedChainCampaign.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L738).
+**JavaScript / WASM (source-verified):** [`AomStagedChainCampaign.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L735).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -121,9 +121,9 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `pls_components` | `int_array` | `[]` | Candidate numbers of PLS components to evaluate. Minimum `1`. |
 | `heads` | `enum` | `"ridge"` | Regression head or family of regression heads to evaluate. Values are `ridge`, `pls`, `ridge_pls`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `scale_x` | `bool` | `true` | Divide each centred output column of the chain by its training standard deviation (divisor n for ridge and n−1 for PLS). |
 | `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
-| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `scale_y` | `bool` | `true` | For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge predictions are unchanged by response scaling. |
 | `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
 | `stage_offsets` | `int_array` (required) | `—` | Boundaries between successive stages of the chain bank. Minimum `0`. |
 | `pls_score_mode` | `enum` | `"cv"` | Use held-out PLS errors or their generalized cross-validation approximation for screening. Values are `cv`, `gcv_proxy`. |
@@ -145,19 +145,36 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No single canonical paper defines this staged orchestration layer. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Run several declared score-only strict-chain screens, merge and deduplicate their retained candidates, then exact-CV-refit the retained union. Optional impact and rank diagnostics compare screen and refit evidence.
 
+If screening stages retain sets $S_1,\ldots,S_J$, exact cross-validation considers their union $\bigcup_j S_j$, scoring each distinct candidate once under the agreed split plan.
+
 ### Appropriate uses
+
+Screen and deduplicate preprocessing candidates before exact cross-validation and final calibration.
 
 Campaigns that need resumable, auditable search across compact, wide, or focused strict-linear banks.
 
+Stage labels and external audits must not choose the winner; only train-side exact-CV refit may do so.
+
 ### Limits and validation
 
-Stage labels and external audits must not choose the winner; only train-side exact-CV refit may do so. The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) covers a complete sequence of explicitly declared stages.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
+
+The [portable workflow
+qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
+covers a complete sequence of explicitly declared stages.
 
 ### Implementation
 
@@ -169,7 +186,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/m
 
 ## Catalog note
 
-Native regressor over an explicit chain bank. Zero refit_top_k inherits top_k and zero refit_per_head_top_k disables per-head retention. Python builds named banks and provides the extended staged strict-chain AOM preprocessing campaign over the same native chain-screen/refit helpers as `aom_pop.aom_chain_screen_refit`. It runs compact, wide, lab, focused strict-family plans such as `savgol_focus` / `strict_family_focus`, or caller-provided strict-linear score-only stages over Ridge, PLS or mixed heads, merges cross-stage global and per-head retained candidates, exact-CV refits the retained union once, and attaches preprocessing-impact plus screen-vs-refit rank diagnostics. Optional `X_audit`/`y_audit` scoring is audit-only; production selection remains train exact-CV (`selection_uses_test_set=False`) and the sklearn wrapper omits audit inputs before fitting the selected row through final-only `aom_pop.aom_chain_fixed_fit`. `NativeAOMSavgolFocusRegressor` is the fast SavGol-focused preset wrapper over this method, using the locally validated `savgol_focus` / `scale_x_values=[False, True]` recipe while preserving selected-candidate reuse. `NativeAOMStrictFamilyLiteRegressor` is the cost-safe strict-family audit preset over the same method, sampling SavGol, Norris-Williams, finite-difference, Gaussian, FCK and Whittaker stages with small screen/refit defaults and no scale grid by default. The workflow supports checkpoint/resume and `max_chunks_per_run` for incremental campaigns, one-GPU CUDA PLS route knobs through the underlying screen/refit helpers, no dataset-name routing, and no hors-moment nonlinear lifts. This is the catalogued global staged preprocessing-selection method for benchmark campaigns, not the future fused CUDA/IKPLS grinder.
+Each stage screens a bank of chains. The method merges the retained candidates, removes duplicates and cross-validates the remaining models before refitting the selected one.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_staged_chain_campaign_timing.py`
 

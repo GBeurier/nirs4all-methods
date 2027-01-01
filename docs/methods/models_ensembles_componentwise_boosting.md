@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.componentwis
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ComponentwiseBoosting(*, constant_feature='center', zero_scale='exact', center=True, nu=0.1, mstop=100, offset=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4184).
+**Python (source-verified):** [`ComponentwiseBoosting(*, constant_feature='center', zero_scale='exact', center=True, nu=0.1, mstop=100, offset=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4190).
 
 ```python
 from n4m.roles import ComponentwiseBoosting
@@ -101,7 +101,7 @@ y_hat = model.predict(X_test)
 
 In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
 C callers use the [generic estimator API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h)
-with method ID `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
+with method ID `models.ensembles.componentwise_boosting`.
 
 ### Presets
 
@@ -152,7 +152,7 @@ Two spectral designs exercise centered and uncentered predictors, a unique const
 
 The generic regressor retains a fitted affine predictor. The mboost profile follows the Gaussian matrix API's single-constant-column handling and its norm floor.
 
-The primary implementation is R mboost 2.9-11 glmboost with Gaussian loss, equal sample weights, matching center, nu, mstop and scalar offset.
+Compare with R mboost 2.9-11 `glmboost` using Gaussian loss, equal sample weights, matching center, nu, mstop and scalar offset.
 
 ### Sources and provenance
 
@@ -160,18 +160,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/componentwis
 
 ## Qualification
 
-Primary reference: mboost::glmboost 2.9-11.
-Gaussian loss with equal sample weights and a scalar offset.
-
-[Package source or manual](https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd)
-
-preset=mboost for centered designs and zero_scale=unit alone for uncentered designs. Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.
-
-Two 50 × 14 spectral calibrations, including an explicit intercept column, disabled centering and supplied scalar offsets.
-Calibration and held-out predictions of the final affine predictor.
-
-8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_componentwise_boosting`
+Comparison with [mboost::glmboost 2.9-11](https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd).
 
 ## Catalog note
 

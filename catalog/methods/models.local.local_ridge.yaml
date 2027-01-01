@@ -48,7 +48,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. Supplement S7 and S11. https://arxiv.org/abs/2605.13587"
-notes: "Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation. The neighbors are the nearest rows. nirs4all-aom 0.10.4 took the largest inner products and is no longer a reference."
+notes: "Neighbour selection uses squared Euclidean distances. Local regression retains the global training means."
 c_surface: "none"
 estimator:
   kind: "procedure"

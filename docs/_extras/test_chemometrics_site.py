@@ -46,10 +46,7 @@ def test_method_page_moves_existing_science_before_api():
         "## Developer details",
     ]
     assert sorted(ordered, key=page.index) == ordered
-    assert (
-        "Subtracting smooth fluorescence from spectra containing mostly positive, relatively narrow peaks."
-        in page
-    )
+    assert "Use for a smooth background under positive peaks." in page
     assert '`stop_rule` | `enum` | `"paper"`' in page
     assert "fluorescence" in page.split("## Parameters")[0]
 

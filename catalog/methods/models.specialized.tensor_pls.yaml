@@ -49,11 +49,7 @@ publications:
   - "Bro, R. (1996). Multiway calibration. Multilinear PLS. Journal of Chemometrics 10(1), 47-61. https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C"
   - "Andersson, C. A. & Bro, R. (2000). The N-way Toolbox for MATLAB. Chemometrics and Intelligent Laboratory Systems 52(1), 1-4. https://doi.org/10.1016/S0169-7439(00)00071-X"
   - "Kossaifi, J., Panagakis, Y., Anandkumar, A. & Pantic, M. (2019). TensorLy: tensor learning in Python. Journal of Machine Learning Research 20(26), 1-6. https://jmlr.org/papers/v20/18-277.html"
-notes: >-
-  Supervised trilinear PLS for predictor arrays flattened by their last two axes. It centres X
-  and Y and extracts separable mode weights from their cross-covariance. With one response and
-  matched dimensions and component count, it reproduces the primary N-way Toolbox 3.5 and
-  secondary TensorLy 0.10.0 CP_PLSR on the tested domain.
+notes: "Flatten the last two axes in the same order during training and prediction. The product of their lengths must equal the number of predictor columns."
 c_surface:
   - "n4m_estimators_n_pls_fit"
 estimator:

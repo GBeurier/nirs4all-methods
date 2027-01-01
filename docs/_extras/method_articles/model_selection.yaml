@@ -2,8 +2,10 @@
 model_selection.fanova:
   purpose: Estimate which tuning factors and interactions drive variation in a fitted calibration score.
   when_to_use: >-
-    Use when an independent product distribution over the tuning coordinates describes the intended comparison.
-    Conditional choices and strongly dependent controls can give the analysis weight on unsupported combinations.
+    The shares describe the fitted forest. Even with random responses, a simulation of 400 trials
+    assigned 12% to 19% of the variance to each of three parameters. Supply `X_valid` and `y_valid`.
+    Avoid interpreting the shares when validation R² is near zero or negative. Correlated inputs can
+    give weight to parameter combinations absent from the study.
   principle: >-
     A fresh bootstrap regression forest provides a surrogate surface. Under the declared independent uniform
     product measure, each tree's main variance is Var(E[f|x_j]); a pair variance is Var(E[f|x_j,x_k])
@@ -25,15 +27,10 @@ model_selection.mixed_effects:
     repeated validation blocks. Weakly identified variance components can make the fitted effects sensitive
     to the design.
   principle: >-
-    Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID
-    residual. ML/REML profile the fixed effects and residual scale (the objective is the ML deviance or
-    the REML criterion, and the reported log likelihood is minus half of it) while the pinned native TrustBQ
-    optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound.
-    A COBYLA refinement uses the remaining evaluations and applies `tolerance` to relative changes in
-    the objective and parameters. Beta and conditional plug-in covariance preserve the caller's complete
-    X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance
-    trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions
-    without allocating an n-by-n covariance matrix.
+    Fit independent Gaussian random intercepts and residual errors by ML or REML. The fit profiles out
+    the fixed effects and residual scale and searches over nonnegative variance ratios. The reported log
+    likelihood is minus half the fitted criterion. Fixed effects follow the input columns. Variances
+    start with the residual variance, followed by the random intercept variances in group order.
   mathematics: >-
     For fixed design $X$ and group indicator designs $Z_g$, model $y=X\beta+\sum_g Z_g u_g+e$. The independent
     random intercepts $u_g$ and independent residual $e$ have fitted Gaussian variance components.
@@ -48,27 +45,22 @@ model_selection.mixed_effects:
     - `tolerance` sets the relative objective tolerance (default `1e-8`).
     - `rank_tolerance` sets the relative singular-value cutoff for the fixed design (default `1e-10`).
     - `boundary_tolerance` sets the random-to-residual variance ratio cutoff (default `1e-8`).
-  reference_notes: |-
-    The primary calls R lme4 2.0.1 with the BOBYQA optimizer in R 4.3.3. Supply the same
-    fixed design, the same crossed or nested group columns, and match ML or REML. The
-    comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000`. R minqa 1.2.8
-    BOBYQA uses `maxfun=1e6`, `npt=4`, `rhobeg=min(0.95, 0.2*max(abs(theta_start)))`
-    and `rhoend=1e-6*rhobeg`.
-    The adapter reads the covariance from `vcov` and standard errors from `summary`.
-  validation: |-
-    Fixed effects and log likelihood pass the strict budget on all four fixtures.
-    Variances, covariance and standard errors give bounded equivalent-at-optimum warnings,
-    with maximum absolute differences of 4.01e-7, 6.66e-8 and 9.38e-8. Both optimizers give
-    positive variance estimates. The maximum variance score infinity norms are 9.66e-5
-    for native and 8.99e-5 for lme4. The maximum log-likelihood difference is 9.74e-12.
+  reference_notes: >-
+    The comparison with R lme4 2.0.1 uses `tolerance=1e-10` and `max_evaluations=3000`. The defaults are
+    `1e-8` and 1000.
+  validation: >-
+    Across four comparisons with lme4 2.0.1 the largest absolute log likelihood difference was 9.74e-12.
+    The largest absolute differences in variance estimates, covariance and standard errors were 4.01e-7,
+    6.66e-8 and 9.38e-8 respectively.
   references: |-
     Bates, D., Maechler, M., Bolker, B., Walker, S. (2015). Fitting Linear Mixed-Effects Models
     Using lme4. Journal of Statistical Software 67(1), 1-48.
     [DOI](https://doi.org/10.18637/jss.v067.i01).
-  implementation: |-
-    Use the optional native mixed-effects backend with an explicit fixed design and one integer
-    ID column per random-intercept term. [Native
-    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h).
+  implementation: >-
+    Use a library built with `N4M_WITH_MIXEFF=ON`. Check `result['state']` before using the estimates.
+    Without the backend the Python call returns `'unavailable'` without raising an error. Include a
+    column of ones for a fixed intercept and one integer ID column per random intercept. For nested
+    groups encode the parent in each ID.
   interface_notes: |-
     Include a column of ones in X to fit a fixed intercept. Nested IDs must encode the full
     parent context.
@@ -117,7 +109,7 @@ model_selection.ranking:
     For $B$ complete blocks and $k$ candidates, let $R_i$ be the sum of within-block midranks and let $T$ sum $t^3-t$ over ties of size $t$. Friedman's statistic is $12\sum_i(R_i-B(k+1)/2)^2/[Bk(k+1)(1-T/(B(k^3-k)))]$ when its denominator is positive.
   quantitative: true
   parameters:
-    regularization: Quadratic penalty on latent ratings in the Bradley–Terry likelihood.
+    regularization: Subtract half this value times the sum of squared ratings from the Bradley–Terry log likelihood.
     tie_tolerance: Maximum absolute score difference treated as a tied outcome.
     draw_margin: Width control for the outcome interval interpreted as a draw.
     convergence_tolerance: Maximum absolute likelihood gradient at which to stop Bradley–Terry fitting.

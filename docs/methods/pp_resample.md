@@ -10,13 +10,13 @@ Resize spectra to a fixed column count.
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `num_samples` | `int` (required) | `—` | Number of samples on the normalized output grid. Minimum `-1`. |
+| `num_samples` | `int` (required) | `—` | Output width. Use -1 to keep the input unchanged. Otherwise supply at least 2. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_resample_transformer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L46) · [`n4m_transform_resample_transformer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L48) · [`n4m_transform_resample_transformer_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L49) · [`n4m_transform_resample_transformer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_resample_transformer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L46) · [`n4m_transform_resample_transformer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L48) · [`n4m_transform_resample_transformer_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L49) · [`n4m_transform_resample_transformer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ResampleTransformer(*, num_samples=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6537).
+**Python (source-verified):** [`ResampleTransformer(*, num_samples=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6580).
 
 ```python
 from n4m.roles import ResampleTransformer
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`ResampleTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7075).
+**JavaScript / WASM (source-verified):** [`ResampleTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7090).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -109,9 +109,7 @@ Normalized positions assume matching endpoints and uniform semantic coverage. Th
 
 ### Implementation
 
-`n4m.transform.resampling.ResampleTransformer` uses `n4m_transform_resample_transformer_*`; the linspace and interpolation arithmetic are in `resampling/resample_transformer.c`.
-
-The ABI-2 implementation is the `n4m_transform_resample_transformer_*` lifecycle in libn4m.
+Equal input and output widths give an exact copy. A width of −1 also returns a copy.
 
 ### Sources and provenance
 

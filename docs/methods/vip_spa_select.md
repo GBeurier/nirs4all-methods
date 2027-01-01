@@ -1,11 +1,11 @@
 # `vip_spa_select` — VIP-seeded SPA
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (auswahl::VIP_SPA)
+ · Package comparison with `preset="auswahl_0_9"`.
 
 ## Description
 
-VIP_SPA — VIP-mask then SPA greedy
+Reduce the candidate wavelengths by response importance before searching for low-collinearity subsets.
 
 ### Parameters
 
@@ -46,32 +46,43 @@ Galvão, R. K. H., Araújo, M. C. U., Fragoso, W. D., Silva, E. C., José, G. E.
 
 A composition of VIP (Wold et al. 2001) and SPA (Araújo et al. 2001, Galvão et al. 2008). No paper defines a VIP-SPA procedure: auswahl's VIP_SPA carries no reference, and a literature search found none. The VIP scores of the `n_components` centred, unscaled PLS fit of the calibration rows keep the columns with VIP > `vip_threshold`, with a default of 1, the usual VIP cut. If no column passes, the column with the largest VIP is kept alone. The SPA of selection.spa (the authors' spa.m) then runs on those columns with the same calibration/validation rows and options. `m_max` is capped at the SPA limit on the candidates, because the candidate count depends on the data.
 
+Form the candidate set $\{j:\mathrm{VIP}_j>\tau\}$ with prescreening cutoff $\tau$. Use the projection search and validation stopping on those candidate columns. If the set is empty, use the first wavelength attaining the maximum VIP. The auswahl preset sets $\tau=0.3$ and scores fixed-length raw projection chains by PLS cross-validation. It requires the screened data to contain more columns than the requested budget. This is the combination implemented in the published auswahl package.
+
 ### Appropriate uses
 
-Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ranking.
+Reduce the candidate wavelengths by response importance before searching for low-collinearity subsets.
 
 ### Limits and validation
 
-Apply VIP and SPA tuning inside each validation fold. Stock auswahl 0.9.0 VIP_SPA qualifies its own fixed VIP threshold of 0.3 and fixed-length chains scored by PLS cross-validation.
+Use a response-aware VIP ranking to seed a low-collinearity SPA sequence. Apply VIP and SPA tuning inside each validation fold.
 
-preset=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
-
-The primary is stock auswahl 0.9.0 VIP_SPA on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
+With `preset="auswahl_0_9"`, the same columns were selected in all four comparisons. The largest absolute difference across numerical outputs was $7.11\times10^{-15}$.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/vip_spa_selection.cpp`.
+The calculation is implemented in `cpp/src/core/vip_spa_selection.cpp`.
+
+The comparison with auswahl 0.9.0 VIP_SPA uses `preset="auswahl_0_9"`. The default fits multiple linear regressions along a projection chain and has no package comparison.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/vip_spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vip_spa_selection.cpp).
 
+## Qualification
+
+Comparison with [auswahl::VIP_SPA 0.9.0](https://auswahl.readthedocs.io/en/latest/point_selection.html) using `preset="auswahl_0_9"`.
+
+**Compared outputs**  
+Ordered selected columns. CV trace and reconstructed VIP mask are diagnostic observations.
+
+`benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_vip_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L572) · [`n4m_feature_selection_vip_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L745). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_vip_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L572) · [`n4m_feature_selection_vip_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L745). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VIPSPA(*, n_components=2, vip_threshold=1, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8956).
+**Python (source-verified):** [`VIPSPA(*, n_components=2, vip_threshold=1, validation_fold=-1, m_min=1, m_max=0, autoscaling=False, elimination=True, procedure='qr_prefix_mlr', top_k=0, cv=5, scale=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9010).
 
 ```python
 from n4m.roles import VIPSPA
@@ -107,7 +118,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VIPSPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9714).
+**JavaScript / WASM (source-verified):** [`VIPSPA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9732).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -141,15 +152,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — auswahl::VIP_SPA (Python, established-package): Use preset=auswahl_0_9. Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores. The native and published calls use the same calibration matrix.
-
-:::
 
 ### Benchmarks
 

@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_from_absorbance_*`
 
 ## Description
 
-R = 10**(-A), optionally returned as percent.
+Recover fractional or percentage light intensity from base-ten absorbance.
 
 ## Parameters
 
@@ -14,9 +14,9 @@ R = 10**(-A), optionally returned as percent.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_from_absorbance_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L25) · [`n4m_transform_from_absorbance_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L27) · [`n4m_transform_from_absorbance_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_from_absorbance_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L25) · [`n4m_transform_from_absorbance_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L27) · [`n4m_transform_from_absorbance_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L29). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FromAbsorbance(*, is_percent=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7179).
+**Python (source-verified):** [`FromAbsorbance(*, is_percent=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7222).
 
 ```python
 from n4m.roles import FromAbsorbance
@@ -52,7 +52,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FromAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7829).
+**JavaScript / WASM (source-verified):** [`FromAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7844).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -106,9 +106,7 @@ The formula cannot distinguish reflectance from transmittance and assumes base-1
 
 ### Implementation
 
-`n4m.transform.signal_conversion.FromAbsorbance` wraps `n4m_transform_from_absorbance_*`; the power transform is in `signal_conversion/from_absorbance.c`. External-reference parity (project 1.5.2, parity/spectral_conversions): photobiology `A2T` within 2e-15 relative.
-
-The ABI-2 implementation is the `n4m_transform_from_absorbance_*` lifecycle in libn4m.
+Select `is_percent=True` for percentages. No clipping is applied to negative absorbances.
 
 ### Sources and provenance
 
@@ -116,24 +114,9 @@ https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-m
 
 ## Qualification
 
-Primary reference: chemotools.physics.IntensityConversion (absorbance to transmittance) 0.0.0+c7a53094c3.
+Comparison with [chemotools.physics.IntensityConversion (absorbance to transmittance) 0.0.0+c7a53094c3](https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html).
+
 Fractional transmittance. Finite absorbance and fractional output.
-
-[Package source or manual](https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html)
-
-Direct fit_transform with the documented input_unit and output_unit.
-
-- Secondary: Octave power 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-- Secondary: base::^ 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-- Secondary: numpy power 2.4.6 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
-
-Three seeded 5 × 8 arrays per direction.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Three of three pass in this direction; maximum absolute 1.11023e-16 and relative 4.28483e-16.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_absorbance`
 
 
 ---

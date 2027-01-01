@@ -5,9 +5,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-10`
 
 ## Description
 
-Random-subspace PLS (§20)
-
-> **Registry note** — Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.
+Diversify PLS calibrations by fitting them on different random wavelength subsets and averaging their predictions.
 
 ### Parameters
 
@@ -30,17 +28,27 @@ Ho, T. K. (1998). *The random subspace method for constructing decision forests*
 
 Each member fits SIMPLS on all training rows and a random subset of columns drawn without replacement. X and Y are centered over the same rows for every member, and the full-width slopes are averaged.
 
+For each random wavelength subset $J_m$, fit a PLS model $f_m$ on all calibration rows using only columns in $J_m$. The ensemble prediction is $M^{-1}\sum_m f_m(x_{J_m})$ for $M$ fitted subsets.
+
 ### Appropriate uses
+
+Diversify PLS calibrations by fitting them on different random wavelength subsets and averaging their predictions.
 
 Ensembling PLS fits across random wavelength subsets to reduce dependence on any one correlated region.
 
+Members use all training rows, so training means can be computed once.
+
+Multi-response SIMPLS and NIPALS can differ.
+
 ### Limits and validation
 
-Members use all training rows, so training means can be computed once. With the sampled columns recorded from scikit-learn, single-response predictions agreed within 1.8e-15 absolute. Multi-response SIMPLS and NIPALS can differ.
+Check predictions on held-out spectra. The mean of the individual model predictions must equal the ensemble prediction.
 
 ### Implementation
 
 `n4m_ensemble_random_subspace_pls_fit` stores the combined affine predictor. The draws fit input takes one ordered subset per member.
+
+For comparison with scikit-learn 1.9.1, use `BaggingRegressor` with `PLSRegression(scale=False)`, one response and the same component count. Use identical subsets of features for corresponding fits.
 
 ### Sources and provenance
 
@@ -48,23 +56,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1.
-Unscaled single-response PLS with per-member centering, identical component count, features_per_subspace equal to max_features (the native default is half of the features) and replayed stock sampled feature columns.
-
-[Package source or manual](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html)
-
-Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.
-Held-out predictions.
-
-Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
+Comparison with [BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4232).
+**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4238).
 
 ```python
 from n4m.roles import RandomSubspacePLS
@@ -133,15 +132,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

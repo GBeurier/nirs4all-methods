@@ -4,9 +4,9 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L85) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L85) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TransferMetrics(*, n_components=10, k_neighbors=10, seed=None, paired=False, compute_trust=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9725).
+**Python (source-verified):** [`TransferMetrics(*, n_components=10, k_neighbors=10, seed=None, paired=False, compute_trust=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9779).
 
 ```python
 from n4m.roles import TransferMetrics
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.transfer_metrics', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Supply target spectra on the same grid. The default ten neighbours need more than 20 spectra in X and in X_target.
 
-**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10532).
+**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10550).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -82,7 +82,7 @@ Kornblith, Norouzi, Lee & Hinton (2019), *Similarity of Neural Network Represent
 
 ### Mathematical principle
 
-Declare equal, corresponding row order with `paired=true`. Linear CKA then compares the centered input representations. The separate-PCA covariance metric `covariance_similarity` also accepts unpaired domains. Trustworthiness compares the common-length prefix of the separately fitted PCA scores and requires `1 <= k_neighbors < min(n_source, n_target) / 2`.
+Set `paired=true` only for the same specimens in matching order and equal row counts. For centred input matrices $X,Y$, linear CKA is $\|X^\top Y\|_F^2/(\|X^\top X\|_F\|Y^\top Y\|_F)$. Unpaired or constant inputs give NaN for CKA. Fit PCA separately to each set. Let $a,b$ be the retained component variances in descending order (sample divisor $n-1$ in each set). Define $c(a,b)=a^\top b/(\|a\|_2\|b\|_2)$. Then `rv_coefficient` is $c(a,b)$ and `covariance_similarity` is $c(a^2,b^2)$ with elementwise squares. A zero denominator gives NaN. Both can equal one for unrelated spectral directions or after multiplying one set by three. Use `grassmann_distance` to compare directions on a common feature axis. The RV here compares variance profiles. The Robert–Escoufier RV for paired rows uses the cross-products between the two tables.
 
 ### Appropriate uses
 
@@ -90,11 +90,11 @@ Comparing source and target representations around calibration transfer.
 
 ### Limits and validation
 
-Unpaired and constant representations yield NaN for CKA. Centroid and spread use a single PCA fitted on the stacked domains. A shared origin preserves mean shifts along the retained axes. Align features first. Unequal widths yield NaN for both distances. Spread subsampling depends on `seed`. Set `compute_trust=false` in the procedure to omit trustworthiness.
+Trustworthiness and Procrustes disparity compare row i with row i up to the shorter row count, even with `paired=false` (default). Ignore both for unpaired data. Procrustes uses at most the first two components. Trustworthiness requires `1 <= k_neighbors < min(n_source, n_target) / 2`. Centroid and spread use a single PCA fitted on the stacked domains. A shared origin preserves mean shifts along the retained axes. Align features first. Unequal widths yield NaN for both distances. Spread subsampling depends on `seed`. Set `compute_trust=false` in the procedure to omit trustworthiness.
 
 ### Implementation
 
-ABI 2.29 adds `n4m_domain_adaptation_transfer_metrics_compute_v2` and `n4m_transfer_metrics_v2_t`. The legacy layout retains its covariance value in the historical field. R exposes the paired flag through its transfer metrics procedure constructor. The authors' notebook and scikit-learn 1.9.1 agree with native CKA and trustworthiness on the three ten-row audit matrices. NumPy SVD covers the separate isometric subspace profile.
+The two PCA fits use the same number of retained components for covariance comparison. Centroid and spread distances use a common PCA fitted to the stacked rows.
 
 ### Sources and provenance
 

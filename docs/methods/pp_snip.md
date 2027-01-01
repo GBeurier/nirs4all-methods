@@ -4,21 +4,21 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_snip_*`
 
 ## Description
 
-Statistics-sensitive nonlinear iterative peak-clipping baseline.
+Estimate a lower baseline by clipping peaks over several spectral widths.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `max_half_window` | `int` | `20` | Maximum distance in channels to either neighbour used to clip a potential peak. Minimum `1`. |
+| `max_half_window` | `int` | `20` | Maximum distance to either neighbour, in channels. For `p` channels the effective radius is capped at `(p - 1) // 2`. Minimum `1`. |
 | `decreasing` | `bool` | `false` | Sweep the half-window down to one instead of increasing it. |
 | `smooth_half_window` | `int` | `0` | Replace unclipped channels by the reflected moving mean of this radius. Zero keeps their original value. Minimum `0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_snip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L138) · [`n4m_transform_snip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L140) · [`n4m_transform_snip_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L141). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_snip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L138) · [`n4m_transform_snip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L140) · [`n4m_transform_snip_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L141). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SNIP(*, max_half_window=20, decreasing=False, smooth_half_window=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6108).
+**Python (source-verified):** [`SNIP(*, max_half_window=20, decreasing=False, smooth_half_window=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6151).
 
 ```python
 from n4m.roles import SNIP
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SNIP.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6608).
+**JavaScript / WASM (source-verified):** [`SNIP.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6623).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -108,9 +108,7 @@ Background removal for spectra dominated by positive peaks with a characteristic
 
 ### Implementation
 
-`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the clipping schedule and edge extrapolation are in `preprocessing/baselines/snip.c`. Primary reference: Python `pybaselines.Baseline.snip` (pybaselines 1.2.1, D. Erb, established package; Ryan et al. clipping as adapted by Morháč et al. (1997, 2008, 2009) according to its documentation) with `filter_order=2`, `decreasing=False` and no smoothing, `max_half_window` mapped one-to-one; R baseline has no SNIP. Max abs difference at most 3.1e-15 for `max_half_window` 3 and 8 on the three campaign scenarios, inside the budget (atol 1e-12 + rtol 1e-10). Parity test: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.
-
-The ABI-2 implementation is the `n4m_transform_snip_*` lifecycle in libn4m.
+The largest half-window is capped at `(p - 1) // 2` for `p` channels. With fewer than three channels the corrected spectrum is zero.
 
 ### Sources and provenance
 

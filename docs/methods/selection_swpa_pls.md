@@ -1,12 +1,12 @@
-# `swpa_pls` — n4m.feature_selection.wrapper.swpa_pls
+# `swpa_pls` — Subwindow permutation analysis with PLS
 
-_Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feature_selection.wrapper.swpa_pls` · _Catalog id_: `selection.swpa_pls`
+_Python_ `n4m.roles.SwpaPLS` · _Catalogue ID_ `selection.swpa_pls`
 
 ## API surface
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SwpaPLS(*, n_components=10, n_runs=1000, window_size=0, ratio=0.75, alpha=0.05, significance_test='rank_sum', permutation_rule='matched_model', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8786).
+**Python (source-verified):** [`SwpaPLS(*, n_components=10, n_runs=1000, window_size=0, ratio=0.75, alpha=0.05, significance_test='rank_sum', permutation_rule='matched_model', seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8840).
 
 ```python
 from n4m.roles import SwpaPLS
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SwpaPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9521).
+**JavaScript / WASM (source-verified):** [`SwpaPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9539).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,8 +84,8 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `n_components` | `int` | `10` | Maximum number of latent components tried per subwindow, 10 by default as in plsVarSel. Each fit lowers it to the window size minus one and to the calibration rows. Minimum `1`. |
 | `n_runs` | `int` | `1000` | Number of independently sampled submodels. Minimum `1`. |
 | `window_size` | `int` | `0` | Number of sampled features per fit. Zero uses the smaller of ten and the input width. Minimum `0`. |
-| `ratio` | `double` | `0.75` | Fraction of rows sampled for calibration, rounded down. Minimum `0.0`. Maximum `1.0`. |
-| `alpha` | `double` | `0.05` | Strict significance cutoff. Minimum `0.0`. Maximum `1.0`. |
+| `ratio` | `double` | `0.75` | Calibration fraction strictly between zero and one. Allow at least three calibration rows and two validation rows. |
+| `alpha` | `double` | `0.05` | Strict significance cutoff. The default procedure can return an empty selection, for example when alpha is zero. Minimum `0.0`. Maximum `1.0`. |
 | `significance_test` | `enum` | `"rank_sum"` | Compare prediction losses by rank sum or paired signed ranks. Values are `rank_sum`, `signed_rank`. |
 | `permutation_rule` | `enum` | `"matched_model"` | Compare matched models by default. The plsvarsel preset accumulates permuted losses over prefixes, reverses the signed-rank tail, gives unvisited features zero p-values and falls back to the largest p-values. Values are `matched_model`, `cumulative_prefixes`. |
 | `seed` | `int` | `0` | Seed for native row, feature and validation permutations. Minimum `0`. |
@@ -107,23 +107,46 @@ Li, H.-D., Zeng, M.-M., Tan, B.-B., Liang, Y.-Z., Xu, Q.-S. & Cao, D.-S. (2010).
 
 ### Mathematical principle
 
-Sample calibration rows and a feature subwindow independently in each replicate. Tune PLS by calibration LOO PRESS, then predict the complementary rows. For each sampled feature, shuffle its validation values and record the changed error. The Li regression profile uses validation RMSE and a two-sided Mann–Whitney rank-sum test with tie and continuity corrections. A selected feature has a positive mean error increase and a p-value below alpha.
+Independently sample a calibration subset and a feature subwindow in each replicate. Use leave-one-out PRESS to tune PLS1 and predict the complementary rows. Permute one included feature at a time in the validation set and predict again. The Li regression adaptation uses a two-sided rank-sum test and requires an increase in mean error. The plsVarSel preset can use paired ranks or replay the package's specific one-sided tail, cumulative permuted loss and selection fallback.
+
+For a validation set $V_r$ in replicate $r$, record
+
+$$
+e_r = \sqrt{\frac{1}{|V_r|}\sum_{i\in V_r}(y_i-\widehat y_i)^2}.
+$$
+
+Compare $e_r$ with the permuted error $e_{rj}$ across replicates that contain
+feature $j$. The default uses the continuity-corrected rank sum with ties averaged.
+Retain $j$ when the rank-sum p-value is below $\alpha$ and $\overline{e_{rj}-e_r}>0$.
 
 ### Appropriate uses
 
-Identify predictors whose perturbation repeatedly worsens predictions across sampled combinations of bands. Run selection inside training folds.
+Find predictors whose permutation consistently worsens held-out calibration predictions.
 
 ### Limits and validation
 
-One numeric response. The paper demonstrates classification with PLS-LDA. The native regression default applies the same screening idea with PLS1 and RMSE. plsVarSel 0.10.0 spa_pls is the primary regression reference, with known divergences from the Li profile. The authors' libPLS 1.95 spa.m uses PLS-LDA classification and is a known-divergence secondary. Features absent from all draws have no evidence.
+Use for spectra with multiple predictive or interfering bands. Sampling feature subwindows repeatedly lets the same feature compete in different contexts.
+
+Using the same permutations as plsVarSel 0.10.0, the comparison checks the selection order, component counts, p-values and prediction errors for the `plsvarsel` preset.
 
 ### Implementation
 
-Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses `n4m::n4m_constructor('selection.swpa_pls')(...)`. The generic fit and transform use `cpp/include/n4m/estimator.h`. n_components caps latent variables, n_runs sets the replicate count, ratio sets the calibration share, window_size sets the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed controls the native stream. preset='plsvarsel' uses paired signed ranks. permutation_rule=cumulative_prefixes additionally replays the package's tail, loss aggregation, unvisited p-value and fallback decisions. Each draw group contains row and feature permutations followed by one validation-row permutation per sampled column.
+The calculation is implemented in `cpp/src/core/swpa_selection.cpp`.
+
+The regression comparison uses plsVarSel 0.10.0 spa_pls with `preset="plsvarsel"`. The classification procedure in libPLS 1.95 addresses a different response type.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/swpa_selection.cpp
+
+## Qualification
+
+Comparison with [plsVarSel::spa_pls 0.10.0](https://cran.r-project.org/package=plsVarSel) using `preset="plsvarsel"`.
+
+**Compared outputs**  
+Ordered support, p-values, component choices, baseline and perturbed errors.
+
+`benchmarks/cross_binding/tests/test_swpa_pls_reference.py:test_swpa_pls_live_reference`
 
 ## Catalog note
 
@@ -134,7 +157,7 @@ test and requires a positive mean loss increase. This is the regression
 adaptation of the paper's PLS-LDA procedure. The plsvarsel preset uses
 paired signed ranks and sets permutation_rule=cumulative_prefixes to match
 plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
-p-values of zero and decreasing-p fallback. Use this preset for stock replay.
+p-values of zero and decreasing-p fallback. Use this preset to reproduce plsVarSel 0.10.0.
 
 
 _See also_: [methods index](index.md).

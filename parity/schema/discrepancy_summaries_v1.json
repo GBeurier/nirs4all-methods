@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Methods discrepancy summaries",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "description", "entries"],
+  "properties": {
+    "schema": {"const": "nirs4all-methods.discrepancy-summaries.v1"},
+    "description": {"type": "string", "minLength": 1},
+    "entries": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9-]+$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["summary"],
+        "properties": {
+          "summary": {
+            "description": "At most 45 words covering the behaviour, its measured effect and a practical action.",
+            "type": "string",
+            "pattern": "^\\S+(?:\\s+\\S+){0,44}$"
+          },
+          "effect": {"enum": ["discrete", "continuous", "edge", "rounding", "none"]},
+          "difference": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

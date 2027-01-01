@@ -1,11 +1,11 @@
 # `tpe` — Tree-structured Parzen Estimator (sampler)
 
-**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_TPE` · **since:** ABI 2.1 (F4)
+**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_TPE`
 
-Clean-room Tree-structured Parzen Estimator in **univariate** form. Once an axis has enough usable completed history, its observations are sorted by score and split into a **good** set (top `γ = 0.25`) and the rest. Two Parzen (kernel-density) models are built — `l(x)` over the good values and `g(x)` over the bad values — and the next value is chosen to maximise the density ratio `l(x)/g(x)`, concentrating sampling where good trials cluster while avoiding the bad region:
+For each active parameter, TPE ranks the completed trials by score. The best quarter (rounded up) defines a density $l$ and the remaining trials define $g$.
 
-- **numeric axes:** history is mapped to unit space (`unit_from_numeric`, log-aware), KDE with a `1/√n`-scaled Gaussian bandwidth; `n_ei = 24` candidates are drawn from `l` and the best `l/g` is decoded back.
-- **categorical / ordinal axes:** Laplace-smoothed category frequencies in the good vs bad sets; a category is sampled proportionally to its `l/g` ratio.
+- For numeric values, map the range to the unit interval, using logarithms for log scales. Each density mixes one Gaussian per observation with a Gaussian prior of mean 0.5 and standard deviation 1. All components have equal weight and are truncated to the interval. Each observation uses the larger gap to its adjacent centres or boundaries as its standard deviation, with a floor of $1/\min(100,m+1)$ for $m$ observations in that density. Draw 24 candidates from $l$ and keep the largest $l/g$.
+- For categorical and ordinal values, add one to each count in each group. Sample a choice with probability proportional to the ratio of the two relative frequencies.
 
 TPE handles **mixed and conditional** spaces per axis: only completed, scored trials in which an axis was active enter that axis's history. Conditional activation, scalar forced values, `ask_batch` and scalar warm-start use the base optimizer behavior. TPE activates only once at least `max(n_startup_trials, 2)` usable trials exist for an axis and uses a uniform draw before that.
 
@@ -22,11 +22,6 @@ opts.sampler = N4M_SAMPLER_TPE;
 opts.n_startup_trials = 15;   // explicit override; options_init() defaults to 10
 ```
 
-## Parity
-
-- **Tier B-state target:** Track-Q commits the deterministic native `tpe_mixed` trace for a fixed seed and score tape. It does not currently compare internal decisions with Optuna or exercise TPE with every pruner/constraint combination. Convergence on a mixed continuous+categorical objective is verified in the C++ tests.
-- **Not** a bit-for-bit clone of Optuna's TPE; this is a clean-room univariate TPE.
-
 ## References
 
-- Bergstra, Bardenet, Bengio & Kégl, *Algorithms for Hyper-Parameter Optimization*, NeurIPS (2011); Bergstra, Yamins & Cox, *Making a Science of Model Search*, ICML (2013). See `_finetuning_bibliography.bib`.
+- Bergstra, Bardenet, Bengio & Kégl, *Algorithms for Hyper-Parameter Optimization*, NeurIPS (2011); Bergstra, Yamins & Cox, *Making a Science of Model Search*, ICML (2013).

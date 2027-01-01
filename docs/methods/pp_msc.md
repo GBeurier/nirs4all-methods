@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_msc_*`
 
 ## Description
 
-Multiplicative Scatter Correction.
+Correct each spectrum for additive baseline and multiplicative scatter relative to a reference.
 
 ## Parameters
 
@@ -12,9 +12,9 @@ This operation has no declared tuning parameters.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L90) · [`n4m_transform_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L91) · [`n4m_transform_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L92) · [`n4m_transform_msc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L109) · [`n4m_transform_msc_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L97) · [`n4m_transform_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L101) · [`n4m_transform_msc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L107) · [`n4m_transform_msc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L111) · [`n4m_transform_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L94). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L90) · [`n4m_transform_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L91) · [`n4m_transform_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L92) · [`n4m_transform_msc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L109) · [`n4m_transform_msc_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L97) · [`n4m_transform_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L101) · [`n4m_transform_msc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L107) · [`n4m_transform_msc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L111) · [`n4m_transform_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L94). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6878).
+**Python (source-verified):** [`MSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6921).
 
 ```python
 from n4m.roles import MSC
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`MSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7512).
+**JavaScript / WASM (source-verified):** [`MSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7527).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -100,13 +100,11 @@ Diffuse-reflectance calibration where particle size or path length mainly change
 
 ### Limits and validation
 
-MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero; n4m refuses a row with a numerically zero slope. Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered. The primary reference, R `prospectr::msc` (0.2.8) with `ref_spectrum` set to the calibration mean, has a documented precision limit: its compiled `get_msc_coeff` regresses each row on the reference and R then subtracts the offset and divides by the slope, so under a large calibration offset (+500 on a reference with standard deviation 0.19, condition number about 1.4e6) it differs from a centred two-pass least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11. That offset case is outside the agreement domain below, and the tolerance is not widened for it.
+A flat or poorly resolved training reference, a constant spectrum or a numerically zero slope prevents correction. Fit the reference inside each training fold. Scatter correction can remove chemical variation correlated with the reference.
 
 ### Implementation
 
-`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS correction are in `preprocessing/scatter/msc.c`. Primary reference: R `prospectr::msc` (prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package) with the calibration mean as reference spectrum: max abs difference 6.5e-12 (worst budget ratio 0.047, atol 1e-12 + rtol 1e-10) on the three campaign scenarios. Secondary references: R `pls::msc` (pls 2.8-5, K. H. Liland, B.-H. Mevik and R. Wehrens), `equivalent` (7.8e-12, ratio 0.057); NumPy mean with SciPy `lstsq` (LAPACK `gelsd`, the former primary), `equivalent`. Parity tests: `benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_prospectr_msc`, `benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_pls_msc` and `bindings/python/tests/test_catalog_preprocessing_references.py`.
-
-The ABI-2 implementation is the `n4m_transform_msc_*` lifecycle in libn4m.
+Large offsets reduce precision. In a recorded comparison with a +500 offset and reference standard deviation 0.19, deviations from a QR fit were about 6e-8 for prospectr 0.2.8 and 8e-11 for Methods.
 
 ### Sources and provenance
 

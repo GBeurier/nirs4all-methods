@@ -74,7 +74,7 @@ bindings: {}
 publications:
   - "Nielsen, N.-P. V., Carstensen, J. M. & Smedsgaard, J. (1998). Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping. Journal of Chromatography A 805(1-2), 17-35. https://doi.org/10.1016/S0021-9673(98)00021-1"
   - "Tomasi, G., van den Berg, F. & Andersson, C. (2004). Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data. Journal of Chemometrics 18(5), 231-241. https://doi.org/10.1002/cem.859"
-notes: "Correlation optimized warping as the authors' cow.m: segments of interval_size intervals sharing their boundary points (remainder in the last), boundary i within max_shift*min(i, N-i), candidate segments of L +/- max_shift intervals interpolated to the reference segment and scored by Pearson correlation, first maximum kept, warped segments interpolated back. Refuses a segment longer than the spectrum and interval_size <= max_shift + 2, as cow.m. Primary reference: cow.m under Octave (agreement within 3.6e-15). Methods 1.7.0 replaced the former disjoint-segment layout and global-shift fallback."
+notes: "With positive slack, a segment spans interval_size intervals and needs interval_size + 1 channels. Its length must exceed max_shift + 2. Zero slack leaves each spectrum unchanged."
 c_surface:
   - "n4m_transform_cow_align_create"
   - "n4m_transform_cow_align_destroy"

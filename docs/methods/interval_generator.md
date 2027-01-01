@@ -15,9 +15,9 @@ Generate fixed or overlapping wavelength intervals.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_interval_generator_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L42) · [`n4m_feature_selection_interval_generator_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L44) · [`n4m_feature_selection_interval_generator_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L46) · [`n4m_feature_selection_interval_generator_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L53) · [`n4m_feature_selection_interval_generator_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L51) · [`n4m_feature_selection_interval_generator_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L48) · [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L90). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_interval_generator_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L42) · [`n4m_feature_selection_interval_generator_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L44) · [`n4m_feature_selection_interval_generator_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L46) · [`n4m_feature_selection_interval_generator_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L53) · [`n4m_feature_selection_interval_generator_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L51) · [`n4m_feature_selection_interval_generator_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L48) · [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L90). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IntervalGenerator(*, interval_size=32, step=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8156).
+**Python (source-verified):** [`IntervalGenerator(*, interval_size=32, step=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8200).
 
 ```python
 from n4m.roles import IntervalGenerator
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`IntervalGenerator.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8812).
+**JavaScript / WASM (source-verified):** [`IntervalGenerator.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8827).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -95,33 +95,34 @@ No canonical paper: this is a deterministic interval-construction and column-cop
 
 ### Mathematical principle
 
+Build contiguous interval features by slicing and concatenating portions of the input axis.
+
 Fit creates half-open bands of width `interval_size` starting every `step` columns (`step=interval_size` by default), truncating the last band at the feature count. Transform concatenates every band, so overlapping columns are deliberately repeated.
 
 ### Appropriate uses
 
-Building interval blocks for downstream interval selection or block-wise models, with optional overlap.
+Generate fixed or overlapping wavelength intervals.
 
 ### Limits and validation
+
+Building interval blocks for downstream interval selection or block-wise models, with optional overlap.
 
 It does not score or select intervals. Overlap increases output dimension and repeats features, while position indices assume an already aligned common wavelength grid.
 
 ### Implementation
 
-`n4m.feature_selection.interval.IntervalGenerator` and `interval_generator` use `n4m_feature_selection_interval_generator_*`; construction/copying are in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_feature_selection_interval_generator_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/interval_selection.cpp`.
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1225-L1303
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L2150-L2178
 
 ## Qualification
 
-The primary reference uses numpy.concatenate (ordered interval slices) (composed stock primitives).
+Comparison with numpy.concatenate (ordered interval slices).
 
 Width 3 and step 2 preserve repeated columns, and the final two-column interval is retained.
 
-Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_overlapped_intervals_truncate_the_tail`
 
 

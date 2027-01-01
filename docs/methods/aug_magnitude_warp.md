@@ -4,13 +4,13 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_magnitude_warp_*`
 
 ## Description
 
-Smooth multiplicative magnitude warp.
+Simulate smoothly varying detector sensitivity by multiplying spectra by wavelength-dependent gains.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_control_points` | `int` | `5` | Number of regularly placed anchors defining the smooth distortion. Minimum `1`. |
+| `n_control_points` | `int` | `5` | Number of equally spaced gain controls. Use at least two. |
 | `gain_lo` | `double` | `0.9` | Lower edge of the range of multiplicative gains. |
 | `gain_hi` | `double` | `1.1` | Upper edge of the range of multiplicative gains. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_magnitude_warp_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L78) · [`n4m_augmentation_magnitude_warp_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L72) · [`n4m_augmentation_magnitude_warp_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_magnitude_warp_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L78) · [`n4m_augmentation_magnitude_warp_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L72) · [`n4m_augmentation_magnitude_warp_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MagnitudeWarp(*, n_control_points=5, gain_lo=0.9, gain_hi=1.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2425).
+**Python (source-verified):** [`MagnitudeWarp(*, n_control_points=5, gain_lo=0.9, gain_hi=1.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2419).
 
 ```python
 from n4m.roles import MagnitudeWarp
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.magnitude_warp', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`MagnitudeWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2505).
+**JavaScript / WASM (source-verified):** [`MagnitudeWarp.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2499).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,27 +86,23 @@ No paper is canonical for this exact spectral warp. The current native linear in
 
 At equally spaced control wavelengths draw gains from $U(\text{gain_lo},\text{gain_hi})$, linearly interpolate a gain field $g_i(\lambda)$, and return $X'_i(\lambda)=g_i(\lambda)X_i(\lambda)$. `n_control_points` controls the field's spatial frequency.
 
+For control values $g_k$ drawn across the axis, let $g(\lambda)$ be the linearly interpolated gain at wavelength $\lambda$. Transform each intensity to $g(\lambda)x(\lambda)$.
+
 ### Appropriate uses
 
-Simulating smooth wavelength-dependent sensitivity or multiplicative scatter drift.
+Simulate smoothly varying detector sensitivity by multiplying spectra by wavelength-dependent gains.
 
 ### Limits and validation
 
-The C path is piecewise linear and intentionally differs from the historical cubic-spline oracle. Gains are unconstrained beyond user bounds and may cross zero.
+Use to test wavelength-dependent gains. Linear interpolation stays between neighbouring control values. Negative gains can reverse the signal.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.MagnitudeWarp`; ABI 2 family `n4m_augmentation_magnitude_warp_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_magnitude_warp_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/magnitude_warp.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/magnitude_warp.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

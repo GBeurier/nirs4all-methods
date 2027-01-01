@@ -1,11 +1,11 @@
 # `variable_select_coef` — Coefficient-magnitude selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (auswahl.VIP)
+ · No package comparison is available for this ranking.
 
 ## Description
 
-|Coef| top-k selection
+Rank wavelengths by PLS importance, regression coefficient magnitude or selectivity ratio.
 
 ### Parameters
 
@@ -27,52 +27,37 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim
 
 ### Mathematical principle
 
-Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.
+Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained over residual energy after target projection onto the normalized coefficient direction. VIP combines squared normalized loading weights with explained response energy across components.
+
+For $p$ predictors, PLS weight vectors $w_a$ and response energy $E_a$ explained by component $a$, compute $\mathrm{VIP}_j=\sqrt{p\sum_a E_aw_{ja}^2/\|w_a\|_2^2\,/\sum_a E_a}$. Coefficient ranking uses the largest absolute coefficient across responses. The selectivity ratio compares the energy each response's coefficient direction explains in a wavelength with its residual energy, aggregating across responses.
 
 ### Appropriate uses
 
-Screening variables by fitted PLS coefficient magnitude when a compact linear predictor is desired.
+Rank wavelengths by PLS importance, regression coefficient magnitude or selectivity ratio.
 
 ### Limits and validation
 
 Coefficient magnitude depends on variable scaling and is unstable among correlated wavelengths.
 
-50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.
-
 ### Implementation
 
-The native implementation is in `cpp/src/core/variable_selection.cpp`.
+The calculation is implemented in `cpp/src/core/variable_selection.cpp`. No package comparison is available for this ranking.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variable_selection.cpp).
 
-## Qualification
-
-Primary reference: auswahl.VIP 0.9.0.
-VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
-
-[Package source or manual](https://auswahl.readthedocs.io/en/latest/generated/auswahl.VIP.html)
-
-VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
-Selected-variable set and direct VIP scores.
-
-50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-Set `rank_method` to `coefficient` to get this ranking. The calls below use the default, `vip`.
-
-**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8927).
+**Python (source-verified):** [`VariableSelect(*, top_k=None, n_components=2, rank_method='vip')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8981).
 
 ```python
 from n4m.roles import VariableSelect
 
-model = VariableSelect(top_k=4)
+model = VariableSelect(top_k=4, rank_method="coefficient")
 model.fit(X_train, y_train)
 selected = model.transform(X_new)
 ```
@@ -83,7 +68,7 @@ Use one sample per row. Put the corresponding measured responses in y_train. Kee
 
 ```r
 library(n4m)
-spec <- n4m_variable_select(top_k = 5)
+spec <- n4m_variable_select(top_k = 5, rank_method = "coefficient")
 fit <- n4m_estimator_fit(spec, X_train, y = y_train)
 transformed <- n4m_estimator_transform(fit, X_new)
 ```
@@ -95,7 +80,7 @@ Use training and new spectra with the same columns in the same order. Match the 
 ```matlab
 addpath('bindings/matlab');
 step = struct('method_id', 'selection.variable_select');
-step.params = struct('top_k', 5);
+step.params = struct('top_k', 5, 'rank_method', 'coefficient');
 model = n4m.RolePipeline({step});
 model.fit(X_train, y_train);
 transformed = model.transform(X_new);
@@ -104,13 +89,13 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9662).
+**JavaScript / WASM (source-verified):** [`VariableSelect.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9680).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
 
 await n4m.loadModule();
-const model = new n4m.VariableSelect({ top_k: 4 });
+const model = new n4m.VariableSelect({ top_k: 4, rank_method: "coefficient" });
 let selected;
 try {
   model.fit(X_train, y_train);
@@ -133,6 +118,7 @@ let id = "selection.variable_select";
 let inputs = FitInputs::new(x).y(y);
 let mut params = Params::new(&ctx, id)?;
 params.set_int("top_k", 4)?;
+params.set_enum("rank_method", "coefficient")?;
 let mut model = Estimator::new(&ctx, id, Some(&params))?;
 model.fit(&ctx, &inputs)?;
 let selected = model.selected_indices()?;
@@ -140,17 +126,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — auswahl.VIP (Python, established-package): 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

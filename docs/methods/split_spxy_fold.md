@@ -17,9 +17,9 @@ SPXY k-fold splitter over paired ``X`` and ``y`` matrices.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_spxy_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L96) · [`n4m_model_selection_spxy_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L99) · [`n4m_model_selection_spxy_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L100) · [`n4m_model_selection_spxy_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L102). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_spxy_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L96) · [`n4m_model_selection_spxy_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L99) · [`n4m_model_selection_spxy_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L100) · [`n4m_model_selection_spxy_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L102). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXYFold(*, n_splits=5, y_metric='euclidean', metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9302).
+**Python (source-verified):** [`SPXYFold(*, n_splits=5, y_metric='euclidean', metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9356).
 
 ```python
 from n4m.roles import SPXYFold
@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SPXYFold.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10077).
+**JavaScript / WASM (source-verified):** [`SPXYFold.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10095).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,7 +83,7 @@ This is an internal K-fold extension of Galvão et al.'s SPXY criterion (2005), 
 
 ### Mathematical principle
 
-Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the `n_splits` samples having the largest mean distance, in ascending order within that set, then cycles through folds. Hamming adds one to the normalized X distance when any Y coordinate differs. On each turn it assigns to that fold the remaining sample whose minimum distance to members already in that same fold is largest, up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train.
+Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the `n_splits` samples having the largest mean distance, in increasing order of that mean distance, then cycles through folds. Hamming adds one to the normalized X distance when any Y coordinate differs. On each turn it assigns to that fold the remaining sample whose minimum distance to members already in that same fold is largest, up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train.
 
 ### Appropriate uses
 
@@ -91,7 +91,7 @@ Deterministic folds intended to spread X/Y diversity across validation partition
 
 ### Limits and validation
 
-The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design is supervised resampling and must remain inside the training data.
+The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. With `x_only` the folds take turns selecting by X distance alone. Kennard–Stone instead starts one training set with the farthest pair. Use response-based folds only within training data.
 
 ### Implementation
 
@@ -101,7 +101,7 @@ The ABI-2 implementation is the `n4m_model_selection_spxy_fold_*` lifecycle in l
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L146; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_fold.h; https://doi.org/10.1016/j.talanta.2005.03.025
+https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_fold.h; https://doi.org/10.1016/j.talanta.2005.03.025
 
 ## Qualification
 

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralPopulationEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, min_spectra=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3451).
+**Python (source-verified):** [`SpectralPopulationEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, min_spectra=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3457).
 
 ```python
 from n4m.roles import SpectralPopulationEventsQc

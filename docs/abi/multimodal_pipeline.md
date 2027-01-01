@@ -1,4 +1,4 @@
-# Complete raw multimodal pipeline (ABI 2.16)
+# Raw multimodal regression pipeline
 
 `n4m_multimodal_pipeline_*` owns the complete learned early-fusion predictor.
 Python exposes `n4m.MultimodalPipeline`; JavaScript/WASM exposes
@@ -21,8 +21,8 @@ categories give zero categorical features. Each encoded source is multiplied
 by its nonnegative declared weight, then concatenated in source order. One
 Ridge regressor follows with centered X/y and **unscaled X**. Alpha zero
 uses the existing native compact SVD for minimum-norm least squares, including
-rank-deficient one-hot and all-zero weighted designs. Positive alpha retains
-the existing augmented-QR/dual solver paths. Categorical cells are length-
+rank-deficient one-hot and all-zero weighted designs. For positive penalties the Ridge solver can use Cholesky factorization
+with iterative refinement. Augmented QR remains available for small penalties. Categorical cells are length-
 delimited UTF-8 and may contain U+0000; recipe/schema identifiers still refuse
 NUL. The Octave/MATLAB binding delegates Unicode conversion to `unicode2native`
 and preserves the complete returned byte count.
@@ -118,6 +118,5 @@ usable. Handles and contexts are not shared concurrently across threads.
 
 Octave builds only the required shims with
 `build_mex({'n4m_multimodal_pipeline_mex','n4m_version_mex'})`, after setting
-`N4M_INCLUDE_DIR`, `N4M_GENERATED_DIR` and `N4M_LIB_DIR` to matching ABI 2.16
-headers, generated export header and library. The old RolePipeline surface
-and its seven-field numeric archive profile are unchanged.
+`N4M_INCLUDE_DIR`, `N4M_GENERATED_DIR` and `N4M_LIB_DIR` to matching ABI 2.32
+headers, generated export header and library.

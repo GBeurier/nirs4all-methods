@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ToAtr(*, crystal_index=2.42, sample_index=1.5, angle=45, reflections=1, polarization='unpolarized', path_length=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7346).
+**Python (source-verified):** [`ToAtr(*, crystal_index=2.42, sample_index=1.5, angle=45, reflections=1, polarization='unpolarized', path_length=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7389).
 
 ```python
 from n4m.roles import ToAtr
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`ToAtr.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8040).
+**JavaScript / WASM (source-verified):** [`ToAtr.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8055).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -82,10 +82,10 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Give wave
 |---|---|---|---|
 | `crystal_index` | `double` | `2.42` | Refractive index of the crystal. The default is diamond. Zinc selenide is about 2.4, silicon 3.4 and germanium 4.0. Minimum `1.0`. |
 | `sample_index` | `double` | `1.5` | Refractive index of the sample, the same at all wavelengths. Most organic materials are near 1.5. Minimum `1.0`. |
-| `angle` | `double` | `45.0` | Angle of incidence in degrees, measured from the normal of the crystal surface. |
-| `reflections` | `double` | `1.0` | Number of reflections inside the crystal. |
+| `angle` | `double` | `45.0` | Incidence angle from the normal, strictly between 0 and 90 degrees. Total reflection is required. |
+| `reflections` | `double` | `1.0` | Positive number of internal reflections. |
 | `polarization` | `enum` | `"unpolarized"` | Polarization of the light, perpendicular (s) or parallel (p) to the plane of incidence. Values are `unpolarized`, `s`, `p`. |
-| `path_length` | `double` | `1.0` | Path in mm of the transmission spectrum given as input. |
+| `path_length` | `double` | `1.0` | Positive path length of the transmission measurement in mm. The wavelength axis is supplied in nm. |
 
 ## Explanations
 
@@ -95,7 +95,7 @@ Harrick, N. J. and du Pré, F. K. (1966). Effective thickness of bulk materials 
 
 ### Mathematical principle
 
-Multiply each channel by the effective thickness of the evanescent wave, proportional to the wavelength, over the path of the transmission spectrum.
+For crystal and sample indices $n_1,n_2$, let $r=n_2/n_1$. Convert wavelength $\lambda$ from nm to mm. For incidence angle $\theta$, Harrick and du Pré give the effective thicknesses $d_s=\lambda r\cos\theta/[\pi n_1(1-r^2)\sqrt{\sin^2\theta-r^2}]$ and $d_p=d_s(2\sin^2\theta-r^2)/[(1+r^2)\sin^2\theta-r^2]$. Use their mean for unpolarized light. Multiply transmission absorbance by $Nd/L$ for $N$ reflections and path length $L$ in mm.
 
 ### Appropriate uses
 
@@ -107,7 +107,7 @@ First order in the absorption, with one constant index for the sample. Strong ba
 
 ### Implementation
 
-The fit needs the axis in nm. The state holds the axis and the geometry.
+Provide wavelengths in nm and the incidence angle in degrees. The angle must lie strictly between 0 and 90 degrees and satisfy $\sin\theta>n_2/n_1$.
 
 ### Sources and provenance
 
@@ -115,8 +115,9 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-The primary reference uses tmm.coh_tmm (composed stock primitives).
-Extinction coefficients of the sample below 1e-5, where the exact Fresnel reflectance is linear in the absorption within the budget. Unpolarized light is the mean absorbance of s and p light.
+Comparison with tmm.coh_tmm 0.2.0.
+
+The comparison used sample extinction coefficients below 1e-5. Unpolarized light was represented by the mean of the two absorbances.
 
 ## Catalog note
 

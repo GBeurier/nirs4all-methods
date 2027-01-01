@@ -28,21 +28,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "and a scientifically meaningful independent product measure."
         ),
         "limitations": (
-            "Correlated or conditional parameters can make the product measure include unsupported "
-            "combinations. Fractions describe the fitted surrogate and are not causal effects. "
-            "Tree sample SD is variability across normalized trees, not an SE or confidence interval. "
-            "Constant trees are excluded and counted; constant responses and noninformative forests "
-            "withhold attribution. Training RMSE is descriptive; optional validation RMSE and R-squared "
-            "do not confer a generalization guarantee. The host owns matching and dependence policy."
+            "The shares describe the fitted forest. Even with random responses, a simulation of 400 "
+            "trials assigned 12% to 19% of the variance to each of three parameters. Supply `X_valid` and"
+            " `y_valid`. Avoid interpreting the shares when validation R² is near zero or negative. The "
+            "domain assumes independent parameters. Variation across trees is not a confidence interval."
         ),
         "implementation": (
-            "An optional compile-time C++17 backend vendors only the reviewed BSD-3-Clause header "
-            "closure of automl/random_forest_run at 1ba17650e734edd3ea536efc91d32815c4874e72, "
-            "including cereal BSD-3-Clause and RapidJSON MIT headers and notices. No Python fanova "
-            "code is used. The native adapter independently implements the decomposition, preserves "
-            "strides and output atomicity, bounds tree and query resources, and retains backend-unavailable "
-            "C ABI stubs by default. Tests include additive, XOR, category, constant, repeated-fit, "
-            "holdout, stride, seed, invalid-input and budget cases."
+            "Use a library built with `N4M_WITH_RFR=ON`. Check `result['state']` first. The Python "
+            "function returns `'unavailable'` if the backend is absent."
         ),
         "provenance": "; ".join((
             _REPO + "cpp/src/core/component_analysis/fanova.cpp",
@@ -67,14 +60,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "Rows are matched task/dataset/split comparison blocks; columns are arbitrary candidates. "
             "Only jointly present columns produce a pair outcome, with ties inside an absolute metric "
-            "tolerance. Elo updates a rating by K times observed outcome minus its base-10 logistic "
-            "win probability. Batch Bradley-Terry maximizes the pairwise logistic log likelihood minus "
-            "an L2 penalty, with ties counted as half wins. TrueSkill1 applies the two-player truncated "
-            "Gaussian mean/variance update; Weng-Lin applies Algorithm 1 to two singleton teams, "
-            "with gamma_i=sigma_i/c. Available-case mean ranks average within-block tied ranks. "
-            "For k candidates and N complete blocks, the Friedman statistic is "
-            r"$12\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$, where R_j is a complete-block rank sum and "
-            r"$C=1-\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its reported p-value is the "
+            "tolerance. Elo updates a rating by K times observed outcome minus its base-10 logistic win "
+            "probability. Batch Bradley-Terry maximizes the pairwise logistic log likelihood minus half "
+            "of `regularization` times the sum of squared ratings, with ties counted as half wins. "
+            "TrueSkill1 applies the two-player truncated Gaussian mean/variance update; Weng-Lin applies "
+            "Algorithm 1 to two singleton teams, with gamma_i=sigma_i/c. Available-case mean ranks "
+            "average within-block tied ranks. For k candidates and N complete blocks, the Friedman "
+            "statistic is $12\\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$, where R_j is a complete-block rank sum "
+            "and $C=1-\\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its reported p-value is the "
             "chi-square upper tail with k-1 degrees of freedom."
         ),
         "use_cases": (
@@ -93,14 +86,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "size. Fewer than two complete blocks/candidates or all complete-block ties make it unavailable."
         ),
         "implementation": (
-            "The dependency-free C++17 kernel owns all numerical updates. ABI 2.21 exposes initialized "
-            "versioned options, strided F64 scores, a required explicit 0/1 presence mask and caller-owned "
-            "candidate/summary buffers. Python and actual JS/WASM wrappers marshal this ABI; they do not "
-            "reimplement ranking. Unsupported variants are refused, masked nonfinite values are allowed, "
-            "and failed calls preserve output buffers. Resource/offset checks bound supported requests. "
-            "Coverage, connectivity, win/tie/loss counts, convergence and uncertainty kind accompany scores. "
-            "Pinned trueskill 0.4.5, openskill 6.2.0 and SciPy 1.18.1 fixtures independently qualify the "
-            "implemented variants; R/MATLAB ranking wrappers are not claimed."
+            "The two matrices use the following column order. Each row of `candidates` corresponds to one"
+            " input column. The single row of `summary` describes the whole comparison.\n\n| Column "
+            "(zero-based) | `candidates` | `summary` |\n|---|---|---|\n| 0 | Score | Blocks |\n| 1 | "
+            "Posterior SD for Bayesian ratings, otherwise NaN | Complete blocks |\n| 2 | Mean within-block"
+            " rank | Pair comparisons |\n| 3 | Observations | Connected components |\n| 4 | Matches | "
+            "Tie-corrected Friedman statistic |\n| 5 | Connected component index from zero | Degrees of "
+            "freedom |\n| 6 | Wins | Converged (1 for yes, 0 for no) |\n| 7 | Ties | Iterations |\n| 8 | "
+            "Losses | Approximate Friedman p-value |\n| 9 | Global rank | — |\n\nWith incomplete blocks the "
+            "average-rank method reports descriptive mean ranks and leaves global ranks undefined. The "
+            "qualification below covers mean ranks and the Friedman test."
         ),
         "provenance": "; ".join((
             _SOURCE, _HEADER, _TEST, _FIXTURES,

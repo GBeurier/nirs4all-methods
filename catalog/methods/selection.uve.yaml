@@ -54,16 +54,16 @@ notes: |
   The default Centner jackknife profile uses artificial variables equal to noise_scale times
   U(0, 1) (default 1e-10), with one per input column when noise_features=0. cv=0 uses
   leave-one-out when no folds are supplied. For each variable, take the maximum across
-  responses of absolute mean coefficient divided by sample SD floored at machine epsilon.
+  responses of the absolute mean coefficient divided by the larger of its sample SD and
+  machine epsilon times its absolute mean. A zero mean scores zero.
   raw_selected_indices reports the threshold decision before completion, including an empty
   support. The default min_features=0 preserves the raw support, as in Centner et al. (1996),
   so it can hold fewer than n_components variables or none; min_features=-1 completes it to
-  n_components with the highest stability scores. The primary compatibility reference
-  preset=plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
+  n_components with the highest stability scores. The preset plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
   floor(ratio times n) rows and LOO PRESS to choose the component count within each subset.
   stability_threshold=-1 uses the largest artificial reliability, and a nonnegative value
   supplies the cutoff directly. It
-  assigns zero stability when the sample SD is zero. With small_support_fallback=true and min_features=-1 (stock mcuve_pls), it falls
+  assigns zero stability when the sample SD is zero. With small_support_fallback=true and min_features=-1 (as in plsVarSel 0.10.0 mcuve_pls), it falls
   back to the top A features if the raw support has at most A+1 features, where A=min(k,n,p)
   for k requested components, n rows and p variables. The generic minimum then applies.
   Monte Carlo resampling takes

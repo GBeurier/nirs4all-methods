@@ -4,13 +4,13 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_airpls_*`
 
 ## Description
 
-airPLS as the authors' airPLS.m (Zhang, Chen and Liang 2010).
+Remove a smooth background beneath positive spectral peaks by reweighting negative residuals.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `lam` | `double` | `1000000.0` | Strength of the Whittaker difference penalty. Minimum `0.0`. |
+| `lam` | `double` | `1000000.0` | Smoothing penalty. Must be greater than zero. |
 | `max_iter` | `int` | `50` | Maximum number of solves minus one. Minimum `1`. |
 | `tol` | `double` | `0.001` | Tolerance on negative-residual mass relative to the input L1 norm. Minimum `0.0`. |
 | `edge_fraction` | `double` | `0.1` | Fraction of channels at each end eligible for endpoint anchoring. Minimum `0.0`. Maximum `0.5`. |
@@ -25,14 +25,14 @@ airPLS as the authors' airPLS.m (Zhang, Chen and Liang 2010).
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `authors_m` | Authors' airPLS.m 3.0.0, residual subtraction and chol acceptance | `residual_mode=subtraction`, `solve_policy=cholesky_pivots` | — |
+| `authors_m` | Authors' airPLS.m 3.0.0, residual subtraction and chol acceptance | — | — |
 | `authors_r` | Authors’ airPLS.R 3.0.0 (Zhang 2010) | `endpoint_mode=adaptive_endpoints` | `difference_order=1` |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_airpls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L49) · [`n4m_transform_airpls_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L54) · [`n4m_transform_airpls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L58) · [`n4m_transform_airpls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_airpls_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L49) · [`n4m_transform_airpls_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L54) · [`n4m_transform_airpls_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L58) · [`n4m_transform_airpls_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AirPLS(*, lam=1000000, max_iter=50, tol=0.001, edge_fraction=0.1, edge_weight=0.05, endpoint_mode='edge_window', difference_order=2, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5781).
+**Python (source-verified):** [`AirPLS(*, lam=1000000, max_iter=50, tol=0.001, edge_fraction=0.1, edge_weight=0.05, endpoint_mode='edge_window', difference_order=2, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5824).
 
 ```python
 from n4m.roles import AirPLS
@@ -68,7 +68,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`AirPLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6258).
+**JavaScript / WASM (source-verified):** [`AirPLS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6273).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -118,13 +118,11 @@ Removal of smooth fluorescence or background drift when peaks are expected to li
 
 ### Limits and validation
 
-The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = `edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of pybaselines. Without edge weights a single negative residual leaves one positive weight and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never returned from a rounding-determined solve. The result depends strongly on $\lambda$ and on stopping; on rows that do not converge the reweighting path is chaotic (the weights reach $e^{j}$), so solvers that differ only by rounding end on different baselines. Broad, dense or negative bands can be mistaken for baseline. Methods releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent capped at 50, early exit with fewer than two negative residuals).
+The default edge weights anchor both ends. Without them, a single negative residual leaves only one positive weight and the second-order system is singular. The fit then fails. Broad or negative peaks can enter the baseline.
 
 ### Implementation
 
-`n4m.transform.baseline.AirPLS` and the generic role use `n4m_transform_airpls_create_v2` (`n4m_transform_airpls_create` applies the default edge weights); the loop is in `cpp/src/core/preprocessing/baselines/airpls.c`. Primary reference: the authors' airPLS.m (2011-03-30) under GNU Octave 10.3, order 2, itermax = `max_iter` + 1, wep = `edge_fraction`, p = `edge_weight`. The weight update uses the penalty product divided by positive weights to avoid cancellation. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The native results meet the Whittaker budget against the high-precision replay. Without edge weights both native and the control refuse nine singular rows. Secondaries: pybaselines 1.2.1 `airpls` (equivalent on the paper-rule option, within 1e-10 on smooth spectra) and the authors' R airPLS 3.0.0. Set `preset='authors_r'` for weights exp(j max(d⁻)/s) at both endpoints. For order two set `endpoint_mode=adaptive_endpoints` explicitly. Map `max_iter=itermax-1` and match the smoothing penalty. Six cells match at order 1 and lam 10 or order 2 and lam 1. A separate tall order-2 case at lam 10 exceeds the budget by a factor of 2.97. The [numerical stopping study](../parity/airpls_stopping.md) documents the pybaselines stopping divergence.
-
-The ABI-2 implementation is the `n4m_transform_airpls_*` lifecycle in libn4m.
+At `lam=4000`, rounding a residual at a heavily weighted channel can change later weights. The default computes these residuals from the penalty term. The `authors_m` preset uses direct subtraction and the Cholesky pivot test. The `authors_r` preset uses adaptive endpoint weights and defaults to first differences.
 
 ### Sources and provenance
 
@@ -132,7 +130,7 @@ https://doi.org/10.1039/B922045C; https://github.com/zmzhang/airPLS; https://git
 
 ### Agreement at large smoothing penalties
 
-Large smoothing penalties make airPLS sensitive to floating-point rounding. At a penalty of 4,000, the largest differences in the earlier tests that used a scaled tolerance with pybaselines 1.2.1 ranged from 2.6e-12 to 3.8e-11. The authors' airPLS.m returns no final weights. Estimate the final condition number with a binary64 replay for rows stopping within 11 solves. For later rows use the final weights from an 80-digit replay, since rounding in the residual can alter the trajectory. See the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
+Large smoothing penalties amplify rounding errors. See the [comparison protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties) for the effect on the fitted baseline.
 
 
 ---

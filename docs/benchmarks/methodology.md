@@ -2,7 +2,7 @@
 
 The following budgets diagnose individual comparisons and build differences.
 The [validation protocol](protocol.md) uses a separate elementwise test for
-the published verdict. A larger difference can pass the rounding review
+the published reference status. A larger difference can pass the rounding review
 only with independent calculations at 50 and 80 decimal digits on the same
 inputs, outputs and iteration path. The register pairs each control with
 the measured outputs by digest. Missing or unmatched evidence leaves a
@@ -11,7 +11,7 @@ rounding warning.
 With binary64 machine epsilon ε = 2⁻⁵², n4m must have normwise backward
 error at most 10ε and relative forward error at most 8κε and at most
 twice the reference error. Both forward errors use the same control.
-If the reference is less accurate and exceeds 8κε, the verdict identifies
+If the reference is less accurate and exceeds 8κε, the assessment identifies
 a faulty reference. Labels, dimensions and discrete decisions must still match.
 
 For the three Whittaker baselines we check the normalized residual of each
@@ -35,13 +35,25 @@ maxᵢ |aᵢ − bᵢ| / (atol + rtol × |bᵢ|)
 | Output precision | Absolute tolerance | Relative tolerance |
 | --- | ---: | ---: |
 | Binary64 | 1e-12 | 1e-10 |
-| Binary32 when an observed output is stored at this precision | 5e-7 | 1e-6 |
+| Binary32 when both fields declare this precision | 5e-7 | 1e-6 |
 
 The absolute floor is in the units of the output. It gives a finite budget at zero, while the relative term gives larger values a proportionate budget. For example, an error of `2e-12` on an expected binary64 value of zero has a score of `2`.
 
-Predictions also check `RMS(a − b) / (atol + rms_rtol × RMS(b))`, where `rms_rtol = max(1e-8, rtol)`. The larger of the elementwise and RMS scores governs the result. Each available calibration fold is checked separately, and the worst fold is reported. A score up to **1** passes. A small average delta can coexist with a failure if one output value exceeds its budget.
+A finite score up to **1** passes this numerical test. Relative RMS error,
+`RMS(a − b) / RMS(b)`, is descriptive. For nonzero error it is omitted when
+the reference RMS is at or below the absolute tolerance. The fold comparison
+requires matching fold counts and ordered sample IDs. It reports the worst
+elementwise score, largest absolute difference and largest available relative
+RMS separately. They can come from different folds.
 
-Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers. Each method declares these rules in `parity/reference_model.json` (`declared_comparators`, `rescore_upstream_failures`, `convergence_evidence`); the verdict engine applies the declarations and names no method.
+Integer arrays and discrete checks such as membership use exact equality.
+For a binding compared with the same identified native library, a zero
+absolute tolerance and matching declared storage types trigger a bitwise
+comparison of finite floating-point values. Statistical and structural
+comparisons can have their own rules in `parity/reference_model.json`.
+A comparison between two external references uses the equivalence tolerance
+(`1e-12` absolute plus `1e-10` relative for continuous fields) and does not
+determine the method status.
 
 ### Tolerance for large smoothing penalties
 
@@ -54,10 +66,8 @@ $$
 \qquad u=2^{-53}.
 $$
 
-The cap of $10^{-6}$, the binary32 relative tolerance, keeps the allowance far below the signal.
-Without it, $4\kappa u$ reaches a few percent of the signal at $\kappa\approx10^{14}$, so any
-output would pass. A comparison whose difference exceeds the capped allowance fails; the reference
-cannot discriminate a rounding-limited result there.
+The cap of $10^{-6}$ limits the allowance to one millionth of the larger of the two norms.
+Without it, $4\kappa u$ reaches a few percent of the signal at $\kappa\approx10^{14}$, so even a substantial error could pass. An error outside both the standard budget and the capped allowance fails the diagnostic.
 
 Here $y$ is the input and $\mathrm{ref}$ is the reference output. For Whittaker baselines, $\kappa$ is the largest condition number of $W+\lambda D_d^\top D_d$ across the fixture's spectra. The campaign uses native final weights when available and otherwise uses the matched reference's final weights. It computes the 2-norm condition number directly for up to 4096 channels and uses $(\max(w)+\lambda4^d)/\min(w)$ for wider systems. With only a positive weight floor from the parameters, the bound is $(1+\lambda4^d)$ divided by that floor.
 
@@ -87,4 +97,4 @@ Each fixture records materialized input values and precision, sample and feature
 
 The operation declares which outputs to compare. Spectral transforms can check both values and axis. Selectors can check column IDs, order and downstream predictions independently. Predictors compare held-out values and recorded calibration folds by sample identity. Stack runners reconstruct out-of-fold predictions in calibration sample order. The staged AOM drivers record three calibration folds and the held-out refit. Mixup and LocalMixup identify generated rows by ordered calibration parents and check the parent weights, spectra and mixed targets. Expected refusals have explicit evidence.
 
-Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. Declared conditioning comparisons record the standard budget ratio and the conditioning tolerance separately. A difference within the conditioning tolerance receives Pass when the output contract holds.
+Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. Declared conditioning comparisons record the standard budget ratio and the conditioning tolerance separately. A conditioning allowance can pass the initial comparison. The publication test still applies.

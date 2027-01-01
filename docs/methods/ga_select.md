@@ -1,24 +1,23 @@
 # `ga_select` — GA-PLS — Genetic Algorithm variable selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (Leardi gapls.m (stock))
 
 ## Description
 
-GA-PLS genetic algorithm selection
+Search wavelength masks for a high cross-validated fraction of explained response variance.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `autoscaling` | `enum` | `"autoscaling"` | Standardize wavelength columns using their calibration variability. Values are `raw`, `center`, `autoscaling`. |
-| `n_deletion_groups` | `int` | `5` | Number of groups considered during the variable deletion step. Minimum `2`. |
-| `population_size` | `int` | `30` | Number of candidate feature subsets per generation. Minimum `2`. |
-| `initial_variables_mean` | `double` | `5.0` | Expected number of active wavelengths in the initial candidate masks. Minimum `0.0`. |
-| `max_variables` | `int` | `30` | Maximum number of wavelengths allowed in a candidate mask. Minimum `1`. |
+| `n_deletion_groups` | `int` | `5` | Number of cross-validation groups of rows, assigned cyclically (venetian blinds). Minimum `2`. |
+| `population_size` | `int` | `30` | Number of distinct masks per generation. The search can fail if too few different masks are available or too many tie for the best score. Minimum `2`. |
+| `initial_variables_mean` | `double` | `5.0` | Expected initial mask size before rejection. It must be positive and smaller than the number of predictors. |
+| `max_variables` | `int` | `30` | Largest mask size. With one variable per mask, at most p distinct masks exist. Minimum `1`. |
 | `mutation_probability` | `double` | `0.01` | Probability controlling random edits to a candidate wavelength mask. Minimum `0.0`. Maximum `1.0`. |
 | `crossover_probability` | `double` | `0.5` | Probability of generating a candidate by combining parent masks. Minimum `0.0`. Maximum `1.0`. |
-| `backward_frequency` | `int` | `100` | Frequency of attempts to prune variables by backward elimination. Minimum `1`. |
+| `backward_frequency` | `int` | `100` | Number of evaluations between backward elimination steps. Minimum `1`. |
 | `n_runs` | `int` | `100` | Number of repeated randomized models or searches used to estimate the final ranking. Minimum `1`. |
 | `max_components` | `int` | `15` | Upper limit on the PLS component counts scored within each candidate calibration. Minimum `1`. |
 | `n_evaluations` | `int` | `200` | Budget of candidate evaluations for the genetic search. Minimum `1`. |
@@ -35,40 +34,54 @@ GA-PLS genetic algorithm selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary`, `mutation_fitness=parent`, `terminal_rule=first_widest` | — |
+| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary` | — |
 
 ## Explanations
 
 ### Bibliographic source
 
-Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3). Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). *GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists*. Journal of Chemical Information and Computer Sciences 37(2), 306–310. [DOI](https://doi.org/10.1021/ci960047x).
+Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. DOI [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3). Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). *GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists*. Journal of Chemical Information and Computer Sciences 37(2), 306–310. [DOI](https://doi.org/10.1021/ci960047x).
 
 ### Mathematical principle
 
-Each of `n_runs` independent runs evolves `population_size` chromosomes (30), binary masks started with on average `initial_variables_mean` variables and at most `max_variables`. The response of a chromosome is the percentage of y variance explained in cross-validation with `n_deletion_groups` venetian-blind deletion groups (5), at the best number of components. Crossover and mutation produce new chromosomes, and a backward stepwise elimination runs every `backward_frequency` evaluations (100) until `n_evaluations` evaluations. The variables are then ranked by how many runs select them, and a final stepwise over that ranking selects the prefix of maximum cross-validated variance.
+Each of `n_runs` independent runs evolves `population_size` chromosomes (30), binary masks started with on average `initial_variables_mean` variables and at most `max_variables`. The response of a chromosome is the percentage of y variance explained in cross-validation with `n_deletion_groups` venetian-blind deletion groups (5), at the best number of components. Crossover and mutation produce new chromosomes, and a backward stepwise elimination runs every `backward_frequency` evaluations (100) until `n_evaluations` evaluations. The variables are then ranked by how many runs select them, and a final stepwise over that ranking selects the prefix of maximum cross-validated variance. The plsVarSel search instead keeps the best fifth of a generation, samples two parents with rank-based weights for crossover and resets individual bits with a width-dependent probability. It returns the first widest terminal mask.
+
+Maximize the cross-validated fraction of response variance explained by a mask at its selected PLS rank. Rank wavelengths by how often they enter the best masks in independent runs. The final subset is the leading prefix of this ranking whose validation score is highest. In the plsVarSel profile, minimize ten-fold PRESS at $A-1$ components, where $A\leq 5$ is the fitted rank. A chromosome with fewer than two variables has preset fitness 100.
 
 ### Appropriate uses
 
-Leardi's hybrid genetic algorithm with backward stepwise elimination, repeated over independent runs, for small high-variance spectral subsets.
+Search wavelength masks for a high cross-validated fraction of explained response variance.
 
 ### Limits and validation
 
-The search is stochastic and reuses the CV data heavily; set the number of evaluations with care and validate the selection externally.
+Use for a nonlinear search over binary wavelength masks when simple sequential elimination may miss complementary bands. Reassess the full feature search in each outer validation split.
+
+Four comparisons with Leardi’s MATLAB code use the same draws. The case with 100 evaluations reaches the backward elimination step.
 
 ### Implementation
 
-`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel 0.10.0 `ga_pls` with genalg 0.2.1. Set preset=plsvarsel for its ranked binary search, generations for iters, binary_population_size for popSize, and zero_to_one_ratio for GA.threshold. Its fitness is 10-fold PRESS at the penultimate fitted component. A chromosome with fewer than two features has no PRESS and loses against all others; under the preset it gets 100, as in the package, so there the result depends on the unit of y. mutation_fitness=parent replays genalg’s stale cache for mutated crossover endpoints. The native selection takes the first chromosome of minimum terminal fitness. The package returns the widest terminal chromosome. The Leardi profile is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The calculation is implemented in `cpp/src/core/ga_selection.cpp`.
+
+The default search follows Leardi’s gapls.m. The plsvarsel preset uses the binary search of plsVarSel 0.10.0 with genalg 0.2.1.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ga_selection.cpp).
 
+## Qualification
+
+Comparison with [Leardi gapls.m](https://ucphchemometrics.com/pls-genetic/).
+
+The comparison checks the selection, ranking, variable frequencies and final stepwise table.
+
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_ga_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L248) · [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L672). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_ga_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L248) · [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L672). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GA(*, autoscaling='autoscaling', n_deletion_groups=5, population_size=30, initial_variables_mean=5, max_variables=30, mutation_probability=0.01, crossover_probability=0.5, backward_frequency=100, n_runs=100, max_components=15, n_evaluations=200, seed=0, procedure='hybrid_stepwise', binary_population_size=100, generations=5, zero_to_one_ratio=10, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8077).
+**Python (source-verified):** [`GA(*, autoscaling='autoscaling', n_deletion_groups=5, population_size=30, initial_variables_mean=5, max_variables=30, mutation_probability=0.01, crossover_probability=0.5, backward_frequency=100, n_runs=100, max_components=15, n_evaluations=200, seed=0, procedure='hybrid_stepwise', binary_population_size=100, generations=5, zero_to_one_ratio=10, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8121).
 
 ```python
 from n4m.roles import GA
@@ -104,7 +117,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`GA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8766).
+**JavaScript / WASM (source-verified):** [`GA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8781).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -138,21 +151,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — Leardi gapls.m (stock) (GNU Octave, authors-code): R. Leardi's SHA-256-pinned gapls.m and helpers from genpls.zip, byte-identical in GNU Octave 10.3.0. RNG initialization and graphics use path shims. Unmodified function output determines support, returned rank, frequencies and stepwise table. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · registered comparison: Stock ga_pls returns the widest final chromosome. The plsvarsel preset replays its search and chooses the first terminal minimum fitness.
-
-- **Parity evidence** — Four stock replays. Support, ordering and frequencies are exact; stepwise table maximum absolute difference 1.42e-14. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-- **Parity evidence** — Exact chromosomes and selections; fitness atol 1e-12 plus rtol 1e-10. `benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py:test_ga_plsvarsel_live_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

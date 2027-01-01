@@ -43,7 +43,7 @@ bindings:
     function: "n4m_axis_unit_conversion"
     legacy_aliases: []
 publications: []
-notes: "Spectral axis unit conversion between vacuum wavelengths (nm, um) and wavenumbers (cm-1) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. Fit takes the source axis; transform permutes columns so the converted axis is strictly ascending, published as the fit result entry axis (with source_columns). Values are unchanged unless spectral_density, which multiplies by the Jacobian |d source / d target| for densities per axis unit. No air-to-vacuum correction. Axis values must be finite, positive and distinct; same units only sort the axis."
+notes: "Convert vacuum wavelengths in nm or µm and wavenumbers in inverse centimetres. Return the converted axis in ascending order. Only spectral densities require the Jacobian factor."
 c_surface: "none"
 estimator:
   kind: "estimator"

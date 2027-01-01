@@ -53,7 +53,7 @@ bindings:
     legacy_aliases:
       - "moments_train_from_heldout"
 publications: []
-notes: "Row-additive sufficient-statistics substrate returning raw and centered X'X, X'Y and Y'Y moments. Fold subtraction is exact for train-from-heldout moment screens."
+notes: "Return raw and centred sums of products of X and Y. Subtract held-out raw moments before centring. Large offsets can amplify rounding errors."
 c_surface:
   - "n4m_lowlevel_moments_compute"
   - "n4m_lowlevel_moments_subset_compute"

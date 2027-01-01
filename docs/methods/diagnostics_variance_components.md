@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats.variance_components`** · _Fully-qualified_: `n4m.stat
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_variance_components_intervals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L744) · [`n4m_stats_variance_components_reml`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L715). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_variance_components_intervals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L748) · [`n4m_stats_variance_components_reml`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L719). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VarianceComponents(*, valid_mask=(), within_sd_confidence=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3513).
+**Python (source-verified):** [`VarianceComponents(*, valid_mask=(), within_sd_confidence=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3519).
 
 ```python
 from n4m.roles import VarianceComponents
@@ -62,7 +62,7 @@ let icc = result.double_matrix("icc")?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one integer group code per row.
 
-**Python function:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L659). Import it with `from n4m.metrics.diagnostics import variance_components`. It has the parameters of this signature and not those of the table.
+**Python function:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L662). Import it with `from n4m.metrics.diagnostics import variance_components`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 
@@ -107,45 +107,13 @@ absolute observations lie in $[2^{-256},2^{256}]$ with magnitude spread at most 
 
 ### Limits and validation
 
-The primary records zero strict passes and three equivalent-at-optimum warnings.
-The published diagnostic verdict retains each strict field result. A warning requires
-positive variance estimates on both fits and the convergence checks on every band.
-Both variance score infinity norms must stay within 1.65e-4 and the
-restricted log-likelihood difference within 4.7e-13. Observed maxima are 8.04e-13 for
-the native score, 1.64101e-4 for the VCA score and 4.63630e-13 for the log-likelihood
-difference. The field-specific absolute bounds are 3.13e-5 for between variance,
-1.68e-9 for within variance, 2.06e-9 for ICC and 5.92e-9 and 1.03e-8 for the lower
-and upper residual SD endpoints. These checks cover the three named balanced interior
-fixtures. <a href="../divergence-register.html#variance-components-vca-reml-optimizer">VCA optimizer comparison</a>.
-
-The two lme4 fixtures are
-equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score
-infinity norms were at most 1.7e-9 and the restricted log-likelihood difference was at most
-1.5e-14. The measured maximum absolute and relative differences were 3.416e-9 and 6.048e-10.
-<a href="../divergence-register.html#variance-components-lme4-optimizer">One-way REML optimizer comparison</a>. Measured
-bootstrap percentile coverage at 95% nominal was 0.86 to 0.94 for 20 to 60 groups, so these
-bands are exploratory. In the native unbalanced regression fixture, the derivative at zero is
-about 24.31 and the winning interior ratio is about 2.80032.
+With few groups, treat percentile intervals as exploratory. In simulations with 20 to 60 groups, nominal 95% bootstrap intervals covered the true value in 86% to 94% of runs.
 
 ### Implementation
 
-The procedure exposes point estimates and the within-group SD interval. The direct C interval
-API also accepts cluster IDs, an interval confidence level, a bootstrap count and a seed, and
-returns the number of valid replicates. [Native
-implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_variance_components.cpp).
+For ICC intervals and cluster bootstrap resampling, call `n4m.metrics.diagnostics.variance_component_intervals`. The role offers an interval only for the within-group standard deviation.
 
-VCA 1.5.2 `remlVCA` uses BOBYQA through lme4 2.0.1 and minqa 1.2.8. Its interface
-exposes no optimizer tolerance. All eight combinations of `VarVC`, `quiet` and
-`order.data` gave identical point estimates on the 17 bands. The primary uses
-`VarVC=TRUE`, `quiet=FALSE`, `order.data=TRUE` and 95% residual SD limits from
-`VCAinference`. BOBYQA takes lme4's data-dependent starting theta, npt=3, maxfun=10000,
-rhobeg=min(0.95, 0.2 abs(theta_start)) and rhoend=1e-6 rhobeg.
-
-With equal group sizes $r$ and an interior solution, the within and between contrast
-variances are $\sigma_w^2$ and $\sigma_w^2+r\sigma_b^2$. The corresponding mean squares
-maximize the restricted likelihood independently, so the VCA 1.5.2 `anovaVCA` secondary
-estimates the same optimum. It passes all three balanced fixtures at the strict budget,
-with maximum absolute and relative differences of 4.948e-13 and 6.467e-12.
+For balanced groups with positive variance estimates, the ANOVA and REML estimators share an optimum. See the qualification results for comparisons with VCA 1.5.2 and lme4 2.0.1.
 
 ### Sources and provenance
 
@@ -170,11 +138,8 @@ Between- and within-group variance, ICC and 95% residual SD limits from VCAinfer
 Fit one-way random-effects REML per feature, with explicit boundary and convergence status.
 A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
 still yield a higher restricted likelihood.
-Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-cluster-bootstrap percentile intervals where requested. VCA REML is equivalent at the optimum on three
-balanced interior fixtures under declared field bounds and per-band score and likelihood checks.
-VCA ANOVA agrees at the strict budget on those fixtures. The tuned lme4 2.0.1 BOBYQA secondary
-has its own two-fixture optimum warning.
+The role offers chi-square intervals for the within-group standard deviation.
+Use variance_component_intervals for exact balanced ICC intervals or cluster bootstrap intervals.
 
 
 _See also_: [methods index](index.md).

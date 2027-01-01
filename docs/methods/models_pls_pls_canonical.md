@@ -4,9 +4,11 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSCanonical(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, max_iter=500, tol=1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4889).
+The default two components require at least two response columns. For a single response, set `n_components=1`.
+
+**Python (source-verified):** [`PLSCanonical(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, max_iter=500, tol=1e-06, prediction='regression', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4911).
 
 ```python
 from n4m.roles import PLSCanonical
@@ -17,9 +19,9 @@ predictions = model.predict(X_new)
 transformed = model.transform(X_new)
 ```
 
-Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1383).
+**R (source-verified):** [`n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06, prediction = "regression", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1383).
 
 ```r
 library(n4m)
@@ -43,7 +45,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PLSCanonical.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5271).
+**JavaScript / WASM (source-verified):** [`PLSCanonical.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5281).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -60,7 +62,7 @@ try {
 }
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
 **Rust (source-verified):** [`n4m::roles::Estimator::new`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -91,6 +93,16 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `scale_y` | `bool` | `true` | Apply the same column scaling rule to Y. |
 | `max_iter` | `int` | `500` | Maximum NIPALS iterations per component. Minimum `1`. |
 | `tol` | `double` | `1e-06` | Positive stopping threshold for the squared change in X weights in NIPALS. Minimum `0`. |
+| `prediction` | `enum` | `"regression"` | `regression` fits Y by least squares on X scores. `y_loadings` applies the loadings estimated from Y scores directly to X scores. Values are `regression`, `y_loadings`. |
+| `preset` | `enum` | `"none"` | `scikit_learn_1_9_1` selects `prediction="y_loadings"`. Values are `none`, `scikit_learn_1_9_1`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `scikit_learn_1_9_1` | scikit-learn 1.9.1, sklearn.cross_decomposition.PLSCanonical. Its coefficients multiply the X rotations by the loadings of the Y scores. | `prediction=y_loadings` | — |
 
 ## Explanations
 
@@ -119,7 +131,9 @@ $$
 
 Collect $w,a,b$ as columns of $W,P,Q$ in extraction order. The rotation is
 $R=W(P^\top W)^{-1}$. A new row $x$ gives scores $z=(x-\mu_X)D_X^{-1}R$
-and prediction $\hat y=\mu_Y+zQ^\top D_Y$.
+and the training scores are $T=X_s R$. By default, least squares gives
+$\hat y=\mu_Y+z T^+ Y_s D_Y$, where $T^+$ denotes the pseudoinverse.
+The scikit-learn 1.9.1 preset gives $\hat y=\mu_Y+zQ^\top D_Y$.
 
 ### Appropriate uses
 
@@ -131,20 +145,13 @@ on held-out samples. A direction shared by the instruments can carry little pred
 
 ### Limits and validation
 
-Require $1\le k\le\min(n,p,q)$ and enough residual variation for every component. Refit both
-blocks inside each fold. NIPALS can fall back to the dominant singular pair if iteration fails
-or stops far from that direction. On 12 unseen rows with three responses, both solvers with and
-without scaling agreed with scikit-learn within $5.93\times10^{-13}$ for predictions and
-$3.47\times10^{-13}$ for scores in maximum absolute error.
+Require $1\le k\le\min(n,p,q)$ and enough residual variation for each component. With `prediction="y_loadings"` and unscaled X, changing predictor units can change predictions. The error can exceed that of predicting the training mean. Compare predictions on held-out samples.
 
 ### Implementation
 
-The PLS model adapter calls n4m_model_fit with canonical deflation. NIPALS is the default. The SVD solver recomputes a singular pair at each step. The saved N4ME contains an N4MM model.
+NIPALS is the default. The SVD solver recomputes a singular pair at each step.
 
-The reference is scikit-learn 1.9.1 PLSCanonical (BSD-3-Clause). Map solver to algorithm and
-set both scale flags to its scale option. The R functions [plsdepot plsca](https://rdrr.io/cran/plsdepot/man/plsca.html)
-and [mixOmics pls](https://rdrr.io/bioc/mixOmics/man/pls.html) in canonical mode also treat the
-blocks symmetrically. Prediction here uses the scikit-learn loading convention.
+For scikit-learn 1.9.1 PLSCanonical, use `preset="scikit_learn_1_9_1"`, map `solver` to `algorithm` and set both scaling flags to its `scale` option.
 
 ### Sources and provenance
 
@@ -152,20 +159,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp an
 
 ## Qualification
 
-Primary reference: sklearn.cross_decomposition.PLSCanonical 1.9.1.
-Held-out predictions with symmetric deflation, NIPALS or SVD, centered blocks with or without scaling.
-
-[Package source or manual](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660)
-
-PCG64 seed 37, 48 calibration and 12 held-out rows, three responses, scaled and unscaled blocks, NIPALS and SVD.
-Held-out predictions.
-
-Maximum absolute error 5.924e-13. Elementwise atol 1e-12 + rtol 1e-10.
-`bindings/python/tests/test_estimator_roles.py:test_pls_canonical_reference`
+Comparison with [sklearn.cross_decomposition.PLSCanonical 1.9.1](https://github.com/scikit-learn/scikit-learn/blob/1.9.1/sklearn/cross_decomposition/_pls.py#L660) using `preset="scikit_learn_1_9_1"`.
 
 ## Catalog note
 
-Mode A with symmetric deflation and a choice of NIPALS or SVD.
+By default prediction regresses responses on X scores. The scikit_learn_1_9_1 preset applies the Y loadings to X scores. With unscaled X the latter prediction depends on the units of X.
 
 
 _See also_: [methods index](index.md).

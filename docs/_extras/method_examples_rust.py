@@ -194,8 +194,8 @@ _X_HINTS = {
     "diagnostics.regression_scores": "x contains one column of held-out predictions in sample order.",
     "model_selection.normalize_loss": "Use one loss column in x and matched positive baseline losses in y.",
     "model_selection.ranking": "x contains scores with comparison blocks as rows and candidates as columns.",
-    "model_selection.relative_gain": "The two columns of x are positive baseline and candidate losses for matching scenarios.",
-    "models.multiblock.o2pls": "Use two matched blocks x and y, each with at least three independent columns.",
+    "model_selection.relative_gain": "The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.",
+    "models.multiblock.o2pls": "Use two matched blocks x and y, each with at least four columns for the default fit.",
     "models.specialized.tensor_pls": "Each row of x is a flattened sample of dimensions mode_j by mode_k.",
     "preprocessing.signal_conversion.reflectance_from_references": "x holds raw readings. Supply one white reference per channel.",
     "preprocessing.signal_conversion.splice_correction": "Supply the detector join positions in splices, in the same units as the axis.",
@@ -247,20 +247,27 @@ def examples(method: dict) -> list[dict[str, str]]:
     required = {
         key for key, value in role.get("inputs", {}).items() if value == "required"
     }
+    if identifier == "diagnostics.pls_diagnostics":
+        required.add("target_domain")
     if identifier == "preprocessing.orthogonalization.epo":
         # The default regression mode needs the measured external parameter.
         required.add("y")
-    inputs = "FitInputs::new(x)"
+    slope_bias = identifier == "preprocessing.transfer.slope_bias"
+    if slope_bias:
+        hints[-1] = "Use one column per model in predictions and new_predictions."
+    inputs = "FitInputs::new(predictions)" if slope_bias else "FitInputs::new(x)"
     for key, (argument, hint) in _INPUTS.items():
         if key not in required:
             continue
         if key == "y" and identifier == "models.heads.pls_cox":
             hint = "The two columns of y are time and event indicator."
         if key == "y" and identifier == "preprocessing.orthogonalization.epo":
-            hint = "Use the measured nuisance variable as y."
+            argument = "external_parameter"
+            hint = "Supply the measured nuisance variable, such as temperature, for each training sample. Passing the property to predict would remove its spectral signal."
         if key == "target_domain" and identifier in {
             "diagnostics.pca_monitor",
             "diagnostics.pls_monitoring",
+            "diagnostics.pls_diagnostics",
         }:
             hint = "Use reference samples in x and samples to monitor in x_target."
         if key == "target_domain" and identifier in {
@@ -333,7 +340,8 @@ def examples(method: dict) -> list[dict[str, str]]:
             y = "Some(y)" if "y" in required else "None"
             lines.append(f"let keep = model.apply_mask(&ctx, x, {y})?;")
         else:
-            hints.append("Keep the same column order for new samples in x_new.")
+            if not slope_bias:
+                hints.append("Keep the same column order for new samples in x_new.")
             if "regressor" in roles:
                 lines.append("let predictions = model.predict(&ctx, x_new)?;")
             if "classifier" in roles:
@@ -343,7 +351,8 @@ def examples(method: dict) -> list[dict[str, str]]:
             if "selector" in roles:
                 lines.append("let selected = model.selected_indices()?;")
             if "transformer" in roles or "selector" in roles:
-                lines.append("let transformed = model.transform(&ctx, x_new)?;")
+                new_data = "new_predictions" if slope_bias else "x_new"
+                lines.append(f"let transformed = model.transform(&ctx, {new_data})?;")
     lines[:0] = [
         "use n4m::Context;",
         "use n4m::roles::{" + ", ".join(sorted(imports)) + "};",

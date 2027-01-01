@@ -7,8 +7,6 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-06`
 
 One-SE component selection rule (§10)
 
-> **Registry note** — R `pls::plsr(validation='CV', segment.type='consecutive', method='simpls', scale=FALSE)` + onesigma rule. pls4all's wrapper runs the same consecutive-fold CV with a SIMPLS kernel matching `pls::simpls.fit` bit-for-bit, then feeds the pooled per-component RMSEP into the C-side `n4m_metrics_one_se_rule_compute`. Per-component CV-RMSEP vectors agree to ~1e-12.
-
 ### Parameters
 
 This operation has no declared tuning parameters.
@@ -21,27 +19,23 @@ Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of Statistical L
 
 ### Mathematical principle
 
-Cross-validated RMSE as a function of $k$ is typically U-shaped with a relatively flat minimum. Picking the absolute minimum $k^{\star}$ can over-fit because it exploits sampling noise. The one-SE rule instead picks the **smallest** $k$ whose CV-RMSE is within one standard error of $\mathrm{RMSE}(k^{\star})$.
-
-This yields a more parsimonious model with negligible predictive cost — the smaller-$k$ alternative is indistinguishable from the optimum within the noise of the CV estimate. The rule is non-parametric (no assumption about the CV-RMSE distribution) and is the standard practice in regularised regression (`glmnet`, `pls::pls`).
-
-Inputs: a fold × component RMSE matrix from cross-validation. Output: an integer component count.
+Rows are component counts starting at one. Columns are folds. Find the first count with the lowest mean fold RMSE. At that count compute the sample standard deviation of the $K$ fold errors (divisor $K-1$) and divide by $\sqrt K$. Choose the smallest count whose mean is at most the minimum mean plus this standard error.
 
 ### Appropriate uses
 
-Choosing a parsimonious component count whose cross-validation error is statistically indistinguishable from the minimum.
+Choosing a simpler calibration when the mean validation errors are close.
 
 ### Limits and validation
 
-The result depends on fold construction and on how the standard error is computed across genuinely independent validation units.
+Use at least two folds. Their training data overlap, so the standard error is only a guide. A NaN makes the corresponding mean undefined and can silently exclude a component count.
 
 ### Implementation
 
-`n4m_metrics_one_se_rule_compute`. Returns an integer.
+The result includes the mean RMSE for each count, `best_n_components`, `one_se_n_components`, the standard error and the threshold.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/model_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model_selection.cpp).
 
 ## Qualification
 
@@ -58,9 +52,9 @@ Index of the first candidate within one standard error of the minimum mean loss.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L941). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L945). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ModelSelection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3007).
+**Python (source-verified):** [`ModelSelection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3001).
 
 ```python
 from n4m.roles import ModelSelection
@@ -89,7 +83,7 @@ result = n4m.procedure('diagnostics.model_selection', rmse);
 
 Use one row per component count and one column per fold.
 
-**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3184).
+**JavaScript / WASM (source-verified):** [`ModelSelection.run(errors)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3178).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

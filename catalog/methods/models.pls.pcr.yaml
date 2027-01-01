@@ -51,7 +51,7 @@ bindings:
 publications:
   - "Massy, W. F. (1965). Principal Components Regression in Exploratory Statistical Research. Journal of the American Statistical Association 60(309), 234-256. https://doi.org/10.1080/01621459.1965.10480787"
   - "Mevik, B.-H. and Wehrens, R. (2007). The pls Package: Principal Component and Partial Least Squares Regression in R. Journal of Statistical Software 18(2). https://doi.org/10.18637/jss.v018.i02"
-notes: "Principal components regression: the preprocessed predictors (centred, by default scaled to unit sample standard deviation) are decomposed by a compact SVD, the responses are regressed on the k leading scores and the coefficients are returned in input units; directions beyond the resolved rank are null components. The primary reference is R pls::pcr 2.8.5 (established package), with scikit-learn Pipeline(StandardScaler, PCA, LinearRegression) as an equivalent secondary; both agree within 1e-12 + 1e-10 relative on six held-out cells (max absolute 3.6e-14)."
+notes: "The default fit uses column means and sample standard deviations for predictors and centres the responses."
 c_surface:
   - "n4m_estimators_pcr_fit"
 estimator:

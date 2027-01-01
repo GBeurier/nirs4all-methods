@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_hetero_noise_*`
 
 ## Description
 
-Noise whose standard deviation depends on signal magnitude.
+Simulate detector noise that grows with the absolute intensity of each channel.
 
 ## Parameters
 
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_hetero_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L50) · [`n4m_augmentation_hetero_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L45) · [`n4m_augmentation_hetero_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_hetero_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L50) · [`n4m_augmentation_hetero_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L45) · [`n4m_augmentation_hetero_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HeteroNoise(*, noise_base=0.001, noise_signal_dep=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1873).
+**Python (source-verified):** [`HeteroNoise(*, noise_base=0.001, noise_signal_dep=0.01, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1867).
 
 ```python
 from n4m.roles import HeteroNoise
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.noise.hetero_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`HeteroNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1896).
+**JavaScript / WASM (source-verified):** [`HeteroNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1890).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,29 +84,25 @@ No single publication defines this affine noise law. It is an internal measureme
 
 ### Mathematical principle
 
-At cell $(i,j)$ the noise scale is $s_{ij}=b+c|X_{ij}|$, where $b$ is `noise_base` and $c$ is `noise_signal_dep`; the output is $X'_{ij}=X_{ij}+s_{ij}Z_{ij}$ with $Z_{ij}\sim\mathcal N(0,1)$.
+Add Gaussian noise whose standard deviation is an affine function of absolute intensity.
+
+At a channel with intensity $x$, return $x'=x+(b+c|x|)Z$, where $Z\sim N(0,1)$, $b$ is the baseline scale and $c$ the signal-dependent coefficient. The conditional variance is $(b+c|x|)^2$.
 
 ### Appropriate uses
 
-Simulating instruments whose absolute noise increases with signal magnitude.
+Simulate detector noise that grows with the absolute intensity of each channel.
 
 ### Limits and validation
 
-The affine variance law is phenomenological, independent across channels, and can yield a negative scale if parameters are chosen outside their intended non-negative range. It is not a calibrated photon-counting model.
+Use when measurement noise increases with signal level. Estimate the two scales from replicate measurements if a quantitative detector model is needed.
 
 ### Implementation
 
-Python role API `n4m.augmentation.noise.HeteroscedasticNoiseAugmenter`; ABI 2 family `n4m_augmentation_hetero_noise_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_hetero_noise_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/noise/hetero_noise.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/hetero_noise.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

@@ -4,24 +4,24 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_gauss_jitter_*`
 
 ## Description
 
-Gaussian smoothing jitter.
+Vary effective spectral resolution by smoothing each spectrum by a different amount.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `sigma_lo` | `double` | `0.5` | Minimum Gaussian standard deviation in channel units. Minimum `0.0`. |
-| `sigma_hi` | `double` | `1.5` | Maximum Gaussian standard deviation in channel units. Minimum `0.0`. |
-| `kernel_width` | `int` | `9` | Number of channels spanned by the Gaussian smoothing kernel. Minimum `1`. |
+| `sigma_lo` | `double` | `0.5` | Strictly positive minimum standard deviation in channels. |
+| `sigma_hi` | `double` | `1.5` | Maximum standard deviation in channels, at least sigma_lo. |
+| `kernel_width` | `int` | `9` | Width in channels. An even value is increased by one. Minimum `1`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_gauss_jitter_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L57) · [`n4m_augmentation_gauss_jitter_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L52) · [`n4m_augmentation_gauss_jitter_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L60). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_gauss_jitter_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L57) · [`n4m_augmentation_gauss_jitter_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L52) · [`n4m_augmentation_gauss_jitter_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L60). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GaussJitter(*, sigma_lo=0.5, sigma_hi=1.5, kernel_width=9, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2375).
+**Python (source-verified):** [`GaussJitter(*, sigma_lo=0.5, sigma_hi=1.5, kernel_width=9, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2369).
 
 ```python
 from n4m.roles import GaussJitter
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.gauss_jitter', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2439).
+**JavaScript / WASM (source-verified):** [`GaussJitter.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2433).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,21 +84,23 @@ No unique paper defines randomizing the smoothing width. The operator is a stoch
 
 ### Mathematical principle
 
-For each spectrum draw $s_i\sim U(\text{sigma_lo},\text{sigma_hi})$, build the normalized odd-width kernel $k(t)\propto\exp[-t^2/(2s_i^2)]$, and convolve along wavelength with reflect padding. `kernel_width` truncates the Gaussian.
+Smooth each spectrum at a randomly drawn Gaussian scale.
+
+Draw $s$ uniformly between the two positive sigma bounds for each row. Normalize the kernel $k(t)\propto\exp[-t^2/(2s^2)]$ to unit sum. Convolve with mirror padding that does not repeat the edge value.
 
 ### Appropriate uses
 
-Robustness to small variations in spectral resolution or smoothing strength.
+Vary effective spectral resolution by smoothing each spectrum by a different amount.
 
 ### Limits and validation
+
+Robustness to small variations in spectral resolution or smoothing strength.
 
 This is smoothing, despite the name “jitter”; it adds no random residual noise. Finite kernel width and reflected boundaries affect edge bands.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.GaussianJitter`; ABI 2 family `n4m_augmentation_gauss_jitter_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_gauss_jitter_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/gauss_jitter.c`.
 
 ### Sources and provenance
 
@@ -106,10 +108,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: torchvision.transforms.v2.GaussianBlur 0.25.0+cpu.
-One float64 spectrum per invocation with a horizontal odd-width kernel, reflection without repeating endpoints, and Torch's recorded sigma. Native replay uses sigma_lo=sigma_hi for each row.
+Comparison with [torchvision.transforms.v2.GaussianBlur 0.25.0+cpu](https://docs.pytorch.org/vision/0.25/generated/torchvision.transforms.v2.GaussianBlur.html).
 
-2 cases, maximum absolute 3.33e-16 and relative 7.27e-15.
+The comparison uses one double-precision spectrum at a time, an odd horizontal kernel and reflection without repeating endpoints. Both methods use the same Gaussian width for each row.
+
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_gauss_jitter`
 
 

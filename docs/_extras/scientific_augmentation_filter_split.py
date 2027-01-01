@@ -267,8 +267,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "aug_local_warp": {
         "title": "Piecewise-linear local wavelength warp",
         "paper": (
-            "No paper is canonical for this exact local-warp heuristic. The native source, "
-            "rather than the historical cubic Python variant, defines the shipped behavior."
+            "No paper is canonical for this piecewise linear wavelength perturbation."
         ),
         "principle": (
             "Choose `n_control_points` equally spaced wavelengths, draw their shifts from "
@@ -882,8 +881,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "aug_spline_x_perturb": {
         "title": "Spline-based x-axis perturbation",
         "paper": (
-            "No canonical paper defines this random x-grid perturbation. The native implementation is a "
-            "parity-oriented analogue of SciPy spline resampling."
+            "No canonical paper defines this random perturbation of spline knots."
         ),
         "principle": (
             "Fit a not-a-knot cubic B-spline to each row. Set the number of equally spaced perturbation "
@@ -932,7 +930,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "title": "Cubic-spline reconstruction from sparse x controls",
         "paper": (
             "No canonical paper defines this augmentation heuristic. It uses a classical interpolating "
-            "B-spline but the control subset and parity rules are implementation-specific."
+            "B-spline but the choice of controls is implementation-specific."
         ),
         "principle": (
             "Keep `spline_points` channel/value controls (default $p/4$), selected uniformly or by "
@@ -953,8 +951,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "aug_spline_curve_simplify": {
         "title": "Curve-control cubic-spline simplification",
         "paper": (
-            "No canonical paper defines this augmenter. It shares the internal interpolating B-spline "
-            "engine with x simplification and exists for historical parity."
+            "No canonical paper defines this particular choice of cubic spline controls."
         ),
         "principle": (
             "Reduce each spectrum to `spline_points` controls (default $p/4$), fit a not-a-knot cubic "
@@ -993,7 +990,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Python role API `n4m.feature_selection.filter.VarianceFilter`; ABI 2 family "
             "`n4m_feature_selection_variance_{create,fit,transform,output_cols,destroy}`."
         ),
-        "provenance": _SRC + "cpp/src/c_api/c_api_advanced.cpp#L1138",
+        "provenance": _SRC + "cpp/src/c_api/c_api_advanced.cpp",
     },
     "filter_correlation": {
         "title": "Absolute Pearson-correlation feature filter",
@@ -1017,7 +1014,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Python role API `n4m.feature_selection.filter.CorrelationFilter`; ABI 2 family "
             "`n4m_feature_selection_correlation_{create,fit,transform,output_cols,destroy}`."
         ),
-        "provenance": _SRC + "cpp/src/c_api/c_api_advanced.cpp#L1138",
+        "provenance": _SRC + "cpp/src/c_api/c_api_advanced.cpp",
     },
     "filter_y_outlier": {
         "title": "Univariate target outlier filter",
@@ -1036,8 +1033,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Auditable removal or flagging of extreme reference values before fitting a calibration model.",
         "limitations": (
-            "Filtering y narrows the calibration domain and can bias validation. Z score assumes a meaningful mean/scale; "
-            "IQR and MAD can degenerate on tied values. Fit bounds only on the training partition."
+            "Rows with a missing response are rejected. Fit bounds on training data only. Filtering by y "
+            "can narrow the calibration range and bias validation."
         ),
         "implementation": (
             "Python role API `n4m.outlier_detection.YOutlierFilter`; ABI 2 family "
@@ -1054,15 +1051,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "the fallback and thresholds here are implementation-specific."
         ),
         "principle": (
-            "Hat mode computes $h_i=x_i^T(X^TX+10^{-10}I)^{-1}x_i$ after optional centering. "
-            "PCA mode computes leverage in retained score space; `n_components<=0` selects "
-            "$\\min(n-1,p,50)$. Unless `absolute_threshold` in (0,1) is supplied, the cutoff is "
-            "`threshold_multiplier` times mean training leverage. Rows at or below the cutoff are kept."
+            "After optional centring, hat mode uses $h_i=x_i^T(X^TX+\\lambda I)^{-1}x_i$ with "
+            "$\\lambda=10^{-10}\\operatorname{tr}(X^TX)/p$ for $p$ columns. PCA mode measures leverage in "
+            "the retained score space. Rows pass at or below twice the mean training leverage by default."
+            " Change `threshold_multiplier` or set `absolute_threshold` in (0, 1)."
         ),
         "use_cases": "Detecting calibration samples geometrically remote from the fitted X design space.",
         "limitations": (
-            "When rows are not greater than columns, requested hat mode silently uses PCA. Leverage measures influence "
-            "geometry, not spectral quality or response error, and thresholds are training-distribution dependent."
+            "With at least as many columns as rows, even hat mode uses PCA. PCA requires a positive "
+            "`n_components`. Choose a small count for spectra. Keeping all $n-1$ centred directions can "
+            "make the leverages nearly equal."
         ),
         "implementation": (
             "Python role API `n4m.outlier_detection.HighLeverageFilter`; ABI 2 family "
@@ -1083,8 +1081,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Rejecting empty, flat, non-finite, saturated, or out-of-range acquisitions before modeling.",
         "limitations": (
-            "Thresholds are scale- and representation-specific. NaNs count as nonzero for the zero-ratio rule, and a "
-            "row can pass these syntactic checks while remaining chemically implausible."
+            "The default minimum variance of $10^{-8}$ requires a population standard deviation of at "
+            "least $10^{-4}$ across nonmissing channels. Lower `min_variance` for small signals such as "
+            "absorbance derivatives."
         ),
         "implementation": (
             "Python role API `n4m.outlier_detection.SpectralQualityFilter`; ABI 2 family "
@@ -1108,44 +1107,34 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "111–123 ([DOI](https://doi.org/10.1007/s001840200191))."
         ),
         "principle": (
-            "Robust Mahalanobis follows the 1999 paper by default. Its support rounds down. "
-            "FAST-MCD constructs an initial support from an elemental start, takes two "
-            "C-steps and refines up to ten distinct finalists. For more than 600 rows "
-            "it screens disjoint random blocks, then expands candidates to the merged "
-            "and full datasets. The raw covariance divides by h and uses the median "
-            "squared-distance consistency factor. Reweighting includes the chi-square "
-            "97.5% boundary and divides the refit scatter by m−1. Full support returns "
-            "population scatter and the univariate search minimizes variance over sorted "
-            "windows. Both cases return before reweighting. Exact fits use all observations "
-            "on the fitted subspace and score zero on it and infinity off it.\n\n"
-            "Isolation Forest uses the paper score: two to the negative normalized "
-            "mean path length. LOF uses up to 20 neighbors. It excludes each fitted "
-            "row by index when scoring the complete fitted matrix in row order."
+            "Robust Mahalanobis follows the 1999 paper by default. Its support rounds down. FAST-MCD "
+            "constructs an initial support from an elemental start, takes two C-steps and refines up to "
+            "ten distinct finalists. For more than 600 rows it screens disjoint random blocks, then "
+            "expands candidates to the merged and full datasets. The raw covariance divides by h and uses"
+            " the median squared-distance consistency factor. Reweighting includes the chi-square 97.5% "
+            "boundary and divides the refit scatter by m−1. Full support returns population scatter and "
+            "the univariate search minimizes variance over sorted windows. Both cases return before "
+            "reweighting. Exact fits use all observations on the fitted subspace and score zero on it and"
+            " infinity off it.\n\nIsolation Forest uses the paper score: two to the negative normalized "
+            "mean path length. By default LOF includes all neighbours tied at the k-distance, with k "
+            "capped at the smaller of 20 and the training size minus one. The `sklearn_1_9` preset takes "
+            "exactly k. It excludes each fitted row by index when scoring the complete fitted matrix in "
+            "row order."
         ),
         "use_cases": (
-            "Empirical and robust Mahalanobis use the exact chi-square cutoff "
-            "in the effective PCA dimension. PCA residual and leverage default to "
-            "their training 95th percentiles. Isolation Forest and LOF keep scores "
-            "strictly below the contamination order statistic or user cutoff. "
-            "An old isolation depth cutoff t becomes 2^(-t)."
+            "Empirical and robust Mahalanobis use the exact chi-square cutoff in the effective PCA "
+            "dimension. PCA residual and leverage default to their training 95th percentiles. Isolation "
+            "Forest and LOF keep scores strictly below the contamination order statistic or user cutoff."
         ),
         "limitations": (
-            "The primary FAST-MCD reference is robustbase 0.99-7 `covMcd`. It shares "
-            "floor support and the unbiased covariance refit with the paper. "
-            "The `robustbase_0_99` profile uses an unbiased raw scatter, strict reweighting, "
-            "and the package's support-fraction and .975 consistency factors. Its "
-            "finite-sample corrections can be disabled. Both refit factors are one "
-            "when the refit uses all rows or has a zero covariance column.\n\n"
-            "The secondary FAST-MCD reference is scikit-learn 1.9.1 `MinCovDet`. "
-            "`sklearn_1_9` uses ceiling support, strict reweighting, population scatter "
-            "at both stages and both normal-consistency factors. Both references pass "
-            "the elementwise 1e-12 + 1e-10 × |reference| budget on nonsingular "
-            "multivariate fits with their final uncorrected raw support injected. "
-            "Package RNGs, partitions, convergence and ties differ. S3's historical "
-            "distance failure came from different reweighting support.\n\n"
-            "Isolation Forest matches scikit-learn on the identical-partition profile. "
-            "LOF uses a fixed neighbor count and stable tie breaks; the paper includes "
-            "all neighbors tied at the k-distance."
+            "On clean Gaussian data with four variables, the default robust Mahalanobis rule rejected "
+            "about 36%, 22% and 6.5% of rows in simulations with 30, 50 and 120 samples. The nominal rate"
+            " is 2.5%. With `preset=\"robustbase_0_99\"` the observed rates were 19%, 11% and 6.5%. R "
+            "robustbase 0.99.7 gave about 20%, 12% and 4.5% in the same comparison. For four variables, "
+            "prefer at least about 100 samples and check the flagged spectra.\n\nEven on clean data, the "
+            "default PCA rules flag about 5% of calibration rows. Isolation Forest and LOF flag about "
+            "10%. Ties can change these fractions. Both reject every row when all scores equal the "
+            "cutoff. Set `threshold` explicitly or adjust `contamination` for Isolation Forest and LOF."
         ),
         "implementation": (
             "Use `n4m.roles.XOutlierFilter` in Python or `n4m_x_outlier` in R to set "
@@ -1167,14 +1156,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "an implementation utility, not a new outlier-detection algorithm."
         ),
         "principle": (
-            "Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it "
-            "($m_i=\\bigwedge_km_{ki}$); mode `any` keeps it iff at least one child does "
-            "($m_i=\\bigvee_km_{ki}$). An empty child list keeps every row."
+            "Each child returns a mask of rows to keep. Mode `any` rejects a row if any child rejects it."
+            " Mode `all` rejects a row only if all children reject it. With no children every row passes."
         ),
         "use_cases": "Combining independent leverage and spectral-quality policies into one reproducible decision.",
         "limitations": (
-            "The current Python wrapper accepts only `HighLeverageFilter` and `SpectralQualityFilter` children. "
-            "“any” is permissive for keep masks, whereas “all” is restrictive; this is easy to invert mentally."
+            "The mode names refer to rejection. `any` is strict and `all` is permissive. If leverage is "
+            "enabled and PCA is used, set a positive `leverage_n_components`. This includes data with at "
+            "least as many columns as rows."
         ),
         "implementation": (
             "Python role API `n4m.outlier_detection.CompositeFilter`; ABI 2 family "
@@ -1192,17 +1181,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "Source Software 8(91), 5996, https://doi.org/10.21105/joss.05996."
         ),
         "principle": (
-            "Compute all Euclidean distances in X, initialize the training set with the globally farthest "
-            "pair, then repeatedly add the unselected sample maximizing its minimum distance to the selected "
-            "set. For n samples, `test_size` gives $n_{test}=\\lceil n\\,test\\_size\\rceil$ and the remaining "
-            "maximin points are training."
+            "Compute pairwise distances in X, initialize the training set with the globally farthest "
+            "pair, then repeatedly add the unselected sample maximizing its minimum distance to the "
+            "selected set. For n samples, `test_size` gives $n_{test}=\\lceil n\\,test\\_size\\rceil$ and the"
+            " remaining maximin points are training."
         ),
         "use_cases": "Constructing a calibration set that covers X-space while reserving the complement for testing.",
         "limitations": (
-            "It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and "
-            "ignores y. The test complement is not an IID random sample. Distances are Euclidean on the raw "
-            "columns, and the first training pair is the first maximum of the distance matrix (NumPy `argmax` "
-            "order)."
+            "Distances are Euclidean on the original columns by default. Use `metric` to change the "
+            "distance or `pca_components` to project X first. Call `split(X)` without y. The remaining "
+            "test rows may underrepresent extreme spectra."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.KennardStone`; binding class "
@@ -1228,16 +1216,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"736–740, DOI 10.1016/j.talanta.2005.03.025 ({_SPXY})."
         ),
         "principle": (
-            "Compute Euclidean pairwise matrices $D_X$ and $D_Y$, normalize each by its maximum, then form "
-            "$D=D_X/\\max D_X+D_Y/\\max D_Y$. Apply the Kennard–Stone farthest-pair then maximin sequence to D. "
-            "Y may have one or several columns."
+            "Compute pairwise distances in X using `metric` (Euclidean by default) after any requested "
+            "PCA. Use Euclidean distances in Y. Divide each distance matrix by its own positive maximum "
+            "and add the results. A constant response contributes zero. Start with the farthest pair and "
+            "repeatedly add the row farthest from its nearest selected neighbour."
         ),
         "use_cases": "Calibration/validation partitioning that covers both spectra and reference-value space.",
         "limitations": (
-            "It uses all y values to design the split, so it is unsuitable for a final blind test and can be optimistic. "
-            "Euclidean geometry remains scale-sensitive within multicolumn X or Y, and full distances are quadratic. "
-            "In the current Python binding, univariate y must be passed explicitly as shape `(n_samples, 1)`; a 1-D "
-            "array is promoted to one row and fails the X/Y row check."
+            "The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts"
+            " a vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape"
+            " `(n_samples, 1)`."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXY`; binding class `SPXYSplitter`; ABI 2 family "
@@ -1252,23 +1240,24 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"10.1016/j.talanta.2005.03.025 ({_SPXY}); the alternating fold assignment itself is not defined by that paper."
         ),
         "principle": (
-            "Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the "
-            "`n_splits` samples having the largest mean distance, in ascending order within that set, then cycles "
-            "through folds. Hamming adds one to the normalized X distance when any Y coordinate differs. On each turn it assigns "
-            "to that fold the remaining sample whose minimum distance to members already in that same fold is largest, "
-            "up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train."
+            "Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with "
+            "one of the `n_splits` samples having the largest mean distance, in increasing order of that "
+            "mean distance, then cycles through folds. Hamming adds one to the normalized X distance when"
+            " any Y coordinate differs. On each turn it assigns to that fold the remaining sample whose "
+            "minimum distance to members already in that same fold is largest, up to `ceil(n/n_splits)`. "
+            "Each requested fold returns that assignment as test and its complement as train."
         ),
         "use_cases": "Deterministic folds intended to spread X/Y diversity across validation partitions.",
         "limitations": (
-            "The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; "
-            "the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design "
-            "is supervised resampling and must remain inside the training data."
+            "The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. With `x_only` the"
+            " folds take turns selecting by X distance alone. Kennard–Stone instead starts one training "
+            "set with the farthest pair. Use response-based folds only within training data."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXYFold`; binding class `SPXYFoldSplitter`; ABI 2 family "
             "`n4m_model_selection_spxy_fold_{create,n_splits,split_fold,destroy}`."
         ),
-        "provenance": _SRC + "bindings/python/src/n4m/_impl/splitters.py#L146; " + _SRC + "cpp/src/core/splitters/spxy_fold.h; " + _SPXY,
+        "provenance": _SRC + "bindings/python/src/n4m/roles/_generated.py; " + _SRC + "cpp/src/core/splitters/spxy_fold.h; " + _SPXY,
     },
     "split_spxy_g_fold": {
         "title": "Group-preserving SPXY K-fold assignment",
@@ -1282,14 +1271,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.",
         "limitations": (
-            "Only int64 group labels cross the C ABI. A mean or median representative can hide within-group heterogeneity; "
-            "fold sample counts may be unbalanced. As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance."
+            "The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. Group "
+            "representatives can hide variation within groups. Fold sizes may differ."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXYGroupFold`; binding class `SPXYGroupFoldSplitter`; ABI 2 "
             "family `n4m_model_selection_spxy_g_fold_{create,n_splits,split_fold,destroy}`."
         ),
-        "provenance": _SRC + "cpp/src/core/splitters/spxy_g_fold.h; " + _SRC + "bindings/python/src/n4m/_impl/splitters.py#L202; " + _SPXY,
+        "provenance": _SRC + "cpp/src/core/splitters/spxy_g_fold.h; " + _SRC + "bindings/python/src/n4m/roles/_generated.py; " + _SPXY,
     },
     "split_kmeans": {
         "title": "K-means++ representative-sample split",
@@ -1307,23 +1296,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Selecting observed spectra near cluster centers as a representative training subset.",
         "limitations": (
-            "Deduplication can yield fewer training samples than requested when centroids choose the same "
-            "row. Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn "
-            "KMeans. With the same initial centres, R `stats::kmeans(algorithm = 'Lloyd')` selects the same "
-            "rows when the number of clusters is at most half the rows; at 30 clusters of 40 rows the two "
-            "Lloyd fits stop in different partitions."
+            "If several centroids choose the same row, deduplication reduces the training count. Scaling "
+            "and the random seed affect the result."
         ),
         "implementation": (
-            "Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 "
-            "family `n4m_model_selection_kmeans_{create,split,destroy}`. Primary reference: scikit-learn "
-            "`KMeans` with explicit starting centres and one Lloyd fit (shared initialisation, "
-            "`bindings/python/tests/test_catalog_splitter_references.py::test_kmeans_representatives_with_shared_initial_centroids`). "
-            "Secondary reference: R `stats::kmeans(algorithm = 'Lloyd')` (R 4.3.3, `iter.max = 100`) with the "
-            "native k-means++ centres passed as `centers` and the training rows taken as the observed row "
-            "nearest to each fitted centre, `equivalent-on-domain` (clusters at most half the rows): "
-            "identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 "
-            "clusters of 40 to 200 rows "
-            "(`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kmeans_matches_r_lloyd_on_clustered_rows`)."
+            "The reference for clustering is scikit-learn 1.4.2 `KMeans` with the same initial centres "
+            "and one Lloyd fit. The full splitter also selects observed representatives. No published "
+            "implementation of the complete procedure has been verified."
         ),
         "provenance": (
             "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; "
@@ -1334,15 +1313,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "title": "Continuous-target binned stratified split",
         "paper": "No single paper defines this composition of discretization and stratified shuffle split.",
         "principle": (
-            "Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`) edges. "
-            "Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs "
-            "with legacy MT19937 seeded by `seed`, and choose $n_{test}=\\lceil n\\,test\\_size\\rceil$."
+            "Discretize y into `n_bins` using equal widths, quantiles or one-dimensional k-means. "
+            "Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members "
+            "and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\\lceil "
+            "n\\,test\\_size\\rceil$."
         ),
         "use_cases": "Preserving an approximate continuous-target distribution in one random train/test split.",
         "limitations": (
-            "Sparse or repeated y values can collapse bins or leave too few members for stratification. Output index order is "
-            "shuffled, not sorted, and only y drives the split. The current Python binding requires y with shape "
-            "`(n_samples, 1)`; its generic 1-D promotion produces shape `(1, n_samples)` and the ABI rejects it."
+            "A single extreme response can leave just one row in an occupied uniform bin. Each occupied "
+            "bin needs at least two rows. Try `strategy=\"quantile\"` or fewer bins. The Python role "
+            "accepts a one-dimensional response. Use a single response per row."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.KBinsStratified`; binding class `KBinsStratifiedSplitter`; ABI 2 "
@@ -1357,16 +1337,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "`StratifiedGroupKFold`, but the native source explicitly documents a different assignment algorithm."
         ),
         "principle": (
-            "Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; "
-            "within each bin, optionally PCG64-shuffle groups. Traverse the bins in order and "
-            "assign groups round-robin to `n_splits`, carrying the fold offset across bins. "
-            "Expand group fold labels to samples, preserving group integrity."
+            "Bin continuous y by equal widths, stable ranks or one-dimensional k-means. Label each group "
+            "using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle "
+            "groups. Traverse the bins in order and assign groups round-robin to `n_splits`, carrying the"
+            " fold offset across bins. Expand group fold labels to samples, preserving group integrity."
         ),
         "use_cases": "Approximate target stratification when all rows from a group must stay in one fold.",
         "limitations": (
-            "This is not sklearn's constraint-aware `StratifiedGroupKFold`: a group's first sample alone determines its bin. "
-            "Heterogeneous or unequal-size groups can produce poor class balance and sample-count imbalance. The current "
-            "Python binding also requires y as `(n_samples, 1)`, not a 1-D vector."
+            "The first observed response in each group determines its bin. If responses differ within a "
+            "group, reordering rows can change the folds. Large groups can unbalance fold sizes. The "
+            "Python role accepts a one-dimensional response. Use a single response per row."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.BinnedStratifiedGroupKFold`; binding class "
@@ -1388,9 +1368,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Spreading calibration samples across the ordered response range without bin boundaries.",
         "limitations": (
-            "It uses y and therefore is inappropriate for a blind final test. Periodic ordering and rounding can create "
-            "structure; ties are resolved by sorting behavior, and multicolumn y is rejected. The current Python binding "
-            "requires y as `(n_samples, 1)` because its generic 1-D promotion creates the wrong orientation."
+            "The Python role accepts a one-dimensional response. Use a single response per row. The split"
+            " uses y, so reserve independent data for blind testing. Periodic patterns in sorted data can"
+            " distort the split."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SystematicCircular`; binding class "
@@ -1409,11 +1389,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"[SPlit]({_SPLIT})."
         ),
         "principle": (
-            "Drop constant columns and z-score the rest. Set the test count to "
-            "`ceil(test_size * n)` and choose a seeded start. "
-            "Repeatedly take the nearest active samples to the current point, place the closest representative in the "
-            "smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set "
-            "near the farthest deactivated member. Training is the ascending complement."
+            "Drop constant columns and standardise the rest using population standard deviations (divisor"
+            " n). Set the test count to `ceil(test_size * n)` and choose a seeded start. Repeatedly take "
+            "the nearest active samples to the current point, place the closest representative in the "
+            "smaller twin (test), deactivate that neighborhood, and choose the next current point from "
+            "the remaining set near the farthest deactivated member. Training is the ascending "
+            "complement."
         ),
         "use_cases": "Producing model-independent train/test twins intended to have similar multivariate distributions.",
         "limitations": (

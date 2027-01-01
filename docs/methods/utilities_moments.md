@@ -4,9 +4,9 @@ _Namespace_: **`n4m.lowlevel.moments`** · _Fully-qualified_: `n4m.lowlevel.mome
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_lowlevel_moments_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subset_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subtract`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L14). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_lowlevel_moments_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subset_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subtract`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L14). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9476).
+**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9530).
 
 ```python
 from n4m.roles import Moments
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.moments', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10252).
+**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10270).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,7 +84,7 @@ Auditable aggregation and replay of moment-compatible linear calibration calcula
 
 ### Limits and validation
 
-Moments do not retain row identities, nonlinear transformations, or arbitrary fold structure. Merging statistics is only valid for identically defined feature spaces and preprocessing; it cannot recover information discarded upstream.
+Subtracting held-out raw moments and then centring gives the training moments up to rounding. Large offsets can cause a loss of precision. Subtract the same fixed constant from each batch before accumulation. Combine batches only when the feature definitions and preprocessing agree.
 
 ### Implementation
 
@@ -105,7 +105,7 @@ Exact discrete results and the declared floating-point budget.
 
 ## Catalog note
 
-Row-additive sufficient-statistics substrate returning raw and centered X'X, X'Y and Y'Y moments. Fold subtraction is exact for train-from-heldout moment screens.
+Return raw and centred sums of products of X and Y. Subtract held-out raw moments before centring. Large offsets can amplify rounding errors.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_moment_sweep_timing.py`
 

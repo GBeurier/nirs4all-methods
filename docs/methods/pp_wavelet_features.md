@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_transform_wavelet_features_*`
 
 ## Description
 
-Multi-level DWT summary features.
+Describe each spectrum by compact statistics of its features at several scales.
 
 ## Parameters
 
@@ -18,9 +18,9 @@ Multi-level DWT summary features.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_wavelet_features_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L80) · [`n4m_transform_wavelet_features_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L85) · [`n4m_transform_wavelet_features_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L91) · [`n4m_transform_wavelet_features_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L93) · [`n4m_transform_wavelet_features_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_wavelet_features_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L80) · [`n4m_transform_wavelet_features_create_ex`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L85) · [`n4m_transform_wavelet_features_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L91) · [`n4m_transform_wavelet_features_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L93) · [`n4m_transform_wavelet_features_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletFeatures(*, family='haar', mode='periodization', max_level=3, entropy='energy', n_coeffs_per_level=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7671).
+**Python (source-verified):** [`WaveletFeatures(*, family='haar', mode='periodization', max_level=3, entropy='energy', n_coeffs_per_level=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7714).
 
 ```python
 from n4m.roles import WaveletFeatures
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletFeatures.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8362).
+**JavaScript / WASM (source-verified):** [`WaveletFeatures.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8377).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -98,7 +98,7 @@ No single canonical paper defines this exact four-statistic descriptor. It uses 
 
 ### Mathematical principle
 
-After multilevel DWT, every approximation/detail band contributes four values: mean, population standard deviation, energy $\sum c_i^2$, and either normalized-energy entropy or ten-bin histogram entropy. Output width is $4(L+1)$.
+For $L$ decomposition levels, each of the $L+1$ bands contributes its mean, population standard deviation, energy $\sum_i c_i^2$ and entropy. Append the `n_coeffs_per_level` signed coefficients of largest magnitude, padding with zeros if needed. The output width is $(4+\mathrm{n\_coeffs\_per\_level})(L+1)$.
 
 ### Appropriate uses
 
@@ -110,9 +110,7 @@ Band summaries discard coefficient position and sign structure beyond the mean. 
 
 ### Implementation
 
-`n4m.transform.wavelet.WaveletFeatures` uses `n4m_transform_wavelet_features_*`; all four summaries and entropy modes are in `preprocessing/wavelets/wavelet_features.c`.
-
-The ABI-2 implementation is the `n4m_transform_wavelet_features_*` lifecycle in libn4m.
+The approximation band comes first, followed by detail bands from coarse to fine.
 
 ### Sources and provenance
 
@@ -120,13 +118,7 @@ https://doi.org/10.1109/34.192463; https://github.com/GBeurier/nirs4all-methods/
 
 ## Qualification
 
-The primary reference uses pywt.wavedec+scipy.stats.entropy (composed stock primitives).
-
-One-level Haar on [1, 0, 1, 0] gives two identical bands with mean 1/√2, spread zero, energy one and entropy log(2).
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_haar_wavelet_features_for_two_equal_coefficient_bands`
+Comparison with pywt.wavedec+scipy.stats.entropy.
 
 
 ---

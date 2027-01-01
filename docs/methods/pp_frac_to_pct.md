@@ -12,9 +12,9 @@ This operation has no declared tuning parameters.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_fraction_to_percent_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L45) · [`n4m_transform_fraction_to_percent_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L47) · [`n4m_transform_fraction_to_percent_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_fraction_to_percent_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L45) · [`n4m_transform_fraction_to_percent_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L47) · [`n4m_transform_fraction_to_percent_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FractionToPercent()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7169).
+**Python (source-verified):** [`FractionToPercent()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7212).
 
 ```python
 from n4m.roles import FractionToPercent
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FractionToPercent.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7806).
+**JavaScript / WASM (source-verified):** [`FractionToPercent.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7821).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -104,9 +104,7 @@ This operation does not infer the signal type and will silently produce wrong un
 
 ### Implementation
 
-`n4m.transform.signal_conversion.FractionToPercent` uses `n4m_transform_fraction_to_percent_*`; the element-wise kernel is in `signal_conversion/fraction_to_percent.c`. External-reference parity (project 1.5.2, parity/spectral_conversions): astropy.units percent conversion, identical.
-
-The ABI-2 implementation is the `n4m_transform_fraction_to_percent_*` lifecycle in libn4m.
+Apply the same factor to every channel. Values outside [0, 1] are also multiplied by 100.
 
 ### Sources and provenance
 

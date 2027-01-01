@@ -50,7 +50,7 @@ bindings: {}
 publications:
   - "Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003)."
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
-notes: "Rank variables using the final component's cumulative WVC2 scores. The native top-k selection can normalize each component's score column by its maximum. No singular-value decomposition or cross-validation occurs in this selector.\n\nplsVarSel::WVC_pls is the partial-output primary for the WVC scores, W, P and Q; the top-k ranking is outside its output."
+notes: "Rank variables by cumulative WVC2 scores at the last component.\n\nThe comparison with plsVarSel 0.10.0 WVC_pls covers the scores and component matrices. The user chooses how many variables to retain."
 c_surface:
   - "n4m_feature_selection_wvc_select"
 estimator:

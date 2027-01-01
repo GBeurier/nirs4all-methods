@@ -39,7 +39,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Iwana, B. K. & Uchida, S. (2021). An empirical survey of data augmentation for time series classification with neural networks. PLOS ONE 16(7), e0254841. https://doi.org/10.1371/journal.pone.0254841"
-notes: "Multiplies each spectrum by an independent Gaussian gain with mean one and standard deviation sigma_gain. The draws input contains one record of standard normal deviates, in row order."
+notes: "By default each row receives one Gaussian gain of mean one and standard deviation sigma_gain. With per_wavelength enabled, each channel has its own gain. Batch scope shares the draws across rows."
 c_surface:
   - "n4m_augmentation_multiplicative_noise_apply"
   - "n4m_augmentation_multiplicative_noise_create"

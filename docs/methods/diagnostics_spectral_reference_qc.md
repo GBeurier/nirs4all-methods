@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralReferenceQc(*, valid_mask=(), reference_mode='dataset_mean', reference_valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3485).
+**Python (source-verified):** [`SpectralReferenceQc(*, valid_mask=(), reference_mode='dataset_mean', reference_valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3491).
 
 ```python
 from n4m.roles import SpectralReferenceQc
@@ -85,7 +85,7 @@ Comparing spectra against a dataset mean or a supplied calibration-only frozen r
 
 ### Limits and validation
 
-Zero norms make SAM unavailable; a constant reference makes affine coefficients unidentifiable. Pairwise-valid masks differ from column imputation. These distances do not identify a physical cause or calibrated anomaly probability.
+With `dataset_mean` each spectrum contributes to its own reference. This can shrink distances appreciably in small sets. Use a supplied reference for small samples. Zero norms make SAM unavailable; a constant reference makes affine coefficients unidentifiable. Pairwise-valid masks differ from column imputation. These distances do not identify a physical cause or calibrated anomaly probability.
 
 ### Implementation
 

@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_simple_scale_*`
 
 ## Description
 
-Column-wise scaling to ``[0, 1]`` over the training rows.
+Map each wavelength to a common intensity range using calibration extrema.
 
 ## Parameters
 
@@ -12,9 +12,9 @@ This operation has no declared tuning parameters.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_simple_scale_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L28) · [`n4m_transform_simple_scale_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L30) · [`n4m_transform_simple_scale_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_simple_scale_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L28) · [`n4m_transform_simple_scale_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L30) · [`n4m_transform_simple_scale_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6694).
+**Python (source-verified):** [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6737).
 
 ```python
 from n4m.roles import SimpleScale
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SimpleScale.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7285).
+**JavaScript / WASM (source-verified):** [`SimpleScale.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7300).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -100,13 +100,11 @@ Putting wavelength variables on a common bounded numeric scale before distance- 
 
 ### Limits and validation
 
-Extrema are sensitive to outliers. The stateless C ABI recomputes them for every input and maps constant columns to zero. The generic estimator and the Python classes retain the calibration extrema. On a constant calibration column they subtract the calibration minimum from held-out values. Held-out values can fall outside [0, 1].
+Extrema are sensitive to outliers. The fitted transformer retains calibration extrema, so new values may lie outside [0, 1]. A constant training column maps to zero.
 
 ### Implementation
 
-`n4m.transform.scaling.SimpleScale` uses `n4m_transform_simple_scale_*`; column extrema and affine scaling are in `preprocessing/scaling/simple_scale.c`.
-
-The ABI-2 implementation is the `n4m_transform_simple_scale_*` lifecycle in libn4m.
+Use a unit denominator for any range smaller than ten times machine precision.
 
 ### Sources and provenance
 

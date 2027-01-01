@@ -50,7 +50,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113"
-notes: "Subtract the local mean and divide by the local standard deviation. The default uses padded windows and the population divisor. Variance uses centered differences, and a truly constant window yields zero."
+notes: "The default uses padded windows and the population standard deviation. A constant window gives zero by default and NaN with the psnv preset."
 c_surface:
   - "n4m_transform_local_snv_create"
   - "n4m_transform_local_snv_destroy"

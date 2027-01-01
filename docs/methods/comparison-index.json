@@ -261,7 +261,7 @@
     "id": "augmentation.noise.detector_noise",
     "family": "augmentation",
     "page": "augmentation_noise_detector_noise",
-    "name": "detector noise",
+    "name": "Photodetector noise in electrons",
     "seedParameters": [
       "seed"
     ]
@@ -666,7 +666,7 @@
     "id": "diagnostics.pls_monitoring",
     "family": "diagnostics",
     "page": "pls_monitoring",
-    "name": "PLS monitoring (Hotelling T\u00b2 and Q with empirical limits)"
+    "name": "PLS monitoring with Hotelling T\u00b2 and Q limits"
   },
   {
     "id": "diagnostics.preflight_factor_association",
@@ -1065,7 +1065,7 @@
     "id": "models.sparse.fused_sparse_pls",
     "family": "models",
     "page": "fused_sparse_pls",
-    "name": "Fused-sparse PLS"
+    "name": "SIMPLS with global shrinkage and coefficient smoothing"
   },
   {
     "id": "models.sparse.group_sparse_pls",

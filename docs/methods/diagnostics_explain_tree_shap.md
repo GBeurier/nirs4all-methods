@@ -4,13 +4,30 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.tree_shap` · 
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_explain_tree_path_dependent_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L287). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_explain_tree_path_dependent_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L287). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L600).
 
 ```python
 from n4m.explain import tree_shap
 
+import numpy as np
+from n4m.explain import TreeEnsemble
+
+# forest is a fitted single-output scikit-learn RandomForestRegressor.
+trees = [model.tree_ for model in forest.estimators_]
+left = np.concatenate([t.children_left for t in trees])
+ensemble = TreeEnsemble(
+    tree_offsets=np.cumsum([0] + [t.node_count for t in trees]),
+    feature=np.where(left < 0, -1, np.concatenate([t.feature for t in trees])),
+    threshold=np.concatenate([t.threshold for t in trees]),
+    left=left,
+    right=np.concatenate([t.children_right for t in trees]),
+    cover=np.concatenate([t.weighted_n_node_samples for t in trees]),
+    value=np.concatenate([t.value[:, 0, 0] for t in trees]),
+    n_outputs=1,
+    tree_scale=1 / len(trees),
+)
 result = tree_shap(X, ensemble)
 ```
 
@@ -84,7 +101,7 @@ Exact explanations of exported decision trees, random forests (tree_scale 1/n_tr
 
 ### Limits and validation
 
-Path-dependent values condition on the training distribution encoded by the covers; they are not interventional SHAP against a background and differ from it when features are dependent. Grouped values are sums of per-feature values, not group-game values. Covers must be finite and positive on reachable nodes, thresholds and leaf values finite and nodes must form a tree; NaN inputs require default_left. Model exporters are host responsibilities.
+Branch covers estimate path probabilities from the training samples. Even for independent features these estimates can give different contributions from interventional SHAP. Groups sum individual contributions. Supply positive, finite covers, finite thresholds and finite leaf values. Missing values require `default_left`.
 
 ### Implementation
 

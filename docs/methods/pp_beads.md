@@ -4,23 +4,23 @@ _Group_: **Baseline correction** · _C ABI_: `n4m_transform_beads_*`
 
 ## Description
 
-Baseline estimation and denoising with sparsity.
+Remove a slowly varying background from spectra with sparse positive peaks.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `lam_0` | `double` | `100.0` | Strictly positive penalty on the amplitude of the recovered peak signal. Minimum `0.0`. |
-| `lam_1` | `double` | `0.5` | Strictly positive penalty on first differences of the recovered peak signal. Minimum `0.0`. |
-| `lam_2` | `double` | `0.5` | Strictly positive penalty on second differences of the recovered peak signal. Minimum `0.0`. |
+| `lam_0` | `double` | `100.0` | Penalty on peak amplitude, in intensity units. Must be greater than zero. |
+| `lam_1` | `double` | `0.5` | Penalty on first differences, in intensity units. Must be greater than zero. |
+| `lam_2` | `double` | `0.5` | Penalty on second differences, in intensity units. Must be greater than zero. |
 | `max_iter` | `int` | `50` | Last update index, counted from zero. With zero tolerance the solver performs max_iter + 1 updates. Minimum `1`. |
 | `tol` | `double` | `0.001` | Relative change in the BEADS objective used to stop iteration. Zero disables early stopping. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_beads_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L196) · [`n4m_transform_beads_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L200) · [`n4m_transform_beads_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L201). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_beads_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L196) · [`n4m_transform_beads_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L200) · [`n4m_transform_beads_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L201). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BEADS(*, lam_0=100, lam_1=0.5, lam_2=0.5, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5876).
+**Python (source-verified):** [`BEADS(*, lam_0=100, lam_1=0.5, lam_2=0.5, max_iter=50, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5919).
 
 ```python
 from n4m.roles import BEADS
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`BEADS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6360).
+**JavaScript / WASM (source-verified):** [`BEADS.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6375).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -100,40 +100,19 @@ denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory System
 
 ### Mathematical principle
 
-BEADS separates a slowly varying baseline from sparse, mostly positive peaks. It applies a
-high-pass filter and penalizes signal amplitude and first and second differences. The native
-solver applies banded QR to the stacked least-squares system in each update.
+Subtract a parabola through the two endpoints. Fit a sparse peak signal using a first-order high-pass filter with a cutoff of 0.005 cycles per channel and asymmetry 6.
 
 Let $y_c$ be the input after subtracting the endpoint parabola, $H$ the high-pass filter and $x$ the fitted sparse peak signal. Fit $x$ using the high-pass residual and penalties on its amplitude and first and second differences. Stop when the relative change in the objective falls below tolerance. Return $x+H(y_c-x)$, so high-frequency residual detail is retained.
 
 ### Appropriate uses
 
-Separate positive spectral peaks from slowly varying background by penalizing peak amplitude and roughness.
+Remove a slowly varying background from spectra with sparse positive peaks.
 
-Use for simultaneous background removal and sparse peak denoising in spectra or
-chromatograms. The sparsity assumptions suit isolated peaks. Tune the three penalties and the
-convergence budget for broad or overlapping peaks.
+Use for background removal under isolated peaks. High-frequency noise remains in the output.
 
 ### Limits and validation
 
-pybaselines forms the normal matrix $B^\top B+A^\top M A$ at each update. This squares the
-condition number of the stacked least-squares operator used by the native QR solver. The
-measured $\kappa_2$ is the maximum over every row and update of the actual reference solve.
-
-| Fixture | Peak reference $\kappa_2$ | Maximum absolute error | Conditioning tolerance | Verdict |
-| --- | ---: | ---: | ---: | --- |
-| Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 1.63e-6 | Pass |
-| Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 3.25e-8 | Pass |
-| Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 2.72e-5 | Fail |
-
-Laplace meets the strict elementwise budget. Gaussian passes using the
-[conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties),
-capped at a relative allowance of 1e-6 because $4\kappa_2 u$ exceeds it on all three
-fixtures. Uniform fails against the primary: at $\kappa_2=6.12\times10^{13}$ the reference
-normal equations cannot discriminate a rounding-limited result. The independent 50- and
-80-digit controls agree after rounding to binary64, and native meets the strict budget
-against them on all three fixtures, with a maximum absolute baseline error of 7.47e-12.
-That control is a diagnostic witness, not a published reference.
+The penalties depend on the intensity unit. For absorbances near 1, `lam_0=100` can suppress the peak estimate almost completely. The output then resembles a linear high-pass filter and can show negative lobes. On simulated peaks of this size, `lam_0=0.01` reduced the distortion.
 
 ### Implementation
 
@@ -141,9 +120,7 @@ The BEADS transformer fits each trace independently and returns the baseline-cor
 signal. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c).
 
-The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, and both epsilons set to 1e-6.
-
-The ABI-2 implementation is the `n4m_transform_beads_*` lifecycle in libn4m.
+Each update solves a banded least-squares problem by QR. See the [solver sensitivity study](../parity/beads_solver_sensitivity.md).
 
 ### Sources and provenance
 
@@ -151,18 +128,9 @@ https://doi.org/10.1016/j.chemolab.2014.09.014; https://github.com/GBeurier/nirs
 
 ## Qualification
 
-Primary reference: pybaselines.Baseline.beads (baseline) 1.2.1.
-Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).
+Comparison with [pybaselines.Baseline.beads (baseline) 1.2.1](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html).
 
-[Package source or manual](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html)
-
-Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (κ₂ 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures.
-
-Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
-Complete baseline inferred from native residual and returned directly by pybaselines.
-
-Laplace passes directly. Gaussian passes the capped conditioning budget. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 6.7502e-14 for n4m. The native backward error of 8.7293e-16 is below the MF6 limit of 2.2204e-15.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
+The comparison used `lam_0=0.15`, `lam_1=lam_2=0.5` and 30 updates. The largest absolute difference on the uniform test data was 0.00132, outside the stated tolerance.
 
 
 ---

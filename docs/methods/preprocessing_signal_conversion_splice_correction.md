@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpliceCorrection(*, splices=None, reference_segment=1, method='multiplicative', window=0, taper=False, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7278).
+**Python (source-verified):** [`SpliceCorrection(*, splices=None, reference_segment=1, method='multiplicative', window=0, taper=False, axis_unit=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7321).
 
 ```python
 from n4m.roles import SpliceCorrection
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply increasing wavelengths in nm. Set splices to the detector boundaries in wavelength units.
 
-**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7971).
+**JavaScript / WASM (source-verified):** [`SpliceCorrection.fit(X_train, undefined, { axis })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7986).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,11 +83,11 @@ Represent matrices with n4m::MatrixRef. Supply the detector join positions in sp
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `splices` | `double_array` (required) | `—` | First channel of each detector segment after the initial segment. |
-| `reference_segment` | `int` | `1` | Detector segment whose intensity level anchors the splice corrections. Minimum `0`. |
+| `splices` | `double_array` (required) | `—` | Axis positions where successive detectors start. Give wavelengths or wavenumbers in the axis unit, rather than channel indices. |
+| `reference_segment` | `int` | `1` | Zero-based index of the detector segment that stays unchanged. Minimum `0`. |
 | `method` | `enum` | `"multiplicative"` | Use an additive offset or a multiplicative factor to correct segment mismatches. Values are `multiplicative`, `additive`. |
-| `window` | `double` | `0.0` | Width of the local neighbourhood used to estimate the splice correction. Minimum `0.0`. |
-| `taper` | `bool` | `false` | Number of channels over which the applied splice correction is tapered. |
+| `window` | `double` | `0.0` | Averaging width on each side in axis units. Zero uses the two adjacent bands. Minimum `0.0`. |
+| `taper` | `bool` | `false` | If true, decrease the correction linearly along the axis from full strength at the splice to zero at the far end. Otherwise correct the entire segment uniformly. |
 | `axis_unit` | `enum` (optional) | `"unspecified"` | Units used to interpret the spectral axis across each detector splice. Values are `unspecified`, `nm`, `um`, `cm-1`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
@@ -100,7 +100,7 @@ Hueni & Bialek (2017), *Cause, effect, and correction of field spectroradiometer
 
 ### Mathematical principle
 
-The axis is cut into detector segments at `splices` (the first band of each following detector). Segments are corrected outward from `reference_segment`: the mean level of the bands within `window` axis units of the splice on the corrected neighbour's side is matched by the segment's own mean level, by their ratio (multiplicative) or difference (additive); `window` 0 uses the two adjacent bands. With `taper`, the correction decreases linearly with wavelength from full at the splice to none at the far end of the segment.
+Split the spectrum at the first band at or above each splice position. Work outwards from the reference detector. Match each segment to its corrected neighbour using the ratio or difference of the mean levels on either side of the splice.
 
 ### Appropriate uses
 
@@ -108,19 +108,15 @@ Removing interchannel steps of multi-detector field spectroradiometers (ASD, Spe
 
 ### Limits and validation
 
-An empirical level match: it does not model the temperature-dependent detector response that causes the steps, and it trusts the reference detector. Vendor software may blend overlapping detectors differently (Spectral Evolution DARWin output differs by up to a few percent reflectance near the splices). A segment whose factor is not finite, and the segments beyond it, are NaN.
+The axis must increase strictly. Reverse both the axis and the spectra first if wavenumbers decrease. Every segment needs a band. A nonfinite correction gives NaN for that segment and all segments beyond it on the same side.
 
 ### Implementation
 
-The native `preprocessing.signal_conversion.splice_correction` transformer is exposed as SpliceCorrection in Python and JS and as n4m_splice_correction in R; its state is the source axis (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: identical to specdal `jump_correct` (additive, every reference segment) and within 4e-16 relative of spectrolab `match_sensors` (multiplicative, tapered).
+If a window contains no band on one side, use the nearest band on that side. A one-band segment receives the full correction even with tapering.
 
 ### Sources and provenance
 
 https://doi.org/10.1109/JSTARS.2016.2625043; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/splice_correction.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py
-
-## Catalog note
-
-Detector splice (jump) correction of multi-detector spectra (ASD, Spectral Evolution, SVC) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. splices are the first wavelengths of each following detector; segments are corrected outward from reference_segment (0-based), each matched to its corrected neighbour by the ratio (multiplicative) or difference (additive) of the mean levels of the bands within window axis units of the splice on each side (window 0: the two adjacent bands). taper spreads the correction linearly from full at the splice to none at the far end of the segment. Additive with window 0 is the specdal jump_correct convention; multiplicative with taper is spectrolab match_sensors. A segment whose factor is not finite, and those beyond it, are NaN. The fitted state is the source axis. Optional axis_unit (ABI 2.26; nm, um, cm-1; unset means unspecified) declares the calibration unit of the axis fit input; when declared, the fit result publishes it as fit_axis_unit (also after an N4ME import), and when unspecified no unit is published. It does not change the values.
 
 
 _See also_: [methods index](index.md).

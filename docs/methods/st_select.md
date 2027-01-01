@@ -1,11 +1,10 @@
 # `st_select` — ST-PLS — Soft-threshold PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel::stpls (validation='CV') PRESS and coefficients)
 
 ## Description
 
-ST-PLS soft-thresholded sparse PLS
+Select wavelengths by shrinking latent PLS weights and evaluating the sparse calibrations on validation folds.
 
 ### Parameters
 
@@ -20,23 +19,31 @@ ST-PLS soft-thresholded sparse PLS
 
 ### Bibliographic source
 
-Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS*. Journal of Chemometrics 22(1), 54–62. Verified primary link: [https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).
+Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS*. Journal of Chemometrics 22(1), 54–62. DOI [https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).
 
 ### Mathematical principle
 
 For each shrinkage s of the `shrink` grid and each component, the loading weight w = X'u / max |X'u| of the centred, deflated X is soft-thresholded (|w_j| < s gives 0, otherwise sign(w_j)(|w_j| − s)) and normalised; t = X w and the deflation follow PLS. Several responses iterate u from the response of largest sum of squares until the scores converge. `n_segments` random CV segments give the PRESS of every (components, shrinkage) pair; the pair of least PRESS summed over responses is refitted on all rows, and the variables with a nonzero coefficient for some response are selected.
 
+For unit component direction $w$, set $z_j=w_j/\max_i|w_i|$ and soft-threshold as $\operatorname{sgn}(z_j)\max(|z_j|-\delta,0)$ for candidate shrinkage $\delta$. Choose the shrinkage and component-count pair minimizing the sum of held-out squared prediction errors.
+
 ### Appropriate uses
 
-Sparse PLS by soft-thresholding the loading weights, with the (components, shrinkage) pair chosen by cross-validated PRESS.
+Select wavelengths by shrinking latent PLS weights and evaluating the sparse calibrations on validation folds.
 
 ### Limits and validation
 
+Sparse PLS by soft-thresholding the loading weights, with the (components, shrinkage) pair chosen by cross-validated PRESS.
+
 The variables kept depend on the shrinkage grid and the random CV segments; the CV minimum over the grid is optimistic.
+
+Repeat the search within each training fold when estimating prediction error.
 
 ### Implementation
 
-The direct function takes n_components, a shrink grid, n_segments and the seed used to generate CV segments.
+The calculation is implemented in `cpp/src/core/st_selection.cpp`.
+
+The comparison with plsVarSel 0.10.0 `stpls` uses identical folds. It covers the PRESS grid, coefficients and selected variables at the first minimum.
 
 ### Sources and provenance
 
@@ -44,21 +51,19 @@ Current implementation: [cpp/src/core/st_selection.cpp](https://github.com/GBeur
 
 ## Qualification
 
-Primary reference: plsVarSel::stpls (validation='CV') PRESS and coefficients 0.10.0.
-Partial output, single response. stpls(y ~ X, ncomp=n_components, shrink, validation='CV', segments=n_segments) with the recorded pls::cvsegments permutation injected through draws: cv_press over the whole (shrink, component) grid, and coefficients and selected_indices (nonzero coefficients) of the stpls fit at the first minimum of that PRESS (component varying fastest). The minimum search is the ST-PLS selection rule applied to the package PRESS.
+Comparison with [plsVarSel::stpls (validation='CV') PRESS and coefficients 0.10.0](https://cran.r-project.org/package=plsVarSel).
 
-Orthogonal predictors, one component and shrink=0.
-Exact support [0] and coefficients [3, 0].
+**Compared outputs**  
+cv_press over the whole grid; coefficients and selected variables at the first PRESS minimum.
 
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_reference_selection_witnesses.py:test_st_select_unshrunk_orthogonal_single_component`
+`benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_st_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L500) · [`n4m_feature_selection_st_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L637). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_st_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L500) · [`n4m_feature_selection_st_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L637). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ST(*, n_components=5, shrink=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments=10, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8724).
+**Python (source-verified):** [`ST(*, n_components=5, shrink=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments=10, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8778).
 
 ```python
 from n4m.roles import ST
@@ -94,7 +99,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ST.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9431).
+**JavaScript / WASM (source-verified):** [`ST.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9449).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -128,17 +133,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — plsVarSel::stpls (validation='CV') PRESS and coefficients (R, established-package): 4 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, two grids each: maximum absolute 6.22e-15, maximum budget ratio 0.00121. CRAN plsVarSel 0.10.0 on pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Every element within atol 1e-12 + rtol 1e-10 (maximum 6.2e-15); exact support. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

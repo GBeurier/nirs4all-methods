@@ -1,37 +1,25 @@
 # Migrating to ABI 2.0 — the `n4m.<role>` namespace
 
-ABI 2.0 is a **clean break**. Every public method symbol, public C header, and
-Python import path moved onto the ML/DL `n4m.<role>` namespace. There are **no
-runtime aliases and no compatibility headers** — old names are gone. This guide
-maps the old surface to the new one.
+ABI 2.0 introduced method names grouped by role. This guide describes
+the transition from ABI 1.x. Later 2.x releases added interfaces.
 
 Authoritative sources:
 
 - The installed header tree under `cpp/include/n4m/` and the
   [per-method catalog](https://github.com/GBeurier/nirs4all-methods/tree/main/catalog/methods) describe the current surface.
 - `cpp/abi/abi1_to_abi2_symbols.tsv` — the deterministic
-  `old_symbol → new_symbol` table (566 method symbols, 0 collisions), generated
-  from `catalog/methods.yaml`.
+  `old_symbol → new_symbol` table for the 566 renamed method symbols.
 - [ABI reference](abi/reference.md) · [ABI changes log](abi/changes_log.md).
 
 ## What changed
 
-- **SONAME**: `libn4m.so.1` → `libn4m.so.2`. `N4M_ABI_VERSION_*` is `2.0.0`;
+- **SONAME**: `libn4m.so.1` → `libn4m.so.2`. `N4M_ABI_VERSION_*` was initially `2.0.0`;
   the Linux version-script node went `N4M_1 → N4M_2`.
-- **566 method symbols renamed**; **136 infra symbols unchanged**; **10
-  Python-only methods** export no C symbol.
-- **Numerics are unchanged** — this is a surface rename only. Parity fixtures
-  were not regenerated.
 
 ## C symbols
 
-Convention: `n4m_<role>_<leaf><tail>`. `role` is the top-level namespace token
-(`augmentation`, `compose`, `decomposition`, `domain_adaptation`, `ensemble`,
-`estimators`, `feature_selection`, `lowlevel`, `metrics`, `model_selection`,
-`outlier_detection`, `transform`); `leaf` is the catalog leaf; `<tail>` is the
-ABI-1 operation suffix preserved byte-for-byte (`_fit`, `_predict`, `_create`,
-`_destroy`, `_transform`, `_select`, `_split`, `_apply`, `_run`, `_compute`,
-`_result_get_*`, …).
+Names generally follow `n4m_<role>_<leaf><tail>`. Use the mapping for
+the exact operation suffix. For instance, PLS dropped `_simple`.
 
 | Old symbol | New symbol |
 |---|---|
@@ -70,8 +58,8 @@ subheaders. **Stop including** the deleted headers (no shim exists):
 
 ```c
 /* before (ABI 1.x) */
-#include <n4m/pls.h>
-#include <n4m/preprocessing.h>
+/* #include <n4m/pls.h> */
+/* #include <n4m/preprocessing.h> */
 
 /* after (ABI 2.0): umbrella pulls in every role header */
 #include <n4m/n4m.h>
@@ -88,14 +76,11 @@ Role headers: `transform.h`, `augmentation.h`, `estimators.h`,
 
 ## Python imports
 
-The flat `n4m.python` / `n4m.sklearn` surface is gone. Public classes now live
-in role subpackages that mirror the namespace; `n4m.__init__` exposes only
-metadata/helpers and the subpackages. Use the public class names (not
-`Native*`).
+Import classes from their role subpackages.
 
 ```python
 # before (ABI 1.x)
-from n4m.sklearn import SNV, Ridge, CARS, KennardStoneSplitter
+# from n4m.sklearn import SNV, Ridge, CARS, KennardStoneSplitter
 
 # after (ABI 2.0)
 from n4m.estimators.regression.regularized import Ridge, RidgePLS
@@ -111,27 +96,7 @@ from n4m.compose.aom_superblock import AOMRidgePLSSuperblock
 from n4m.decomposition import FlexiblePCA
 ```
 
-Python layout (role → subpackages):
-
-```text
-n4m/
-  transform/{scatter,baseline,smoothing,wavelet,signal_conversion,resampling,scaling,alignment,orthogonalization,specialized}
-  augmentation/{noise,drift,wavelength,spectral,scattering,instrument,splines,mixup}
-  estimators/regression/{latent,regularized,robust,kernel,sparse,tensor,online,local,glm}
-  estimators/{classification,multiblock,survival}
-  feature_selection/{wrapper,filter,interval,ranking}
-  model_selection/{splitters,aom_search,aom_campaign,sweep}
-  domain_adaptation/{standardization,invariant,metrics,orthogonalization}
-  outlier_detection/
-  ensemble/
-  compose/aom_superblock/
-  metrics/{scoring,diagnostics}
-  decomposition/
-  lowlevel/moments.py
-```
-
-The slim `pls4all` package keeps its name (subset contract) but every
-underlying C call now uses the ABI-2 symbols.
+The `pls4all` package continues to expose a subset of Methods.
 
 ## R / MATLAB / JS
 
@@ -147,7 +112,10 @@ underlying C call now uses the ABI-2 symbols.
 ## Detecting the version at runtime
 
 ```c
-if (n4m_check_abi_compatibility(2, 0) != N4M_OK) {
-    /* header/runtime skew — built against a different ABI major */
+#include <n4m/n4m.h>
+
+int main(void) {
+    return n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR,
+                                       N4M_ABI_VERSION_MINOR) == N4M_OK ? 0 : 1;
 }
 ```

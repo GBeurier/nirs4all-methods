@@ -1,17 +1,8 @@
 # `sobol` — Sobol low-discrepancy sequence
 
-**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_SOBOL` · **since:** ABI 2.1 (F1)
+**Role:** `optimization` · **kind:** `n4m_sampler_kind_t = N4M_SAMPLER_SOBOL`
 
-Sobol quasi-random sampling over the search space. Each parameter is assigned one
-Sobol dimension (in space order); the unscrambled Gray-code sequence uses the
-Joe–Kuo `new-joe-kuo-6.21201` direction numbers (embedded in
-`sobol_direction.hpp`, extracted from `scipy.stats.qmc.Sobol._sv`). Numeric axes
-map the unit coordinate through `numeric_from_unit` (log / step / int aware);
-categorical axes bucket the coordinate. Like all quasi-random sequences, Sobol
-fills the unit cube more evenly than i.i.d. random at many small budgets, making
-it useful for explicit space-filling studies. It is selected only with
-`opts.sampler = N4M_SAMPLER_SOBOL`: the C ABI has no implicit `auto` sampler
-policy, and `n4m_optimizer_options_init()` defaults to `random`.
+The unscrambled Sobol sequence assigns one coordinate to each parameter in declaration order. It uses Joe–Kuo direction numbers. The seed has no effect on the Sobol coordinates. The first point is zero on every such axis, giving the lower numeric bounds or the first choices. Use a power of two trials to preserve the balance of the sequence before rounding and bucketing.
 
 The direction table covers the first `kSobolMaxDim = 52` parameters. Numeric,
 categorical and ordinal axes in that prefix consume their ordered Sobol
@@ -26,8 +17,18 @@ Conditional activation is supported. Search spaces containing a hard
 retry or fitness fallback. A hard constraint that references a `sorted_tuple`
 root is rejected for every sampler.
 
-This is the **unscrambled** variant. The scrambled (Owen / digital-shift) variant
-is a Tier-B randomised sequence and a later addition.
+## Python example
+
+```python
+from n4m.model_selection.optimizer import Optimizer, Sampler, SearchSpace
+
+space = SearchSpace().add_float("x", 0.0, 1.0)
+with Optimizer(space, sampler=Sampler.SOBOL) as opt:
+    for _ in range(32):
+        trial = opt.ask()
+        x = trial.get_float("x")
+        opt.tell(trial.id, (x - 0.4) ** 2)
+```
 
 ## Usage (C ABI)
 
@@ -36,17 +37,6 @@ n4m_optimizer_options_t opts;
 n4m_optimizer_options_init(&opts);
 opts.sampler = N4M_SAMPLER_SOBOL;
 ```
-
-## Parity
-
-- **Tier A** (bit-exact): the unscrambled sequence is bit-identical to
-  `scipy.stats.qmc.Sobol(scramble=False)`. Verified in C++
-  (`test_sobol_sequence_parity`, the first five points of a 3-D space against the
-  known dyadic reference) and end-to-end through the Python binding
-  (`test_sobol_parity.py`, `d ∈ {1,3,6,10}`, `N` up to 32, `np.array_equal`).
-  Track-Q also compares its 3-D/32-point native cell with SciPy and commits the
-  resulting trace. That fixture is the acceptance target for future bindings;
-  the R, MATLAB-Octave and WASM optimizer wrappers are not yet covered.
 
 ## References
 

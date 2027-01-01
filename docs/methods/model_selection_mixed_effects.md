@@ -4,7 +4,7 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_mixed_effects_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L63) · [`n4m_mixed_effects_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L64) · [`n4m_mixed_effects_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_mixed_effects_options_init_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L63) · [`n4m_mixed_effects_backend_available_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L64) · [`n4m_mixed_effects_fit_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L96). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`mixed_effects(X: ArrayLike, y: ArrayLike, groups: ArrayLike, **options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L115).
 
@@ -14,7 +14,7 @@ from n4m.component_analysis import mixed_effects
 result = mixed_effects(X, y, groups)
 ```
 
-Enable the mixed-effects backend. Include any intercept in the design matrix X. Give each row a response y and a group code.
+Use a build with N4M_WITH_MIXEFF=ON and check the returned state. Include any intercept in the design matrix X. Give each row a response y and a group code.
 
 **R (source-verified):** [`mixed_effects(x, y, groups, reml = NULL, max_evaluations = NULL, tolerance = NULL, rank_tolerance = NULL, boundary_tolerance = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/mixed_effects.R).
 
@@ -23,7 +23,7 @@ library(n4m)
 result <- mixed_effects(design, observations, groups)
 ```
 
-Use a build with mixed effects enabled. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
+Use a build with N4M_WITH_MIXEFF=ON. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
 
 **MATLAB / Octave (source-verified):** [`n4m.mixed_effects(x, y, groups, options)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/mixed_effects.m).
 
@@ -32,7 +32,7 @@ addpath('bindings/matlab');
 result = n4m.mixed_effects(design, observations, groups);
 ```
 
-Use a build with mixed effects enabled. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
+Use a build with N4M_WITH_MIXEFF=ON. Supply the fixed-effect design, observations and a matrix of group IDs with matching rows.
 
 **JavaScript / WASM (source-verified):** [`mixedEffects(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/componentAnalysis.ts).
 
@@ -43,7 +43,7 @@ await n4m.loadModule();
 const result = n4m.mixedEffects(X, y, groups);
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Enable the mixed-effects backend. Include any intercept in the design matrix X. Give each row a response y and a group code. Use a BigInt64Array for the data in the groups matrix.
+Use matrices with rows, cols and a row-major Float64Array named data. Use a build with N4M_WITH_MIXEFF=ON and check the returned state. Include any intercept in the design matrix X. Give each row a response y and a group code. Use a BigInt64Array for the data in the groups matrix.
 
 **Rust (source-verified):** [`n4m::component_analysis::mixed_effects`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/component_analysis.rs).
 
@@ -78,7 +78,7 @@ Using lme4. Journal of Statistical Software 67(1), 1-48.
 
 ### Mathematical principle
 
-Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID residual. ML/REML profile the fixed effects and residual scale (the objective is the ML deviance or the REML criterion, and the reported log likelihood is minus half of it) while the pinned native TrustBQ optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound. A COBYLA refinement uses the remaining evaluations and applies `tolerance` to relative changes in the objective and parameters. Beta and conditional plug-in covariance preserve the caller's complete X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions without allocating an n-by-n covariance matrix.
+Fit independent Gaussian random intercepts and residual errors by ML or REML. The fit profiles out the fixed effects and residual scale and searches over nonnegative variance ratios. The reported log likelihood is minus half the fitted criterion. Fixed effects follow the input columns. Variances start with the residual variance, followed by the random intercept variances in group order.
 
 For fixed design $X$ and group indicator designs $Z_g$, model $y=X\beta+\sum_g Z_g u_g+e$. The independent random intercepts $u_g$ and independent residual $e$ have fitted Gaussian variance components.
 
@@ -90,17 +90,11 @@ Use for pooled comparisons when experiments supply a defensible fixed-effect des
 
 ### Limits and validation
 
-Fixed effects and log likelihood pass the strict budget on all four fixtures.
-Variances, covariance and standard errors give bounded equivalent-at-optimum warnings,
-with maximum absolute differences of 4.01e-7, 6.66e-8 and 9.38e-8. Both optimizers give
-positive variance estimates. The maximum variance score infinity norms are 9.66e-5
-for native and 8.99e-5 for lme4. The maximum log-likelihood difference is 9.74e-12.
+Across four comparisons with lme4 2.0.1 the largest absolute log likelihood difference was 9.74e-12. The largest absolute differences in variance estimates, covariance and standard errors were 4.01e-7, 6.66e-8 and 9.38e-8 respectively.
 
 ### Implementation
 
-Use the optional native mixed-effects backend with an explicit fixed design and one integer
-ID column per random-intercept term. [Native
-implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h).
+Use a library built with `N4M_WITH_MIXEFF=ON`. Check `result['state']` before using the estimates. Without the backend the Python call returns `'unavailable'` without raising an error. Include a column of ones for a fixed intercept and one integer ID column per random intercept. For nested groups encode the parent in each ID.
 
 The [C options structure](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L33-L41)
 exposes five fit controls.
@@ -111,12 +105,7 @@ exposes five fit controls.
 - `rank_tolerance` sets the relative singular-value cutoff for the fixed design (default `1e-10`).
 - `boundary_tolerance` sets the random-to-residual variance ratio cutoff (default `1e-8`).
 
-The primary calls R lme4 2.0.1 with the BOBYQA optimizer in R 4.3.3. Supply the same
-fixed design, the same crossed or nested group columns, and match ML or REML. The
-comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000`. R minqa 1.2.8
-BOBYQA uses `maxfun=1e6`, `npt=4`, `rhobeg=min(0.95, 0.2*max(abs(theta_start)))`
-and `rhoend=1e-6*rhobeg`.
-The adapter reads the covariance from `vcov` and standard errors from `summary`.
+The comparison with R lme4 2.0.1 uses `tolerance=1e-10` and `max_evaluations=3000`. The defaults are `1e-8` and 1000.
 
 ### Sources and provenance
 
@@ -133,12 +122,12 @@ Four 96-row crossed and nested interior designs and four reflectance designs wit
 
 Fixed effects, residual and ordered random-effect variances, stock vcov, coefficient standard errors and log likelihood.
 
-Four equivalent-at-optimum warnings at the unchanged strict budget. Fixed effects and log likelihood pass. Warnings require variance score infinity norm at most 1e-4 on both arms and log-likelihood difference at most 1e-11. Absolute field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors).
+In all four comparisons, fixed effects and log likelihood met the tolerance. Some variance and uncertainty estimates differed. Warnings require variance score infinity norm at most 1e-4 on both arms and log-likelihood difference at most 1e-11. Absolute field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors).
 `bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4`
 
 ## Catalog note
 
-Fits Gaussian random-intercept models with an explicit fixed design and crossed or nested group intercepts via the optional mixeff-rs backend. The primary produces bounded equivalent-at-optimum warnings for the variance and uncertainty fields on the four qualified interior ML and REML fixtures.
+Gaussian random-intercept models with crossed or nested groups require N4M_WITH_MIXEFF=ON. Check the returned state before using estimates.
 
 
 _See also_: [methods index](index.md).

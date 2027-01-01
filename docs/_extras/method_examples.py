@@ -37,7 +37,7 @@ def language_label(language: str) -> str:
     return f'<span class="method-language">{icons}{escape(language)}</span>'
 
 
-def article_examples(method: dict) -> list[dict[str, str]]:
+def article_examples(method: dict, *, rank_method: str | None = None) -> list[dict[str, str]]:
     """Collect calls for the public entry points available to this method.
 
     ``signature`` is the call shown, ``declaration`` the full source signature.
@@ -47,6 +47,23 @@ def article_examples(method: dict) -> list[dict[str, str]]:
     from method_examples_rust import examples as rust
 
     examples = python_js(method) + r_matlab(method) + rust(method)
+    if rank_method:
+        # The two additional VariableSelect pages share the VIP declaration.
+        settings = {
+            "python": ("top_k=4", f'top_k=4, rank_method="{rank_method}"'),
+            "r": ("top_k = 5", f'top_k = 5, rank_method = "{rank_method}"'),
+            "matlab": ("'top_k', 5", f"'top_k', 5, 'rank_method', '{rank_method}'"),
+            "javascript": ("top_k: 4", f'top_k: 4, rank_method: "{rank_method}"'),
+            "rust": (
+                'params.set_int("top_k", 4)?;',
+                f'params.set_int("top_k", 4)?;\nparams.set_enum("rank_method", "{rank_method}")?;',
+            ),
+        }
+        for example in examples:
+            old, new = settings[example["lexer"]]
+            if old not in example["code"]:
+                raise ValueError(f"Missing VariableSelect setting in {example['language']}")
+            example["code"] = example["code"].replace(old, new)
     return sorted(examples, key=lambda item: tuple(GUIDES).index(item["lexer"]))
 
 

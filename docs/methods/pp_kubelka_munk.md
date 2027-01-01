@@ -4,20 +4,20 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_kubelka_munk_*`
 
 ## Description
 
-KM = (1 - R)^2 / (2 R), with R guarded by epsilon.
+Express diffuse reflectance as the Kubelka–Munk absorption-to-scattering function.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `is_percent` | `bool` | `false` | Interpret the supplied or returned reflectance according to the percentage convention for this conversion. |
-| `epsilon` | `double` | `1e-10` | Positive fractional reflectance offset used for clipping near the physical bounds. Minimum `0.0`. |
+| `epsilon` | `double` | `1e-10` | Clipping distance from 0 and 1 in fractional units. Must be strictly between 0 and 0.5. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_kubelka_munk_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L55) · [`n4m_transform_kubelka_munk_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L57) · [`n4m_transform_kubelka_munk_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_kubelka_munk_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L55) · [`n4m_transform_kubelka_munk_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L57) · [`n4m_transform_kubelka_munk_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KubelkaMunk(*, is_percent=False, epsilon=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7211).
+**Python (source-verified):** [`KubelkaMunk(*, is_percent=False, epsilon=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7254).
 
 ```python
 from n4m.roles import KubelkaMunk
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`KubelkaMunk.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7879).
+**JavaScript / WASM (source-verified):** [`KubelkaMunk.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7894).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -91,11 +91,11 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the 
 
 ### Bibliographic source
 
-Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://doi.org/10.1002/col.5080010404.
+Kubelka & Munk (1931), *Ein Beitrag zur Optik der Farbanstriche*, Zeitschrift für Technische Physik 12, 593–601; English translation: https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf.
 
 ### Mathematical principle
 
-Fractional reflectance $R$ is converted element-wise to the infinite-layer remission function $F(R)=(1-R)^2/(2R)$. Percent input is divided by 100 first and the denominator is guarded by `epsilon`.
+Divide percentage inputs by 100. Clip fractional reflectance $R$ to $[\epsilon,1-\epsilon]$, then compute $F=(1-R)^2/(2R)$. With the default $\epsilon=10^{-10}$ a negative reflectance gives about $5\times10^9$ and a value above 1 gives nearly zero.
 
 ### Appropriate uses
 
@@ -103,32 +103,21 @@ Linearizing diffuse-reflectance measurements of optically thick scattering sampl
 
 ### Limits and validation
 
-The two-flux, infinite-thickness, homogeneous-sample assumptions often fail. Values near zero explode, and specular reflection or finite thickness invalidates the physical interpretation.
+Check reflectances before conversion. Clipping is silent. The two-flux model assumes an optically thick, homogeneous sample.
 
 ### Implementation
 
-`n4m.transform.signal_conversion.KubelkaMunk` wraps `n4m_transform_kubelka_munk_*`; the guarded formula is in `signal_conversion/kubelka_munk.c`. External-reference parity (project 1.5.2, parity/spectral_conversions): mdatools `prep.ref2km` within 4e-14 absolute. The SSE2 (x86-64) path evaluates the equivalent 0.5/R - 1 + 0.5R, whose relative error grows as R approaches 1 (about 3e-12 near F = 1e-4; absolute error stays below 1e-14), while other targets such as WASM evaluate the literal form. The qualification also runs the stock `mdatools::prep.ref2km` in both modes (the R SDK on each scope's exact dataset, and a standalone stock R call next to the native probe). It has no `epsilon` form, so the declared epsilon is applied as the named physical-domain step `epsilon_clip` (reflectance clipped to $[\epsilon,1-\epsilon]$) before the unchanged stock call, the same adapter file in both modes, while the n4m role receives the raw input and the epsilon. The raw stock default on a scope whose epsilon clips stays a separate, failing external-behaviour variant.
-
-The ABI-2 implementation is the `n4m_transform_kubelka_munk_*` lifecycle in libn4m.
+Clipping both ends means the inverse cannot recover out-of-range intensities.
 
 ### Sources and provenance
 
-https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c
+https://www.graphics.cornell.edu/~westin/pubs/kubelka.pdf; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c
 
 ## Qualification
 
-Primary reference: mdatools::prep.ref2km 0.16.0.
-Strictly positive fractional reflectance above the native clip level.
+Comparison with [mdatools::prep.ref2km 0.16.0](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R).
 
-[Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R)
-
-Input units declare is_percent; send fractional reflectance to prep.ref2km. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16.
-
-Three archived scales with fractional and percentage presentations of the same spectra.
-Every transformed K/S ratio.
-
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+The comparison used positive fractional reflectance within the clipping limits.
 
 
 ---

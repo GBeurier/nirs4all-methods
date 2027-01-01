@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_spike_noise_*`
 
 ## Description
 
-Inject random spike artifacts into spectra.
+Stress-test a calibration against isolated channel spikes from acquisition faults.
 
 ## Parameters
 
@@ -21,9 +21,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_spike_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L41) · [`n4m_augmentation_spike_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L35) · [`n4m_augmentation_spike_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_spike_noise_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L41) · [`n4m_augmentation_spike_noise_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L35) · [`n4m_augmentation_spike_noise_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/noise.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SpikeNoise(*, n_spikes_min=1, n_spikes_max=3, amplitude_min=-0.1, amplitude_max=0.1, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1935).
+**Python (source-verified):** [`SpikeNoise(*, n_spikes_min=1, n_spikes_max=3, amplitude_min=-0.1, amplitude_max=0.1, seed=None, variation_scope='sample')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1929).
 
 ```python
 from n4m.roles import SpikeNoise
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.noise.spike_noise', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SpikeNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1966).
+**JavaScript / WASM (source-verified):** [`SpikeNoise.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1960).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,29 +86,29 @@ No canonical paper defines this exact spike simulator. It is an internal artifac
 
 ### Mathematical principle
 
-For each row, an integer count $K_i$ is drawn uniformly from [`n_spikes_min`, `n_spikes_max`]. Candidate channel indices and amplitudes $a\sim U(a_{min},a_{max})$ are drawn, indices are sorted and deduplicated, and $X'_{i,j}=X_{i,j}+a$ at the retained locations. The deterministic draw order and the deduplication quirk are part of parity.
+For each row, an integer count $K_i$ is drawn uniformly from [`n_spikes_min`, `n_spikes_max`].
+
+Candidate channel indices and amplitudes $a\sim U(a_{min},a_{max})$ are drawn, indices are sorted and deduplicated, and $X'_{i,j}=X_{i,j}+a$ at the retained locations.
+
+Two spikes on the same channel count once. Sort the distinct channel indices and assign one amplitude to each.
 
 ### Appropriate uses
 
-Stress-testing models against isolated cosmic-ray, electronic, or acquisition spikes.
+Stress-test a calibration against isolated channel spikes from acquisition faults.
 
 ### Limits and validation
+
+Stress-testing models against isolated cosmic-ray, electronic, or acquisition spikes.
 
 Coincident candidate indices reduce the realized spike count. Spikes affect one channel each and therefore do not model finite-width peaks or correlated glitches.
 
 ### Implementation
 
-Python role API `n4m.augmentation.noise.SpikeNoise`; ABI 2 family `n4m_augmentation_spike_noise_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_spike_noise_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/noise/spike_noise.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/spike_noise.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

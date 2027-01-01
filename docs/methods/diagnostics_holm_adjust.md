@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.multiple_testing`** · _Fully-qualified_: `n4m.metri
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_holm_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L461). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_holm_adjust`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L461). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HolmAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2936).
+**Python (source-verified):** [`HolmAdjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2930).
 
 ```python
 from n4m.roles import HolmAdjust
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.holm_adjust', p_values);
 
 Use a single column of p-values.
 
-**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3100).
+**JavaScript / WASM (source-verified):** [`HolmAdjust.run(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3094).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -69,7 +69,7 @@ This operation has no declared tuning parameters.
 
 ### Bibliographic source
 
-Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733 (the step-down procedure and its family-wise error guarantee under arbitrary dependence; the paper has no DOI, so volume and pages were checked against the OpenAlex and zbMATH records; the JSTOR identifier comes from a secondary reference listing because the JSTOR page is not machine-readable).
+Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733.
 
 Reference implementations: R `stats::p.adjust(method = "holm")`, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, R Foundation for Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method="holm")`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
 
@@ -84,8 +84,6 @@ Controlling the family-wise error rate when several Preflight factor-association
 ### Limits and validation
 
 Holm controls the family-wise error rate, not the false discovery rate, and is conservative for many correlated tests. The caller defines the family. Inputs must lie in $[0,1]$ and $m\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below $2^{-1022}$ (subnormal) are refused with `N4M_ERR_UNSUPPORTED`.
-
-Reference implementations and parity. Primary: R `stats::p.adjust(method = "holm")` (R 4.3.3, established package, deterministic). Six p-value vectors (ties, 0 and 1, tiny values, singleton, n up to 500) agree with the native result with maximum absolute and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|. Secondaries: statsmodels 0.15.0 `multipletests(method="holm")`, equivalent, maximum absolute difference 0 on the same six vectors; NumPy sort with a monotone cumulative adjustment, equivalent (campaign record, kept as an analytic control). No divergence or domain restriction is declared. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.holm_adjust`.
 
 ### Implementation
 

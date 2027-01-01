@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`KOPLS(*, n_components=1, n_orthogonal=1, kernel='rbf', gamma=0, coef0=1, degree=3, scale_y=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4789).
+**Python (source-verified):** [`KOPLS(*, n_components=1, n_orthogonal=1, kernel='rbf', gamma=0, coef0=1, degree=3, scale_y=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4811).
 
 ```python
 from n4m.roles import KOPLS
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KOPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5144).
+**JavaScript / WASM (source-verified):** [`KOPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5150).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -96,11 +96,15 @@ Rantalainen et al. (2007). Kernel-based orthogonal projections to latent structu
 
 ### Mathematical principle
 
-Extract predictive scores from the response covariance in the centered kernel and project orthogonal scores out before the final least-squares regression.
+Compute predictive directions in the reproducing kernel space. At each orthogonal step remove the normalized score of the residual kernel most strongly associated with the predictive scores. The fit uses unscaled spectra. With `gamma=0` it sets $\gamma=1/p$ for $p$ columns. Tune the kernel on validation data or standardize the columns within each training fold.
+
+For spectra $x,z$ the linear kernel is $x^\top z$, the RBF kernel is $\exp(-\gamma\|x-z\|^2)$ and the polynomial kernel is $(\gamma x^\top z+c_0)^d$. For centered Gram matrix $K$ take leading singular vectors $C$ and values $S$ of $Y^T K Y$. Form $U=YC$ and $T=KU S^{-1/2}$. Extract the leading direction of $T^T(K-TT^T)T$, normalize the corresponding residual score and deflate the kernel and scores. The final regression uses $T^+ U C^T$.
 
 ### Appropriate uses
 
-Separate predictive and orthogonal variation when predictors have nonlinear structure.
+Model a nonlinear response while filtering orthogonal score variation.
+
+Select the kernel and both ranks on training folds. Keep the training predictors private when exporting the model.
 
 ### Limits and validation
 
@@ -113,6 +117,10 @@ The native implementation tracks each score as a dual vector and saves the combi
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+## Qualification
+
+Comparison with [ml-pls KOPLS 4.4.1](https://www.npmjs.com/package/ml-pls/v/4.4.1).
 
 ## Catalog note
 

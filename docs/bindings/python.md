@@ -12,7 +12,7 @@ the [Python package README](https://github.com/GBeurier/nirs4all-methods/blob/ma
 python -m pip install nirs4all-methods
 ```
 
-The package contains the compiled library. Add `pls4all` for the small PLS-only
+The wheel contains the compiled library. Add `pls4all` for the smaller
 package, and `scikit-learn` to use the methods in scikit-learn pipelines.
 
 ## Hello-version
@@ -29,8 +29,7 @@ with n4m.Context() as ctx:
 
 ## Role packages (ABI 2.x)
 
-`n4m.__init__` exposes only metadata/helpers and the role subpackages. Public
-classes use plain role names (not `Native*`):
+Import estimators and transformations from the corresponding role packages.
 
 ```python
 from n4m.estimators.regression.regularized import Ridge, RidgePLS
@@ -46,15 +45,12 @@ from n4m.compose.aom_superblock import AOMRidgePLSSuperblock
 from n4m.decomposition import FlexiblePCA
 ```
 
-The estimators/transformers are sklearn-compatible with zero-copy NumPy
-`n4m_matrix_view_t` round-trips. The separately shipped `pls4all` package
-remains an active slim PLS-focused compatibility subset over the same ABI-2
-library. Method pages use `n4m` imports only when their exact current public
-role export was verified from source; they do not substitute a `pls4all` route
-for a full `n4m` method.
+The binding can pass compatible NumPy arrays as strided matrix views.
+Dtype conversions and input validation can involve copies. Check the
+estimator's interface before using it in a scikit-learn pipeline.
 
 For verified migration tooling, `pls4all.export_linear_predictor_n4mm(...)`
-constructs a PREDICT-only N4MM from finite affine coefficients and intercepts.
+constructs an N4MM predictor with the PREDICT and AFFINE capabilities from finite affine coefficients and intercepts.
 It does not deserialize a foreign pickle/joblib model or retrain; the caller
 must first attest that the source predictor is exactly affine.  The imported
 model intentionally does not expose a latent PLS transform.

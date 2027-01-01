@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permanova` · _Cat
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_permanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L600) · [`n4m_stats_permanova_freedman_lane`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L543). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_permanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L600) · [`n4m_stats_permanova_freedman_lane`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L543). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Permanova(*, scheme='unrestricted', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3106).
+**Python (source-verified):** [`Permanova(*, scheme='unrestricted', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3100).
 
 ```python
 from n4m.roles import Permanova
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.permanova', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`Permanova.run(X, undefined, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3304).
+**JavaScript / WASM (source-verified):** [`Permanova.run(X, undefined, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3298).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -69,7 +69,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one i
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `scheme` | `enum` | `"unrestricted"` | Permutation design for the term test, including unrestricted, stratified and reduced-model residual permutations. Values are `unrestricted`, `stratified`, `freedman_lane`. |
+| `scheme` | `enum` | `"unrestricted"` | For `stratified`, supply strata in `groups`. For `freedman_lane`, supply the other factor in `groups`. Omit `groups` for `unrestricted`. Values are `unrestricted`, `stratified`, `freedman_lane`. |
 | `n_permutations` | `int` | `999` | Number of random permutations under the selected exchangeability design. With strata, rows are permuted only within their strata. Minimum `0`. Maximum `1000000`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -91,7 +91,7 @@ Exploratory variance partition of a multivariate structure (for example PCA scor
 
 ### Limits and validation
 
-The test assumes exchangeable rows inside each stratum: it tests the term together with any interaction with the strata, and a stratum where the term is constant contributes nothing. A significant result can reflect dispersion as well as location differences (see PERMDISP). The Freedman–Lane test is approximate (exchangeable reduced-model residuals) and tests the main effect given the other main effects only. Only the Euclidean metric on the supplied coordinates is offered. Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1. Terms above 2048 levels and workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
+The test assumes exchangeable rows inside each stratum: it tests the term together with any interaction with the strata, and a stratum where the term is constant contributes nothing. With unequal group sizes, greater spread in the smaller group can produce false positives. Greater spread in the larger group can hide a location difference. Check group sizes and PERMDISP. The Freedman–Lane test is approximate (exchangeable reduced-model residuals) and tests the main effect given the other main effects only. Only the Euclidean metric on the supplied coordinates is offered. Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1. Terms above 2048 levels and workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
 
 ### Implementation
 

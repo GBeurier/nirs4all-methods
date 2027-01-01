@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.local_
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LocalDensity(*, valid_mask=(), mode='training', n_neighbors=20, neighbourhood='k_distance', density_offset=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2962).
+**Python (source-verified):** [`LocalDensity(*, valid_mask=(), mode='training', n_neighbors=20, neighbourhood='k_distance', density_offset=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2956).
 
 ```python
 from n4m.roles import LocalDensity
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.local_density', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`LocalDensity.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3157).
+**JavaScript / WASM (source-verified):** [`LocalDensity.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3151).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -98,9 +98,7 @@ Comparing local density under an explicit representation, population and Euclide
 
 ### Limits and validation
 
-The default k_distance neighbourhood includes every neighbor at the k-distance, in training and novelty mode, and maps the undefined ratio of two infinite densities to 1, as `dbscan::lof` does. The sklearn preset reproduces scikit-learn: exactly k neighbors with distance ties broken by row index and 1e-10 added to the mean reachability distance. Complete data are required; distance over differing masked coordinate subsets is not inferred. LOF is neither a calibrated anomaly probability nor a physical cause label.
-
-The primary R `dbscan::lof` 1.3.0 comparison uses Euclidean distances (`minPts` equal to `n_neighbors` + 1) and the default neighbourhood. Five training cases pass with maximum absolute error 6.66e-16, including a 9 x 9 tied lattice and 25 latent-reflectance spectra on 220 channels. R `dbscan::lof` exposes training scores only; novelty scores have no published k-distance implementation and are checked against the paper's equations. The secondary scikit-learn 1.9.1 `LocalOutlierFactor` comparisons use negated scores with `preset='sklearn'` in training and novelty mode; the largest absolute error was 8.88e-16. On the lattice the default neighbourhood differs from scikit-learn by up to 0.04358. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.local_density`.
+The default `k_distance` includes all neighbours at or within the k-distance, with no density offset. A ratio of two infinite densities is set to one. The `sklearn` preset takes exactly k neighbours, breaks ties by row index and adds 1e-10 to the mean reachability distance. Use complete data. Without distance ties the preset agreed with scikit-learn 1.9.1 after reversing the sign of its outlier factors. With ties the selected neighbours can differ. Absolute differences reached 0.06 on regular lattices of 25 to 49 points.
 
 ### Implementation
 
@@ -112,7 +110,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Catalog note
 
->-
+Training excludes the query itself. Novelty uses a fixed reference population. Supply complete spectra. The default includes all ties at the k-distance. The sklearn preset keeps exactly k neighbours in distance and row order.
 
 
 _See also_: [methods index](index.md).

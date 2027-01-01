@@ -4,7 +4,7 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_transform_xcorr_align_*`
 
 ## Description
 
-Whole-spectrum integer shift chosen by maximum correlation.
+Correct a common channel shift by aligning each spectrum to a reference trace.
 
 ## Parameters
 
@@ -15,9 +15,9 @@ Whole-spectrum integer shift chosen by maximum correlation.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_xcorr_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L15) · [`n4m_transform_xcorr_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L18) · [`n4m_transform_xcorr_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L19) · [`n4m_transform_xcorr_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L24) · [`n4m_transform_xcorr_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L21). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_xcorr_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L15) · [`n4m_transform_xcorr_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L18) · [`n4m_transform_xcorr_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L19) · [`n4m_transform_xcorr_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L24) · [`n4m_transform_xcorr_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L21). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CrossCorrelationAlignment(*, reference=(), max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5762).
+**Python (source-verified):** [`CrossCorrelationAlignment(*, reference=(), max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5805).
 
 ```python
 from n4m.roles import CrossCorrelationAlignment
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CrossCorrelationAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6219).
+**JavaScript / WASM (source-verified):** [`CrossCorrelationAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6234).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -95,7 +95,7 @@ No single canonical paper defines this bounded implementation. It applies the st
 
 ### Mathematical principle
 
-For each row, every integer lag in `[-max_shift,max_shift]` is evaluated by the centered dot product with the fitted reference. The best lag is applied to the whole spectrum using edge-replicated samples.
+For each integer lag from `-max_shift` to `max_shift`, shift the row by that lag and repeat the end values. Centre the shifted row and the reference separately. Divide their dot product by the Euclidean norm of the centred row. This ranks nonconstant rows by Pearson correlation for a nonconstant reference. A zero norm gives score zero.
 
 ### Appropriate uses
 
@@ -103,27 +103,19 @@ Correcting one global channel offset per spectrum before comparison or calibrati
 
 ### Limits and validation
 
-It cannot model local stretching, and amplitude/shape changes can move the correlation maximum. Edge replication affects shifted ends; weak or periodic spectra can have ambiguous lags.
+Equal scores select the most negative winning lag. A constant reference gives no alignment information and can shift every row by `-max_shift`. One shift cannot correct local stretching.
 
 ### Implementation
 
 `n4m.transform.alignment.CrossCorrelationAlignment` wraps `n4m_transform_xcorr_align_*`; reference fitting and lag search are in `cpp/src/c_api/c_api_advanced.cpp`.
 
-The ABI-2 implementation is the `n4m_transform_xcorr_align_*` lifecycle in libn4m.
-
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L798-L900
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ## Qualification
 
-The primary reference uses scipy.signal.correlate (composed stock primitives).
-
-One-bin translation with a unique correlation maximum.
-Exact aligned reference spectrum.
-
-Exact comparison or explicit floating-point tolerance in the witness.
-`bindings/python/tests/test_catalog_linear_profiles.py:test_xcorr_realigns_unique_one_bin_shift`
+Comparison with scipy.signal.correlate.
 
 
 ---

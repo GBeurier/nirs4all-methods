@@ -1,16 +1,26 @@
 # Scientific article records keyed by catalogue method ID.
 splitters.binned_strat_group_kfold:
+  direct_parameters: |-
+    | Parameter | Type | Default | Scientific meaning |
+    |---|---|---|---|
+    | `n_splits` | `int` | `5` | Number of validation folds to construct. Minimum `2`. |
+    | `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `2`. |
+    | `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
+    | `shuffle` | `bool` | `true` | Randomize assignment order within concentration bins before allocating groups. |
+    | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+
+    A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
   purpose: >-
     Balance concentration bins across validation folds while keeping complete specimen groups together.
-  when_to_use: |-
-    Approximate target stratification when all rows from a group must stay in one fold.
-
-    This is not sklearn's constraint-aware `StratifiedGroupKFold`: a group's first sample alone determines its bin. Heterogeneous or unequal-size groups can produce poor class balance and sample-count imbalance. The current Python binding also requires y as `(n_samples, 1)`, not a 1-D vector.
+  when_to_use: >-
+    The first observed response in each group determines its bin. If responses differ within a group,
+    reordering rows can change the folds. Large groups can unbalance fold sizes. The Python role accepts
+    a one-dimensional response. Use a single response per row.
   principle: >-
-    Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin
-    of its first encountered sample; optionally PCG64-shuffle groups within each bin, then assign them
-    round-robin across bins without restarting at bin boundaries. Every fold receives a group when the
-    number of groups is at least `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
+    Bin continuous y by equal widths, stable ranks or one-dimensional k-means. Label each group using
+    the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups. Traverse
+    the bins in order and assign groups round-robin to `n_splits`, carrying the fold offset across bins.
+    Expand group fold labels to samples, preserving group integrity.
   mathematics: >-
     Bin the group response summaries and order the groups by bin. Assign the ordered groups by successive
     positions modulo the requested number of folds. Optional shuffling changes the order within bins without
@@ -29,17 +39,23 @@ splitters.binned_strat_group_kfold:
     · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
 
 splitters.kbins_stratified:
+  direct_parameters: |-
+    | Parameter | Type | Default | Scientific meaning |
+    |---|---|---|---|
+    | `test_size` | `double` | `0.25` | Fraction of observations assigned to the held-out partition. Minimum `0.0`. Maximum `1.0`. |
+    | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+    | `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `2`. |
+    | `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
+
+    A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
   purpose: Create calibration and validation partitions with similar coverage across response intervals.
-  when_to_use: |-
-    Preserving an approximate continuous-target distribution in one random train/test split.
-
-    Sparse or repeated y values can collapse bins or leave too few members for stratification.
-
-    Output index order is shuffled, not sorted, and only y drives the split.
+  when_to_use: >-
+    Use a one-dimensional response for a random train/test split. Each occupied bin needs at least two
+    rows. A single extreme value can leave a bin with just one row. Try quantiles or fewer bins.
   principle: >-
-    Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`)
-    edges. Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members
-    and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
+    Discretize y into `n_bins` using equal widths, quantiles or one-dimensional k-means. Allocate
+    class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs
+    with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
   mathematics: >-
     Divide response values into ordered bins and allocate observations from each bin to approximate the
     overall held-out fraction. When few observations fall in a bin, exact proportional allocation may
@@ -50,19 +66,15 @@ splitters.kbins_stratified:
     n_bins: Number of target value intervals considered when balancing the split.
     test_size: Fraction of observations assigned to the held-out partition.
   reference_notes: >-
-    The current Python binding requires y with shape `(n_samples, 1)`; its generic 1-D promotion produces
-    shape `(1, n_samples)` and the ABI rejects it.
+    Only the response determines the strata. Both output index arrays are shuffled.
 
 splitters.kennard_stone:
   purpose: Choose a calibration set that spans the spectral predictor space.
-  when_to_use: |-
-    Constructing a calibration set that covers X-space while reserving the complement for testing.
-
-    It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y.
-
-    The test complement is not an IID random sample.
+  when_to_use: >-
+    Use the split to spread calibration samples across predictor space. The test complement can
+    underrepresent extreme spectra.
   principle: >-
-    Compute all Euclidean distances in X, initialize the training set with the globally farthest pair,
+    Compute pairwise distances in X, initialize the training set with the globally farthest pair,
     then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For
     n samples, `test_size` gives $n_{test}=\lceil n\,test\_size\rceil$ and the remaining maximin points
     are training.
@@ -78,8 +90,9 @@ splitters.kennard_stone:
       fraction is 0.25.
     test_size: Fraction of observations assigned to the test set when the training count is unspecified.
   reference_notes: >-
-    Distances are Euclidean on the raw columns, and the first training pair is the first maximum of the
-    distance matrix (NumPy `argmax` order).
+    Distances are Euclidean on the original columns by default. Use `metric` to change the distance or
+    `pca_components` to project X first. Call `split(X)` without y. The remaining test rows may
+    underrepresent extreme spectra.
 
 splitters.kmeans:
   purpose: Partition spectra using clusters to represent the geometry of the predictor population.
@@ -107,8 +120,8 @@ splitters.kmeans:
 
 splitters.split_splitter:
   purpose: >-
-    Build calibration and test subsets of prescribed size while spreading selected specimens across the
-    data geometry.
+    Despite its name, `SPlitSplitter` performs data twinning, a different algorithm from the SPlit
+    support-point method of Joseph and Vakayil.
   when_to_use: >-
     Use when calibration and test subsets should approximate the same predictor distribution. The test
     twin needs at least two samples and at most half the observations rounded up.
@@ -133,16 +146,17 @@ splitters.split_splitter:
 
 splitters.spxy:
   purpose: Select calibration samples that cover diversity in both spectra and reference responses.
-  when_to_use: |-
-    Calibration/validation partitioning that covers both spectra and reference-value space.
-
-    It uses all y values to design the split, so it is unsuitable for a final blind test and can be optimistic. Euclidean geometry remains scale-sensitive within multicolumn X or Y, and full distances are quadratic. In the current Python binding, univariate y must be passed explicitly as shape `(n_samples, 1)`; a 1-D array is promoted to one row and fails the X/Y row check.
+  when_to_use: >-
+    The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts a
+    vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape
+    `(n_samples, 1)`.
   principle: >-
-    Compute Euclidean pairwise matrices $D_X$ and $D_Y$, normalize each by its maximum, then form $D=D_X/\max
-    D_X+D_Y/\max D_Y$. Apply the Kennard–Stone farthest-pair then maximin sequence to D. Y may have one
-    or several columns.
+    Compute pairwise distances in X using `metric` (Euclidean by default) after any requested PCA. Use
+    Euclidean distances in Y. Divide each distance matrix by its own positive maximum and add the
+    results. A constant response contributes zero. Start with the farthest pair and repeatedly add the
+    row farthest from its nearest selected neighbour.
   mathematics: >-
-    Use pairwise Euclidean distance matrices $D_X$ for spectra and $D_Y$ for responses. Normalize each
+    Use the selected distance for $D_X$ and Euclidean distance for $D_Y$. Normalize each
     by its own maximum when positive and sum them. Select calibration observations by maximin distance
     in the combined matrix.
   parameters:
@@ -154,11 +168,12 @@ splitters.spxy_fold:
   purpose: >-
     Construct validation folds that span calibration diversity in spectra and, optionally, in the response.
   when_to_use: >-
-    Deterministic folds intended to spread X/Y diversity across validation partitions. Use X-only Kennard–Stone when fold construction should ignore the response. Supervised fold design must remain inside the training data.
+    Use alternating folds to spread spectral diversity across partitions. Keep supervised fold design
+    within the training data.
   principle: >-
-    Use X-only Euclidean distances, a normalized sum of Euclidean X and Y distances, or Euclidean X with
+    Use the selected X distance alone, add normalized Euclidean Y distance, or combine X with
     binary Hamming distance on Y. A pair of multicolumn response rows has distance one if any coordinate
-    differs and zero if they are identical. Allocate observations with the selected distance ordering.
+    differs and zero if they are identical. Seed the folds with the rows of largest mean distance in increasing order of that mean.
   mathematics: >-
     Where both signals are used, add $D_X/\max D_X$ and $D_Y/\max D_Y$ over the pairwise distance matrices,
     with a zero contribution for a constant distance matrix.
@@ -168,10 +183,10 @@ splitters.spxy_fold:
     y_metric: >-
       Determines whether response distances contribute to fold construction and how they are measured.
     n_splits: Number of validation folds to construct.
-  interface_notes: |-
-    ### Legacy Python API
-
-    The historical `mahalanobis` alias for `y_metric` maps to the same Euclidean-Y code as `euclidean`.
+  interface_notes: >-
+    The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. With `x_only` the folds
+    take turns selecting by X distance alone. Kennard–Stone instead starts one training set with the
+    farthest pair.
 
 splitters.spxy_g_fold:
   purpose: Construct spectrally diverse folds while keeping observations of each specimen together.
@@ -196,18 +211,15 @@ splitters.spxy_g_fold:
     aggregation: Coordinatewise mean or median for the group representatives used to compute distances.
     n_splits: Number of validation folds to construct.
   reference_notes: Only int64 group labels cross the C ABI.
-  interface_notes: |-
-    ### Legacy Python API
-
-    The historical `mahalanobis` alias for `y_metric` uses Euclidean Y distance.
+  interface_notes: >-
+    The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`.
 
 splitters.systematic_circular:
   purpose: >-
     Select regularly spaced validation observations from an ordered population with a circular start.
-  when_to_use: |-
-    Spreading calibration samples across the ordered response range without bin boundaries.
-
-    It uses y and therefore is inappropriate for a blind final test. Periodic ordering and rounding can create structure; ties are resolved by sorting behavior, and multicolumn y is rejected. The current Python binding requires y as `(n_samples, 1)` because its generic 1-D promotion creates the wrong orientation.
+  when_to_use: >-
+    The Python role accepts a one-dimensional response. Use a single response per row. Reserve
+    independent data for blind testing.
   principle: >-
     Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions
     at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions

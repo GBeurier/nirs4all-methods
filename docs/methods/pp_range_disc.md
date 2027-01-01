@@ -4,19 +4,19 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_range_discretizer_*`
 
 ## Description
 
-Integer binning against monotonic numeric edges.
+Assign continuous spectral or reference values to explicit numeric intervals.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `edges` | `double_array` (required) | `—` | Ordered interior boundaries used to assign a value to an interval. |
+| `edges` | `double_array` (required) | `—` | Increasing boundaries. A value equal to a boundary goes to the upper interval. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_range_discretizer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L73) · [`n4m_transform_range_discretizer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L76) · [`n4m_transform_range_discretizer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L77). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_range_discretizer_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L73) · [`n4m_transform_range_discretizer_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L76) · [`n4m_transform_range_discretizer_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/resampling.h#L77). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RangeDiscretizer(*, edges=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6521).
+**Python (source-verified):** [`RangeDiscretizer(*, edges=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6564).
 
 ```python
 from n4m.roles import RangeDiscretizer
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`RangeDiscretizer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7051).
+**JavaScript / WASM (source-verified):** [`RangeDiscretizer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7066).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -105,13 +105,11 @@ Applying domain-defined concentration or intensity bands consistently across dat
 
 ### Limits and validation
 
-Discretization loses continuous information and results depend on edge inclusion semantics. The same edges are applied to all columns and may be unsuitable for wavelengths with different scales.
+A value equal to an edge enters the upper interval. All columns use the same edges and lose within-bin variation.
 
 ### Implementation
 
-`n4m.transform.resampling.RangeDiscretizer` wraps `n4m_transform_range_discretizer_*`; edge validation and bin lookup are in `resampling/range_discretizer.c`.
-
-The ABI-2 implementation is the `n4m_transform_range_discretizer_*` lifecycle in libn4m.
+Count the edges less than or equal to each input. A value below every edge has index zero.
 
 ### Sources and provenance
 
@@ -119,18 +117,9 @@ https://numpy.org/doc/stable/reference/generated/numpy.digitize.html; https://gi
 
 ## Qualification
 
-Primary reference: numpy.digitize 1.26.4.
-Exact edges and adjacent representable values on three fixture widths.
-
-[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.digitize.html)
-
-Pass declared increasing edges with right=False. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+Comparison with [numpy.digitize 1.26.4](https://numpy.org/doc/1.26/reference/generated/numpy.digitize.html).
 
 Exact edges and adjacent representable values on three fixture widths.
-Entire output matrix.
-
-9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
 ---

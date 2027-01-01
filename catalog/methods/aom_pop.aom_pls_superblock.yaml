@@ -50,7 +50,7 @@ bindings:
     class: "aom_pls_superblock"
     legacy_aliases: []
 publications: []
-notes: "Native AOM-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the PLS component count by train-fold CV, fits the native moment/materialized PLS final fit, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts and dataset/source routing."
+notes: "All blocks have the same number of columns. The final coefficients apply directly to the original spectra."
 c_surface: "none"
 estimator:
   kind: "estimator"

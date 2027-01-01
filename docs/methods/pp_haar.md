@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_transform_haar_*`
 
 ## Description
 
-Single-level Haar DWT coefficient transform.
+Separate adjacent-channel averages from fine spectral differences.
 
 ## Parameters
 
@@ -12,9 +12,9 @@ This operation has no declared tuning parameters.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_haar_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L59) · [`n4m_transform_haar_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L60) · [`n4m_transform_haar_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L61) · [`n4m_transform_haar_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L63). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_haar_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L59) · [`n4m_transform_haar_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L60) · [`n4m_transform_haar_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L61) · [`n4m_transform_haar_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L63). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Haar()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7563).
+**Python (source-verified):** [`Haar()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7606).
 
 ```python
 from n4m.roles import Haar
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Haar.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8259).
+**JavaScript / WASM (source-verified):** [`Haar.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8274).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -92,7 +92,7 @@ Haar (1910), *Zur Theorie der orthogonalen Funktionensysteme*, Mathematische Ann
 
 ### Mathematical principle
 
-Adjacent sample pairs are projected onto the Haar scaling and wavelet filters, producing approximation $(x_{2j}+x_{2j+1})/\sqrt2$ and detail $(x_{2j}-x_{2j+1})/\sqrt2$ coefficients under the configured endpoint convention.
+Transform adjacent channel pairs into sums and differences divided by $\sqrt{2}$. With an odd number of channels repeat the final value, giving a final detail of zero.
 
 ### Appropriate uses
 
@@ -100,13 +100,11 @@ Compact separation of coarse spectral shape and one-channel-scale detail.
 
 ### Limits and validation
 
-Haar is discontinuous and shift-sensitive; it can represent smooth bands less efficiently than longer wavelets. Odd-length boundary behaviour must be considered.
+Haar coefficients are sensitive to shifts and may represent smooth bands less efficiently than longer wavelets.
 
 ### Implementation
 
-`n4m.transform.wavelet.Haar` wraps `n4m_transform_haar_*`; the single-level native transform is in `preprocessing/wavelets/haar.c`.
-
-The ABI-2 implementation is the `n4m_transform_haar_*` lifecycle in libn4m.
+Return the approximation coefficients followed by the detail coefficients.
 
 ### Sources and provenance
 

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ComponentMixture(*, wavelengths=None, band_centers=None, band_sigmas=None, band_amplitudes=None, band_gammas=(), band_components=(), band_scale='peak')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7129).
+**Python (source-verified):** [`ComponentMixture(*, wavelengths=None, band_centers=None, band_sigmas=None, band_amplitudes=None, band_gammas=(), band_components=(), band_scale='peak')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7172).
 
 ```python
 from n4m.roles import ComponentMixture
@@ -57,7 +57,7 @@ model.close();
 
 X_train holds one concentration for each sample. With several components, give the component of each band in band_components.
 
-**JavaScript / WASM (source-verified):** [`ComponentMixture.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7778).
+**JavaScript / WASM (source-verified):** [`ComponentMixture.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7793).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -121,7 +121,7 @@ Al Azah, M. and Chandler-Wilde, S. N. (2021). Computation of the complex error f
 
 ### Mathematical principle
 
-Multiply the concentrations of each sample by the spectra of the components. Each spectrum is a sum of Voigt bands with a given height or area.
+Each row gives the concentrations of the components. Multiply each component spectrum by its concentration and add the results. At offset $x$ from its centre, a unit-area Voigt band is $V(x)=\operatorname{Re}w((x+i\gamma)/(\sigma\sqrt{2}))/(\sigma\sqrt{2\pi})$, where $w$ is the Faddeeva function. For amplitude $a$, use $aV(x)/V(0)$ with `band_scale="peak"` and $aV(x)$ with `band_scale="area"`. Zero Lorentzian width gives a Gaussian. Zero Gaussian width gives a Lorentzian. At least one width must be positive.
 
 ### Appropriate uses
 
@@ -141,7 +141,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-The primary reference uses scipy.special.voigt_profile for every band, NumPy product with the concentrations (composed stock primitives).
+Comparison with scipy.special.voigt_profile for every band, NumPy product with the concentrations 1.17.1.
+
 Gaussian, Lorentzian and Voigt bands, scaled by their peak or by their area, one or more bands for each component.
 
 ## Catalog note

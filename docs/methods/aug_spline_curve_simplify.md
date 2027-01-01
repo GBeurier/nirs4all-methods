@@ -4,16 +4,13 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_spline_curve_simplificat
 
 ## Description
 
-Simplify each spectrum via a cubic B-spline through a random control
-subset along the curve (nirs4all ``Spline_Curve_Simplification``). Same
-behaviour as the x-axis variant, differing only in the uniform path's
-np.unique handling.
+Test how a calibration responds when spectra are reconstructed from fewer spline control points.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `spline_points` | `int` | `-1` | Number of spline control points. The automatic setting selects about a quarter of the spectral width. |
+| `spline_points` | `int` | `-1` | Automatic sampling uses $\lfloor p/4\rfloor$ points for $p$ channels, with a minimum of four in uniform mode. Uniform positions are truncated to integer indices. |
 | `uniform` | `bool` | `false` | Keep evenly spaced control points rather than drawing their locations. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -21,9 +18,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_spline_curve_simplification_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L78) · [`n4m_augmentation_spline_curve_simplification_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L73) · [`n4m_augmentation_spline_curve_simplification_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_spline_curve_simplification_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L78) · [`n4m_augmentation_spline_curve_simplification_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L73) · [`n4m_augmentation_spline_curve_simplification_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SplineCurveSimplification(*, spline_points=-1, uniform=False, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2478).
+**Python (source-verified):** [`SplineCurveSimplification(*, spline_points=-1, uniform=False, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2472).
 
 ```python
 from n4m.roles import SplineCurveSimplification
@@ -52,7 +49,7 @@ result = n4m.procedure('augmentation.splines.spline_curve_simplification', X_tra
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2572).
+**JavaScript / WASM (source-verified):** [`SplineCurveSimplification.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2566).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -82,15 +79,17 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Bibliographic source
 
-No canonical paper defines this augmenter. It shares the internal interpolating B-spline engine with x simplification and exists for historical parity.
+No canonical paper defines this particular choice of cubic spline controls.
 
 ### Mathematical principle
 
-Reduce each spectrum to `spline_points` controls (default $p/4$), fit a not-a-knot cubic interpolant, and reconstruct the dense curve. Random mode is identical to x simplification; in uniform mode this variant additionally deduplicates rounded linspace indices.
+Choose equally spaced positions or sample channels without replacement and add both endpoints. Remove duplicate indices. If fewer than four distinct controls remain or interpolation fails, return the original spectrum.
+
+From $p$ original channels, keep the requested number of control abscissae and intensities. Interpolate through those pairs with a not-a-knot cubic, then evaluate the interpolant at all $p$ positions to reconstruct the row.
 
 ### Appropriate uses
 
-Parity with the historical curve-simplification operator and sparse-curve stress tests.
+Test how a calibration responds when spectra are reconstructed from fewer spline control points.
 
 ### Limits and validation
 
@@ -98,17 +97,11 @@ The distinction from x simplification is only the uniform-index deduplication ru
 
 ### Implementation
 
-Python role API `n4m.augmentation.splines.SplineCurveSimplificationAugmenter`; ABI 2 family `n4m_augmentation_spline_curve_simplification_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_spline_curve_simplification_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/splines/spline_curve_simplification.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_curve_simplification.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

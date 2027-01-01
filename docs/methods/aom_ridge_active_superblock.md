@@ -6,7 +6,7 @@ _Namespace_: **`n4m.compose.aom_superblock`** · _Fully-qualified_: `n4m.compose
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMRidgeActiveSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, active_top_m=20, active_diversity_threshold=0.98, active_score_method='norm', active_max_per_family=0, keep_identity=True, block_scaling='rms', center_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1014).
+**Python (source-verified):** [`AOMRidgeActiveSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, active_top_m=20, active_diversity_threshold=0.98, active_score_method='norm', active_max_per_family=0, keep_identity=True, block_scaling='rms', center_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1011).
 
 ```python
 from n4m.roles import AOMRidgeActiveSuperblock
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeActiveSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1035).
+**JavaScript / WASM (source-verified):** [`AOMRidgeActiveSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1032).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -100,19 +100,32 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical paper defines this active-superblock variant. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Form centered (optionally RMS-scaled) blocks $Z_b$. With centered response $Y_c$, each candidate has signature $s_b=c_bZ_b^\top Y_c$ and default activity score $\lVert s_b\rVert_F^2$ (KTA and blend scores are optional). The selector keeps top-$M$ candidates while pruning highly correlated signatures, enforcing family caps/identity, then fits Ridge on the selected concatenated superblock.
 
+If $Z_b$ is a centred candidate block and $Y_c$ the centred response, its signature is $s_b=c_bZ_b^\top Y_c$, with $c_b$ the optional inverse RMS block scale. The default activity is $\|s_b\|_F^2$. Rank by the configured activity criterion, prune strongly correlated signatures and apply family limits before fitting ridge.
+
 ### Appropriate uses
+
+Select useful and nonredundant spectral views before fitting a combined ridge calibration.
 
 Sparse or constrained superblock workflows that need a linear Ridge prediction surface and branch diagnostics.
 
+Activity, signature-correlation pruning, family caps, and Ridge penalty are refit inside each fold. This is not a substitute for external validation and cannot fold non-linear or stateful branches into raw-space coefficients.
+
 ### Limits and validation
 
-Activity, signature-correlation pruning, family caps, and Ridge penalty are refit inside each fold. This is not a substitute for external validation and cannot fold non-linear or stateful branches into raw-space coefficients.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -124,7 +137,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Catalog note
 
-Native AOM Ridge active superblock over strict-linear single-operator AOM views (core fit_aom_superblock). Inside every alpha-CV fold it screens operators by response signatures of the actual operator outputs (norm, KTA or blend score, diversity threshold, optional per-family cap, identity kept first), fits Ridge on the active superblock, refits the screen on all rows, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes.
+The active set is chosen again within each training fold. The final fit reports the retained operators.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_active_superblock_timing.py`
 

@@ -4,14 +4,14 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_spline_smoothing_*`
 
 ## Description
 
-Spline smoothing augmenter.
+Generate smoother spectra by fitting a cubic smoothing spline along the channel grid.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `seed` | `int` (optional) | `0` | Retained for interface compatibility. The fit is deterministic and does not use the seed. Minimum `0`. |
-| `preset` | `enum` | `"none"` | The scipy_1_18_1 preset retries the knot search with the full workspace. Values are `none`, `scipy_1_18_1`. |
+| `preset` | `enum` | `"none"` | The scipy_1_18_1 preset uses the full knot capacity from the start and keeps the fitted curve even when it misses the residual limit. Values are `none`, `scipy_1_18_1`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -21,13 +21,13 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `scipy_1_18_1` | SciPy 1.18.1 UnivariateSpline restarts with a fresh workspace when the initial knot budget fills | `knot_workspace=full_search` | — |
+| `scipy_1_18_1` | SciPy 1.18.1 UnivariateSpline. Keep the curve even when the residual limit is missed. | — | — |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_spline_smoothing_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L17) · [`n4m_augmentation_spline_smoothing_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L14) · [`n4m_augmentation_spline_smoothing_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_spline_smoothing_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L17) · [`n4m_augmentation_spline_smoothing_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L14) · [`n4m_augmentation_spline_smoothing_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SplineSmoothing(*, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2500).
+**Python (source-verified):** [`SplineSmoothing(*, seed=None, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2494).
 
 ```python
 from n4m.roles import SplineSmoothing
@@ -56,7 +56,7 @@ result = n4m.procedure('augmentation.splines.spline_smoothing', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineSmoothing.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2600).
+**JavaScript / WASM (source-verified):** [`SplineSmoothing.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2594).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -90,21 +90,29 @@ Reinsch (1967), *Smoothing by spline functions*, Numerische Mathematik 10, 177�
 
 ### Mathematical principle
 
-Fit a cubic smoothing spline independently to each row on the channel grid and evaluate it on that same grid, following `scipy.interpolate.UnivariateSpline(x, y, k=3, s=1/p)` for $p$ channels: FITPACK `curfit` knot selection and smoothing followed by `splev`. The RNG and `seed` are accepted by the common wrapper but unused.
+Fit a cubic smoothing spline to each row using unit weights and channel indices. Copy rows shorter than four channels. By default also return the original row if the fitted curve exceeds the residual limit.
+
+For $p$ channels, the cubic spline $f$ uses the residual sum of squares $R=\sum_{j=0}^{p-1}(x_j-f(j))^2$ with target $s=1/p$. FITPACK accepts a smoothing solution within relative tolerance $10^{-3}$ of $s$. A least-squares cubic polynomial can already satisfy the smoothing bound with $R<s$.
 
 ### Appropriate uses
 
-Creating a smoothed view of spectra to reduce high-frequency variation during training.
+Generate smoother spectra by fitting a cubic smoothing spline along the channel grid.
 
 ### Limits and validation
 
-This operator is deterministic and therefore does not enlarge a dataset with multiple draws. A fixed $1/p$ smoothing choice may be inappropriate across data scales. On the 3 × 32 augmentation test fixture, SciPy 1.17.1 and n4m agree. SciPy 1.18.1 chooses different knots on the same input and differs by up to 0.1305. Both fits meet the solver's tolerance around the requested residual sum of squares. SciPy 1.18 ported FITPACK to C. [Test fixture](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_catalog_augmentation_references.py) · [SciPy release notes](https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html)
+Creating a smoothed view of spectra to reduce high-frequency variation during training.
+
+This operator is deterministic and therefore does not enlarge a dataset with multiple draws.
+
+A fixed $1/p$ smoothing choice may be inappropriate across data scales.
+
+The default accepts the evaluated curve only for $R\leq1.01/p$. Check residuals when using the SciPy preset because a failed smoothing search can produce large deviations.
 
 ### Implementation
 
-Python role API `n4m.augmentation.splines.SplineSmoothingAugmenter`; ABI 2 family `n4m_augmentation_spline_smoothing_{create,apply,destroy}`.
+The calculation is implemented in `cpp/src/core/augmentation/splines/spline_smoothing.c`.
 
-The ABI-2 implementation is the `n4m_augmentation_spline_smoothing_*` lifecycle in libn4m.
+The default comparison uses SciPy 1.17.1 `UnivariateSpline` with cubic degree and smoothing target $1/p$. The separate `scipy_1_18_1` preset retains the curve even if the smoothing search fails.
 
 ### Sources and provenance
 
@@ -112,10 +120,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: SciPy UnivariateSpline 1.17.1.
-Finite spectra with at least four channels.
+Comparison with SciPy UnivariateSpline 1.17.1.
 
-atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+The check uses the default fit on finite spectra with at least four channels.
+
 `benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_scipy_spline_smoothing`
 
 

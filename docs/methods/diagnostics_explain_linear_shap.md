@@ -4,7 +4,7 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.linear_shap` �
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_estimator_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L251) · [`n4m_role_pipeline_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L261) · [`n4m_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L233). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimator_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L251) · [`n4m_role_pipeline_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L261) · [`n4m_explain_linear_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L233). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`linear_shap(X: ArrayLike, coefficients: ArrayLike, *, reference: ArrayLike, intercept: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L492).
 
@@ -70,13 +70,20 @@ This table gives the parameters of the Python function `linear_shap`.
 | `feature_group` | `ArrayLike \| None` | `None` |
 | `n_groups` | `int \| None` | `None` |
 
+| Parameter | Meaning |
+|---|---|
+| `X` (required) | Supply one spectrum per row. |
+| `coefficients` (required) | Use a feature vector for one output or a feature-by-output matrix. |
+| `reference` (required) | Give one background mean per feature. |
+| `intercept` | Give one constant per output, zero by default. |
+| `feature_group` | Give one zero-based group index per column, or omit it to explain features individually. |
+| `n_groups` | Set the group count or let the largest index plus one determine it. |
+
 ## Explanations
 
 ### Bibliographic source
 
 Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, Advances in Neural Information Processing Systems 30 (Corollary 1, Linear SHAP under input feature independence), https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html and https://arxiv.org/abs/1705.07874 (the paper has no DOI; title, authors and volume were checked against the proceedings record and the corollary against the arXiv text). The interventional value function follows Janzing, Minorics and Bloebaum (2020), Feature relevance quantification in explainable AI: A causal problem, Proceedings of the Twenty Third International Conference on Artificial Intelligence and Statistics, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html.
-
-Reference implementations: `shap.LinearExplainer` 0.51.0, the authors' package, cited as Lundberg and Lee (2017) above; scikit-learn 1.9.1 Ridge for the explained model, Pedregosa et al. (2011), Scikit-learn: Machine Learning in Python, Journal of Machine Learning Research 12, 2825-2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 ### Mathematical principle
 
@@ -88,21 +95,26 @@ Exact, evaluation-free explanations of PLS, PCR, Ridge and any linear pipeline w
 
 ### Limits and validation
 
-Valid only when the supplied coefficients represent the explained function in the explained space; coefficients of a terminal estimator after preprocessing explain the transformed features, not raw spectra. Interventional attributions ignore feature correlation, so strongly collinear wavelengths can receive large opposing values. The reference is caller supplied; inputs, coefficients, intercept and reference must be finite.
-
-Reference implementations and parity. Primary: `shap.LinearExplainer` 0.51.0 with `feature_perturbation='interventional'` (the authors' code, deterministic; multi-output coefficients passed as an (n_outputs, n_features) array). Three cells (one output, three outputs, a fitted scikit-learn Ridge model) agree with a maximum absolute difference of 8.9e-16 and a maximum relative difference of 7.5e-15, inside the budget |native - reference| <= 1e-12 + 1e-10 |reference|. `feature_perturbation='correlation_dependent'` is a different estimator and differs by up to 1.0 absolute on the one outside-domain cell (one output, 50 background rows); it is not claimed. Secondary: independent affine contributions from background column means (NumPy), equivalent (campaign record, the former primary, kept as an analytic control). The catalog profile `interventional_affine_shap_v1` compares Ridge and PLSRegression models with the installed shap at 1e-10. No decision is pending for this method. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.explain.linear_shap`.
+Use coefficients and background means in the feature space of `X`. A model fitted after preprocessing attributes contributions to the transformed features. Strongly correlated wavelengths can receive large contributions of opposite signs. Supply finite inputs.
 
 ### Implementation
 
-A dependency-free C++17 kernel behind n4m_explain_linear_v1 (since ABI 2.23.0) accepts strided F64 views, an optional feature-to-group map and caller-owned output buffers, and returns attributions (rows by groups by outputs), expected values and optional predictions; there are no tuning parameters, and the intercept defaults to zero. Python n4m.explain.linear_shap (keyword `reference`, optional `intercept`, `feature_group`, `n_groups`) and JavaScript linearShap marshal the ABI. Tests check agreement with permutation SHAP and the group game, and compare Ridge and PLSRegression against the installed shap LinearExplainer.
+The result contains contributions by row, group and output, the expected value of each output and the predictions. Adding the contributions to the expected value recovers each prediction.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/linear_shap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_common.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_explain.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/EXPLAIN.md
 
+## Qualification
+
+In tests with one output, three outputs and a scikit-learn 1.9.1 Ridge fit, the largest
+differences from interventional `shap.LinearExplainer` 0.51.0 were 8.9e-16 absolute and 7.5e-15
+relative. An independent NumPy calculation used the same background column means.
+Correlation-dependent SHAP estimates a different quantity.
+
 ## Catalog note
 
-Exact interventional SHAP of an affine model against background column means: the attribution of a feature group is the sum over its features of the coefficient times the deviation from the reference, and the expected value is the reference times the coefficients plus the intercept; group sums are exact group Shapley values. The primary reference is shap.LinearExplainer 0.51.0 (the authors' implementation, interventional), which agrees to 8.9e-16 absolute on three cells; the correlation-dependent estimator of the package is a different method and is not claimed. An independent NumPy restatement of the affine contributions is kept as an equivalent secondary.
+The expected prediction is the model prediction at the vector of background means.
 
 
 _See also_: [methods index](index.md).

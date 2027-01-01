@@ -5,13 +5,13 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
 
 ## Description
 
-MIR-PLS — Inverse-regression PLS (§13)
+Build a predictor from the spectral structure explained by an inverse response-to-spectrum calibration.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
+| `n_components` | `int` | `2` | Maximum number of components for the inverse calibration. At most $\min(n-1,q)$ are used for $q$ responses. With one response this setting has no effect. Minimum `1`. |
 
 ## Explanations
 
@@ -21,40 +21,38 @@ Implementation-specific inverse-regression construction; no canonical paper is c
 
 ### Mathematical principle
 
-This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the Moore-Penrose pseudoinverse $\mathbf A^+$ of its coefficients $\mathbf A$. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
+Invert a latent calibration learned from responses to predictors.
+
+This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X to Y with the Moore-Penrose pseudoinverse $\mathbf A^+$ of its coefficients $\mathbf A$. The unit of the spectra has no effect. With fewer components than targets, the relative units of the targets count. The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
 
 ### Appropriate uses
 
+Build a predictor from the spectral structure explained by an inverse response-to-spectrum calibration.
+
 Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.
+
+This is an implementation-specific pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
 
 ### Limits and validation
 
-This is an implementation-specific pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
+With one response, changing the requested component count cannot change the prediction.
 
 ### Implementation
 
 The unit of the spectra has no effect. With fewer components than targets, the relative units of the targets count. Treat this as a compact library-specific variant and validate it directly rather than attributing properties of unrelated MIR or OSC algorithms.
 
+No published implementation of the complete inverse procedure was verified.
+
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-## Qualification
-
-original (no external reference). No published implementation of this reverse PLS with a pseudoinverse was verified. The one-component calibration checks the slope 1 / 2 on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration.
-
-Four scalar training pairs and separate evaluation inputs, with one component.
-Closed-form inverse slope 1/2 around the calibration means.
-
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MIRPLS(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4456).
+**Python (source-verified):** [`MIRPLS(*, n_components=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4462).
 
 ```python
 from n4m.roles import MIRPLS
@@ -123,15 +121,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- **Original Methods operation**. The qualification protocol below records its analytic tests.
-
-:::
 
 ### Benchmarks
 

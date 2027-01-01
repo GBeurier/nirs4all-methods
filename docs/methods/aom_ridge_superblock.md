@@ -6,7 +6,7 @@ _Namespace_: **`n4m.compose.aom_superblock`** · _Fully-qualified_: `n4m.compose
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMRidgeSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, block_scaling='rms', center_x=True, center_y=True, selection_rule='min')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1258).
+**Python (source-verified):** [`AOMRidgeSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), alphas=(0.0001, 0.01, 1, 100), cv=5, block_scaling='rms', center_x=True, center_y=True, selection_rule='min')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1252).
 
 ```python
 from n4m.roles import AOMRidgeSuperblock
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgeSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1258).
+**JavaScript / WASM (source-verified):** [`AOMRidgeSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1252).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -96,19 +96,30 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical paper defines this ABI-2 superblock wrapper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). Supplement S1.5 describes weighted mixtures of operator kernels.
 
 ### Mathematical principle
 
 Create $B$ branch outputs $Z_b\in\mathbb{R}^{n\times p}$, concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times Bp}$, center columns, optionally RMS-scale each block, then fit Ridge on the resulting superblock. Its penalty is selected and refit within the declared CV protocol.
 
+Centre each block and optionally divide it by its calibration RMS, concatenate the blocks and fit a joint ridge model with a shared penalty.
+
 ### Appropriate uses
 
-Linear calibration from multiple explicitly declared preprocessing branches.
+Fit one ridge calibration on several complementary views of the same spectra.
+
+Combine several linear views of the same spectra. Block scale affects ridge shrinkage. With RMS scaling this corresponds to equally scaled operator kernels as in Supplement S1.5 of Beurier et al. (2026). Fit all scales within the training fold.
 
 ### Limits and validation
 
-Column scale and block width affect Ridge regularization; centering, RMS scaling and penalty selection must be fold-local. The method is restricted to the declared strict-linear branch family for raw-space replay.
+By default, exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -120,12 +131,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Qualification
 
-The primary reference uses sklearn GridSearchCV + Ridge on stacked identity and finite difference (composed stock primitives).
-Three folds, unscaled stacked identity and central difference, two ridge penalties.
+Comparison with sklearn GridSearchCV + Ridge on stacked identity and finite difference.
 
 ## Catalog note
 
-Native AOM Ridge superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs, centers the columns and optionally scales each block to unit RMS with train-fold statistics, selects the Ridge alpha by train-fold CV, and folds the final superblock coefficients back to original-input input_coefficients plus intercept, so the role state is an affine N4MM predictor. It excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes.
+Each operator contributes one block. The fitted coefficients apply directly to the original spectra.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_superblock_timing.py`
 

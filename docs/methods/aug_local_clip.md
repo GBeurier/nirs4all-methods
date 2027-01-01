@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_local_clip_*`
 
 ## Description
 
-Clip random local spectral regions.
+Simulate localized detector saturation by clipping the highest intensities within random bands.
 
 ## Parameters
 
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_local_clip_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L88) · [`n4m_augmentation_local_clip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L83) · [`n4m_augmentation_local_clip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_local_clip_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L88) · [`n4m_augmentation_local_clip_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L83) · [`n4m_augmentation_local_clip_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/spectral.h#L91). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalClip(*, n_regions=1, width_lo=5, width_hi=15, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2400).
+**Python (source-verified):** [`LocalClip(*, n_regions=1, width_lo=5, width_hi=15, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2394).
 
 ```python
 from n4m.roles import LocalClip
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.spectral.local_clip', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`LocalClip.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2472).
+**JavaScript / WASM (source-verified):** [`LocalClip.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2466).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,29 +84,25 @@ No canonical paper specifies this saturation heuristic. Its fixed 90th-percentil
 
 ### Mathematical principle
 
-For every row, sample `n_regions` centers and widths. In each resulting slice, compute its linearly interpolated 90th percentile $q_{0.9}$ and replace each value by $\min(X_{ij},q_{0.9})$. Overlapping regions operate on the already modified row.
+Compute the linearly interpolated 90th percentile inside each region and cap values above it. This applies to negative intensities too.
+
+For centre $c$, width $w$ and $p$ channels, set $l=c-\lfloor w/2\rfloor$. Use $[\max(0,l),\min(p,l+w))$. Odd widths keep all $w$ channels away from the edges. Cap each value at the 90th percentile of the clipped region. A single-channel region is unchanged.
 
 ### Appropriate uses
 
-Simulating local high-end detector saturation or peak truncation.
+Simulate localized detector saturation by clipping the highest intensities within random bands.
 
 ### Limits and validation
 
-Only positive excursions are clipped, the 90% level is fixed, and the threshold depends on the randomly selected region. It is not a detector transfer function.
+Use to probe calibration sensitivity to local saturation. The cutoff follows the intensities in the chosen region, so it is a stress test of truncation rather than a fixed detector limit.
 
 ### Implementation
 
-Python role API `n4m.augmentation.spectral.LocalClip`; ABI 2 family `n4m_augmentation_local_clip_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_local_clip_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/spectral/local_clip.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/local_clip.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

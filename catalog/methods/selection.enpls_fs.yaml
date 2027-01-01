@@ -44,7 +44,7 @@ notes: |
   centers y and chooses the first positive component count minimizing adjusted
   CV RMSEP. Importance is abs(mean coefficient) divided by sample SD across
   replicates. The selector returns the first top_k features in descending score
-  order, breaking ties by input index. The primary enpls.fs returns the score
+  order, breaking ties by input index. In enpls 6.1.1, enpls.fs returns the score
   vector and the coefficient matrix. Its print method supplies the score order.
   The serial CRAN implementation is the published specification for the
   concrete defaults; the Cao et al. paper supplies the population-model basis.

@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_stray_light_*`
 
 ## Description
 
-Stray-light edge artifact.
+Simulate absorbance compression caused by stray optical signal, with amplification near detector edges.
 
 ## Parameters
 
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_stray_light_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L73) · [`n4m_augmentation_stray_light_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L66) · [`n4m_augmentation_stray_light_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L78). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_stray_light_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L73) · [`n4m_augmentation_stray_light_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L66) · [`n4m_augmentation_stray_light_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L78). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`StrayLight(*, stray_light_fraction=0.001, edge_enhancement=2, edge_width=0.1, include_peak_truncation=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1583).
+**Python (source-verified):** [`StrayLight(*, stray_light_fraction=0.001, edge_enhancement=2, edge_width=0.1, include_peak_truncation=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1577).
 
 ```python
 from n4m.roles import StrayLight
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.edge_artifacts.stray_light', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1565).
+**JavaScript / WASM (source-verified):** [`StrayLight.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1559).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -87,27 +87,25 @@ No canonical publication defines this edge-enhanced profile. The physical mixing
 
 Convert absorbance $A$ to transmittance $T=10^{-A}$, form an edge-enhanced stray fraction $s(\lambda)$, compute $T_{obs}=(T+s)/(1+s)$, and return $A'=-\log_{10}T_{obs}$. `edge_width` and `edge_enhancement` shape $s$; optional peak truncation models loss of high absorbance.
 
+For the edge-weighted fraction $s_0$, take $s=\max(0,s_0(1+0.1Z))$ with an independent standard normal $Z$ per channel and row. Neither the fraction nor transmittance has an upper cap. With zero stray light, retain the input absorbance, including negative values and values above 10. Optional truncation still multiplies the output by $1-0.05\operatorname{clip}(A-1.5,0,2)$.
+
 ### Appropriate uses
 
-Testing nonlinear absorbance compression caused by out-of-band or internal stray light.
+Simulate absorbance compression caused by stray optical signal, with amplification near detector edges.
 
 ### Limits and validation
+
+Testing nonlinear absorbance compression caused by out-of-band or internal stray light.
 
 Input is assumed to be base-10 absorbance. Applying the formula directly to reflectance, transmittance, derivatives, or standardized data is not physically meaningful.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.StrayLightAugmenter`; ABI 2 family `n4m_augmentation_stray_light_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_stray_light_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/edge_artifacts/stray_light.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/stray_light.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

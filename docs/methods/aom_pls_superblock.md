@@ -6,7 +6,7 @@ _Namespace_: **`n4m.compose.aom_superblock`** · _Fully-qualified_: `n4m.compose
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMPLSSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), cv=5, block_scaling='rms', center_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L499).
+**Python (source-verified):** [`AOMPLSSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), cv=5, block_scaling='rms', center_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L496).
 
 ```python
 from n4m.roles import AOMPLSSuperblock
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMPLSSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L499).
+**JavaScript / WASM (source-verified):** [`AOMPLSSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L496).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +85,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `op_kinds` | `int_array` | `[0, 7, 7, 8, 8, 9, 9, 10, 15]` | Linear preprocessing operations available to the calibration search or applied by the selected chain. Minimum `0`. Maximum `18`. |
 | `param_offsets` | `int_array` | `[0, 0, 1, 2, 4, 6, 9, 12, 15, 16]` | Boundaries separating the controls for successive preprocessing operations. Minimum `0`. |
 | `op_params` | `double_array` | `[1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0]` | Ordered settings for the preprocessing operations in the bank. |
-| `pls_components` | `int_array` | `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]` | Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In this default list, counts that the smallest training fold or the number of wavelengths cannot carry are left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10 the default was 2 components. Minimum `1`. |
+| `pls_components` | `int_array` | `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]` | Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In this default list, counts that the smallest training fold or the number of wavelengths cannot carry are left out. Any other list is used as given, and a count that is too large is refused. Minimum `1`. |
 | `cv` | `int` | `5` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
 | `block_scaling` | `enum` | `"rms"` | Scale each preprocessing view by its calibration RMS before concatenation, or keep its original magnitude. Values are `rms`, `none`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
@@ -95,19 +95,30 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No publication specifies this ABI-2 superblock wrapper; it composes the AOM-PLS family. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-For $B$ declared operators, form outputs $Z_b\in\mathbb{R}^{n\times p}$ and concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times Bp}$. Columns are centered and each block can be RMS-scaled before PLS is fitted on $Z$; the component-count grid is evaluated fold-locally and the selected head is refit on the full training rows.
+Centre each operator output within the training fold and concatenate the blocks. Fit several responses jointly by PLS2 with NIPALS deflation. Select the number of components by cross-validation and refit on all rows.
+
+For a centred block $Z$ with $n$ spectra and $p$ columns, optional RMS scaling divides the block by $\sqrt{\sum_{ij} Z_{ij}^2/(np)}$ before concatenation. Select the PLS component count from the declared candidates by fold-wise prediction error.
 
 ### Appropriate uses
 
-Multi-block spectroscopy where distinct preprocessing branches are intentionally retained as model inputs.
+Build a PLS calibration from several preprocessed views of the same spectra.
+
+Use several views of the same spectra together. Each block contains the same wavelengths. Its influence depends on scale. The default `block_scaling="rms"` gives each nonzero block unit mean square.
 
 ### Limits and validation
 
-Block construction changes the feature geometry and can overweight blocks with more columns. Centering, RMS scaling, and component selection must be fold-local; raw-space fold-back is only valid for the declared strict-linear branches.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -119,12 +130,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Qualification
 
-The primary reference uses sklearn PLSRegression on stacked identity and finite difference (composed stock primitives).
-One component, unscaled identity and central difference blocks.
+Comparison with sklearn PLSRegression on stacked identity and finite difference.
 
 ## Catalog note
 
-Native AOM-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the PLS component count by train-fold CV, fits the native moment/materialized PLS final fit, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts and dataset/source routing.
+All blocks have the same number of columns. The final coefficients apply directly to the original spectra.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_pls_superblock_timing.py`
 

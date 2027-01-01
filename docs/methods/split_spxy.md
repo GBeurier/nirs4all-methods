@@ -16,9 +16,9 @@ SPXY (Sample set Partitioning based on X and Y) train/test split.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_spxy_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L86) · [`n4m_model_selection_spxy_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L88) · [`n4m_model_selection_spxy_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L89). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_spxy_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L86) · [`n4m_model_selection_spxy_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L88) · [`n4m_model_selection_spxy_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L89). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXY(*, test_size=0.25, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9273).
+**Python (source-verified):** [`SPXY(*, test_size=0.25, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9327).
 
 ```python
 from n4m.roles import SPXY
@@ -48,7 +48,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SPXY.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10045).
+**JavaScript / WASM (source-verified):** [`SPXY.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10063).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -82,7 +82,7 @@ Galvão et al. (2005), *A method for calibration and validation subset partition
 
 ### Mathematical principle
 
-Compute Euclidean pairwise matrices $D_X$ and $D_Y$, normalize each by its maximum, then form $D=D_X/\max D_X+D_Y/\max D_Y$. Apply the Kennard–Stone farthest-pair then maximin sequence to D. Y may have one or several columns.
+Compute pairwise distances in X using `metric` (Euclidean by default) after any requested PCA. Use Euclidean distances in Y. Divide each distance matrix by its own positive maximum and add the results. A constant response contributes zero. Start with the farthest pair and repeatedly add the row farthest from its nearest selected neighbour.
 
 ### Appropriate uses
 
@@ -90,7 +90,7 @@ Calibration/validation partitioning that covers both spectra and reference-value
 
 ### Limits and validation
 
-It uses all y values to design the split, so it is unsuitable for a final blind test and can be optimistic. Euclidean geometry remains scale-sensitive within multicolumn X or Y, and full distances are quadratic. In the current Python binding, univariate y must be passed explicitly as shape `(n_samples, 1)`; a 1-D array is promoted to one row and fails the X/Y row check.
+The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts a vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape `(n_samples, 1)`.
 
 ### Implementation
 

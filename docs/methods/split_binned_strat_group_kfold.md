@@ -11,7 +11,7 @@ Stratified group k-fold splitter after binning continuous ``y``.
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_splits` | `int` | `5` | Number of validation folds to construct. Minimum `2`. |
-| `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `1`. |
+| `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `2`. |
 | `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
 | `shuffle` | `bool` | `true` | Randomize assignment order within concentration bins before allocating groups. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_binned_strat_group_kfold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L146) · [`n4m_model_selection_binned_strat_group_kfold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L150) · [`n4m_model_selection_binned_strat_group_kfold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L152) · [`n4m_model_selection_binned_strat_group_kfold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L154). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_binned_strat_group_kfold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L146) · [`n4m_model_selection_binned_strat_group_kfold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L150) · [`n4m_model_selection_binned_strat_group_kfold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L152) · [`n4m_model_selection_binned_strat_group_kfold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L154). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BinnedStratifiedGroupKFold(*, n_splits=5, n_bins=5, strategy='uniform', shuffle=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9117).
+**Python (source-verified):** [`BinnedStratifiedGroupKFold(*, n_splits=5, n_bins=5, strategy='uniform', shuffle=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9171).
 
 ```python
 from n4m.roles import BinnedStratifiedGroupKFold
@@ -53,7 +53,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
 
-**JavaScript / WASM (source-verified):** [`BinnedStratifiedGroupKFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9884).
+**JavaScript / WASM (source-verified):** [`BinnedStratifiedGroupKFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9902).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -87,7 +87,7 @@ No canonical paper defines this simplified grouped heuristic. It is inspired by 
 
 ### Mathematical principle
 
-Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups. Traverse the bins in order and assign groups round-robin to `n_splits`, carrying the fold offset across bins. Expand group fold labels to samples, preserving group integrity.
+Bin continuous y by equal widths, stable ranks or one-dimensional k-means. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups. Traverse the bins in order and assign groups round-robin to `n_splits`, carrying the fold offset across bins. Expand group fold labels to samples, preserving group integrity.
 
 ### Appropriate uses
 
@@ -95,7 +95,7 @@ Approximate target stratification when all rows from a group must stay in one fo
 
 ### Limits and validation
 
-This is not sklearn's constraint-aware `StratifiedGroupKFold`: a group's first sample alone determines its bin. Heterogeneous or unequal-size groups can produce poor class balance and sample-count imbalance. The current Python binding also requires y as `(n_samples, 1)`, not a 1-D vector.
+The first observed response in each group determines its bin. If responses differ within a group, reordering rows can change the folds. Large groups can unbalance fold sizes. The Python role accepts a one-dimensional response. Use a single response per row.
 
 ### Implementation
 

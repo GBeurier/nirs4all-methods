@@ -40,7 +40,7 @@ bindings:
     class: "LinearRidgeGrid"
     legacy_aliases: []
 publications: []
-notes: "Fit-scope preparation on raw feature rows or aligned meta OOF rows, with O(p) workspace. Caller declares the training cohort."
+notes: "Compute the grid from training spectra or aligned out-of-fold predictions. Exclude validation rows."
 c_surface: "none"
 estimator:
   kind: "procedure"

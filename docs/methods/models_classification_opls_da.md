@@ -6,11 +6,14 @@ _Namespace_: **`n4m.estimators.classification`** · _Fully-qualified_: `n4m.esti
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`OPLSDA(*, n_components=2, pls_components=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3995).
+**Python (source-verified):** [`OPLSDA(*, n_components=2, pls_components=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4001).
 
 ```python
 from n4m.roles import OPLSDA
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = OPLSDA()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -93,15 +96,19 @@ Bylesjö et al. (2006). OPLS discriminant analysis. [DOI](https://doi.org/10.100
 
 ### Mathematical principle
 
-Filter variation orthogonal to the leading predictive direction before regressing class indicators.
+Fit OPLS-DA to one indicator column per sorted class and select the largest fitted response. Decisions are unbounded scores. Exact ties select the first class. Filter orthogonal variation inside each training partition before extracting predictive scores. With several responses the filter targets the leading cross-covariance direction.
+
+With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
 
 ### Appropriate uses
 
-Separate within-class variation from a predictive spectral direction in binary classification.
+Classify spectra by OPLS-DA on categorical training labels.
+
+Use with correlated predictors when a linear decision score is appropriate. Select the component count within the training partition.
 
 ### Limits and validation
 
-For multiple classes the filter is relative to the leading direction. Scores are unbounded. The ropls reference covers one predictive and one orthogonal component on binary labels.
+The fit fails if the requested components exceed the available rank. Check the rank in each training fold.
 
 ### Implementation
 
@@ -110,6 +117,10 @@ The fitted rotations project new spectra without new labels. The class with the 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+## Qualification
+
+Comparison with [ropls::opls and predict on the positive indicator 1.34.0](https://bioconductor.org/packages/ropls).
 
 ## Catalog note
 

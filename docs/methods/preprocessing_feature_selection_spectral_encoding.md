@@ -4,9 +4,9 @@ _Namespace_: **`n4m.decomposition`** · _Fully-qualified_: `n4m.decomposition.sp
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_decomposition_spectral_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L19) · [`n4m_decomposition_spectral_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L23) · [`n4m_decomposition_spectral_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L24) · [`n4m_decomposition_spectral_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L26) · [`n4m_decomposition_spectral_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L28) · [`n4m_decomposition_spectral_export_affine`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_decomposition_spectral_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L19) · [`n4m_decomposition_spectral_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L23) · [`n4m_decomposition_spectral_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L24) · [`n4m_decomposition_spectral_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L26) · [`n4m_decomposition_spectral_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L28) · [`n4m_decomposition_spectral_export_affine`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/decomposition.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SpectralEncoding(*, kind='lvse', width=64, rank=4, overlap=0, standardize=True, snv=False, max_iter=60, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6338).
+**Python (source-verified):** [`SpectralEncoding(*, kind='lvse', width=64, rank=4, overlap=0, standardize=True, snv=False, max_iter=60, tol=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6381).
 
 ```python
 from n4m.roles import SpectralEncoding
@@ -14,6 +14,17 @@ from n4m.roles import SpectralEncoding
 model = SpectralEncoding()
 model.fit(X_train)
 transformed = model.transform(X_new)
+
+# Standalone encoders and affine export
+from n4m.decomposition import LVSE, GCU
+
+local = LVSE(width=32, rank=2, overlap=0.5).fit(X_train)
+Z_new = local.transform(X_new)
+A, offset = local.export_linear_operator()
+# Z_new == X_new @ A.T + offset
+
+global_factors = GCU(rank=16, max_iter=60).fit(X_train)
+H_new = global_factors.transform(X_new)
 ```
 
 Use one sample per row. Keep the same columns for new samples in X_new.
@@ -42,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SpectralEncoding.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6873).
+**JavaScript / WASM (source-verified):** [`SpectralEncoding.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6888).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -83,11 +94,11 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `kind` | `enum` | `"lvse"` | Choose local SVD features (LVSE) or global nonnegative matrix factorization (GCU). Values are `lvse`, `gcu`. |
-| `width` | `int` | `64` | Nominal number of wavelengths in each local window. Minimum `1`. |
-| `rank` | `int` | `4` | Number of latent scores or factors retained by the chosen representation. Minimum `1`. |
-| `overlap` | `double` | `0.0` | Overlap between adjacent windows used to build the local features. Minimum `0.0`. Maximum `1.0`. |
+| `width` | `int` | `64` | LVSE window size in channels. Use at least 2. GCU uses the full spectrum. |
+| `rank` | `int` | `4` | Capped at `min(training rows, window width) - 1` for LVSE and `min(training rows, channels) - 1` for GCU. Minimum `1`. |
+| `overlap` | `double` | `0.0` | Fraction shared by adjacent LVSE windows, from 0 inclusive to 1 exclusive. |
 | `standardize` | `bool` | `true` | Scale wavelength columns by their calibration standard deviations before local encoding. |
-| `snv` | `bool` | `false` | Apply rowwise scatter normalization before extracting local features. |
+| `snv` | `bool` | `false` | Apply row SNV before channel scaling. Only `kind=lvse` accepts this option. |
 | `max_iter` | `int` | `60` | Maximum iterations for iterative solvers. Minimum `1`. |
 | `tol` | `double` | `0.001` | Relative projected-gradient violation used to stop GCU coordinate descent. Local SVD uses its own decomposition. Minimum `0.0`. Maximum `1.0`. |
 
@@ -95,11 +106,11 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Keep the 
 
 ### Bibliographic source
 
-No single canonical paper specifies this combined n4m lifecycle. The exact local subspace and global nonnegative constructions are defined by the current C++ implementation and its spectral-encoding contract.
+LVSE uses local singular value decomposition. GCU uses nonnegative matrix factorization with NNDSVDa initialization. The scaling and window rules are implementation-specific.
 
 ### Mathematical principle
 
-LVSE centers and optionally scales each channel on training rows, then uses exact local Gram SVD bases over fixed or overlapping windows; small singular modes are zeroed and the retained coordinates form a fitted spectral representation. GCU subtracts training channel minima, applies a global scale and fits nonnegative factors with NNDSVDa initialization and cyclic coordinate descent. Query rows reuse the fitted bases and scaling instead of refitting them.
+LVSE centres each channel and by default divides by its training population standard deviation. It projects windows onto local singular vectors. GCU subtracts the training channel minima and divides by the population standard deviation of all training values. It clips negative values to zero and fits nonnegative factors by coordinate descent. Both methods floor their scale at 1e-8 and reuse the fitted basis on new spectra.
 
 ### Appropriate uses
 
@@ -107,30 +118,21 @@ Representing NIR spectra by local subspaces or global nonnegative factors before
 
 ### Limits and validation
 
-Fitting an encoder before the data split leaks validation spectra. Overlapping LVSE windows do not generally form one orthogonal projector; SNV-enabled LVSE and GCU are non-affine in raw inputs. Exact SVD on all supplied rows does not promise bitwise parity with stochastic or subsampled research prototypes.
+Use at least two rows and two channels. Fit within each training fold. LVSE skips one-channel tails and returns zero scores for singular values at or below $4\sqrt{\epsilon}$ times the largest in the window, where $\epsilon$ is machine precision. Only LVSE without row SNV supports affine export.
 
 ### Implementation
 
-The `n4m_decomposition_spectral_*` C ABI owns the fitted lifecycle. `cpp/src/core/spectral_encoding.cpp` implements the numerical transforms; Python, R, MATLAB and WASM bindings marshal data to that same native engine.
+Fit uses all supplied rows. The affine LVSE export includes channel scaling and the learned offset.
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/methods/spectral_encoding.md
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp
 
 ## Qualification
 
-The primary reference uses NumPy SVD + sklearn.decomposition.NMF (composed stock primitives).
-Window SVD or rank-one nonnegative coding. The additional SDK control compares window scores up to column signs.
+Comparison with NumPy SVD + sklearn.decomposition.NMF.
 
-The rank-one standardized LVSE sample Gram matrix is preserved. The GCU rank-one scores preserve the nonnegative training ratios.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_spectral_encoding_full_rank_lvse_preserves_the_standardized_gram`
-
-## Catalog note
-
-Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. The transformer role (ABI 2.28) fits the same encoder: kind lvse or gcu, max_iter and tol are the GCU iterations and tolerance, and overlap must stay below 1. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md.
+The comparison covered local SVD scores and rank-one nonnegative coding. Singular vectors may have opposite signs for the same subspace.
 
 
 _See also_: [methods index](index.md).

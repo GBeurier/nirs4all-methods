@@ -53,7 +53,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Sakoe, H. and Chiba, S. (1978). Dynamic programming algorithm optimization for spoken word recognition. IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49. https://doi.org/10.1109/TASSP.1978.1163055"
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: ""
 c_surface:
   - "n4m_transform_dtw_align_create"
   - "n4m_transform_dtw_align_destroy"

@@ -8,10 +8,8 @@ under `cpp/include/n4m/` and the per-platform symbol snapshots in
 
 ## Header set (ABI 2.x)
 
-The flat per-category headers were removed in the 2.0 namespace clean break.
-The surface is now an umbrella header plus the 12 top-level **role** headers,
-the public optimizer header and their second-level subheaders, mirroring the
-`n4m.<role>` namespace tree.
+The umbrella header includes the original 12 role headers and several
+shared interfaces.
 
 - `n4m/n4m.h` — umbrella. Shared infrastructure (context, config, matrix view,
   RNG, model, pipeline, validation plan, method-result, serialization, array,
@@ -22,6 +20,9 @@ the public optimizer header and their second-level subheaders, mirroring the
   `n4m/decomposition.h`, `n4m/lowlevel.h`.
 - `n4m/optimization.h` — optimizer and HPO configuration, observation,
   persistence and ask/tell lifecycle.
+- `n4m/estimator.h`, `n4m/multimodal.h`, `n4m/ranking.h` and `n4m/explain.h`
+  are also included. Include `n4m/component_analysis.h`, `n4m/fanova.h`
+  or `n4m/mixed_effects.h` explicitly for those interfaces.
 - Second-level subheaders:
   - `n4m/transform/{alignment,baseline,orthogonalization,resampling,scaling,scatter,signal_conversion,smoothing,specialized,wavelet}.h`
   - `n4m/estimators/{regression,classification,multiblock,survival}.h`
@@ -34,12 +35,9 @@ shim): `pls.h`, `preprocessing.h`, `models.h`, `selection.h`, `splitters.h`,
 
 ## Symbol convention
 
-Every public **method** symbol follows
-`n4m_<role>_<leaf><tail>`, where `role` is the top-level namespace token,
-`leaf` is the catalog leaf, and `<tail>` is the operation suffix preserved
-byte-for-byte from ABI 1.x (`_fit`, `_predict`, `_create`, `_destroy`,
-`_transform`, `_inverse_transform`, `_is_fitted`, `_select`, `_split`,
-`_apply`, `_run`, `_compute`, `_result_get_*`, …).
+The ABI 1 to 2 migration generally used `n4m_<role>_<leaf><tail>`.
+Check the mapping for exceptions such as `n4m_pls_fit_simple` and the
+installed headers for functions added later.
 
 Examples:
 

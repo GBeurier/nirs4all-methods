@@ -42,7 +42,7 @@ bindings:
     class: "compress_linear_stack"
     legacy_aliases: []
 publications: []
-notes: "Native affine coefficient/intercept composition, including multiple outputs. No fitting or prediction changes; fully affine inputs required."
+notes: "The composed predictor supports multiple outputs. All component models must be affine."
 c_surface:
   - "n4m_ensemble_linear_stack_compress"
 estimator:

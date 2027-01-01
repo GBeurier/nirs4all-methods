@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_truncated_peak_*`
 
 ## Description
 
-Truncated peaks near spectral edges.
+Add the observable tail of a peak whose centre lies outside the measured spectral range.
 
 ## Parameters
 
@@ -13,8 +13,8 @@ Truncated peaks near spectral edges.
 | `peak_probability` | `double` | `0.5` | Probability of drawing a peak at each enabled edge. Minimum `0.0`. Maximum `1.0`. |
 | `amplitude_min` | `double` | `0.01` | Lower bound on the drawn perturbation amplitude in intensity units. |
 | `amplitude_max` | `double` | `0.1` | Upper bound on the drawn perturbation amplitude in intensity units. |
-| `width_min` | `double` | `50.0` | Lower bound on the Gaussian standard deviation in axis units. Minimum `0.0`. |
-| `width_max` | `double` | `200.0` | Upper bound on the Gaussian standard deviation in axis units. Minimum `0.0`. |
+| `width_min` | `double` | `50.0` | Positive lower bound on the Gaussian standard deviation in axis units. |
+| `width_max` | `double` | `200.0` | Positive upper bound, at least width_min. |
 | `left_edge` | `bool` | `true` | Allow peaks outside the lower end of the wavelength range. |
 | `right_edge` | `bool` | `true` | Allow peaks outside the upper end of the wavelength range. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
@@ -23,9 +23,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_truncated_peak_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L108) · [`n4m_augmentation_truncated_peak_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L100) · [`n4m_augmentation_truncated_peak_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L113). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_truncated_peak_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L108) · [`n4m_augmentation_truncated_peak_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L100) · [`n4m_augmentation_truncated_peak_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L113). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TruncatedPeak(*, peak_probability=0.5, amplitude_min=0.01, amplitude_max=0.1, width_min=50, width_max=200, left_edge=True, right_edge=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1611).
+**Python (source-verified):** [`TruncatedPeak(*, peak_probability=0.5, amplitude_min=0.01, amplitude_max=0.1, width_min=50, width_max=200, left_edge=True, right_edge=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1605).
 
 ```python
 from n4m.roles import TruncatedPeak
@@ -55,7 +55,7 @@ result = n4m.procedure('augmentation.edge_artifacts.truncated_peak', X_train, st
 
 Use training spectra only. Supply increasing wavelengths in nm.
 
-**JavaScript / WASM (source-verified):** [`TruncatedPeak.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1607).
+**JavaScript / WASM (source-verified):** [`TruncatedPeak.augment(X_train, axis)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1601).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -89,29 +89,25 @@ No canonical paper defines this artifact generator. It is an internal model of b
 
 ### Mathematical principle
 
-With `peak_probability` per sample, choose an enabled left or right edge, draw amplitude and width from their configured ranges, place a Gaussian center beyond that edge, and add the in-range tail to the spectrum.
+Test each enabled edge independently for a peak. Its centre lies 0.5–1.5 Gaussian standard deviations outside that boundary.
+
+At wavelength $\lambda_j$, each realised peak contributes $A\exp[-(\lambda_j-\mu)^2/(2\sigma^2)]$, where $A$ is its amplitude, $\sigma$ is its width in the units of the axis and $\mu$ is its centre.
 
 ### Appropriate uses
 
-Testing sensitivity to partially observed absorption bands at cropped spectral edges.
+Add the observable tail of a peak whose centre lies outside the measured spectral range.
 
 ### Limits and validation
 
-Only Gaussian positive tails from enabled edges are represented. Width and amplitude units must match the wavelength axis and data scale; overlapping real bands are not inferred.
+Supply a finite axis in increasing or decreasing order. Use positive widths in the units of the axis. The maximum visible fraction of each peak is exp(−1/8), about 88%.
 
 ### Implementation
 
-Python role API `n4m.augmentation.instrument.TruncatedPeakAugmenter`; ABI 2 family `n4m_augmentation_truncated_peak_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_truncated_peak_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/edge_artifacts/truncated_peak.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/truncated_peak.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

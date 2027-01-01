@@ -42,11 +42,12 @@ far from the observed design. The host must assess that limitation and surrogate
 adequacy before interpreting attribution.
 
 Resource limits are 8192 observations, 32 features, 128 trees, depth 12, and up to
-10 million marginal queries, with lower initialized defaults. Continuous
+10 million marginal queries, with a default budget of one million queries. The defaults are 32 trees,
+depth 8, at least two samples per leaf, seed 0 and interactions up to order 2.
+Continuous
 coordinates are mapped to unit intervals using the declared domains, and y is
 centered and range scaled internally. These affine transformations preserve the
-variance fractions. The summary rescales tree variance and prediction errors to
-the caller's response units. Extreme cases outside representable output ranges
+variance fractions. Variance is reported in squared response units. Extreme cases outside representable output ranges
 are statistically refused.
 
 The backend is optional and disabled by default. Its unavailable stub retains
@@ -68,37 +69,26 @@ The independent reference is the authors' Python package
 ([automl/fanova](https://github.com/automl/fanova), `fanova.fANOVA` on a `pyrfr`
 fANOVA forest), run unmodified at pinned versions from an optional target
 directory (`N4M_FANOVA_REFERENCE_DIR`, built from
-`parity/environments/fanova-references.lock`; the package is non-commercial and
-is never vendored). It trains its own forest and applies its own
+`parity/environments/fanova-references.lock`). It trains its own forest and applies its own
 `quantify_importance`, so it tests training as well as integration. Both sides
 receive the same complete 2×3×2 categorical factorial with 128 replicates per
 cell, 16 trees, every row and feature per tree, minimum leaf size 1 and maximum
 depth 8, and are compared to 2e-12 with an exact informative-tree count. The
 catalog profile is `stock_fanova_forest_v1`.
 
-The two training random streams are different. `pyrfr` fixes
-`std::default_random_engine` (libstdc++ `minstd_rand0`, a 32-bit seed) when it is
-compiled and exposes no other engine, whereas n4m draws from `std::mt19937_64` as
-specified below. Neither side can take the other's draws through its public
-interface, and the stock package is not patched, so the qualification does not
-claim an identical forest per seed. The comparison holds by design. A complete
-noiseless categorical factorial with many replicates per cell places every cell
-in every bootstrap sample (a tree misses one with probability below 1e-56), so
-every complete tree reproduces the same response surface whatever its splits and
-the exact tree integral of that surface is unique. The harness checks this
-guarantee for each case, and the receipt records it with the stream difference.
-A design without that guarantee, or with a response gap near the stock package's
-fixed `epsilon_purity` of 1e-8, is refused rather than compared.
+The two forests can use different random draws. For a bootstrap sample
+of 1,536 rows, the probability of missing a specified cell is
+`(11/12)^1536`. The probability of missing any cell is at most
+`12 (11/12)^1536` per tree. Even with complete coverage, the splits
+must resolve the response surface. Check predictions on the complete
+grid before comparing variance components.
 
-Two controls ride along in each receipt and are never counted as the external
-claim. The stock package without bootstrap is the deterministic common profile.
 The NumPy finite factorial integration of the planted surface
-(`uniform_factorial_integration_v1`, an analytic witness) trains no forest.
+(`uniform_factorial_integration_v1`, an analytic check) trains no forest.
 Replication and held-out grid predictions check that the fitted trees retain the
 planted response before their variance components are compared.
 
-A seed defines one forest and one result on every build. Native libraries
-and WebAssembly modules return the same binary64 bits. The C++ standard
+The C++ standard
 specifies the `std::mt19937_64` engine, but not its distributions or
 `std::shuffle`. n4m therefore specifies every draw in
 `cpp/src/core/component_analysis/fanova_random.hpp`:
@@ -113,24 +103,11 @@ The adapter computes in binary64 without FMA contraction or `long double`.
 Moments use the corrected two-pass algorithm, and squares are products. See
 `cpp/backends/rfr/README.md`, patches 4–6. An independent Python oracle
 (`benchmarks/cross_binding/qualification_drivers/fanova_draw_oracle.py`)
-fixes the draw sequence. A seeded witness in `n4m_fanova_tests` fixes the
-fitted bits on every build.
+fixes the draw sequence. The seeded case in `n4m_fanova_tests` checks a particular fit.
+Earlier implementations using standard library distributions could give
+different trees across toolchains for the same seed.
 
-Numerical compatibility: Methods 1.5.2 and the 1.6.0 candidate drew through the
-toolchain's standard library. For the same seed, native libstdc++, libc++ and
-MSVC builds could grow different forests. Their results remain valid forest
-fits, but are not reproduced by later releases. Every seeded fit with a
-non-constant response returns a different forest from those releases. Fit
-states and the decomposition remain unchanged. Constant-response refusals are
-unchanged. Effect fractions change by the usual seed-to-seed variation of the
-forest; the qualification cases moved by up to 0.19. Two edge cases changed:
-
-- Continuous domains wider than DBL_MAX are now fitted on every build.
-  Previously, only x87 `long double` builds fitted them.
-- A response range of a few subnormal units is refused when the range scale is
-  computed. Before, x87 builds refused it later, when its variance underflowed.
-
-The seed is a `uint64`. Python takes any exact integer. npm takes a safe-integer
+The seed is a `uint64`. Use an integer in the range 0 to 2⁶⁴ − 1 in Python. npm takes a safe-integer
 `number` or a `bigint`, which keeps seeds above 2^53 exact; the result `options`
 echo such a value as its decimal string, and a safe value as a `number`. The
 pair array is symmetric with a NaN diagonal, so the Python and npm results list

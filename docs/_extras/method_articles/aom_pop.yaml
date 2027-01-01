@@ -20,13 +20,21 @@ aom_pop.aom_chain_fixed_fit:
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
     head: Type of final regression fit for the declared preprocessing chain.
-    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
     moment_policy: Does not change the result. It chooses how validation scores are computed, and one fixed chain has none.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
-    scale_y: Scale response columns using variation in the calibration set.
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+  validation: &filter_edges |-
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_chain_ridge_pls:
   purpose: Compare ridge-regularized latent calibrations across a fixed bank of spectral chains.
@@ -35,14 +43,14 @@ aom_pop.aom_chain_ridge_pls:
 
     Only chains that are genuinely linear and sample-independent can be folded back exactly. Cross-validation chooses among many candidates and therefore needs an outer assessment; it does not cover MSC/SNV/EMSC or nonlinear candidate families.
   principle: >-
-    For every declared strict-linear chain, PLS component count, and Ridge penalty, fit within each CV
-    fold and select the lowest validation RMSE. Composition of linear chain maps permits the final Ridge-PLS
-    coefficients to be expressed in raw input space.
+    The grid tests every chain. Adaptive policies screen chains within each fold and use one chain
+    for the whole fit, one per score or a nonnegative mixture per score. Cross-validation selects
+    the component count and penalty. The refit gives coefficients on the original spectra.
   mathematics: >-
-    Compare each triple of chain, component count and ridge penalty on the same folds. Use the pooled
+    For `grid`, compare each triple of chain, component count and ridge penalty on the same folds. Use the pooled
     held-out prediction error across the folds to choose one triple and then refit it.
     For adaptive policies compute the screening numerator $\lVert y^\top X A_b\rVert^2$ exactly.
-    Divide by $\lVert y\rVert^2\lVert S_r V_r^\top A_b\rVert_F^2+10^{-12}$ for each right multiplier
+    Divide by $\lVert y\rVert^2\lVert S_r V_r^\top A_b\rVert_F^2$ for each right multiplier
     $A_b$ using the centered training SVD. Single-chain regression fits ridge on PLS scores.
     Hard and soft policies orthogonalize each kernel response $Z_b Z_b^\top e$ to prior scores
     for the current residual $e$. Choose the largest squared correlation or solve positive lasso on
@@ -59,11 +67,13 @@ aom_pop.aom_chain_ridge_pls:
       Truncated training SVD rank for chain energy in the covariance screen. Zero, the default, uses full
       energy. The numerator always uses the exact cross-product. The policy `grid` does not use it.
     policy: >-
-      `grid`, the default, cross-validates every chain. `single` takes the chain with the highest covariance
-      and fits ridge on its PLS scores: with `screen_rank=200` it had the error of the grid on eight data
-      sets (ratio 0.998, interval 0.963 to 1.033) and is faster. `hard` chooses one chain per score and
-      `soft` a positive sparse mixture. All but `grid` require one target and centred inputs.
-    ridge_lambdas: Candidate strengths of ridge shrinkage in the latent calibration.
+      `grid` tests all chains. `single` takes the highest screening score. `hard` chooses a chain
+      per component. `soft` fits a nonnegative mixture by an active-set solver. The three adaptive
+      policies require centred inputs and one response.
+    ridge_lambdas: >-
+      In `grid`, the penalty applies to coefficients on transformed spectra. In `single`, add
+      $\lambda h^\gamma$ to the sum of squares of score $h$. In `hard` and `soft`, scores have unit norm and shrinkage is
+      $1/(1+\lambda h^\gamma)$ for component $h$. Penalties are specific to each policy.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
     chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
@@ -73,10 +83,19 @@ aom_pop.aom_chain_ridge_pls:
     chain_params: Ordered settings for the preprocessing operations in the chain or bank.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: >-
-      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
-      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
-      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
-      the default was 2 components.
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for
+      AOM-PLS. In this default list, counts that the smallest training fold or the number of
+      wavelengths cannot carry are left out. Any other list is used as given, and a count that is
+      too large is refused.
+  validation: &pooled_cv |-
+    Exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_chain_scores:
   purpose: >-
@@ -95,8 +114,12 @@ aom_pop.aom_chain_scores:
     is used to screen, followed by exact validation of survivors when requested.
   quantitative: true
   parameters:
-    scale_x: Standardize X columns to unit variance before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     pls_score_mode: >-
       Select exact fold-wise cross-validation or approximate generalized cross-validation for screening.
     heads: Regression head or family of regression heads to evaluate.
@@ -111,6 +134,12 @@ aom_pop.aom_chain_scores:
     chain_params: Ordered settings for the preprocessing operations in the chain or bank.
     cv: Does not change the result. The folds always come from the required `fold_ids` input.
     pls_components: Candidate numbers of PLS components to evaluate.
+  validation: |-
+    Exact cross-validation pools all held-out residuals into one RMSE.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_chain_screen_refit:
   purpose: >-
@@ -137,9 +166,13 @@ aom_pop.aom_chain_screen_refit:
     pls_components: Candidate numbers of PLS components to evaluate.
     heads: Regression head or family of regression heads to evaluate.
     center_x: Subtract calibration predictor means before fitting.
-    scale_x: Standardize X columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
     center_y: Subtract calibration response means before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
     pls_score_mode: Use held-out PLS errors or their generalized cross-validation approximation for screening.
     top_k: Number of best screen scores retained in each stage.
@@ -155,8 +188,18 @@ aom_pop.aom_chain_screen_refit:
     cuda_pls_parallel_folds: Evaluate independent PLS folds concurrently on the device.
     cuda_pls_many_batched: Evaluate multiple PLS candidates together on the device.
     cuda_pls_min_device_features: Minimum spectral width for device-based PLS evaluation.
-  validation: >-
-    The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
+  validation: |-
+    Exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
+
+    The [portable workflow
+    qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
     covers explicit chains, head grids and retention quotas.
 
 aom_pop.aom_chain_sweep:
@@ -175,8 +218,12 @@ aom_pop.aom_chain_sweep:
     the collected held-out residuals $y_i-\hat y_{i,-f}(c)$.
   quantitative: true
   parameters:
-    scale_x: Standardize X columns to unit variance before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     heads: Regression head or family of regression heads to evaluate.
     center_y: Subtract calibration response means before fitting.
     chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
@@ -189,6 +236,7 @@ aom_pop.aom_chain_sweep:
     chain_params: Ordered settings for the preprocessing operations in the chain or bank.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: Candidate numbers of PLS components to evaluate.
+  validation: *pooled_cv
 
 aom_pop.aom_pls:
   purpose: >-
@@ -222,31 +270,28 @@ aom_pop.aom_pls:
       window 21 degree 3), first derivatives of the same two filters, a second derivative (window 11 degree 2),
       linear and quadratic detrending, and a finite difference.
     op_params: Ordered settings for the preprocessing operations in the bank.
-  reference_notes: |-
-    **Defaults.** The compact list of nine operators, at most 15 components, five folds, centred and never
-    scaled spectra, and the pair with the lowest fold error: these are the settings of the AOM paper (Beurier
-    et al. 2026, arXiv 2605.13587). The Python, R, Octave, MATLAB and JavaScript functions have the same
-    defaults. Up to release 1.10 the defaults were another bank, three components and three folds. These
-    settings give the old results:
+  reference_notes: >-
+    The default bank contains the nine operators of Beurier et al. (2026). With $B$ operators and
+    $F$ folds the search fits $BF$ SIMPLS models, reusing each fit for all component counts. By
+    default this gives 45 fits before the final refit.
+  validation: &mean_cv |-
+    The score is the arithmetic mean of the fold RMSEs.
 
-    ```python
-    op_kinds=[0, 7, 7, 8, 8, 9, 9, 10, 15],
-    param_offsets=[0, 0, 1, 2, 4, 6, 9, 12, 15, 16],
-    op_params=[1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1],
-    max_components=3, cv=3
-    ```
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_pls_da:
   purpose: >-
     Classify spectra with preprocessing and PLS size chosen inside the calibration, and return class
     probabilities.
-  when_to_use: |-
-    Use for two or more classes when the best preprocessing is not known. Estimate the quality of the whole
-    search on outer folds or on independent samples: the fold errors of the selection are optimistic.
-
-    To know what the choice of operators brings, compare with the same method and the identity operator only
-    (`op_kinds=[0]`, `param_offsets=[0, 0]`, `op_params=[]`), on the same folds. Another PLS-DA also differs
-    in its encoding, its penalty or its component count.
+  when_to_use: >-
+    Use this model when the best preprocessing is unknown. To measure the effect of operator
+    selection, compare with the identity operator alone on identical folds. Evaluate the full search
+    on independent data or in outer folds.
   principle: |-
     1. Each class becomes one column, equal to one over the square root of the class share for its rows and
        zero for the others. The spectra and the columns are centred and never scaled.
@@ -280,7 +325,7 @@ aom_pop.aom_pls_da:
 
     with free intercepts. For three classes or more, $p$ is the softmax and $P(\beta)=\sum_c\|\beta_c\|^2$
     over all classes. For two classes, one coefficient vector separates the second class from the first, and
-    $P(\beta)=\|\beta\|^2$. These are the conventions of scikit-learn. The same `C` therefore does not weigh
+    $P(\beta)=\|\beta\|^2$. These are the conventions of scikit-learn 1.9.1. The same `C` therefore does not weigh
     the same with two classes and with three: written with one vector per class, the two-class penalty is
     twice as strong. The log odds of the classes are linear in the spectrum, and the first class is their
     reference.
@@ -303,67 +348,30 @@ aom_pop.aom_pls_da:
       Inverse strength of the penalty on the head. The same value does not weigh the same with two classes and
       with three or more.
     max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
-  reference_notes: |-
-    **Default that differs from `aom_pls`.** `aom_pls` uses contiguous folds. The operators, the component
-    limit and the number of folds are the same.
-
-    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.**
-
-    | Subject | `nirs4all-aom` 0.10.4 | Runs of the paper | Here | Setting that gives it back |
-    |---|---|---|---|---|
-    | Folds | Five shuffled folds, not stratified | One split, 20 % of the rows held out | Five stratified folds | Package: give its fold numbers. Paper: none, a single split is not offered |
-    | Largest component count | 25 | 15 | 15 | `max_components=25` |
-    | Penalty | On scores of norm one: it does not fade when rows are added | The same with SIMPLS. NIPALS scores keep their own scale | On standardized scores | `C` equal to one over the number of training rows, for SIMPLS |
-    | Solver of the head | Stops early | The same | Solved to rounding | None. Probabilities differ by at most 3.8e-4 in 32 fits |
-    | Fixed count that is too large | Reduced without a message | Not used | Refused | Give the smaller count |
-    | PLS algorithm | SIMPLS by default, NIPALS on request | Both | SIMPLS | None for NIPALS |
-
-    With the folds and the component limit of the package, operators and component counts were the same in 32
-    of 32 fits, for both selections and for two and three classes.
-
-    **The head learns from the scores of the training rows.** On 16 sets of real spectra, each split ten times,
-    a head on held-out PLS outputs lowered the log loss by 0.015 on average (95 % bootstrap interval over the
-    sets: -0.001 to +0.032) and did not change the balanced accuracy. For the ridge, with
-    three splits, the same change is 0.027 (+0.001 to +0.058) when the training outputs are not standardized
-    and 0.029 (-0.013 to +0.074) when they are. The second interval contains zero. `aom_ridge_classifier`
-    learns its head from held-out outputs.
-
-    **`selection=per_component` is slow and was less accurate.** With 400 rows, 700 channels and three classes
-    a fit took 17.5 s, against 0.7 s for `global`. On 12 of 13 data sets its balanced accuracy was lower than
-    that of PLS-DA without operators; the median difference was -0.085.
+  reference_notes: >-
+    The comparison uses NumPy operator matrices, R pls 2.8-5 SIMPLS in every fold and scikit-learn
+    1.9.1 logistic regression on the final training scores. For per-component selection this
+    comparison only covers cases that reduce to a single operator.
   validation: |-
-    The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
-    matrices, fits R `pls` 2.8.5 for every operator and fold, takes the lowest fold error, and fits the
-    scikit-learn head. In ten stored cases the operator, the component count and the labels are the same.
+    Default folds are stratified by class without shuffling. Each indicator is multiplied by
+    $\sqrt{n/n_c}$ for class size $n_c$ among $n$ rows. The logistic fit uses row weights
+    $n/(K n_c)$ for $K$ classes and L2 strength $1/C$. Its inputs use population standard deviations
+    (divisor $n$).
 
-    | Case | Fold errors | Log odds | Probabilities |
-    |---|---:|---:|---:|
-    | Two classes | 3.2e-9 | 1.6e-11 | 3.2e-12 |
-    | Three classes | 5.6e-10 | 5.6e-14 | 9.0e-15 |
-    | Shares near 0.75, 0.17 and 0.08 | 7.2e-10 | 3.5e-11 | 2.9e-12 |
-    | Five classes | 9.2e-11 | 3.4e-13 | 5.2e-14 |
-    | One operator | 4.5e-13 | 7.5e-15 | 1.1e-15 |
-    | Twelve fixed components | 5.7e-11 | 5.9e-9 | 1.5e-9 |
-    | `C` of one over the rows | 5.6e-10 | 8.9e-15 | 1.7e-15 |
-    | Default folds, rows sorted by class | 3.5e-9 | 1.4e-13 | 1.3e-14 |
-    | One operator per component, one operator offered | 5.4e-13 | 6.7e-15 | 1.3e-15 |
-    | One operator per component, one component | 5.6e-16 | 2.4e-14 | 3.6e-15 |
-
-    Values are the largest absolute differences. The reference itself moves by up to 1.1e-8 when the spectra
-    change in their last bit. The selection per component has this reference only where it equals the global
-    selection. With nine operators and up to six components a NumPy enumeration makes the same choices on four
-    of these data sets. Its fold errors differ by at most 1.2e-11, its probabilities by at most 1.2e-14.
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_pls_superblock:
   purpose: Build a PLS calibration from several preprocessed views of the same spectra.
-  when_to_use: |-
-    Multi-block spectroscopy where distinct preprocessing branches are intentionally retained as model inputs.
-
-    Block construction changes the feature geometry and can overweight blocks with more columns. Centering, RMS scaling, and component selection must be fold-local; raw-space fold-back is only valid for the declared strict-linear branches.
+  when_to_use: >-
+    Use several views of the same spectra together. Each block contains the same wavelengths. Its
+    influence depends on scale. The default `block_scaling="rms"` gives each nonzero block unit mean
+    square.
   principle: >-
-    For $B$ declared operators, form outputs $Z_b\in\mathbb{R}^{n\times p}$ and concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times
-    Bp}$. Columns are centered and each block can be RMS-scaled before PLS is fitted on $Z$; the component-count
-    grid is evaluated fold-locally and the selected head is refit on the full training rows.
+    Centre each operator output within the training fold and concatenate the blocks. Fit several
+    responses jointly by PLS2 with NIPALS deflation. Select the number of components by
+    cross-validation and refit on all rows.
   mathematics: >-
     For a centred block $Z$ with $n$ spectra and $p$ columns, optional RMS scaling divides the block by
     $\sqrt{\sum_{ij} Z_{ij}^2/(np)}$ before concatenation. Select the PLS component count from the declared
@@ -381,10 +389,11 @@ aom_pop.aom_pls_superblock:
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: >-
-      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
-      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
-      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
-      the default was 2 components.
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for
+      AOM-PLS. In this default list, counts that the smallest training fold or the number of
+      wavelengths cannot carry are left out. Any other list is used as given, and a count that is
+      too large is refused.
+  validation: *pooled_cv
 
 aom_pop.aom_preprocessing:
   purpose: Produce a single spectral view from a fixed bank of linear preprocessing operators.
@@ -392,11 +401,13 @@ aom_pop.aom_preprocessing:
     Use to apply a declared linear preprocessing bank to a common wavelength grid. For supervised preprocessing
     choice, evaluate candidate views in the calibration folds.
   principle: >-
-    Soft mode averages all transformed views uniformly. Hard mode applies the first operator in the bank.
-    The transforms are fixed linear maps on the wavelength grid. Row-adaptive SNV, for example, depends
-    on the spectrum being corrected.
+    Use the spectra as supplied, without centring. `gating_mode="soft"` averages all views. `hard`
+    applies the first operator without selection. `compose` applies the optional input matrix, the
+    shift and then the operators in order. SNV, MSC, EMSC, ASLS and OSC depend on the sample, a
+    reference or the response. A single fixed wavelength matrix cannot represent these operations in
+    general.
   mathematics: |-
-    For an $n$-spectrum matrix $X$ and a bank of $M$ square wavelength operators $A_b$, the two outputs are
+    For an $n$-spectrum matrix $X$ and a bank of $M$ square wavelength operators $A_b$, the first two modes give
 
     $$
     X_{\mathrm{soft}}=\frac{1}{M}\sum_{b=1}^{M}XA_b^\top,\qquad
@@ -411,20 +422,15 @@ aom_pop.aom_preprocessing:
     op_kinds: >-
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
     op_params: Ordered settings for the preprocessing operations in the bank.
+  validation: *filter_edges
 
 aom_pop.aom_ridge_classifier:
   purpose: >-
     Classify spectra with one ridge on several preprocessings at once, and return class probabilities.
-  when_to_use: |-
-    Use for two or more classes when all the operators should enter one model. `aom_pls_da` chooses one
-    operator instead. Estimate the quality of the whole fit on outer folds or on independent samples: the fold
-    errors of the selection are optimistic.
-
-    To know what the operators bring, compare with the same method and the identity operator only
-    (`op_kinds=[0]`, `param_offsets=[0, 0]`, `op_params=[]`), on the same folds.
-
-    Every class needs rows in two folds at least. With few rows for each class the head has little to learn
-    from: see the measured limits below.
+  when_to_use: >-
+    Use this model when the operators should enter one calibration together. Each class must appear
+    in at least two folds. With few observations per class, check probability calibration on
+    independent data.
   principle: |-
     1. Each class becomes one column, equal to one over the square root of the class share for its rows and
        zero for the others, as in `aom_pls_da`.
@@ -435,8 +441,8 @@ aom_pop.aom_ridge_classifier:
        standardized held-out ridge outputs of the folds, not from the outputs of the rows that fitted the
        ridge.
 
-    Spectra have more channels than rows, so a ridge follows the labels of its own rows closely. A head that
-    learns from these outputs is too sure of itself on new spectra.
+    When channels outnumber samples, the ridge can fit the training labels closely. Training
+    the logistic model on those fitted values can produce overconfident probabilities.
 
     The default operators are those of `aom_pls_da`: identity, Savitzky-Golay smoothing (window 11 with
     degree 2, window 21 with degree 3), first derivative (the same two), second derivative (window 11,
@@ -482,73 +488,22 @@ aom_pop.aom_ridge_classifier:
       Inverse strength of the penalty on the head. The same value does not weigh the same with two classes and
       with three or more.
     max_iter: Largest number of Newton steps of the head. Without convergence the fit is refused.
-  reference_notes: |-
-    **The ridge is the one of `aom_ridge_superblock`.** With the same operators, folds and penalty the outputs
-    are the same. That method chooses its penalty by the error over all held-out rows, on a grid given in
-    absolute values. This one takes the mean of the fold errors, like `aom_pls_da` and `nirs4all-aom`.
-
-    **Differs from `nirs4all-aom` 0.10.4 and from the runs of the paper.** The class `AOMRidgeClassifier` of
-    `nirs4all` 1.10 is a copy of the one of this package.
-
-    | Subject | `nirs4all-aom` 0.10.4 | Runs of the paper | Here | Setting that gives it back |
-    |---|---|---|---|---|
-    | Operators in the ridge | All together by default | One operator in the published row (`selection=global`) | All together | Give one operator. The choice of that operator is not offered |
-    | Calibration by a temperature | On request, and without a message when the logistic head fails | The same | Not offered. A head that does not converge is refused | None |
-    | Rows of the head | The outputs of the rows that fitted the ridge | The same | Held-out outputs of the folds | None |
-    | Scale of the outputs under the penalty of the head | As they are | The same | Standardized | None |
-    | Folds | Five shuffled folds, not stratified | Three shuffled folds, not stratified | Five stratified folds | Give the fold numbers |
-    | Penalty near an end of the grid | The grid is extended by three powers of ten, at most twice | The same | The grid is kept | Extend it with `alpha_grid_low` or `alpha_grid_high` |
-    | Scale of the operators | Mean square of one | Not scaled | Mean square of one | None for the runs of the paper |
-    | Class with rows in one fold only | Accepted | The same | Refused | None |
-    | Solver of the head | Stops early | The same | Solved to rounding | None. Probabilities differ by at most 4.8e-4 in 16 fits |
-    | Other selections (active set, kernel weights, scatter corrections) | Offered | Compared | Not offered | None |
-
-    With the folds of the package, the penalty was the same in 16 of 16 fits, and the ridge outputs for new
-    spectra differed by at most 1.8e-11.
-
-    A selected penalty at the end of the grid is not reported: compare `selected_candidate_id` with 0 and with
-    `alpha_grid_size - 1`.
+  reference_notes: >-
+    The comparison uses NumPy operator matrices and scikit-learn 1.9.1 ridge and logistic
+    regression. The logistic model learns from out-of-fold predictions. Check whether
+    `selected_candidate_id` is 0 or `alpha_grid_size - 1` before extending the penalty range.
   validation: |-
-    The main reference does not use this library or `nirs4all-aom`. It writes the nine operators as NumPy
-    matrices, fits the scikit-learn `Ridge` for every penalty and fold, takes the lowest mean fold error, and
-    fits the scikit-learn head on the held-out outputs. In eight stored cases the penalty and the labels are
-    the same.
+    Default folds are stratified by class without shuffling. Each indicator is multiplied by
+    $\sqrt{n/n_c}$ for class size $n_c$ among $n$ rows. The logistic fit uses row weights
+    $n/(K n_c)$ for $K$ classes and L2 strength $1/C$. Its inputs use population standard deviations
+    (divisor $n$).
 
-    | Case | Fold errors | Held-out ridge outputs | Log odds | Probabilities |
-    |---|---:|---:|---:|---:|
-    | Two classes | 8.0e-13 | 6.2e-15 | 8.0e-15 | 1.8e-15 |
-    | Three classes | 1.8e-10 | 5.7e-14 | 7.0e-14 | 1.2e-14 |
-    | Shares near 0.75, 0.17 and 0.08 | 6.2e-10 | 2.2e-15 | 7.9e-15 | 1.8e-15 |
-    | Five classes | 2.1e-11 | 3.3e-14 | 5.9e-14 | 6.4e-15 |
-    | One operator, more rows than channels | 3.4e-11 | 3.8e-14 | 4.2e-14 | 6.6e-15 |
-    | One penalty | 5.8e-15 | 8.5e-13 | 3.6e-13 | 8.2e-14 |
-    | `C` of 0.05 | 1.8e-10 | 5.7e-14 | 3.2e-14 | 7.3e-15 |
-    | Default folds, rows sorted by class | 6.5e-12 | 1.8e-14 | 3.2e-14 | 6.0e-15 |
+    The same held-out predictions select the ridge penalty and fit the logistic model. Assess
+    probabilities in an outer validation loop.
 
-    Values are the largest absolute differences. The largest fold differences are at the smallest penalties,
-    where the fold errors move by up to 5.6e-10 when the spectra change in their last bit.
-
-    **Which rows and which scale for the head.** Thirteen classification sets of near-infrared spectra, with 30
-    to 975 training rows and 2 to 10 classes, were each split three times. The ridge is the same in the first
-    three lines. The values are means over the sets. In the log loss every class has the same weight, and lower
-    is better. The calibration error compares the probability of the chosen class with its accuracy in ten
-    bins, with the same weights.
-
-    | Head | Log loss | Calibration error | Balanced accuracy |
-    |---|---:|---:|---:|
-    | Held-out outputs, standardized (this method) | 0.621 | 0.112 | 0.764 |
-    | Outputs of the training rows, standardized | 0.739 | 0.133 | 0.761 |
-    | Outputs of the training rows, not standardized (`nirs4all-aom`) | 0.677 | 0.130 | 0.761 |
-    | `aom_pls_da` | 0.632 | 0.125 | 0.768 |
-
-    The log loss of this method is lower than on the second line in 10 sets of 13, than on the third in 9, and
-    than that of `aom_pls_da` in 8. This does not show that a ridge gives better probabilities than
-    `aom_pls_da`.
-
-    **Limits.** Held-out outputs cost accuracy when rows are few. On simulated spectra with 33 rows and three
-    classes the balanced accuracy was 0.557, against 0.585 for a head on the training rows (25 draws); with
-    303 rows both gave 0.676. On the set with 10 classes and 175 rows the log loss was 1.879, against 1.815
-    for the head of `nirs4all-aom`.
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.aom_ridge_pls_superblock:
   purpose: Stabilize a latent calibration built from several correlated preprocessing views.
@@ -568,7 +523,9 @@ aom_pop.aom_ridge_pls_superblock:
   parameters:
     per_component_penalty: Score penalty exponent rho. Multiply the penalty on one-based component h by h raised to rho.
     ridge_alpha_mode: For score ridge multiply the penalty by one or by the median training score sum of squares.
-    ridge_space: Use ridge-augmented SIMPLS or ridge regression on orthogonal NIPALS scores.
+    ridge_space: >-
+      `augmented` fits PLS2 with NIPALS deflation after appending $\sqrt{\lambda}I$ to the design
+      and zero rows to the responses. `scores` fits ridge on PLS scores.
     center_x: Subtract the column mean of X before fitting.
     block_scaling: Use calibration RMS to balance the preprocessing views before fitting the joint latent
       model.
@@ -579,10 +536,11 @@ aom_pop.aom_ridge_pls_superblock:
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: >-
-      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In
-      this default list, counts that the smallest training fold or the number of wavelengths cannot carry are
-      left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10
-      the default was 2 components.
+      Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for
+      AOM-PLS. In this default list, counts that the smallest training fold or the number of
+      wavelengths cannot carry are left out. Any other list is used as given, and a count that is
+      too large is refused.
+  validation: *pooled_cv
 
 aom_pop.aom_staged_chain_campaign:
   purpose: >-
@@ -609,9 +567,13 @@ aom_pop.aom_staged_chain_campaign:
     pls_components: Candidate numbers of PLS components to evaluate.
     heads: Regression head or family of regression heads to evaluate.
     center_x: Subtract calibration predictor means before fitting.
-    scale_x: Standardize X columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
     center_y: Subtract calibration response means before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
     stage_offsets: Boundaries between successive stages of the chain bank.
     pls_score_mode: Use held-out PLS errors or their generalized cross-validation approximation for screening.
@@ -628,8 +590,18 @@ aom_pop.aom_staged_chain_campaign:
     cuda_pls_parallel_folds: Evaluate independent PLS folds concurrently on the device.
     cuda_pls_many_batched: Evaluate multiple PLS candidates together on the device.
     cuda_pls_min_device_features: Minimum spectral width for device-based PLS evaluation.
-  validation: >-
-    The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
+  validation: |-
+    Exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
+
+    The [portable workflow
+    qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
     covers a complete sequence of explicitly declared stages.
 
 aom_pop.aom_sweep:
@@ -639,18 +611,24 @@ aom_pop.aom_sweep:
 
     The bank is finite and profile-defined rather than an arbitrary chain search. Candidate selection requires an outer evaluation, and results are comparable only under the same profile, folds, head mask, and preprocessing scope.
   principle: >-
-    Build the internal compact or wide bank of supported strict-linear preprocessing chains, including
-    selected two-operator chains, score each chain/head/parameter configuration by fold-local CV, and
-    refit the selected configuration on all training rows while returning its descriptor and diagnostics.
+    The compact bank includes identity, linear and quadratic detrending, Savitzky–Golay smoothing
+    (5, 2) and (7, 2), first derivative (7, 2), second derivative (11, 2), Norris–Williams (5, 5, 1)
+    and first difference. Savitzky–Golay pairs give window length in channels and polynomial degree.
+    Three chains combine operations. Linear detrending precedes either the first derivative or
+    Norris–Williams. Smoothing (5, 2) precedes first difference.
   mathematics: >-
-    For a chain and head candidate $c$ and fold $f$, let $r_f(c)$ be the vector of held-out residuals.
-    Compare candidates using their fold-local prediction errors $\|r_f(c)\|_2^2$ before refitting the
-    winner.
+    For $n$ rows and $q$ responses, minimize $\sqrt{\sum_f\lVert r_f\rVert^2/(nq)}$ over chains and
+    model settings. Here $r_f$ contains the held-out residuals of fold $f$. Refit the winner on all
+    rows.
   quantitative: true
   parameters:
     profile: Compact bank with 12 chains or wide bank with 31 chains.
-    scale_x: Standardize X columns to unit variance before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column of the chain by its training standard deviation (divisor n
+      for ridge and n−1 for PLS).
+    scale_y: >-
+      For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge
+      predictions are unchanged by response scaling.
     heads: Regression head or family of regression heads to evaluate.
     center_y: Subtract calibration response means before fitting.
     moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
@@ -658,6 +636,7 @@ aom_pop.aom_sweep:
     ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: Candidate numbers of PLS components to evaluate.
+  validation: *pooled_cv
 
 aom_pop.calibration:
   purpose: Compare raw, scatter-corrected and transformed spectral views to select a calibration.
@@ -677,10 +656,24 @@ aom_pop.calibration:
     rank: Rank of the reduced representation used by the accelerated search. It is read only with `fast=True`.
     max_components: Largest PLS rank considered during calibration.
     branches: Raw or scatter-corrected calibration branches eligible for comparison.
-    alphas: Candidate strengths of squared-coefficient shrinkage.
+    alphas: >-
+      Explicit penalties are absolute. An empty list selects 50 logarithmically spaced factors from
+      1e-6 to 1e6 times the sum of the raw column variances (divisor n). A zero sum is replaced by
+      one.
     max_depth: Largest number of successive preprocessing operations explored in one chain.
     fast: Screen the candidate space using the accelerated calibration search.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: |-
+    The score is the arithmetic mean of the fold RMSEs.
+
+    Use a varying response. A constant response can leave no valid PLS fit.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.linear_ridge_grid:
   purpose: Generate ridge penalties scaled to the total spectral variation of the calibration rows.
@@ -697,25 +690,41 @@ aom_pop.linear_ridge_grid:
 
 aom_pop.linear_ridge_stack:
   purpose: Combine linear calibrations whose preprocessing views make complementary prediction errors.
-  when_to_use: |-
-    Combining complementary strict-linear AOM views while retaining an auditable OOF training path and a compact deployment representation.
-
-    The inner and outer fold identities are part of the estimator contract.
-
-    Meta-model selection is not an unbiased test estimate, correlated bases can destabilize weights, and nonlinear or sample-adaptive bases cannot be exported as one affine predictor.
+  when_to_use: >-
+    Combine complementary linear preprocessing operators. Assess the whole stack on independent
+    data, since the final ridge already uses the out-of-fold predictions for training.
   principle: >-
-    Tune every affine base route inside each outer training fold, assemble only its out-of-fold predictions,
-    fit a Ridge meta-head on that OOF design, refit the bases on all calibration rows, and compose the
-    fitted stack into one affine predictor.
+    For each outer fold, tune a ridge model per operator on the training rows. Use its predictions
+    for the held-out rows as inputs to a final ridge model. Refit each base model on all calibration
+    rows.
   mathematics: >-
-    Tune base models within training folds, form out-of-fold predictions for the meta-fit, and select
-    the meta ridge penalty using those predictions. Refit the base models on the full calibration data
-    before using the fitted combination.
+    If $Z_{ij}$ is the held-out prediction for sample $i$ and operator $j$, fit $y_i=b+\sum_j
+    Z_{ij}w_j$ with penalty $\alpha\sum_j w_j^2$. The final prediction applies the same weights to
+    the refitted models.
   quantitative: true
   parameters: {}
-  validation: >-
-    See the [portable fixed-view recipe](../parity/portable_stack_recipes.md#fixed-view-ridge-recipe)
-    for the qualified singleton-grid profile and the scope of its evidence.
+  validation: |-
+    Exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
+
+    See the [portable fixed-view
+    recipe](../parity/portable_stack_recipes.md#fixed-view-ridge-recipe) for the qualified
+    singleton-grid profile and the scope of its evidence.
+  direct_parameters: |-
+    | Parameter | Type | Default | Meaning |
+    |---|---|---|---|
+    | `operators` | `sequence or None` | `None` | One ridge fit per operator. The default uses the ten [calibration operators](aom_calibration.md) on raw spectra, without SNV or MSC. |
+    | `alphas` | `array or None` | `None` | Base penalties. The default multiplies 50 logarithmically spaced factors from 1e-6 to 1e6 by the sum of population variances of the training columns. |
+    | `meta_alphas` | `array or None` | `None` | Penalties for the final ridge. The same rule uses the out-of-fold predictions. |
+    | `cv` | `int` | `3` | Number of outer folds for base predictions and final tuning. |
+    | `fold_ids` | `array or None` | `None` | Outer fold number for each row, starting at zero. |
+    | `inner_cv` | `int` | `3` | Folds for tuning each base model within an outer training set. |
 
 aom_pop.linear_stack_compress:
   purpose: Collapse a fitted affine stack into one linear calibration with an intercept.
@@ -750,9 +759,10 @@ aom_pop.operator_pls_stack:
     design. Fit a ridge head with centred score columns and a centred response, both unscaled. Cross-validation
     selects the component count and ridge penalty from the stacked scores.
   mathematics: >-
-    Concatenate scores from the candidate views and fit a ridge meta-model. Candidate selection can penalize
-    the variability of fold losses and the gap between validation and training losses in addition to mean
-    validation loss.
+    Standardize each view with training standard deviations (divisor $n$). Let $L$ and $T$ be mean
+    validation and training RMSE across $F$ folds. Minimize $L+a s+b\max(0,L-T)$, where $s$ is the
+    standard deviation of validation RMSE (divisor $F-1$). The weights `std_penalty` and
+    `gap_penalty` both default to zero.
   quantitative: true
   parameters:
     gap_penalty: Weight on the gap between validation and calibration loss.
@@ -761,21 +771,32 @@ aom_pop.operator_pls_stack:
     components: Candidate numbers of latent scores contributed by each view.
     alphas: Candidate strengths of squared-coefficient shrinkage.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: |-
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.pop_pls:
   purpose: >-
     Build a PLS calibration that can use a different spectral preprocessing operator at each component.
   when_to_use: >-
-    Use when different latent directions may benefit from different spectral views. The greedy search
-    explores a finite bank and can miss the best jointly chosen sequence.
+    Use POP-PLS to study operator choice per component. The greedy search never revises a choice,
+    so it can miss the best sequence. For prediction on similar data, prefer [AOM-PLS](aom_pls.md).
+    In Supplement S7 of Beurier et al. (2026), POP-PLS had a median error 1.37 to 1.39 times that
+    of AOM-PLS.
   principle: >-
     At each component, evaluate each operator on the current continuation by cross-validation and commit
     the best extension. Compare the resulting prefixes by cross-validation and retain the best prefix
     for the final fit. X and Y are always column-centred and remain unscaled in every fold and in the refit.
   mathematics: >-
-    Given the already selected operators $(b_1,\ldots,b_{a-1})$, append the operator $b$ minimizing the
-    validation prediction error for prefix $(b_1,\ldots,b_{a-1},b)$. After growing the path, select its
-    lowest-error prefix.
+    At step $a$, append the operator with the lowest mean fold RMSE for the extended model. For
+    centred $X$ and score $t_a$, orthogonalize $p_a=X^\top t_a/(t_a^\top t_a)$ against
+    $v_1,\ldots,v_{a-1}$ and normalize the remainder to obtain $v_a$. Update the cross-product by
+    $S_a=(I-v_av_a^\top)S_{a-1}$, starting from $S_0=X^\top Y$. Refit the prefix with the lowest
+    mean fold RMSE.
   quantitative: true
   parameters:
     cv: Number of folds used to compare extensions and prefixes. The default, five, is the setting of the AOM paper.
@@ -790,18 +811,7 @@ aom_pop.pop_pls:
       window 21 degree 3), first derivatives of the same two filters, a second derivative (window 11 degree 2),
       linear and quadratic detrending, and a finite difference.
     op_params: Ordered settings for the preprocessing operations in the bank.
-  reference_notes: |-
-    **Defaults.** The compact list of nine operators, at most 15 components, five folds, centred and never
-    scaled spectra: these are the settings of the AOM paper (Beurier et al. 2026, arXiv 2605.13587). The
-    Python, R, Octave, MATLAB and JavaScript functions have the same defaults. Up to release 1.10 the
-    defaults were another bank, three components and three folds. These settings give the old results:
-
-    ```python
-    op_kinds=[0, 7, 7, 8, 8, 9, 9, 10, 15],
-    param_offsets=[0, 0, 1, 2, 4, 6, 9, 12, 15, 16],
-    op_params=[1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1],
-    max_components=3, cv=3
-    ```
+  validation: *mean_cv
 
 aom_pop.ridge_active_superblock:
   purpose: Select useful and nonredundant spectral views before fitting a combined ridge calibration.
@@ -835,6 +845,7 @@ aom_pop.ridge_active_superblock:
     keep_identity: Keep the raw spectral view in the final feature block.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: *pooled_cv
 
 aom_pop.ridge_blender:
   purpose: Average complementary ridge calibrations using weights estimated from held-out predictions.
@@ -846,25 +857,32 @@ aom_pop.ridge_blender:
     Generate OOF predictions for every strict-linear AOM Ridge candidate, solve non-negative weights constrained
     to sum to one, refit each candidate on all rows, and blend their raw-space linear coefficients.
   mathematics: >-
-    For predictions $P$ and target vector $y$, fit weights $w_b\ge0$ with $\sum_b w_b=1$ using prediction
-    error and shrinkage toward uniform weights.
+    Let $Z$ contain the held-out predictions of $m$ candidates, with the $q$ responses stacked
+    across $n$ samples. An active-set solver minimizes $\lVert y-Zw\rVert^2+\lambda\lVert
+    w-\mathbf{1}/m\rVert^2$ subject to $w\ge0$ and $\sum_j w_j=1$. The penalty is `regularizer`
+    times $\sum_{ic}(y_{ic}-\bar y_c)^2/(nq)$.
   quantitative: true
   parameters:
-    regularizer: Strength of the blending penalty toward equal weights.
+    regularizer: >-
+      Dimensionless multiplier of the mean population variance of the responses. Larger values
+      favour equal weights.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Does not change the result. With a fixed penalty, ridge coefficients follow the scale of the response, so the fit never scales it.
-    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    scale_x: >-
+      Divide each centred output column by its training standard deviation (divisor n).
     profile: Preset governing which preprocessing chains are included in the search.
     ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: *pooled_cv
 
 aom_pop.ridge_global:
   purpose: Select one preprocessing view and ridge penalty for the entire spectral calibration.
-  when_to_use: |-
-    A concise, auditable global preprocessing choice for Ridge calibration models.
-
-    It cannot model interactions among sequential operators. A low CV score after selection is optimistic unless evaluated in an outer split; only strict linear transformations can be folded back.
+  when_to_use: >-
+    Use this model to select a single operator. Section 3.3 of Beurier et al. (2026) describes
+    AOM-Ridge. The defaults here use a different operator bank, standardize columns after
+    transformation and test four fixed penalties. Set `scale_x=False` for the unscaled kernel. The
+    paper uses 50 penalties relative to the kernel.
   principle: >-
     Treat each declared strict AOM operator as a one-step chain, choose the operator and positive Ridge
     penalty by CV RMSE, then export the selected linear predictor in original input coordinates.
@@ -874,7 +892,8 @@ aom_pop.ridge_global:
     spectra $X$.
   quantitative: true
   parameters:
-    scale_x: Standardize X columns to unit variance before fitting.
+    scale_x: >-
+      Divide each centred output column by its training standard deviation (divisor n).
     scale_y: Does not change the result. With a fixed penalty, ridge coefficients follow the scale of the response, so the fit never scales it.
     ridge_lambdas: Ridge penalty strengths compared for each candidate preprocessing view.
     center_y: Subtract calibration response means before fitting.
@@ -885,20 +904,20 @@ aom_pop.ridge_global:
     center_x: Subtract calibration predictor means before fitting.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: *pooled_cv
 
 aom_pop.ridge_mkl_superblock:
   purpose: Weight spectral views by response alignment before fitting a joint ridge calibration.
-  when_to_use: |-
-    Comparing a small collection of complementary strict spectral representations with a controlled linear head.
-
-    The weighting is not equivalent to full multiple-kernel learning. The uniform fallback makes nonpositive alignments non-discriminative. Top-$k$, weights, and Ridge penalty are selected fold-locally and refit on all rows; stateful/nonlinear branches break simple coefficient replay.
+  when_to_use: >-
+    With `block_scaling="none"`, small derivative blocks can contribute little even with high
+    alignment weights. The effective ridge penalty depends on the units of X. Large values can make
+    the system numerically singular. Choose `rms` or `trace` to compare blocks on a common scale.
   principle: >-
     For each centered block $Z_b$, compute $K_b=Z_bZ_b^\top$ and its alignment $A_b=\langle K_b,Y_cY_c^\top\rangle_F/(\lVert
     K_b\rVert_F\lVert Y_cY_c^\top\rVert_F)$. The top-$k$ blocks receive simplex weights $w_b=\max(A_b,0)/\sum_b\max(A_b,0)$;
     multiplying each retained block by $\sqrt{w_b}$ before Ridge yields the final weighted superblock.
     If every retained alignment is nonpositive, the implementation uses uniform weights $1/k$ instead.
-    The sparse option selects by alignment of each kernel response with the residual. Projected
-    gradient minimizes $\lVert y-\sum_b w_b K_b y\rVert^2$ over nonnegative weights of the active set.
+    The sparse option selects by alignment of each kernel response with the residual. An active-set solver minimizes $\lVert y-\sum_b w_b K_b y\rVert^2$ over nonnegative weights of the active set.
     Normalize the fitted weights to unit sum before comparing ridge penalties across folds.
   mathematics: >-
     For each centred block $Z_b$ and centred response $Y_c$, compare $K_b=Z_bZ_b^\top$ with $Y_cY_c^\top$
@@ -926,13 +945,22 @@ aom_pop.ridge_mkl_superblock:
     alphas: Candidate strengths of squared-coefficient shrinkage.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: |-
+    By default, exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.ridge_superblock:
   purpose: Fit one ridge calibration on several complementary views of the same spectra.
-  when_to_use: |-
-    Linear calibration from multiple explicitly declared preprocessing branches.
-
-    Column scale and block width affect Ridge regularization; centering, RMS scaling and penalty selection must be fold-local. The method is restricted to the declared strict-linear branch family for raw-space replay.
+  when_to_use: >-
+    Combine several linear views of the same spectra. Block scale affects ridge shrinkage. With RMS
+    scaling this corresponds to equally scaled operator kernels as in Supplement S1.5 of Beurier et
+    al. (2026). Fit all scales within the training fold.
   principle: >-
     Create $B$ branch outputs $Z_b\in\mathbb{R}^{n\times p}$, concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times
     Bp}$, center columns, optionally RMS-scale each block, then fit Ridge on the resulting superblock.
@@ -952,6 +980,15 @@ aom_pop.ridge_superblock:
     alphas: Candidate strengths of squared-coefficient shrinkage.
     op_params: Ordered settings for the preprocessing operations in the bank.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: |-
+    By default, exact cross-validation pools all held-out residuals into one RMSE.
+
+    The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+    numbers or shuffle independent samples first.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.
 
 aom_pop.robust_hpo:
   purpose: Select a spectral preprocessing and model configuration by a declared calibration search.
@@ -959,9 +996,10 @@ aom_pop.robust_hpo:
     Use for a bounded search in which all candidates can be compared on the same contiguous folds. Interpret
     the selected candidate using outer validation or an independent test set.
   principle: >-
-    Evaluate a finite bank of strict-linear spectral chains with Ridge and/or PLS heads by contiguous-fold
-    CV RMSE, select the minimum-score tuple, refit on all calibration rows, and fold its linear coefficients
-    back to the original feature space.
+    The fixed ridge penalties are 1e-4, 0.01, 1 and 100. PLS tests 2, 4 and 8 components, plus 12 in
+    the wide profile. Spectra are centred without scaling, so the penalties depend on the units of
+    X. The search uses ordinary RMSE, with no robust weighting. It refits the winning model on all
+    training rows.
   mathematics: >-
     Compare candidate configurations using the arithmetic mean of their contiguous-fold RMSEs. Candidate
     restrictions bound the search space and can exclude a better calibration outside the bank.
@@ -970,3 +1008,9 @@ aom_pop.robust_hpo:
     profile: Preset governing which preprocessing chains are included in the search.
     heads: Regression head or family of regression heads to evaluate.
     cv: Number of validation folds used to compare calibration candidates.
+  validation: |-
+    Folds are contiguous. Shuffle independent samples first if sorted by response.
+
+    Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+    smoothing can change the level and derivatives can retain an offset. Remove offsets before
+    filtering or omit the affected channels afterwards.

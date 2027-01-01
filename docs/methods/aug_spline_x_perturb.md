@@ -4,13 +4,13 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_spline_x_perturbations_*
 
 ## Description
 
-Spline x-axis perturbation augmenter.
+Simulate small, smoothly linked deviations in the placement of wavelength channels.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `spline_degree` | `int` | `3` | Degree of the spline used for the wavelength-perturbation fit. Minimum `1`. Maximum `5`. |
+| `spline_degree` | `int` | `3` | Spline degree from one to five. Cubic interpolation is the default. Minimum `1`. Maximum `5`. |
 | `perturbation_density` | `double` | `0.05` | Relative number of anchors used for wavelength perturbation. Minimum `0.0`. |
 | `perturbation_range_min` | `double` | `-0.1` | Minimum displacement of a wavelength anchor. |
 | `perturbation_range_max` | `double` | `0.1` | Maximum displacement of a wavelength anchor. |
@@ -20,9 +20,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_spline_x_perturbations_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L33) · [`n4m_augmentation_spline_x_perturbations_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L26) · [`n4m_augmentation_spline_x_perturbations_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L36). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_spline_x_perturbations_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L33) · [`n4m_augmentation_spline_x_perturbations_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L26) · [`n4m_augmentation_spline_x_perturbations_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/splines.h#L36). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SplineXPerturbations(*, spline_degree=3, perturbation_density=0.05, perturbation_range_min=-0.1, perturbation_range_max=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2525).
+**Python (source-verified):** [`SplineXPerturbations(*, spline_degree=3, perturbation_density=0.05, perturbation_range_min=-0.1, perturbation_range_max=0.1, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2519).
 
 ```python
 from n4m.roles import SplineXPerturbations
@@ -51,7 +51,7 @@ result = n4m.procedure('augmentation.splines.spline_x_perturbations', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`SplineXPerturbations.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2633).
+**JavaScript / WASM (source-verified):** [`SplineXPerturbations.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2627).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -81,33 +81,31 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 ### Bibliographic source
 
-No canonical paper defines this random x-grid perturbation. The native implementation is a parity-oriented analogue of SciPy spline resampling.
+No canonical paper defines this random perturbation of spline knots.
 
 ### Mathematical principle
 
-Fit a not-a-knot cubic B-spline to each row. Set the number of equally spaced perturbation anchors to $\max[2,\operatorname{round}((p+4)d)]$, where d is `perturbation_density`; draw an offset at each anchor from `perturbation_range_min` to `perturbation_range_max`, linearly interpolate those offsets onto the spline knot vector, perturb the knots, and evaluate the altered spline on the original channel grid.
+Interpolate a wavelength perturbation field and evaluate the spectral spline using that field.
+
+Fit an interpolating B-spline of degree $k$ to each row. Set the number of equally spaced perturbation anchors to $\max[2,\operatorname{round}((p+k+1)d)]$, where d is `perturbation_density`; draw an offset at each anchor from `perturbation_range_min` to `perturbation_range_max`, linearly interpolate those offsets onto the spline knot vector, perturb the knots, and evaluate the altered spline on the original channel grid.
 
 ### Appropriate uses
 
-Robustness to sparse wavelength-registration errors with smooth interpolation between points.
+Simulate small, smoothly linked deviations in the placement of wavelength channels.
 
 ### Limits and validation
 
-Only `spline_degree=3` is accepted by the native constructor. Perturbed knots can become poorly ordered at excessive ranges; cubic evaluation can overshoot, and channel coordinates rather than physical wavelengths drive this API.
+Robustness to sparse wavelength-registration errors with smooth interpolation between points.
+
+Degrees 1 through 5 are available. Rows shorter than degree plus one are copied unchanged. Perturbed knots can become poorly ordered at excessive ranges; cubic evaluation can overshoot, and channel coordinates rather than physical wavelengths drive this API.
 
 ### Implementation
 
-Python role API `n4m.augmentation.splines.SplineXPerturbationAugmenter`; ABI 2 family `n4m_augmentation_spline_x_perturbations_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_spline_x_perturbations_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/splines/spline_x_perturbations.c`. No published implementation was verified for this procedure.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_x_perturbations.h
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

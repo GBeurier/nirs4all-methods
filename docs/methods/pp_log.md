@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_log_transform_*`
 
 ## Description
 
-Element-wise logarithm with optional fit-time auto-offset.
+Compress large intensity differences while keeping the fitted transform usable on nonpositive spectra.
 
 ## Parameters
 
@@ -13,13 +13,13 @@ Element-wise logarithm with optional fit-time auto-offset.
 | `base` | `double` | `0.0` | Logarithm base, with zero selecting the natural logarithm. Minimum `0.0`. |
 | `offset` | `double` | `0.0` | Constant added to all intensities before taking the logarithm. |
 | `auto_offset` | `bool` | `true` | If the minimum after the supplied offset is nonpositive, increase the offset so the shifted calibration minimum is `min_value`. |
-| `min_value` | `double` | `1e-08` | Positive replacement for nonpositive log arguments after applying the offset. Minimum `0.0`. |
+| `min_value` | `double` | `1e-08` | Positive replacement for nonpositive shifted values. Must be greater than zero. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_log_transform_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L59) · [`n4m_transform_log_transform_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L62) · [`n4m_transform_log_transform_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L49) · [`n4m_transform_log_transform_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L65) · [`n4m_transform_log_transform_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L67). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_log_transform_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L59) · [`n4m_transform_log_transform_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L62) · [`n4m_transform_log_transform_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L49) · [`n4m_transform_log_transform_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L65) · [`n4m_transform_log_transform_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L67). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LogTransform(*, base=0, offset=0, auto_offset=True, min_value=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6640).
+**Python (source-verified):** [`LogTransform(*, base=0, offset=0, auto_offset=True, min_value=1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6683).
 
 ```python
 from n4m.roles import LogTransform
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`LogTransform.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7208).
+**JavaScript / WASM (source-verified):** [`LogTransform.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7223).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -97,7 +97,7 @@ No canonical paper: this is the mathematical logarithm with an implementation-de
 
 ### Mathematical principle
 
-Transform evaluates $\log_b(x+c)$, using the natural logarithm when `base=0`. With `auto_offset`, fit chooses an offset that moves the training minimum to at least `min_value`; the same offset is reused on later data.
+Let $m=\min_{\rm calibration}(X+a)$ for the supplied offset $a$. If `auto_offset` is enabled and $m\leq 0$, increase $a$ by `min_value` minus $m$. Use the fitted offset for new values and replace any remaining nonpositive log argument with `min_value`.
 
 ### Appropriate uses
 
@@ -105,13 +105,11 @@ Compressing right-skewed positive intensities or expressing multiplicative chang
 
 ### Limits and validation
 
-Nonpositive shifted values are invalid. A data-derived offset changes interpretation and must be fit without leakage; logs are not interchangeable with physical absorbance unless the correct sign and base are used.
+A shifted value of zero or less is silently replaced by `min_value`. With the default natural logarithm and `min_value=1e-8` this gives about −18.4. A single training zero can then dominate its column.
 
 ### Implementation
 
-`n4m.transform.scaling.LogTransform` uses `n4m_transform_log_transform_*`; offset fitting and base conversion are in `preprocessing/scaling/log_transform.c`.
-
-The ABI-2 implementation is the `n4m_transform_log_transform_*` lifecycle in libn4m.
+The fitted offset is shared by all columns. Positive shifted values below `min_value` retain their own logarithm.
 
 ### Sources and provenance
 
@@ -119,19 +117,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-The primary reference uses numpy.log (fitted offset) (composed stock primitives).
-
-- Secondary: Octave log 10.3.0 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
-
-- Secondary: base::log 4.3.3 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
-
-- Secondary: ml-matrix Matrix.log 6.15.1 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
-
-Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_log_transform_learns_one_offset_and_guards_held_out_values`
+Comparison with numpy.log (fitted offset).
 
 
 ---

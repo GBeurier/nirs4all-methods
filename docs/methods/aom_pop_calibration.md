@@ -4,9 +4,9 @@ _Namespace_: **`n4m.model_selection.aom_calibration`** · _Fully-qualified_: `n4
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_model_selection_aom_calibration_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L518) · [`n4m_model_selection_aom_calibration_predict`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L525). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_aom_calibration_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L518) · [`n4m_model_selection_aom_calibration_predict`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L525). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AOMCalibration(*, head='pls', fast=False, max_components=25, alphas=(), cv=3, branches=(0, 1, 2), max_depth=1, rank=200)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L874).
+**Python (source-verified):** [`AOMCalibration(*, head='pls', fast=False, max_components=25, alphas=(), cv=3, branches=(0, 1, 2), max_depth=1, rank=200)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L871).
 
 ```python
 from n4m.roles import AOMCalibration
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMCalibration.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L854).
+**JavaScript / WASM (source-verified):** [`AOMCalibration.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L851).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +85,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `head` | `enum` | `"pls"` | Regression head fitted after the selected preprocessing. Values are `pls`, `ridge`. |
 | `fast` | `bool` | `false` | Screen the candidate space using the accelerated calibration search. |
 | `max_components` | `int` | `25` | Largest PLS rank considered during calibration. Minimum `1`. |
-| `alphas` | `double_array` | `[]` | Candidate strengths of squared-coefficient shrinkage. Minimum `0.0`. |
+| `alphas` | `double_array` | `[]` | Explicit penalties are absolute. An empty list selects 50 logarithmically spaced factors from 1e-6 to 1e6 times the sum of the raw column variances (divisor n). A zero sum is replaced by one. Minimum `0.0`. |
 | `cv` | `int` | `3` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
 | `branches` | `int_array` | `[0, 1, 2]` | Raw or scatter-corrected calibration branches eligible for comparison. Minimum `0`. Maximum `2`. |
 | `max_depth` | `int` | `1` | Largest number of successive preprocessing operations explored in one chain. Minimum `1`. Maximum `3`. |
@@ -95,19 +95,32 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical publication defines this complete ABI-2 calibration protocol. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
-Evaluate the declared raw, SNV, and MSC branches fold-locally with the strict10 operator bank, select the branch, chain, and PLS component or Ridge penalty by training-fold RMSE, then refit the selected configuration on every calibration row.
+Compare raw, SNV and MSC branches and a ten-operator bank. The accelerated search can screen with a reduced-rank representation before committing to a calibration on the selected view.
+
+A candidate combines a spectral branch, a preprocessing chain and a model setting. Compare responses predicted by each candidate on the rows excluded from its training fold and refit the selected branch, chain and setting on the full training set.
 
 ### Appropriate uses
 
-Reproducible global or screened AOM calibration when branch state, candidate identity, and the final refit must share one versioned native contract.
+Compare raw, scatter-corrected and transformed spectral views to select a calibration.
+
+Use when raw spectra, SNV and MSC branches are all plausible. Re-evaluate the selected workflow in outer validation to include search variability.
 
 ### Limits and validation
 
-The fast protocol screens candidates and does not prove that discarded candidates are inferior. Selection scores require an outer assessment, and sample-adaptive SNV or MSC branches cannot be reduced to one raw-input affine map.
+The score is the arithmetic mean of the fold RMSEs.
+
+Use a varying response. A constant response can leave no valid PLS fit.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -119,12 +132,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibrat
 
 ## Qualification
 
-The primary reference uses scipy.signal + sklearn GridSearchCV with SVD Ridge (composed stock primitives).
-Raw one-stage ten-view grid, two penalties, mean validation RMSE and full-fit predictions.
+Comparison with scipy.signal + sklearn GridSearchCV with SVD Ridge.
 
 ## Catalog note
 
-Versioned strict10 native global/Fast PLS and Ridge branch-CV protocols. Also exposes AOMRidgeRegressor, FastAOMPLSRegressor and experimental FastAOMRidgeRegressor. See docs/methods/aom_calibration.md.
+See [AOM calibration](aom_calibration.md) for branch definitions, operator settings and examples.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_calibration_contract.py`
 

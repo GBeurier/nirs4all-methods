@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_transform_wavelet_pca_*`
 
 ## Description
 
-DWT coefficient projection through PCA scores.
+Compress multiscale wavelet coefficients into scores representing their dominant centred variation.
 
 ## Parameters
 
@@ -13,15 +13,15 @@ DWT coefficient projection through PCA scores.
 | `family` | `enum` | `"haar"` | Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments. Values are `haar`, `db4`, `sym4`, `coif1`, `db2`. |
 | `mode` | `enum` | `"periodization"` | Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it. Values are `periodization`, `symmetric`, `zero`, `reflect`. |
 | `max_level` | `int` | `2` | Maximum number of wavelet decomposition stages to retain, subject to filter and data width. Minimum `0`. |
-| `n_components` | `double` | `5.0` | Number of latent components extracted (k). Minimum `0.0`. |
-| `per_level` | `bool` | `false` | Fit separate decompositions to approximation and detail bands in wavedec order. n_components is then a positive integer rank per band. |
+| `n_components` | `double` | `5.0` | At least 1 selects a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 select a fraction of the variance. Zero is invalid. With `per_level=True` use a positive integer. |
+| `per_level` | `bool` | `false` | Fit each band separately. Each count is capped at the smaller of the band width and the number of training rows minus one. |
 | `whiten` | `bool` | `false` | Rescale scores by the inverse training sample standard deviation. Unresolved directions are refused. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_wavelet_pca_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L100) · [`n4m_transform_wavelet_pca_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L106) · [`n4m_transform_wavelet_pca_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L108) · [`n4m_transform_wavelet_pca_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L113) · [`n4m_transform_wavelet_pca_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L115) · [`n4m_transform_wavelet_pca_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L110). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_wavelet_pca_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L100) · [`n4m_transform_wavelet_pca_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L106) · [`n4m_transform_wavelet_pca_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L108) · [`n4m_transform_wavelet_pca_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L113) · [`n4m_transform_wavelet_pca_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L115) · [`n4m_transform_wavelet_pca_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L110). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`WaveletPCA(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False, whiten=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7718).
+**Python (source-verified):** [`WaveletPCA(*, family='haar', mode='periodization', max_level=2, n_components=5, per_level=False, whiten=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7761).
 
 ```python
 from n4m.roles import WaveletPCA
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`WaveletPCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8400).
+**JavaScript / WASM (source-verified):** [`WaveletPCA.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8415).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -111,9 +111,7 @@ Both DWT and PCA are scale/shift sensitive; interpretation mixes bands and fitti
 
 ### Implementation
 
-`n4m.transform.wavelet.WaveletPCA` wraps `n4m_transform_wavelet_pca_*`; packing, centering, SVD, selection, and projection are in `wavelet_pca.c`.
-
-The ABI-2 implementation is the `n4m_transform_wavelet_pca_*` lifecycle in libn4m.
+By default fit the packed coefficient matrix. With `per_level=True`, fit each band separately and concatenate the scores. Each band retains at most its width or the number of training rows minus one, whichever is smaller.
 
 ### Sources and provenance
 
@@ -121,13 +119,7 @@ https://doi.org/10.1109/34.192463; https://doi.org/10.1080/14786440109462720; ht
 
 ## Qualification
 
-The primary reference uses pywt.wavedec+sklearn.decomposition (composed stock primitives).
-
-An orthonormal nonredundant transform preserves the centered sample Gram matrix and singular values.
-The complete analytic invariant of the fixture.
-
-Compare to the stated analytic result within the tolerance asserted by the witness.
-`bindings/python/tests/test_s17a_analytic_witnesses.py:test_orthonormal_wavelet_decomposition_preserves_the_sample_gram`
+Comparison with pywt.wavedec+sklearn.decomposition.
 
 
 ---

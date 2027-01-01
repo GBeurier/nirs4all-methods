@@ -1,12 +1,12 @@
-# `enpls_fs` — n4m.feature_selection.wrapper.enpls_fs
+# `enpls_fs` — Ensemble PLS feature importance
 
-_Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feature_selection.wrapper.enpls_fs` · _Catalog id_: `selection.enpls_fs`
+_Python_ `n4m.roles.EnplsFs` · _Catalogue ID_ `selection.enpls_fs`
 
 ## API surface
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8037).
+**Python (source-verified):** [`EnplsFs(*, top_k=None, max_components=0, cv_folds=5, n_runs=500, ratio=0.8, resampling='mc', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8081).
 
 ```python
 from n4m.roles import EnplsFs
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8700).
+**JavaScript / WASM (source-verified):** [`EnplsFs.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8715).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -88,7 +88,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `max_components` | `int` | `0` | Maximum candidate rank. Zero uses the dimension and CV-fold limit. Minimum `0`. |
 | `cv_folds` | `int` | `5` | Number of randomly assigned cross-validation folds within each replicate. Minimum `2`. |
 | `n_runs` | `int` | `500` | Number of replicate coefficient vectors aggregated into the importance scores. Minimum `2`. |
-| `ratio` | `double` | `0.8` | Row fraction for Monte Carlo sampling. The row count rounds to even at exact ties. Minimum `0.0`. Maximum `1.0`. |
+| `ratio` | `double` | `0.8` | Row fraction in (0, 1] for Monte Carlo sampling. Exact ties round to even. |
 | `resampling` | `enum` | `"mc"` | Monte Carlo samples distinct rows. Bootstrap draws the original row count with replacement. Values are `mc`, `boot`. |
 | `seed` | `int` | `0` | Seed for native row samples and CV segments. Minimum `0`. |
 
@@ -102,23 +102,46 @@ Xiao, N., Cao, D.-S., Li, M.-Z. & Xu, Q.-S. (2025). *enpls: Ensemble Partial Lea
 
 ### Mathematical principle
 
-Fit a sequence of PLS1 models on resampled rows. Autoscale each replicate's predictors with its sample standard deviations. Choose the component count by adjusted CV RMSEP over positive component counts. The adjusted MSEP adds the full-fit training MSE to PRESS/n and subtracts the fold-size-weighted all-row MSE of the fold fits. Score feature j as |mean(b_j)|/sd(b_j), with sample SD over the resampled coefficients. The coefficient matrix is on the replicate-standardized predictor scale.
+Fit a PLS1 model to each Monte Carlo subset or bootstrap replicate. Autoscale the predictors within the replicate and choose the component count by adjusted cross-validation prediction error, excluding the intercept-only model. Rank predictors by the absolute mean of their standardised coefficients divided by their sample standard deviation over the replicate fits.
+
+For a selected component count, let $b_{rj}$ be the fitted coefficient for feature $j$ in
+replicate $r$. The importance score is
+
+$$
+I_j = \frac{|\bar b_j|}{\sqrt{\sum_r (b_{rj}-\bar b_j)^2/(B-1)}}.
+$$
+
+For model $a$, the adjusted CV MSEP is
+$\mathrm{PRESS}_a/n+\mathrm{SSE}_{\mathrm{full},a}/n-\sum_f n_f\mathrm{SSE}_{f,\mathrm{all},a}/n^2$.
+The held-out fold size is $n_f$, and $\mathrm{SSE}_{f,\mathrm{all},a}$ evaluates the fold fit
+on all replicate rows.
 
 ### Appropriate uses
 
-Rank bands or descriptors by the magnitude and persistence of their PLS coefficients under row resampling. Choose top_k on training data before evaluating a new calibration.
+Quantify how consistently a PLS regression assigns a large coefficient to each predictor when the calibration rows vary.
 
 ### Limits and validation
 
-One numeric response. Constant columns in a replicate prevent scaling. Correlated bands can exchange importance. The serial enpls 6.1.1 enpls.fs implementation is primary. Bootstrap and Monte Carlo comparisons cover ordered selection, tuned components, coefficients and importance. The package returns scores in input order and ranks them for display.
+Use for spectral or molecular descriptors whose importance should persist under resampling. A constant predictor in any replicate prevents autoscaling and stops the fit.
+
+The comparison with serial enpls 6.1.1 uses three examples covering both resampling modes. It checks component counts, coefficients, importance and rank. The largest absolute differences were $5.36\times10^{-12}$ for coefficients and $2.10\times10^{-10}$ for importance. Every replicate must have varying predictors.
 
 ### Implementation
 
-Python uses `n4m.roles.method_class('selection.enpls_fs')(top_k=...)` and R uses `n4m::n4m_constructor('selection.enpls_fs')(top_k=...)`. Both use the generic selector fit and transform declared in [estimator.h](../abi/estimator_roles.md) (`cpp/include/n4m/estimator.h`). Set max_components=0 for the CV rank limit, cv_folds=5 and n_runs=500 by default. resampling='mc' uses ratio=0.8 by default and rounds ties to even, while resampling='boot' samples n rows with replacement. seed drives the native stream. Optional draws contain all row samples, then all CV permutations, with zero-based positions.
+The calculation is implemented in `cpp/src/core/enpls_selection.cpp`.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/enpls_selection.cpp
+
+## Qualification
+
+Comparison with [enpls::enpls.fs 6.1.1](https://doi.org/10.32614/CRAN.package.enpls).
+
+**Compared outputs**  
+Replicate coefficients, absolute mean/SD importance, and exact descending top-k selection.
+
+`benchmarks/cross_binding/tests/test_enpls_fs_reference.py:test_enpls_fs_live_reference`
 
 ## Catalog note
 
@@ -127,7 +150,7 @@ resampled calibration sets. Each replicate standardizes X with sample SD,
 centers y and chooses the first positive component count minimizing adjusted
 CV RMSEP. Importance is abs(mean coefficient) divided by sample SD across
 replicates. The selector returns the first top_k features in descending score
-order, breaking ties by input index. The primary enpls.fs returns the score
+order, breaking ties by input index. In enpls 6.1.1, enpls.fs returns the score
 vector and the coefficient matrix. Its print method supplies the score order.
 The serial CRAN implementation is the published specification for the
 concrete defaults; the Cao et al. paper supplies the population-model basis.

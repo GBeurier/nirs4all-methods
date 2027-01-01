@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, clip_lower=None, clip_upper=None, clip_tolerance=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3395).
+**Python (source-verified):** [`SpectralEventsQc(*, valid_mask=(), axis_basis='index', axis_values=(), outlier_threshold=8, clip_lower=None, clip_upper=None, clip_tolerance=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3401).
 
 ```python
 from n4m.roles import SpectralEventsQc
@@ -92,7 +92,7 @@ Detecting narrow local irregularities and declared sensor-limit occupancy while 
 
 ### Limits and validation
 
-A derivative event is not proof of detector splice or cosmic-ray causation. Fewer than three eligible differences cannot establish the row scale. Missing bands are not bridged. Unknown sensor bounds make clipping unavailable; observed extrema alone do not prove clipping.
+A narrow absorption band can trigger spike counts in every spectrum. Use `spectral_population_events_qc` to compare each band across spectra. A derivative event is not proof of detector splice or cosmic-ray causation. Fewer than three eligible differences cannot establish the row scale. Missing bands are not bridged. Unknown sensor bounds make clipping unavailable; observed extrema alone do not prove clipping.
 
 ### Implementation
 

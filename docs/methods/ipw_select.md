@@ -1,54 +1,76 @@
 # `ipw_select` — IPW — Iterative Predictor Weighting
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel::ipw_pls)
+ · Package comparison with `preset="plsvarsel"`.
 
 ## Description
 
-IPW-PLS iterative predictor weighting
+Prune wavelengths iteratively using the importance of their PLS regression coefficients.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `10` | Number of latent components extracted (k). Minimum `1`. |
-| `n_iterations` | `int` | `10` | Number of selection iterations or Monte-Carlo passes. Minimum `1`. |
-| `threshold` | `double` | `0.01` | Cutoff on normalized coefficient-and-scale importance used during iterative pruning. Minimum `0.0`. Maximum `1.0`. |
+| `n_iterations` | `int` | `10` | Maximum number of successive PLS fits and weight updates. Minimum `1`. |
+| `threshold` | `double` | `0.01` | Minimum normalized importance to keep, from zero inclusive to one exclusive. |
 | `scale` | `bool` | `true` | Standardize predictor and response columns before computing the IPW importance path. |
 | `seed` | `int` | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `preset` | `enum` | `"none"` | The plsvarsel preset uses the original column standard deviations for both initialization and updates even with scaling. Changing column units can then change the selection. Values are `none`, `plsvarsel`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `plsvarsel` | plsVarSel IPW_pls, importance multiplied by the standard deviation before scaling | — | — |
 
 ## Explanations
 
 ### Bibliographic source
 
-Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
+Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. DOI [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
 
 ### Mathematical principle
 
-With s the column standard deviations of X, the weights start at z = s / Σ s (X and y standardized when `scale` is true). Each iteration fits kernel PLS on X · z with ten random cross-validation segments, takes the number of components at the first minimum of the CV PRESS, and sets z = |b| s / Σ |b| s from its regression coefficients b. Weights below `threshold` are set to 0; when every weight vanishes, only the largest is kept and the iterations stop early. The selection is the set of weights at or above `threshold` after `n_iterations`.
+Use at least ten rows, one varying response and varying predictors. With `scale=True`, standardize X and y and start with equal weights. Each iteration multiplies the columns by their weights and fits kernel PLS. Choose the first minimum of PRESS in ten random folds. Update weights and set those below the threshold to zero. If all would vanish, return the first highest-ranked predictor and stop.
+
+Let $s_j=1$ after autoscaling. Otherwise use the original sample standard deviation (divisor $n-1$). Start at $s_j/\sum_k s_k$. For coefficients $b_j$ of the weighted design, update to $|b_j|s_j/\sum_k |b_k|s_k$. Keep final weights at or above the threshold.
 
 ### Appropriate uses
 
-Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.
+Prune wavelengths iteratively using the importance of their PLS regression coefficients.
 
 ### Limits and validation
+
+Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.
 
 The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance. It takes one response: select for each target.
 
 ### Implementation
 
-`cpp/src/core/ipw_selection.cpp`, the regression-coefficient filter (`filter = "RC"`). Primary reference: R plsVarSel 0.10 `ipw_pls` (pls 2.8-5); no secondary reference. The direct C function takes `n_components`, `n_iterations`, `threshold`, `scale` and the `seed` of the CV segments. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The calculation is implemented in `cpp/src/core/ipw_selection.cpp`.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ipw_selection.cpp).
 
+## Qualification
+
+Comparison with [plsVarSel::ipw_pls 0.10.0](https://cran.r-project.org/package=plsVarSel) using `preset="plsvarsel"`.
+
+**Compared outputs**  
+Selected variables and the importance weights per iteration.
+
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ipw_plsvarsel`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L485) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L625). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L485) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L625). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`IPW(*, n_components=10, n_iterations=10, threshold=0.01, scale=True, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8244).
+**Python (source-verified):** [`IPW(*, n_components=10, n_iterations=10, threshold=0.01, scale=True, seed=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8288).
 
 ```python
 from n4m.roles import IPW
@@ -60,7 +82,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2007).
+**R (source-verified):** [`n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2007).
 
 ```r
 library(n4m)
@@ -84,7 +106,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`IPW.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8903).
+**JavaScript / WASM (source-verified):** [`IPW.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8920).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -118,17 +140,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — plsVarSel::ipw_pls (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: ipw_pls with the regression-coefficient filter, CV segment draws recorded. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ipw_plsvarsel`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

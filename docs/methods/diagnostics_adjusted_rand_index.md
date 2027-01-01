@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.clustering`** · _Fully-qualified_: `n4m.metrics.clu
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_adjusted_rand_index`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L243). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_adjusted_rand_index`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L243). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`AdjustedRandIndex(*, trivial_partition='undefined')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2705).
+**Python (source-verified):** [`AdjustedRandIndex(*, trivial_partition='undefined')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2699).
 
 ```python
 from n4m.roles import AdjustedRandIndex
@@ -14,7 +14,7 @@ from n4m.roles import AdjustedRandIndex
 result = AdjustedRandIndex().run(X, labels=labels, groups=groups)
 ```
 
-Use one sample per row. Assign an integer label to each row. Give each row an integer group code.
+Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Assign an integer label to each row. Give each row an integer group code.
 
 **R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L957).
 
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.adjusted_rand_index', X, struct(), [], [], a
 
 Use one row per sample and one column per feature. Provide integer labels for each sample. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2835).
+**JavaScript / WASM (source-verified):** [`AdjustedRandIndex.run(X, undefined, { labels, groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2829).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -45,7 +45,7 @@ await n4m.loadModule();
 const result = new n4m.AdjustedRandIndex().run(X, undefined, { labels, groups });
 ```
 
-Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. Assign an integer label to each row. Give each row an integer group code.
+Use matrices with rows, cols and a row-major Float64Array named data. Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Assign an integer label to each row. Give each row an integer group code.
 
 **Rust (source-verified):** [`n4m::roles::run_procedure`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/rust/n4m/src/roles.rs).
 
@@ -80,7 +80,7 @@ From the contingency table $n_{ij}$ of two labelings with row sums $a_i$ and col
 
 ### Appropriate uses
 
-Measuring the agreement of two clusterings of the same rows, for example HDBSCAN partitions on subsamples when assessing cluster stability.
+The role requires X only for the row count. Pass any matrix with one row per sample. Measuring the agreement of two clusterings of the same rows, for example HDBSCAN partitions on subsamples when assessing cluster stability.
 
 ### Limits and validation
 

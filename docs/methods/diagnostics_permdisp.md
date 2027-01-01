@@ -4,9 +4,9 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permdisp` · _Cata
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_permdisp`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L544). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_stats_permdisp`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L544). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Permdisp(*, n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3138).
+**Python (source-verified):** [`Permdisp(*, n_permutations=999, seed=None, bias_adjust=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3132).
 
 ```python
 from n4m.roles import Permdisp
@@ -16,7 +16,7 @@ result = Permdisp().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_permdisp(n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1065).
+**R (source-verified):** [`n4m_permdisp(n_permutations = 999L, seed = NULL, bias_adjust = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1065).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.permdisp', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3332).
+**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3330).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -71,8 +71,18 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. Use one i
 |---|---|---|---|
 | `n_permutations` | `int` | `999` | Number of permutations of the centroid-distance ANOVA residuals. Minimum `0`. Maximum `1000000`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
+| `bias_adjust` | `bool` | `true` | Multiply distances by $\sqrt{m/(m-1)}$ for groups of size $m>1$ before computing F. |
+| `preset` | `enum` | `"none"` | The vegan_2_7_3 preset uses unadjusted distances as in vegan 2.7.3. Values are `none`, `vegan_2_7_3`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `vegan_2_7_3` | vegan 2.7.3, betadisper(type = centroid) with its default bias.adjust = FALSE, and permutest | `bias_adjust=false` | — |
 
 ## Explanations
 
@@ -82,7 +92,7 @@ Anderson (2006), *Distance-based tests for homogeneity of multivariate dispersio
 
 ### Mathematical principle
 
-Each row's Euclidean distance $z_i$ to its group centroid is computed, then a one-way ANOVA $F$ compares the groups' mean distances. As in vegan `betadisper(type = "centroid")` and `permutest`, the Monte Carlo test permutes the ANOVA residuals $z_i-\bar z_{g(i)}$ over all rows, refits and counts permuted $F\ge F_{obs}-\sqrt{\epsilon}$.
+By default, multiply each Euclidean distance to the group centroid by $\sqrt{m/(m-1)}$ for groups of size $m>1$. A singleton has distance zero. Compare mean distances by one-way ANOVA. Permute the centred within-group residuals across all rows to obtain the reference distribution of F.
 
 ### Appropriate uses
 
@@ -90,11 +100,11 @@ Reporting whether groups differ in spread, alongside a PERMANOVA whose location 
 
 ### Limits and validation
 
-The residual-permutation test is approximate. Dispersion differences neither validate nor invalidate exchangeability or a PERMANOVA result. Only centroids are offered (not the spatial median variant). Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1. Workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
+The residual-permutation test is approximate. Estimating a centroid from its own rows shortens distances most in small groups. The correction reduces this bias. In a simulation with equal spread, groups of 4 and 20 rows and 50 columns, the unadjusted test rejected 50% of runs at the 5% level. Applying the correction reduced this to 8.8%. Prefer balanced groups or a few principal components. Only centroid distances are available. Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation. A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1. Workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
 
 ### Implementation
 
-The ABI-2 symbol `n4m_stats_permdisp` in `n4m/metrics.h` is implemented in `cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsPermdisp`. The generic procedure can replay the residual permutations generated by vegan 2.7.3. The two recorded designs agreed within 3.8e-14 absolute across their distances and ANOVA outputs.
+The role uses `bias_adjust=True`. The `vegan_2_7_3` preset and direct C function `n4m_stats_permdisp` use unadjusted distances, as in vegan 2.7.3 with `bias.adjust=FALSE`.
 
 ### Sources and provenance
 
@@ -110,7 +120,7 @@ Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum 
 
 ## Catalog note
 
-Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. Vegan is compared with type=centroid and bias.adjust=FALSE.
+Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. bias_adjust multiplies the distances of a group of m rows by sqrt(m/(m-1)), as vegan does with bias.adjust=TRUE. Without it, unequal groups with many columns give many false positives. The preset vegan_2_7_3 and the C function n4m_stats_permdisp leave the distances unadjusted.
 
 
 _See also_: [methods index](index.md).

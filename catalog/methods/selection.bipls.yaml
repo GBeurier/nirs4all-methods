@@ -44,7 +44,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. DOI [10.1002/cem.893](https://doi.org/10.1002/cem.893)."
-notes: "Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.\n\n64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14."
+notes: "The comparison with mdatools 0.15.0 uses `preset=\"mdatools\"` (simpls_stepwise), one response and matching folds and interval bounds. There is no package comparison for the default nipals_segments search.\n\n64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14."
 c_surface:
   - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"

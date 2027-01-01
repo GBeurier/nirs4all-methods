@@ -13,9 +13,9 @@ your language, install the package, then follow the worked example.
 | JavaScript (browser) | `npm install @nirs4all/methods`, then follow the [JavaScript guide](../bindings/js.md) |
 | Rust | `cargo add n4m@0.8`, then follow the [Rust guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m) |
 
-Every language calls the same validated C++ core, so the methods and their
-results are the same whichever you choose. These lines install version 1.11
-(crate `n4m` 0.8 in Rust). [What is new](whats_new.md) lists its changes.
+The bindings share a native core. The commands above use the versions
+available from each registry. [What is new](whats_new.md) describes the
+1.11 release and version 0.8 of the Rust crate.
 
 ## A first calibration on spectra (Python)
 
@@ -28,7 +28,7 @@ check its predictions.
 column per wavelength. With your own data you would read a file, for example
 `spectra = np.loadtxt("spectra.csv", delimiter=",")`. Here we simulate 80
 spectra between 1100 and 2500 nm: a fixed band at 1700 nm, a water band at
-1940 nm whose height follows the water content, and the multiplicative and
+1940 nm whose height follows the water content (in percent), and the multiplicative and
 additive scatter effects seen in real diffuse reflectance.
 
 ```python
@@ -45,9 +45,11 @@ offset = rng.normal(0, 0.05, size=(80, 1))
 spectra = scatter * pure + offset + rng.normal(0, 5e-4, size=(80, 300))
 ```
 
-**Preprocess.** Standard normal variate (SNV) removes the scatter differences
-between samples, and a Savitzky–Golay first derivative removes the remaining
-baseline and sharpens the bands.
+**Preprocess.** Standard normal variate (SNV) centres and scales each
+spectrum. This removes a constant offset and a positive multiplicative
+factor in the absence of noise. The 15-channel Savitzky–Golay filter fits
+a quadratic and estimates its first derivative per channel. Divide by the
+wavelength spacing in nanometres for a derivative per nanometre.
 
 ```python
 from n4m.transform.scatter import SNV
@@ -58,7 +60,8 @@ derivative = SavitzkyGolay(window_length=15, polyorder=2, deriv=1).fit_transform
 ```
 
 **Split.** The Kennard–Stone algorithm chooses calibration samples that cover
-the spectral space evenly and keeps a quarter of the samples for validation.
+the spectral space by successively adding distant spectra. The remaining
+20 spectra form a validation set chosen using the predictors.
 
 ```python
 from n4m.model_selection.splitters import KennardStone
@@ -76,13 +79,12 @@ from n4m.estimators.regression.latent import PLS
 model = PLS(n_components=3).fit(derivative[train], water[train])
 predicted = model.predict(derivative[test]).ravel()
 rmsep = np.sqrt(np.mean((predicted - water[test]) ** 2))
-print(f"RMSEP = {rmsep:.2f} % water")  # RMSEP = 0.09 % water
+print(f"RMSEP = {rmsep:.2f} percentage points")  # RMSEP = 0.09 percentage points
 ```
 
 **Compare with a package you know.** If scikit-learn is installed, its PLS
-regression with its default settings gives the same predictions, to about
-1e-13. The method pages report this kind of comparison for every published
-reference.
+regression with three components gives a maximum absolute difference of
+about `1.7e-13` percentage points on this example with scikit-learn 1.9.1. Rounding can vary.
 
 ```python
 from sklearn.cross_decomposition import PLSRegression
@@ -91,14 +93,14 @@ reference = PLSRegression(n_components=3).fit(derivative[train], water[train])
 print(np.max(np.abs(reference.predict(derivative[test]).ravel() - predicted)))
 ```
 
-The [Python guide](../bindings/python.md) lists every method and the
-separately packaged `pls4all` subset, which contains only the PLS models.
+The [Python guide](../bindings/python.md) introduces the full package and the
+separately packaged `pls4all` subset.
 
 ## The same methods in other languages
 
-Each language section below installs the package and runs a short example.
-The method names and parameters follow the conventions of each language; the
-[catalogue](../methods/index.md) gives them on every method page.
+Use the installation instructions above.
+The method names and parameters follow the conventions of each language; see the
+[catalogue](../methods/index.md) for individual methods.
 
 ### R
 

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ReflectanceFromReferences(*, white_reference=None, dark_reference=(), as_percent=False, clip='none', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7240).
+**Python (source-verified):** [`ReflectanceFromReferences(*, white_reference=None, dark_reference=(), as_percent=False, clip='none', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7283).
 
 ```python
 from n4m.roles import ReflectanceFromReferences
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply a white reference value for each channel.
 
-**JavaScript / WASM (source-verified):** [`ReflectanceFromReferences.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7933).
+**JavaScript / WASM (source-verified):** [`ReflectanceFromReferences.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7948).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -117,7 +117,7 @@ The counts must share integration time, averaging and gain, or be normalized (ra
 
 ### Implementation
 
-The native `preprocessing.signal_conversion.reflectance_from_references` transformer is exposed as ReflectanceFromReferences in Python and JS and as n4m_reflectance_from_references in R. The qualification tools can compare matched sample, white and dark inputs with independent R readers and vendor output.
+The default leaves the ratio unclipped. The `plantcv` preset clips it to [0, 1] before the optional percentage conversion.
 
 ### Sources and provenance
 
@@ -125,22 +125,9 @@ https://doi.org/10.1016/j.rse.2007.08.001; https://github.com/GBeurier/nirs4all-
 
 ## Qualification
 
-Primary reference: plantcv.hyperspectral.calibrate 4.7.
-Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.
+Comparison with [plantcv.hyperspectral.calibrate 4.7](https://docs.plantcv.org/en/v4.7/calibrate/).
 
-[Package source or manual](https://docs.plantcv.org/en/v4.7/calibrate/)
-
-preset=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
-
-Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.
-Complete calibrated spectra including clipping on both ends.
-
-9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
-
-## Catalog note
-
-Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. clip=unit_interval clips the fractional result to [0,1] before unit conversion (default none: the unclipped ratio); preset=plantcv sets it (PlantCV 4.7 calibrate). Width-only WTD1 state; N4ME replays the references.
+The `plantcv` preset clips out-of-range reflectances. The default leaves them unchanged.
 
 
 _See also_: [methods index](index.md).

@@ -1,12 +1,11 @@
 # `sparse_simpls` — Sparse SIMPLS (Chun & Keleş 2010)
 
 _Group_: **Sparse** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
-Sparse SIMPLS with soft-threshold lambda
-
-> **Registry note** — R `spls` 2.3.2 (Chun & Keles 2010) is the canonical external reference. The in-tree NumPy port `SparseSimplsPythonReference` provides a hermetic alternative when R is unavailable.
+Sparse SIMPLS with soft-threshold lambda.
 
 ### Parameters
 
@@ -23,30 +22,38 @@ Chun, H. & Keleş, S. (2010). *Sparse partial least squares regression for simul
 
 ### Mathematical principle
 
-The default sparse path follows the Chun--Keles/R `spls` pattern. At each step a cross-covariance direction Z is soft-thresholded at $\eta\max_j|Z_j|$; nonzero variables are accumulated, ordinary SIMPLS is refitted on that active union, and Y is deflated for the next component. The final model is therefore a SIMPLS refit on the selected columns, not merely a permanently thresholded weight vector.
+Centre X and Y and scale both to unit sample standard deviation. Soft-threshold each cross-covariance direction relative to its largest absolute entry. Refit SIMPLS on the union of active variables and deflate the response before the next component.
+
+For current direction $z$ and relative sparsity fraction $\eta$, use weights $\operatorname{sgn}(z_j)\max(|z_j|-\eta\max_i|z_i|,0)$. Refit on the accumulated nonzero support before updating the response residual.
 
 ### Appropriate uses
 
-Joint linear prediction and variable screening when a compact wavelength set is required.
+Sparse SIMPLS with soft-threshold lambda.
+
+Use for joint calibration and wavelength screening. Validate the sparsity threshold and component count together.
 
 ### Limits and validation
 
-The selected set depends on eta and component count; the default Chun--Keles-style path differs from the optional legacy thresholding path.
+For comparison with R spls 2.3-2, use `scale.y=TRUE` and restore the response units after prediction. Its default `scale.y=FALSE` can change the fit for several responses.
 
 ### Implementation
 
-The standard branch is implemented in `cpp/src/core/model.cpp`. Setting the legacy compatibility switch selects the older per-component absolute-threshold algorithm, so results from the two branches are not interchangeable.
+The fit accumulates selected wavelengths across components.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
+## Qualification
+
+Comparison with R spls::spls with SIMPLS.
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_sparse_simpls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_sparse_simpls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SparseSIMPLS(*, n_components=2, sparsity_lambda=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5336).
+**Python (source-verified):** [`SparseSIMPLS(*, n_components=2, sparsity_lambda=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5372).
 
 ```python
 from n4m.roles import SparseSIMPLS
@@ -82,7 +89,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SparseSIMPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5742).
+**JavaScript / WASM (source-verified):** [`SparseSIMPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5754).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -115,17 +122,6 @@ let predictions = model.predict(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.python_chun_keles_spls`** (python · python) — `chun_keles_spls` 1.0 · strict (rmse_rel ≤ 1e-08) — In-tree NumPy port of Chun & Keles 2010 sparse PLS (the default `pls2` / `simpls` configuration of R `spls::spls`). Verified against the R 2.3.2 package on the parity cells.
-
-- 📐 **`ref.r_spls`** (R · r) — `spls` 2.3.2 · strict (rmse_rel ≤ 1e-08) — R `spls` 2.3.2 (Chun & Keles). Predicts via the regression coefficient matrix from sparse-thresholded SIMPLS.
-
-:::
 
 ### Benchmarks
 

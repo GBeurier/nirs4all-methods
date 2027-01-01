@@ -2,12 +2,12 @@
 filters.composite:
   purpose: Combine spectral quality and leverage flags into one calibration-row decision.
   when_to_use: >-
-    Require all enabled criteria to pass when both spectral quality and leverage matter. Use the permissive
-    union rule when one accepted criterion suffices.
+    The mode names refer to rejection. `any` is strict and `all` is permissive. If leverage is enabled
+    and PCA is used, set a positive `leverage_n_components`. This includes data with at least as many
+    columns as rows.
   principle: >-
-    Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it ($m_i=\bigwedge_km_{ki}$);
-    mode `any` keeps it iff at least one child does ($m_i=\bigvee_km_{ki}$). An empty child list keeps
-    every row.
+    Each child returns a mask of rows to keep. Mode `any` rejects a row if any child rejects it. Mode
+    `all` rejects a row only if all children reject it. With no children every row passes.
   mathematics: >-
     For keep masks $m_1$ and $m_2$, a row passes all policies when $m_1\land m_2$ and passes at least
     one policy when $m_1\lor m_2$.
@@ -21,8 +21,8 @@ filters.composite:
     leverage_absolute_threshold: Override the calibrated leverage reference cutoff with a fixed cutoff.
     quality_max_nan_ratio: Largest allowable fraction of missing bands in a row.
     quality_check_inf: Does not change which rows pass. A row with an infinite intensity has no defined variance, so the variance check rejects it in every case.
-    mode: Require every enabled detector to pass a spectrum, or accept a spectrum passing at least one.
-    leverage_n_components: Number of scores used for leverage when using a PCA representation.
+    mode: Reject a row if any detector rejects it (`any`) or only if every detector rejects it (`all`).
+    leverage_n_components: Set a positive count for PCA, including when columns equal or outnumber rows.
     quality_max_value: Optional upper bound on the intensities of an accepted spectrum.
     quality_min_value: Optional lower bound on the intensities of an accepted spectrum.
     quality_max_zero_ratio: Largest allowable fraction of exactly zero intensities.
@@ -46,25 +46,23 @@ filters.correlation:
   quantitative: true
   parameters:
     threshold: Strict cutoff on absolute correlation when no top count is requested.
-    top_k: >-
-      Retain this many wavelengths with the largest absolute correlations, taking precedence over the
-      threshold.
+    top_k: Keep the largest absolute correlations. Set to -1 to use the threshold instead.
 
 filters.high_leverage:
   purpose: Identify calibration spectra with unusually influential predictor coordinates.
-  when_to_use: |-
-    Detecting calibration samples geometrically remote from the fitted X design space.
-
-    When rows are not greater than columns, requested hat mode silently uses PCA. Leverage measures influence geometry, not spectral quality or response error, and thresholds are training-distribution dependent.
+  when_to_use: >-
+    With at least as many columns as rows, even hat mode uses PCA. PCA requires a positive
+    `n_components`. Choose a small count for spectra. Keeping all $n-1$ centred directions can make the
+    leverages nearly equal.
   principle: Measure each observation’s leverage in the selected predictor or score representation.
   mathematics: >-
-    Hat mode computes $h_i=x_i^T(X^TX+10^{-10}I)^{-1}x_i$ after optional centering. PCA mode computes
-    leverage in retained score space; `n_components<=0` selects $\min(n-1,p,50)$. Unless `absolute_threshold`
-    in (0,1) is supplied, the cutoff is `threshold_multiplier` times mean training leverage. Rows at or
-    below the cutoff are kept.
+    After optional centring, hat mode uses $h_i=x_i^T(X^TX+\lambda I)^{-1}x_i$ with
+    $\lambda=10^{-10}\operatorname{tr}(X^TX)/p$ for $p$ columns. PCA mode measures leverage in the
+    retained score space. Rows pass at or below twice the mean training leverage by default. Change
+    `threshold_multiplier` or set `absolute_threshold` in (0, 1).
   quantitative: true
   parameters:
-    n_components: Number of latent components extracted (k).
+    n_components: Required positive count for PCA, including when columns equal or outnumber rows.
     threshold_multiplier: Multiplier on the mean leverage reference level.
     center: Centre spectra on the calibration means before assessing leverage.
     method: Measure leverage with the hat matrix or from retained principal component scores.
@@ -72,10 +70,10 @@ filters.high_leverage:
 
 filters.spectral_quality:
   purpose: Remove spectra with missing, flat or physically implausible signals before calibration.
-  when_to_use: |-
-    Rejecting empty, flat, non-finite, saturated, or out-of-range acquisitions before modeling.
-
-    Thresholds are scale- and representation-specific. NaNs count as nonzero for the zero-ratio rule, and a row can pass these syntactic checks while remaining chemically implausible.
+  when_to_use: >-
+    The default minimum variance of $10^{-8}$ requires a population standard deviation of at least
+    $10^{-4}$ across nonmissing channels. Lower `min_variance` for small signals such as absorbance
+    derivatives.
   principle: >-
     Evaluate row-level rules for missingness, exact zeros, intensity variation and magnitude. Keep a spectrum
     when all enabled rules pass.
@@ -119,14 +117,14 @@ filters.variance:
   quantitative: true
   parameters:
     threshold: Strict population-variance cutoff in squared measurement units.
-    top_k: Number of features to retain.
+    top_k: Keep the largest variances. Set to -1 to use the threshold instead.
 
 filters.x_outlier:
   purpose: Flag spectra whose multivariate geometry is unusual within the calibration population.
-  when_to_use: >-
-    Use a global method for departures from the overall calibration cloud and LOF for points isolated
-    relative to their own neighbourhood. Validate flags against sample provenance and expected chemical
-    extremes.
+  when_to_use: |-
+    On clean Gaussian data with four variables, the default robust Mahalanobis rule rejected about 36%, 22% and 6.5% of rows in simulations with 30, 50 and 120 samples. The nominal rate is 2.5%. With `preset="robustbase_0_99"` the observed rates were 19%, 11% and 6.5%. R robustbase 0.99.7 gave about 20%, 12% and 4.5% in the same comparison. For four variables, prefer at least about 100 samples and check the flagged spectra.
+
+    Even on clean data, the default PCA rules flag about 5% of calibration rows. Isolation Forest and LOF flag about 10%. Ties can change these fractions. Both reject every row when all scores equal the cutoff. Set `threshold` explicitly or adjust `contamination` for Isolation Forest and LOF.
   principle: >-
     The default Mahalanobis rule compares the covariance-adjusted distance with a chi-square-derived limit.
     The robust version estimates a high-coverage low-spread subset. PCA residual and leverage modes flag
@@ -188,7 +186,7 @@ filters.y_outlier:
     Filtering y narrows the calibration domain and can bias validation. Z score assumes a meaningful mean/scale; IQR and MAD can degenerate on tied values. Fit bounds only on the training partition.
   principle: >-
     Test responses against IQR fences, standard-deviation or MAD-based cutoffs, or percentile bounds.
-    Flag the observation according to the chosen response rule.
+    Reject rows with a missing response.
   mathematics: >-
     With sample quartiles $Q_1,Q_3$, IQR fences are $Q_1-k(Q_3-Q_1)$ and $Q_3+k(Q_3-Q_1)$. Standardized-deviation
     and MAD rules compare the magnitude of the centred response to their corresponding scale. Percentile
@@ -199,7 +197,7 @@ filters.y_outlier:
     preset: The feature_engine_1_9 preset refuses a zero fitted span for the selected trimming method. Its threshold is 1.5 for every rule.
     threshold: >-
       Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected
-      rule. 0 takes the published value of the rule: 1.5 for iqr, 3 for zscore, and 3.5 for mad
+      rule. Zero selects 1.5 for iqr, 3 for zscore and 3.5 for mad
       (Iglewicz and Hoaglin 1993, with the MAD multiplied by 1.4826).
     method: Select the statistic used to estimate acceptable bounds on the calibration response.
     lower_percentile: Lowest accepted response quantile for the percentile rule.

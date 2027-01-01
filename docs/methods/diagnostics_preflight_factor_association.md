@@ -4,9 +4,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_preflight_factor_association`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L449). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_preflight_factor_association`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L449). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightFactorAssociation(*, categorical=False, n_permutations=0, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3257).
+**Python (source-verified):** [`PreflightFactorAssociation(*, categorical=False, n_permutations=0, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3263).
 
 ```python
 from n4m.roles import PreflightFactorAssociation
@@ -68,7 +68,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `categorical` | `bool` | `false` | Use the contingency table statistic for categorical targets. |
-| `n_permutations` | `int` | `0` | Number of target permutations for the randomization test. Minimum `0`. |
+| `n_permutations` | `int` | `0` | Zero returns NaN for the p-value. Use at least 999 permutations for a test. Minimum `0`. |
 | `seed` | `int` | `0` | Seed for the target permutation sequence. Minimum `0`. |
 
 ## Explanations
@@ -87,7 +87,7 @@ Screen acquisition batches or instrument identifiers for possible confounding be
 
 ### Limits and validation
 
-Unrestricted permutations require exchangeable units. Repeated scans of one physical specimen violate that assumption.
+With `n_permutations=0` (default), the p-value is NaN. For $B>0$ permutations, $p=(1+b)/(1+B)$, where $b$ counts permuted $\eta^2$ or $V^2$ values at least as large as the observed value within $\sqrt{\epsilon}$ of double precision. Use at least 999 permutations and exchangeable observations. Repeated scans of the same specimen violate exchangeability.
 
 ### Implementation
 

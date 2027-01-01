@@ -1,11 +1,10 @@
 # `sipls_select` — siPLS — Synergy Interval PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (iToolbox sipls.m)
 
 ## Description
 
-siPLS synergistic interval selection
+Find complementary wavelength intervals whose combination improves cross-validated prediction.
 
 ### Parameters
 
@@ -14,7 +13,7 @@ siPLS synergistic interval selection
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
 | `interval_width` | `int` | `10` | Width (in variables) of each contiguous spectral interval. Minimum `1`. |
 | `combination_size` | `int` | `2` | Number of intervals combined into the synergistic siPLS subset. Minimum `1`. |
-| `cv` | `int` | `3` | Number of cross-validation folds used for comparing candidate calibrations. Minimum `2`. |
+| `cv` | `int` | `3` | Number of folds. Without fold_ids, folds are contiguous blocks of rows. Shuffle sorted data first or supply fold_ids. Minimum `2`. |
 
 ## Explanations
 
@@ -26,21 +25,27 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### Mathematical principle
 
-Enumerate combinations of spectral intervals and choose the combination giving the lowest cross-validation error at its selected PLS component count.
+Partition channels into disjoint intervals of the declared width. Retain the final shorter interval, if present. Compare PLS models on each candidate combination of intervals using the same validation folds and identify the first minimum.
+
+For $K$ disjoint intervals and a fixed combination size $k$, evaluate the declared candidate combinations of $k$ intervals out of $K$. With exhaustive search there are $\binom Kk$ combinations before accounting for component counts or folds.
 
 ### Appropriate uses
 
-Evaluating combinations of a small number of spectral intervals for interpretable regional models.
+Find complementary wavelength intervals whose combination improves cross-validated prediction.
 
 ### Limits and validation
 
+Evaluating combinations of a small number of spectral intervals for interpretable regional models.
+
 Combination count grows rapidly and results depend on the initial interval grid and validation split.
 
-50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16.
+In 50 comparisons the selected columns agreed exactly. The largest absolute difference across the numerical outputs was $1.39\times10^{-16}$.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/sipls_selection.cpp`.
+The calculation is implemented in `cpp/src/core/sipls_selection.cpp`.
+
+iToolbox sipls.m 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba. One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.
 
 ### Sources and provenance
 
@@ -48,23 +53,19 @@ Current implementation: [cpp/src/core/sipls_selection.cpp](https://github.com/GB
 
 ## Qualification
 
-Primary reference: iToolbox sipls.m 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba.
-One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.
+Comparison with [iToolbox sipls.m 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba](https://github.com/ucph-chemometrics/iToolbox/blob/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba/iToolbox/sipls.m).
 
-[Package source or manual](https://github.com/ucph-chemometrics/iToolbox/blob/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba/iToolbox/sipls.m)
-
-One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.
+**Compared outputs**  
 Selected variables and direct IntComb, minComb, minRMSE and minPLSC fields.
 
-50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary`
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_sipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L460). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_sipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L460). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SiPLS(*, n_components=2, interval_width=10, combination_size=2, cv=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8643).
+**Python (source-verified):** [`SiPLS(*, n_components=2, interval_width=10, combination_size=2, cv=3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8697).
 
 ```python
 from n4m.roles import SiPLS
@@ -100,7 +101,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9336).
+**JavaScript / WASM (source-verified):** [`SiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9354).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -134,17 +135,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — iToolbox sipls.m (GNU Octave, authors-code): 50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

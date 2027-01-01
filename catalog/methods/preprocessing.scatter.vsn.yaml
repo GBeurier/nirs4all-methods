@@ -71,13 +71,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Rabatel, G., Marini, F., Walczak, B. and Roger, J.-M. (2020). VSN: Variable sorting for normalization. Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164"
-notes: >-
-  Stochastic training-only RANSAC frequency weights. Paper defaults use a fixed affine model,
-  automatic tolerance and weighted SNV. Correction auto dispatches to weighted EMSC for paper
-  polynomial orders and weighted detrending and standardization for MATLAB. Use preset=matlab
-  for inclusive consensus and all-variable votes on empty pairs. Also set weight_power=2
-  for the full automatic search. The nirapi secondary has known divergences in the candidate, voting and
-  normalization rules. Use correlation_weighted_snv for the historical correlation profile.
+notes: "For nirapi VSN, remove duplicate spectra to avoid endless retries and convert integer inputs to floating point before correction. The nirapi_1_0_integer preset reproduces integer truncation."
 c_surface:
   - "n4m_transform_vsn_create_v2"
   - "n4m_transform_vsn_destroy_v2"

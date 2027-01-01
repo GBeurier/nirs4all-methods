@@ -12,16 +12,16 @@ Stratified split using K equal-width or quantile bins of ``y``.
 |---|---|---|---|
 | `test_size` | `double` | `0.25` | Fraction of observations assigned to the held-out partition. Minimum `0.0`. Maximum `1.0`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
-| `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `1`. |
+| `n_bins` | `int` | `5` | Number of target value intervals considered when balancing the split. Minimum `2`. |
 | `strategy` | `enum` | `"uniform"` | Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints. Values are `uniform`, `quantile`, `kmeans`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_selection_kbins_stratified_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L134) · [`n4m_model_selection_kbins_stratified_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L138) · [`n4m_model_selection_kbins_stratified_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L139). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_selection_kbins_stratified_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L134) · [`n4m_model_selection_kbins_stratified_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L138) · [`n4m_model_selection_kbins_stratified_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L139). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KBinsStratified(*, test_size=0.25, seed=None, n_bins=5, strategy='uniform')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9155).
+**Python (source-verified):** [`KBinsStratified(*, test_size=0.25, seed=None, n_bins=5, strategy='uniform')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9209).
 
 ```python
 from n4m.roles import KBinsStratified
@@ -51,7 +51,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`KBinsStratified.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9918).
+**JavaScript / WASM (source-verified):** [`KBinsStratified.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9936).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +85,7 @@ No single paper defines this composition of discretization and stratified shuffl
 
 ### Mathematical principle
 
-Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`) edges. Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
+Discretize y into `n_bins` using equal widths, quantiles or one-dimensional k-means. Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
 
 ### Appropriate uses
 
@@ -93,7 +93,7 @@ Preserving an approximate continuous-target distribution in one random train/tes
 
 ### Limits and validation
 
-Sparse or repeated y values can collapse bins or leave too few members for stratification. Output index order is shuffled, not sorted, and only y drives the split. The current Python binding requires y with shape `(n_samples, 1)`; its generic 1-D promotion produces shape `(1, n_samples)` and the ABI rejects it.
+A single extreme response can leave just one row in an occupied uniform bin. Each occupied bin needs at least two rows. Try `strategy="quantile"` or fewer bins. The Python role accepts a one-dimensional response. Use a single response per row.
 
 ### Implementation
 

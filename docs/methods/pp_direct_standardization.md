@@ -4,20 +4,20 @@ _Group_: **Signal transforms** · _C ABI_: `n4m_domain_adaptation_direct_standar
 
 ## Description
 
-Direct standardization transfer map between paired instruments.
+Transfer spectra between instruments by estimating a map from jointly measured calibration standards.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `fit_intercept` | `bool` | `true` | Fit an additive shift between the paired source and target spectra. |
-| `ridge` | `double` | `0.0` | Nonnegative squared-coefficient penalty stabilizing the transfer regression. Minimum `0.0`. |
+| `ridge` | `double` | `0.0` | Squared-coefficient penalty on slopes only. A fitted intercept is unpenalized. Minimum `0.0`. |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L220) · [`n4m_domain_adaptation_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L222) · [`n4m_domain_adaptation_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L224) · [`n4m_domain_adaptation_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L230) · [`n4m_domain_adaptation_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L227). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_domain_adaptation_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L220) · [`n4m_domain_adaptation_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L222) · [`n4m_domain_adaptation_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L224) · [`n4m_domain_adaptation_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L230) · [`n4m_domain_adaptation_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L227). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DirectStandardization(*, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7478).
+**Python (source-verified):** [`DirectStandardization(*, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7521).
 
 ```python
 from n4m.roles import DirectStandardization
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`DirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8152).
+**JavaScript / WASM (source-verified):** [`DirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8167).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -95,7 +95,7 @@ Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument sta
 
 ### Mathematical principle
 
-Using n paired source and target spectra, DS fits a global affine map $X_s F+\mathbf{1}a\approx X_t$. Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·‖X_s‖ (X_s before centring, whose rounding they would otherwise fit), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS. With `fit_intercept=false` the rows are not centred. With `ridge > 0` the normal equations are regularized, including the intercept coefficient.
+Fit one linear map from paired source spectra to target spectra of the same shape. A positive ridge penalty shrinks the slopes and leaves the fitted intercept free.
 
 ### Appropriate uses
 
@@ -103,13 +103,11 @@ Transferring a calibration between instruments or measurement conditions when re
 
 ### Limits and validation
 
-It requires paired samples and assumes one global linear relation. With many wavelengths the map can overfit unless regularized; extrapolation beyond transfer standards is unsafe. Methods releases before 1.7.0 returned an arbitrary exact fit, not the minimum-norm map, when n − 1 ≤ p.
+The map can overfit when channels outnumber standards. Check it on independent pairs before extrapolating.
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.DirectStandardization` and the generic role wrap `n4m_domain_adaptation_direct_standardization_*`; the SVD-based fit is in `cpp/src/c_api/c_api_advanced.cpp`.
-
-The ABI-2 implementation is the `n4m_domain_adaptation_direct_standardization_*` lifecycle in libn4m.
+With an intercept, centre both matrices on the paired standards and restore the target mean after prediction. Without an intercept, use the uncentred matrices. A zero or numerically unresolved penalty gives the minimum-norm least-squares fit.
 
 ### Sources and provenance
 
@@ -117,18 +115,9 @@ https://doi.org/10.1021/ac00023a016;https://github.com/GBeurier/nirs4all-methods
 
 ## Qualification
 
-Primary reference: specProc::ds + predict 0.9.0.
+Comparison with [specProc::ds + predict 0.9.0](https://cran.r-project.org/web/packages/specProc/refman/specProc.html).
+
 Matched paired standards, fit_intercept=True, ridge=0; use all singular values above specProc's relative tolerance 1e-8.
-
-[Package source or manual](https://cran.r-project.org/web/packages/specProc/refman/specProc.html)
-
-R 4.3.3, direct package fit and S3 predict on held-out source rows.
-
-32 transfer pairs and five held-out source rows, with exact and noisy targets.
-Complete held-out array.
-
-Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 1.13687e-13 and relative 1.80429e-12.
-`benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer`
 
 
 ---

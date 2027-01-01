@@ -1,12 +1,11 @@
 # `opls` — Orthogonal PLS (OPLS)
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
-Orthogonal PLS (Trygg & Wold 2002)
-
-> **Registry note** — Bioconductor `ropls::opls` is the external OPLS reference; convergence and orthogonal-component conventions may differ.
+Separate response-predictive and response-orthogonal variation in a supervised spectral calibration.
 
 ### Parameters
 
@@ -27,34 +26,40 @@ Trygg, J. & Wold, S. (2002). *Orthogonal projections to latent structures (O-PLS
 
 ### Mathematical principle
 
-OPLS rotates the standard PLS latent space so that a single direction captures all $\mathbf{Y}$-correlated variation while the remaining components capture $\mathbf{Y}$-orthogonal structural variation in $\mathbf{X}$. The resulting decomposition $\mathbf{X} = \mathbf{t}_p\mathbf{p}_p^{\top} + \mathbf{T}_o\mathbf{P}_o^{\top} + \mathbf{E}$ separates the **predictive component** $\mathbf{t}_p$ from the orthogonal block $\mathbf{T}_o$, which absorbs spectroscopic baselines, scatter and other nuisance factors that confound interpretation of the predictive loading.
+With predictive rank $r$, extract $k-r$ orthogonal components and then $r$ regression components from the filtered X. At each orthogonal step, estimate a predictive weight on the current X, remove its direction from the X loading, and use the resulting orthogonal direction to deflate the block. With one response, the predictive weight is proportional to $X^\top y$. With multiple responses, use the leading left singular direction of $X^\top Y$ and regress all response columns on the predictive scores.
 
-Numerically OPLS proceeds by NIPALS-deflating $\mathbf{X}$ against directions orthogonal to $\mathbf{X}^{\top}\mathbf{y}$ before each new predictive component is extracted. Predictions are identical to those of a one-component PLS on the orthogonal-corrected $\mathbf{X}$; the value is in **the interpretation of the loadings**, not in better predictions per se.
-
-OPLS shines in metabolomics and process spectroscopy where the spectra carry strong systematic but non-predictive variation; in those settings the single-vector predictive loading is far easier to relate to biology / chemistry than a multi-component PLS loading matrix.
+For the default predictive rank one and total component count $k$, decompose the model-space predictor matrix as $X=t_p p_p^\top+T_oP_o^\top+E$, where $T_o$ contains $k-1$ orthogonal scores and $t_p$ is the single retained predictive score. In the multiresponse fit that score represents the leading cross-covariance direction after filtering, while other directions may also carry response-associated variation.
 
 ### Appropriate uses
 
-Separating X variation correlated with Y from orthogonal spectral variation for interpretation and linear prediction.
+Separate response-predictive and response-orthogonal variation in a supervised spectral calibration.
 
-### Limits and validation
+Separating X variation correlated with Y from orthogonal spectral variation for interpretation and linear prediction.
 
 Orthogonal filtering is supervised and must be fitted inside each validation fold; it does not make the final predictor nonlinear.
 
+### Limits and validation
+
+With one response and one predictive component, OPLS rotates the latent space for interpretation. Its predictions match PLS with the same total component count and preprocessing. The fit fails if the requested components exceed the available rank. Check the rank in each training fold.
+
 ### Implementation
 
-`Algorithm.OPLS`, `Solver.NIPALS` and `Deflation.ORTHOGONAL`. Primary: R `ropls::opls` 1.34.0 for one response, one predictive and one orthogonal component. Centered-only and autoscaled profiles pass on held-out predictions, with max absolute 9.4e-15 at atol 1e-12 + rtol 1e-10.
+The comparison with R ropls 1.34.0 uses one response, one predictive component and one orthogonal component. Both centred and autoscaled fits are compared on held-out spectra.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Comparison with [R ropls::opls with one predictive and one orthogonal component](https://doi.org/10.1002/cem.695).
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_model_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/n4m.h#L437). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`OPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, pls_components=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4830).
+**Python (source-verified):** [`OPLS(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, pls_components=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4852).
 
 ```python
 from n4m.roles import OPLS
@@ -91,7 +96,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`OPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5184).
+**JavaScript / WASM (source-verified):** [`OPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5190).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -126,15 +131,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **`ref.r_ropls`** (R · r) — `ropls` 1.34.0 · strict (rmse_rel ≤ 1e-08) — Bioconductor `ropls::opls` — OPLS reference. Permutations and plotting are disabled in benchmark timing; ropls still requires crossvalI >= 1 for a finite Q2 path.
-
-:::
 
 ### Benchmarks
 

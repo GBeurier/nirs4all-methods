@@ -13,16 +13,16 @@ Hat-matrix or PCA score-space leverage filter.
 | `method` | `enum` | `"hat"` | Measure leverage with the hat matrix or from retained principal component scores. Values are `hat`, `pca`. |
 | `threshold_multiplier` | `double` | `2.0` | Multiplier on the mean leverage reference level. |
 | `absolute_threshold` | `double` | `NaN` | Use a fixed leverage cutoff instead of scaling a calibration reference level. |
-| `n_components` | `int` | `0` | Number of latent components extracted (k). Minimum `0`. |
+| `n_components` | `int` | `0` | Required positive count for PCA, including when columns equal or outnumber rows. Minimum `0`. |
 | `center` | `bool` | `true` | Centre spectra on the calibration means before assessing leverage. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_high_leverage_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L75) · [`n4m_outlier_detection_high_leverage_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L61) · [`n4m_outlier_detection_high_leverage_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L69) · [`n4m_outlier_detection_high_leverage_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L71) · [`n4m_outlier_detection_high_leverage_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L73) · [`n4m_outlier_detection_high_leverage_threshold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L79). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_high_leverage_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L75) · [`n4m_outlier_detection_high_leverage_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L61) · [`n4m_outlier_detection_high_leverage_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L69) · [`n4m_outlier_detection_high_leverage_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L71) · [`n4m_outlier_detection_high_leverage_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L73) · [`n4m_outlier_detection_high_leverage_threshold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L79). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HighLeverageFilter(*, method='hat', threshold_multiplier=2, absolute_threshold=None, n_components=0, center=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3619).
+**Python (source-verified):** [`HighLeverageFilter(*, method='hat', threshold_multiplier=2, absolute_threshold=None, n_components=0, center=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3625).
 
 ```python
 from n4m.roles import HighLeverageFilter
@@ -100,7 +100,7 @@ Rousseeuw & van Zomeren (1990), *Unmasking Multivariate Outliers and Leverage Po
 
 ### Mathematical principle
 
-Hat mode computes $h_i=x_i^T(X^TX+10^{-10}I)^{-1}x_i$ after optional centering. PCA mode computes leverage in retained score space; `n_components<=0` selects $\min(n-1,p,50)$. Unless `absolute_threshold` in (0,1) is supplied, the cutoff is `threshold_multiplier` times mean training leverage. Rows at or below the cutoff are kept.
+After optional centring, hat mode uses $h_i=x_i^T(X^TX+\lambda I)^{-1}x_i$ with $\lambda=10^{-10}\operatorname{tr}(X^TX)/p$ for $p$ columns. PCA mode measures leverage in the retained score space. Rows pass at or below twice the mean training leverage by default. Change `threshold_multiplier` or set `absolute_threshold` in (0, 1).
 
 ### Appropriate uses
 
@@ -108,7 +108,7 @@ Detecting calibration samples geometrically remote from the fitted X design spac
 
 ### Limits and validation
 
-When rows are not greater than columns, requested hat mode silently uses PCA. Leverage measures influence geometry, not spectral quality or response error, and thresholds are training-distribution dependent.
+With at least as many columns as rows, even hat mode uses PCA. PCA requires a positive `n_components`. Choose a small count for spectra. Keeping all $n-1$ centred directions can make the leverages nearly equal.
 
 ### Implementation
 

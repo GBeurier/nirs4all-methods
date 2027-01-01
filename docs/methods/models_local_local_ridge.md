@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.local`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LocalRidge(*, k=50, alpha=1, local_weight_beta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4311).
+**Python (source-verified):** [`LocalRidge(*, k=50, alpha=1, local_weight_beta=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4317).
 
 ```python
 from n4m.roles import LocalRidge
@@ -73,23 +73,29 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11](https://arxiv.org/abs/2605.13587).
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). See Supplement S7, Tables S11–S14.
 
 ### Mathematical principle
 
-Select the training rows nearest to each query in kernel distance, solve ridge on the corresponding training submatrix and optionally blend with global ridge. The largest inner products with the query do not identify the nearest rows.
+Centre X and Y using all training rows. Select the nearest training spectra by increasing squared Euclidean distance, breaking ties by row index. Each local ridge system uses the global means and has no separate local intercept.
+
+With the linear kernel $K$, the squared distance of training row $t$ to query $q$ is $K(q,q)-2K(q,t)+K(t,t)$. For centered training data and index set $I$, solve $C_I=(X_I X_I^\top+\alpha I_k)^{-1}Y_I$. Let $f_I(z)=z X_I^\top C_I$. Predict $\bar Y+\beta f_I(z)+(1-\beta) f_{all}(z)$. The zero-penalty case uses the minimum-norm solution.
 
 ### Appropriate uses
 
-Compare locality on training-only partitions. The published local ablation can perform worse than global ridge. Keep an independent evaluation set.
+Blend query-local and global ridge predictions in one training-fitted representation.
+
+Evaluate a fixed local candidate on independent query spectra. The local variant can perform worse than global ridge. Compare on validation rows before choosing the neighborhood size.
 
 ### Limits and validation
 
-Fix the training representation before querying. A distance tie favors the earlier training row.
+Two campaign designs (seven neighbours, penalty 0.8, 18 held-out rows) pass against scikit-learn 1.9.1 NearestNeighbors with KernelRidge and against a NumPy solve of the Gram submatrix, with a maximum absolute difference of 2.3e-16. The binding tests also cover the blend with the global model.
 
 ### Implementation
 
-A fixed candidate returns predictions and the effective neighbor count. The caller owns fold identities, branch training and selection across candidates.
+The distance and the regression use the same calibration origin.
+
+Beurier et al. (2026), Supplement S7, Tables S11–S14, report mixed results for local models. Compare with global ridge on held-out data.
 
 ### Sources and provenance
 
@@ -97,14 +103,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblo
 
 ## Qualification
 
-The primary reference uses numpy.argsort and numpy.linalg.solve on centered kernel submatrices (composed stock primitives).
-Centered linear training and cross kernels with positive ridge penalty and the k nearest rows in kernel distance, without ties at rank k.
-
-- Secondary: scikit-learn KernelRidge on a selected centered Gram matrix 1.9.1 (`equivalent-on-domain`). The k nearest rows in linear kernel distance, positive penalty, training-only means. NearestNeighbors chooses the rows.
+Comparison with numpy.argsort and numpy.linalg.solve on centered kernel submatrices.
 
 ## Catalog note
 
-Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation. The neighbors are the nearest rows. nirs4all-aom 0.10.4 took the largest inner products and is no longer a reference.
+Neighbour selection uses squared Euclidean distances. Local regression retains the global training means.
 
 
 _See also_: [methods index](index.md).

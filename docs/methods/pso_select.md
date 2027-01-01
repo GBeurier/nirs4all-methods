@@ -1,23 +1,22 @@
 # `pso_select` — PSO-PLS — Particle Swarm Optimisation
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
 
 ## Description
 
-PSO-PLS — Binary Particle Swarm variable selection (§48)
+Search wavelength masks collectively to find compact spectral calibrations with low validation error.
 
 ### Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). Minimum `1`. |
-| `n_swarm` | `int` | `30` | Number of particles in the binary PSO swarm. Minimum `1`. |
-| `n_iterations` | `int` | `50` | Number of selection iterations or Monte-Carlo passes. Minimum `1`. |
+| `n_swarm` | `int` | `30` | Number of binary particles. Use at least two. |
+| `n_iterations` | `int` | `50` | Number of swarm updates. Including the initial positions gives n_iterations + 1 evaluations of the swarm. Minimum `1`. |
 | `w` | `double` | `0.729` | PSO inertia weight on the previous-velocity term. |
 | `c1` | `double` | `1.494` | PSO cognitive (personal-best) acceleration coefficient. |
 | `c2` | `double` | `1.494` | PSO social (global-best) acceleration coefficient. |
-| `v_max` | `double` | `4.0` | Velocity clipping bound for binary PSO. Minimum `0.0`. |
+| `v_max` | `double` | `4.0` | Strictly positive bound on the magnitude of each velocity. |
 | `cv` | `int` | `3` | Number of cross-validation folds used for comparing candidate calibrations. Minimum `2`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -27,44 +26,42 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ### Bibliographic source
 
-Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the particle swarm algorithm*. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: [https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE ICNN 1995, vol. 4, 1942–1948. [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
+Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the particle swarm algorithm*. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104–4108. DOI [https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE ICNN 1995, vol. 4, 1942–1948. [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
 
 ### Mathematical principle
 
-Each of the `n_swarm` particles is a binary mask over the p variables with a continuous velocity. Positions start uniform on {0, 1} and velocities uniform on [−`v_max`, `v_max`]. Each step evaluates every particle by the CV RMSE of PLS on its variables; a personal best moves only on a strictly smaller RMSE, and the global best is updated once the whole swarm is evaluated (synchronous). The velocity becomes clamp(w v + c1 r1 (pbest − x) + c2 r2 (gbest − x), ±`v_max`) and each bit is set when a uniform draw is below the sigmoid 1 / (1 + e^(−v)). Declared repair, outside the paper: a mask with fewer than `n_components` variables gets random unselected variables turned on until it has `n_components`. The selection is the global-best mask.
+Search binary wavelength subsets by moving a particle swarm according to validation performance.
+
+Each of the `n_swarm` particles is a binary mask over the p variables with a continuous velocity. Positions start uniform on {0, 1} and velocities uniform on [−`v_max`, `v_max`]. Each step evaluates every particle by the CV RMSE of PLS on its variables; a personal best moves only on a strictly smaller RMSE, and the global best is updated once the whole swarm is evaluated (synchronous). The velocity becomes clamp(w v + c1 r1 (pbest − x) + c2 r2 (gbest − x), ±`v_max`) and each bit is set when a uniform draw is below the sigmoid 1 / (1 + e^(−v)). A mask with fewer than `n_components` variables gets random unselected variables turned on until it has `n_components`. The selection is the global-best mask.
 
 ### Appropriate uses
 
-Population-based exploration of binary wavelength masks under a PLS cross-validation RMSE.
+Search wavelength masks collectively to find compact spectral calibrations with low validation error.
 
 ### Limits and validation
 
-Binary PSO has no global-optimum guarantee and can overfit the queried folds; masks with fewer than n_components variables are completed by a declared repair outside the paper.
+Population-based exploration of binary wavelength masks under a PLS cross-validation RMSE.
+
+The search can overfit the validation folds. Without `fold_ids`, folds are contiguous blocks of rows. Shuffle sorted data first or supply `fold_ids`. A constant response is refused.
+
+A test with two particles forces empty subsets. With inertia and both accelerations set to zero, the search repairs the subsets four times and returns columns 1 and 4.
 
 ### Implementation
 
-The selector scores each mask by PLS CV RMSE. The fitted result exposes the count of minimum-size repairs.
+The calculation is implemented in `cpp/src/core/pso_selection.cpp`.
+
+No published implementation was verified for this combination of binary swarm search and PLS cross-validation.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/pso_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pso_selection.cpp).
 
-## Qualification
-
-No published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties.
-
-Two particles, zero inertia and acceleration, with injected draws forcing empty masks.
-Exact repaired support [1, 4] and four repairs.
-
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_minimum_size_repair`
-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_pso_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L283). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_feature_selection_pso_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L283). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PSO(*, n_components=2, n_swarm=30, n_iterations=50, w=0.729, c1=1.494, c2=1.494, v_max=4, cv=3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8384).
+**Python (source-verified):** [`PSO(*, n_components=2, n_swarm=30, n_iterations=50, w=0.729, c1=1.494, c2=1.494, v_max=4, cv=3, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8438).
 
 ```python
 from n4m.roles import PSO
@@ -100,7 +97,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PSO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9058).
+**JavaScript / WASM (source-verified):** [`PSO.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9076).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -134,15 +131,6 @@ let transformed = model.transform(&ctx, x_new)?;
 ```
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
 
 ### Benchmarks
 

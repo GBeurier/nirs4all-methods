@@ -1,13 +1,13 @@
 # Stochastic PLS selectors against their published implementations
 
-A verified selector uses one **primary reference** for its published-reference verdict. The reference runs the authors' implementation or an established package on the declared profile. Other published implementations are
-**secondary references**: their status (equivalent, equivalent-on-domain, known-divergence) is documented and never
-changes the verdict.
+The comparisons below use published implementations on specific parameter
+settings. For current primary and secondary references, consult the
+<a href="../validation.html">validation matrix</a> and the [protocol](../benchmarks/protocol.md).
 
 ## Recorded draws
 
-A random selector can only be compared exactly when both sides use the same random numbers. The harness runs the
-reference with its random calls recorded:
+A shared seed can produce different draws in different libraries. The driver
+records the random calls made by the reference.
 
 - R: `base::sample`, `stats::runif` and `stats::rnorm` are traced;
 - GNU Octave: path-first shadows of `rand`, `randn`, `randperm`, `randi` and `randsample`;
@@ -16,165 +16,73 @@ reference with its random calls recorded:
 The records become the native `draws` fit input (ABI 2.29, `N4M_FIT_INPUT_DRAWS`). With `draws`, the role
 consumes one record per random call in its documented order instead of its SplitMix64 stream, and refuses a record
 of the wrong length or domain, a missing record and an unconsumed record. Without `draws`, the selector stays
-deterministic per `seed`. The selected variables and the exposed criteria (test errors, frequencies, RMSECV
-traces, stabilities) must then agree within **atol 1e-12 + rtol 1e-10**, elementwise.
+deterministic per `seed`. When selection is compared, the driver checks the selected indices exactly.
+Continuous criteria such as RMSECV use an elementwise allowance of
+`1e-12 + 1e-10 × |reference|`.
 
-## Reference per selector
+## Choosing the comparison
 
-| Method | Paper | Primary reference | Secondary references (status) |
-|---|---|---|---|
-| `selection.bve` | Mehmood et al. 2011 | R plsVarSel 0.10 `bve_pls` (pls 2.8-5) | none |
-| `selection.rep` | Mehmood et al. 2011 | R plsVarSel 0.10 `rep_pls` | none |
-| `selection.ipw` | Forina et al. 1999 | R plsVarSel 0.10 `ipw_pls` | none |
-| `selection.st` | Sæbø et al. 2008 | No published implementation verified | The native witness checks the unshrunk one-component fit |
-| `selection.cars` | Li et al. 2009 | libPLS 1.95 `carspls` (originalVersion 1), GNU Octave | auswahl CARS (known-divergence: different sampling and fold design; not run); R carsAlgo 0.5.0 (known-divergence: own feature budget and weighted draws); R enpls 6.1.1 (known-divergence: ensemble importance, no CARS elimination) |
-| `selection.random_frog` | Li, Xu and Liang 2012 | libPLS 1.95 `randomfrog_pls`, GNU Octave | auswahl RandomFrog (known-divergence: own proposal chain) |
-| `selection.irf` | Yun et al. 2013 | libPLS 1.95 `irf` (the authors' code), GNU Octave; 70 lane cases in the deterministic lane, recorded draws injected (`selector_references/libpls_irf.py`) | stock `irf` on its own Octave stream (known-divergence: another chain); auswahl IntervalRandomFrog (known-divergence: fixed interval count, own CV and draws); former R `pls::simpls.fit` composition (known-divergence: fixed components, three-fold plan, top-k union) |
-| `selection.ga` | Leardi 2000; Leardi and Lupiáñez González 1998 | Leardi's `gapls.m` (genpls.zip), GNU Octave | R plsVarSel `ga_pls` via genalg (known-divergence: different GA design) |
-| `selection.vissa` | Deng et al. 2014, Analyst 139:4836 | Authors' MATLAB code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links), GNU Octave | auswahl VISSA (known-divergence: fixed `n_features_to_select`, scikit-learn PLS without component optimisation, integer-truncated frequencies) |
-| `selection.scars` | Zheng et al. 2012 | No published implementation verified | — |
-| `selection.pso` | Kennedy and Eberhart 1997 | No published implementation verified | The native witness checks minimum-size repair |
-| `selection.uve` | Centner et al. 1996 | No published implementation verified for the default jackknife profile | R plsVarSel `mcuve_pls` for the Monte Carlo compatibility profile |
-| `selection.emcuve` | Han et al. 2008 | No published implementation verified | Secondary MCUVE stage control below |
-| `selection.stability` | Cai, Li and Shao 2008 (MC-UVE) | libPLS 1.95 `mcuvepls`, GNU Octave, for reliability scores and signed rank | R plsVarSel `mcuve_pls` (known-divergence: Centner's UVE with artificial noise variables); R pls `simpls.fit` fold restatement (known-divergence: the former native rule) |
-| `selection.iriv` | Yun et al. 2014 | Stock libPLS 1.95 `iriv`, GNU Octave with statistics `ranksum` | — |
-| `selection.randomization` | Phipson and Smyth 2010 (permutation p-value) | No published implementation verified | — |
+| Operation | Reference used by the driver | What to check |
+| --- | --- | --- |
+| CARS | libPLS 1.95 `carspls` in Octave | Compare the elimination path with the same folds, component choice and pretreatment. The `libpls_1_95` preset ranks coefficients in the original predictor units. |
+| GA-PLS | Leardi's `gapls.m` in Octave | Match the evaluation budget and replay the random choices. |
+| BVE, REP and IPW | R plsVarSel | Match the removal or reweighting rule. IPW has a `plsvarsel` preset. |
+| IRF and IRIV | libPLS 1.95 | Check autoscaling at each step. Native IRIV continues with backward elimination below five variables. The `libpls_1_95` preset refuses the small sampling round. |
+| Stability | libPLS `mcuvepls` | Compare the reliability scores and signed ranks. An extra cutoff to form a subset is a separate choice. |
+| UVE | R plsVarSel `mcuve_pls` | A Monte Carlo comparison covers that profile only. The default jackknife estimates stability from different fits. |
 
-Notes on individual selectors:
+## Run the comparison
 
-- **EMCUVE.** The EMCUVE stage check calls `plsVarSel::mcuve_pls` 0.10.0 with one component and
-  recorded leave-one-out subsets. With shared unit-range noise, `max_abs`,
-  no cutoff ties and enough selections to bypass the package fallback, the
-  real reliability magnitudes, cutoff and selected indices agree at the
-  published-reference budget. The package uses unit-range noise, chooses
-  components by LOO within each subset, uses a strict cutoff and fills small
-  selections. These are known divergences from the Han defaults.
-  [Package documentation](https://rdrr.io/cran/plsVarSel/man/mcuve_pls.html).
-
-- **IRF.** `irf.m` returns its first ten ranked windows and fails below ten windows; the lane profiles narrow the
-  window so every design keeps ten, and skip the 30 × 6 design. The native has no such limit. The final RMSECV
-  scan over the top-j unions always centres X, as `irf.m` does whatever the pretreatment.
-- **VISSA.** The later File Exchange version of VISSA (BSD-2, August 2014) is a different procedure, not a
-  correction of the code the paper links, and is not ported.
-- **SCARS.** The choices left open in the paper are listed in `cpp/src/core/scars_selection.hpp`.
-- **PSO.** A mask with fewer than `n_components` variables gets random unselected variables turned on until it has
-  `n_components`. This **declared repair** is not part of the published binary PSO. Its draws come from the draw
-  source like every other random call, and the number of repaired positions is reported as the scalar `n_repairs`.
-  A native witness injects empty masks and checks the four exact repairs.
-- **UVE and EMCUVE.** The artificial variables are `noise_scale · U(0, 1)` without standardization. The default
-  `noise_scale` 1e-10 follows Centner et al.; `noise_features = 0` adds as many artificial variables as X has
-  columns, and `cv = 0` uses leave-one-out. The opt-in `N4M_RNG_MT_R` path still reproduces plsVarSel `mcuve_pls`
-  and is checked by the ctest `test_uve_r_exact`.
-- **Leardi GA.** The stock `gapls.m` and helpers run unchanged, including the final test against the literal 100.
-  GNU Octave graphics shims do not affect computation. A `randomiz` shim retains the seeded initial state and
-  recorded draws are injected into Methods. The four designs compare printed support, returned variable order,
-  ranked frequencies mapped to input columns, and the final stepwise table.
-- **MC-UVE (stability).** Cai et al. (2008) eliminate the variables of low reliability, but no published package
-  implements that cutoff: libPLS `mcuvepls` returns the reliability index and a ranking by the signed index. The
-  native method therefore keeps a declared `top_k` of the largest absolute index and returns the libPLS ranking as
-  `sorted_variables`. The paper's text could not be retrieved; the algorithm is taken from `mcuvepls` and
-  secondary descriptions of the paper.
-- **IRIV.** `iriv.m` redraws its binary matrix until every row keeps at least two variables, without a bound: it
-  cannot terminate with three or fewer retained variables and almost never with four (probability 2.2e-8 per draw).
-  The native refuses a round with fewer than five retained variables, and a round that removes every variable
-  (`iriv.m` errors there), with `N4M_ERR_INVALID_ARGUMENT`. The reference wrapper runs unchanged libPLS
-  with a 90-second process deadline and RNG recording. Qualification uses the public
-  selected variables, retained counts and p-values.
-- **Randomization.** Westad and Martens (2000) describe jackknife significance tests of PLS coefficients
-  in cross-validation. The native selector permutes responses and has an independent null-calibration check.
-
-## Running the harness
+Set `N4M_LIB_PATH` to the shared library. With the dependencies below,
+run the following example from the repository root.
 
 ```bash
+out=$(mktemp -d)
 .venv/bin/python -m benchmarks.cross_binding.qualify_selector_published \
-    --library build/dev-release/cpp/src/libn4m.so --out <dir> [--only selection.cars,selection.ga]
+  --library "$N4M_LIB_PATH" --out "$out" --only selection.cars,selection.ga
 ```
 
-The command writes `<dir>/selector-published-reference-v1.json` with one cell per method, reference, data shape and
-parameter set: its status, the number of draw records, the reference versions, the comparison of the selected
-variables and the largest absolute difference of every compared criterion. It exits non-zero when a cell fails or
-errors. A cell whose reference sources are missing locally is skipped.
+Read each cell in `selector-published-reference-v1.json`. A missing
+reference can produce a skipped cell even when the command succeeds.
+A failure or execution error gives a nonzero exit status.
 
-## Timings and the anchored campaign
+## Optional timings
 
-With `--time-repeats N` the harness also clocks each side on its own random stream: the native fit through the C
-ABI without `draws`, and the published call without recording (R before its traces are installed, GNU Octave in a
-separate run without the recording shadows, Python references in process). Each clock is the median of `N` calls
-after one discarded warm-up, inside the process that runs the method, so interpreter start-up and data exchange are
-excluded. Timing needs no parity: the compared outputs still come from the draw-replay runs.
+The timing runs use each implementation's own random stream. The numerical
+comparison uses recorded draws. Do not infer the timing of the replay from
+these measurements.
 
 ```bash
+out=$(mktemp -d)
 .venv/bin/python -m benchmarks.cross_binding.qualify_selector_published \
-    --library build/dev-release/cpp/src/libn4m.so --out <dir> --time-repeats 5
+  --library "$N4M_LIB_PATH" --out "$out" --only selection.ga --time-repeats 2
 .venv/bin/python -m benchmarks.cross_binding.selector_published_campaign \
-    <dir>/selector-published-reference-v1.json --out <dir>/campaign
+  "$out/selector-published-reference-v1.json" --out "$out/campaign"
 ```
 
-`selector_published_campaign.py` writes one anchored-campaign case per method, data set and native parameter set:
-the native C++ run (output of the draw-replay fit, own-stream clock), the primary reference (`relation: primary`,
-which alone gives the verdict) and the secondary references (`relation: secondary`, measured against the native
-output and never changing the verdict). Pass `<dir>/campaign` to `report_anchored_campaign.py` as one more campaign
-directory. `plsVarSel::mcuve_pls` runs as a secondary of UVE on its own R stream (known divergence); the other
-declared secondaries (auswahl, carsAlgo, enpls, plsVarSel `ga_pls`) are not run.
-
-Requirements:
+## Dependencies by reference
 
 - R with plsVarSel 0.10 and pls 2.8-5 (`N4M_RSCRIPT` selects `Rscript`);
 - GNU Octave with the statistics package (`N4M_OCTAVE` selects `octave-cli`); the libPLS 1.95 sources are the
   vendored copy in `bindings/octave/libPLS_1.95`;
 - Python with the pinned auswahl environment for VIP and VIP-SPA;
-- the authors' GA-PLS and VISSA sources. They carry no redistribution license, so the repository never contains
-  them. Download them into `$N4M_SELECTOR_REFERENCES` (default `~/.cache/n4m-selector-references`):
+- the authors' GA-PLS and VISSA sources. Download them into `$N4M_SELECTOR_REFERENCES` (default `~/.cache/n4m-selector-references`):
   - `genpls/`: the files of `genpls.zip` inside the archive of <https://ucphchemometrics.com/pls-genetic/>;
   - `vissa_S/`: the files of `VISSA.rar` from <https://sourceforge.net/projects/multivariate-analysis/files/VISSA/>.
   - `itoolbox/`: `sipls.m`, `sub_pls_val.m`, `sub_pls.m` and `sub_pls_pre.m` from
     [iToolbox](https://github.com/ucph-chemometrics/iToolbox) at commit
-    `6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba`. The harness checks the SHA-256 pins
+    `6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba`. The driver checks the SHA-256 pins
     in `benchmarks/cross_binding/selector_references/itoolbox.py`.
   - `gui_spa/`: `spa.m`, `projections_qr.m` and `validation.m` of the authors' `gui_spa.zip` ("previous version"
     at <https://www.ele.ita.br/~kawakami/spa/>), used by the deterministic SPA cells. Their SHA-256
     values are pinned in `benchmarks/cross_binding/selector_references/spa.py`.
 
-  The harness checks their SHA-256 against the values pinned in
+  The driver checks their SHA-256 against the values pinned in
   `benchmarks/cross_binding/qualify_selector_published.py` and refuses a modified file.
 
 ## Deterministic selectors
 
-Run the same harness with `--deterministic --time-repeats 3`. It reuses seeded band designs from the stochastic lane and exercises explicit parameter profiles. Reference and native calls consume the same binary64 arrays.
-Selection compares sorted zero-based supports exactly. Numeric outputs use the
-elementwise budget `1e-12 + 1e-10 * abs(reference)`. The receipt includes
-maximum absolute and relative differences for each comparable field. A nonzero
-difference against a reference zero has no finite relative error and is
-reported separately.
-
-R calls use mdatools 0.15.0, plsVarSel 0.10.0, and pls 2.8-5 on R 4.3.3, with
-jsonlite for transport. BiPLS and interval select call mdatools directly. siPLS uses
-unchanged iToolbox sources under GNU Octave 10.3, checked against published-source pins.
-The Python VIP-SPA call uses auswahl 0.9.0 from the
-commit pinned in `parity/environments/env-py-registry-v1/source-references.lock`
-and scikit-learn 1.4.2. The pinned release supplies the estimator API used by
-auswahl.
-
-| Method | Published call | Matched comparison |
-|---|---|---|
-| BiPLS | mdatools 0.15.0 `ipls(method='backward')` | Matched folds and interval bounds with `profile=mdatools`. Compare returned support, chosen components, RMSE and removal path. 64 cases pass. |
-| Interval select | mdatools 0.15.0 `ipls(method='forward')` | Matched folds and explicit sliding windows with `profile=mdatools`. Compare returned support, chosen components and RMSE path. 64 cases pass. |
-| siPLS | iToolbox `sipls.m` (Octave) | Matched folds and bounds. Compare the returned winning combination, component count, RMSE and combination table. 50 cases pass. |
-| Shaving | `plsVarSel::shaving` | The package defaults: kernel PLS, removal `max(1, round(prop * left))` down to `min.left`, the components chosen by CV or fixed, the last minimum of the CV error. Filters SR, VIP, LW and RC rotate across the designs. One profile records the `sample()` of the random `cvsegments`; the other passes consecutive segments as `fold_ids`. Native `rmse_by_step`, `components_by_step`, `retained_counts`, best step and error. PASS on all 62 cases (`benchmarks/cross_binding/selector_references/plsvarsel_selectors.py`). |
-| SPA | the authors' stock `spa.m` (gui_spa, Octave) | Unmodified two-output function with display-only path shims. Compare both final and phase-2 support on leave-one-out and contiguous validation folds. The auswahl SPA secondary uses fixed-length chains and PLS CV. plsVarSel's `spa_pls` is sub-window permutation analysis. |
-| T² | `plsVarSel::T2_pls` | The harness supplies the split then records the package's internal CV draws. Compare the two public supports and test RMSEs. 50 cases pass. |
-| Variable select | auswahl 0.9.0 `VIP` | Matched unscaled PLS1, component count and support size. Compare selected sets and direct VIP scores. 50 cases pass. |
-| WVC | No published implementation verified | A one-component native witness checks the final cumulative scores and top-k support. |
-| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Loading weights whose WVC is below the threshold are zeroed and the component recomputed before deflation (PLS-WVC2 of Lin et al. as used by Mehmood et al. 2020). The selection is the support of the nonzero weights. W, P and Q with one joint sign per component, the WVC matrix and its last column. PASS on all 62 cases. |
-| VIP-SPA | `auswahl.VIP_SPA` 0.9.0 | Stock screening at VIP > 0.3 followed by fixed-length SPA with PLS CV. Four designs give exact support using `profile=auswahl_0_9`. The diagnostic mask is derived from the package's VIP scores. The native default has no verified published implementation. |
-
-The campaign exporter writes deterministic scopes when the measured method
-passes and its reference ID matches the declared primary. A proposed primary
-that fails stays in the detailed qualification receipt with its original
-operands and differences. The anchored campaign gets the successful
-contributions and the existing primaries retain the verdict on other methods.
-
-Package documentation is available for [mdatools interval PLS](https://mda.tools/docs/ipls.html),
-[plsVarSel manual](https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html),
-[auswahl wavelength selection](https://auswahl.readthedocs.io/en/latest/point_selection.html),
-[MATLAB iToolbox](https://github.com/ucph-chemometrics/iToolbox).
+Use `--deterministic` to select the separate set of cases. Some comparisons
+supply fold assignments or record random resampling even when the selection
+rule is deterministic given those folds. Check the compared fields for
+each profile in `benchmarks/cross_binding/selector_references/`.

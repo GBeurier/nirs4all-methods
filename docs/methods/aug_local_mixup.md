@@ -4,13 +4,13 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_local_mixup_*`
 
 ## Description
 
-Neighbor-constrained mixup augmentation.
+Add synthetic spectra between similar specimens while preserving their numerical target relationships.
 
 ## Parameters
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `alpha` | `double` | `0.2` | Shape of the symmetric beta distribution. Small values favour mixtures close to one of the source observations. Minimum `0.0`. |
+| `alpha` | `double` | `0.2` | Strictly positive shape parameter of the symmetric beta distribution. Small values favour mixtures close to either source. |
 | `k_neighbors` | `int` | `5` | Number of nearest spectra eligible as interpolation donors for an observation. Minimum `1`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 | `return_lineage` | `bool` | `false` | Retain the identity and mixing weights of source spectra alongside synthetic rows. |
@@ -19,9 +19,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_local_mixup_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L27) · [`n4m_augmentation_local_mixup_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L23) · [`n4m_augmentation_local_mixup_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_local_mixup_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L27) · [`n4m_augmentation_local_mixup_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L23) · [`n4m_augmentation_local_mixup_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/mixup.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalMixup(*, alpha=0.2, k_neighbors=5, seed=None, return_lineage=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1743).
+**Python (source-verified):** [`LocalMixup(*, alpha=0.2, k_neighbors=5, seed=None, return_lineage=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1737).
 
 ```python
 from n4m.roles import LocalMixup
@@ -50,7 +50,7 @@ result = n4m.procedure('augmentation.mixup.local_mixup', X_train, struct(), [], 
 
 Use training spectra only. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1746).
+**JavaScript / WASM (source-verified):** [`LocalMixup.augment(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L1740).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -80,33 +80,31 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-This is an internal local variant of Zhang et al.'s mixup (2018), arXiv:1710.09412 (https://arxiv.org/abs/1710.09412); no separate canonical paper defines the specific k-nearest-neighbor rule used here.
+Zhang et al. (2018). *mixup: Beyond Empirical Risk Minimization*. [Table 5](https://arxiv.org/pdf/1710.09412#page=9) compares random and nearest-neighbour pairing.
 
 ### Mathematical principle
 
-Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest other rows. Exclude the query by its row index and break distance ties by increasing row index. Draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$.
+Choose a neighbouring spectrum, then interpolate the two samples with a shared weight.
+
+Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest non-self rows, draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$. The query is excluded by row index, and equal distances are ordered by increasing row index. The same beta weight mixes the spectra and their targets.
 
 ### Appropriate uses
 
-Interpolating locally within a spectral manifold while avoiding arbitrary distant pairs.
+Add synthetic spectra between similar specimens while preserving their numerical target relationships.
 
 ### Limits and validation
 
-Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is quadratic in sample count. The supervised role mixes targets with the same coefficient and partner as spectra.
+Supply numeric targets y and at least k_neighbors + 1 rows (six by default). Missing spectral values are refused. Distances depend on the scales of the input columns.
 
 ### Implementation
 
-Python role API `n4m.augmentation.mixup.LocalMixupAugmenter`; ABI 2 family `n4m_augmentation_local_mixup_{create,apply,destroy}`.
+The calculation is implemented in `cpp/src/core/augmentation/mixup/local_mixup.c`.
 
-The ABI-2 implementation is the `n4m_augmentation_local_mixup_*` lifecycle in libn4m.
+In the image classification experiment of Zhang et al. (2018) at weight decay $10^{-4}$, test error was 4.98% with neighbours and 4.24% with random pairs. Validate the choice on the spectra of interest.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/local_mixup.h; https://arxiv.org/abs/1710.09412
-
-## Qualification
-
-No published implementation verified.
 
 
 ---

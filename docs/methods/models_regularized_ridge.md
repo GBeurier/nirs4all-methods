@@ -4,9 +4,9 @@ _Namespace_: **`n4m.estimators.regression.regularized`** · _Fully-qualified_: `
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_estimators_ridge_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L177). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_ridge_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L177). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Ridge(*, alpha=1, center_x=True, scale_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5071).
+**Python (source-verified):** [`Ridge(*, alpha=1, center_x=True, scale_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5107).
 
 ```python
 from n4m.roles import Ridge
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Ridge.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5464).
+**JavaScript / WASM (source-verified):** [`Ridge.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5476).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -84,7 +84,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 |---|---|---|---|
 | `alpha` | `double` | `1.0` | Nonnegative strength of the squared coefficient penalty. Minimum `0.0`. |
 | `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
-| `scale_x` | `bool` | `true` | Standardize predictor columns using calibration variation before fitting. |
+| `scale_x` | `bool` | `true` | Divide each predictor by its training population standard deviation (divisor n). |
 | `center_y` | `bool` | `true` | Subtract the column mean of y before fitting. |
 
 ## Explanations
@@ -95,11 +95,17 @@ Hoerl, A. E. & Kennard, R. W. (1970). *Ridge Regression: Biased Estimation for N
 
 ### Mathematical principle
 
-Estimate $\hat{\beta}_\lambda=(X^\top X+\lambda I)^{-1}X^\top y$. The positive L2 penalty makes the normal equations invertible under collinearity and shrinks unstable coefficients toward zero without selecting features.
+For a positive penalty $\lambda$, estimate $B=(X^\top X+\lambda I)^{-1}X^\top Y$. By default X is centred and divided by its population standard deviations (divisor $n$). Y is centred. The intercept is unpenalized. At `alpha=0`, SVD gives the minimum-norm least-squares solution in the fitted coordinates.
+
+For centred $X,Y$ and coefficient matrix $B$, minimize $\|Y-XB\|_F^2+\lambda\|B\|_F^2$. The zero-penalty limit is least squares. The penalty is sensitive to predictor units.
 
 ### Appropriate uses
 
-A linear calibration baseline for strongly collinear spectra or as the head of a strict-linear AOM route.
+Stabilize regression on collinear wavelength intensities by shrinking the calibration coefficients.
+
+Use ridge for strongly collinear spectra or after a linear combination of preprocessing operators.
+
+The penalty changes with feature scale, so scaling belongs inside the fitting/CV protocol. Ridge retains all variables and its selected $\lambda$ requires outer validation for an unbiased performance estimate.
 
 ### Limits and validation
 
@@ -113,9 +119,13 @@ The penalty changes with feature scale, so scaling belongs inside the fitting/CV
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ridge.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/regularized.py
 
+## Qualification
+
+Comparison with sklearn.linear_model.Ridge.
+
 ## Catalog note
 
-Direct closed-form Ridge regression head with primal/dual handling in the native core. This is the reusable linear head used by the moment and AOM Ridge screens.
+The penalty applies to the scaled columns by default. Set scale_x=False to penalize coefficients in the original predictor units.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_direct_moment_heads_timing.py`
 

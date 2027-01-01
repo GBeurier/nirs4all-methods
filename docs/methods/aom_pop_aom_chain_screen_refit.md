@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.aom_campaign`** · _Fully-qualified_: `n4m.m
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AomChainScreenRefit(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', pls_score_mode='cv', top_k=50, refit_top_k=0, refit_per_head_top_k=0, final_rank=0, chain_chunk_size=4096, split_head_scoring=True, refit_execution='auto', refit_auto_max_extra_fraction=1, refit_moment_policy='inherit', final_moment_policy='inherit', cuda_pls_parallel_folds=False, cuda_pls_many_batched=False, cuda_pls_min_device_features=1024)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L223).
+**Python (source-verified):** [`AomChainScreenRefit(*, chain_offsets=None, op_kinds=None, param_offsets=None, chain_params=(), cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(), heads='ridge', center_x=True, scale_x=True, center_y=True, scale_y=True, moment_policy='auto', pls_score_mode='cv', top_k=50, refit_top_k=0, refit_per_head_top_k=0, final_rank=0, chain_chunk_size=4096, split_head_scoring=True, refit_execution='auto', refit_auto_max_extra_fraction=1, refit_moment_policy='inherit', final_moment_policy='inherit', cuda_pls_parallel_folds=False, cuda_pls_many_batched=False, cuda_pls_min_device_features=1024)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L220).
 
 ```python
 from n4m.roles import AomChainScreenRefit
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. This example compares unmodified spectra and linear detrending.
 
-**JavaScript / WASM (source-verified):** [`AomChainScreenRefit.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L272).
+**JavaScript / WASM (source-verified):** [`AomChainScreenRefit.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L269).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -116,9 +116,9 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `pls_components` | `int_array` | `[]` | Candidate numbers of PLS components to evaluate. Minimum `1`. |
 | `heads` | `enum` | `"ridge"` | Regression head or family of regression heads to evaluate. Values are `ridge`, `pls`, `ridge_pls`. |
 | `center_x` | `bool` | `true` | Subtract calibration predictor means before fitting. |
-| `scale_x` | `bool` | `true` | Standardize X columns to unit variance before fitting. |
+| `scale_x` | `bool` | `true` | Divide each centred output column of the chain by its training standard deviation (divisor n for ridge and n−1 for PLS). |
 | `center_y` | `bool` | `true` | Subtract calibration response means before fitting. |
-| `scale_y` | `bool` | `true` | Standardize y columns to unit variance before fitting. |
+| `scale_y` | `bool` | `true` | For PLS, divide centred responses by their sample standard deviations (divisor n−1). Ridge predictions are unchanged by response scaling. |
 | `moment_policy` | `enum` | `"auto"` | Controls use of cross-product summaries when scoring eligible linear calibrations. Values are `auto`, `materialized`, `force`. |
 | `pls_score_mode` | `enum` | `"cv"` | Use held-out PLS errors or their generalized cross-validation approximation for screening. Values are `cv`, `gcv_proxy`. |
 | `top_k` | `int` | `50` | Number of best screen scores retained in each stage. Minimum `1`. |
@@ -139,19 +139,34 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No single canonical paper defines this screen/refit orchestration surface. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Screen a declared strict-linear candidate pool using the configured inexpensive criterion, retain the candidates prescribed by the policy, then refit those candidates with exact CV before choosing the final model.
 
+Let $C$ be the complete search bank and $S\subseteq C$ be the subset retained by the screening scores and quotas. Choose the member of $S$ minimizing exact cross-validation error and fit the chosen calibration on all available training rows.
+
 ### Appropriate uses
 
-Large but finite strict-chain searches where an auditable two-stage reduction is needed before costly exact validation.
+Reduce a large preprocessing search to a manageable set of candidates for exact validation and refitting.
+
+Use when exact cross-validation for every candidate would be expensive. Screening can discard a genuinely strong candidate, so test how sensitive the result is to retention quotas.
 
 ### Limits and validation
 
-A screening score is not the final selection metric. The retained-pool policy changes the chance of losing the optimum and needs external assessment. The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) covers explicit chains, head grids and retention quotas.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
+
+The [portable workflow
+qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
+covers explicit chains, head grids and retention quotas.
 
 ### Implementation
 
@@ -163,7 +178,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/m
 
 ## Catalog note
 
-Native regressor over an explicit chain bank. Zero refit_top_k inherits top_k and zero refit_per_head_top_k disables per-head retention. Python builds named banks and provides the extended two-pass AOM preprocessing campaign over the native n4m_model_selection_aom_chain_sweep_run ABI, with final model reuse delegated to the catalogued final-only `aom_pop.aom_chain_fixed_fit` surface. The first pass runs a chunked score-only strict-linear chain screen, including optional pls_score_mode=gcv_proxy for explicit moment-only PLS proxy ranking, checkpoint/resume and global/per-head/per-route top-k aggregation from full chunk score tables. The second pass refits retained candidates by exact native CV with pls_score_mode=cv, preserving screen and refit reports for audit; `refit_per_head_top_k` can add each head's best rows to the exact-refit pool before deduplication, while score-only refit can group by chain/head, batch retained chains sharing a head/parameter signature, or explicitly union-batch retained parameters per head while keeping the same returned exact-CV scores. Union batching exposes scored and extra-scored candidate counters so its surplus cost is auditable, and aom_refit_execution_plan previews those counters for each mode without touching X/y. NativeAOMScreenRefitRegressor exposes the same workflow as a sklearn-style reusable regressor: fit runs the two-pass campaign, then fits the selected verified row through NativeAOMFixedCandidateRegressor in final_only mode so predict uses folded input-space coefficients on new X without replaying CV after exact refit. NativeAOMMomentScreenRefitRegressor, NativeAOMMomentPLSScreenRefitRegressor, NativeAOMMomentPLSExactScreenRefitRegressor and NativeAOMMomentRidgeScreenRefitRegressor are end-user presets over the same workflow for mixed Ridge/PLS GCV-proxy->exact-refit, PLS GCV-proxy->exact-refit, PLS exact-screen->exact-refit and Ridge exact-screen->exact-refit paths. This is intended for ultra-configurable preprocessing selection experiments and reusable selected models without dataset-name routing; it is not the fused CUDA/IKPLS grinder.
+The default search scores every chain, keeps the best `top_k` candidates, cross-validates them and refits the winner on all rows.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_screen_refit_scaling.py`
 

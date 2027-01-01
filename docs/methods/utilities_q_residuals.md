@@ -4,9 +4,9 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_q_residuals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L178). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_outlier_detection_q_residuals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L178). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`QResiduals(*, n_components=5, alpha=0.05, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9486).
+**Python (source-verified):** [`QResiduals(*, n_components=5, alpha=0.05, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9540).
 
 ```python
 from n4m.roles import QResiduals
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.q_residuals', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10279).
+**JavaScript / WASM (source-verified):** [`QResiduals.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10297).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -89,11 +89,11 @@ After column centering (the corrected two-pass mean shared with Hotelling T²) a
 
 ### Appropriate uses
 
-Detecting observations whose variation lies outside a retained PCA subspace, complementing score-space Hotelling T².
+Wide matrices are supported. For $n$ rows and $p$ columns, choose $1\le k\le p$ with $k<n$. This procedure fits and scores the same rows. For separate reference and query spectra use [PCA monitoring](diagnostics_pca_monitor.md).
 
 ### Limits and validation
 
-The implementation requires `rows >= cols` and fits/scores the same matrix. When no residual direction is resolved ($k=p$, constant X, or numerical rank at most $k$), Q and the UCL are exactly 0, a documented state rather than a measurement; Q values at or below $(16\max(n,p)\,\varepsilon\,\sigma_1)^2$ are rounding noise. Values that are not representable, or a non-positive Jackson–Mudholkar base, return `N4M_ERR_NUMERICAL_FAILURE`: the approximation then has no $\alpha$-quantile. The base is always positive when $h_0c_\alpha\ge0$, and when $h_0<0$ with $\alpha\ge1-\Phi(\sqrt2)\approx0.0786$; it can be non-positive for $h_0>0$ with $\alpha>0.5$, or for $h_0<0$ with a smaller $\alpha$ (uneven residual spectra, e.g. one residual eigenvalue 36.5 next to 159 equal to 1 at $\alpha=0.01$). The normal-quantile approximation has a relative error of about $1.15\times10^{-9}$. The Jackson–Mudholkar approximation can be poor for small samples, nonnormal residuals, or near-degenerate residual eigenvalues.
+At small tail probabilities the Jackson–Mudholkar limit can be much too high. The `specproc` preset uses the limiting formula for $|h_0|<0.001$ as in specProc 0.9.0. The default uses it only at zero. When no residual direction is resolved ($k=p$, constant X, or numerical rank at most $k$), Q and the UCL are exactly 0, a documented state rather than a measurement; Q values at or below $(16\max(n,p)\,\varepsilon\,\sigma_1)^2$ are rounding noise. Values that are not representable, or a non-positive Jackson–Mudholkar base, return `N4M_ERR_NUMERICAL_FAILURE`: the approximation then has no $\alpha$-quantile. The base is always positive when $h_0c_\alpha\ge0$, and when $h_0<0$ with $\alpha\ge1-\Phi(\sqrt2)\approx0.0786$; it can be non-positive for $h_0>0$ with $\alpha>0.5$, or for $h_0<0$ with a smaller $\alpha$ (uneven residual spectra, e.g. one residual eigenvalue 36.5 next to 159 equal to 1 at $\alpha=0.01$). The normal-quantile approximation has a relative error of about $1.15\times10^{-9}$. The Jackson–Mudholkar approximation can be poor for small samples, nonnormal residuals, or near-degenerate residual eigenvalues.
 
 ### Implementation
 

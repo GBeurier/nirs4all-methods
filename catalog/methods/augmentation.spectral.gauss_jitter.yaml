@@ -50,7 +50,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "One float64 spectrum per invocation with a horizontal odd-width kernel, reflection without repeating endpoints, and Torch's recorded sigma. Native replay uses sigma_lo=sigma_hi for each row. 2 cases, maximum absolute 3.33e-16 and relative 7.27e-15."
+notes: "The comparison uses a fixed Gaussian standard deviation for each spectrum and mirror padding without repeating the endpoints."
 c_surface:
   - "n4m_augmentation_gauss_jitter_apply"
   - "n4m_augmentation_gauss_jitter_create"

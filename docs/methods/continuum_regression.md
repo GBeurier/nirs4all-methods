@@ -1,13 +1,11 @@
 # `continuum_regression` — Continuum regression (Stone and Brooks 1990)
 
-_Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
- · _Parity reference_: **published reference, recorded draws** (JICO::continuum (directions C))
+_Group_: **Regularised** · _Registry tolerance_: `1e-06`
+ · _Parity reference_: **published reference** (JICO::continuum (directions C))
 
 ## Description
 
-Stone-Brooks continuum regression (OLS, PLS and PCR)
-
-> **Registry note** — The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) by maximizing the criterion at each step. Only the jico_0_1 preset selects the package Newton branch. The historical C symbol with tau returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_continuum_regression_fit_v2 with alpha.
+Select latent directions along a continuum between variance-oriented and response-oriented calibration.
 
 ### Parameters
 
@@ -72,7 +70,7 @@ useful directions early, for example after one OLS direction at $\alpha=0$.
 
 ### Limits and validation
 
-At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. If these columns make the score Gram matrix singular, the preset keeps them for comparison and computes coefficients from the first OLS score. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. The full 40 by 60 reflectance design at alpha 0.9 shows why convergence alone is insufficient. JICO and its preset choose a stationary third direction with criterion 4.31999e-25. The maximizing direction reaches 1.35948e-24, a factor of 3.147 higher. The preset and stock directions differ by up to 3.30e-6 at the package stopping tolerance. On the 45 by 8 design the second component at alpha 0.9 improves from 1.24929e16 to 1.40172e18. Independent 50- and 80-digit Cauchy bounds confirm both maxima.
+At zero, the first direction solves ordinary least squares. Near a pole, the Newton iteration can stop at a stationary point that does not maximize the criterion. Check the criterion as well as convergence. The comparison with JICO 0.1 covers directions up to sign.
 
 ### Implementation
 
@@ -81,7 +79,7 @@ The width is the largest fitted component count. Use direction_counts to read th
 valid columns in each block. Unused columns contain NaN. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton branch and stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
+For JICO 0.1 continuum, compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton branch and stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
 
 ### Sources and provenance
 
@@ -89,21 +87,14 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: JICO::continuum (directions C) 0.1.
-Partial output for one response with preset=jico_0_1. Compare directions against the columns of JICO continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=n_components) up to sign, with caller-centred X and y and one to three components.
-
-Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows.
-Analytic OLS and limiting-profile predictions.
-
-The native witness checks the stated analytic or limiting prediction through the public binding.
-`bindings/python/tests/test_estimator_roles.py:test_continuum_regression_spans_ols_pls_and_pcr`
+Comparison with [JICO::continuum (directions C) 0.1](https://cran.r-project.org/package=JICO) using `preset="jico_0_1"`.
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_continuum_regression_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L127) · [`n4m_estimators_continuum_regression_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L124). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_estimators_continuum_regression_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L127) · [`n4m_estimators_continuum_regression_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L124). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ContinuumRegression(*, n_components=2, alpha=0.5, root_stop='roundoff', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5036).
+**Python (source-verified):** [`ContinuumRegression(*, n_components=2, alpha=0.5, root_stop='roundoff', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5072).
 
 ```python
 from n4m.roles import ContinuumRegression
@@ -139,7 +130,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ContinuumRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5431).
+**JavaScript / WASM (source-verified):** [`ContinuumRegression.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5443).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -174,17 +165,6 @@ let predictions = model.predict(&ctx, x_new)?;
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
 **Python function:** [`continuum_regression(X, y, *, alpha: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8857). Import it with `from n4m.estimators.regression.latent import continuum_regression`. It has the parameters of this signature and not those of the table.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- 📐 **Primary** — JICO::continuum (directions C) (R, established-package): JICO 0.1 with nleqslv 3.3.7. Six requests for additional directions after OLS normalize numerical noise in JICO. Of three other disagreements, two reflect tolerance-sensitive stopping and one is an unconverged stock root. See benchmarks/campaign/model_precision.py for 50- and 80-digit OLS and stationary equation checks.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. Check exhausted OLS and nonmaximizing Newton branches against independent 50/80-digit controls. Record the third reflectance direction gap at alpha=0.9 and verify both stopping residuals. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
-
-:::
 
 ### Benchmarks
 

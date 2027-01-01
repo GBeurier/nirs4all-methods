@@ -4,9 +4,9 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9563).
+**Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9617).
 
 ```python
 from n4m.roles import SignalTypeDetector
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.signal_type_detector', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SignalTypeDetector.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10360).
+**JavaScript / WASM (source-verified):** [`SignalTypeDetector.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10378).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,7 +86,7 @@ Advisory detection of likely raw signal units before choosing absorbance or perc
 
 ### Limits and validation
 
-Reflectance and transmittance ranges overlap, so classification is inherently ambiguous. Water-band cues assume wavelengths in nm and representative NIR coverage. The enum contains additional types that this heuristic does not currently score.
+Reflectance and transmittance overlap in range. Without an axis, many reflectance spectra remain `UNKNOWN`. In a synthetic test, fractional and percent reflectance scored 0.40 and 0.63, both below the default confidence threshold of 0.70. Set `wavelength_unit` to `nm` (default), `um` or `cm-1`. The procedure converts the axis to nanometres for the water-band checks.
 
 ### Implementation
 
@@ -102,7 +102,7 @@ No published implementation verified. The original scoring protocol has hand-cal
 
 ## Catalog note
 
-Estimates absorbance, fractional or percent reflectance, and fractional or percent transmittance from the supplied spectra. Ignores NaN observations. An optional wavelength axis in nanometres adds water-band cues. Confidence below the configured threshold returns an unknown signal type.
+The optional axis can use nm, um or cm-1. Missing observations are ignored. Confidence below the chosen threshold gives an unknown signal type.
 
 
 _See also_: [methods index](index.md).

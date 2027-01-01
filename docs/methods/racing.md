@@ -1,12 +1,10 @@
 # `racing` — Hoeffding racing (pruner)
 
-**Role:** `optimization` · **kind:** `n4m_pruner_kind_t = N4M_PRUNER_RACING` · **since:** ABI 2.1 (F2)
+**Role:** `optimization` · **kind:** `n4m_pruner_kind_t = N4M_PRUNER_RACING`
 
-Statistical racing. Each trial's intermediate scores (reported via `n4m_optimizer_tell_intermediate`) are treated as repeated **observations** of its performance. A trial is pruned when its confidence interval no longer overlaps the best trial's — i.e. we are statistically confident it is worse. The interval is a Hoeffding bound `ε = R·√(ln(2/δ) / (2n))`, where `n` is the number of observations, `R` the observed score range, and `δ` the confidence (fixed at 0.05 in F2). A trial needs at least 2 observations before it can be pruned.
+Report one score per fold. Racing compares the current mean with the best peer mean among trials with at least two observations each. For $n$ scores the half-width is $R\sqrt{\ln(2/\delta)/(2n)}$, where $R$ is the observed range across all trials and $\delta=0.05$. A trial stops only if its optimistic bound is worse than the peer's pessimistic bound.
 
-**Why racing and not ASHA for CV folds (roadmap §2c):** successive-halving assumes rank-preservation across fidelity rungs. CV folds are *exchangeable* — a fold subset is a higher-variance estimate of the *same* target, not a low-fidelity proxy — so promoting by rung rank across folds is statistically unjustified. The correct fold-based early-stop is confidence-bound elimination (racing). Use `racing` when the intermediate-score axis is CV folds; use `asha`/`median` when it is a genuine fidelity ladder (learning curve, subsample, epochs).
-
-Racing is conservative by design: it only prunes once the observations make it confident, so it never eliminates a trial that a bit more evidence would have vindicated.
+With equal counts the intervals can separate only for $n>2\ln(40)\approx7.38$. At eight folds the means must differ by nearly the entire range. Five or seven folds per trial cannot trigger pruning. Use repeated cross-validation. Estimating the range and testing after each fold preclude a guaranteed 5% error rate.
 
 ## Usage (C ABI)
 
@@ -19,10 +17,6 @@ int32_t prune = 0;
 n4m_optimizer_tell_intermediate(opt, trial_id, fold_index, fold_score, &prune);
 ```
 
-## Parity
-
-- **Tier B (decision-level):** the keep/prune verdict is an RNG-free function of the observation history + `δ`; verified against a canned history in the C++ tests.
-
 ## References
 
-- Maron & Moore, *Hoeffding Races*, NeurIPS (1993); Mnih, Szepesvári & Audibert, *Empirical Bernstein Stopping*, ICML (2008). See `_finetuning_bibliography.bib`.
+- Maron & Moore, *Hoeffding Races*, NeurIPS (1993); Mnih, Szepesvári & Audibert, *Empirical Bernstein Stopping*, ICML (2008).

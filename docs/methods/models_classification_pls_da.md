@@ -6,11 +6,14 @@ _Namespace_: **`n4m.estimators.classification`** · _Fully-qualified_: `n4m.esti
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PLSDA(*, n_components=2, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4023).
+**Python (source-verified):** [`PLSDA(*, n_components=2, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4029).
 
 ```python
 from n4m.roles import PLSDA
 
+import numpy as np
+
+class_ids = np.asarray(y_train).ravel()  # One integer class code per sample.
 model = PLSDA()
 model.fit(X_train, class_ids)
 classes = model.predict(X_new)
@@ -92,11 +95,15 @@ Barker, M. and Rayens, W. (2003). Partial least squares for discrimination. [DOI
 
 ### Mathematical principle
 
-Fit regression on one indicator per class and predict the class with the highest response.
+Fit PLS-DA to one indicator column per sorted class and select the largest fitted response. Decisions are unbounded scores. Exact ties select the first class. Fit NIPALS regression to the training indicators. Unbalanced classes can change the fitted directions when indicator scaling is enabled.
+
+With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
 
 ### Appropriate uses
 
-Supervised classification of collinear spectra. Select the rank using validation rows.
+Classify spectra by PLS-DA on categorical training labels.
+
+Use with correlated predictors when a linear decision score is appropriate. Select the component count within the training partition.
 
 ### Limits and validation
 
@@ -109,6 +116,10 @@ The classifier learns its sorted class list and NIPALS calibration from the trai
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+## Qualification
+
+Comparison with [ropls::opls and predict on the positive indicator 1.34.0](https://bioconductor.org/packages/ropls).
 
 ## Catalog note
 

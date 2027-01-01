@@ -19,35 +19,58 @@ Pair calibration spectra with measured responses. Keep the same columns for new 
 
 ### Parameters
 
-This table gives the parameters of the Python function `moment_stack`.
-
-| Name | Type | Default |
-|------|------|---------|
-| `X` | `—` | `required` |
-| `y` | `—` | `required` |
-| `**kwargs` | `—` | `—` |
+| Name | Type | Default | Notes |
+|------|------|---------|-------|
+| `X` | `matrix` | `required` | Calibration spectra, one per row. |
+| `y` | `matrix` | `required` | Measured responses of the same rows. |
+| `base_models` | `sequence[str]` | `("ridge", "pls", "pcr", "continuum", "ecr", "cppls")` | Allowed bases. `continuum_regression` aliases `continuum`. |
+| `cv` | `int` | `5` | Outer OOF folds used for the meta-model. |
+| `fold_ids` | `array or None` | `None` | Explicit train-only fold ids. |
+| `inner_cv` | `int` | `3` | Inner CV for the PLS sweep base. |
+| `meta_alpha` | `float` | `1e-6` | Ridge penalty for the meta-model. |
+| `ridge_alpha` | `float` | `0.1` | Ridge base penalty. |
+| `n_components` | `int` | `3` | Component count for PCR/continuum/ECR/CPPLS and max PLS grid when `pls_components=None`. |
+| `pls_components` | `sequence[int] or None` | `None` | Explicit PLS component grid. |
+| `cppls_gamma` | `float` | `0.5` | CPPLS gamma. |
+| `continuum_alpha` | `float` | `0.5` | Stone-Brooks continuum parameter in [0, 1). |
+| `ecr_alpha` | `float` | `0.5` | ECR alpha. |
+| `center_x` | `bool or None` | `None` | Center each column of `X`. Passed to the models that accept it. |
+| `scale_x` | `bool or None` | `False` | Scale each column of `X`. Passed to the models that accept it. |
+| `center_y` | `bool or None` | `None` | Center `y`. Passed to the models that accept it. |
+| `scale_y` | `bool or None` | `False` | Scale `y`. Passed to the models that accept it. |
+| `cuda_pls_parallel_folds` | `bool or None` | `None` | Fit the PLS folds in parallel on the GPU. |
+| `cuda_pls_min_device_features` | `int or None` | `None` | Smallest number of variables sent to the GPU. |
+| `cuda_pls_many_batched` | `bool or None` | `None` | Group the PLS fits on the GPU. |
 
 ## Explanations
 
 ### Bibliographic source
 
-No canonical paper defines this n4m moment-stack product route; its implementation is a documented linear stack over moment-compatible candidate predictions.
+Wolpert, D. H. (1992). [Stacked generalization](https://doi.org/10.1016/S0893-6080(05)80023-1).
+
+Breiman, L. (1996). [Stacked regressions](https://doi.org/10.1007/BF00117832).
 
 ### Mathematical principle
 
-Build a candidate prediction matrix from the declared moment-compatible routes and fit a linear meta-level combination using out-of-fold predictions, so the stack learns weights without reusing a candidate's own fit rows.
+The default base models are ridge, PLS, PCR, continuum regression, ECR and CPPLS. Fit each on the outer training rows and predict the omitted rows. Tune the PLS component count within each training fold. Fit ridge on the resulting prediction columns with an intercept and no column scaling. Refit the base models on all rows for prediction.
+
+With base out-of-fold predictions in columns of $P$ and responses $Y$, fit the ridge meta-model $Y\approx PW+b$ for weights $W$ and intercept $b$. At prediction time, replace the out-of-fold columns with predictions from the base models refitted on all calibration rows.
 
 ### Appropriate uses
 
-Combining a fixed, auditable set of linear/moment-compatible spectral predictors when complementary errors are expected.
+Combine complementary calibration models by training a ridge fit on their out-of-fold predictions.
+
+Use complementary linear calibrations on a common sample set. Highly correlated predictions can make the weights unstable.
 
 ### Limits and validation
 
-The stack requires a valid OOF plan and can overfit when many highly correlated candidates are included. It is a product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop. See the [portable fixed Ridge and PLS recipe](../parity/portable_stack_recipes.md#fixed-ridge-and-pls-recipe) for the qualified fixed profile and its host routes. MomentStack runs as an SDK recipe, not as one native operation, so it has no canonical C++ reference. Each of its scopes is qualified on its own against a control: the [SDK recipe qualification](../parity/portable_stack_recipes.md#sdk-recipe-qualification) lists them.
+The ridge meta-model fits the same rows used to compute `oof_rmse_`. This value measures its training error. Use an outer validation loop or independent samples to assess the complete stack.
 
 ### Implementation
 
-`n4m.ensemble.moment_stack` and `MomentStack`: an SDK recipe over owner Ridge and PLS sweep calls; no standalone C ABI symbol.
+Pass the model settings as keyword arguments to `moment_stack(X, y, **kwargs)` or to the `MomentStack` constructor.
+
+The ridge coefficients may have either sign and need not sum to one.
 
 ### Sources and provenance
 
@@ -55,7 +78,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/e
 
 ## Catalog note
 
-Train-only out-of-fold linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. The final reusable estimator refits the same heads on all training rows and applies a Ridge meta-model to their predictions. Python convenience estimator. The portable recipe uses DAG-ML stacking of registered roles. AOMChainSweep consumes training-scope fold_ids. Held-out base predictions form the OOF matrix for a Ridge meta-model. Eligible affine bases support a single coefficient vector through export_affine.
+The meta-model fits ridge on held-out predictions. New samples use the base models refitted on all calibration rows.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_moment_stack_timing.py`
 

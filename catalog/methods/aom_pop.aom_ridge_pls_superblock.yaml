@@ -51,7 +51,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "Hoerl and Kennard (1970). Ridge Regression. https://doi.org/10.1080/00401706.1970.10488634"
-notes: "Native AOM Ridge-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the component count and Ridge-PLS lambda by train-fold CV, fits the native ridge-augmented SIMPLS, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts, MKL/kernel modes and dataset/source routing."
+notes: "The augmented fit uses PLS2 with NIPALS deflation for multiple responses. The scores option applies ridge to the PLS scores."
 c_surface: "none"
 estimator:
   kind: "estimator"

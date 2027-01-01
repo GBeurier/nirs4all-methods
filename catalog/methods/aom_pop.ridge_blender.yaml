@@ -57,7 +57,7 @@ bindings:
     class: "aom_ridge_blender"
     legacy_aliases: []
 publications: []
-notes: "Native strict-linear AOM Ridge OOF simplex blender over compact/wide chain banks and positive Ridge-lambda grids. Compact has 12 chains; wide has 31 strict-linear chains, including Gaussian, FCK and Whittaker variants. It returns candidate predictions, OOF candidate predictions, non-negative blend weights, and final input_coefficients plus intercept for replay through NativeAOMRidgeBlenderRegressor; native v1 builds in CUDA-enabled configurations but is not yet a fused batched GPU blender."
+notes: "The blend uses the same weights for every response. The result includes the weights and predictions for each candidate."
 c_surface:
   - "n4m_ensemble_aom_ridge_blender_fit"
 estimator:

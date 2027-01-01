@@ -6,7 +6,7 @@ _Namespace_: **`n4m.compose.aom_superblock`** · _Fully-qualified_: `n4m.compose
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`AOMRidgePLSSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), ridge_lambdas=(0, 0.1, 1, 10), cv=5, block_scaling='rms', center_x=True, ridge_space='augmented', ridge_alpha_mode='absolute', per_component_penalty=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L623).
+**Python (source-verified):** [`AOMRidgePLSSuperblock(*, op_kinds=(0, 7, 7, 8, 8, 9, 9, 10, 15), param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16), op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1), pls_components=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), ridge_lambdas=(0, 0.1, 1, 10), cv=5, block_scaling='rms', center_x=True, ridge_space='augmented', ridge_alpha_mode='absolute', per_component_penalty=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L620).
 
 ```python
 from n4m.roles import AOMRidgePLSSuperblock
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`AOMRidgePLSSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L650).
+**JavaScript / WASM (source-verified):** [`AOMRidgePLSSuperblock.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L647).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,12 +85,12 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `op_kinds` | `int_array` | `[0, 7, 7, 8, 8, 9, 9, 10, 15]` | Linear preprocessing operations available to the calibration search or applied by the selected chain. Minimum `0`. Maximum `18`. |
 | `param_offsets` | `int_array` | `[0, 0, 1, 2, 4, 6, 9, 12, 15, 16]` | Boundaries separating the controls for successive preprocessing operations. Minimum `0`. |
 | `op_params` | `double_array` | `[1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0]` | Ordered settings for the preprocessing operations in the bank. |
-| `pls_components` | `int_array` | `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]` | Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In this default list, counts that the smallest training fold or the number of wavelengths cannot carry are left out. Any other list is used as given, and a count that is too large is refused. Up to release 1.10 the default was 2 components. Minimum `1`. |
+| `pls_components` | `int_array` | `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]` | Candidate numbers of PLS components. The default is 1 to 15, the range of the AOM paper for AOM-PLS. In this default list, counts that the smallest training fold or the number of wavelengths cannot carry are left out. Any other list is used as given, and a count that is too large is refused. Minimum `1`. |
 | `ridge_lambdas` | `double_array` | `[0.0, 0.1, 1.0, 10.0]` | Candidate strengths of squared-coefficient shrinkage. Minimum `0.0`. |
 | `cv` | `int` | `5` | Number of validation folds used to compare calibration candidates. Minimum `2`. |
 | `block_scaling` | `enum` | `"rms"` | Use calibration RMS to balance the preprocessing views before fitting the joint latent model. Values are `rms`, `none`. |
 | `center_x` | `bool` | `true` | Subtract the column mean of X before fitting. |
-| `ridge_space` | `enum` | `"augmented"` | Use ridge-augmented SIMPLS or ridge regression on orthogonal NIPALS scores. Values are `augmented`, `scores`. |
+| `ridge_space` | `enum` | `"augmented"` | `augmented` fits PLS2 with NIPALS deflation after appending $\sqrt{\lambda}I$ to the design and zero rows to the responses. `scores` fits ridge on PLS scores. Values are `augmented`, `scores`. |
 | `ridge_alpha_mode` | `enum` | `"absolute"` | For score ridge multiply the penalty by one or by the median training score sum of squares. Values are `absolute`, `relative_to_score_variance`. |
 | `per_component_penalty` | `double` | `0.0` | Score penalty exponent rho. Multiply the penalty on one-based component h by h raised to rho. Minimum `0`. |
 
@@ -98,19 +98,32 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 
 ### Bibliographic source
 
-No canonical publication defines this combined superblock head. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587).
 
 ### Mathematical principle
 
 Build $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times Bp}$ from strict operator outputs, center columns, and optionally RMS-scale each block. Ridge-PLS is then fitted on $Z$ while CV evaluates the declared component-count and $\lambda$ grids; the winning preprocessing and head are refit on all training rows.
 
+Concatenate the views after any block RMS scaling and fit ridge PLS on the combined design. Compare component count and ridge strength by cross-validation.
+
 ### Appropriate uses
+
+Stabilize a latent calibration built from several correlated preprocessing views.
 
 Correlated multi-branch spectral representations where a linear, coefficient-exporting head is required.
 
+The additional Ridge penalty and number of components must be selected fold-locally without using a test set. Only the declared strict-linear branches support raw-space replay; block scaling changes the penalty geometry.
+
 ### Limits and validation
 
-The additional Ridge penalty and number of components must be selected fold-locally without using a test set. Only the declared strict-linear branches support raw-space replay; block scaling changes the penalty geometry.
+Exact cross-validation pools all held-out residuals into one RMSE.
+
+The default folds are contiguous groups of rows without shuffling. For sorted data, supply fold
+numbers or shuffle independent samples first.
+
+Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
+smoothing can change the level and derivatives can retain an offset. Remove offsets before
+filtering or omit the affected channels afterwards.
 
 ### Implementation
 
@@ -122,7 +135,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Catalog note
 
-Native AOM Ridge-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the component count and Ridge-PLS lambda by train-fold CV, fits the native ridge-augmented SIMPLS, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts, MKL/kernel modes and dataset/source routing.
+The augmented fit uses PLS2 with NIPALS deflation for multiple responses. The scores option applies ridge to the PLS scores.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_ridge_pls_superblock_timing.py`
 

@@ -4,7 +4,7 @@ _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_scatter_sim_msc_*`
 
 ## Description
 
-MSC-style multiplicative/additive scatter simulation.
+Add global offsets and gains to test robustness to spectrally uniform scatter.
 
 ## Parameters
 
@@ -21,9 +21,9 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_augmentation_scatter_sim_msc_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L17) · [`n4m_augmentation_scatter_sim_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L13) · [`n4m_augmentation_scatter_sim_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_augmentation_scatter_sim_msc_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L17) · [`n4m_augmentation_scatter_sim_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L13) · [`n4m_augmentation_scatter_sim_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L20). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ScatterSimMSC(*, a_low=-0.05, a_high=0.05, b_low=0.9, b_high=1.1, seed=None, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2233).
+**Python (source-verified):** [`ScatterSimMSC(*, a_low=-0.05, a_high=0.05, b_low=0.9, b_high=1.1, seed=None, reference=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2227).
 
 ```python
 from n4m.roles import ScatterSimMSC
@@ -52,7 +52,7 @@ result = n4m.procedure('augmentation.scattering.scatter_sim_msc', X_train);
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2287).
+**JavaScript / WASM (source-verified):** [`ScatterSimMSC.augment(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L2281).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -86,21 +86,21 @@ Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for N
 
 ### Mathematical principle
 
-For each spectrum draw $a_i\sim U(a_{low},a_{high})$ and $b_i\sim U(b_{low},b_{high})$, then compute $X'_i=a_i+b_iX_i$. This is the forward affine scatter model; it does not estimate or correct coefficients.
+Draw an offset and gain for each spectrum. The optional reference supplies the shape of the gain perturbation.
+
+Draw $a$ and $b$ uniformly from their respective intervals. Without a reference return $a+bX$. With a reference spectrum $r$, return $X+a+(b-1)r$.
 
 ### Appropriate uses
 
-Training robustness to additive baseline and multiplicative scatter variability.
+Add global offsets and gains to test robustness to spectrally uniform scatter.
 
 ### Limits and validation
 
-Only wavelength-independent offset and gain are represented. The operator ignores wavelength input and does not implement a global-mean reference branch.
+Use to simulate uniform scatter. To apply the gain change to a mean spectrum, supply the training mean as the reference vector.
 
 ### Implementation
 
-Python role API `n4m.augmentation.scattering.ScatterSimulationMSC`; ABI 2 family `n4m_augmentation_scatter_sim_msc_{create,apply,destroy}`.
-
-The ABI-2 implementation is the `n4m_augmentation_scatter_sim_msc_*` lifecycle in libn4m.
+The calculation is implemented in `cpp/src/core/augmentation/scattering/scatter_sim_msc.c`.
 
 ### Sources and provenance
 
@@ -108,10 +108,10 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 ## Qualification
 
-Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
-Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws.
+Comparison with [chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py).
 
-2 cases, exact spectra.
+The comparison uses a constant offset with bounds symmetric about zero and a gain with bounds symmetric about one. Both methods use the same draws.
+
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 
 
