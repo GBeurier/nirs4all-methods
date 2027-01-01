@@ -5,6 +5,8 @@
 #include <cmath>
 #include <complex>
 
+#include "core/common/dense.h"
+
 namespace n4m::core {
 
 namespace {
@@ -101,20 +103,23 @@ std::vector<double> component_spectra(const BandTable& bands, std::int64_t n_com
     return spectra;
 }
 
-void mix_components(const n4m_matrix_view_t& X,
-                    const std::vector<double>& spectra,
-                    n4m_matrix_view_t& out) noexcept {
-    const auto* concentrations = static_cast<const double*>(X.data);
+n4m_status_t mix_components(const n4m_matrix_view_t& X,
+                            const std::vector<double>& spectra,
+                            n4m_matrix_view_t& out) {
+    std::vector<double> mixed(static_cast<std::size_t>(X.rows * out.cols), 0.0);
+    const n4m_status_t status = n4m_multiply_add(
+        X.rows, out.cols, X.cols, 1.0,
+        {static_cast<const double*>(X.data), X.row_stride, X.col_stride},
+        {spectra.data(), out.cols, 1}, mixed.data(), out.cols, N4M_WHOLE);
+    if (status != N4M_OK) return status;
     auto* absorbance = static_cast<double*>(out.data);
     for (std::int64_t i = 0; i < X.rows; ++i) {
         for (std::int64_t j = 0; j < out.cols; ++j) {
-            double sum = 0.0;
-            for (std::int64_t k = 0; k < X.cols; ++k)
-                sum += concentrations[i * X.row_stride + k * X.col_stride] *
-                       spectra[static_cast<std::size_t>(k * out.cols + j)];
-            absorbance[i * out.row_stride + j * out.col_stride] = sum;
+            absorbance[i * out.row_stride + j * out.col_stride] =
+                mixed[static_cast<std::size_t>(i * out.cols + j)];
         }
     }
+    return N4M_OK;
 }
 
 }  // namespace n4m::core

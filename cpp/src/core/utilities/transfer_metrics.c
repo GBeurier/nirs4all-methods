@@ -5,26 +5,15 @@
  * Algorithm map (mirrors nirs4all/analysis/transfer_metrics.py):
  *
  *   1. Center each dataset by per-column mean (no scaling).
- *   2. Build the p × p covariance matrix `C = Xc^T Xc` (rank-revealing form;
- *      we never form `Xc Xc^T` because p << n is not guaranteed and the
- *      symmetric Jacobi solver below scales as O(p^3) per sweep, which is
- *      fine for the typical NIR p in [50, 2000]).
- *      For p > n the data lives in the column space of Xc^T — the residual
- *      eigenvalues are zero. The Jacobi sweep exposes them as ~0; we drop
- *      them when picking `r_use`.
- *   3. Diagonalise C with the classical (cyclic) Jacobi rotation method to
- *      tolerance MACHINE_TOL × ||C||_F. The result is V (p × p, columns are
- *      eigenvectors) and λ (length p). Sort by descending λ.
- *      Truncate to `n_components`, then take `r_use = min(r_src, r_tgt)`
- *      between the two datasets so the downstream metrics live in a shared
- *      rank.
- *      Scores: `Z = Xc · V[:, :r_use]`.
- *      Explained-variance ratio: sum(λ_kept) / sum(λ_all).
- *   4. Fit one pooled PCA for centroid and spread. Independent origins
+ *   2. Principal components from the smaller Gram matrix of Xc. Truncate to
+ *      `n_components`, then take `r_use = min(r_src, r_tgt)` between the two
+ *      datasets so the downstream metrics live in a shared rank.
+ *      Explained-variance ratio: sum(λ_kept) / ||Xc||_F^2.
+ *   3. Fit one pooled PCA for centroid and spread. Independent origins
  *      would remove the very offset these two distances measure.
  *
  * For Procrustes superposition we compute the SVD of `M = Z1c^T Z2c` via the
- * normal-equation route: diagonalise `M^T M` with Jacobi to get V and σ^2,
+ * normal-equation route: diagonalise `M^T M` to get V and σ^2,
  * then `R = U V^T` with `U = M V Σ^{-1}` (right-multiplying by the pseudo-
  * inverse handles rank deficiency).
  *
@@ -36,26 +25,18 @@
  * "precomputed" path elided — we compute Euclidean distances row-by-row in
  * the PCA space. Ranks are stored as int32; tie-breaks follow numpy.argsort
  * (stable mergesort by ascending key, ties broken by ascending index).
- *
- * Internal scratch allocation is one bulk request per call; no allocations
- * happen inside the Jacobi sweep or the trustworthiness loops.
  */
 
 #include "transfer_metrics.h"
 
+#include "../common/dense.h"
 #include "../common/pairwise.h"
+#include "../common/svd.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* Allow callers to override the sweep budget for tight tolerance regimes.
- * 100 sweeps already gives full convergence for any well-scaled symmetric
- * matrix encountered in practice (the cyclic Jacobi method has cubic
- * convergence once the off-diagonal mass shrinks below ~MACHINE_TOL). */
-#ifndef N4M_TRANSFER_JACOBI_MAX_SWEEPS
-#  define N4M_TRANSFER_JACOBI_MAX_SWEEPS 100
-#endif
 
 /* Fixed subsample size for the spread-distance pairwise step, matching the
  * Python reference. */
@@ -104,151 +85,6 @@ static void center_into(const double* X, int64_t n, int64_t p,
     }
 }
 
-/* Compute the symmetric Gram matrix `G = Xc^T Xc` into a p × p row-major
- * dense buffer. */
-static void gram_xtx(const double* Xc, int64_t n, int64_t p, double* G) {
-    /* Zero out the upper triangle (we fill only j >= i then mirror). */
-    for (int64_t i = 0; i < p; ++i) {
-        for (int64_t j = i; j < p; ++j) {
-            double s = 0.0;
-            for (int64_t k = 0; k < n; ++k) {
-                s += Xc[(size_t)k * (size_t)p + (size_t)i] *
-                     Xc[(size_t)k * (size_t)p + (size_t)j];
-            }
-            G[(size_t)i * (size_t)p + (size_t)j] = s;
-            if (j != i) {
-                G[(size_t)j * (size_t)p + (size_t)i] = s;
-            }
-        }
-    }
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Classical cyclic Jacobi diagonalisation                                    */
-/* -------------------------------------------------------------------------- */
-
-/* Diagonalise the symmetric p × p matrix A in place via cyclic Jacobi rotations.
- * On exit:
- *   - A's diagonal holds the eigenvalues (off-diagonal entries are negligible
- *     but not guaranteed to be exactly zero).
- *   - V is the matrix of eigenvectors (p × p, columns are eigenvectors).
- *
- * Returns N4M_OK on convergence within N4M_TRANSFER_JACOBI_MAX_SWEEPS sweeps,
- * N4M_ERR_NUMERICAL_FAILURE otherwise. p == 0 returns OK with no work. */
-static n4m_status_t jacobi_eig_sym(double* A, int64_t p, double* V) {
-    if (p <= 0) {
-        return N4M_OK;
-    }
-    /* Initialise V to identity. */
-    for (int64_t i = 0; i < p; ++i) {
-        for (int64_t j = 0; j < p; ++j) {
-            V[(size_t)i * (size_t)p + (size_t)j] = (i == j) ? 1.0 : 0.0;
-        }
-    }
-    if (p == 1) {
-        return N4M_OK;
-    }
-
-    /* Tolerance: machine eps times Frobenius norm of A. */
-    double frob_sq = 0.0;
-    for (int64_t i = 0; i < p; ++i) {
-        for (int64_t j = 0; j < p; ++j) {
-            const double a = A[(size_t)i * (size_t)p + (size_t)j];
-            frob_sq += a * a;
-        }
-    }
-    const double frob = sqrt(frob_sq);
-    /* Combined absolute + relative threshold to make zero matrices trivial. */
-    const double tol = 1e-13 * (frob > 0.0 ? frob : 1.0);
-
-    for (int sweep = 0; sweep < N4M_TRANSFER_JACOBI_MAX_SWEEPS; ++sweep) {
-        /* Sum of squares of off-diagonal entries. */
-        double off = 0.0;
-        for (int64_t i = 0; i < p; ++i) {
-            for (int64_t j = i + 1; j < p; ++j) {
-                const double a = A[(size_t)i * (size_t)p + (size_t)j];
-                off += a * a;
-            }
-        }
-        if (sqrt(off) <= tol) {
-            return N4M_OK;
-        }
-        /* Cyclic sweep over upper triangle. */
-        for (int64_t p_idx = 0; p_idx < p - 1; ++p_idx) {
-            for (int64_t q_idx = p_idx + 1; q_idx < p; ++q_idx) {
-                const double apq = A[(size_t)p_idx * (size_t)p + (size_t)q_idx];
-                if (apq == 0.0) {
-                    continue;
-                }
-                const double app = A[(size_t)p_idx * (size_t)p + (size_t)p_idx];
-                const double aqq = A[(size_t)q_idx * (size_t)p + (size_t)q_idx];
-                double theta = (aqq - app) / (2.0 * apq);
-                double t;
-                if (fabs(theta) > 1e150) {
-                    t = 1.0 / (2.0 * theta);
-                } else {
-                    const double sgn = (theta >= 0.0) ? 1.0 : -1.0;
-                    t = sgn / (fabs(theta) + sqrt(theta * theta + 1.0));
-                }
-                const double c = 1.0 / sqrt(t * t + 1.0);
-                const double s = t * c;
-                const double tau = s / (1.0 + c);
-
-                /* Update A: rows/cols p_idx and q_idx. */
-                A[(size_t)p_idx * (size_t)p + (size_t)p_idx] = app - t * apq;
-                A[(size_t)q_idx * (size_t)p + (size_t)q_idx] = aqq + t * apq;
-                A[(size_t)p_idx * (size_t)p + (size_t)q_idx] = 0.0;
-                A[(size_t)q_idx * (size_t)p + (size_t)p_idx] = 0.0;
-
-                for (int64_t r = 0; r < p; ++r) {
-                    if (r == p_idx || r == q_idx) continue;
-                    const double arp = A[(size_t)r * (size_t)p + (size_t)p_idx];
-                    const double arq = A[(size_t)r * (size_t)p + (size_t)q_idx];
-                    A[(size_t)r * (size_t)p + (size_t)p_idx] = arp - s * (arq + tau * arp);
-                    A[(size_t)r * (size_t)p + (size_t)q_idx] = arq + s * (arp - tau * arq);
-                    A[(size_t)p_idx * (size_t)p + (size_t)r] =
-                        A[(size_t)r * (size_t)p + (size_t)p_idx];
-                    A[(size_t)q_idx * (size_t)p + (size_t)r] =
-                        A[(size_t)r * (size_t)p + (size_t)q_idx];
-                }
-                /* Update V columns p_idx and q_idx. */
-                for (int64_t r = 0; r < p; ++r) {
-                    const double vrp = V[(size_t)r * (size_t)p + (size_t)p_idx];
-                    const double vrq = V[(size_t)r * (size_t)p + (size_t)q_idx];
-                    V[(size_t)r * (size_t)p + (size_t)p_idx] = vrp - s * (vrq + tau * vrp);
-                    V[(size_t)r * (size_t)p + (size_t)q_idx] = vrq + s * (vrp - tau * vrq);
-                }
-            }
-        }
-    }
-    return N4M_ERR_NUMERICAL_FAILURE;
-}
-
-/* Sort eigenvalues (in `eigs[0..p-1]`, taken from A's diagonal after Jacobi)
- * in descending order along with corresponding eigenvector columns in V.
- * Uses a simple selection sort — p is small for typical NIR data. */
-static void sort_eigen_desc(double* eigs, double* V, int64_t p) {
-    for (int64_t i = 0; i < p - 1; ++i) {
-        int64_t imax = i;
-        for (int64_t j = i + 1; j < p; ++j) {
-            if (eigs[j] > eigs[imax]) {
-                imax = j;
-            }
-        }
-        if (imax != i) {
-            const double tmp = eigs[i];
-            eigs[i] = eigs[imax];
-            eigs[imax] = tmp;
-            for (int64_t r = 0; r < p; ++r) {
-                const double t = V[(size_t)r * (size_t)p + (size_t)i];
-                V[(size_t)r * (size_t)p + (size_t)i] =
-                    V[(size_t)r * (size_t)p + (size_t)imax];
-                V[(size_t)r * (size_t)p + (size_t)imax] = t;
-            }
-        }
-    }
-}
-
 /* -------------------------------------------------------------------------- */
 /*  PCA — center, eigendecompose Xc^T Xc, project                              */
 /* -------------------------------------------------------------------------- */
@@ -265,10 +101,7 @@ typedef struct pca_result_t {
 /* Run PCA on a centered matrix `Xc` of shape (n, p), keep up to `n_components`
  * components, and write into `out`. Allocates Z and U via malloc — the caller
  * frees them via `pca_result_free`. Returns N4M_OK on success.
- *
- * Implementation note: we form the symmetric covariance `Xc^T Xc` (without
- * the 1/(n-1) normaliser — the eigenvalues differ only by that scalar, which
- * cancels out of the EVR ratio) and diagonalise it. */
+ */
 static n4m_status_t pca_fit(const double* Xc, int64_t n, int64_t p,
                             int32_t n_components,
                             pca_result_t* out) {
@@ -280,72 +113,32 @@ static n4m_status_t pca_fit(const double* Xc, int64_t n, int64_t p,
     out->Z = NULL;
     out->U = NULL;
 
-    /* Gram matrix scratch + V (eigenvector basis). */
-    double* G = (double*)malloc((size_t)p * (size_t)p * sizeof(double));
-    double* V = (double*)malloc((size_t)p * (size_t)p * sizeof(double));
-    double* eigs_full = (double*)malloc((size_t)p * sizeof(double));
-    if (G == NULL || V == NULL || eigs_full == NULL) {
-        free(G); free(V); free(eigs_full);
-        return N4M_ERR_OUT_OF_MEMORY;
+    int64_t k = n_components;
+    if (k > p) k = p;
+    if (k > n) k = n;
+    double* S = (double*)malloc((size_t)k * sizeof(double));
+    double* Vt = (double*)malloc((size_t)(k * p) * sizeof(double));
+    double* Z = (double*)malloc((size_t)(n * k) * sizeof(double));
+    double* U = (double*)malloc((size_t)(p * k) * sizeof(double));
+    n4m_status_t st = N4M_ERR_OUT_OF_MEMORY;
+    if (S != NULL && Vt != NULL && Z != NULL && U != NULL) {
+        st = (n < p) ? n4m_svd_truncated_dual_wide(Xc, n, p, k, Z, S, Vt)
+                     : n4m_svd_truncated_tall_gram(Xc, n, p, k, Z, S, Vt);
     }
-    gram_xtx(Xc, n, p, G);
-    const n4m_status_t st = jacobi_eig_sym(G, p, V);
     if (st != N4M_OK) {
-        free(G); free(V); free(eigs_full);
+        free(S); free(Vt); free(Z); free(U);
         return st;
     }
-    for (int64_t i = 0; i < p; ++i) {
-        eigs_full[i] = G[(size_t)i * (size_t)p + (size_t)i];
-    }
-    sort_eigen_desc(eigs_full, V, p);
-
-    /* sklearn truncates non-positive eigenvalues (rank-deficient case). */
-    int64_t r_max = 0;
-    for (int64_t i = 0; i < p; ++i) {
-        /* Match sklearn's "n_components <= min(n, p)" upper bound by also
-         * capping by n (every additional eigenvalue beyond min(n, p) is
-         * formally zero). */
-        if (eigs_full[i] > 0.0 && r_max < n) {
-            ++r_max;
-        } else {
-            break;
-        }
-    }
-    int64_t r = (int64_t)n_components;
-    if (r > p) r = p;
-    if (r > n) r = n;
-    if (r > r_max) r = r_max;
-    if (r < 0) r = 0;
+    /* A direction below the rounding of the largest one does not exist. */
+    const double floor = (double)(n > p ? n : p) * DBL_EPSILON * S[0] * S[0];
+    int64_t r = 0;
+    while (r < k && S[r] * S[r] > floor) ++r;
     out->r = r;
-
-    /* Allocate Z and U slices. */
-    double* Z = NULL;
-    double* U = NULL;
-    if (r > 0) {
-        Z = (double*)malloc((size_t)n * (size_t)r * sizeof(double));
-        U = (double*)malloc((size_t)p * (size_t)r * sizeof(double));
-        if (Z == NULL || U == NULL) {
-            free(G); free(V); free(eigs_full); free(Z); free(U);
-            return N4M_ERR_OUT_OF_MEMORY;
-        }
-        /* U = first r columns of V (p × r). */
-        for (int64_t i = 0; i < p; ++i) {
-            for (int64_t j = 0; j < r; ++j) {
-                U[(size_t)i * (size_t)r + (size_t)j] =
-                    V[(size_t)i * (size_t)p + (size_t)j];
-            }
-        }
-        /* Z = Xc · U (n × r). */
-        for (int64_t i = 0; i < n; ++i) {
-            for (int64_t j = 0; j < r; ++j) {
-                double s = 0.0;
-                for (int64_t k = 0; k < p; ++k) {
-                    s += Xc[(size_t)i * (size_t)p + (size_t)k] *
-                         U[(size_t)k * (size_t)r + (size_t)j];
-                }
-                Z[(size_t)i * (size_t)r + (size_t)j] = s;
-            }
-        }
+    for (int64_t i = 0; i < n; ++i) {
+        for (int64_t j = 0; j < r; ++j) Z[i * r + j] = Z[i * k + j] * S[j];
+    }
+    for (int64_t i = 0; i < p; ++i) {
+        for (int64_t j = 0; j < r; ++j) U[i * r + j] = Vt[j * p + i];
     }
     /* Sklearn's deterministic sign convention: each component's loading
      * vector has the entry with the maximum absolute value non-negative.
@@ -372,22 +165,16 @@ static n4m_status_t pca_fit(const double* Xc, int64_t n, int64_t p,
         }
     }
 
-    /* Explained-variance ratio over the kept components. sklearn computes
-     * EVR = sum(λ_kept) / sum(λ_all). Eigenvalues here are without the
-     * 1/(n-1) factor; the ratio cancels regardless. */
+    /* Explained-variance ratio over the kept components. */
     double total = 0.0;
-    for (int64_t i = 0; i < p; ++i) {
-        if (eigs_full[i] > 0.0) total += eigs_full[i];
-    }
+    for (int64_t i = 0; i < n * p; ++i) total += Xc[i] * Xc[i];
     double kept = 0.0;
-    for (int64_t i = 0; i < r; ++i) {
-        kept += eigs_full[i];
-    }
-    out->evr = (total > 0.0) ? (kept / total) : 0.0;
+    for (int64_t i = 0; i < r; ++i) kept += S[i] * S[i];
+    out->evr = (total > 0.0) ? fmin(kept / total, 1.0) : 0.0;
 
     out->Z = Z;
     out->U = U;
-    free(G); free(V); free(eigs_full);
+    free(S); free(Vt);
     return N4M_OK;
 }
 
@@ -540,47 +327,45 @@ static double covariance_similarity(const double* Cx, const double* Cy, int64_t 
     return (num * num) / denom;
 }
 
-/* Squared Frobenius norm of the cross-product of two centered representations. */
-static double cross_product_sq(const double* X, int64_t p, const double* Y, int64_t q,
-                               int64_t n) {
-    double sum = 0.0;
-    for (int64_t j = 0; j < p; ++j) {
-        for (int64_t k = 0; k < q; ++k) {
-            double dot = 0.0;
-            for (int64_t i = 0; i < n; ++i) {
-                dot += X[(size_t)i * (size_t)p + (size_t)j] *
-                       Y[(size_t)i * (size_t)q + (size_t)k];
-            }
-            sum += dot * dot;
-        }
+/* Squared Frobenius norm of the product (m x n) of two operands. Not finite when out
+ * of memory. */
+static double product_sq(int64_t m, int64_t n, int64_t depth, n4m_strided_t A, n4m_strided_t B) {
+    double* product = (double*)calloc((size_t)(m * n), sizeof(double));
+    double sum = nan_value();
+    if (product != NULL &&
+        n4m_multiply_add(m, n, depth, 1.0, A, B, product, n, N4M_WHOLE) == N4M_OK) {
+        sum = 0.0;
+        for (int64_t i = 0; i < m * n; ++i) sum += product[i] * product[i];
     }
-    return sum;
-}
-
-static double row_dot(const double* X, int64_t p, int64_t i, int64_t j) {
-    double sum = 0.0;
-    for (int64_t k = 0; k < p; ++k) sum += X[i * p + k] * X[j * p + k];
+    free(product);
     return sum;
 }
 
 static double linear_cka(const double* X, int64_t p, const double* Y, int64_t q, int64_t n) {
-    double xy = 0.0, xx = 0.0, yy = 0.0;
+    const n4m_strided_t x_rows = {X, p, 1}, x_columns = {X, 1, p};
+    const n4m_strided_t y_rows = {Y, q, 1}, y_columns = {Y, 1, q};
+    double xy = 0.0, xx, yy;
     if (p > n || q > n) {
         /* Example-space Gram products avoid quadratic work in wide spectra. */
-        for (int64_t i = 0; i < n; ++i) {
-            for (int64_t j = 0; j <= i; ++j) {
-                const double x = row_dot(X, p, i, j);
-                const double y = row_dot(Y, q, i, j);
-                const double count = i == j ? 1.0 : 2.0;
-                xy += count * x * y;
-                xx += count * x * x;
-                yy += count * y * y;
-            }
+        double* gram_x = (double*)calloc((size_t)(n * n), sizeof(double));
+        double* gram_y = (double*)calloc((size_t)(n * n), sizeof(double));
+        if (gram_x == NULL || gram_y == NULL ||
+            n4m_multiply_add(n, n, p, 1.0, x_rows, x_columns, gram_x, n, N4M_WHOLE) != N4M_OK ||
+            n4m_multiply_add(n, n, q, 1.0, y_rows, y_columns, gram_y, n, N4M_WHOLE) != N4M_OK) {
+            free(gram_x); free(gram_y);
+            return nan_value();
         }
+        xx = yy = 0.0;
+        for (int64_t i = 0; i < n * n; ++i) {
+            xy += gram_x[i] * gram_y[i];
+            xx += gram_x[i] * gram_x[i];
+            yy += gram_y[i] * gram_y[i];
+        }
+        free(gram_x); free(gram_y);
     } else {
-        xy = cross_product_sq(X, p, Y, q, n);
-        xx = cross_product_sq(X, p, X, p, n);
-        yy = cross_product_sq(Y, q, Y, q, n);
+        xy = product_sq(p, q, n, x_columns, y_rows);
+        xx = product_sq(p, p, n, x_columns, x_rows);
+        yy = product_sq(q, q, n, y_columns, y_rows);
     }
     if (xx == 0.0 || yy == 0.0) return nan_value();
     return xy / sqrt(xx) / sqrt(yy);
@@ -702,14 +487,15 @@ static double procrustes_disparity(const double* Zs, int64_t ns,
             MtM[(size_t)i * (size_t)d + (size_t)j] = s;
         }
     }
-    const n4m_status_t st = jacobi_eig_sym(MtM, d, Vd);
+    double sigma_sq[2];
+    const n4m_status_t st = n4m_symmetric_eigh(MtM, d, sigma_sq, Vd);
     if (st != N4M_OK) {
         free(A); free(B); free(M); free(MtM); free(Vd);
         return nan_value();
     }
     double sum_sigma = 0.0;
     for (int64_t i = 0; i < d; ++i) {
-        const double lam = MtM[(size_t)i * (size_t)d + (size_t)i];
+        const double lam = sigma_sq[i];
         sum_sigma += (lam > 0.0) ? sqrt(lam) : 0.0;
     }
     free(A); free(B); free(M); free(MtM); free(Vd);
@@ -942,7 +728,11 @@ static double grassmann_distance(const double* Us, const double* Ut,
     /* M^T M → eigenvalues = σ^2. */
     double* MtM = (double*)malloc((size_t)r * (size_t)r * sizeof(double));
     double* Vd  = (double*)malloc((size_t)r * (size_t)r * sizeof(double));
-    if (MtM == NULL || Vd == NULL) { free(M); free(MtM); free(Vd); return nan_value(); }
+    double* squares = (double*)malloc((size_t)r * sizeof(double));
+    if (MtM == NULL || Vd == NULL || squares == NULL) {
+        free(M); free(MtM); free(Vd); free(squares);
+        return nan_value();
+    }
     for (int64_t i = 0; i < r; ++i) {
         for (int64_t j = 0; j < r; ++j) {
             double s = 0.0;
@@ -953,14 +743,14 @@ static double grassmann_distance(const double* Us, const double* Ut,
             MtM[(size_t)i * (size_t)r + (size_t)j] = s;
         }
     }
-    const n4m_status_t st = jacobi_eig_sym(MtM, r, Vd);
+    const n4m_status_t st = n4m_symmetric_eigh(MtM, r, squares, Vd);
     if (st != N4M_OK) {
-        free(M); free(MtM); free(Vd);
+        free(M); free(MtM); free(Vd); free(squares);
         return nan_value();
     }
     double sum_theta_sq = 0.0;
     for (int64_t i = 0; i < r; ++i) {
-        double sigma2 = MtM[(size_t)i * (size_t)r + (size_t)i];
+        double sigma2 = squares[i];
         if (sigma2 < 0.0) sigma2 = 0.0;
         if (sigma2 > 1.0) sigma2 = 1.0;
         const double sigma = sqrt(sigma2);
@@ -969,7 +759,7 @@ static double grassmann_distance(const double* Us, const double* Ut,
         const double theta = acos(clamped);
         sum_theta_sq += theta * theta;
     }
-    free(M); free(MtM); free(Vd);
+    free(M); free(MtM); free(Vd); free(squares);
     return sqrt(sum_theta_sq);
 }
 

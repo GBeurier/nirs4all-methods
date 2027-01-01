@@ -14,6 +14,8 @@ The singular value decomposition shared by PCR, Hotelling's T², Q residuals and
 
 `POPPLS`, `AOMOperatorPLSStack` and `AOMPLSSuperblock` are 10 to 25 times faster on 400 samples and 120 variables. Each fold keeps its first components instead of fitting them again for every operator, penalty or number of components. `AOMPLSSuperblock` no longer forms the covariances between all its variables. Only the last digits change.
 
+The transfer methods are faster on wide spectra. On 90 samples and 220 variables, `TransferChoice` takes 0.1 s instead of 12 s and `TransferMetrics` 0.01 s instead of 0.6 s. `DirectStandardization`, `DIPLS`, `LWPLS` and `ScoreAugmentedProjectionStandardization` are faster too. Only the last digits change, with two exceptions on data without enough independent directions. The Grassmann distance of `TransferMetrics` no longer counts directions made of rounding errors. Candidates of `TransferChoice` with equal scores can change places.
+
 Several methods are faster on large data, with the same results to the last bit:
 
 - The methods that use the shared QR factorization or the shared product of matrices, which now works by blocks.

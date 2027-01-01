@@ -13,6 +13,7 @@
 #include <numeric>
 #include <vector>
 
+#include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/parallel.hpp"
@@ -518,12 +519,12 @@ void canonicalize_svd_pair_sign(std::vector<double>& left,
     return 2.0 * unit - 1.0;
 }
 
+// Largest eigenpair of a symmetric positive semidefinite (n x n) matrix; the lowest
+// index wins ties.
 [[nodiscard]] n4m_status_t largest_symmetric_eigenvector(
     ::n4m::core::Context& ctx,
     const std::vector<double>& symmetric,
     std::size_t n,
-    std::int32_t max_iter,
-    double tol,
     const char* label,
     std::size_t component,
     std::vector<double>& eigenvector,
@@ -531,390 +532,15 @@ void canonicalize_svd_pair_sign(std::vector<double>& left,
     resize_fill(eigenvector, n, 0.0);
     eigenvalue = 0.0;
     if (n == 0U || symmetric.size() != n * n) {
-        ctx.set_errorf("%s eigenproblem shape is invalid at component %llu",
-                       label,
-                       ull(component));
+        ctx.set_errorf("%s eigenproblem shape is invalid at component %llu", label, ull(component));
         return N4M_ERR_INTERNAL;
     }
-    if (n == 1U) {
-        eigenvalue = symmetric[0];
-        eigenvector[0] = 1.0;
-        if (!(eigenvalue > std::numeric_limits<double>::epsilon())) {
-            ctx.set_errorf("%s covariance vanished at component %llu", label, ull(component));
-            return N4M_ERR_NUMERICAL_FAILURE;
-        }
-        return N4M_OK;
-    }
-
-    std::vector<double> a = symmetric;
-    std::vector<double> vectors;
-    resize_fill(vectors, n * n, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        vectors[idx(i, n, i)] = 1.0;
-    }
-
-    const std::size_t requested_limit =
-        static_cast<std::size_t>(std::max<std::int32_t>(max_iter, 1));
-    const std::size_t floor_limit = 32U * n * n;
-    const std::size_t rotation_limit = std::max(requested_limit, floor_limit);
-    const double stop_tol = std::min(std::max(tol, 1e-14), 1e-12);
-    bool converged = false;
-
-    for (std::size_t iter = 0; iter < rotation_limit; ++iter) {
-        std::size_t pivot_p = 0;
-        std::size_t pivot_q = 1;
-        double max_off = 0.0;
-        double diag_scale = 1.0;
-        for (std::size_t row = 0; row < n; ++row) {
-            diag_scale = std::max(diag_scale, std::fabs(a[idx(row, n, row)]));
-            for (std::size_t col = row + 1U; col < n; ++col) {
-                const double off = std::fabs(a[idx(row, n, col)]);
-                if (off > max_off) {
-                    max_off = off;
-                    pivot_p = row;
-                    pivot_q = col;
-                }
-            }
-        }
-        if (max_off <= stop_tol * diag_scale) {
-            converged = true;
-            break;
-        }
-
-        const double app = a[idx(pivot_p, n, pivot_p)];
-        const double aqq = a[idx(pivot_q, n, pivot_q)];
-        const double apq = a[idx(pivot_p, n, pivot_q)];
-        if (apq == 0.0) {
-            converged = true;
-            break;
-        }
-        const double tau = (aqq - app) / (2.0 * apq);
-        const double tau_sign = tau >= 0.0 ? 1.0 : -1.0;
-        const double t = tau_sign / (std::fabs(tau) + std::sqrt(1.0 + tau * tau));
-        const double c = 1.0 / std::sqrt(1.0 + t * t);
-        const double s = t * c;
-
-        a[idx(pivot_p, n, pivot_p)] = app - t * apq;
-        a[idx(pivot_q, n, pivot_q)] = aqq + t * apq;
-        a[idx(pivot_p, n, pivot_q)] = 0.0;
-        a[idx(pivot_q, n, pivot_p)] = 0.0;
-
-        for (std::size_t k = 0; k < n; ++k) {
-            if (k == pivot_p || k == pivot_q) {
-                continue;
-            }
-            const double akp = a[idx(k, n, pivot_p)];
-            const double akq = a[idx(k, n, pivot_q)];
-            const double next_p = c * akp - s * akq;
-            const double next_q = s * akp + c * akq;
-            a[idx(k, n, pivot_p)] = next_p;
-            a[idx(pivot_p, n, k)] = next_p;
-            a[idx(k, n, pivot_q)] = next_q;
-            a[idx(pivot_q, n, k)] = next_q;
-        }
-
-        for (std::size_t row = 0; row < n; ++row) {
-            const double vip = vectors[idx(row, n, pivot_p)];
-            const double viq = vectors[idx(row, n, pivot_q)];
-            vectors[idx(row, n, pivot_p)] = c * vip - s * viq;
-            vectors[idx(row, n, pivot_q)] = s * vip + c * viq;
-        }
-    }
-
-    if (!converged) {
-        ctx.set_errorf("%s Jacobi SVD failed to converge at component %llu",
-                       label,
-                       ull(component));
-        return N4M_ERR_CONVERGENCE_FAILED;
-    }
-
-    std::size_t best = 0;
-    double best_value = a[idx(0, n, 0)];
-    for (std::size_t i = 1; i < n; ++i) {
-        const double candidate = a[idx(i, n, i)];
-        if (candidate > best_value) {
-            best_value = candidate;
-            best = i;
-        }
-    }
-    if (!(best_value > std::numeric_limits<double>::epsilon())) {
-        ctx.set_errorf("%s covariance vanished at component %llu", label, ull(component));
-        return N4M_ERR_NUMERICAL_FAILURE;
-    }
-
-    for (std::size_t i = 0; i < n; ++i) {
-        eigenvector[i] = vectors[idx(i, n, best)];
-    }
-    const double norm = std::sqrt(squared_norm(eigenvector));
-    if (norm <= std::numeric_limits<double>::epsilon()) {
-        ctx.set_errorf("%s eigenvector vanished at component %llu", label, ull(component));
-        return N4M_ERR_NUMERICAL_FAILURE;
-    }
-    for (double& value : eigenvector) {
-        value /= norm;
-    }
-    eigenvalue = best_value;
-    return N4M_OK;
-}
-
-// Householder tridiagonalization of a symmetric (p x p) matrix in place.
-// On entry `A` is row-major symmetric. On exit:
-//   * `diag[i]` = tridiagonal diagonal
-//   * `subd[i]` = subdiagonal between row i and row i+1 (length p - 1)
-//   * `Q` (row-major p x p) accumulates the orthogonal transform such
-//     that `A_original = Q * T * Q^T` where `T` is tridiagonal.
-//
-// Uses the standard Golub-Van Loan algorithm 8.3.1: at each step build a
-// Householder reflector that zeros entries below the subdiagonal in column
-// `k`, apply it to the trailing submatrix, and accumulate into `Q`.
-// Complexity: ~4/3 p^3 flops (vs Jacobi's ~5 p^3 per sweep).
-void householder_tridiag(std::vector<double>& A,
-                                 std::size_t p,
-                                 std::vector<double>& diag,
-                                 std::vector<double>& subd,
-                                 std::vector<double>& Q) {
-    diag.assign(p, 0.0);
-    subd.assign(p > 0 ? p - 1 : 0, 0.0);
-    Q.assign(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) Q[idx(i, p, i)] = 1.0;
-    if (p <= 1U) {
-        if (p == 1U) diag[0] = A[0];
-        return;
-    }
-
-    std::vector<double> v(p, 0.0);
-    std::vector<double> w(p, 0.0);
-    for (std::size_t k = 0; k + 2U <= p; ++k) {
-        const std::size_t m = p - k - 1;  // length of vector below A[k, k]
-        // Compute alpha = -sign(A[k+1, k]) * ||A[k+1:p, k]||
-        double sigma = 0.0;
-        for (std::size_t i = k + 1; i < p; ++i) {
-            const double x = A[idx(i, p, k)];
-            sigma += x * x;
-        }
-        const double sub = A[idx(k + 1, p, k)];
-        if (sigma <= std::numeric_limits<double>::min()) {
-            // Already tridiagonal at this column; skip.
-            continue;
-        }
-        const double norm_x = std::sqrt(sigma);
-        const double alpha = (sub >= 0.0 ? -norm_x : norm_x);
-        // v = x - alpha*e_1
-        std::fill(v.begin(), v.end(), 0.0);
-        for (std::size_t i = k + 1; i < p; ++i) {
-            v[i] = A[idx(i, p, k)];
-        }
-        v[k + 1] -= alpha;
-        // ||v||^2 = 2 * (sigma - alpha * sub)
-        const double vtv = 2.0 * (sigma - alpha * sub);
-        if (vtv <= std::numeric_limits<double>::min()) continue;
-        const double beta = 2.0 / vtv;
-
-        // Apply H = I - beta * v v^T from both sides:
-        //   A := H * A * H
-        // Compute p_vec = beta * A * v   (only lower trailing p - k - 1 block
-        // matters; but since A is dense symmetric we work over the whole
-        // trailing block A[k+1:p, k+1:p] for now). Actually since v is zero
-        // above index k, A * v only touches rows/cols k+1:p.
-        // 1. w = beta * A[k+1:p, k+1:p] * v[k+1:p]
-        std::fill(w.begin(), w.end(), 0.0);
-        for (std::size_t i = k + 1; i < p; ++i) {
-            double sum = 0.0;
-            for (std::size_t j = k + 1; j < p; ++j) {
-                sum += A[idx(i, p, j)] * v[j];
-            }
-            w[i] = beta * sum;
-        }
-        // 2. K = beta/2 * v^T * w
-        double k_val = 0.0;
-        for (std::size_t i = k + 1; i < p; ++i) {
-            k_val += v[i] * w[i];
-        }
-        k_val *= 0.5 * beta;
-        for (std::size_t i = k + 1; i < p; ++i) {
-            w[i] -= k_val * v[i];
-        }
-        // 3. A := A - v w^T - w v^T  (in trailing block)
-        for (std::size_t i = k + 1; i < p; ++i) {
-            const double vi = v[i];
-            const double wi = w[i];
-            for (std::size_t j = k + 1; j < p; ++j) {
-                A[idx(i, p, j)] -= vi * w[j] + wi * v[j];
-            }
-        }
-        // 4. Zero out below-subdiagonal entries in column k (and row k by
-        //    symmetry); record subdiagonal value.
-        A[idx(k + 1, p, k)] = alpha;
-        A[idx(k, p, k + 1)] = alpha;
-        for (std::size_t i = k + 2; i < p; ++i) {
-            A[idx(i, p, k)] = 0.0;
-            A[idx(k, p, i)] = 0.0;
-        }
-        // 5. Accumulate Q := Q * H = Q - (beta * Q * v) v^T
-        //    Compute u = Q * v (length p), then Q -= beta * u v^T.
-        std::fill(w.begin(), w.end(), 0.0);
-        for (std::size_t i = 0; i < p; ++i) {
-            double sum = 0.0;
-            for (std::size_t j = k + 1; j < p; ++j) {
-                sum += Q[idx(i, p, j)] * v[j];
-            }
-            w[i] = beta * sum;
-        }
-        for (std::size_t i = 0; i < p; ++i) {
-            const double wi = w[i];
-            for (std::size_t j = k + 1; j < p; ++j) {
-                Q[idx(i, p, j)] -= wi * v[j];
-            }
-        }
-        (void)m;
-    }
-    for (std::size_t i = 0; i < p; ++i) {
-        diag[i] = A[idx(i, p, i)];
-    }
-    for (std::size_t i = 0; i + 1 < p; ++i) {
-        subd[i] = A[idx(i + 1, p, i)];
-    }
-}
-
-// Symmetric tridiagonal QL with implicit Wilkinson shift (Numerical
-// Recipes `tqli`). Operates on the tridiagonal (`diag`, `subd`) produced
-// by `householder_tridiag`, accumulating Givens rotations into `Q`
-// (already initialized to the Householder transform) so that the final
-// `Q` columns are the eigenvectors of the original symmetric matrix.
-// On exit `diag` holds the eigenvalues (unsorted).
-//
-// `subd` is conceptually of length p-1 but the algorithm pads with a
-// trailing zero so subd[i] is accessed for i in [0, p-1]; in our storage
-// we keep subd at length p with subd[p-1] = 0.
-[[nodiscard]] n4m_status_t symmetric_qr_tridiag(
-    ::n4m::core::Context& ctx,
-    std::vector<double>& diag,
-    std::vector<double>& subd,
-    std::vector<double>& Q,
-    std::size_t p,
-    double tol,
-    const char* label) {
-    if (p <= 1U) return N4M_OK;
-    // Pad subd to length p (treat the last subdiagonal as 0).
-    subd.resize(p, 0.0);
-    // Clustered eigenvalues (notably the null space of a wide DI-PLS
-    // covariance difference) can need more than 30 sweeps before the
-    // first split. Share the same sweep budget across the tridiagonal.
-    const std::size_t max_iter = 30U * p;
-    std::size_t iter = 0;
-    const double safe_tol = std::max(tol, 1e-15);
-
-    for (std::size_t l = 0; l < p; ++l) {
-        std::size_t m = 0;
-        while (true) {
-            // Find m >= l with subd[m] negligible relative to the
-            // surrounding diagonals.
-            for (m = l; m + 1 < p; ++m) {
-                const double dd = std::fabs(diag[m]) + std::fabs(diag[m + 1]);
-                if (std::fabs(subd[m]) <= safe_tol * dd) {
-                    break;
-                }
-            }
-            if (m == l) break;
-            if (iter++ >= max_iter) {
-                ctx.set_errorf("%s symmetric QR failed to converge", label);
-                return N4M_ERR_CONVERGENCE_FAILED;
-            }
-            // Wilkinson shift from the trailing 2x2 starting at l.
-            double g = (diag[l + 1] - diag[l]) / (2.0 * subd[l]);
-            double r = std::hypot(g, 1.0);
-            const double sign_r = (g >= 0.0 ? 1.0 : -1.0);
-            g = diag[m] - diag[l] + subd[l] / (g + sign_r * r);
-            double s = 1.0;
-            double c = 1.0;
-            double pp = 0.0;
-            // Implicit QL sweep, walking from index m-1 down to l.
-            for (std::size_t ii = m; ii-- > l;) {
-                double f = s * subd[ii];
-                double b = c * subd[ii];
-                r = std::hypot(f, g);
-                subd[ii + 1] = r;
-                if (r == 0.0) {
-                    diag[ii + 1] -= pp;
-                    subd[m] = 0.0;
-                    break;
-                }
-                s = f / r;
-                c = g / r;
-                g = diag[ii + 1] - pp;
-                r = (diag[ii] - g) * s + 2.0 * c * b;
-                pp = s * r;
-                diag[ii + 1] = g + pp;
-                g = c * r - b;
-                // Accumulate rotation into eigenvector matrix Q.
-                for (std::size_t row = 0; row < p; ++row) {
-                    const double qi = Q[idx(row, p, ii + 1)];
-                    const double qj = Q[idx(row, p, ii)];
-                    Q[idx(row, p, ii + 1)] = s * qj + c * qi;
-                    Q[idx(row, p, ii)]     = c * qj - s * qi;
-                }
-                if (ii == l) break;  // bounded explicitly because ii is size_t
-            }
-            if (r == 0.0 && m > l) continue;
-            diag[l] -= pp;
-            subd[l] = g;
-            subd[m] = 0.0;
-        }
-    }
-    return N4M_OK;
-}
-
-// Full symmetric eigendecomposition: matrix -> (eigvals, eigvecs) such
-// that  matrix = eigvecs * diag(eigvals) * eigvecs^T. Composes Householder
-// tridiagonalization with implicit-shift symmetric QR; substantially
-// faster than cyclic Jacobi at p >= a few hundred where Jacobi's many
-// full-matrix sweeps dominate cost.
-[[nodiscard]] n4m_status_t symmetric_eigh(
-    ::n4m::core::Context& ctx,
-    std::vector<double> matrix,
-    std::size_t p,
-    double tol,
-    const char* label,
-    std::vector<double>& eigvals_out,
-    std::vector<double>& eigvecs_out) {
-    eigvals_out.assign(p, 0.0);
-    eigvecs_out.assign(p * p, 0.0);
-    for (std::size_t i = 0; i < p; ++i) eigvecs_out[idx(i, p, i)] = 1.0;
-    if (p == 0U) return N4M_OK;
-    if (p == 1U) {
-        eigvals_out[0] = matrix[0];
-        return N4M_OK;
-    }
-
-    std::vector<double> diag;
-    std::vector<double> subd;
-    householder_tridiag(matrix, p, diag, subd, eigvecs_out);
-    const n4m_status_t status =
-        symmetric_qr_tridiag(ctx, diag, subd, eigvecs_out, p,
-                              std::max(tol, 1e-14), label);
-    if (status != N4M_OK) return status;
-    eigvals_out = std::move(diag);
-    return N4M_OK;
-}
-
-// Largest eigenpair of a symmetric positive semidefinite (n x n) matrix from
-// its full decomposition by symmetric_eigh (Householder tridiagonalisation and
-// implicit QL, O(n^3) and independent of the spectral gap); the lowest index
-// wins ties. Same contract and checks as largest_symmetric_eigenvector.
-[[nodiscard]] n4m_status_t largest_symmetric_eigenvector_ql(
-    ::n4m::core::Context& ctx,
-    const std::vector<double>& symmetric,
-    std::size_t n,
-    const char* label,
-    std::size_t component,
-    std::vector<double>& eigenvector,
-    double& eigenvalue) {
-    resize_fill(eigenvector, n, 0.0);
-    eigenvalue = 0.0;
-    std::vector<double> values;
-    std::vector<double> vectors;
-    const n4m_status_t status = symmetric_eigh(ctx, symmetric, n, 0.0, label, values, vectors);
+    std::vector<double> values(n);
+    std::vector<double> vectors(n * n);
+    const n4m_status_t status = n4m_symmetric_eigh(symmetric.data(), static_cast<std::int64_t>(n),
+                                                   values.data(), vectors.data());
     if (status != N4M_OK) {
+        ctx.set_errorf("%s eigenproblem failed at component %llu", label, ull(component));
         return status;
     }
     std::size_t best = 0;
@@ -942,19 +568,11 @@ void householder_tridiag(std::vector<double>& A,
     return N4M_OK;
 }
 
-// Eigen-solver of the Gram matrix in dominant_svd_pair: the largest-pivot
-// Jacobi rotations of the SVD solver (O(m^2) search per rotation, up to
-// O(m^4) in all for m = min(features, targets)), or Householder-QL (O(m^3)).
-enum class GramEigenSolver { kJacobi, kHouseholderQl };
-
 [[nodiscard]] n4m_status_t dominant_svd_pair(
     ::n4m::core::Context& ctx,
     const std::vector<double>& covariance,
     std::size_t features,
     std::size_t targets,
-    std::int32_t max_iter,
-    double tol,
-    GramEigenSolver solver,
     std::size_t component,
     std::vector<double>& left,
     std::vector<double>& right) {
@@ -985,23 +603,12 @@ enum class GramEigenSolver { kJacobi, kHouseholderQl };
     if (targets <= features) {
         std::vector<double> gram;
         resize_fill(gram, targets * targets, 0.0);
-        for (std::size_t row = 0; row < targets; ++row) {
-            for (std::size_t col = row; col < targets; ++col) {
-                double sum = 0.0;
-                for (std::size_t feature = 0; feature < features; ++feature) {
-                    sum += covariance[idx(feature, targets, row)] *
-                           covariance[idx(feature, targets, col)];
-                }
-                gram[idx(row, targets, col)] = sum;
-                gram[idx(col, targets, row)] = sum;
-            }
-        }
+        n4m::linalg::gemm(n4m::linalg::Trans_Yes, n4m::linalg::Trans_No, targets, targets,
+                          features, 1.0, covariance.data(), targets, covariance.data(), targets,
+                          0.0, gram.data(), targets);
         double eigenvalue = 0.0;
-        status = solver == GramEigenSolver::kJacobi
-                     ? largest_symmetric_eigenvector(ctx, gram, targets, max_iter, tol,
-                                                     "SVD right", component, right, eigenvalue)
-                     : largest_symmetric_eigenvector_ql(ctx, gram, targets, "SVD right",
-                                                        component, right, eigenvalue);
+        status = largest_symmetric_eigenvector(ctx, gram, targets, "SVD right", component, right,
+                                               eigenvalue);
         if (status != N4M_OK) {
             return status;
         }
@@ -1016,23 +623,12 @@ enum class GramEigenSolver { kJacobi, kHouseholderQl };
     } else {
         std::vector<double> gram;
         resize_fill(gram, features * features, 0.0);
-        for (std::size_t row = 0; row < features; ++row) {
-            for (std::size_t col = row; col < features; ++col) {
-                double sum = 0.0;
-                for (std::size_t target = 0; target < targets; ++target) {
-                    sum += covariance[idx(row, targets, target)] *
-                           covariance[idx(col, targets, target)];
-                }
-                gram[idx(row, features, col)] = sum;
-                gram[idx(col, features, row)] = sum;
-            }
-        }
+        n4m::linalg::gemm(n4m::linalg::Trans_No, n4m::linalg::Trans_Yes, features, features,
+                          targets, 1.0, covariance.data(), targets, covariance.data(), targets,
+                          0.0, gram.data(), features);
         double eigenvalue = 0.0;
-        status = solver == GramEigenSolver::kJacobi
-                     ? largest_symmetric_eigenvector(ctx, gram, features, max_iter, tol,
-                                                     "SVD left", component, left, eigenvalue)
-                     : largest_symmetric_eigenvector_ql(ctx, gram, features, "SVD left",
-                                                        component, left, eigenvalue);
+        status = largest_symmetric_eigenvector(ctx, gram, features, "SVD left", component, left,
+                                               eigenvalue);
         if (status != N4M_OK) {
             return status;
         }
@@ -1106,14 +702,11 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
                                                    std::vector<double> covariance,
                                                    std::size_t features,
                                                    std::size_t targets,
-                                                   std::int32_t max_iter,
-                                                   double tol,
                                                    std::size_t component,
                                                    std::vector<double>& left,
                                                    std::vector<double>& right) {
     static_cast<void>(scale_to_unit_magnitude(covariance));
-    return dominant_svd_pair(ctx, covariance, features, targets, max_iter, tol,
-                             GramEigenSolver::kHouseholderQl, component, left, right);
+    return dominant_svd_pair(ctx, covariance, features, targets, component, left, right);
 }
 
 // Whether `iterate`, a candidate dominant left (left_side) or right singular
@@ -1414,7 +1007,7 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
         std::vector<double> reference_left;
         std::vector<double> reference_right;
         const n4m_status_t reference_status =
-            reference_dominant_pair(ctx, covariance, features, targets, max_iter, tol, component,
+            reference_dominant_pair(ctx, covariance, features, targets, component,
                                     reference_left, reference_right);
         if (reference_status != N4M_OK) {
             return reference_status;
@@ -1576,7 +1169,7 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
         std::vector<double> reference_left;
         std::vector<double> reference_right;
         const n4m_status_t reference_status =
-            reference_dominant_pair(ctx, covariance, features, targets, max_iter, tol, component,
+            reference_dominant_pair(ctx, covariance, features, targets, component,
                                     reference_left, reference_right);
         if (reference_status != N4M_OK) {
             return reference_status;
@@ -1696,7 +1289,7 @@ constexpr double kConvergedDirectionAcceptance = 1e-13;
                                                     acceptance)) {
         std::vector<double> reference_right;
         const n4m_status_t reference_status =
-            reference_dominant_pair(ctx, covariance, features, targets, max_iter, tol, component,
+            reference_dominant_pair(ctx, covariance, features, targets, component,
                                     next_left, reference_right);
         if (reference_status != N4M_OK) {
             return reference_status;
@@ -2048,8 +1641,7 @@ enum class CanonicalWeightSolver {
             std::vector<double> reference_left;
             std::vector<double> reference_right;
             const n4m_status_t status =
-                reference_dominant_pair(ctx, covariance, features, targets, cfg.max_iter,
-                                        cfg.tol, component, reference_left, reference_right);
+                reference_dominant_pair(ctx, covariance, features, targets, component, reference_left, reference_right);
             if (status != N4M_OK) {
                 return status;
             }
@@ -2089,7 +1681,6 @@ enum class CanonicalWeightSolver {
 
 [[nodiscard]] n4m_status_t canonical_svd_pair(
     ::n4m::core::Context& ctx,
-    const ::n4m::core::Config& cfg,
     const std::vector<double>& xk,
     const std::vector<double>& yk,
     std::size_t rows,
@@ -2109,9 +1700,7 @@ enum class CanonicalWeightSolver {
         yk.data(), targets,
         0.0,
         covariance.data(), targets);
-    return dominant_svd_pair(ctx, covariance, features, targets,
-                             cfg.max_iter, cfg.tol, GramEigenSolver::kJacobi,
-                             component, x_weights, y_weights);
+    return dominant_svd_pair(ctx, covariance, features, targets, component, x_weights, y_weights);
 }
 
 [[nodiscard]] n4m_status_t fit_pls_canonical_impl(
@@ -2182,7 +1771,7 @@ enum class CanonicalWeightSolver {
             status = canonical_nipals_pair(ctx, cfg, xk, yk, n, p, q,
                                            comp, x_weights, y_weights);
         } else {
-            status = canonical_svd_pair(ctx, cfg, xk, yk, n, p, q,
+            status = canonical_svd_pair(ctx, xk, yk, n, p, q,
                                         comp, x_weights, y_weights);
         }
         if (status != N4M_OK) {
@@ -2565,8 +2154,7 @@ n4m_status_t fit_pls_regression_nipals(
             bool use_reference = false;
             if (!converged || !dominant_direction_certified(covariance, p, q, x_weights, true,
                                                             1.0, acceptance)) {
-                status = reference_dominant_pair(ctx, covariance, p, q, cfg.max_iter, cfg.tol,
-                                                 comp, reference_left, reference_right);
+                status = reference_dominant_pair(ctx, covariance, p, q, comp, reference_left, reference_right);
                 if (status != N4M_OK) {
                     return status;
                 }
@@ -2802,8 +2390,7 @@ n4m_status_t fit_pls_svd(
     for (std::size_t comp = 0; comp < a; ++comp) {
         std::vector<double> x_weights;
         std::vector<double> y_weights;
-        status = dominant_svd_pair(ctx, covariance, p, q, cfg.max_iter, cfg.tol,
-                                   GramEigenSolver::kJacobi, comp, x_weights, y_weights);
+        status = dominant_svd_pair(ctx, covariance, p, q, comp, x_weights, y_weights);
         if (status != N4M_OK) {
             return status;
         }
@@ -3045,9 +2632,7 @@ n4m_status_t fit_opls_nipals(
                     0.0,
                     covariance.data(), q);
                 const n4m_status_t pair_status =
-                    dominant_svd_pair(ctx, covariance, p, q, cfg.max_iter,
-                                      cfg.tol, GramEigenSolver::kJacobi, component, weights,
-                                      y_weights);
+                    dominant_svd_pair(ctx, covariance, p, q, component, weights, y_weights);
                 if (pair_status != N4M_OK) {
                     return pair_status;
                 }
@@ -3463,8 +3048,7 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
                 !dominant_direction_certified(covariance, p, q, x_weights, true,
                                               score_amplification(xk, x_weights, x_score),
                                               acceptance)) {
-                status = reference_dominant_pair(ctx, covariance, p, q, cfg.max_iter, cfg.tol,
-                                                 comp, reference_left, reference_right);
+                status = reference_dominant_pair(ctx, covariance, p, q, comp, reference_left, reference_right);
                 if (status != N4M_OK) {
                     return status;
                 }
@@ -3617,8 +3201,7 @@ static n4m_status_t improved_kernel_components(
             resolved = h;
             break;
         }
-        const auto st = reference_dominant_pair(ctx, xy, p, q, cfg.max_iter, cfg.tol,
-                                                h, w, right);
+        const auto st = reference_dominant_pair(ctx, xy, p, q, h, w, right);
         if (st != N4M_OK) return st;
         auto r = w;
         for (std::size_t k = 0; k < h; ++k) {
@@ -3956,8 +3539,7 @@ n4m_status_t fit_pls_regression_kernel(
                 !dominant_direction_certified(covariance, p, q, x_weights, true,
                                               score_amplification(xk, x_weights, x_score),
                                               acceptance)) {
-                status = reference_dominant_pair(ctx, covariance, p, q, cfg.max_iter, cfg.tol,
-                                                 comp, reference_left, reference_right);
+                status = reference_dominant_pair(ctx, covariance, p, q, comp, reference_left, reference_right);
                 if (status != N4M_OK) {
                     return status;
                 }
@@ -4170,8 +3752,7 @@ n4m_status_t fit_pls_regression_svd(
 
         std::vector<double> x_weights;
         std::vector<double> y_weights;
-        status = dominant_svd_pair(ctx, covariance, p, q, cfg.max_iter, cfg.tol,
-                                   GramEigenSolver::kJacobi, comp, x_weights, y_weights);
+        status = dominant_svd_pair(ctx, covariance, p, q, comp, x_weights, y_weights);
         if (status != N4M_OK) {
             return status;
         }
@@ -5473,7 +5054,7 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
 
     const std::size_t n = static_cast<std::size_t>(X_source.rows);
     const std::size_t n_target = static_cast<std::size_t>(X_target.rows);
-    const std::size_t p = static_cast<std::size_t>(X_source.cols);
+    std::size_t p = static_cast<std::size_t>(X_source.cols);
     const std::size_t q = static_cast<std::size_t>(Y_source.cols);
     const std::size_t a = static_cast<std::size_t>(cfg.n_components);
     const double lambda = cfg.di_lambda;
@@ -5550,11 +5131,38 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                            cfg.center_y != 0, /*scale=*/false,
                            y_mean_buf, y_scale_buf, yk);
 
-    // We deflate two distinct copies of x: one as the "x" used for the
-    // PLS regression (= xs in diPLSlib code), one as the "xs" used to
-    // build the convex relaxation. In our setup xs == x (matches the
-    // pls4all parity adapter that passes the same matrix for both).
-    std::vector<double> x = xs;  // deflated alongside xs
+    // diPLSlib deflates two copies of the source rows, one for the regression and one
+    // for the relaxation. Both are the same matrix here.
+    std::vector<double>& x = xs;
+
+    // All the directions are combinations of the n + n_target rows. When these are
+    // fewer than the variables, fit in their basis Q: X = L Q', w = Q w_L. The guard on
+    // the sum of the target entries needs the variables themselves.
+    std::vector<double> basis;
+    std::vector<double> basis_tau;
+    const std::size_t variables = p;
+    if (const std::size_t pooled = n + n_target;
+        lambda > 0.0 && pooled < p && !cfg.di_require_nonzero_sum) {
+        basis.assign(p * pooled, 0.0);
+        for (std::size_t feature = 0; feature < p; ++feature) {
+            double* line = basis.data() + feature * pooled;
+            for (std::size_t row = 0; row < n; ++row) line[row] = xs[idx(row, p, feature)];
+            for (std::size_t row = 0; row < n_target; ++row) {
+                line[n + row] = xt[idx(row, p, feature)];
+            }
+        }
+        basis_tau.assign(pooled, 0.0);
+        status = n4m_householder_qr(basis.data(), static_cast<std::int64_t>(p),
+                                    static_cast<std::int64_t>(pooled), basis_tau.data());
+        if (status != N4M_OK) return status;
+        xs.assign(n * pooled, 0.0);
+        xt.assign(n_target * pooled, 0.0);
+        for (std::size_t row = 0; row < pooled; ++row) {
+            double* line = row < n ? xs.data() + row * pooled : xt.data() + (row - n) * pooled;
+            for (std::size_t k = 0; k <= row; ++k) line[k] = basis[idx(k, pooled, row)];
+        }
+        p = pooled;
+    }
 
     // Per-component buffers.
     std::vector<double> W(p * a, 0.0);
@@ -5571,10 +5179,8 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
     std::vector<double> w_pls(p, 0.0);
     std::vector<double> w_comp(p, 0.0);
     std::vector<double> t_score(n, 0.0);
-    std::vector<double> ts_score(n, 0.0);
     std::vector<double> tt_score(n_target, 0.0);
     std::vector<double> p_load(p, 0.0);
-    std::vector<double> ps_load(p, 0.0);
     std::vector<double> pt_load(p, 0.0);
 
     // Convex-relaxation buffers (only used when lambda > 0).
@@ -5620,12 +5226,14 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                                1.0,
                                rot.data(), p);
 
-            // Use the eigensolver's precision floor. A loose split tolerance
-            // perturbs the regularizer and carries into later deflation steps.
-            status = symmetric_eigh(ctx, rot, p, 0.0,
-                                     "DI-PLS convex relaxation",
-                                     eigvals, eigvecs);
-            if (status != N4M_OK) return status;
+            eigvals.resize(p);
+            eigvecs.resize(p * p);
+            status = n4m_symmetric_eigh(rot.data(), static_cast<std::int64_t>(p), eigvals.data(),
+                                        eigvecs.data());
+            if (status != N4M_OK) {
+                ctx.set_error("DI-PLS convex relaxation eigenproblem failed");
+                return status;
+            }
 
             const double alpha = lambda * inv_yty;
             apply_diplslib_penalty(eigvecs, eigvals, w_pls, alpha, p, w_comp);
@@ -5645,9 +5253,6 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
         // t = x w
         n4m::linalg::gemv(n4m::linalg::Trans_No, n, p, 1.0,
                           x.data(), w_comp.data(), 0.0, t_score.data());
-        // ts = xs w
-        n4m::linalg::gemv(n4m::linalg::Trans_No, n, p, 1.0,
-                          xs.data(), w_comp.data(), 0.0, ts_score.data());
         // tt = xt w
         n4m::linalg::gemv(n4m::linalg::Trans_No, n_target, p, 1.0,
                           xt.data(), w_comp.data(), 0.0, tt_score.data());
@@ -5658,7 +5263,6 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                             ull(comp));
             return N4M_ERR_NUMERICAL_FAILURE;
         }
-        const double tsts = squared_norm(ts_score);
         // tt^T tt can be zero if the algorithm exhausts target signal —
         // diPLSlib treats that by zeroing pt deflation; emulate.
         const double tttt = squared_norm(tt_score);
@@ -5675,15 +5279,6 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                           x.data(), t_score.data(), 0.0, p_load.data());
         for (double& value : p_load) value /= ttt;
 
-        // ps = (ts^T xs) / (ts^T ts)
-        if (tsts > std::numeric_limits<double>::epsilon()) {
-            n4m::linalg::gemv(n4m::linalg::Trans_Yes, n, p, 1.0,
-                              xs.data(), ts_score.data(), 0.0, ps_load.data());
-            for (double& value : ps_load) value /= tsts;
-        } else {
-            std::fill(ps_load.begin(), ps_load.end(), 0.0);
-        }
-
         // pt = (tt^T xt) / (tt^T tt)
         if (tttt > std::numeric_limits<double>::epsilon()) {
             n4m::linalg::gemv(n4m::linalg::Trans_Yes, n_target, p, 1.0,
@@ -5693,13 +5288,10 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
             std::fill(pt_load.begin(), pt_load.end(), 0.0);
         }
 
-        // Deflate x, xs, xt, y.
+        // Deflate x, xt, y.
         // x  -= t * p
         n4m::linalg::ger(n, p, -1.0, t_score.data(), p_load.data(),
                           x.data(), p);
-        // xs -= ts * ps
-        n4m::linalg::ger(n, p, -1.0, ts_score.data(), ps_load.data(),
-                          xs.data(), p);
         // A sum guard is sensitive to rounding after centering. The paper
         // rule only requires a nonzero score for the target projection.
         if (tttt > std::numeric_limits<double>::epsilon() &&
@@ -5724,6 +5316,24 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                 scores_t[idx(row, a, comp)] = t_score[row];
             }
         }
+    }
+
+    if (!basis.empty()) {
+        for (std::vector<double>* vectors : {&W, &P}) {
+            std::vector<double> mapped(variables * a, 0.0);
+            std::vector<double> column(variables);
+            for (std::size_t comp = 0; comp < a; ++comp) {
+                std::fill(column.begin(), column.end(), 0.0);
+                for (std::size_t k = 0; k < p; ++k) column[k] = (*vectors)[idx(k, a, comp)];
+                status = n4m_apply_q(basis.data(), static_cast<std::int64_t>(variables),
+                                     static_cast<std::int64_t>(p), basis_tau.data(),
+                                     column.data());
+                if (status != N4M_OK) return status;
+                for (std::size_t k = 0; k < variables; ++k) mapped[idx(k, a, comp)] = column[k];
+            }
+            *vectors = std::move(mapped);
+        }
+        p = variables;
     }
 
     // b = W * inv(P^T W) * C   -- shape (p x 1).

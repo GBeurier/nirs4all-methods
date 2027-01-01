@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/dense.h"
 #include "core/common/centring.hpp"
 #include "core/common/column_stats.hpp"
 #include "core/common/linalg.h"
@@ -3895,50 +3896,37 @@ n4m_status_t fit_pds(Context& ctx,
     return N4M_OK;
 }
 
+// out = bias + X F, with F seen through its strides (source x target).
+static n4m_status_t apply_transfer(const n4m_matrix_view_t& X, n4m_strided_t F, std::size_t targets,
+                                   const std::vector<double>& bias, std::vector<double>& out) {
+    out.assign(static_cast<std::size_t>(X.rows) * targets, 0.0);
+    for (std::size_t i = 0; !bias.empty() && i < out.size(); i += targets) {
+        std::copy(bias.begin(), bias.end(), out.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    const auto pt = static_cast<std::int64_t>(targets);
+    return n4m_multiply_add(X.rows, pt, X.cols, 1.0,
+                            {static_cast<const double*>(X.data), X.row_stride, X.col_stride}, F,
+                            out.data(), pt, N4M_WHOLE);
+}
+
 n4m_status_t apply_pds(const PdsResult& model,
                        const n4m_matrix_view_t& X,
                        std::vector<double>& out) {
-    const std::size_t n = static_cast<std::size_t>(X.rows);
-    const std::size_t ps = static_cast<std::size_t>(X.cols);
+    const auto ps = static_cast<std::size_t>(X.cols);
     if (ps == 0 || model.transformation.size() % ps != 0) return N4M_ERR_SHAPE_MISMATCH;
-    const std::size_t pt = model.transformation.size() / ps;
-    const auto* xs = static_cast<const double*>(X.data);
-    const std::size_t rs = static_cast<std::size_t>(X.row_stride);
-    const std::size_t cs = static_cast<std::size_t>(X.col_stride);
-    out.assign(n * pt, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < pt; ++j) {
-            double s = model.bias.empty() ? 0.0 : model.bias[j];
-            for (std::size_t k = 0; k < ps; ++k) {
-                s += xs[i * rs + k * cs] * model.transformation[j * ps + k];
-            }
-            out[i * pt + j] = s;
-        }
-    }
-    return N4M_OK;
+    return apply_transfer(X, {model.transformation.data(), 1, X.cols},
+                          model.transformation.size() / ps, model.bias, out);
 }
 
 n4m_status_t apply_ds(const DsResult& model,
                       const n4m_matrix_view_t& X,
                       std::vector<double>& out) {
-    const std::size_t n = static_cast<std::size_t>(X.rows);
-    const std::size_t ps = static_cast<std::size_t>(X.cols);
     const std::size_t pt = model.bias.size();
-    if (model.transformation.size() != ps * pt) return N4M_ERR_SHAPE_MISMATCH;
-    const auto* xs = static_cast<const double*>(X.data);
-    const std::size_t rs = static_cast<std::size_t>(X.row_stride);
-    const std::size_t cs = static_cast<std::size_t>(X.col_stride);
-    out.assign(n * pt, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < pt; ++j) {
-            double s = model.bias[j];
-            for (std::size_t k = 0; k < ps; ++k) {
-                s += xs[i * rs + k * cs] * model.transformation[k * pt + j];
-            }
-            out[i * pt + j] = s;
-        }
+    if (model.transformation.size() != static_cast<std::size_t>(X.cols) * pt) {
+        return N4M_ERR_SHAPE_MISMATCH;
     }
-    return N4M_OK;
+    return apply_transfer(X, {model.transformation.data(), static_cast<std::int64_t>(pt), 1}, pt,
+                          model.bias, out);
 }
 
 n4m_status_t fit_ds_svd(Context& ctx, const n4m_matrix_view_t& X_source,
@@ -3972,21 +3960,25 @@ n4m_status_t fit_ds_svd(Context& ctx, const n4m_matrix_view_t& X_source,
     }
     out.transformation.assign(p * q, 0.0);
     const auto limit = n_components == 0 ? rank : std::min(rank, static_cast<std::size_t>(n_components));
-    for (std::size_t h = 0; h < limit && s[h] > tolerance * s[0]; ++h) {
-        for (std::size_t j = 0; j < q; ++j) {
-            double projection = 0.0;
-            for (std::size_t row = 0; row < n; ++row) {
-                projection += u[row * rank + h] * target[row * q + j];
-            }
-            projection /= s[h];
-            for (std::size_t k = 0; k < p; ++k) {
-                out.transformation[k * q + j] += vt[h * p + k] * projection;
-            }
-        }
+    std::size_t kept = 0;
+    while (kept < limit && s[kept] > tolerance * s[0]) ++kept;
+    // F = V_k S_k^-1 (U_k' Y).
+    const auto cols = X_target.cols, depth = static_cast<std::int64_t>(kept);
+    std::vector<double> projection(kept * q, 0.0);
+    status = n4m_multiply_add(depth, cols, X_source.rows, 1.0,
+                              {u.data(), 1, static_cast<std::int64_t>(rank)},
+                              {target.data(), cols, 1}, projection.data(), cols, N4M_WHOLE);
+    if (status != N4M_OK) return status;
+    for (std::size_t h = 0; h < kept; ++h) {
+        for (std::size_t j = 0; j < q; ++j) projection[h * q + j] /= s[h];
     }
+    status = n4m_multiply_add(X_source.cols, cols, depth, 1.0, {vt.data(), 1, X_source.cols},
+                              {projection.data(), cols, 1}, out.transformation.data(), cols,
+                              N4M_WHOLE);
+    if (status != N4M_OK) return status;
     out.bias = std::move(target_mean);
-    for (std::size_t j = 0; j < q; ++j) {
-        for (std::size_t k = 0; k < p; ++k) {
+    for (std::size_t k = 0; k < p; ++k) {
+        for (std::size_t j = 0; j < q; ++j) {
             out.bias[j] -= source_mean[k] * out.transformation[k * q + j];
         }
     }

@@ -90,8 +90,9 @@ n4m_status_t n4m_svd_compact(double* A, int64_t m, int64_t n,
  * matrix A @ A.T. This avoids the expensive column-pair Jacobi sweep on the
  * original feature width while preserving full-SVD parity for small m.
  * Squared singular values are accurate to O(eps * s_max^2) for coupled
- * inputs (relative accuracy kept on decoupled blocks). Same magnitude domain
- * and statuses as n4m_svd_compact.
+ * inputs (relative accuracy kept on decoupled blocks). A direction that this
+ * accuracy does not resolve has a singular value of 0 and a row of Vt of 0.
+ * Same magnitude domain and statuses as n4m_svd_compact.
  */
 n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m, int64_t n,
                                          int64_t k, double* U, double* S,
@@ -100,7 +101,8 @@ n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m, int64_t n,
 /* Exact leading-k SVD for tall matrices (m >= n) through the feature Gram
  * matrix A.T @ A. This avoids the full one-sided Jacobi sweep when callers
  * only need a small leading component count. Accuracy, domain and statuses
- * as n4m_svd_truncated_dual_wide.
+ * as n4m_svd_truncated_dual_wide, with the column of U of 0 for a direction
+ * that is not resolved. The rows of Vt are always orthonormal.
  */
 n4m_status_t n4m_svd_truncated_tall_gram(const double* A, int64_t m,
                                          int64_t n, int64_t k, double* U,

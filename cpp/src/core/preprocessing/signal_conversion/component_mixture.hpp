@@ -34,8 +34,8 @@ const char* band_table_error(const BandTable& bands, std::int64_t n_components) 
 std::vector<double> component_spectra(const BandTable& bands, std::int64_t n_components);
 
 // out = X E for X of n_components columns and out of the width of E.
-void mix_components(const n4m_matrix_view_t& X,
-                    const std::vector<double>& spectra,
-                    n4m_matrix_view_t& out) noexcept;
+[[nodiscard]] n4m_status_t mix_components(const n4m_matrix_view_t& X,
+                                          const std::vector<double>& spectra,
+                                          n4m_matrix_view_t& out);
 
 }  // namespace n4m::core

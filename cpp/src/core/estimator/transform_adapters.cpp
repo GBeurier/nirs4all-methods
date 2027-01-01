@@ -834,8 +834,7 @@ std::unique_ptr<Adapter> make_tr_component_mixture(const MethodSpec&) {
             return N4M_OK;
         },
         [](const Mixture* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
-            n4m::core::mix_components(X, h->spectra, out);
-            return N4M_OK;
+            return n4m::core::mix_components(X, h->spectra, out);
         },
         [](Mixture* h) { delete h; },
         [](const Mixture* h, std::int64_t, std::int64_t* cols) {

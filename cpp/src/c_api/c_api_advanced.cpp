@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "n4m/n4m.h"
+#include "core/common/dense.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 #include "core/estimator/advanced_state.hpp"
@@ -86,6 +87,24 @@ double at(const MatrixIn& m, Row i, Col j) noexcept {
                             static_cast<std::size_t>(j))];
 }
 
+n4m_strided_t rows_of(const double* data, std::size_t cols) noexcept {
+    return {data, static_cast<std::int64_t>(cols), 1};
+}
+
+n4m_strided_t columns_of(const double* data, std::size_t cols) noexcept {
+    return {data, 1, static_cast<std::int64_t>(cols)};
+}
+
+// out (m x n) += A B, for operands with `depth` inner elements.
+void add_product(std::size_t m, std::size_t n, std::size_t depth, n4m_strided_t A, n4m_strided_t B,
+                 double* out, std::size_t stride, int part = N4M_WHOLE) {
+    if (n4m_multiply_add(static_cast<std::int64_t>(m), static_cast<std::int64_t>(n),
+                         static_cast<std::int64_t>(depth), 1.0, A, B, out,
+                         static_cast<std::int64_t>(stride), part) != N4M_OK) {
+        throw std::bad_alloc();
+    }
+}
+
 // Solves a x = b by elimination with pivoting for all the columns of b (n x q) at once.
 bool solve_linear(std::vector<double> a, std::vector<double> b,
                   std::size_t n, std::size_t q, std::vector<double>& x) {
@@ -136,21 +155,28 @@ std::vector<double> fit_ols(const MatrixIn& x, const MatrixIn& y,
     std::vector<double> coef;
     if (q == 0) return coef;
 
-    std::vector<double> row(p, 1.0);
-    for (std::int64_t i = 0; i < x.rows; ++i) {
-        for (std::int64_t c = 0; c < x.cols; ++c) row[to_index(c)] = at(x, i, c);
-        const double* const yi = y.data + to_index(i) * q;
-        for (std::size_t a = 0; a < p; ++a) {
-            const double va = row[a];
-            double* const upper = &xtx[a * p];
-            for (std::size_t b = a; b < p; ++b) upper[b] += va * row[b];
-            double* const cross = &xty[a * q];
-            for (std::size_t t = 0; t < q; ++t) cross[t] += va * yi[t];
-        }
+    const std::size_t n = to_index(x.rows);
+    std::vector<double> design(n * p, 1.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        std::copy_n(x.data + i * to_index(x.cols), to_index(x.cols), design.data() + i * p);
     }
+    add_product(p, p, n, columns_of(design.data(), p), rows_of(design.data(), p), xtx.data(), p,
+                N4M_UPPER);
+    add_product(p, q, n, columns_of(design.data(), p), rows_of(y.data, q), xty.data(), q);
     for (std::size_t a = 0; a < p; ++a) {
         for (std::size_t b = 0; b < a; ++b) xtx[a * p + b] = xtx[b * p + a];
         if (ridge > 0.0) xtx[a * p + a] += ridge;
+    }
+    std::vector<double> factor = xtx;
+    bool positive = n4m_cholesky(factor.data(), static_cast<std::int64_t>(p)) == N4M_OK;
+    for (std::size_t a = 0; positive && a < p; ++a) {
+        const double pivot = factor[a * p + a];
+        positive = pivot * pivot > std::numeric_limits<double>::epsilon();
+    }
+    if (positive) {
+        n4m_cholesky_solve(factor.data(), static_cast<std::int64_t>(p), xty.data(),
+                           static_cast<std::int64_t>(q));
+        return xty;
     }
     if (!solve_linear(xtx, xty, p, q, coef)) {
         double diag_scale = 0.0;
@@ -293,13 +319,6 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
                                             static_cast<std::int64_t>(c), u.data(),
                                             sv.data(), vt.data());
     if (st != N4M_OK) return st;
-    // Left (sample-space, n x k) and right (channel-space, p x k) vectors of Xc.
-    auto left = [&](std::size_t i, std::size_t r) {
-        return wide ? vt[row_major(r, c, i)] : u[row_major(i, k, r)];
-    };
-    auto right = [&](std::size_t j, std::size_t r) {
-        return wide ? u[row_major(j, k, r)] : vt[row_major(r, c, j)];
-    };
     double sumsq = 0.0;
     for (std::size_t i = 0; i < n * p; ++i) sumsq += source.data[i] * source.data[i];
     const double eps_n = static_cast<double>(std::max(n, p)) *
@@ -312,34 +331,30 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
         *normal_equations_hold = n >= p + (fit_intercept ? 1U : 0U) &&
             sv[k - 1] * sv[k - 1] > eps_n * (sumsq + ones);
     }
-    // W = diag(1/s) U_r' Xt_c (rank x q); F = V_r W.
+    // W = diag(1/s) U_r' Xt_c (rank x q); F = V_r W. The left (sample) vectors are the
+    // columns of u, or the rows of vt when the source is wide. The right (channel)
+    // vectors are the others.
+    std::vector<double> centred(target.data, target.data + n * q);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j < q; ++j) centred[i * q + j] -= mean_t[j];
+    }
     std::vector<double> w(rank * q, 0.0);
+    add_product(rank, q, n, wide ? rows_of(vt.data(), c) : columns_of(u.data(), k),
+                rows_of(centred.data(), q), w.data(), q);
     for (std::size_t r = 0; r < rank; ++r) {
-        for (std::size_t i = 0; i < n; ++i) {
-            const double l = left(i, r);
-            for (std::size_t j = 0; j < q; ++j) {
-                w[row_major(r, q, j)] += l * (at(target, i, j) - mean_t[j]);
-            }
-        }
         for (std::size_t j = 0; j < q; ++j) w[row_major(r, q, j)] /= sv[r];
     }
     const std::size_t params = p + (fit_intercept ? 1U : 0U);
     coef.assign(params * q, 0.0);
-    for (std::size_t a_i = 0; a_i < p; ++a_i) {
-        for (std::size_t r = 0; r < rank; ++r) {
-            const double v = right(a_i, r);
-            for (std::size_t j = 0; j < q; ++j) {
-                coef[row_major(a_i, q, j)] += v * w[row_major(r, q, j)];
-            }
-        }
-    }
+    add_product(p, q, rank, wide ? rows_of(u.data(), k) : columns_of(vt.data(), c),
+                rows_of(w.data(), q), coef.data(), q);
     if (fit_intercept) {
-        for (std::size_t j = 0; j < q; ++j) {
-            double offset = mean_t[j];
-            for (std::size_t a_i = 0; a_i < p; ++a_i) {
-                offset -= coef[row_major(a_i, q, j)] * mean_s[a_i];
+        double* const offset = coef.data() + p * q;
+        std::copy(mean_t.begin(), mean_t.end(), offset);
+        for (std::size_t a_i = 0; a_i < p; ++a_i) {
+            for (std::size_t j = 0; j < q; ++j) {
+                offset[j] -= coef[row_major(a_i, q, j)] * mean_s[a_i];
             }
-            coef[row_major(p, q, j)] = offset;
         }
     }
     return N4M_OK;
@@ -394,19 +409,17 @@ n4m_status_t ds_transform(const DSState& s, const n4m_matrix_view_t& x_v,
     const std::size_t x_cols = to_index(x.cols);
     const std::size_t out_cols = to_index(out.cols);
     const std::size_t features = to_index(s.features);
-    const std::size_t params = features + (s.fit_intercept ? 1U : 0U);
     for (std::size_t i = 0; i < to_index(x.rows); ++i) {
-        const double* row = x.data + row_major(i, x_cols, 0);
-        double* dst = out.data + row_major(i, out_cols, 0);
-        for (std::size_t j = 0; j < features; ++j) {
-            double value = 0.0;
-            for (std::size_t k = 0; k < features; ++k) {
-                value += row[k] * s.coef[row_major(k, features, j)];
+        std::fill_n(out.data + row_major(i, out_cols, 0), features, 0.0);
+    }
+    add_product(to_index(x.rows), features, x_cols, rows_of(x.data, x_cols),
+                rows_of(s.coef.data(), features), out.data, out_cols);
+    if (s.fit_intercept) {
+        const double* const offset = s.coef.data() + x_cols * features;
+        for (std::size_t i = 0; i < to_index(x.rows); ++i) {
+            for (std::size_t j = 0; j < features; ++j) {
+                out.data[row_major(i, out_cols, j)] += offset[j];
             }
-            if (s.fit_intercept) {
-                value += s.coef[row_major(params - 1, features, j)];
-            }
-            dst[j] = value;
         }
     }
     return N4M_OK;
@@ -561,15 +574,18 @@ n4m_status_t fit_saps_components(SAPSState& s, const MatrixIn& x) {
     s.components = saps_components(s, x.cols);
     const std::size_t components = to_index(s.components);
     s.loadings.assign(components * cols, 0.0);
-    std::vector<double> cov(cols * cols, 0.0);
+    std::vector<double> centred(rows * cols);
     for (std::size_t i = 0; i < rows; ++i) {
-        for (std::size_t a = 0; a < cols; ++a) {
-            const double va = at(x, i, a) - s.mean[a];
-            for (std::size_t b = 0; b < cols; ++b) {
-                cov[row_major(a, cols, b)] += va * (at(x, i, b) - s.mean[b]);
-            }
-        }
+        for (std::size_t j = 0; j < cols; ++j) centred[i * cols + j] = at(x, i, j) - s.mean[j];
     }
+    if (rows < cols && components < rows) {
+        std::vector<double> u(rows * components), singular(components);
+        return n4m_svd_truncated_dual_wide(centred.data(), x.rows, x.cols, s.components, u.data(),
+                                           singular.data(), s.loadings.data());
+    }
+    std::vector<double> cov(cols * cols, 0.0);
+    add_product(cols, cols, rows, columns_of(centred.data(), cols), rows_of(centred.data(), cols),
+                cov.data(), cols);
     std::vector<double> eigenvalues(cols);
     std::vector<double> eigenvectors(cols * cols);
     const auto status = n4m_symmetric_eigh(cov.data(), x.cols,
@@ -663,22 +679,20 @@ n4m_status_t saps_transform(const SAPSState& s, const n4m_matrix_view_t& x_v,
     }
     std::vector<double> aug = augmented_matrix(s, x);
     const std::int64_t a_cols = x.cols + s.components;
-    const std::size_t rows = to_index(x.rows);
     const std::size_t a_cols_sz = to_index(a_cols);
     const std::size_t features = to_index(s.features);
     const std::size_t out_cols = to_index(out.cols);
-    const std::size_t params = a_cols_sz + (s.fit_intercept ? 1U : 0U);
-    for (std::size_t i = 0; i < rows; ++i) {
-        for (std::size_t j = 0; j < features; ++j) {
-            double value = 0.0;
-            for (std::size_t k = 0; k < a_cols_sz; ++k) {
-                value += aug[row_major(i, a_cols_sz, k)] *
-                         s.coef[row_major(k, features, j)];
+    for (std::size_t i = 0; i < to_index(x.rows); ++i) {
+        std::fill_n(out.data + row_major(i, out_cols, 0), features, 0.0);
+    }
+    add_product(to_index(x.rows), features, a_cols_sz, rows_of(aug.data(), a_cols_sz),
+                rows_of(s.coef.data(), features), out.data, out_cols);
+    if (s.fit_intercept) {
+        const double* const offset = s.coef.data() + a_cols_sz * features;
+        for (std::size_t i = 0; i < to_index(x.rows); ++i) {
+            for (std::size_t j = 0; j < features; ++j) {
+                out.data[row_major(i, out_cols, j)] += offset[j];
             }
-            if (s.fit_intercept) {
-                value += s.coef[row_major(params - 1, features, j)];
-            }
-            out.data[row_major(i, out_cols, j)] = value;
         }
     }
     return N4M_OK;

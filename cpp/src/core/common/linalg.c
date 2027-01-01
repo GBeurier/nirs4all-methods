@@ -155,15 +155,16 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols, double* t
     return N4M_OK;
 }
 
-n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
-                          const double* tau, double* b) {
+static n4m_status_t apply_reflectors(const double* A, int64_t rows, int64_t cols,
+                                     const double* tau, double* b, int backward) {
     if (A == NULL || tau == NULL || b == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
     if (rows < 1 || cols < 1 || rows < cols) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    for (int64_t k = 0; k < cols; ++k) {
+    for (int64_t step = 0; step < cols; ++step) {
+        const int64_t k = backward ? cols - 1 - step : step;
         if (tau[k] == 0.0) continue;
         double dot = b[k];
         for (int64_t i = k + 1; i < rows; ++i) {
@@ -176,6 +177,16 @@ n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
         }
     }
     return N4M_OK;
+}
+
+n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
+                          const double* tau, double* b) {
+    return apply_reflectors(A, rows, cols, tau, b, 0);
+}
+
+n4m_status_t n4m_apply_q(const double* A, int64_t rows, int64_t cols,
+                         const double* tau, double* b) {
+    return apply_reflectors(A, rows, cols, tau, b, 1);
 }
 
 n4m_status_t n4m_back_solve_R(const double* A, int64_t rows, int64_t cols,

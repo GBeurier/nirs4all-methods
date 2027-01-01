@@ -32,6 +32,7 @@
 #include <cstdio>
 #include <numeric>
 #include <utility>
+#include <random>
 #include <vector>
 
 extern "C" {
@@ -625,6 +626,46 @@ void test_review_round_two() {
 }
 
 
+// Rank 4 and 20 requested components: the directions that are not in A are 0, and the
+// others are orthonormal. Rounding gives some of them a plausible norm.
+void test_truncated_rank_deficient() {
+    constexpr size_t n = 60, p = 300, k = 20;
+    for (unsigned seed = 1; seed <= 12; ++seed) {
+        std::mt19937_64 rng(seed);
+        std::uniform_real_distribution<double> uniform(0.0, 1.0);
+        Mat left(n * 4), right(4 * p), A(n * p, 50.0), T(p * n);
+        for (double& v : left) v = uniform(rng);
+        for (double& v : right) v = uniform(rng);
+        for (size_t j = 0; j < p; ++j) {
+            double mean = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                for (size_t r = 0; r < 4; ++r) A[i * p + j] += left[i * 4 + r] * right[r * p + j];
+                mean += A[i * p + j];
+            }
+            for (size_t i = 0; i < n; ++i) T[j * n + i] = A[i * p + j] -= mean / double(n);
+        }
+        Mat U(n * k), S(k), Vt(k * p), tall_U(p * k), tall_Vt(k * n);
+        SVD_CHECK("rank_wide", n4m_svd_truncated_dual_wide(A.data(), n, p, k, U.data(), S.data(),
+                                                           Vt.data()) == N4M_OK);
+        const Mat wide_S = S;
+        SVD_CHECK("rank_tall", n4m_svd_truncated_tall_gram(T.data(), p, n, k, tall_U.data(),
+                                                           S.data(), tall_Vt.data()) == N4M_OK);
+        for (size_t a = 0; a < k; ++a) {
+            for (size_t b = 0; b <= a; ++b) {
+                double wide = 0.0, tall = 0.0;
+                for (size_t j = 0; j < p; ++j) {
+                    wide += Vt[a * p + j] * Vt[b * p + j];
+                    tall += tall_U[j * k + a] * tall_U[j * k + b];
+                }
+                SVD_CHECK("rank_wide", std::fabs(wide - (a == b && wide_S[a] > 0.0 ? 1.0 : 0.0)) <= 1e-6 ||
+                                           (a == b && wide_S[a] > 0.0 && wide > 0.25 && wide < 4.0));
+                SVD_CHECK("rank_tall", std::fabs(tall - (a == b && S[a] > 0.0 ? 1.0 : 0.0)) <= 1e-6 ||
+                                           (a == b && S[a] > 0.0 && tall > 0.25 && tall < 4.0));
+            }
+        }
+    }
+}
+
 // Multiprecision (mpmath) references for the third review round: weak
 // directions produced by cancellation (B_n(t) blocks, a Kronecker product).
 // Contract (rule 14): every singular value within the ABSOLUTE bound
@@ -675,6 +716,7 @@ int run_internal_svd_degenerate_tests() {
     test_magnitude_sweep();
     test_review_round_two();
     test_multiprecision_goldens();
+    test_truncated_rank_deficient();
     if (g_svd_failures == 0) {
         std::printf("[internal] degenerate SVD/eigh vs numpy %s ... ok\n", kSvdGoldenNumpyVersion);
     } else {

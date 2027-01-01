@@ -51,6 +51,10 @@ n4m_status_t n4m_householder_qr(double* A, int64_t rows, int64_t cols,
 n4m_status_t n4m_apply_qt(const double* A, int64_t rows, int64_t cols,
                           const double* tau, double* b);
 
+/* Apply Q to a length-rows vector b in place. */
+n4m_status_t n4m_apply_q(const double* A, int64_t rows, int64_t cols,
+                         const double* tau, double* b);
+
 /* Back-substitute R x = y where R is the upper-triangular (cols x cols)
  * block at the top-left of A (row-major, stride cols). On success, x[0..cols)
  * holds the solution; on a zero diagonal entry (singular R) we return

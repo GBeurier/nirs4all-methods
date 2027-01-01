@@ -654,6 +654,31 @@ n4m_status_t n4m_svd_compact(double* A, int64_t m, int64_t n,
     return unscale_pow2(S, k, e, rank_tol(m, n));
 }
 
+/* Turn the k vectors A'u or A v (length count) into unit vectors. They lie at W +
+ * comp * across, with their elements at stride down. Their norms are the singular
+ * values, and they are orthogonal. A vector that is not so is made of rounding errors,
+ * mostly along the first directions: it is not in A, and becomes 0. */
+static void normalise_directions(double* W, int64_t k, int64_t count, int64_t across,
+                                 int64_t down, double* S) {
+    for (int64_t comp = 0; comp < k; ++comp) {
+        double* w = W + comp * across;
+        double norm = 0.0;
+        for (int64_t i = 0; i < count; ++i) norm += w[i * down] * w[i * down];
+        norm = sqrt(norm);
+        int found = norm > 0.5 * S[comp] && norm < 2.0 * S[comp];
+        /* Rounding errors reach 1e-16 * S[0]: larger values need no check. */
+        for (int64_t other = 0; found && S[comp] < 1e-6 * S[0] && other < comp; ++other) {
+            const double* v = W + other * across;
+            double dot = 0.0;
+            for (int64_t i = 0; i < count; ++i) dot += v[i * down] * w[i * down];
+            found = fabs(dot) <= 1e-6 * norm;
+        }
+        if (!found) S[comp] = 0.0;
+        const double scale = found ? 1.0 / S[comp] : 0.0;
+        for (int64_t i = 0; i < count; ++i) w[i * down] *= scale;
+    }
+}
+
 n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m,
                                          int64_t n, int64_t k, double* U,
                                          double* S, double* Vt) {
@@ -718,11 +743,7 @@ n4m_status_t n4m_svd_truncated_dual_wide(const double* A, int64_t m,
         free(Ug); free(L); free(scaled);
         return st;
     }
-    for (int64_t comp = 0; comp < k; ++comp) {
-        const double inv_sigma = (S[comp] > 0.0) ? 1.0 / S[comp] : 0.0;
-        double* vrow = Vt + (size_t)comp * (size_t)n;
-        for (int64_t j = 0; j < n; ++j) vrow[j] *= inv_sigma;
-    }
+    normalise_directions(Vt, k, n, n, 1, S);
 
     for (int64_t comp = 0; comp < k; ++comp) {
         double* vrow = Vt + (size_t)comp * (size_t)n;
@@ -814,10 +835,9 @@ n4m_status_t n4m_svd_truncated_tall_gram(const double* A, int64_t m,
         return st;
     }
 
+    normalise_directions(U, k, m, 1, k, S);
     for (int64_t comp = 0; comp < k; ++comp) {
-        const double inv_sigma = (S[comp] > 0.0) ? (1.0 / S[comp]) : 0.0;
         double* vrow = Vt + (size_t)comp * (size_t)n;
-        for (int64_t r = 0; r < m; ++r) U[(size_t)r * (size_t)k + (size_t)comp] *= inv_sigma;
 
         int64_t argmax = 0;
         double maxabs = 0.0;
