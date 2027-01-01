@@ -48,6 +48,27 @@ name each changed lane with `--lane`. The driver verifies hashes, commands,
 fixtures, dependencies and owner revision before linking unchanged results.
 Keep the source directory for as long as a refreshed campaign uses it.
 
+## Measure large inputs
+
+On Linux, use the reference environment above and a Python interpreter with
+NumPy. Point `N4M_LIB_PATH` at the library to measure. Set `CAMPAIGN_PYTHON`,
+`CAMPAIGN_REFERENCE_PYTHONPATH`, `CAMPAIGN_REFERENCE_R_LIBS` and the special
+interpreters as in `campaign.py`. The selectors use `N4M_QUALIFICATION_ENVS`
+or `N4M_AUSWAHL_PYTHON`. Keep the published sources available locally.
+
+```bash
+python benchmarks/campaign/large_data/measure.py --out "$out/large-data.json" \
+    --sizes 5000x200 200x2000 --limit 20 --jobs 2
+```
+
+Each arm runs in a fresh process with one numerical thread. The JSON reports
+the best CPU seconds per call, the actual input width and any changes of
+settings or partial comparisons. The limit applies to each arm at each size.
+The Python and R reference for AOM-PLS-DA needs two worker slots.
+Use `--methods models.regularized.ridge`, `--arms native` or `--sizes 200x200`
+for a subset. Repeat the command with the same output to resume. Add
+`--retry-errors` to repeat failed calls.
+
 ## Measure the catalogue
 
 [The host driver](catalog_host.py) runs the same recipes in Rust, Python,
