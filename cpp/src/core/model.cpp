@@ -5,6 +5,7 @@
 #include "core/dynamic_pls.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -70,8 +71,17 @@ void scale_by_power_of_two(std::vector<double>& values, int e) noexcept {
 // Rescales `values` by the exact power of two that puts their largest |value|
 // in [1, 2) and returns the exponent removed (0 for an all-zero array).
 int scale_to_unit_magnitude(std::vector<double>& values) noexcept {
-    double largest = 0.0;
-    for (double v : values) largest = std::max(largest, std::fabs(v));
+    // Eight running maxima, so that the loop is vectorized.
+    std::array<double, 8> maxima{};
+    std::size_t i = 0;
+    for (; i + maxima.size() <= values.size(); i += maxima.size()) {
+        for (std::size_t k = 0; k < maxima.size(); ++k) {
+            const double magnitude = std::fabs(values[i + k]);
+            maxima[k] = maxima[k] < magnitude ? magnitude : maxima[k];
+        }
+    }
+    double largest = *std::max_element(maxima.begin(), maxima.end());
+    for (; i < values.size(); ++i) largest = std::max(largest, std::fabs(values[i]));
     if (!(largest > 0.0) || !std::isfinite(largest)) return 0;
     const int e = std::ilogb(largest);
     scale_by_power_of_two(values, -e);
@@ -138,6 +148,17 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     std::fill(values.begin(), values.end(), fill);
 }
 
+[[nodiscard]] double frobenius_norm(const std::vector<double>& a) noexcept {
+    std::array<double, 8> sums{};
+    std::size_t i = 0;
+    for (; i + sums.size() <= a.size(); i += sums.size()) {
+        for (std::size_t k = 0; k < sums.size(); ++k) sums[k] += a[i + k] * a[i + k];
+    }
+    double total = std::accumulate(sums.begin(), sums.end(), 0.0);
+    for (; i < a.size(); ++i) total += a[i] * a[i];
+    return std::sqrt(total);
+}
+
 // Absolute numerical resolution of the cross-covariance X_k'Y_k of the
 // deflated working matrices, from the unit-scaled X_0, Y_0 (before any
 // deflation): its n-term inner products and up to `a` rank-one deflations
@@ -150,7 +171,7 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
                                                  std::size_t n,
                                                  std::size_t a) noexcept {
     return static_cast<double>(n + a) * std::numeric_limits<double>::epsilon() *
-           std::sqrt(squared_norm(x)) * std::sqrt(squared_norm(y));
+           frobenius_norm(x) * frobenius_norm(y);
 }
 
 // Squared norms of the q columns of the row-major (p x q) matrix `m`.
@@ -296,62 +317,21 @@ void write_value(n4m_matrix_view_t& v,
                                                std::vector<double>& out) {
     const std::size_t rows = static_cast<std::size_t>(src.rows);
     const std::size_t cols = static_cast<std::size_t>(src.cols);
-    resize_fill(out, rows * cols, 0.0);
-    if ((src.dtype == N4M_DTYPE_F64 || src.dtype == N4M_DTYPE_F32) &&
-        src.row_stride == static_cast<std::int64_t>(cols) &&
-        src.col_stride == 1) {
-        if (src.dtype == N4M_DTYPE_F64) {
-            const auto* ptr = static_cast<const double*>(src.data);
-            const std::size_t total = rows * cols;
-            for (std::size_t offset = 0; offset < total; ++offset) {
-                const double value = ptr[offset];
-                if (!std::isfinite(value)) {
-                    const std::size_t i = offset / cols;
-                    const std::size_t j = offset - i * cols;
-                    ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
-                                   name,
-                                   ull(i),
-                                   ull(j));
-                    return N4M_ERR_INVALID_ARGUMENT;
-                }
-                out[offset] = value;
-            }
-            return N4M_OK;
-        }
-        const auto* ptr = static_cast<const float*>(src.data);
-        const std::size_t total = rows * cols;
-        for (std::size_t offset = 0; offset < total; ++offset) {
-            const double value = static_cast<double>(ptr[offset]);
-            if (!std::isfinite(value)) {
-                const std::size_t i = offset / cols;
-                const std::size_t j = offset - i * cols;
-                ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
-                               name,
-                               ull(i),
-                               ull(j));
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[offset] = value;
-        }
-        return N4M_OK;
-    }
+    out.resize(rows * cols);
     for (std::size_t i = 0; i < rows; ++i) {
-        for (std::size_t j = 0; j < cols; ++j) {
-            const double value = read_value(src, i, j);
-            if (!std::isfinite(value)) {
-                ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu",
-                               name,
-                               ull(i),
-                               ull(j));
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(i, cols, j)] = value;
-        }
+        double* row = out.data() + i * cols;
+        ::n4m::core::copy_row(src, i, row);
+        if (::n4m::core::all_finite(row, cols)) continue;
+        std::size_t j = 0;
+        while (std::isfinite(row[j])) ++j;
+        ctx.set_errorf("%s contains NaN or Inf at row %llu col %llu", name, ull(i), ull(j));
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }
 
-void center_scale_in_place(const std::vector<double>& original,
+// Centres and scales the values of `original`, whose storage moves to `standardized`.
+void center_scale_in_place(std::vector<double>&& original,
                            std::size_t rows,
                            std::size_t cols,
                            bool center_enabled,
@@ -361,11 +341,11 @@ void center_scale_in_place(const std::vector<double>& original,
                            std::vector<double>& standardized) {
     resize_fill(mean, cols, 0.0);
     resize_fill(scale, cols, 1.0);
-    standardized = original;
+    standardized = std::move(original);
 
     if (center_enabled) {
         for (std::size_t i = 0; i < rows; ++i) {
-            const double* row = original.data() + i * cols;
+            const double* row = standardized.data() + i * cols;
             for (std::size_t j = 0; j < cols; ++j) {
                 mean[j] += row[j];
             }
@@ -1755,9 +1735,9 @@ enum class CanonicalWeightSolver {
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
 
     resize_fill(model->weights_w, p * a, 0.0);
@@ -1979,9 +1959,9 @@ n4m_status_t fit_pls_regression_nipals(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -2364,9 +2344,9 @@ n4m_status_t fit_pls_svd(
 
     std::vector<double> xs;
     std::vector<double> ys;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xs);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, ys);
 
     resize_fill(model->coefficients, p * q, 0.0);
@@ -2524,9 +2504,9 @@ n4m_status_t fit_opls_nipals(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
 
     resize_fill(model->coefficients, p * q, 0.0);
@@ -2894,9 +2874,9 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -3387,9 +3367,9 @@ n4m_status_t fit_pls_regression_kernel(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -3719,9 +3699,9 @@ n4m_status_t fit_pls_regression_svd(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -3895,9 +3875,9 @@ n4m_status_t fit_pls_regression_power(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -4072,9 +4052,9 @@ n4m_status_t fit_pls_regression_randomized_svd(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -4253,9 +4233,9 @@ n4m_status_t fit_pcr_svd(
 
     std::vector<double> xs;
     std::vector<double> ys;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xs);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, ys);
     const UnitScaling unit_scaling(xs, ys);
 
@@ -4522,9 +4502,9 @@ n4m_status_t fit_pls_regression_simpls(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
     const UnitScaling unit_scaling(xk, yk);
     const double resolution = cross_covariance_resolution(xk, yk, n, a);
@@ -4811,9 +4791,9 @@ static n4m_status_t fit_di_pls_legacy(Context& ctx,
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_source_buf, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_source_buf), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_source_buf, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_source_buf), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
 
     // Compute target mean and the source-vs-target difference vector d
@@ -5105,7 +5085,7 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
     std::vector<double> mu_s_buf;
     std::vector<double> mu_s_scale;
     std::vector<double> xs;  // (n x p), centered by mu_s
-    center_scale_in_place(x_source_buf, n, p,
+    center_scale_in_place(std::move(x_source_buf), n, p,
                            cfg.center_x != 0, /*scale=*/false,
                            mu_s_buf, mu_s_scale, xs);
 
@@ -5131,7 +5111,7 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
     std::vector<double> y_mean_buf;
     std::vector<double> y_scale_buf;
     std::vector<double> yk;
-    center_scale_in_place(y_source_buf, n, q,
+    center_scale_in_place(std::move(y_source_buf), n, q,
                            cfg.center_y != 0, /*scale=*/false,
                            y_mean_buf, y_scale_buf, yk);
 
@@ -5501,9 +5481,9 @@ static n4m_status_t fit_pls_sparse_simpls_legacy(
 
     std::vector<double> xk;
     std::vector<double> yk;
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xk);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yk);
 
     resize_fill(model->weights_w, p * a, 0.0);
@@ -5896,9 +5876,9 @@ void slice_columns(const std::vector<double>& src,
     // which match R.
     std::vector<double> xc;   // centered+scaled X (n x p)
     std::vector<double> yc;   // centered Y (n x q)
-    center_scale_in_place(x_original, n, p, cfg.center_x != 0, cfg.scale_x != 0,
+    center_scale_in_place(std::move(x_original), n, p, cfg.center_x != 0, cfg.scale_x != 0,
                           model->x_mean, model->x_scale, xc);
-    center_scale_in_place(y_original, n, q, cfg.center_y != 0, cfg.scale_y != 0,
+    center_scale_in_place(std::move(y_original), n, q, cfg.center_y != 0, cfg.scale_y != 0,
                           model->y_mean, model->y_scale, yc);
 
     // R's outer state mirrors `x1, y1` — both start as the scaled-centered
@@ -6151,10 +6131,10 @@ n4m_status_t dynamic_pls(Context& ctx, const n4m_matrix_view_t& X,
     Vec raw, x, y, z, mx, my, sx, sy;
     auto st = copy_matrix_checked(ctx, X, "X", raw);
     if (st != N4M_OK) return st;
-    center_scale_in_place(raw, n, p, true, scale, mx, sx, x);
+    center_scale_in_place(std::move(raw), n, p, true, scale, mx, sx, x);
     st = copy_matrix_checked(ctx, Y, "Y", raw);
     if (st != N4M_OK) return st;
-    center_scale_in_place(raw, n, q, true, scale, my, sy, y);
+    center_scale_in_place(std::move(raw), n, q, true, scale, my, sy, y);
     st = copy_matrix_checked(ctx, query, "target_domain", z);
     if (st != N4M_OK) return st;
     const auto normalize = [](Vec& v) {

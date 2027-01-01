@@ -99,50 +99,19 @@ inline void gemv(Trans_t trans,
         return;
     }
 #  endif
-    if (trans == Trans_Yes) {
-        if (beta == 0.0) {
-            for (std::size_t col = 0; col < cols; ++col) {
-                y[col] = 0.0;
-            }
-            for (std::size_t row = 0; row < rows; ++row) {
-                const double x_value = x[row];
-                const double* a_row = A + row * cols;
-                for (std::size_t col = 0; col < cols; ++col) {
-                    y[col] += a_row[col] * x_value;
-                }
-            }
-            if (alpha != 1.0) {
-                for (std::size_t col = 0; col < cols; ++col) {
-                    y[col] *= alpha;
-                }
-            }
-            return;
-        }
-        std::vector<double> sums(cols, 0.0);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double x_value = x[row];
-            const double* a_row = A + row * cols;
-            for (std::size_t col = 0; col < cols; ++col) {
-                sums[col] += a_row[col] * x_value;
-            }
-        }
-        for (std::size_t col = 0; col < cols; ++col) {
-            y[col] = beta * y[col] + alpha * sums[col];
-        }
+    // Both kernels keep the order of the additions of the plain loops.
+    const auto m = static_cast<std::int64_t>(rows), n = static_cast<std::int64_t>(cols);
+    const auto product = trans == Trans_Yes ? n4m_multiply_transposed_vector : n4m_multiply_vector;
+    const std::size_t length = trans == Trans_Yes ? cols : rows;
+    if (beta == 0.0) {
+        product(A, m, n, n, x, y);
+        if (alpha == 1.0) return;
+        for (std::size_t i = 0; i < length; ++i) y[i] *= alpha;
         return;
     }
-    const std::size_t out_len = (trans == Trans_No) ? rows : cols;
-    const std::size_t in_len  = (trans == Trans_No) ? cols : rows;
-    for (std::size_t i = 0; i < out_len; ++i) {
-        double s = 0.0;
-        for (std::size_t j = 0; j < in_len; ++j) {
-            const double a_ij = (trans == Trans_No)
-                ? A[i * cols + j]
-                : A[j * cols + i];
-            s += a_ij * x[j];
-        }
-        y[i] = beta * y[i] + alpha * s;
-    }
+    std::vector<double> sums(length);
+    product(A, m, n, n, x, sums.data());
+    for (std::size_t i = 0; i < length; ++i) y[i] = beta * y[i] + alpha * sums[i];
 #endif
 }
 
@@ -198,6 +167,15 @@ inline void gemm(Trans_t trans_a,
                 beta,
                 C, static_cast<int>(ldc));
 #else
+    if (N == 1 && ldb == 1 && trans_b == Trans_No && ldc == 1 &&
+        lda == (trans_a == Trans_Yes ? M : K)) {
+        if (K == 0) {
+            for (std::size_t i = 0; i < M; ++i) C[i] = beta == 0.0 ? 0.0 : beta * C[i];
+        } else {
+            gemv(trans_a, trans_a == Trans_Yes ? K : M, lda, alpha, A, B, beta, C);
+        }
+        return;
+    }
     // The products of each element are added in the order of K, as in the
     // plain loop, before alpha and beta apply.
     const auto stride = [](Trans_t trans, const double* data, std::size_t ld) {

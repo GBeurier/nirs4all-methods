@@ -168,9 +168,7 @@ namespace {
     const auto noise_cols = static_cast<std::size_t>(noise_features);
 
     for (std::size_t row = 0; row < rows; ++row) {
-        for (std::size_t col = 0; col < real_cols; ++col) {
-            out[idx(row, total, col)] = read_value(X, row, col);
-        }
+        ::n4m::core::copy_row(X, row, out.data() + row * total);
     }
     std::vector<double> u;
     const n4m_status_t st =
@@ -303,9 +301,7 @@ namespace {
 
     // Z = [X | W]; W = Nx unscaled runif columns, R-MT, column-major fill.
     std::vector<double> Z(Mx * total, 0.0);
-    for (std::size_t i = 0; i < Mx; ++i)
-        for (std::size_t j = 0; j < Nx; ++j)
-            Z[idx(i, total, j)] = read_value(X, i, j);
+    for (std::size_t i = 0; i < Mx; ++i) ::n4m::core::copy_row(X, i, Z.data() + i * total);
     n4m_rng_mt_r rng;
     n4m_rng_mt_r_set_seed(&rng, static_cast<std::uint32_t>(seed));
     std::vector<double> noise;

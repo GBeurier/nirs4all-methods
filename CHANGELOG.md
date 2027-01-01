@@ -18,6 +18,8 @@ The transfer methods are faster on wide spectra. On 90 samples and 220 variables
 
 The selection of variables is faster, with the same choices. `SPA` factors each chain of variables once instead of once per length and left-out sample: 0.01 s instead of 9 s on 80 samples and 60 variables. `IRF`, `IRIV`, `RandomFrog`, `SCARS`, `VISSA` and the other methods that repeat small PLS fits are 2 to 3 times faster on 300 samples and 200 variables. The leave-one-out PRESS fits all its numbers of components at once. Only the last digits of the validation errors change.
 
+Every PLS fit checks and copies its data once instead of three times and uses the shared matrix-vector products. On 1000 samples and 200 variables `UVE`, `EMCUVE` and `PSO` are 2 to 3 times faster, `VSN` 6 times and `OnPLS` more than 20 times, with the same results.
+
 Several methods are faster on large data, with the same results to the last bit:
 
 - The methods that use the shared QR factorization or the shared product of matrices, which now works by blocks.

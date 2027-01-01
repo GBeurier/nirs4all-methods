@@ -8,6 +8,7 @@
 
 #include "core/common/draws.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -455,8 +456,33 @@ n4m_status_t DrawSource::distinct(Context& ctx, const char* site, std::size_t k,
                                   std::vector<std::int64_t>& out) {
     bind(ctx);
     out.assign(k, 0);
+    if (!external() && weights.empty()) {
+        // With equal weights the draw is one of the remaining indices. `taken` holds
+        // the drawn ones in order, so taken[i] - i indices remain below taken[i].
+        std::vector<std::size_t> taken;
+        for (std::size_t drawn = 0; drawn < k; ++drawn) {
+            const std::size_t remaining = n - drawn;
+            const auto rank = std::min(static_cast<std::size_t>(engine_unit(&d_) *
+                                                                static_cast<double>(remaining)),
+                                       remaining - 1);
+            std::size_t low = 0, high = drawn;
+            while (low < high) {
+                const std::size_t middle = (low + high) / 2;
+                if (taken[middle] - middle <= rank) {
+                    low = middle + 1;
+                } else {
+                    high = middle;
+                }
+            }
+            const std::size_t index = rank + low;
+            taken.insert(taken.begin() + static_cast<std::ptrdiff_t>(low), index);
+            out[drawn] = static_cast<std::int64_t>(index);
+        }
+        ++d_.calls;
+        return N4M_OK;
+    }
     if (!external()) {
-        std::vector<double> w = weights.empty() ? std::vector<double>(n, 1.0) : weights;
+        std::vector<double> w = weights;
         for (auto& v : out) {
             double total = 0.0;
             for (double x : w) total += x;

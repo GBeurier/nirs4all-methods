@@ -18,26 +18,6 @@
 
 namespace {
 
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols,
-                              std::size_t col) noexcept {
-    return row * cols + col;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
 [[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
                                                    std::int64_t rows,
                                                    std::int64_t cols) noexcept {
@@ -148,22 +128,24 @@ namespace {
     }
     const auto rows = static_cast<std::size_t>(X.rows);
     const auto cols = columns.size();
-    out.assign(rows * cols, 0.0);
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
+    for (const std::int64_t column : columns) {
+        if (column < 0 || column >= X.cols) {
             ctx.set_error("PSO-PLS column index out of range");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("PSO-PLS X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, local_col)] = value;
+    }
+    out.resize(rows * cols);
+    std::vector<double> source(static_cast<std::size_t>(X.cols));
+    for (std::size_t row = 0; row < rows; ++row) {
+        ::n4m::core::copy_row(X, row, source.data());
+        double* target = out.data() + row * cols;
+        for (std::size_t col = 0; col < cols; ++col) {
+            target[col] = source[static_cast<std::size_t>(columns[col])];
         }
+    }
+    if (!::n4m::core::all_finite(out.data(), out.size())) {
+        ctx.set_error("PSO-PLS X contains NaN or Inf");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
 }

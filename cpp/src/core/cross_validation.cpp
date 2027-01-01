@@ -115,14 +115,11 @@ namespace {
         ctx.set_errorf("%s row selection shape is too large", name);
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    out.clear();
     out.resize(n_values);
     const auto cols = static_cast<std::size_t>(view.cols);
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto src_row = static_cast<std::size_t>(rows[i]);
-        for (std::size_t col = 0; col < cols; ++col) {
-            out[i * cols + col] = read_value(view, src_row, col);
-        }
+        ::n4m::core::copy_row(view, src_row, out.data() + i * cols);
     }
     return N4M_OK;
 }

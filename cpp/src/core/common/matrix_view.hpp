@@ -6,6 +6,12 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
 #include "n4m/n4m.h"
 
 namespace n4m::core {
@@ -21,5 +27,32 @@ namespace n4m::core {
 // Validate a non-NULL view against the rules documented in n4m.h §4.
 // The caller is responsible for handling the v == NULL case.
 [[nodiscard]] n4m_status_t validate_nonnull_view(const n4m_matrix_view_t& v) noexcept;
+
+// Copies row `row` of a validated f64 or f32 view to the v.cols values at `out`.
+inline void copy_row(const n4m_matrix_view_t& v, std::size_t row, double* out) noexcept {
+    const auto cols = static_cast<std::size_t>(v.cols);
+    const auto first = static_cast<std::int64_t>(row) * v.row_stride;
+    const auto step = v.col_stride;
+    if (v.dtype == N4M_DTYPE_F64) {
+        const double* in = static_cast<const double*>(v.data) + first;
+        if (step == 1) {
+            std::copy_n(in, cols, out);
+        } else {
+            for (std::size_t j = 0; j < cols; ++j) out[j] = in[static_cast<std::int64_t>(j) * step];
+        }
+    } else {
+        const float* in = static_cast<const float*>(v.data) + first;
+        for (std::size_t j = 0; j < cols; ++j) {
+            out[j] = static_cast<double>(in[static_cast<std::int64_t>(j) * step]);
+        }
+    }
+}
+
+// Whether the n values are finite. Without an early exit the loop is vectorized.
+[[nodiscard]] inline bool all_finite(const double* values, std::size_t n) noexcept {
+    int other = 0;
+    for (std::size_t i = 0; i < n; ++i) other |= !(std::fabs(values[i]) <= DBL_MAX);
+    return other == 0;
+}
 
 }  // namespace n4m::core

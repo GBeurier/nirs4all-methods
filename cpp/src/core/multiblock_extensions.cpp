@@ -1298,6 +1298,25 @@ constexpr double kOnPlsPcaEps = 1e-14;
 constexpr int kOnPlsMaxIter = 1000;
 constexpr double kOnPlsMinExplainedFraction = 0.01;
 
+// y = M x in double-double for the row-major (rows x cols) transpose `Mt` of M. Each
+// sum keeps the order of the plain loop and the sums of a row advance together.
+void on_pls_product(const std::vector<double>& Mt, const std::vector<double>& x,
+                    std::vector<double>& y, std::vector<double>& low) {
+    const std::size_t n = y.size();
+    std::fill(y.begin(), y.end(), 0.0);
+    std::fill(low.begin(), low.end(), 0.0);
+    for (std::size_t k = 0; k < x.size(); ++k) {
+        const double* row = Mt.data() + k * n;
+        double* hi = y.data();
+        double* lo = low.data();
+        for (std::size_t i = 0; i < n; ++i) {
+            const DD sum = dd_add(DD{hi[i], lo[i]}, dd_two_prod(row[i], x[k]));
+            hi[i] = sum.hi;
+            lo[i] = sum.lo;
+        }
+    }
+}
+
 // NIPALS-PCA single-component on M (rows × cols). Mirrors
 // `OnPLS.estimators.PCA._compute_component`: start vector = column of
 // largest squared norm; power-iterate p ← M' (M p), normalise p. Both stay
@@ -1323,36 +1342,20 @@ void on_pls_pca1(const std::vector<double>& M,
     std::vector<double> t(rows, 0.0);
     for (std::size_t r = 0; r < rows; ++r) t[r] = M[r * cols + best];
     std::vector<double> p(cols, 0.0);
-    for (std::size_t c = 0; c < cols; ++c) {
-        DD s{};
-        for (std::size_t r = 0; r < rows; ++r) {
-            s = dd_add(s, dd_two_prod(M[r * cols + c], t[r]));
-        }
-        p[c] = s.hi;
+    std::vector<double> Mt(M.size()), t_low(rows), p_low(cols);
+    for (std::size_t r = 0; r < rows; ++r) {
+        for (std::size_t c = 0; c < cols; ++c) Mt[c * rows + r] = M[r * cols + c];
     }
+    on_pls_product(M, t, p, p_low);
     double pn = std::sqrt(squared_norm(p));
     if (pn > 0.0) {
         for (double& v : p) v /= pn;
     }
     std::vector<double> p_old(cols, 0.0);
     for (int it = 0; it < kOnPlsMaxIter; ++it) {
-        std::fill(t.begin(), t.end(), 0.0);
-        for (std::size_t r = 0; r < rows; ++r) {
-            DD s{};
-            for (std::size_t c = 0; c < cols; ++c) {
-                s = dd_add(s, dd_two_prod(M[r * cols + c], p[c]));
-            }
-            t[r] = s.hi;
-        }
+        on_pls_product(Mt, p, t, t_low);
         p_old = p;
-        std::fill(p.begin(), p.end(), 0.0);
-        for (std::size_t c = 0; c < cols; ++c) {
-            DD s{};
-            for (std::size_t r = 0; r < rows; ++r) {
-                s = dd_add(s, dd_two_prod(M[r * cols + c], t[r]));
-            }
-            p[c] = s.hi;
-        }
+        on_pls_product(M, t, p, p_low);
         pn = std::sqrt(squared_norm(p));
         if (pn > 0.0) {
             for (double& v : p) v /= pn;

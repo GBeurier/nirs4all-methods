@@ -122,6 +122,11 @@ n4m_status_t estimate_weights(Context& ctx,
     const auto q = static_cast<std::size_t>(setting.q);
     const auto width = static_cast<std::size_t>(X.cols);
     const auto basis = polynomial_basis(width, q - 1);
+    std::vector<double> terms(width * (q - 1));  // one basis function per row
+    for (std::size_t j = 0; j < width; ++j) {
+        for (std::size_t h = 0; h + 1 < q; ++h) terms[h * width + j] = basis[j * (q - 1) + h];
+    }
+    std::vector<double> observed(width), predictors(width), predicted(width);
     if (setting.sampled_pair() && X.rows == 1) {
         weights.assign(width, 1.0);
         return N4M_OK;
@@ -138,6 +143,10 @@ n4m_status_t estimate_weights(Context& ctx,
         const auto predictor = static_cast<std::size_t>(pair[1]);
         std::size_t best_score = 0;
         std::size_t left = 0, right = 0;
+        for (std::size_t j = 0; j < width; ++j) {
+            observed[j] = value(X, response, j);
+            predictors[j] = value(X, predictor, j);
+        }
         if (setting.sampled_pair()) {
             bool distinct = false;
             for (std::size_t j = 0; j < width; ++j)
@@ -183,18 +192,23 @@ n4m_status_t estimate_weights(Context& ctx,
             }
             if (!fit_candidate(design, coefficients, q))
                 continue;
-            std::size_t score = 0;
-            for (std::size_t j = 0; j < width; ++j) {
-                double predicted = coefficients[0] * value(X, predictor, j);
-                for (std::size_t h = 1; h < q; ++h) {
-                    predicted += coefficients[h] * basis[j * (q - 1) + h - 1];
-                }
-                const double residual = std::abs(predicted - value(X, response, j));
-                mask[j] = config.consensus_threshold == N4M_VSN_CONSENSUS_INCLUSIVE
-                              ? residual <= setting.tolerance
-                              : residual < setting.tolerance;
-                score += mask[j];
+            for (std::size_t j = 0; j < width; ++j)
+                predicted[j] = coefficients[0] * predictors[j];
+            for (std::size_t h = 1; h < q; ++h) {
+                const double* term = terms.data() + (h - 1) * width;
+                for (std::size_t j = 0; j < width; ++j)
+                    predicted[j] += coefficients[h] * term[j];
             }
+            const bool inclusive = config.consensus_threshold == N4M_VSN_CONSENSUS_INCLUSIVE;
+            std::int64_t count = 0;
+            for (std::size_t j = 0; j < width; ++j) {
+                const double residual = std::abs(predicted[j] - observed[j]);
+                const bool inside = inclusive ? residual <= setting.tolerance
+                                              : residual < setting.tolerance;
+                mask[j] = inside;
+                count += inside;
+            }
+            const auto score = static_cast<std::size_t>(count);
             if (score > best_score) {
                 best_score = score;
                 best.swap(mask);
