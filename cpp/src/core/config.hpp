@@ -79,16 +79,10 @@ class Config {
     double       kernel_coef0{1.0};   // polynomial: (gamma * x.y + coef0)^degree.
     std::int32_t kernel_degree{3};    // polynomial degree.
 
-    // Domain-invariant PLS (di-PLS) regularization weight. Interpretation
-    // depends on `di_pls_legacy`:
-    //   * default (legacy=0): Nikzad-Langerodi 2018 algorithm matching
-    //     `diPLSlib.models.DIPLS` — `di_lambda` is the per-component L2
-    //     penalty on the convex relaxation of the source-target covariance
-    //     difference, applied via `w = solve(I + (l/(y'y))*D, w_pls)`.
-    //     Predictions subtract the target mean.
-    //   * legacy=1: pre-0.97.4 pls4all behaviour — SIMPLS direction with a
-    //     scalar `lambda/(1+lambda)` projection along (mu_source-mu_target).
-    //     Predictions subtract the source mean.
+    // Domain-invariant PLS (Nikzad-Langerodi et al. 2018, as
+    // `diPLSlib.models.DIPLS`): weight of the convex relaxation of the
+    // source-target covariance difference, `w = solve(I + (l/(y'y))*D, w_pls)`.
+    // Predictions subtract the target mean.
     double di_lambda{0.0};
     bool di_require_nonzero_sum{false};
 
@@ -107,11 +101,6 @@ class Config {
     bool query_centering{false};
     bool normalize_nonzero_direction{false};
     bool continuum_newton_root{false};
-
-    // Switch `fit_di_pls` to the pre-0.97.4 SIMPLS-direction projection
-    // path. 0 (default) uses the diPLSlib algorithm and target-mean rescale
-    // so predictions match `diPLSlib.models.DIPLS(rescale='Target')`.
-    std::int32_t di_pls_legacy{0};
 
     // Recursive PLS forgetting factor in (0, 1]; 1.0 = full memory.
     double recursive_forgetting{1.0};
