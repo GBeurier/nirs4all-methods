@@ -5,10 +5,12 @@
 #include "core/ridge.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <vector>
 
 #include "core/common/dense.h"
@@ -34,33 +36,12 @@ namespace {
     }
     rows = static_cast<std::size_t>(V.rows);
     cols = static_cast<std::size_t>(V.cols);
-    out.assign(rows * cols, 0.0);
-    if (rows == 0 || cols == 0) return N4M_OK;
-    const auto rs = static_cast<std::size_t>(V.row_stride);
-    const auto cs = static_cast<std::size_t>(V.col_stride);
-    if (V.dtype == N4M_DTYPE_F64) {
-        const auto* data = static_cast<const double*>(V.data);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                const double v = data[r * rs + c * cs];
-                if (!std::isfinite(v)) {
-                    ctx.set_errorf("%s contains NaN or Inf", name);
-                    return N4M_ERR_INVALID_ARGUMENT;
-                }
-                out[r * cols + c] = v;
-            }
-        }
-    } else {
-        const auto* data = static_cast<const float*>(V.data);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                const double v = static_cast<double>(data[r * rs + c * cs]);
-                if (!std::isfinite(v)) {
-                    ctx.set_errorf("%s contains NaN or Inf", name);
-                    return N4M_ERR_INVALID_ARGUMENT;
-                }
-                out[r * cols + c] = v;
-            }
+    out.resize(rows * cols);
+    for (std::size_t r = 0; r < rows; ++r) {
+        copy_row(V, r, out.data() + r * cols);
+        if (!all_finite(out.data() + r * cols, cols)) {
+            ctx.set_errorf("%s contains NaN or Inf", name);
+            return N4M_ERR_INVALID_ARGUMENT;
         }
     }
     return N4M_OK;
@@ -77,12 +58,16 @@ void apply_column_scale(std::vector<double>& mat, std::size_t rows,
 }
 
 // Condition number of the penalised system, from above: |X|^2 / lambda + 1. Up to
-// the first limit, the refinement of solve_cholesky recovers the accuracy of the
-// QR of X. The dual has no such alternative: its QR starts from XX' too.
-[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda, bool dual) {
-    double squares = 0.0;
-    for (const double value : X) squares += value * value;
-    return squares <= (dual ? 1e13 : 1e10) * lambda;
+// this limit, the refinement of solve_cholesky gives the accuracy of the QR of X.
+[[nodiscard]] bool cholesky_is_accurate(const std::vector<double>& X, double lambda) {
+    std::array<double, 8> sums{};
+    std::size_t i = 0;
+    for (; i + sums.size() <= X.size(); i += sums.size()) {
+        for (std::size_t k = 0; k < sums.size(); ++k) sums[k] += X[i + k] * X[i + k];
+    }
+    double squares = std::accumulate(sums.begin(), sums.end(), 0.0);
+    for (; i < X.size(); ++i) squares += X[i] * X[i];
+    return squares <= 1e13 * lambda;
 }
 
 // X'X, or XX' for the dual: the upper triangle only.
@@ -244,16 +229,14 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
     std::vector<double> own;
     std::vector<double>& gram = product != nullptr ? *product : own;
     bool solved = false;
-    if (lambda > 0.0 && (dual || cholesky_is_accurate(Xc, lambda, dual))) {
+    if (lambda > 0.0 && cholesky_is_accurate(Xc, lambda)) {
         if (gram.empty()) {
             st = gram_product(Xc, n, p, dual, gram);
             if (st != N4M_OK) return st;
         }
-        if (cholesky_is_accurate(Xc, lambda, dual)) {
-            st = solve_cholesky(Xc, Yc, n, p, q, lambda, dual, gram, B);
-            if (st != N4M_OK && st != N4M_ERR_NUMERICAL_FAILURE) return st;
-            solved = st == N4M_OK;
-        }
+        st = solve_cholesky(Xc, Yc, n, p, q, lambda, dual, gram, B);
+        if (st != N4M_OK && st != N4M_ERR_NUMERICAL_FAILURE) return st;
+        solved = st == N4M_OK;
     }
 
     if (lambda == 0.0) {
@@ -271,8 +254,7 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
         const std::size_t m = n + p;
         const double sl = std::sqrt(lambda);
         std::vector<double> Aug(m * p, 0.0);
-        for (std::size_t r = 0; r < n; ++r)
-            for (std::size_t c = 0; c < p; ++c) Aug[r * p + c] = Xc[r * p + c];
+        std::copy(Xc.begin(), Xc.end(), Aug.begin());
         for (std::size_t c = 0; c < p; ++c) Aug[(n + c) * p + c] = sl;
 
         std::vector<double> tau(p, 0.0);
@@ -303,6 +285,10 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
         }
     } else {
         // Dual: K = Xc Xc' (n x n), solve (K + lambda I_n) A = Yc, B = Xc' A.
+        if (gram.empty()) {
+            st = gram_product(Xc, n, p, true, gram);
+            if (st != N4M_OK) return st;
+        }
         std::vector<double> K = gram;
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t j = 0; j < i; ++j) K[i * n + j] = K[j * n + i];
@@ -364,30 +350,26 @@ n4m_status_t fit_ridge(Context& ctx, const Config& cfg,
     out.solver_used = chosen;
 
     // --- predictions on ORIGINAL X + intercept, and in-sample RMSE -----------
-    out.predictions.assign(n * q, 0.0);
-    const auto* x_data = static_cast<const double*>(X.data);
-    const auto x_rs = static_cast<std::size_t>(X.row_stride);
-    const auto x_cs = static_cast<std::size_t>(X.col_stride);
-    const auto* y_data = static_cast<const double*>(Y.data);
-    const auto y_rs = static_cast<std::size_t>(Y.row_stride);
-    const auto y_cs = static_cast<std::size_t>(Y.col_stride);
-    const bool y_f64 = (Y.dtype == N4M_DTYPE_F64);
-    const auto* y_f32 = static_cast<const float*>(Y.data);
+    out.predictions.resize(n * q);
+    for (std::size_t i = 0; i < n * q; ++i) out.predictions[i] = out.intercept[i % q];
+    const double* original = static_cast<const double*>(X.data);
+    std::int64_t down = X.row_stride, across = X.col_stride;
+    if (X.dtype != N4M_DTYPE_F64) {
+        for (std::size_t i = 0; i < n; ++i) copy_row(X, i, Xc.data() + i * p);
+        original = Xc.data();
+        down = X.cols;
+        across = 1;
+    }
+    st = n4m_multiply_add(X.rows, Y.cols, X.cols, 1.0, {original, down, across},
+                          {out.coefficients.data(), Y.cols, 1}, out.predictions.data(), Y.cols,
+                          N4M_WHOLE);
+    if (st != N4M_OK) return st;
     double sumsq = 0.0;
+    std::vector<double> truth(q);
     for (std::size_t i = 0; i < n; ++i) {
+        copy_row(Y, i, truth.data());
         for (std::size_t t = 0; t < q; ++t) {
-            double acc = out.intercept[t];
-            for (std::size_t c = 0; c < p; ++c) {
-                const double xv = (X.dtype == N4M_DTYPE_F64)
-                    ? x_data[i * x_rs + c * x_cs]
-                    : static_cast<double>(
-                          static_cast<const float*>(X.data)[i * x_rs + c * x_cs]);
-                acc += xv * out.coefficients[c * q + t];
-            }
-            out.predictions[i * q + t] = acc;
-            const double truth = y_f64 ? y_data[i * y_rs + t * y_cs]
-                                       : static_cast<double>(y_f32[i * y_rs + t * y_cs]);
-            const double d = truth - acc;
+            const double d = truth[t] - out.predictions[i * q + t];
             sumsq += d * d;
         }
     }

@@ -47,13 +47,8 @@ void n4m_split_kmeans_state_free(n4m_split_kmeans_state_t* state) {
     free(state);
 }
 
-/* Squared Euclidean distances of every packed row to `c`. `out` has N4M_PACK values for
- * each block. */
-static void squared_distances(const n4m_packed_rows_t* packed, const double* c, double* out) {
-    for (int64_t b = 0; b < packed->count; ++b) {
-        n4m_block_squared_distances(packed, b, c, out + b * N4M_PACK);
-    }
-}
+/* Blocks of rows compared together to each centroid. */
+enum { TOGETHER = 8 };
 
 /* k-means++ initialisation. Writes k * cols doubles into `centroids`.
  * Updates `closest_sq[i]` = squared distance from sample i to its closest
@@ -67,7 +62,7 @@ static void kmeans_plus_plus_init(const double* X, const n4m_packed_rows_t* pack
     const int64_t first = (int64_t)floor(n4m_split_rng_uniform01(rng) * (double)rows);
     const int64_t first_clamped = (first >= rows) ? rows - 1 : first;
     memcpy(centroids, X + first_clamped * cols, (size_t)cols * sizeof(double));
-    squared_distances(packed, centroids, distances);
+    n4m_squared_distances(packed, centroids, 1, distances);
     memcpy(closest_sq, distances, (size_t)rows * sizeof(double));
 
     /* Centroids 1..k-1: weighted by closest_sq. */
@@ -87,7 +82,7 @@ static void kmeans_plus_plus_init(const double* X, const n4m_packed_rows_t* pack
         memcpy(centroids + c * cols, X + pick * cols,
                (size_t)cols * sizeof(double));
         /* Update closest_sq with the new centroid. */
-        squared_distances(packed, centroids + c * cols, distances);
+        n4m_squared_distances(packed, centroids + c * cols, 1, distances);
         for (int64_t i = 0; i < rows; ++i) {
             if (distances[i] < closest_sq[i]) closest_sq[i] = distances[i];
         }
@@ -107,22 +102,27 @@ static int lloyd_step(const double* X, const n4m_packed_rows_t* packed, int64_t 
                        double*  new_centroids,
                        int64_t* counts) {
     int changed = 0;
-    for (int64_t b = 0; b < packed->count; ++b) {
-        double best_d[N4M_PACK], d[N4M_PACK];
-        int64_t best_c[N4M_PACK] = {0};
-        n4m_block_squared_distances(packed, b, centroids, best_d);
-        for (int64_t c = 1; c < k; ++c) {
-            n4m_block_squared_distances(packed, b, centroids + c * cols, d);
-            for (int l = 0; l < N4M_PACK; ++l) {
-                if (d[l] < best_d[l]) {
-                    best_d[l] = d[l];
-                    best_c[l] = c;
+    for (int64_t first = 0; first < packed->count; first += TOGETHER) {
+        const int64_t blocks = packed->count - first < TOGETHER ? packed->count - first : TOGETHER;
+        double best_d[TOGETHER * N4M_PACK];
+        int64_t best_c[TOGETHER * N4M_PACK] = {0};
+        for (int64_t c = 0; c < k; ++c) {
+            for (int64_t b = 0; b < blocks; ++b) {
+                double d[N4M_PACK];
+                n4m_block_squared_distances(packed, first + b, centroids + c * cols, d);
+                for (int64_t l = 0; l < N4M_PACK; ++l) {
+                    const int64_t at = b * N4M_PACK + l;
+                    if (c == 0 || d[l] < best_d[at]) {
+                        best_d[at] = d[l];
+                        best_c[at] = c;
+                    }
                 }
             }
         }
-        for (int64_t i = b * N4M_PACK; i < rows && i < (b + 1) * N4M_PACK; ++i) {
-            if (assignments[i] != best_c[i % N4M_PACK]) {
-                assignments[i] = best_c[i % N4M_PACK];
+        const int64_t start = first * N4M_PACK;
+        for (int64_t i = start; i < rows && i < start + blocks * N4M_PACK; ++i) {
+            if (assignments[i] != best_c[i - start]) {
+                assignments[i] = best_c[i - start];
                 changed = 1;
             }
         }
@@ -171,7 +171,7 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
     double*  centroids     = (double*)malloc((size_t)k * (size_t)cols
                                               * sizeof(double));
     double*  closest_sq    = (double*)malloc((size_t)rows * sizeof(double));
-    double*  distances     = (double*)malloc((size_t)(rows + N4M_PACK) * sizeof(double));
+    double*  distances     = (double*)malloc((size_t)rows * sizeof(double));
     int64_t* assignments   = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
     double*  new_centroids = (double*)malloc((size_t)k * (size_t)cols
                                               * sizeof(double));
@@ -201,7 +201,7 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
     for (int64_t c = 0; c < k; ++c) {
         int64_t best_i = 0;
         if (state->metric == 0) {
-            squared_distances(&packed, centroids + c * cols, distances);
+            n4m_squared_distances(&packed, centroids + c * cols, 1, distances);
         } else {
             for (int64_t i = 0; i < rows; ++i) {
                 distances[i] = n4m_split_pair_distance(X + i * cols, centroids + c * cols, cols,

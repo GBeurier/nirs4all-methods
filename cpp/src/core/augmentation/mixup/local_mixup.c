@@ -19,6 +19,7 @@
 
 #include "core/augmentation/aug_rng_utils.h"
 #include "core/augmentation/spectral/spectral_common.h"
+#include "core/common/pairwise.h"
 
 struct n4m_aug_local_mixup_state_t {
     double  alpha;
@@ -44,33 +45,6 @@ void n4m_aug_local_mixup_state_free(n4m_aug_local_mixup_state_t* s) {
     free(s);
 }
 
-/* Compute squared-Euclidean distance between two row vectors. */
-static double sqeuclidean(const double* a, const double* b, int64_t cols) {
-    double s = 0.0;
-    for (int64_t j = 0; j < cols; ++j) {
-        const double d = a[j] - b[j];
-        s += d * d;
-    }
-    return s;
-}
-
-/* Partial selection: find the k smallest indices of `dist[0..n)`
- * and put them at the start of `idx[]` in (distance, index) order. */
-static void partial_sort_k(double* dist, int64_t* idx, int64_t n, int64_t k) {
-    for (int64_t i = 0; i < k && i < n; ++i) {
-        int64_t best = i;
-        for (int64_t j = i + 1; j < n; ++j) {
-            if (dist[j] < dist[best] || (dist[j] == dist[best] && idx[j] < idx[best])) {
-                best = j;
-            }
-        }
-        if (best != i) {
-            const double td = dist[i]; dist[i] = dist[best]; dist[best] = td;
-            const int64_t ti = idx[i]; idx[i] = idx[best]; idx[best] = ti;
-        }
-    }
-}
-
 n4m_status_t n4m_aug_local_mixup_apply_impl(
     const n4m_aug_local_mixup_state_t* state,
     n4m_rng_pcg64* rng,
@@ -93,14 +67,20 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    /* Workspace: dist[rows], idx[rows] for each query row; the drawn
+    /* Distances from N4M_PACK rows to all of them and the k nearest rows of one; the drawn
      * neighbour and weight of every row. */
-    double*  dist    = (double*)malloc((size_t)rows * sizeof(double));
-    int64_t* idx     = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    n4m_packed_rows_t packed = {0};
+    n4m_status_t st = n4m_pack_rows(X, rows, cols, &packed);
+    double*  dist    = (double*)malloc(N4M_PACK * (size_t)rows * sizeof(double));
+    double*  smallest = (double*)malloc((size_t)k * sizeof(double));
+    int64_t* idx     = (int64_t*)malloc((size_t)k * sizeof(int64_t));
     int64_t* partner = out_partner != NULL ? out_partner : (int64_t*)malloc((size_t)rows * sizeof(int64_t));
     double* lam = out_weight != NULL ? out_weight : (double*)malloc((size_t)rows * sizeof(double));
-    if (dist == NULL || idx == NULL || partner == NULL || lam == NULL) {
+    if (st != N4M_OK || dist == NULL || smallest == NULL || idx == NULL || partner == NULL ||
+        lam == NULL) {
+        n4m_packed_rows_free(&packed);
         free(dist);
+        free(smallest);
         free(idx);
         if (out_partner == NULL) free(partner);
         if (out_weight == NULL) free(lam);
@@ -111,26 +91,25 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
     n4m_aug_randint_state_reset(&randint_state, rng);
 
     for (int64_t i = 0; i < rows; ++i) {
-        int64_t candidates = 0;
-        for (int64_t j = 0; j < rows; ++j) {
-            if (j == i) continue;
-            idx[candidates] = j;
-            dist[candidates] = sqeuclidean(X + (size_t)i * (size_t)cols,
-                                           X + (size_t)j * (size_t)cols, cols);
-            ++candidates;
+        const int64_t at = i % N4M_PACK;
+        if (at == 0) {
+            n4m_squared_distances(&packed, X + (size_t)i * (size_t)cols,
+                                  rows - i < N4M_PACK ? rows - i : N4M_PACK, dist);
         }
-        partial_sort_k(dist, idx, candidates, k);
+        n4m_smallest(dist + at * rows, rows, i, k, smallest, idx);
 
         const int64_t pick = n4m_aug_randint(&randint_state, 0, k);
         partner[i] = idx[pick];
         lam[i] = n4m_aug_rng_beta(rng, state->alpha, state->alpha);
     }
 
-    n4m_status_t st = n4m_aug_mix_rows(X, rows, cols, partner, lam, out);
+    st = n4m_aug_mix_rows(X, rows, cols, partner, lam, out);
     if (st == N4M_OK && Y != NULL && y_cols > 0) {
         st = n4m_aug_mix_rows(Y, rows, y_cols, partner, lam, out_y);
     }
+    n4m_packed_rows_free(&packed);
     free(dist);
+    free(smallest);
     free(idx);
     if (out_partner == NULL) free(partner);
     if (out_weight == NULL) free(lam);

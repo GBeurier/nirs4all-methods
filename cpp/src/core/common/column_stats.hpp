@@ -49,13 +49,13 @@ inline void column_scales(const std::vector<double>& centered, std::size_t rows,
                           std::vector<double>& scales, std::size_t ddof = 0) {
     scales.assign(cols, 1.0);
     if (rows == 0) return;
+    std::vector<double> squares(cols, 0.0);
+    for (std::size_t r = 0; r < rows; ++r) {
+        const double* row = centered.data() + r * cols;
+        for (std::size_t c = 0; c < cols; ++c) squares[c] += row[c] * row[c];
+    }
     for (std::size_t c = 0; c < cols; ++c) {
-        double ss = 0.0;
-        for (std::size_t r = 0; r < rows; ++r) {
-            const double v = centered[r * cols + c];
-            ss += v * v;
-        }
-        const double std_dev = std::sqrt(ss / static_cast<double>(rows - ddof));
+        const double std_dev = std::sqrt(squares[c] / static_cast<double>(rows - ddof));
         scales[c] = guarded_scale(std_dev, means[c], rows);
     }
 }

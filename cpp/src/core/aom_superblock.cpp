@@ -118,12 +118,28 @@ Vec gram(const Vec& A, std::size_t rows, std::size_t cols) {
     return K;
 }
 
-// <K, T>_F / (||K|| ||T||), zero when either norm vanishes.
-double alignment(const Vec& K, double k_norm, const Vec& T, double t_norm) {
+// ||A A^T||_F = ||A^T A||_F, from the smaller of the two.
+double gram_norm(const Vec& A, std::size_t rows, std::size_t cols) {
+    if (rows <= cols) return frobenius(gram(A, rows, cols));
+    Vec G(cols * cols);
+    linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, cols, cols, rows, 1.0, A.data(), cols,
+                 A.data(), cols, 0.0, G.data(), cols);
+    return frobenius(G);
+}
+
+// A^T B for A (rows x p) and B (rows x q).
+Vec cross_product(const Vec& A, const Vec& B, std::size_t rows, std::size_t p, std::size_t q) {
+    Vec C(p * q);
+    linalg::gemm(linalg::Trans_Yes, linalg::Trans_No, p, q, rows, 1.0, A.data(), p, B.data(), q, 0.0,
+                 C.data(), q);
+    return C;
+}
+
+// Alignment of the kernels K = X X^T and T = Y Y^T, <K, T>_F / (||K|| ||T||), zero when
+// either norm vanishes. <K, T>_F = ||X^T Y||_F^2 needs no matrix of rows x rows.
+double alignment(double product_norm, double k_norm, double t_norm) {
     if (!(k_norm > kTiny && t_norm > kTiny)) return 0.0;
-    Vec prod(K.size());
-    for (std::size_t i = 0; i < K.size(); ++i) prod[i] = K[i] * T[i];
-    return n4m_pairwise_sum(prod.data(), prod.size()) / (k_norm * t_norm);
+    return product_norm * product_norm / (k_norm * t_norm);
 }
 
 // Indices by decreasing score, ties in index order.
@@ -289,12 +305,13 @@ void mkl_weights(const std::vector<Vec>& blocks, std::size_t rows, std::size_t p
                  Vec& scores) {
     const std::size_t n_ops = blocks.size();
     const std::size_t keep = std::min(static_cast<std::size_t>(top_k), n_ops);
-    const Vec YYt = gram(centered(Y, rows, q, center_y), rows, q);
-    const double yy_norm = frobenius(YYt);
+    const Vec yc = centered(Y, rows, q, center_y);
+    const double yy_norm = gram_norm(yc, rows, q);
     scores.assign(n_ops, 0.0);
     for (std::size_t b = 0; b < n_ops; ++b) {
-        const Vec K = gram(centered(blocks[b], rows, p, center_x), rows, p);
-        scores[b] = alignment(K, frobenius(K), YYt, yy_norm);
+        const Vec block = centered(blocks[b], rows, p, center_x);
+        scores[b] = alignment(frobenius(cross_product(block, yc, rows, p, q)),
+                              gram_norm(block, rows, p), yy_norm);
     }
     const Index order = order_desc(scores);
     Vec positive(n_ops, 0.0);
@@ -342,8 +359,7 @@ Index active_screen(const std::vector<Vec>& blocks, const std::vector<OperatorEn
     const std::size_t n_ops = blocks.size();
     const std::size_t cap = std::min(static_cast<std::size_t>(o.active_top_m), n_ops);
     const Vec yc = centered(Y, rows, q, o.center_y);
-    const Vec yy = gram(yc, rows, q);
-    const double yy_norm = frobenius(yy);
+    const double yy_norm = gram_norm(yc, rows, q);
     const bool with_kta = o.active_score != ActiveScore::kNorm;
     Vec norm_scores(n_ops, 0.0), kta_scores(n_ops, 0.0);
     std::vector<Vec> signatures(n_ops);
@@ -357,21 +373,12 @@ Index active_screen(const std::vector<Vec>& blocks, const std::vector<OperatorEn
             if (r > 1e-12) scale = 1.0 / r;
         }
         Vec& sig = signatures[b];
-        sig.assign(p * q, 0.0);
-        for (std::size_t j = 0; j < p; ++j) {
-            for (std::size_t t = 0; t < q; ++t) {
-                double acc = 0.0;
-                for (std::size_t i = 0; i < rows; ++i) acc += block[i * p + j] * yc[i * q + t];
-                sig[j * q + t] = scale * acc;
-            }
-        }
+        sig = cross_product(block, yc, rows, p, q);
+        for (double& v : sig) v *= scale;
         const double norm = frobenius(sig);
         norm_scores[b] = norm * norm;
-        if (with_kta) {
-            Vec K = gram(block, rows, p);
-            for (double& v : K) v *= scale * scale;
-            kta_scores[b] = alignment(K, frobenius(K), yy, yy_norm);
-        }
+        if (with_kta)
+            kta_scores[b] = alignment(norm, scale * scale * gram_norm(block, rows, p), yy_norm);
     }
     if (o.active_score == ActiveScore::kNorm) {
         scores = norm_scores;
@@ -715,10 +722,8 @@ double inner_product_of(const Vec& a, const Vec& b) {
 Vec kernel_response(const Vec& z, const Vec& y, std::size_t p) {
     const auto n = y.size();
     Vec w(p), result(n);
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < p; ++j) w[j] += z[i * p + j] * y[i];
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t j = 0; j < p; ++j) result[i] += z[i * p + j] * w[j];
+    linalg::gemv(linalg::Trans_Yes, n, p, 1.0, z.data(), y.data(), 0.0, w.data());
+    linalg::gemv(linalg::Trans_No, n, p, 1.0, z.data(), w.data(), 0.0, result.data());
     return result;
 }
 
