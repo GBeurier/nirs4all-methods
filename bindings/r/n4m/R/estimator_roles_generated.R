@@ -2387,8 +2387,8 @@ n4m_parent_probabilities <- function(error = 0.01, inbreeding = 0.0, approximate
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pedigree <- function(inbreeding = 0.0, selfing = 0.0, groups = 0L, maternal_grandsire = FALSE, inverse = FALSE) {
-  .n4m_estimator("utilities.genomic.pedigree", c("generic"), list(inbreeding = inbreeding, selfing = selfing, groups = groups, maternal_grandsire = maternal_grandsire, inverse = inverse))
+n4m_pedigree <- function(inbreeding = 0.0, selfing = 0.0, groups = 0L, maternal_grandsire = FALSE, relationship = TRUE, inverse = FALSE) {
+  .n4m_estimator("utilities.genomic.pedigree", c("generic"), list(inbreeding = inbreeding, selfing = selfing, groups = groups, maternal_grandsire = maternal_grandsire, relationship = relationship, inverse = inverse))
 }
 
 .n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.single_step" = c("generic")))

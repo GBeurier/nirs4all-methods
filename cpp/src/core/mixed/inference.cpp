@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numeric>
 
 #include "core/common/spd.hpp"
+#include "equations.hpp"
 #include "structured.hpp"
 
 namespace n4m::core::mixed {
@@ -101,6 +103,20 @@ void error(Estimates& e, size_t i, double bound) {
     e.se[i] = std::sqrt(v);
 }
 }  // namespace
+Contrast minus(Contrast a, const Contrast& b) {
+    for (size_t j = 0; j < a.fixed.size(); ++j)
+        a.fixed[j] -= b.fixed.at(j);
+    std::map<std::pair<size_t, size_t>, double> weights;
+    for (const auto& u : a.random)
+        weights[{u.term, u.level}] += u.weight;
+    for (const auto& u : b.random)
+        weights[{u.term, u.level}] -= u.weight;
+    a.random.clear();
+    for (const auto& [effect, weight] : weights)
+        if (weight != 0)
+            a.random.push_back({effect.first, effect.second, weight});
+    return a;
+}
 n4m_status_t contrast(const Data& data,
                       const Result& fit,
                       const std::vector<Contrast>& targets,
@@ -109,9 +125,37 @@ n4m_status_t contrast(const Data& data,
     return guard([&] {
         if (fit.report.status != N4M_OK)
             throw N4M_ERR_NOT_FITTED;
+        const size_t n = targets.size(), d = pairs.size();
+        // A difference can be estimable when neither mean is. Form its
+        // coefficients before solving, also avoiding subtraction of two
+        // estimates containing the same large response offset.
+        auto differences = [&](Inference& result) {
+            if (!d)
+                return;
+            std::vector<Contrast> contrasts;
+            contrasts.reserve(d);
+            for (auto [l, r] : pairs) {
+                require(l < n && r < n);
+                contrasts.push_back(minus(targets[l], targets[r]));
+            }
+            Inference inner;
+            auto status = contrast(data, fit, contrasts, {}, inner);
+            if (status != N4M_OK)
+                throw status;
+            result.differences = std::move(inner.means);
+        };
+        if (!fit.equations.offset.empty()) {
+            require(n);
+            Inference result;
+            init(result.means, n);
+            equation_contrasts(data, fit, targets, result.means);
+            differences(result);
+            out = std::move(result);
+            return;
+        }
         auto& red = fit.reduced;
         auto& cells = red.cells;
-        const size_t n = targets.size(), a = red.d.size(), d = pairs.size();
+        const size_t a = red.d.size();
         bool crossed = !data.terms.empty();
         require(n && data.columns + 1 == red.origin.size()
                 && data.terms.size() == cells.levels.size());
@@ -208,50 +252,31 @@ n4m_status_t contrast(const Data& data,
             if (e.estimable[i])
                 for (size_t j = 0; j <= i; ++j)
                     if (e.estimable[j]) {
-                        double prior = 0;
+                        double prior = 0, size = 0;
+                        auto add = [&](double x) {
+                            prior += x;
+                            size += std::abs(x);
+                        };
                         for (auto& u : targets[i].random)
                             for (auto& v : targets[j].random)
                                 if (structured)
-                                    prior += u.weight * v.weight
-                                             * effect_covariance(
-                                                 data, fit, u.term, u.level, v.term, v.level);
+                                    add(u.weight * v.weight
+                                        * effect_covariance(
+                                            data, fit, u.term, u.level, v.term, v.level));
                                 else if (u.term == v.term)
-                                    prior += u.weight * v.weight * cov(u, v.level);
+                                    add(u.weight * v.weight * cov(u, v.level));
                         double gain = rows[i].h.empty() || rows[j].h.empty()
                                           ? 0
                                           : dot(rows[i].h, rows[j].precision_h);
                         e.covariance[i * n + j] = e.covariance[j * n + i] =
                             prior + s2 * (dot(rows[i].v, rows[j].v) - gain);
                         if (i == j) {
-                            error(e, i, 128 * eps * static_cast<double>(a) * std::abs(prior));
+                            error(e, i, 128 * eps * static_cast<double>(a) * size);
                             if (rows[i].random_only && prior > 0)
                                 e.reliability[i] = 1 - e.covariance[i * n + i] / prior;
                         }
                     }
-        // A difference can be estimable when neither mean is. Form its
-        // coefficients before solving, also avoiding subtraction of two
-        // estimates containing the same large response offset.
-        if (d) {
-            std::vector<Contrast> contrasts;
-            contrasts.reserve(d);
-            for (auto [l, r] : pairs) {
-                require(l < n && r < n);
-                auto delta = targets[l];
-                for (size_t j = 0; j < data.columns; ++j)
-                    delta.fixed[j] -= targets[r].fixed[j];
-                for (auto u : targets[r].random) {
-                    u.weight = -u.weight;
-                    delta.random.push_back(u);
-                }
-                contrasts.push_back(std::move(delta));
-            }
-            rows.clear();
-            Inference differences;
-            auto status = contrast(data, fit, contrasts, {}, differences);
-            if (status != N4M_OK)
-                throw status;
-            result.differences = std::move(differences.means);
-        }
+        differences(result);
         out = std::move(result);
     });
 }

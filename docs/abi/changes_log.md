@@ -12,6 +12,11 @@ The new filter state requires a 2.34 reader. Earlier methods keep their wire ver
 an unknown signal type. Values 0 through 8 keep their original meanings.
 The test, confidence and reason string are unchanged.
 
+`N4M_NAMED_PRECISION` (5) is a new kind of named fit input: the inverse of a
+relationship by its entries, a matrix of three columns with the row, the column
+and the value, counted from zero. Its row ids name the entities. Mixed models
+accept it in place of `N4M_NAMED_KERNEL`. No exported symbol changes.
+
 ## 2027-01-02 — ABI 2.33.0 (unreleased)
 
 Discrete wavelet IDs 5 through 105 extend the family enumeration. IDs 0 through 4,

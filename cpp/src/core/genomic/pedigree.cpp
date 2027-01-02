@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <numeric>
+#include <queue>
 
 #include "core/common/linalg.hpp"
 #include "core/common/spd.hpp"
@@ -102,10 +103,46 @@ n4m_status_t lineage(const std::vector<Individual>& rows,
     });
 }
 
+namespace {
+// Heterozygosity of an individual, and its variance given the parents. Both
+// are sums of positive parts, so that lines after many generations keep their
+// small differences. `between` is the relationship of two known parents.
+struct Origin {
+    double heterozygosity, mendelian;
+};
+Origin descend(const Founding& base, const Individual& link, double between, double ha, double hb) {
+    const bool a = link.mother != unknown, b = link.father != unknown;
+    // Heterozygosity of the cross itself, half of it is lost at each selfed
+    // generation. `rest` is the variance left by the parents without selfing.
+    double cross = 1, rest = 0;
+    if (!a && !b) {
+        cross = 1 - base.inbreeding;
+        rest = 1 + base.inbreeding;
+    } else if (base.grandsire) {
+        cross = a && b ? 1 - between / 4 : 1;
+        rest = 1 - (a ? .125 - ha / 16 : 0) - (b ? .5 - hb / 4 : 0);
+    } else if (a && b) {
+        // A heterozygous parent differs from any allele half of the time.
+        cross = link.mother == link.father ? ha / 2 : std::max({1 - between / 2, ha / 2, hb / 2});
+        rest = (ha + hb) / 4;
+    } else {
+        const double s = base.selfing, h = ha + hb;
+        cross = 1 - s + s * h / 2;
+        rest = (1 - s * s) / 2 + (1 + s * s) * h / 4;
+    }
+    const double left = std::exp2(-link.selfed);
+    return {cross * left, cross * (1 - left) + rest};
+}
+void check_tree(const Lineage& tree) {
+    const size_t n = tree.individuals;
+    require(n && tree.order.size() == n && tree.links.size() == n && tree.shares.size() == n);
+}
+}  // namespace
+
 n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result) noexcept {
     return guarded([&] {
+        check_tree(tree);
         const size_t n = tree.individuals;
-        require(n && tree.order.size() == n && tree.links.size() == n && tree.shares.size() == n);
         Kinship out;
         out.relationship.resize(area(n, n));
         out.inbreeding.resize(n);
@@ -125,32 +162,12 @@ n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result)
                 const size_t j = tree.order[h];
                 row[j] = (a ? u * a[j] : 0) + (b ? v * b[j] : 0);
             }
-            // Heterozygosity of the cross itself, half of it is lost at each
-            // selfed generation. `rest` is the variance left by the parents
-            // without selfing. Both as sums of positive parts, so that lines
-            // after many generations keep their small differences.
-            const double ha = a ? heterozygosity[link.mother] : 0;
-            const double hb = b ? heterozygosity[link.father] : 0;
-            double cross = 1, rest = 0;
-            if (!a && !b) {
-                cross = 1 - base.inbreeding;
-                rest = 1 + base.inbreeding;
-            } else if (base.grandsire) {
-                cross = a && b ? 1 - a[link.father] / 4 : 1;
-                rest = 1 - (a ? .125 - ha / 16 : 0) - (b ? .5 - hb / 4 : 0);
-            } else if (a && b) {
-                // A heterozygous parent differs from any allele half of the time.
-                cross = link.mother == link.father
-                            ? ha / 2
-                            : std::max({1 - a[link.father] / 2, ha / 2, hb / 2});
-                rest = (ha + hb) / 4;
-            } else {
-                const double s = base.selfing, h = ha + hb;
-                cross = 1 - s + s * h / 2;
-                rest = (1 - s * s) / 2 + (1 + s * s) * h / 4;
-            }
-            const double left = std::exp2(-link.selfed);
-            heterozygosity[i] = cross * left;
+            const auto origin = descend(base,
+                                        link,
+                                        a && b ? a[link.father] : 0,
+                                        a ? heterozygosity[link.mother] : 0,
+                                        b ? heterozygosity[link.father] : 0);
+            heterozygosity[i] = origin.heterozygosity;
             row[i] = 2 - heterozygosity[i];
             for (size_t h = k + 1; h < n; ++h) {
                 const size_t j = tree.order[h];
@@ -160,7 +177,130 @@ n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result)
                          + (father == unknown ? 0 : y * row[father]);
             }
             out.inbreeding[i] = 1 - heterozygosity[i];
-            out.mendelian[i] = cross * (1 - left) + rest;
+            out.mendelian[i] = origin.mendelian;
+        }
+        result = std::move(out);
+    });
+}
+
+n4m_status_t inbreeding(const Lineage& tree, const Founding& base, Kinship& result) noexcept {
+    return guarded([&] {
+        check_tree(tree);
+        const size_t n = tree.individuals;
+        // With A = T D T', T the expected contributions of the ancestors and D
+        // the Mendelian variances, a column of A needs T' of one parent going up
+        // and T going down to its mates. One column serves all mates of a parent
+        // in the same generation.
+        Indices rank(n), depth(n);
+        std::vector<char> known(n);
+        size_t deepest = 0;
+        for (size_t k = 0; k < n; ++k) {
+            const size_t i = tree.order[k];
+            const auto& link = tree.links[i];
+            rank[i] = k;
+            for (size_t p : {link.mother, link.father})
+                if (p != unknown)
+                    depth[i] = std::max(depth[i], depth[p] + 1);
+            deepest = std::max(deepest, depth[i]);
+        }
+        size_t mothers = 0, fathers = 0;
+        for (const bool first : {true, false}) {
+            std::fill(known.begin(), known.end(), 0);
+            for (const auto& link : tree.links) {
+                const size_t p = first ? link.mother : link.father;
+                if (p != unknown && !known[p]) {
+                    known[p] = 1;
+                    ++(first ? mothers : fathers);
+                }
+            }
+        }
+        auto parent = [&](size_t i) {
+            const auto& link = tree.links[i];
+            return mothers < fathers ? std::make_pair(link.mother, link.father)
+                                     : std::make_pair(link.father, link.mother);
+        };
+        std::vector<Indices> generations(deepest + 1);
+        for (size_t i : tree.order)
+            generations[depth[i]].push_back(i);
+        Kinship out;
+        out.inbreeding.resize(n);
+        out.mendelian.resize(n);
+        Vector heterozygosity(n), up(n), down(n);
+        Indices touched, ready(n, unknown), stack;
+        size_t column = 0;
+        for (auto& generation : generations) {
+            std::stable_sort(generation.begin(), generation.end(), [&](size_t i, size_t j) {
+                return parent(i).first < parent(j).first;
+            });
+            size_t current = unknown;
+            for (size_t i : generation) {
+                const auto& link = tree.links[i];
+                const auto [p, mate] = parent(i);
+                // One parent twice is a self, or a sire that is also the grandsire.
+                double between = p != unknown && p == mate ? 2 - heterozygosity[p] : 0;
+                if (p != unknown && mate != unknown && p != mate) {
+                    if (p != current) {
+                        current = p;
+                        ++column;
+                        for (size_t k : touched)
+                            up[k] = 0;
+                        touched.clear();
+                        // Youngest ancestors first, as positions in the order.
+                        std::priority_queue<size_t> queue;
+                        up[p] = 1;
+                        queue.push(rank[p]);
+                        touched.push_back(p);
+                        while (!queue.empty()) {
+                            const size_t k = tree.order[queue.top()];
+                            queue.pop();
+                            const std::array<std::pair<size_t, double>, 2> links{
+                                {{tree.links[k].mother, tree.shares[k].first},
+                                 {tree.links[k].father, tree.shares[k].second}}};
+                            for (auto [q, w] : links)
+                                if (q != unknown) {
+                                    if (up[q] == 0) {
+                                        queue.push(rank[q]);
+                                        touched.push_back(q);
+                                    }
+                                    up[q] += w * up[k];
+                                }
+                        }
+                    }
+                    stack.assign(1, mate);
+                    while (!stack.empty()) {
+                        const size_t k = stack.back();
+                        if (ready[k] == column) {
+                            stack.pop_back();
+                            continue;
+                        }
+                        const auto& own = tree.links[k];
+                        bool wait = false;
+                        for (size_t q : {own.mother, own.father})
+                            if (q != unknown && ready[q] != column) {
+                                stack.push_back(q);
+                                wait = true;
+                            }
+                        if (wait)
+                            continue;
+                        const auto [x, y] = tree.shares[k];
+                        down[k] = up[k] * out.mendelian[k]
+                                  + (own.mother == unknown ? 0 : x * down[own.mother])
+                                  + (own.father == unknown ? 0 : y * down[own.father]);
+                        ready[k] = column;
+                        stack.pop_back();
+                    }
+                    between = down[mate];
+                }
+                const auto origin =
+                    descend(base,
+                            link,
+                            between,
+                            link.mother == unknown ? 0 : heterozygosity[link.mother],
+                            link.father == unknown ? 0 : heterozygosity[link.father]);
+                heterozygosity[i] = origin.heterozygosity;
+                out.inbreeding[i] = 1 - origin.heterozygosity;
+                out.mendelian[i] = origin.mendelian;
+            }
         }
         result = std::move(out);
     });
@@ -178,7 +318,7 @@ inverse_kinship(const Lineage& tree, const Vector& mendelian, Triplets& result) 
         std::vector<Entry> entries;
         entries.reserve(6 * n);
         for (size_t i = 0; i < n; ++i) {
-            require(mendelian[i] > 0);
+            require(mendelian[i] > 0 && std::isfinite(1 / mendelian[i]));
             const auto& link = tree.links[i];
             const std::array<std::pair<size_t, double>, 3> terms{
                 {{i, 1.},

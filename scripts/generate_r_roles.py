@@ -73,7 +73,7 @@ COMMON_EXPORTS = [
     "export(n4m_estimator_inverse_transform)",
     "export(n4m_fit_result)",
     "export(n4m_estimator_query)",
-    "export(vpredict)",
+    "export(ainverse)", "export(vpredict)",
     "export(n4m_manifest_json)",
     "export(n4m_output_columns)",
     "export(n4m_constructor)",

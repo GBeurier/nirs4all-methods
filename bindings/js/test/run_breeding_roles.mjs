@@ -45,6 +45,16 @@ assert.deepEqual([...tree.relationship.data.slice(0, 4)], [1.5,1,.5,.5]);
 const joined = new n4m.SingleStep({align:false}).run(null, undefined,
     {kernels:{A:[tree.ids, tree.relationship], G:[["x"], matrix([[1.2]])]}});
 assert.ok(Math.abs(joined.relationship.data[0] - 1.69) < 1e-12);
+const sparse = new n4m.Pedigree({relationship:false, inverse:true}).run(null, undefined,
+    {factors:{id:["y","x"], mother:["x","a"], father:["x","b"]}});
+assert.equal(sparse.relationship, undefined);
+const animal = new n4m.MixedModel({random:"vm(id,A)", lower:[1,.5], upper:[1,.5]});
+animal.fit(null, Float64Array.from([3,1,2,5,4,2]),
+    {factors:{id:[..."yxabyx"]}, precisions:{A:[sparse.ids, sparse.inverse]}});
+const bred = animal.query("predict", {classify:"id"});
+assert.deepEqual(bred.levels, [..."abxy"]);
+[2.1,4.1,2.3,3.1].forEach((v,i) => assert.ok(Math.abs(bred.mean.data[i] - v) < 1e-12));
+animal.dispose();
 if (process.env.N4M_BREEDING_STATES) {
     const bytes = readFileSync(process.env.N4M_BREEDING_STATES + "/slopes.n4me");
     const back = n4m.NativeEstimator.fromN4me(bytes);

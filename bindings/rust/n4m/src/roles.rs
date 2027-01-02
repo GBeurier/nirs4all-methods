@@ -582,6 +582,11 @@ impl<'a> NamedInput<'a> {
     pub fn kernel(name: &str, m: MatrixRef<'a>, ids: &[&str]) -> Result<Self, Error> {
         Self::numeric(4, name, m, ids, &[])
     }
+    /// The inverse of a kernel by its entries: one row (row, column, value) for each
+    /// pair of `ids`, counted from zero, each pair once.
+    pub fn precision(name: &str, m: MatrixRef<'a>, ids: &[&str]) -> Result<Self, Error> {
+        Self::numeric(5, name, m, ids, &[])
+    }
 }
 
 /// Data of a fit, procedure or query. The manifest decides which inputs a method requires,

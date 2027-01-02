@@ -377,6 +377,57 @@ prediction changes through its offspring.
 The example holds both variances fixed. Remove `lower` and `upper` to
 estimate them from a real trial.
 
+### Fit large pedigrees with the sparse inverse
+
+The relationship of 100,000 animals needs 80 gigabytes, but its inverse has only
+a few entries per animal. Ask the pedigree for the inverse alone and pass it in
+`precisions`, in place of `kernels`. The model, its estimates and its errors
+are the same. Memory and time depend on the matings. Few sires with many
+progeny need much less than random matings between thousands of parents.
+
+```python
+import numpy as np
+from n4m.roles import MixedModel, Pedigree
+
+tree = Pedigree(relationship=False, inverse=True).run(
+    factors=dict(id=["y", "x"], mother=["x", "a"], father=["x", "b"]))
+y = np.array([3., 1., 2., 5., 4., 2.])
+fit = MixedModel(random="vm(id,A)", lower=[1., .5], upper=[1., .5])
+fit.fit(y=y, data=dict(id=np.array(list("yxabyx"))),
+        precisions=dict(A=(tree["ids"], tree["inverse"])))
+table = fit.query("predict", classify="id")
+print(table["levels"], table["mean"], table["reliability"])
+```
+
+The means are 2.1, 4.1, 2.3 and 3.1 for a, b, x and y. In R the same model is
+
+```r
+pedigree <- data.frame(id = c("y","x"), mother = c("x","a"), father = c("x","b"))
+plots <- data.frame(yield = c(3,1,2,5,4,2), id = c("y","x","a","b","y","x"))
+ainv <- ainverse(pedigree)
+fit <- n4m_mixed_model(yield ~ 1, random = ~vm(id, ainv), data = plots,
+                       lower = c(1,.5), upper = c(1,.5))
+predict(fit, classify = "id")
+```
+
+Any positive definite sparse inverse works, given as its ids and one row per
+entry with the row, the column and the value. Count from zero, and give each
+pair once. Python also takes a SciPy sparse matrix, whole or by one triangle.
+Nearly identical individuals, such as lines selfed for more than about 38
+generations from a recorded parent, leave an inverse without usable digits and
+are refused. Keep the ancestors without records in the
+inverse. Cutting their rows out of it changes the model and the variances.
+
+The sparse solver covers any number of terms with independent effects,
+pedigrees, random slopes, `dsum` residuals and products such as
+`vm(id,A):idv(year)`. Maximum likelihood and the covariances `us`, `fa`,
+`corv` or `corgh` build the full relationship and need its memory. Every
+animal to predict must be in the inverse before the fit. With `reml=False` the
+rule for a full relationship applies instead. Other relationships of the same
+model must be positive definite and hold every level before the fit. Above 4,000 rows
+`classify` returns the error of each row without the table of differences.
+Fixed effects are not sparse: put factors with thousands of levels in `random`.
+
 | ASReml-R `ainverse` | `Pedigree` |
 |---|---|
 | Columns of the pedigree | `id`, `mother` and `father`, in any row order |
@@ -385,9 +436,9 @@ estimate them from a real trial.
 | `groups` | `groups`, with the shares of the groups in `contributions` as fixed covariates |
 | `selfing` | `selfing` |
 | `inBreed` | `inbreeding` for the founders. `inBreed` also selfs every cross until it is an inbred line: give these lines an infinite `selfed`. |
-| `mgs` | `maternal_grandsire`, with the grandsire in the column `mother` |
+| `mgs` | `maternal_grandsire`, with the grandsire in the column `mother`. The R function `ainverse()` keeps the order of ASReml-R, sire then grandsire. |
 | `mv` | Always `0`, `*` and `NA` |
-| Sparse inverse as result | `inverse=True` adds it to the relationship. The mixed model takes the relationship. |
+| Sparse inverse as result | `inverse=True`, with `relationship=False` for the inverse alone. In R, `ainverse()` returns the same three columns with the attributes `rowNames`, `INVERSE` and `inbreeding`, without the class `ginv`, `logdet` and `geneticGroups`. |
 
 ## Predict crosses from a diallel
 
@@ -541,7 +592,7 @@ formula never run as host code.
 | `G.param` | Use init, start, lower, upper, equations and rhs |
 | `family` | Gaussian response with identity link only |
 | `predict(fit,classify="genotype")` | Same call, with the grid and covariance in the result |
-| `ainverse(pedigree)` and `vm(id,ainv)` | `n4m_pedigree()` gives a relationship A to use as `vm(id,A)`, see [pedigrees](#use-a-pedigree) |
+| `ainverse(pedigree)` and `vm(id,ainv)` | Same calls, see [large pedigrees](#fit-large-pedigrees-with-the-sparse-inverse) |
 | `vpredict(fit,h2 ~ V1/(V1+V2))` | Same call, with the order taken from variance_names |
 | `wald(fit)` | No automatic Wald table or denominator degrees of freedom |
 
@@ -613,7 +664,7 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 
 | Term | Support | Comparison |
 |---|---|---|
-| `vm(obj, source, singG)` | Available for relationship by id | Dense GLS, labelled inverse and kernel slopes |
+| `vm(obj, source, singG)` | Available for relationship by id | Dense GLS, labelled inverse, kernel slopes and sparse pedigree inverse against sommer |
 | `ide(obj, source)` | Available for independent companion to vm | Companion to a labelled kernel |
 | `id(obj)` | Available for identity | Identity incidence |
 | `idv(obj, init)` | Available for scaled identity | Analytic intercept model |

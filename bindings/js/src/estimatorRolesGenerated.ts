@@ -11174,6 +11174,8 @@ export interface PedigreeParams {
     groups?: number;
     /** Default false. */
     maternal_grandsire?: boolean;
+    /** Default true. */
+    relationship?: boolean;
     /** Default false. */
     inverse?: boolean;
 }
@@ -11186,6 +11188,7 @@ export class Pedigree extends NativeProcedure implements Procedure {
         selfing: "double",
         groups: "int",
         maternal_grandsire: "bool",
+        relationship: "bool",
         inverse: "bool",
     } as const;
 

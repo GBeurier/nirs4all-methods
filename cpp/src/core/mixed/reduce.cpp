@@ -273,7 +273,8 @@ n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
             || cells.term.size() >= INT_MAX - t.groups)
             return N4M_ERR_INVALID_ARGUMENT;
         if (t.type == Covariance::vm) {
-            if (!valid_view(t.kernel, t.levels, t.levels))
+            if (t.precision ? t.precision->levels != t.levels
+                            : !valid_view(t.kernel, t.levels, t.levels))
                 return N4M_ERR_INVALID_ARGUMENT;
         }
         if (t.type == Covariance::diag || (t.type == Covariance::vm && t.group)) {
@@ -328,7 +329,7 @@ n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
             return t.slope;
         }))
         return regression(data, out, known, cells, id);
-    for (size_t h = 0; h < count; ++h) {
+    for (size_t h = 0; h < count && !sparse(data); ++h) {
         auto& t = data.terms[h];
         if (t.type == Covariance::vm || t.levels < a)
             continue;

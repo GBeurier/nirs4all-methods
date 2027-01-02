@@ -70,8 +70,13 @@ size_t factor(double* a, size_t n, size_t ld) {
         LAPACKE_dpotrf_work(LAPACK_COL_MAJOR, 'U', static_cast<int>(n), a, static_cast<int>(ld));
     return info == 0 ? n : static_cast<size_t>(std::max(1, static_cast<int>(info)) - 1);
 #else
-    for (size_t start = 0; start < n; start += block) {
-        size_t end = std::min(start + block, n);
+    return partial(a, n, n, ld);
+#endif
+}
+
+size_t partial(double* a, size_t n, size_t width, size_t ld) {
+    for (size_t start = 0; start < width; start += block) {
+        size_t end = std::min(start + block, width);
         for (size_t i = start; i < n; ++i) {
             for (size_t j = start; j < end && j <= i; ++j) {
                 double v = a[i * ld + j];
@@ -85,8 +90,7 @@ size_t factor(double* a, size_t n, size_t ld) {
         if (end < n)
             syrk(n - end, end - start, -1, a + end * ld + start, ld, 1, a + end * ld + end, ld);
     }
-    return n;
-#endif
+    return width;
 }
 
 double logdet(const double* l, size_t n, size_t ld) {

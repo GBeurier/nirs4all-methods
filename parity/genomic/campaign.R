@@ -30,6 +30,20 @@ mixed <- function() {
        likelihood_per_df = as.numeric(logLik(fit)) / (nrow(dat) - ncol(grid)))
 }
 
+animal <- function() {
+  ids <- d$precisions$A[[1]]
+  v <- d$precisions$A[[2]]
+  P <- Matrix::sparseMatrix(v[, 1] + 1, v[, 2] + 1, x = v[, 3], symmetric = TRUE,
+                            dims = rep(length(ids), 2), dimnames = list(ids, ids))
+  P <- as(P, "generalMatrix")
+  attr(P, "inverse") <- TRUE
+  dat <- data.frame(y = d$y, x = d$data$x, pen = factor(d$data$pen),
+                    animal = factor(d$data$animal, levels = ids))
+  fit <- quietly(mmes(y ~ x, random = ~vsm(ism(animal), Gu = P) + pen, data = dat,
+                      control = mixed_sommer_control()))
+  list(variance = as.numeric(unlist(fit$theta)), animal = fit$u[match(ids, rownames(fit$u))])
+}
+
 hybrid <- function() {
   x <- rbind(d$X, q$X)
   mother <- c(d$factors$mother, q$factors$mother)
@@ -78,6 +92,8 @@ result <- if (args[1] == "r-aghmatrix-pedigree") {
   pedigree()
 } else if (args[1] == "r-aghmatrix-singlestep") {
   single_step()
+} else if (args[1] == "r-sommer-animal") {
+  animal()
 } else if (args[1] == "r-sommer-hybrid") {
   hybrid()
 } else if (args[1] == "r-sommer-diallel") {

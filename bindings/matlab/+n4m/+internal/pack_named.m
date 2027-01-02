@@ -1,7 +1,7 @@
 function aux = pack_named(aux)
 % Package labelled estimator and procedure views for the common MEX adapter.
 named = cell(0,5);
-groups = {'factors','covariates','tables','kernels','levels'};
+groups = {'factors','covariates','tables','kernels','precisions','levels'};
 for k = 1:numel(groups)
     key = groups{k};
     if ~isfield(aux,key), continue; end
@@ -12,7 +12,7 @@ for k = 1:numel(groups)
         name = fields{j};
         v = group.(name);
         rows = {}; cols = {}; kind = k;
-        if k == 1 || k == 5
+        if k == 1 || k == 6
             kind = 1;
             [rows,~,codes] = unique(cellstr(v));
             v = int64(codes(:) - 1);

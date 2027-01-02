@@ -123,13 +123,14 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         const auto* x = item.matrix;
-        if (!x || item.kind < N4M_NAMED_FACTOR || item.kind > N4M_NAMED_KERNEL ||
+        if (!x || item.kind < N4M_NAMED_FACTOR || item.kind > N4M_NAMED_PRECISION ||
             x->rows <= 0 || x->cols <= 0 || n4m_matrix_view_validate(x) != N4M_OK ||
             x->dtype != (item.kind == N4M_NAMED_FACTOR ? N4M_DTYPE_I64 : N4M_DTYPE_F64) ||
             item.n_row_ids < 0 || item.n_column_ids < 0 ||
             (item.n_row_ids && !item.row_ids) || (item.n_column_ids && !item.column_ids) ||
             (item.n_column_ids && item.n_column_ids != x->cols) ||
-            (item.kind != N4M_NAMED_FACTOR && item.n_row_ids && item.n_row_ids != x->rows)) {
+            (item.kind == N4M_NAMED_PRECISION ? x->cols != 3 || !item.n_row_ids
+             : item.kind != N4M_NAMED_FACTOR && item.n_row_ids && item.n_row_ids != x->rows)) {
             set_error_named(ctx, "invalid named matrix or ids", item.name);
             return N4M_ERR_INVALID_ARGUMENT;
         }

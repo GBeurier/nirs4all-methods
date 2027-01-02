@@ -1,6 +1,7 @@
 \name{n4m_estimator_roles}
 \alias{n4m_estimator_roles}
 \alias{n4m_estimator_query}
+\alias{ainverse}
 \alias{vpredict}
 \alias{n4m_estimator_fit}
 \alias{n4m_estimator_fit.n4m_estimator}
@@ -30,13 +31,16 @@ n4m_estimator_fit(object, X = NULL, y = NULL, ...)
 \method{n4m_estimator_fit}{n4m_estimator}(object, X = NULL, y = NULL, sample_weight = NULL,
   groups = NULL, feature_groups = NULL, blocks = NULL, axis = NULL,
   X_target = NULL, fold_ids = NULL, external_parameter = NULL, draws = NULL,
-  factors = NULL, covariates = NULL, tables = NULL, kernels = NULL, ...)
+  factors = NULL, covariates = NULL, tables = NULL, kernels = NULL,
+  precisions = NULL, ...)
 
 n4m_estimator_query(object, operation, X = NULL, factors = NULL,
-  covariates = NULL, tables = NULL, kernels = NULL, classify = NULL,
+  covariates = NULL, tables = NULL, kernels = NULL, precisions = NULL, classify = NULL,
   formula = NULL, levels = NULL, sed = FALSE, vcov = FALSE)
 
 vpredict(object, formula)
+
+ainverse(pedigree, selfed = NULL, groups = 0L, mgs = FALSE, selfing = 0)
 
 \method{predict}{n4m_regressor}(object, newdata = NULL, ...)
 
@@ -101,6 +105,15 @@ unconsumed one.}
 \item{n_columns}{Number of columns of the \code{X} that the step receives.}
 \item{factors, covariates}{Named groups of labelled factors and numeric columns.}
 \item{tables, kernels}{Named lists of labelled lookup and relationship matrices.}
+
+\item{precisions}{Inverse relationships by their entries: a named list of lists with the ids and
+a matrix with the columns row, column and value, counted from zero.}
+\item{pedigree}{Data frame whose columns are the individual, its father and its mother, or its maternal grandsire with mgs.}
+
+\item{selfed}{Selfed generations of each individual, \code{Inf} for a doubled haploid.}
+
+\item{mgs, selfing}{Options \code{maternal_grandsire} and \code{selfing} of \code{n4m_pedigree()}.}
+
 \item{operation}{An operation declared in the manifest, such as predict, contrast or vpredict.}
 \item{classify, levels}{Grid terms joined with a colon and an optional named list of subsets.}
 \item{formula}{A variance function such as \code{h2 ~ V1/(V1 + V2)}.}

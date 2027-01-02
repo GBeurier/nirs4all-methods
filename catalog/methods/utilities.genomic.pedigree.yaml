@@ -72,6 +72,9 @@ estimator:
     - name: "maternal_grandsire"
       type: "bool"
       default: false
+    - name: "relationship"
+      type: "bool"
+      default: true
     - name: "inverse"
       type: "bool"
       default: false

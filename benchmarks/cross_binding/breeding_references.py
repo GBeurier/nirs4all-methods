@@ -26,6 +26,7 @@ PROFILES = {
     *STRUCTURED,
     *MIXED,
     "numpy-mixed-slopes",
+    "r-sommer-animal",
     "r-sommer-hybrid",
     "numpy-hybrid-dense",
     "r-sommer-diallel",
@@ -116,6 +117,40 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             {"fixed": "treatment", "random": "block"},
             {"y": y[keep], "factors": factors},
             {"classify": "treatment"},
+        )
+    if ref == "r-sommer-animal":
+        # Three generations of 20, a third of the animals without records.
+        n, pen = 60, rng.integers(6, size=150)
+        parents = np.zeros((2, n), int) - 1
+        entries = np.zeros((n, n))
+        u = rng.normal(size=n)
+        for k in range(n):
+            row = np.zeros(n)
+            row[k] = 1
+            if k >= 20:
+                # A sire from the first half, a dam from the second: no inbreeding
+                # before the third generation, where the variance is still 1/2.
+                first = 20 * (k // 20 - 1)
+                parents[:, k] = first + rng.integers(10), first + 10 + rng.integers(10)
+                row[parents[:, k]] = -0.5
+                u[k] = u[parents[:, k]].mean() + np.sqrt(0.5) * u[k]
+            entries += np.outer(row, row) * (1 if k < 20 else 2)
+        i, j = np.nonzero(np.tril(entries))
+        animal = rng.choice(np.arange(n)[np.arange(n) % 3 != second], 150)
+        y = 5 + 1.5 * u[animal] + 0.5 * rng.normal(size=6)[pen] + rng.normal(size=150)
+        ids = [f"a{k}" for k in range(n)]
+        return (
+            {"fixed": "x", "random": "vm(animal,A)+pen"},
+            {
+                "y": y,
+                "data": {
+                    "animal": [ids[k] for k in animal],
+                    "pen": pen.astype(str),
+                    "x": rng.normal(size=150),
+                },
+                "precisions": {"A": (ids, np.column_stack([i, j, entries[i, j]]))},
+            },
+            {"classify": "animal"},
         )
     if ref == "numpy-mixed-slopes":
         g = np.arange(63 if second else 66) % 6
@@ -355,6 +390,11 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
                 likelihood_per_df=fit["likelihood"] / (len(inputs["y"]) - fit["rank"]),
             )
         return result
+    if ref == "r-sommer-animal":
+        ids = inputs["precisions"]["A"][0]
+        names = [f"vm(animal, A)!animal_{k}" for k in ids]
+        where = [fit["random_names"].index(k) for k in names]
+        return {"variance": fit["variance"], "animal": fit["blup"][where]}
     if ref in {"r-sommer-hybrid", "r-sommer-diallel"}:
         return {"variance": fit["variance"], "mean": q["mean"]}
     result = {"mean": q["mean"], "pev": q["pev"]}

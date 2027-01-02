@@ -2080,7 +2080,8 @@ models.mixed.mixed_model:
     Repeated plots share a random effect through their labels. Multiply the incidence
     by a covariate for a random slope. With independent intercepts and slopes the
     origin of that covariate matters. Estimate their covariance with str or us on a
-    polynomial basis. Use dsum for trial-specific residual variances. Use cbind responses
+    polynomial basis. A relationship can be given by its sparse inverse, as
+    for the animal model of a large pedigree. Use dsum for trial-specific residual variances. Use cbind responses
     to model the covariance between traits measured on a plot.
   mathematics: |-
     For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
@@ -2088,6 +2089,18 @@ models.mixed.mixed_model:
     is a variance and $K_j$ is a supplied relationship or the identity. With independent
     components, residual variance $e$ and positive precisions $w_i$,
     $V=\sum_j a_j Z_j K_j Z_j^T+e\operatorname{diag}(1/w_i)$ is the covariance of $y$.
+    When relationships are given by sparse inverses $K_j^{-1}$, the fit solves the mixed
+    model equations instead of inverting $V$. Their matrix
+    $$C=\begin{pmatrix}X^TWX & X^TWZ\\ Z^TWX & Z^TWZ+\operatorname{diag}(K_j^{-1}/a_j)\end{pmatrix},
+    \qquad W=\operatorname{diag}(w_i)/e,$$
+    is sparse, and $\log|V|+\log|X^TV^{-1}X|=\log|C|+\sum_j(q_j\log a_j+\log|K_j|)-\log|W|$ for
+    $q_j$ effects in term $j$. The needed entries of $C^{-1}$ follow from its sparse
+    Cholesky factor. $X$ stands for independent fixed columns and every $a_j$ is positive.
+    A variance of zero is the limit. Estimates, errors and reliabilities equal those of the
+    dense route.
+    Small samples can have several maxima. A fit that ends with a variance at zero, or has
+    one random term, compares the likelihood at other variance ratios and climbs again from
+    a better one.
     For a structured term ordered by genotype then trial, replace $a_j K_j$ throughout
     by $K_j \otimes G_j$, where $G_j$ is the trial covariance. In a factor model
     $G_j=LL^T+D$ with loadings $L$ and diagonal specific variances $D$. Reduced rank
@@ -2117,7 +2130,8 @@ models.mixed.mixed_model:
     genotype and genotype by trial as random effects. The worked example gives variances
     5.20337, 0.59069 and 0.16660. The adjusted yield of genotype A is 24.22447.
     The live R comparisons use sleepstudy, oats, crossed effects, nested groups and this
-    network. The largest scaled component difference was 2.12e-7.
+    network. The largest scaled component difference was 2.12e-7. An animal model with
+    ancestors without records agrees with sommer on every variance and animal effect.
     Avoid unreplicated designs with indistinguishable sources of variation, binary responses
     and spatially correlated errors. Standard errors condition on the fitted variance model.
     Kernel export requires permission to include training information.

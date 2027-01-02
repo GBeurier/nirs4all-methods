@@ -101,6 +101,8 @@ export interface FitInputs {
     covariates?: Record<string, Matrix | number[] | Float64Array>;
     tables?: Record<string, [string[], Matrix, string[]?]>;
     kernels?: Record<string, [string[], Matrix, string[]?]>;
+    /** Inverse of a kernel by its entries: ids, then rows (row, column, value), from zero. */
+    precisions?: Record<string, [string[], Matrix]>;
     classify?: string;
     formula?: string;
     levels?: Record<string, string[]>;
@@ -108,7 +110,7 @@ export interface FitInputs {
 
 const FIT_KEYS = [
     "labels", "sampleWeight", "groups", "featureGroups", "blocks", "axis", "XTarget",
-    "foldIds", "externalParameter", "draws", "factors", "covariates", "tables", "kernels", "classify", "formula", "levels",
+    "foldIds", "externalParameter", "draws", "factors", "covariates", "tables", "kernels", "precisions", "classify", "formula", "levels",
 ] satisfies (keyof FitInputs)[];
 
 export function checkKeys(values: object, known: readonly string[], kind: string): void {
@@ -129,7 +131,7 @@ function namedViews(raw: number, inputs: FitInputs, hold: (a: Alloc) => number):
     const factors = { ...inputs.factors, ...inputs.levels };
     if (inputs.classify !== undefined) factors[".classify"] = [inputs.classify];
     if (inputs.formula !== undefined) factors[".formula"] = [inputs.formula];
-    const groups = [factors, inputs.covariates, inputs.tables, inputs.kernels];
+    const groups = [factors, inputs.covariates, inputs.tables, inputs.kernels, inputs.precisions];
     const n = groups.reduce((s, group) => s + Object.keys(group ?? {}).length, 0);
     if (!n) return;
     const space = (size: number) => {
@@ -179,6 +181,7 @@ function namedViews(raw: number, inputs: FitInputs, hold: (a: Alloc) => number):
     }
     for (const [name, [r,v,c]] of Object.entries(inputs.tables ?? {})) add(3,name,v,r,c);
     for (const [name, [r,v,c]] of Object.entries(inputs.kernels ?? {})) add(4,name,v,r,c);
+    for (const [name, [r,v]] of Object.entries(inputs.precisions ?? {})) add(5,name,v,r);
 }
 const OFF = {
     X: 4, Y: 8, labels: 12, nLabels: 16, sampleWeight: 24, nSampleWeight: 32, groups: 40, nGroups: 48,

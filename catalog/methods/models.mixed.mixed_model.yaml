@@ -87,7 +87,7 @@ estimator:
   roles: "[regressor]"
   state: "mixed"
   x_required: false
-  named_inputs: "[factors, covariates, tables, kernels]"
+  named_inputs: "[factors, covariates, tables, kernels, precisions]"
   queries:
     predict: "[classify, levels, factors, covariates, kernels]"
     contrast: "[classify, levels, factors, covariates, kernels]"

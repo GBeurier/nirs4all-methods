@@ -8258,6 +8258,31 @@
    "reproduction": "benchmarks/cross_binding/augmentation_spline_reference.py::bounded_spline_smoothing on pls-normal-tall-v1-augmentation-seeded-seed107 and pls-reflectance-wide-v1-augmentation-seeded-seed107",
    "compatibility_requirement": "Compare the default to raw smoothing on rows within 1.01s. Retain the out-of-domain curves and test interpolation at s=0 on those rows. The 1.18.1 preset changes the knot search.",
    "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "animal-lmmsolver-unrecorded-ancestors",
+   "method_id": "models.mixed.mixed_model",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "LMMsolver",
+    "version": "1.0.14.1",
+    "function": "LMMsolve with ginverse",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.2307/2529339",
+   "aspect": "Ancestors without records in a pedigree inverse",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The manual asks for an inverse ordered like the factor levels and aligns both by name. It does not say that levels without records are removed from the inverse. https://cran.r-project.org/web/packages/LMMsolver/LMMsolver.pdf",
+   "paper_rule": "The animal effects have the additive relationship as covariance. Ancestors without records stay in the equations through the inverse of the whole relationship.",
+   "implemented_rule": "checkGinverseAgainstData keeps the rows and columns of the inverse that have records. This block is the inverse covariance of the recorded animals given ancestors whose breeding values are zero. Progeny of the same unrecorded parents lose their relationship.",
+   "native_compatibility": {
+    "precisions": "Pass the block of the recorded animals as the inverse."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Without records for every animal of the pedigree, pass LMMsolver the inverse of the relationship of the recorded animals. Both packages then agree. With a record for every animal the whole inverse is also correct.",
+   "reproduction": "benchmarks/cross_binding/tests/test_lmmsolver_reference.py::test_animals_without_records",
+   "magnitude": "Two simulations had 60 animals, a third of them without records. LMMsolver gave animal variances of 4.408 and 2.570. The animal model gives 2.779 and 1.855."
   }
  ]
 }

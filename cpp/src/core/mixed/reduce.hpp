@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -11,6 +12,12 @@ using std::size_t;
 using Vector = std::vector<double>;
 using Matrix = n4m_strided_t;
 enum class Covariance { idv, diag, vm, ide };
+// Inverse of a relationship, the lower triangle by unique entries.
+struct Precision {
+    size_t levels = 0;
+    std::vector<size_t> rows, columns;
+    Vector values;
+};
 struct Term {
     Covariance type;
     size_t levels;
@@ -20,6 +27,7 @@ struct Term {
     size_t groups = 1;
     const double* slope = nullptr;  // multiplier for each incidence
     bool shared = false;            // another independent column with the preceding variance(s)
+    const Precision* precision = nullptr;  // vm, instead of the kernel. Groups split it into blocks
 };
 // All views are borrowed. X is plots by columns (include an explicit constant
 // for an intercept), kernels are entities by entities in incidence order.
@@ -38,6 +46,12 @@ struct Data {
     size_t strata = 1;
     bool definite = false;  // kernels already known to be positive semidefinite
 };
+
+inline bool sparse(const Data& data) {
+    return std::any_of(data.terms.begin(), data.terms.end(), [](const Term& t) {
+        return t.precision;
+    });
+}
 
 struct Cells {
     std::vector<std::vector<size_t>> levels;  // term by observed cell

@@ -89,13 +89,17 @@ n4m_status_t run_pedigree(n4m_context_t*, const Params& p, const FitInputs& raw,
                 ? "invalid pedigree at " + keys[row]
                       + ", expected no cycle, groups without parents and, with groups, no unknown parent"
                 : "invalid pedigree options");
+    const bool table = p.get_bool("relationship");
+    require(table || p.get_bool("inverse"), "set relationship, inverse or both");
     g::Kinship kin;
-    require(g::kinship(tree, base, kin) == N4M_OK, "pedigree relationship failed");
+    require((table ? g::kinship(tree, base, kin) : g::inbreeding(tree, base, kin)) == N4M_OK,
+            "pedigree relationship failed");
     auto result = std::make_unique<Result>();
     const auto split = keys.begin() + static_cast<std::ptrdiff_t>(base.groups);
     const Strings names(split, keys.end());
     result->set_string_vector("ids", names);
-    square(*result, "relationship", kin.relationship, names.size());
+    if (table)
+        square(*result, "relationship", kin.relationship, names.size());
     col(*result, "inbreeding", kin.inbreeding);
     col(*result, "mendelian", kin.mendelian);
     if (base.groups) {
@@ -107,16 +111,21 @@ n4m_status_t run_pedigree(n4m_context_t*, const Params& p, const FitInputs& raw,
     }
     if (p.get_bool("inverse")) {
         for (size_t i = 0; i < names.size(); ++i)
-            require(kin.mendelian[i] > 0,
+            require(kin.mendelian[i] >= 1e-300,
                     "no inverse, ",
                     names[i],
                     " is genetically identical to its parents");
         g::Triplets inverse;
         require(g::inverse_kinship(tree, kin.mendelian, inverse) == N4M_OK,
                 "pedigree inverse failed");
-        ids(*result, "inverse_rows", inverse.rows);
-        ids(*result, "inverse_columns", inverse.columns);
-        col(*result, "inverse_values", inverse.values);
+        Vector entries;
+        for (size_t e = 0; e < inverse.values.size(); ++e)
+            entries.insert(entries.end(),
+                           {static_cast<double>(inverse.rows[e]),
+                            static_cast<double>(inverse.columns[e]),
+                            inverse.values[e]});
+        result->set_double_matrix(
+            "inverse", entries, static_cast<int64_t>(inverse.values.size()), 3);
     }
     *out = result.release();
     return N4M_OK;

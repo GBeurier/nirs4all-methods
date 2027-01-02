@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/methods/write_mixed_model.md"
 SOURCE = ROOT / "cpp/src/core/mixed/functions.inc"
 CHECKS = {
-    "vm": "Dense GLS, labelled inverse and kernel slopes",
+    "vm": "Dense GLS, labelled inverse, kernel slopes and sparse pedigree inverse against sommer",
     "ide": "Companion to a labelled kernel",
     "lin": "Least squares on level numbers",
     "con": "Sum contrast design",

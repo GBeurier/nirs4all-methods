@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#include "core/mixed/equations.hpp"
 #include "core/mixed/structured.hpp"
 #include "labelled.hpp"
 
@@ -67,12 +68,103 @@ Vector kernel(const Named& v, Field& f, bool inverse, bool extend) {
     }
     return K;
 }
+// Add the ids of a relationship to the levels of its factor, which must all be
+// present. Gives the level of each id.
+Codes extend(const Named& v, Field& f) {
+    const auto names = labels(v.row_ids, v.n_row_ids);
+    Codes level;
+    for (const auto& id : names) {
+        const auto [it, added] = f.codes.emplace(id, f.levels.size());
+        if (added)
+            f.levels.push_back(id);
+        level.push_back(it->second);
+    }
+    if (names.size() < f.levels.size()) {
+        const std::set<string> known(names.begin(), names.end());
+        for (const auto& l : f.levels)
+            require(known.count(l), "missing kernel row ", l, " in ", v.name);
+    }
+    return level;
+}
+m::Precision precision(const Named& v, Field& f) {
+    const auto level = extend(v, f);
+    const auto& x = *v.matrix;
+    m::Precision P{level.size(), {}, {}, {}};
+    std::vector<std::pair<size_t, size_t>> pairs;
+    for (int64_t e = 0; e < x.rows; ++e) {
+        size_t place[2];
+        for (size_t side = 0; side < 2; ++side) {
+            const double i = value(x, static_cast<size_t>(e), side);
+            require(i >= 0 && i < static_cast<double>(level.size()) && i == std::floor(i),
+                    "row ",
+                    e + 1,
+                    " of the sparse inverse ",
+                    v.name,
+                    " does not point to one of its ids, counted from 0");
+            place[side] = level[static_cast<size_t>(i)];
+        }
+        const double entry = value(x, static_cast<size_t>(e), 2);
+        require(std::isfinite(entry), "nonfinite entry in the sparse inverse ", v.name);
+        P.rows.push_back(std::max(place[0], place[1]));
+        P.columns.push_back(std::min(place[0], place[1]));
+        P.values.push_back(entry);
+        pairs.emplace_back(P.rows.back(), P.columns.back());
+    }
+    std::sort(pairs.begin(), pairs.end());
+    const auto twice = std::adjacent_find(pairs.begin(), pairs.end());
+    require(twice == pairs.end(), "the sparse inverse ", v.name, " gives one pair twice");
+    return P;
+}
+// The relationship itself, for the structures without sparse equations.
+Vector expand(const m::Precision& P, const char* name, size_t limit) {
+    const size_t n = P.levels, bytes = product(product(n, n), sizeof(double));
+    require(bytes <= limit,
+            "the relationship of ",
+            name,
+            " needs ",
+            bytes,
+            " bytes, over memory_limit");
+    Vector K(product(n, n));
+    for (size_t e = 0; e < P.values.size(); ++e)
+        K[P.rows[e] * n + P.columns[e]] = P.values[e];
+    Vector diagonal(n);
+    for (size_t i = 0; i < n; ++i)
+        diagonal[i] = K[i * n + i];
+    bool definite = core::spd::factor(K.data(), n, n) == n;
+    for (size_t i = 0; i < n; ++i)
+        definite = definite && K[i * n + i] * K[i * n + i] >= 1e-12 * diagonal[i];
+    require(definite && core::spd::inverse(K.data(), n, n) == N4M_OK,
+            "the sparse inverse ",
+            name,
+            " must be positive definite");
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < i; ++j)
+            K[j * n + i] = K[i * n + j];
+    return K;
+}
+// One relationship as the formula names it: itself, its inverse, or the
+// entries of its inverse.
+struct Relationship {
+    const Named* input = nullptr;
+    enum Form { kernel, inverse, sparse } form = kernel;
+    static Relationship take(Inputs& in, const Atom& a, const string& source) {
+        for (auto [prefix, kind, form] : {std::make_tuple("", N4M_NAMED_KERNEL, kernel),
+                                          std::make_tuple(".inverse.", N4M_NAMED_KERNEL, inverse),
+                                          std::make_tuple("", N4M_NAMED_PRECISION, sparse)})
+            if (const auto* v = in.take(kind, prefix + source))
+                return {v, form};
+        a.error("missing kernel " + source);
+    }
+};
 struct Random {
     Strings keys;
     string source, name;
     size_t groups = 1, levels = 1, vm = SIZE_MAX, diag = SIZE_MAX;
     Codes codes, group, selected;
     Vector K;
+    // Instead of K, until the end of the fit.
+    bool sparse = false;
+    m::Precision P;
     bool ide = false, shared = false;
     std::vector<Basis> slopes;
     Codes component;
@@ -124,7 +216,8 @@ struct Random {
                 diag == SIZE_MAX ? nullptr : group.data(),
                 groups,
                 multipliers.empty() ? nullptr : multipliers.data(),
-                shared};
+                shared,
+                sparse ? &P : nullptr};
     }
 };
 class Mixed final : public Adapter, public FixedDesign {
@@ -134,9 +227,14 @@ class Mixed final : public Adapter, public FixedDesign {
     size_t strata = 1;
     m::Result model;
     Result report;
-    void prepare_random(const Formula& formula, const Batch& batch, Inputs& in, Strings& initial) {
+    void prepare_random(const Formula& formula,
+                        const Batch& batch,
+                        Inputs& in,
+                        Strings& initial,
+                        bool reml,
+                        size_t limit) {
         std::map<string, string> sources;
-        std::map<string, std::pair<const Named*, bool>> matrices;
+        std::map<string, Relationship> matrices;
         for (auto& term : formula.terms) {
             Random t;
             Strings init;
@@ -175,17 +273,16 @@ class Mixed final : public Adapter, public FixedDesign {
                         a.error("unknown singG");
                     t.source = m::literal(a.arg("source", a.name));
                     sources[a.name] = t.source;
-                    if (!matrices.count(t.source)) {
-                        auto v = in.take(4, t.source);
-                        bool inverse = !v;
-                        if (inverse)
-                            v = in.take(4, ".inverse." + t.source);
-                        if (!v)
-                            a.error("missing kernel " + t.source);
-                        matrices[t.source] = {v, inverse};
-                    }
-                    auto [v, inverse] = matrices.at(t.source);
-                    t.K = kernel(*v, f, inverse, true);
+                    if (!matrices.count(t.source))
+                        matrices[t.source] = Relationship::take(in, a, t.source);
+                    const auto [v, form] = matrices.at(t.source);
+                    if (form == Relationship::sparse) {
+                        t.P = precision(*v, f);
+                        t.sparse = reml;
+                        if (!reml)
+                            t.K = expand(t.P, v->name, limit);
+                    } else
+                        t.K = kernel(*v, f, form == Relationship::inverse, true);
                     t.vm = t.keys.size();
                     retains = true;
                     label = "vm(" + a.name + ", " + t.source + ")";
@@ -277,16 +374,29 @@ class Mixed final : public Adapter, public FixedDesign {
         for (auto& t : random) {
             t.layout(fields, 1000000);
             if (t.vm != SIZE_MAX)
-                require(t.K.size()
-                            == product(fields.at(t.keys[t.vm]).levels.size(),
-                                       fields.at(t.keys[t.vm]).levels.size()),
+                require(t.sparse ? t.P.levels == fields.at(t.keys[t.vm]).levels.size()
+                                 : t.K.size()
+                                       == product(fields.at(t.keys[t.vm]).levels.size(),
+                                                  fields.at(t.keys[t.vm]).levels.size()),
                         "inconsistent relationship levels");
             if (t.vm != SIZE_MAX && t.keys.size() > 1) {
                 size_t n = fields.at(t.keys[t.vm]).levels.size(), stride = 1;
                 for (size_t j = t.vm + 1; j < t.keys.size(); ++j)
                     stride *= fields.at(t.keys[j]).levels.size();
-                Vector block(product(t.levels, t.levels));
-                for (size_t i = 0; i < t.levels; ++i) {
+                if (t.sparse) {
+                    // One copy for each combination of the other factors.
+                    m::Precision all{t.levels, {}, {}, {}};
+                    for (size_t i = 0; i < t.levels; ++i)
+                        if (i / stride % n == 0)
+                            for (size_t e = 0; e < t.P.values.size(); ++e) {
+                                all.rows.push_back(i + t.P.rows[e] * stride);
+                                all.columns.push_back(i + t.P.columns[e] * stride);
+                                all.values.push_back(t.P.values[e]);
+                            }
+                    t.P = std::move(all);
+                }
+                Vector block(t.sparse ? 0 : product(t.levels, t.levels));
+                for (size_t i = 0; i < t.levels && !t.sparse; ++i) {
                     size_t l = i / stride % n;
                     for (size_t j = 0; j < n; ++j)
                         block[i * t.levels + i - l * stride + j * stride] = t.K[l * n + j];
@@ -345,7 +455,7 @@ class Mixed final : public Adapter, public FixedDesign {
 
     void prepare_blocks(
         const Formula& formula, const Batch& batch, Inputs& in, Strings& initial, size_t limit) {
-        std::map<string, std::pair<const Named*, bool>> matrices;
+        std::map<string, Relationship> matrices;
         for (auto& term : formula.terms) {
             m::Structure b;
             b.first = random.size();
@@ -354,8 +464,7 @@ class Mixed final : public Adapter, public FixedDesign {
             Strings init, levels;
             string key;
             const Atom* axis = nullptr;
-            const Named* relationship = nullptr;
-            bool inverse = false;
+            Relationship relationship;
             b.kind = "idv";
             for (auto& a : term) {
                 auto& f = fields.at(a.name);
@@ -421,23 +530,16 @@ class Mixed final : public Adapter, public FixedDesign {
                         init = a.values("init");
                     }
                     if (fn == "vm") {
-                        if (relationship)
+                        if (relationship.input)
                             a.error("multiple relationships");
                         t.source = m::literal(a.arg("source", a.name));
                         auto mode = m::literal(a.arg("singG", "NULL"));
                         if (mode != "NULL" && mode != "PD" && mode != "PSD" && mode != "ND"
                             && mode != "NSD")
                             a.error("unknown singG");
-                        if (!matrices.count(t.source)) {
-                            auto* v = in.take(4, t.source);
-                            bool inv = !v;
-                            if (!v)
-                                v = in.take(4, ".inverse." + t.source);
-                            if (!v)
-                                a.error("missing kernel " + t.source);
-                            matrices[t.source] = {v, inv};
-                        }
-                        std::tie(relationship, inverse) = matrices.at(t.source);
+                        if (!matrices.count(t.source))
+                            matrices[t.source] = Relationship::take(in, a, t.source);
+                        relationship = matrices.at(t.source);
                         label = "vm(" + a.name + ", " + t.source + ")";
                     }
                     t.keys.push_back(a.name);
@@ -448,17 +550,20 @@ class Mixed final : public Adapter, public FixedDesign {
             }
             if (axis && (t.keys.size() > 1 || (!t.keys.empty() && t.keys[0] == key)))
                 axis->error("expected one distinct identity factor or vm");
-            if (relationship && t.keys.size() != 1)
+            if (relationship.input && t.keys.size() != 1)
                 term.front().error("expected one vm factor");
             Vector K;
-            if (relationship) {
-                double n = static_cast<double>(relationship->matrix->rows);
+            if (const auto* v = relationship.input) {
+                double n = static_cast<double>(v->n_row_ids);
                 double bytes = 3 * n * n * sizeof(double);
                 require(bytes <= static_cast<double>(limit),
                         "kernel validation needs ",
                         static_cast<uint64_t>(bytes),
                         " bytes, over memory_limit");
-                K = kernel(*relationship, fields.at(t.keys[0]), inverse, true);
+                auto& f = fields.at(t.keys[0]);
+                K = relationship.form == Relationship::sparse
+                        ? expand(precision(*v, f), v->name, limit)
+                        : kernel(*v, f, relationship.form == Relationship::inverse, true);
                 retains = true;
             }
             block_names(b, key, levels, init, initial);
@@ -467,7 +572,7 @@ class Mixed final : public Adapter, public FixedDesign {
             t.layout(fields, 1000000);
             for (size_t j = 0; j < b.width; ++j) {
                 auto col = t;
-                if (relationship && !j) {
+                if (relationship.input && !j) {
                     col.vm = 0;
                     col.K = std::move(K);
                 }
@@ -551,6 +656,10 @@ class Mixed final : public Adapter, public FixedDesign {
     void diagnostics() {
         structured_diagnostics();
         auto& r = model.report;
+        if (!model.equations.offset.empty()) {
+            report.set_string_vector("solver", {"Sparse"});
+            report.set_scalar("required_bytes", static_cast<double>(r.required_bytes));
+        }
         Vector se(model.variance.size(), missing);
         for (size_t i = 0; i < se.size(); ++i) {
             m::Delta delta;
@@ -739,7 +848,7 @@ public:
         if (structured)
             prepare_blocks(rf, batch, in, initial, limit);
         else
-            prepare_random(rf, batch, in, initial);
+            prepare_random(rf, batch, in, initial, p.get_bool("reml"), limit);
         prepare_fixed(ff, batch, in);
         in.finish();
         // The univariate sigma table lists the fitted residual component
@@ -884,17 +993,18 @@ public:
                                 static_cast<unsigned long long>(r.required_bytes));
                 return st;
             }
-            static const char* messages[] = {"failed",
-                                             "invalid data, weights, constraints or start",
-                                             "no residual degrees of freedom",
-                                             "no response variation",
-                                             "invalid kernel",
-                                             "confounded variance terms are not identifiable",
-                                             "factorization failed",
-                                             "zero residual variance",
-                                             "line search failed",
-                                             "iteration budget exhausted",
-                                             "memory limit exceeded"};
+            static const char* messages[] = {
+                "failed",
+                "invalid data, weights, constraints or start",
+                "no residual degrees of freedom",
+                "no response variation",
+                "invalid kernel, not positive definite or too close to singular",
+                "confounded variance terms are not identifiable",
+                "factorization failed",
+                "zero residual variance",
+                "line search failed",
+                "iteration budget exhausted",
+                "memory limit exceeded"};
             ctx->set_errorf("%s at component %zu, iteration %zu, projected score %.6g",
                             messages[static_cast<int>(r.reason)],
                             r.component + 1,
@@ -906,6 +1016,7 @@ public:
         for (auto& t : random) {
             Codes().swap(t.codes);
             Vector().swap(t.multipliers);
+            t.P = {};
         }
         return N4M_OK;
     }
@@ -1035,7 +1146,15 @@ private:
                         grid[b.name].push_back(f.means);
                 }
             }
-            if (used[j] && term.vm != SIZE_MAX) {
+            if (used[j] && term.sparse) {
+                const auto& key = term.keys[term.vm];
+                require(q.at(key).levels.size() == fields.at(key).levels.size(),
+                        "unseen level ",
+                        q.at(key).levels.back(),
+                        " of ",
+                        key,
+                        ", a sparse inverse needs every level before the fit");
+            } else if (used[j] && term.vm != SIZE_MAX) {
                 auto& f = q.at(term.keys[term.vm]);
                 if (!term.source.empty() && !matrices.count(term.source))
                     matrices[term.source] = in.take(4, term.source);
@@ -1044,6 +1163,10 @@ private:
                     require(f.levels.size() == fields.at(term.keys[term.vm]).levels.size(),
                             "unseen level in mbf requires a table entry");
                 size_t n = f.levels.size();
+                require(model.equations.offset.empty() || (!supplied && n == term.levels),
+                        "another relationship of this fit is a sparse inverse, so ",
+                        term.name,
+                        " needs every level before the fit");
                 if (term.keys.size() == 1 && (supplied || n != term.levels)) {
                     auto& K = kernels[j];
                     if (supplied) {
@@ -1164,9 +1287,10 @@ private:
         r.set_string_vector("levels", labels);
         Vector means, pev, reliability, errors;
         Strings status;
-        bool joint = differences || !classify.empty();
-        if (joint)
-            require(product(rows, rows) <= 16000000, "joint covariance too large");
+        // A table of thousands of levels keeps the errors of its rows only.
+        constexpr size_t square_limit = 16000000;
+        bool joint = differences || (!classify.empty() && rows <= 4000);
+        require(product(joint ? rows : 1, rows) <= square_limit, "joint covariance too large");
         m::Inference joint_result;
         if (joint) {
             auto st = m::contrast(data, model, targets, {}, joint_result);
@@ -1175,22 +1299,48 @@ private:
                 return st;
             }
         }
-        for (size_t i = 0; i < rows; ++i) {
-            m::Inference single;
+        // Many rows of a sparse fit share one pass over the inverse.
+        const bool sparse = !model.equations.offset.empty();
+        const bool together = sparse && rows >= 200;
+        m::RowEstimates each;
+        if (together)
+            each = m::equation_rows(data, model, targets);
+        const size_t chunk = !sparse ? 1 : together ? rows : 64;
+        for (size_t start = 0; start < rows; start += chunk) {
+            if (together && !joint) {
+                means = each.value;
+                pev = each.error;
+                for (size_t i = 0; i < rows; ++i) {
+                    errors.push_back(std::sqrt(pev[i]));
+                    status.push_back(each.estimable[i] ? "Estimable" : "Aliased");
+                }
+                reliability = each.reliability;
+                break;
+            }
+            const auto from = targets.begin() + static_cast<std::ptrdiff_t>(start),
+                       to = targets.begin()
+                            + static_cast<std::ptrdiff_t>(std::min(rows, start + chunk));
+            std::vector<m::Contrast> part(from, to);
+            m::Inference own, genetic;
             if (!joint)
-                require(m::contrast(data, model, {targets[i]}, {}, single) == N4M_OK,
-                        "prediction failed");
-            auto& e = joint ? joint_result.means : single.means;
-            auto j = joint ? i : 0;
-            means.push_back(e.value[j]);
-            errors.push_back(e.se[j]);
-            pev.push_back(e.covariance[j * e.value.size() + j]);
-            status.push_back(e.estimable[j] ? "Estimable" : "Aliased");
-            auto genetic = targets[i];
-            genetic.fixed.assign(data.columns, 0);
-            require(m::contrast(data, model, {genetic}, {}, single) == N4M_OK,
+                require(m::contrast(data, model, part, {}, own) == N4M_OK, "prediction failed");
+            const auto& e = joint ? joint_result.means : own.means;
+            for (size_t i = 0; i < part.size(); ++i) {
+                const size_t j = joint ? start + i : i;
+                means.push_back(e.value[j]);
+                errors.push_back(e.se[j]);
+                pev.push_back(e.covariance[j * e.value.size() + j]);
+                status.push_back(e.estimable[j] ? "Estimable" : "Aliased");
+                part[i].fixed.assign(data.columns, 0);
+            }
+            if (together) {
+                reliability = each.reliability;
+                break;
+            }
+            require(m::contrast(data, model, part, {}, genetic) == N4M_OK,
                     "reliability calculation failed");
-            reliability.push_back(single.means.reliability[0]);
+            const auto& values = genetic.means.reliability;
+            reliability.insert(reliability.end(), values.begin(), values.end());
         }
         col(r, "mean", means);
         col(r, "std_error", errors);
@@ -1200,6 +1350,42 @@ private:
         if (joint) {
             auto& cov = joint_result.means.covariance;
             Vector sed(cov.size()), diff(cov.size());
+            // Differences much smaller than the means lose digits. Then take
+            // them between differences with the first row.
+            m::Inference apart;
+            double widest = 0, closest = std::numeric_limits<double>::infinity();
+            double low = closest, high = -closest;
+            for (size_t i = 0; i < rows; ++i) {
+                if (!std::isfinite(means[i]))
+                    continue;
+                low = std::min(low, means[i]);
+                high = std::max(high, means[i]);
+                widest = std::max(widest, pev[i]);
+                for (size_t j = 0; j < i; ++j) {
+                    const double s = pev[i] + pev[j] - 2 * cov[i * rows + j];
+                    if (std::isfinite(s))
+                        closest = std::min(closest, s);
+                }
+            }
+            const bool near = closest < 1e-6 * widest
+                              || high - low < 1e-6 * std::max(std::abs(low), std::abs(high));
+            if (near && rows > 1 && std::isfinite(means[0])) {
+                std::vector<m::Contrast> from_first;
+                for (size_t i = 1; i < rows; ++i) {
+                    from_first.push_back(m::minus(targets[i], targets[0]));
+                }
+                require(m::contrast(data, model, from_first, {}, apart) == N4M_OK,
+                        "difference failed");
+            }
+            auto precise = [&](size_t i, size_t j, double& d, double& s) {
+                const auto& e = apart.means;
+                const size_t n = rows - 1;
+                d = e.value[i - 1] - (j ? e.value[j - 1] : 0);
+                double v = e.covariance[(i - 1) * n + i - 1];
+                if (j)
+                    v += e.covariance[(j - 1) * n + j - 1] - 2 * e.covariance[(i - 1) * n + j - 1];
+                s = std::sqrt(std::max(0., v));
+            };
             for (size_t i = 0; i < rows; ++i)
                 sed[i * rows + i] = missing;
             double total = 0;
@@ -1208,6 +1394,8 @@ private:
                 for (size_t j = 0; j < i; ++j) {
                     double d = means[i] - means[j],
                            s = std::sqrt(std::max(0., pev[i] + pev[j] - 2 * cov[i * rows + j]));
+                    if (std::isfinite(d) && !apart.means.value.empty())
+                        precise(i, j, d, s);
                     if (!std::isfinite(d)) {
                         m::Inference pair;
                         require(m::contrast(data, model, {targets[i], targets[j]}, {{0, 1}}, pair)
@@ -1231,10 +1419,21 @@ private:
         }
         return N4M_OK;
     }
+    template<class State>
+    static void check_fields(const State& s) {
+        for (auto& [key, v] : s.fields)
+            require(v.width && v.width <= 16384 && (v.factor() || v.means.size() == v.width)
+                        && (v.points.empty() || (v.width == 1 && !v.factor())),
+                    "field width");
+        for (auto& t : s.fixed)
+            for (auto& x : t.bases)
+                require(s.fields.count(x.name) && x.width <= s.blue_names.size() && x.first <= 1,
+                        "fixed dimensions");
+    }
     // Save the reduced inference factors and dictionaries. No response,
     // plot rows or optimizer replay are needed at load time.
     template<class IO, class State>
-    static void transfer(IO& io, State& s, bool extended, bool structured) {
+    static void transfer(IO& io, State& s, bool extended, bool structured, bool equations) {
         auto& m = s.model;
         auto& d = m.reduced;
         auto& c = d.cells;
@@ -1285,6 +1484,65 @@ private:
             }
         }
         transfer_fit(io, m);
+        if (equations) {
+            auto& state = m.equations;
+            double bytes = static_cast<double>(r.required_bytes);
+            io(state.offset, bytes);
+            core::sparse::Factor::transfer(io, state.factor);
+            for (auto& t : s.random)
+                io(t.sparse);
+            if constexpr (std::is_same_v<IO, Reader>) {
+                state.priors.resize(count);
+                require(bytes >= 0 && bytes < static_cast<double>(SIZE_MAX), "workspace size");
+                r.required_bytes = static_cast<size_t>(bytes);
+            }
+            size_t unknowns = 0;
+            require(state.offset.size() == count + 1 && state.priors.size() == count,
+                    "equation layout");
+            for (size_t h = 0; h < count; ++h) {
+                auto& t = s.random[h];
+                auto& prior = state.priors[h];
+                require(state.offset[h] == unknowns, "equation layout");
+                unknowns += t.levels;
+                if (t.vm != SIZE_MAX)
+                    core::sparse::Factor::transfer(io, prior);
+                if constexpr (std::is_same_v<IO, Reader>)
+                    require(t.vm == SIZE_MAX || (prior.restore() && prior.size() == t.levels),
+                            "relationship factor");
+            }
+            if constexpr (std::is_same_v<IO, Reader>) {
+                const size_t w = s.blue_names.size(), k = m.variance.size(), f = m.free.size(),
+                             p = qr.rank;
+                require(state.offset.back() == unknowns && m.blup.size() == unknowns
+                            && state.factor.restore() && state.factor.size() == unknowns + p,
+                        "equation factor");
+                require(w && w <= 16384 && k && p <= w && d.origin.size() == w + 1
+                            && d.scale.size() == w + 1 && qr.order.size() == w
+                            && qr.scales.size() == w && qr.rows.size() == p * w
+                            && m.blue.size() == w && m.coefficients.size() == p
+                            && m.upper.size() == p * p && m.free_information.size() == product(f, f)
+                            && m.directions.size() == product(f, k) && m.ai.size() == product(k, k)
+                            && s.variance_names.size() == k + s.explicit_scale && s.strata
+                            && s.strata <= k && c.first.size() == count,
+                        "inference dimensions");
+                for (auto j : qr.order)
+                    require(j < w, "pivot");
+                size_t pos = 0;
+                for (size_t j = 0; j < count; ++j) {
+                    const auto& t = s.random[j];
+                    if (t.shared) {
+                        require(j && pos >= t.groups && t.groups == s.random[j - 1].groups,
+                                "variance sharing");
+                        pos -= t.groups;
+                    }
+                    require(c.first[j] == pos && t.groups && t.groups <= k, "component order");
+                    pos += t.groups;
+                }
+                require(pos + s.strata == k, "component count");
+                check_fields(s);
+            }
+            return;
+        }
         if (structured) {
             auto& state = m.structured;
             auto& bs = state.blocks;
@@ -1406,24 +1664,19 @@ private:
             }
             if (!structured && c.diagonal == SIZE_MAX && count)
                 require(m.precision.size() >= product(a, a), "precision dimensions");
-            for (auto& [key, v] : s.fields)
-                require(v.width && v.width <= 16384 && (v.factor() || v.means.size() == v.width)
-                            && (v.points.empty() || (v.width == 1 && !v.factor())),
-                        "field width");
-            for (auto& t : s.fixed)
-                for (auto& x : t.bases)
-                    require(s.fields.count(x.name) && x.width <= w && x.first <= 1,
-                            "fixed dimensions");
+            check_fields(s);
         }
     }
     n4m_status_t save_state(n4m_context_t*, std::vector<StateBlock>& out) const override {
         Writer io;
         bool extended = strata > 1 || !model.reduced.cells.weights.empty();
         bool structured = !model.structured.blocks.empty();
-        transfer(io, *this, extended || structured, structured);
-        out.push_back({structured ? 0x3358494du
-                       : extended ? 0x3258494du
-                                  : 0x3158494du,
+        bool equations = !model.equations.offset.empty();
+        transfer(io, *this, extended || structured || equations, structured, equations);
+        out.push_back({equations    ? 0x3458494du
+                       : structured ? 0x3358494du
+                       : extended   ? 0x3258494du
+                                    : 0x3158494du,
                        std::move(io.w.bytes)});
         return N4M_OK;
     }
@@ -1431,12 +1684,16 @@ private:
     load_state(n4m_context_t* ctx, const Params&, const std::vector<StateBlock>& blocks) override {
         if (blocks.size() != 1
             || (blocks[0].tag != 0x3158494d && blocks[0].tag != 0x3258494d
-                && blocks[0].tag != 0x3358494d))
+                && blocks[0].tag != 0x3358494d && blocks[0].tag != 0x3458494d))
             return N4M_ERR_CORRUPT_BUFFER;
         auto& b = blocks[0].bytes;
         Reader io{{b.data(), b.size()}};
         try {
-            transfer(io, *this, blocks[0].tag != 0x3158494d, blocks[0].tag == 0x3358494d);
+            transfer(io,
+                     *this,
+                     blocks[0].tag != 0x3158494d,
+                     blocks[0].tag == 0x3358494d,
+                     blocks[0].tag == 0x3458494d);
             require(!io.r.remaining(), "trailing bytes");
             diagnostics();
         } catch (const std::exception& e) {

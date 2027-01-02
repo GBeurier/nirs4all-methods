@@ -138,6 +138,46 @@ fn relationships_without_x() {
 }
 
 #[test]
+fn sparse_animal_model() {
+    let c = Context::new().unwrap();
+    let rows = [
+        NamedInput::factor("id", &["y", "x"]).unwrap(),
+        NamedInput::factor("mother", &["x", "a"]).unwrap(),
+        NamedInput::factor("father", &["x", "b"]).unwrap(),
+    ];
+    let mut p = Params::new(&c, "utilities.genomic.pedigree").unwrap();
+    p.set_bool("relationship", false).unwrap();
+    p.set_bool("inverse", true).unwrap();
+    let inputs = FitInputs::without_x().named(&rows);
+    let r = run_procedure(&c, "utilities.genomic.pedigree", Some(&p), &inputs).unwrap();
+    let inverse = r.double_matrix("inverse").unwrap();
+    let id = "models.mixed.mixed_model";
+    let mut p = Params::new(&c, id).unwrap();
+    p.set_string("random", "vm(id,A)").unwrap();
+    p.set_double_array("lower", &[1., 0.5]).unwrap();
+    p.set_double_array("upper", &[1., 0.5]).unwrap();
+    let mut model = Estimator::new(&c, id, Some(&p)).unwrap();
+    let entries = MatrixRef::row_major(&inverse.data, inverse.data.len() / 3, 3).unwrap();
+    let named = [
+        NamedInput::factor("id", &["y", "x", "a", "b", "y", "x"]).unwrap(),
+        NamedInput::precision("A", entries, &["y", "x", "a", "b"]).unwrap(),
+    ];
+    let y = MatrixRef::row_major(&[3., 1., 2., 5., 4., 2.], 6, 1).unwrap();
+    model
+        .fit(&c, &FitInputs::without_x().named(&named).y(y))
+        .unwrap();
+    let keys = [NamedInput::classify("id").unwrap()];
+    let q = model
+        .query(&c, "predict", &FitInputs::without_x().named(&keys))
+        .unwrap();
+    assert_eq!(q.string_vector("levels").unwrap(), ["a", "b", "x", "y"]);
+    let mean = q.double_matrix("mean").unwrap().data;
+    for (v, e) in mean.iter().zip([2.1, 4.1, 2.3, 3.1]) {
+        assert!((v - e).abs() < 1e-12);
+    }
+}
+
+#[test]
 fn shared_slopes() {
     if let Ok(root) = std::env::var("N4M_BREEDING_STATES") {
         let c = Context::new().unwrap();

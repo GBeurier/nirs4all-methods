@@ -30,6 +30,41 @@ def text_bytes(value: str) -> bytes:
     return value.encode()
 
 
+def _triangle(name: str, value: Any) -> np.ndarray:
+    """Entries of a SciPy sparse matrix, given whole or by either triangle."""
+    if value.shape[0] != value.shape[1]:
+        raise ValueError(f"{name} must be square")
+    part = value.tocoo(copy=True)
+    part.sum_duplicates()
+    row, column, entry = part.row, part.col, part.data
+    sides = []
+    for first, second, side in (
+        (row, column, row > column),
+        (column, row, row < column),
+    ):
+        order = np.lexsort((second[side], first[side]))
+        sides.append(
+            np.column_stack(
+                [first[side][order], second[side][order], entry[side][order]]
+            )
+        )
+    lower, upper = sides
+    # The two triangles of a computed inverse can differ by roundoff.
+    same = lower.shape == upper.shape and (
+        np.array_equal(lower[:, :2], upper[:, :2])
+        and np.allclose(lower[:, 2], upper[:, 2], rtol=1e-8, equal_nan=True)
+    )
+    if len(lower) and len(upper) and not same:
+        raise ValueError(f"{name} is not symmetric")
+    diagonal = row == column
+    return np.vstack(
+        [
+            np.column_stack([row[diagonal], column[diagonal], entry[diagonal]]),
+            lower if len(lower) else upper,
+        ]
+    )
+
+
 def _labels(values: Any) -> list[bytes]:
     if np.ndim(values) != 1:
         raise ValueError("expected a vector of level ids")
@@ -73,6 +108,8 @@ def named_inputs(inputs: FitInputsV1, keep: list[Any], *groups: Any) -> None:
                         else:
                             r, value = value
                         rows = _labels(r)
+                        if kind == 5 and hasattr(value, "tocoo"):
+                            value = _triangle(name, value)
                 if (
                     hasattr(getattr(value, "dtype", None), "categories")
                     or np.asarray(value).dtype.kind not in "iuf"

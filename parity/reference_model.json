@@ -6992,6 +6992,19 @@
      "domain": "Two traits with separate unstructured genetic and residual matrices, fixed parameters, likelihood and genotype means with PEV.",
      "provenance": "Independent comparison, results only. benchmarks/cross_binding/breeding_references.py and parity/genomic/stock_fits.R",
      "lane": "extended"
+    },
+    {
+     "id": "r-sommer-animal",
+     "language": "R",
+     "implementation": "sommer::mmes",
+     "package": "sommer",
+     "version": "4.5.32",
+     "license": "GPL-3",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Animal model with the sparse inverse of a pedigree, ancestors without records, a fixed covariate and independent pens. REML components and effects of every animal.",
+     "provenance": "Independent comparison, results only. benchmarks/cross_binding/breeding_references.py and parity/genomic/campaign.R",
+     "lane": "extended"
     }
    ],
    "secondaries": [],
@@ -7075,6 +7088,20 @@
      ],
      "metrics": [
       "variance"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent optimizer stopping criteria. Checked by benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-sommer-animal-optimum",
+     "reference_id": "r-sommer-animal",
+     "profiles": [
+      "stock-r-sommer-animal-375",
+      "stock-r-sommer-animal-376"
+     ],
+     "metrics": [
+      "variance",
+      "animal"
      ],
      "max_abs_diff": 1e-05,
      "evidence": "Independent optimizer stopping criteria. Checked by benchmarks/cross_binding/tests/test_breeding_references.py."

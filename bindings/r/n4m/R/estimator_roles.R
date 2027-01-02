@@ -152,8 +152,8 @@
 }
 
 # Optional fit inputs checked against X; NULL entries are dropped.
-.n4m_named <- function(factors, covariates, tables, kernels) {
-  groups <- list(factors, covariates, tables, kernels)
+.n4m_named <- function(factors, covariates, tables, kernels, precisions = NULL) {
+  groups <- list(factors, covariates, tables, kernels, precisions)
   out <- list()
   for (kind in seq_along(groups)) {
     group <- groups[[kind]]
@@ -315,7 +315,7 @@ n4m_estimator_fit.n4m_estimator <- function(object, X = NULL, y = NULL, sample_w
                                   feature_groups = NULL, blocks = NULL, axis = NULL,
                                   X_target = NULL, fold_ids = NULL,
                                   external_parameter = NULL, draws = NULL, factors = NULL,
-                                  covariates = NULL, tables = NULL, kernels = NULL, ...) {
+                                  covariates = NULL, tables = NULL, kernels = NULL, precisions = NULL, ...) {
   if (...length()) stop("unexpected fit input", call. = FALSE)
   if (!is.null(X)) X <- .n4m_as_matrix(X)
   n <- if (is.null(X)) max(NROW(y), length(sample_weight)) else nrow(X)
@@ -331,7 +331,7 @@ n4m_estimator_fit.n4m_estimator <- function(object, X = NULL, y = NULL, sample_w
     y <- NULL
   }
   y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, n)
-  named <- .n4m_named(factors, covariates, tables, kernels)
+  named <- .n4m_named(factors, covariates, tables, kernels, precisions)
   inputs <- .n4m_fit_inputs(X, list(named = named, labels = labels, sample_weight = sample_weight,
                                     groups = groups, feature_groups = feature_groups,
                                     blocks = blocks, axis = axis, X_target = X_target,
@@ -362,7 +362,7 @@ n4m_estimator_fit.n4m_estimator <- function(object, X = NULL, y = NULL, sample_w
 #' @rdname n4m_estimator_roles
 #' @export
 n4m_estimator_query <- function(object, operation, X = NULL, factors = NULL,
-                                covariates = NULL, tables = NULL, kernels = NULL,
+                                covariates = NULL, tables = NULL, kernels = NULL, precisions = NULL,
                                 classify = NULL, formula = NULL, levels = NULL,
                                 sed = FALSE, vcov = FALSE) {
   if (!is.null(classify)) factors[[".classify"]] <- classify
@@ -372,7 +372,7 @@ n4m_estimator_query <- function(object, operation, X = NULL, factors = NULL,
     if (is.numeric(v)) covariates[[name]] <- v else factors[[name]] <- v
   }
   if (!is.null(X)) X <- .n4m_as_matrix(X)
-  named <- .n4m_named(factors, covariates, tables, kernels)
+  named <- .n4m_named(factors, covariates, tables, kernels, precisions)
   .Call("r_n4m_estimator_query", .n4m_pointer(object), operation, X,
         list(named = named), PACKAGE = "n4m")
 }
@@ -534,9 +534,10 @@ print.n4m_method <- function(x, ...) {
 .n4m_procedure_run <- function(object, X = NULL, y = NULL, inputs = list(), typed = FALSE) {
   if (!is.null(X)) X <- .n4m_as_matrix(X)
   y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, nrow(X))
-  kinds <- c("factors", "covariates", "tables", "kernels")
+  kinds <- c("factors", "covariates", "tables", "kernels", "precisions")
   if (any(kinds %in% names(inputs))) {
-    inputs$named <- .n4m_named(inputs$factors, inputs$covariates, inputs$tables, inputs$kernels)
+    inputs$named <- .n4m_named(inputs$factors, inputs$covariates, inputs$tables, inputs$kernels,
+                               inputs$precisions)
     inputs <- inputs[!names(inputs) %in% kinds]
   }
   inputs <- .n4m_fit_inputs(X, inputs)
@@ -719,6 +720,11 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
   }
   for (f in list(params$fixed, params$random))
     if (inherits(f, "formula")) visit(f, environment(f))
+  # An inverse by its entries, as ainverse() gives it.
+  sparse <- vapply(kernels, function(K) is.matrix(K) && !is.null(attr(K, "rowNames")), logical(1))
+  precisions <- lapply(kernels[sparse], function(K)
+    list(attr(K, "rowNames"), cbind(K[, 1L] - 1, K[, 2L] - 1, K[, 3L])))
+  kernels <- kernels[!sparse]
   for (i in seq_along(kernels)) {
     if (isTRUE(attr(kernels[[i]], "INVERSE")))
       names(kernels)[i] <- paste0(".inverse.", names(kernels)[i])
@@ -730,7 +736,32 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
   numeric <- vapply(data, is.numeric, logical(1))
   names(data) <- paste0(".data.", names(data))
   n4m_estimator_fit(object, factors = data[!numeric], covariates = c(as.list(data[numeric]), contrasts),
-                    kernels = kernels, tables = tables, sample_weight = weights)
+                    kernels = kernels, precisions = precisions, tables = tables,
+                    sample_weight = weights)
+}
+
+#' Sparse inverse of a pedigree relationship, to use as vm(id, ainv).
+#'
+#' The three columns Row, Column and Ainverse give the nonzero entries of the
+#' lower triangle, counted from 1. The attributes rowNames and inbreeding follow
+#' the individuals. The full relationship is never built.
+#' @param pedigree Data frame whose columns are the individual, its father and its mother, or
+#'   its maternal grandsire with mgs.
+#' @param selfed Selfed generations of each individual, Inf for a doubled haploid.
+#' @param groups,mgs,selfing Options of n4m_pedigree: groups, maternal_grandsire, selfing.
+#' @export
+ainverse <- function(pedigree, selfed = NULL, groups = 0L, mgs = FALSE, selfing = 0) {
+  if (!is.data.frame(pedigree) || ncol(pedigree) < 3L)
+    stop("expected a data frame with the columns individual, father and mother")
+  parents <- lapply(pedigree[1:3], function(v) { v <- as.character(v); v[is.na(v)] <- "0"; v })
+  names(parents) <- c("id", "father", "mother")
+  method <- n4m_pedigree(relationship = FALSE, inverse = TRUE, groups = groups,
+                         maternal_grandsire = mgs, selfing = selfing)
+  out <- n4m_run(method, factors = parents,
+                 covariates = if (!is.null(selfed)) list(selfed = as.double(selfed)))
+  entries <- out$inverse + rep(c(1, 1, 0), each = nrow(out$inverse))
+  dimnames(entries) <- list(NULL, c("Row", "Column", "Ainverse"))
+  structure(entries, rowNames = out$ids, inbreeding = drop(out$inbreeding), INVERSE = TRUE)
 }
 
 #' Estimate a function of fitted variances with its delta standard error.

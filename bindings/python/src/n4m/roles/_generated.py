@@ -10914,6 +10914,7 @@ class Pedigree(NativeProcedure):
         "selfing": "double",
         "groups": "int",
         "maternal_grandsire": "bool",
+        "relationship": "bool",
         "inverse": "bool",
     }
 
@@ -10924,12 +10925,14 @@ class Pedigree(NativeProcedure):
         selfing=0,
         groups=0,
         maternal_grandsire=False,
+        relationship=True,
         inverse=False,
     ) -> None:
         self.inbreeding = inbreeding
         self.selfing = selfing
         self.groups = groups
         self.maternal_grandsire = maternal_grandsire
+        self.relationship = relationship
         self.inverse = inverse
 
 

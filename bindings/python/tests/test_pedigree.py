@@ -121,7 +121,8 @@ def test_inverse() -> None:
     rng = np.random.default_rng(2)
     out = run(random_pedigree(rng, 60), selfing=0.1, inverse=True)
     inverse = np.zeros((60, 60))
-    inverse[out["inverse_rows"], out["inverse_columns"]] = out["inverse_values"][:, 0]
+    i, j, entries = out["inverse"].T
+    inverse[i.astype(int), j.astype(int)] = entries
     assert_array_equal(inverse, np.tril(inverse))
     inverse += np.tril(inverse, -1).T
     assert_allclose(inverse @ out["relationship"], np.eye(60), atol=1e-10)
@@ -131,16 +132,33 @@ def test_inverse() -> None:
         run(clone, inverse=True)
 
 
+def test_inverse_without_the_relationship() -> None:
+    rng = np.random.default_rng(3)
+    grandsire = [(i, m, f) for i, m, f, *_ in random_pedigree(rng, 80)]
+    for rows, options in [
+        (random_pedigree(rng, 200), {"selfing": 0.1, "inbreeding": 0.2}),
+        (random_pedigree(rng, 200)[::-1], {}),
+        (grandsire, {"maternal_grandsire": True}),
+    ]:
+        full = run(rows, inverse=True, **options)
+        out = run(rows, inverse=True, relationship=False, **options)
+        assert "relationship" not in out and out["ids"] == full["ids"]
+        for name in ("inbreeding", "mendelian", "inverse"):
+            assert_allclose(out[name], full[name], rtol=1e-11, atol=1e-13)
+    with pytest.raises(N4MError, match="relationship, inverse or both"):
+        run(rows, relationship=False)
+
+
 def test_old_inbred_lines() -> None:
     """Small differences between almost homozygous lines survive."""
     out = run([("x", "0", "0", 48), ("y", "x", "x")], inverse=True)
     close(out["mendelian"][1, 0] * 2.0**49, 1)
-    close(out["inverse_values"][-1, 0] / 2.0**49, 1)
+    close(out["inverse"][-1, 2] / 2.0**49, 1)
     # The doubled haploid, its offspring b and their cross c: the parts of the
     # entry (b, a) cancel and leave no zero in the sparse result.
     rows = [("a", "0", "0", np.inf), ("b", "a", "0"), ("c", "a", "b")]
     out = run(rows, inverse=True)
-    pairs = set(zip(out["inverse_rows"], out["inverse_columns"], strict=True))
+    pairs = set(map(tuple, out["inverse"][:, :2]))
     assert pairs == {(0, 0), (1, 1), (2, 0), (2, 1), (2, 2)}
 
 

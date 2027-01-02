@@ -4,6 +4,7 @@
 #include <string>
 
 #include "constraints.hpp"
+#include "core/common/sparse.hpp"
 
 namespace n4m::core::mixed {
 enum class Route { automatic, spectral, general };
@@ -65,9 +66,17 @@ struct StructuredState {
 // All outputs in input units. Variances and derivatives in kernel order,
 // residual last. AI and its free submatrix are row-major. Aliased BLUE
 // coefficients are set to zero. BLUP is term-major over ALL entities.
+// Mixed model equations of a fit with sparse precisions, in the unknowns
+// u / standard deviation and the reduced fixed columns last.
+struct Equations {
+    sparse::Factor factor;
+    std::vector<sparse::Factor> priors;  // of the precision of each term, empty for an identity
+    std::vector<size_t> offset;          // first unknown of each term, one more at the end
+};
 struct Result {
     Report report;
     StructuredState structured;
+    Equations equations;
     double likelihood = 0;
     Vector variance, score, ai, free_information, blue, blup;
     std::vector<size_t> free;
@@ -90,6 +99,7 @@ struct Result {
 // (two squares during diagonalisation). External PSD validation uses one g*g
 // square, two for singular fallback, released before iteration.
 // Additional O((a+p)*p*k + g*(p+k) + k*k + iterations + dropped) words.
+// A term with a sparse precision moves the whole fit to equations.hpp.
 // Crossed terms use observed cells for a and one BLUP per declared term
 // level (diag groups share the output block). If an independent effect is
 // diagonal on cells, only b*b is factored for b remaining distinct tuples.

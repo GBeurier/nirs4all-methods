@@ -266,7 +266,11 @@ typedef enum n4m_named_kind_t {
     N4M_NAMED_FACTOR = 1,
     N4M_NAMED_COVARIATE = 2,
     N4M_NAMED_TABLE = 3,
-    N4M_NAMED_KERNEL = 4
+    N4M_NAMED_KERNEL = 4,
+    /* ABI 2.34. Inverse of a kernel by its nonzero entries, in place of the kernel
+     * of that name: one row (row, column, value) per pair of row_ids, zero-based,
+     * each pair once, any triangle. */
+    N4M_NAMED_PRECISION = 5
 } n4m_named_kind_t;
 
 typedef struct n4m_named_input_v1_t {

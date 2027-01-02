@@ -349,6 +349,7 @@ def _fit_inputs(
     levels=None,
     data=None,
     inverse_kernels=None,
+    precisions=None,
 ) -> FitInputsV1:
     """``n4m_fit_inputs_v1_t`` over the given data; ``keep`` holds the buffers.
 
@@ -393,7 +394,7 @@ def _fit_inputs(
         if inverse_kernels is not None:
             for name, item in inverse_kernels.items():
                 kernels[".inverse." + name] = item
-    named_inputs(inputs, keep, factors, covariates, tables, kernels)
+    named_inputs(inputs, keep, factors, covariates, tables, kernels, precisions)
     if labels is not None:
         labels = _vector(labels, "labels", n_rows, "one per row of X", np.int64)
         keep.append(labels)
@@ -669,6 +670,7 @@ class NativeEstimator(NativeMethod):
         kernels=None,
         data=None,
         inverse_kernels=None,
+        precisions=None,
     ):
         """Fit the native estimator; unused inputs are refused by the core.
 
@@ -698,6 +700,7 @@ class NativeEstimator(NativeMethod):
             external_parameter=external_parameter,
             data=data,
             inverse_kernels=inverse_kernels,
+            precisions=precisions,
             draws=draws,
             factors=factors,
             covariates=covariates,

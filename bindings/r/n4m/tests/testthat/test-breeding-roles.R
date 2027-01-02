@@ -56,6 +56,25 @@ test_that("pedigree and single-step relationships need no X", {
   expect_equal(diag(h$relationship)[1:2], c(1.69,1.19))
 })
 
+test_that("the sparse inverse of a pedigree fits an animal model", {
+  ainv <- ainverse(data.frame(id = c("y","x"), mother = c("x","a"), father = c("x",NA)))
+  expect_equal(attr(ainv, "rowNames"), c("y","x","a"))
+  expect_equal(attr(ainv, "inbreeding"), c(.5,0,0))
+  ainv <- ainverse(data.frame(id = c("y","x"), mother = c("x","a"), father = c("x","b")))
+  expect_equal(ainv[1:2,], cbind(Row = 1:2, Column = c(1,1), Ainverse = c(2,-2)))
+  data <- data.frame(yield = c(3,1,2,5,4,2), id = factor(c("y","x","a","b","y","x")))
+  fit <- n4m_mixed_model(yield ~ 1, random = ~vm(id, ainv), data = data,
+                         lower = c(1,.5), upper = c(1,.5))
+  q <- predict(fit, classify = "id")
+  expect_equal(q$levels, c("a","b","x","y"))
+  expect_equal(drop(q$mean), c(2.1,4.1,2.3,3.1))
+  fit <- n4m_estimator_fit(n4m_mixed_model(random = "vm(id,K)", lower = c(1,.5), upper = c(1,.5)),
+    y = data$yield, factors = list(id = data$id), precisions = list(
+      K = list(attr(ainv, "rowNames"), cbind(ainv[,1:2] - 1, ainv[,3]))))
+  q <- n4m_estimator_query(fit, "predict", classify = "id")
+  expect_equal(drop(q$mean), c(2.1,4.1,2.3,3.1))
+})
+
 if (nzchar(Sys.getenv("N4M_BREEDING_STATES"))) {
   test_that("the common slope state retains its grouped variances", {
     path <- file.path(Sys.getenv("N4M_BREEDING_STATES"), "slopes.n4me")

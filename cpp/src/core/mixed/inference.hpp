@@ -13,6 +13,8 @@ struct Contrast {
     Vector fixed;
     std::vector<Effect> random{};
 };
+// The difference of two targets, effects they share together.
+Contrast minus(Contrast, const Contrast&);
 using Pairs = std::vector<std::pair<size_t, size_t>>;
 struct Estimates {
     Vector value, covariance, se, reliability;

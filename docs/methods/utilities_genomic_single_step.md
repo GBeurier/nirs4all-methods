@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities.genomic`** · _Fully-qualified_: `n4m.utilities.ge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SingleStep(*, weight=0.05, align=True, tau=1, omega=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10936).
+**Python (source-verified):** [`SingleStep(*, weight=0.05, align=True, tau=1, omega=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10939).
 
 ```python
 from n4m.roles import SingleStep
@@ -39,7 +39,7 @@ result = n4m.procedure('utilities.genomic.single_step', [], struct(), [], [], au
 
 A is the pedigree relationship of the individuals ids. G is the genomic relationship of the individuals genotyped.
 
-**JavaScript / WASM (source-verified):** [`SingleStep.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11216).
+**JavaScript / WASM (source-verified):** [`SingleStep.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11219).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

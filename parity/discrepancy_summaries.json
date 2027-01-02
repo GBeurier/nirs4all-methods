@@ -758,6 +758,10 @@
     "mixed-asreml-manual-components": {
       "effect": "continuous",
       "summary": "Only printed tables were available for the oats and Slate Hall trials. Adjusted means match to the last digit. Variance components differ by at most 0.01% and their standard errors by 0.11%, consistent with an iteration that stops early."
+    },
+    "animal-lmmsolver-unrecorded-ancestors": {
+      "summary": "LMMsolver drops the ancestors without records from a pedigree inverse, which fixes their breeding values at zero. The animal variance was 4.41 instead of 2.78 in one simulation. Pass the inverse of the relationship of the recorded animals.",
+      "effect": "continuous"
     }
   }
 }

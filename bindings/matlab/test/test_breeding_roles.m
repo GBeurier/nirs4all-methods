@@ -75,4 +75,18 @@ aux.kernels.A = {{'y','x','a','b'}, r.relationship};
 aux.kernels.G = {{'x'}, 1.2};
 r = n4m.procedure('utilities.genomic.single_step',[],struct('align',false),[],[],aux);
 assert(abs(r.relationship(1,1) - 1.69) < 1e-12);
+aux = struct();
+aux.factors.id = {'y','x'};
+aux.factors.mother = {'x','a'};
+aux.factors.father = {'x','b'};
+r = n4m.procedure('utilities.genomic.pedigree',[],struct('relationship',false,'inverse',true),[],[],aux);
+assert(~isfield(r,'relationship'));
+animal = n4m.Estimator('models.mixed.mixed_model', struct('random','vm(id,A)','lower',[1 0.5],'upper',[1 0.5]));
+aux = struct();
+aux.factors.id = {'y','x','a','b','y','x'};
+aux.precisions.A = {{'y','x','a','b'}, r.inverse};
+animal.fit([],[3;1;2;5;4;2],aux);
+q = animal.query('predict',struct('classify','id'));
+assert(max(abs(q.mean(:)' - [2.1 4.1 2.3 3.1])) < 1e-12);
+delete(animal);
 end

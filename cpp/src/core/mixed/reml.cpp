@@ -11,6 +11,8 @@
 #include "core/common/spd.hpp"
 #include "core/common/svd.h"
 #include "design.hpp"
+#include "equations.hpp"
+#include "search.hpp"
 
 namespace n4m::core::mixed {
 namespace {
@@ -35,16 +37,6 @@ void require(bool ok) {
 void numerical(bool ok) {
     if (!ok)
         throw N4M_ERR_NUMERICAL_FAILURE;
-}
-
-Vector basis(const Vector& qr, const Vector& tau, size_t m, size_t p) {
-    Vector q(m * p);
-    if (p) {
-        for (size_t j = 0; j < p; ++j)
-            q[j * p + j] = 1;
-        check(n4m_apply_q_block(qr.data(), dim(m), dim(p), tau.data(), q.data(), dim(p)));
-    }
-    return q;
 }
 
 // Validate a PSD block, optionally including one new row. Try a positive
@@ -185,6 +177,7 @@ public:
     void prepare(bool known);
     Point compute(const Vector& t, bool information);
     Point profile(double ratio);
+    Point climb(const Vector& start);
     Point optimize();
     void finish(Point&, Result&);
 };
@@ -199,7 +192,7 @@ void Solver::independence(bool known) {
     Vector qr = x, tau(p);
     if (p)
         check(n4m_householder_qr(qr.data(), dim(m), dim(p), tau.data()));
-    Vector q = basis(qr, tau, m, p);
+    Vector q = orthonormal(qr, tau, m, p);
     const bool sample = split() && m > 512;
     const size_t adjusted = stratified() ? k : k - 1;
     Vector adjust(sample ? 0 : adjusted * m * p);
@@ -415,11 +408,8 @@ void Solver::prepare(bool known) {
             auto K = t ? t->kernel : data.kernels[h];
             budget(g);
             if (!data.definite)
-                validate_kernel(K,
-                                g,
-                                t || !spectral() || a != g,
-                                report.pivot,
-                                report.minimum_eigenvalue[h]);
+                validate_kernel(
+                    K, g, t || !spectral() || a != g, report.pivot, report.minimum_eigenvalue[h]);
         }
         long double trace = 0;
         for (size_t i = 0; i < a; ++i)
@@ -600,7 +590,7 @@ Point Solver::compute(const Vector& t, bool information) {
         check(n4m_apply_q(pt.r.data(), dim(m), dim(p), tau.data(), pt.z.data()));
     whiten(pt, pt.z, 1, true);
     if (information) {
-        pt.projection = basis(pt.r, tau, m, p);
+        pt.projection = orthonormal(pt.r, tau, m, p);
         whiten(pt, pt.projection, p, true);
         derivatives(pt, tau);
     }
@@ -824,23 +814,20 @@ double Solver::gain(const Point& from, const Point& to) const {
             v += from.f[i * k + h] * to.z[i];
         delta += v * (to.t[h] - from.t[h]);
     }
-    auto ratio = [](double old, double next) {
-        return next < old * .5 ? std::log(next / old) : std::log1p((next - old) / old);
-    };
     for (size_t i = 0; i < a; ++i)
-        delta -= 2 * ratio(from.root[i], to.root[i]);
+        delta -= 2 * log_ratio(from.root[i], to.root[i]);
     for (size_t i = 0; i < from.pivots.size(); ++i)
-        delta -= 2 * ratio(from.pivots[i], to.pivots[i]);
+        delta -= 2 * log_ratio(from.pivots[i], to.pivots[i]);
     if (stratified()) {
         for (size_t g = 0; g < cells.omitted.size(); ++g) {
             auto h = cells.term.size() + g;
-            delta -= count(cells.omitted[g]) * ratio(from.t[h], to.t[h]);
+            delta -= count(cells.omitted[g]) * log_ratio(from.t[h], to.t[h]);
         }
     } else
-        delta -= count(red.n - a) * ratio(from.t.back(), to.t.back());
+        delta -= count(red.n - a) * log_ratio(from.t.back(), to.t.back());
     if (options.reml)
         for (size_t j = 0; j < p; ++j)
-            delta -= 2 * ratio(std::abs(from.r[j * p + j]), std::abs(to.r[j * p + j]));
+            delta -= 2 * log_ratio(std::abs(from.r[j * p + j]), std::abs(to.r[j * p + j]));
     return .5 * static_cast<double>(delta);
 }
 
@@ -882,128 +869,63 @@ Vector Solver::scan() {
     return best.t;
 }
 
+Point Solver::climb(const Vector& start) {
+    report.start = start;
+    return ascend(
+        compute(start, true),
+        data.strata,
+        red.n,
+        options,
+        report,
+        [&](const Point& pt) {
+            return direction(pt);
+        },
+        [&](const Vector& next) {
+            return compute(next, true);
+        },
+        [&](const Point& from, const Point& to) {
+            return gain(from, to);
+        });
+}
+
 Point Solver::optimize() {
-    Vector t = options.constraints ? map.start : spectral() ? scan() : Vector(k, 1 / count(k));
-    report.start = t;
-    Point pt = compute(t, true);
-    for (;;) {
-        report.history.push_back(pt.likelihood);
-        report.last = pt.t;
-        Vector step = direction(pt);
-        for (size_t h = k - data.strata; h < k; ++h)
-            if (pt.t[h] <= eps * count(red.n) && pt.score[h] < 0
-                && (!options.constraints || step[h] < 0)) {
-                report.component = h;
-                report.reason = Reason::residual_boundary;
-                throw N4M_ERR_CONVERGENCE_FAILED;
-            }
-        if (report.projected_score < 1e-8 && report.relative_step < 1e-6)
-            return pt;
-        if (report.iterations >= options.max_iterations) {
-            report.reason = Reason::budget;
-            throw N4M_ERR_CONVERGENCE_FAILED;
-        }
-        bool accepted = false;
-        for (int cut = 0; cut < 40; ++cut) {
-            Vector next = pt.t;
-            for (size_t j = 0; j < k; ++j)
-                next[j] += std::ldexp(step[j], -cut);
-            if (std::all_of(next.end() - dim(data.strata), next.end(), [](double v) {
-                    return v > 0;
-                })) {
-                Point trial = compute(next, true);
-                double increase = gain(pt, trial);
-                if (std::abs(increase) <= 64 * eps * count(red.n)) {
-                    // At roundoff use the local integral of the directional
-                    // score. It has no subtraction of rounded log likelihoods.
-                    increase = 0;
-                    for (size_t j = 0; j < k; ++j)
-                        increase += (next[j] - pt.t[j]) * (pt.score[j] + trial.score[j]) * .5;
-                }
-                if (increase > 0) {
-                    pt = std::move(trial);
-                    accepted = true;
-                    break;
-                }
-            }
-            ++report.cuts;
-        }
-        if (!accepted) {
-            report.reason =
-                step.back() <= -pt.t.back() ? Reason::residual_boundary : Reason::line_search;
-            throw N4M_ERR_CONVERGENCE_FAILED;
-        }
-        ++report.iterations;
-    }
+    Point best = climb(options.constraints ? map.start
+                       : spectral()        ? scan()
+                                           : Vector(k, 1 / count(k)));
+    if (spectral() || (options.constraints && !options.constraints->start.empty()))
+        return best;
+    VarianceMap open = map;
+    if (!options.constraints)
+        open.prepare({}, report.units);
+    const Vector found = best.t;
+    best = challenge(
+        std::move(best),
+        k - data.strata,
+        count(df),
+        open,
+        report,
+        [&](const Vector& t) {
+            return compute(t, false);
+        },
+        [&](const Vector& t) {
+            return climb(t);
+        });
+    return best.t == found ? compute(found, true) : best;
 }
 
 void Solver::finish(Point& pt, Result& result) {
     result.likelihood = pt.likelihood;
-    result.score.resize(k);
-    result.variance.resize(k);
-    result.ai.resize(k * k);
-    for (size_t h = 0; h < k; ++h) {
-        result.variance[h] = pt.t[h] * report.units[h];
-        result.score[h] = pt.score[h] / report.units[h];
-        if (!options.constraints && pt.t[h] > 0)
-            result.free.push_back(h);
-        for (size_t j = 0; j < k; ++j)
-            result.ai[h * k + j] = pt.ai[h * k + j] / report.units[h] / report.units[j];
-    }
-    for (size_t h : result.free)
-        for (size_t j : result.free)
-            result.free_information.push_back(result.ai[h * k + j]);
-    result.upper.assign(p * p, 0.);
-    result.coefficients.resize(p);
-    result.blue.resize(data.columns);
-    long double shift = red.origin.back();
-    for (size_t j = 0; j < p; ++j) {
-        std::copy(
-            pt.r.data() + j * p + j, pt.r.data() + (j + 1) * p, result.upper.data() + j * p + j);
-        size_t h = red.design.order[j];
-        result.coefficients[j] = red.offset[j] + red.response_scale * pt.beta[j];
-        result.blue[h] = result.coefficients[j] / red.scale[h];
-        shift -= static_cast<long double>(result.blue[h]) * red.origin[h];
-    }
-    if (red.intercept < data.columns) {
-        auto h = red.intercept;
-        result.blue[h] += static_cast<double>(shift) / red.constant;
-    }
+    report_variances(pt.t, pt.score, pt.ai, options, map, result);
+    Vector upper(p * p);
+    for (size_t j = 0; j < p; ++j)
+        std::copy(pt.r.data() + j * p + j, pt.r.data() + (j + 1) * p, upper.data() + j * p + j);
+    report_fixed(pt.beta, std::move(upper), data.columns, result);
     if (spectral())
         rotate(pt.z, 1, false);
     result.dual.resize(a);
     for (size_t i = 0; i < a; ++i)
         result.dual[i] = pt.z[i] * red.d[i] / red.response_scale;
-    result.reml = options.reml;
     result.loading = std::move(pt.loading);
-    if (options.constraints) {
-        Vector directions = map.free_basis(report.active);
-        result.directions = directions;
-        for (size_t i = 0; i < result.directions.size(); ++i)
-            result.directions[i] *= report.units[i % k];
-
-        size_t f = result.directions.size() / k;
-        for (size_t i = 0; i < f; ++i) {
-            result.free.push_back(i);
-            for (size_t j = 0; j < f; ++j) {
-                double info = 0;
-                for (size_t l = 0; l < k; ++l)
-                    for (size_t h = 0; h < k; ++h)
-                        info += directions[i * k + l] * pt.ai[l * k + h] * directions[j * k + h];
-                result.free_information.push_back(info);
-            }
-        }
-        result.parameters = map.basis.size() / k;
-    } else {
-        result.parameters = options.ratio ? 1 : k;
-        if (options.ratio)
-            result.directions = {*options.ratio, 1};
-        else
-            for (auto i : result.free) {
-                result.directions.resize(result.directions.size() + k);
-                result.directions[result.directions.size() - k + i] = 1;
-            }
-    }
     if (!data.terms.empty()) {
         for (size_t h = 0; h < data.terms.size(); ++h) {
             auto& term = data.terms[h];
@@ -1071,6 +993,13 @@ n4m_status_t run(const Data& data,
             require(data.strata == 1 && !variance
                     && (data.kernels.size() == 1 || red.cells.term.size() == 1)
                     && *options.ratio >= 0 && std::isfinite(*options.ratio));
+        if (sparse(data)) {
+            solve_equations(data, options, variance, result);
+            report.reason = Reason::none;
+            report.status = N4M_OK;
+            out = std::move(result);
+            return N4M_OK;
+        }
         Solver solver(data, options, result);
         solver.prepare(variance != nullptr);
         Point pt;
@@ -1127,6 +1056,86 @@ n4m_status_t run(const Data& data,
     return out.report.status;
 }
 }  // namespace
+
+Vector orthonormal(const Vector& qr, const Vector& tau, size_t m, size_t p) {
+    Vector q(m * p);
+    if (p) {
+        for (size_t j = 0; j < p; ++j)
+            q[j * p + j] = 1;
+        check(n4m_apply_q_block(qr.data(), dim(m), dim(p), tau.data(), q.data(), dim(p)));
+    }
+    return q;
+}
+
+void report_variances(const Vector& variance,
+                      const Vector& score,
+                      const Vector& ai,
+                      const Options& options,
+                      const VarianceMap& map,
+                      Result& result) {
+    const auto& report = result.report;
+    const size_t k = variance.size();
+    result.reml = options.reml;
+    result.score.resize(k);
+    result.variance.resize(k);
+    result.ai.resize(k * k);
+    for (size_t h = 0; h < k; ++h) {
+        result.variance[h] = variance[h] * report.units[h];
+        result.score[h] = score[h] / report.units[h];
+        if (!options.constraints && variance[h] > 0)
+            result.free.push_back(h);
+        for (size_t j = 0; j < k; ++j)
+            result.ai[h * k + j] = ai[h * k + j] / report.units[h] / report.units[j];
+    }
+    for (size_t h : result.free)
+        for (size_t j : result.free)
+            result.free_information.push_back(result.ai[h * k + j]);
+    if (options.constraints) {
+        Vector directions = map.free_basis(report.active);
+        result.directions = directions;
+        for (size_t i = 0; i < result.directions.size(); ++i)
+            result.directions[i] *= report.units[i % k];
+
+        size_t f = result.directions.size() / k;
+        for (size_t i = 0; i < f; ++i) {
+            result.free.push_back(i);
+            for (size_t j = 0; j < f; ++j) {
+                double info = 0;
+                for (size_t l = 0; l < k; ++l)
+                    for (size_t h = 0; h < k; ++h)
+                        info += directions[i * k + l] * ai[l * k + h] * directions[j * k + h];
+                result.free_information.push_back(info);
+            }
+        }
+        result.parameters = map.basis.size() / k;
+    } else {
+        result.parameters = options.ratio ? 1 : k;
+        if (options.ratio)
+            result.directions = {*options.ratio, 1};
+        else
+            for (auto i : result.free) {
+                result.directions.resize(result.directions.size() + k);
+                result.directions[result.directions.size() - k + i] = 1;
+            }
+    }
+}
+
+void report_fixed(const Vector& beta, Vector upper, size_t columns, Result& result) {
+    const auto& red = result.reduced;
+    const size_t p = beta.size();
+    result.upper = std::move(upper);
+    result.coefficients.resize(p);
+    result.blue.resize(columns);
+    long double shift = red.origin.back();
+    for (size_t j = 0; j < p; ++j) {
+        size_t h = red.design.order[j];
+        result.coefficients[j] = red.offset[j] + red.response_scale * beta[j];
+        result.blue[h] = result.coefficients[j] / red.scale[h];
+        shift -= static_cast<long double>(result.blue[h]) * red.origin[h];
+    }
+    if (red.intercept < columns)
+        result.blue[red.intercept] += static_cast<double>(shift) / red.constant;
+}
 
 void validate_kernel(Matrix K, size_t g, bool check_psd, size_t& pivot, double& minimum) {
     require(valid_view(K, g, g));

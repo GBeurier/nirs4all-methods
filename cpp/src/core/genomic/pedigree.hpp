@@ -34,6 +34,9 @@ struct Kinship {
 };
 // Tabular method (Henderson 1976), O(n^2) work and n*n doubles.
 n4m_status_t kinship(const Lineage&, const Founding&, Kinship&) noexcept;
+// The same without the square: `relationship` stays empty. O(n) doubles and,
+// for each parent in a generation, one pass over its ancestors and its mates'.
+n4m_status_t inbreeding(const Lineage&, const Founding&, Kinship&) noexcept;
 struct Triplets {
     Indices rows, columns;  // lower triangle, sorted by row then column
     Vector values;
