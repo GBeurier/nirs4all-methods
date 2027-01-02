@@ -148,6 +148,7 @@ public:
     }
     void prepare();
     Point compute(const Vector& t, bool information);
+    Point profile(double ratio);
     Point optimize();
     void finish(Point&, Result&);
 };
@@ -297,7 +298,8 @@ void Solver::prepare() {
         numerical(unit > 0 && std::isfinite(unit));
         report.units.push_back(unit);
     }
-    independence();
+    if (!options.ratio)
+        independence();
     if (spectral()) {
         work.resize(a * a);
         for (size_t i = 0; i < a; ++i)
@@ -545,29 +547,33 @@ double Solver::gain(const Point& from, const Point& to) const {
     return .5 * static_cast<double>(delta);
 }
 
+Point Solver::profile(double ratio) {
+    Point unit = compute({ratio, 1}, false);
+    double e = unit.quad / count(df);
+    numerical(e > 0 && std::isfinite(e));
+    return compute({ratio * e, e}, true);
+}
+
 Vector Solver::scan() {
     // Profile the scale at fixed variance ratios. Include the exact null
     // model and bracket interior maxima before the joint AI polish.
     Point best;
-    auto profile = [&](double ratio) {
-        Point unit = compute({ratio, 1}, false);
-        double e = unit.quad / count(df);
-        numerical(e > 0 && std::isfinite(e));
-        Point pt = compute({ratio * e, e}, true);
+    auto sample = [&](double ratio) {
+        Point pt = profile(ratio);
         double slope = pt.score[0];
         if (best.t.empty() || gain(best, pt) > 0)
             best = std::move(pt);
         return slope;
     };
-    double left = 0, slope = profile(0);
+    double left = 0, slope = sample(0);
     for (int exponent = -24; exponent <= 44; exponent += 2) {
         double right = std::ldexp(1., exponent);
-        double next = profile(right);
+        double next = sample(right);
         if (slope > 0 && next <= 0) {
             double lo = left, hi = right;
             for (int j = 0; j < 16; ++j) {
                 double mid = (lo + hi) * .5;
-                if (profile(mid) > 0)
+                if (sample(mid) > 0)
                     lo = mid;
                 else
                     hi = mid;
@@ -683,14 +689,19 @@ void Solver::finish(Point& pt, Result& result) {
     result.projection = std::move(pt.projection);
 }
 
-n4m_status_t
-run(const Data& data, const Options& options, const Vector* variance, Result& out) noexcept {
+n4m_status_t run(const Data& data,
+                 const Options& options,
+                 const Vector* variance,
+                 Result& out,
+                 Reduction* prepared = nullptr) noexcept {
     Result result;
     auto& report = result.report;
     try {
         report.reason = Reason::input;
         auto& red = result.reduced;
-        auto st = reduce(data, red);
+        if (prepared)
+            red = std::move(*prepared);
+        auto st = prepared ? N4M_OK : reduce(data, red);
         report.rank = red.design.rank;
         report.rank_tolerance = red.design.tolerance;
         report.dropped = std::move(red.dropped);
@@ -702,10 +713,23 @@ run(const Data& data, const Options& options, const Vector* variance, Result& ou
                 report.reason = Reason::no_variation;
             throw st;
         }
+        if (options.ratio)
+            require(!variance && data.kernels.size() == 1 && *options.ratio >= 0
+                    && std::isfinite(*options.ratio));
         Solver solver(data, options, result);
         solver.prepare();
         Point pt;
-        if (variance) {
+        if (options.ratio) {
+            double ratio = *options.ratio * report.kernel_scales[0];
+            numerical(std::isfinite(ratio));
+            pt = solver.profile(ratio);
+            report.history.push_back(pt.likelihood);
+            report.start = report.last = pt.t;
+            report.information_rank = 1;
+            report.condition = 1;
+            if (ratio == 0)
+                report.active.push_back(0);
+        } else if (variance) {
             report.reason = Reason::input;
             require(variance->size() == report.units.size() && variance->back() > 0);
             Vector t = *variance;
@@ -722,6 +746,13 @@ run(const Data& data, const Options& options, const Vector* variance, Result& ou
         } else
             pt = solver.optimize();
         solver.finish(pt, result);
+        if (options.ratio) {
+            double r = *options.ratio;
+            const auto& ai = result.ai;
+            result.free = {1};
+            result.free_information = {r * (ai[0] * r + ai[1]) + ai[2] * r + ai[3]};
+            numerical(std::isfinite(result.free_information[0]));
+        }
         report.reason = Reason::none;
         report.status = N4M_OK;
         out = std::move(result);
@@ -748,16 +779,22 @@ evaluate(const Data& data, const Options& options, const Vector& variance, Resul
     return run(data, options, &variance, out);
 }
 
-namespace {
-Prediction
-predict_row(const Result& model, const double* fixed, const double* cross, const double* prior) {
+n4m_status_t fit_reduced(const Data& data,
+                         Reduction&& reduced,
+                         const Options& options,
+                         const Vector* variance,
+                         Result& out) noexcept {
+    return run(data, options, variance, out, &reduced);
+}
+
+double fixed_mean(const Result& model, const double* fixed, Vector& v) {
     const auto& red = model.reduced;
-    size_t a = red.d.size(), p = red.design.rank, c = red.origin.size() - 1,
-           k = model.variance.size() - 1;
-    Prediction pred;
+    size_t p = red.design.rank, c = red.origin.size() - 1;
+    v.assign(p, 0.);
+    double mean = 0;
     double intercept = red.intercept < c ? fixed[red.intercept] / red.constant : 0;
-    pred.mean = intercept * red.origin[c];
-    Vector l(c), v(p), estimable(p);
+    mean = intercept * red.origin[c];
+    Vector l(c), estimable(p);
     for (size_t j = 0; j < c; ++j) {
         require(std::isfinite(fixed[j]));
         l[j] = (fixed[j] - intercept * red.origin[j]) / red.scale[j];
@@ -766,7 +803,7 @@ predict_row(const Result& model, const double* fixed, const double* cross, const
     // transform the estimable row by the fitted triangular solve.
     for (size_t j = 0; j < p; ++j) {
         size_t h = red.design.order[j];
-        pred.mean += l[h] * model.coefficients[j];
+        mean += l[h] * model.coefficients[j];
         double s = l[h] * red.design.scales[h], t = l[h];
         for (size_t i = 0; i < j; ++i) {
             s -= estimable[i] * red.design.rows[i * c + h];
@@ -784,6 +821,17 @@ predict_row(const Result& model, const double* fixed, const double* cross, const
         }
         require(std::abs(s) <= 32 * eps * count(red.n) * std::max(1., bound));
     }
+    return mean;
+}
+
+namespace {
+Prediction
+predict_row(const Result& model, const double* fixed, const double* cross, const double* prior) {
+    const auto& red = model.reduced;
+    size_t a = red.d.size(), p = red.design.rank, k = model.variance.size() - 1;
+    Prediction pred;
+    Vector v;
+    pred.mean = fixed_mean(model, fixed, v);
     Vector h(a);
     double total = 0;
     for (size_t j = 0; j < k; ++j) {

@@ -30,6 +30,14 @@ add_library(n4m_core OBJECT
     core/common/rank_qr.cpp
     core/mixed/reduce.cpp
     core/mixed/reml.cpp
+    core/genomic/calls.cpp
+    core/genomic/qc.cpp
+    core/genomic/relationship.cpp
+    core/genomic/prune.cpp
+    core/genomic/prediction.cpp
+    core/genomic/marker_solve.cpp
+    core/genomic/parents.cpp
+    core/genomic/crosses.cpp
     core/clustering/_vendored/hdbscan.cpp
     core/optimization/_vendored/rectangular_lsap.cpp
     core/aom_operators.cpp

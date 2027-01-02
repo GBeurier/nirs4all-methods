@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #pragma once
+#include <optional>
+
 #include "reduce.hpp"
 
 namespace n4m::core::mixed {
@@ -8,6 +10,9 @@ struct Options {
     bool reml = true;
     Route route = Route::automatic;
     size_t max_iterations = 100;
+    // Single kernel only. Fix genetic / residual variance in input units,
+    // profile the residual scale. Its free information includes both terms.
+    std::optional<double> ratio = std::nullopt;
 };
 enum class Reason {
     none,
@@ -60,6 +65,14 @@ struct Result {
 // An existing result is replaced, including on failure (report only).
 n4m_status_t fit(const Data&, const Options&, Result&) noexcept;
 n4m_status_t evaluate(const Data&, const Options&, const Vector& variance, Result&) noexcept;
+
+// Internal continuation after reduce and an orthogonal change of basis.
+// The caller supplies matching transformed kernels and entity dimensions.
+n4m_status_t
+fit_reduced(const Data&, Reduction&&, const Options&, const Vector* variance, Result&) noexcept;
+// For an already fitted model. Also checks estimability and returns the
+// whitened contrast in scratch. Throws status inside prediction boundaries.
+double fixed_mean(const Result&, const double* fixed, Vector& scratch);
 
 struct Prediction {
     double mean = 0, pev = 0;
