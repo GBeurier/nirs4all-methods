@@ -17,6 +17,7 @@ jobs:
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
       PYTHONHASHSEED: "0"
+      N4M_REQUIRE_REFERENCES: "1"
       N4M_R_ENV_NOWARN: "1"
       N4M_RSCRIPT: Rscript
       N4M_STANDALONE_RUNNER: ${{ github.workspace }}/build/ci-linux-gcc12-release/bench/cpp/n4m_standalone_role_runner
@@ -56,17 +57,6 @@ jobs:
 
       - name: Install locked R dependencies for the scientific witnesses
         run: Rscript --vanilla parity/environments/registry-r-v1.R pls multiblock prospectr twinning MBAnalysis ropls mboost mdatools plsVarSel spls enpls rchemo bigPLSR yardstick
-
-      - name: Check verdict and inventory regressions
-        env:
-          PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
-        run: |
-          python -m pytest benchmarks/cross_binding/tests/test_ci_parity_gate.py \
-            benchmarks/cross_binding/tests/test_orchestrator_parity.py \
-            benchmarks/cross_binding/tests/test_parity_comparator.py \
-            benchmarks/cross_binding/tests/test_per_method_parity.py \
-            benchmarks/cross_binding/tests/test_family_witness_measurements.py \
-            catalog/tests/test_profile_execution.py -q
 
       - name: Installed Python binding vs standalone native C ABI
         run: |

@@ -27,10 +27,6 @@ AIRPLS_MAPPING = {
     "edge_fraction": "wep (authors' default 0.1, the native default)",
     "edge_weight": "p (authors' default 0.05, the native default); wep = p = 0 is Eq. 9 of the paper",
 }
-AIRPLS_R_DIVERGENCE = (
-    "The authors' R airPLS (airPLS 3.0.0) has no edge-weight arguments and always sets w[1] = w[m] = "
-    "exp(i max(d-) / |sum(d-)|), a rule neither the authors' MATLAB code nor the paper uses"
-)
 ASLS_MAPPING = {"lam": "lambda = log10(lam)", "p": "p", "max_iter": "maxit = max_iter"}
 MODPOLY_MAPPING = {"polyorder": "degree", "tol": "tol", "max_iter": "rep"}
 

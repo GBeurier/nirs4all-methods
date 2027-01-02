@@ -123,7 +123,6 @@ def test_a_recipe_that_is_not_the_python_hosted_adapter_is_not_marked(method):
 
 
 def test_the_adapters_are_the_qualification_drivers_reference_operators():
-    pytest.importorskip("nirs4all")
     from benchmarks.cross_binding.run_prediction_qualification import (
         KERNEL_CONTINUUM_MODELS,
         MATCHED_MODELS,

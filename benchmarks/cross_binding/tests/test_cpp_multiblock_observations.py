@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 pytest.importorskip("n4m")
 pytest.importorskip("pls4all")
 

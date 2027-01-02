@@ -8,7 +8,6 @@ obligation and that an unpublished, altered or contradicted declaration never wa
 import copy
 import hashlib
 import json
-import os
 import zipfile
 from pathlib import Path
 
@@ -357,16 +356,3 @@ def test_native_obligations_are_unchanged_for_the_recipe_method(site):
     _, _, composition, catalog = site
     obligation = native_obligations(composition, catalog, {}, [])[METHOD]
     assert obligation["validation_category"] == "original" and obligation["reference_required"] is False
-
-
-@pytest.mark.skipif(not os.environ.get("N4M_MOMENT_STACK_SITE"), reason="needs the composed MomentStack evidence site")
-def test_the_real_staged_scopes_prove_the_recipe():
-    """``N4M_MOMENT_STACK_SITE`` is the ``_static`` directory of a composition whose pipeline-preview holds the real archives."""
-    static = Path(os.environ["N4M_MOMENT_STACK_SITE"])
-    composition = json.loads((static / "comparison-predict.json").read_bytes())
-    stored = json.loads((static / "sdk-release-matrix-v1.json").read_bytes())
-    recipe = stored["methods"][METHOD]["sdk_recipe"]
-    assert recipe["status"] == "proven" and len(recipe["scopes"]) == 4
-    method = next(row for row in composition["methods"] if row["id"] == METHOD)
-    assert method["sdkRecipe"] == public(METHOD) and "canonicalReference" not in method
-    assert not [gap for gap in stored["methods"][METHOD]["gaps"] if gap["kind"] in {"canonical_reference", "sdk_recipe"}]

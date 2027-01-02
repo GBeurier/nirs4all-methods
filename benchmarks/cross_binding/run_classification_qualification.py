@@ -234,8 +234,6 @@ def sdk_classify(
     builds the estimator for a legacy ``third_party`` operand: an installed
     package in its own language that returns the declared field.
     """
-    data = python_sdk.dataset(scenario, inputs)
-    data.declare({"task_type": "multiclass_classification", "forced": True})
     class_order = inputs["classes"]
     if class_order != CLASSES:
         raise ValueError("Unexpected class code order")
@@ -250,6 +248,8 @@ def sdk_classify(
         or (declared != "prediction_labels" and declared not in fields)
     ):
         raise ValueError(f"{scenario}: unsupported classification output fields")
+    data = python_sdk.dataset(scenario, inputs)
+    data.declare({"task_type": "multiclass_classification", "forced": True})
     classifier = QualifiedClassifier(
         step["method"], step["params"], step["operand"], declared
     )

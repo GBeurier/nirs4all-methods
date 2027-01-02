@@ -14,7 +14,6 @@ from statistics import median
 from time import perf_counter_ns
 from unittest.mock import patch
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
@@ -217,6 +216,8 @@ def run_pair(method, scenario, inputs, recipes, pair, runs, samples):
 
 
 def main():
+    import nirs4all
+
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("campaign", "sdk-timings", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)

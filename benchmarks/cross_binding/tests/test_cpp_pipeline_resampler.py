@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 pytest.importorskip("n4m")
 
 from benchmarks.cross_binding import cpp_pipeline_spectral as spectral
@@ -109,9 +108,10 @@ def test_an_unspecified_unit_is_not_inferred(monkeypatch):
 
 def test_current_sdk_uses_the_registered_role_without_replacing_the_scipy_reference(monkeypatch):
     from n4m import roles
-    from nirs4all.operators import transforms
+    import sys
+    from types import SimpleNamespace
 
-    monkeypatch.delattr(transforms, "Resampler", raising=False)
+    monkeypatch.setitem(sys.modules, "nirs4all.operators", SimpleNamespace(transforms=SimpleNamespace()))
     with pytest.raises(ValueError, match="audited SciPy reference"):
         transform_estimator(SDK_REFERENCE, PARAMS)
     assert roles.method_class("preprocessing.resampling.resampler") is roles.Resampler

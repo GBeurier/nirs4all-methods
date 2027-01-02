@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding import run_archived_stack_dag
-from benchmarks.cross_binding.run_archived_stack_wasm import plan_for
 from benchmarks.cross_binding.stack_host_evidence import (
     LINEAR,
     MOMENT,
@@ -86,8 +85,8 @@ def test_same_stack_case_id_resolves_to_each_methods_schedule(tmp_path):
             )
         expected[method] = path
     schedules = stack_recordings([tmp_path])
-    assert plan_for(schedules, MOMENT, case) == expected[MOMENT]
-    assert plan_for(schedules, LINEAR, case) == expected[LINEAR]
+    assert list(schedules[MOMENT, case]) == [expected[MOMENT]]
+    assert list(schedules[LINEAR, case]) == [expected[LINEAR]]
 
 
 def test_sealing_creates_a_directory_per_method(tmp_path, monkeypatch):

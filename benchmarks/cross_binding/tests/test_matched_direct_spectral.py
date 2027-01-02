@@ -4,7 +4,6 @@
 import hashlib
 import io
 import json
-import os
 import struct
 from pathlib import Path
 
@@ -440,8 +439,3 @@ def test_the_receipt_verifies_from_its_stored_arrays_and_refuses_tampering(tmp_p
     (out / cohort.ARTIFACT).write_text(json.dumps(receipt))
     (archive / "live-spectral-v1.json").write_text("{\"cells\": []}")                              # the archive changed
     assert cohort.verify(out) == 1
-
-
-@pytest.mark.skipif(not os.environ.get("N4M_MATCHED_DIRECT_RUN"), reason="needs a recorded host run")
-def test_a_recorded_host_run_replays_from_its_stored_arrays():
-    assert cohort.verify(Path(os.environ["N4M_MATCHED_DIRECT_RUN"])) == 0

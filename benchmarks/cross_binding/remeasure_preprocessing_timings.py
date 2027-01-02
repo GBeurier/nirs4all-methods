@@ -51,6 +51,7 @@ from benchmarks.cross_binding.remeasure_cli_pairs import (
     scope_key,
     timing_pair,
 )
+from benchmarks.cross_binding.python_sdk import is_spectral_transformer
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures, replay
 from benchmarks.cross_binding.run_anchored_spectral_fixtures import native_transform
 from benchmarks.cross_binding.run_domain_transform_qualification import (
@@ -64,7 +65,6 @@ from benchmarks.cross_binding.run_domain_transform_qualification import (
 )
 from benchmarks.cross_binding.run_reference_transform_fixtures import (
     MethodsResampler,
-    SpectraTransformerMixin,
     matrix,
     operands,
 )
@@ -188,7 +188,7 @@ def prepared_spectral(inputs, recipe):
         def calculate(model):
             model.fit(train, y, axis=train_axis)
             return model.transform(x)
-    elif isinstance(prototype, SpectraTransformerMixin):
+    elif is_spectral_transformer(type(prototype)):
         if fit["axis_unit"] != query["axis_unit"] or not np.array_equal(
             train_axis, query_axis
         ):

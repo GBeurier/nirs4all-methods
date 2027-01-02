@@ -151,7 +151,6 @@ def test_diagnostic_fields_reject_lossy_discrete_values():
 
 def test_cpu_and_cuda_sweep_keep_their_declared_input_roles():
     pytest.importorskip("n4m")
-    pytest.importorskip("nirs4all.controllers")
     from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
 
     cpu = list(diagnostic.suite_cases("extended", {"utilities.sweep"}))
@@ -168,7 +167,6 @@ def test_cpu_and_cuda_sweep_keep_their_declared_input_roles():
 
 def test_optional_analysis_refusal_follows_the_loaded_library():
     pytest.importorskip("n4m")
-    pytest.importorskip("nirs4all.controllers")
     from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
 
     available = {

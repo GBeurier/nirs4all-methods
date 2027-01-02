@@ -4,7 +4,6 @@ from collections import Counter
 
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.run_matched_pls_routes import (
     DIRECT_METHODS,

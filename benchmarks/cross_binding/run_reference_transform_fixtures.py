@@ -16,11 +16,11 @@ from pathlib import Path
 from time import perf_counter
 
 import numpy as np
-from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_typed_evidence import compare
 from benchmarks.cross_binding.pipeline_qualification import collect, write_json
+from benchmarks.cross_binding.python_sdk import is_spectral_transformer
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.reference_identity_worker import (
     ASTROPY_FLOORED_ABSORBANCE,
@@ -83,7 +83,7 @@ def direct_transform(inputs: dict, recipe: dict, *, clock_function=None) -> tupl
     elif transform["operator"] == SDK_RESAMPLER_REFERENCE:
         estimator.fit(x_train, target, wavelengths=np.asarray(fit["axis"]))
         values = estimator.transform(x_eval)
-    elif isinstance(estimator, SpectraTransformerMixin):
+    elif is_spectral_transformer(type(estimator)):
         if fit["axis_unit"] != query["axis_unit"] or fit["axis"] != query["axis"]:
             raise ValueError("This direct transform requires one shared spectral axis")
         estimator.fit(x_train, target, wavelengths=np.asarray(fit["axis"]))

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Replay archived raw-X diagnostic SDK cases through the DAG-ML procedure charts of the Octave, R, Core WASM and Core Rust hosts.
 
-The planner (``diagnostic_typed_inventory``) selects the scopes the owners admit as X-only generic procedures and whose
+The inputs are scopes that the owners admit as X-only generic procedures and whose
 archived case holds nothing but the input matrix and its sample IDs. This tool runs exactly the cells the matrix still
 lacks, once per owner/runtime profile and never per method. No number is computed here: every value is a Methods result
 produced by an owner host, and every comparison is bit-exact (``result_fingerprint`` hashes the doubles' bits).

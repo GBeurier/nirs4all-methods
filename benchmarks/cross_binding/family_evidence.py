@@ -402,7 +402,14 @@ def _profile_runtime(node: str) -> tuple[str, str]:
     r_lib = ""
     if suite in {"test_s17a_published", "test_published_diagnostics"}:
         r_lib = os.getenv("CAMPAIGN_R_MDAT016_LIBS", "")
-    if node.endswith("::test_weighted_ikpls") or "/python-ikpls/" in node:
+    if suite == "test_registry_reference_adapters" and "::test_ikpls" in node:
+        python = os.getenv("N4M_IKPLS6_PYTHON", python)
+    elif suite in {
+        "test_augmentation_attestation", "test_registry_qualification", "test_stock_fanova",
+        "test_hosted_reference", "test_registry_reference_adapters",
+    }:
+        python = os.getenv("N4M_REGISTRY_PYTHON", python)
+    elif node.endswith("::test_weighted_ikpls") or "/python-ikpls/" in node:
         python = os.getenv("N4M_IKPLS_PYTHON", python)
     elif suite in {
         "test_aom_pls_da", "test_aom_ridge_classifier", "test_training_projections",
@@ -425,6 +432,7 @@ def _profile_runtime(node: str) -> tuple[str, str]:
     elif suite in {
         "test_model_references", "test_published_diagnostics", "test_published_references_alignment",
         "test_published_references_baselines", "test_published_references_splitters",
+        "test_published_references_orthogonalization",
         "test_published_spectral_augmentation", "test_s17a_published", "test_s20b_published",
         "test_shap_exact_reference", "test_stochastic_augmentation_references",
         "test_stochastic_defect_references",

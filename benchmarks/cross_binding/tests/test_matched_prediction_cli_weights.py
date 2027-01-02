@@ -6,7 +6,6 @@ import time
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding import run_matched_prediction_cli as cli
 

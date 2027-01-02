@@ -194,7 +194,7 @@ def test_the_site_keeps_no_scientific_control_for_a_case_staged_with_its_cpp_ref
 
 
 def test_the_runner_mixes_the_calibration_rows_of_the_sdk_run(monkeypatch):
-    route = pytest.importorskip("benchmarks.cross_binding.sdk_mixture_route")
+    from benchmarks.cross_binding import sdk_mixture_route as route
 
     data = inputs()
     x = np.asarray(data["fit"]["x"], dtype=np.float64)
@@ -202,6 +202,17 @@ def test_the_runner_mixes_the_calibration_rows_of_the_sdk_run(monkeypatch):
     partners, weights = np.asarray([1, 0, 1]), np.full((3, 1), 0.5)
     answer = {"X": (x + x[partners]) / 2, "Y": (y + y[partners]) / 2, "partner_indices": partners, "primary_weights": weights}
     seen = []
+
+    def run(steps, dataset, *, engine, random_state):
+        fold, model = steps
+        assert fold == 0 and engine == "dag-ml" and random_state == 0
+        fit = dataset["fit"]
+        model.fit(np.array(fit["x"]), np.array(fit["y"]), sample_ids=fit["sample_ids"])
+        return None, {"sdk_execution": {"entry_point": "nirs4all.run"}}, 0.0
+
+    monkeypatch.setattr(route.python_sdk, "dataset", lambda name, arrays: arrays)
+    monkeypatch.setattr(route.python_sdk, "one_fold", lambda dataset: 0)
+    monkeypatch.setattr(route.python_sdk, "run", run)
     monkeypatch.setattr(route, "runner_lineage", lambda *args: seen.append(args) or answer)
     output, receipt, _, calls = route.sdk_mixture(SCENARIO, data, recipe(CPP_AUGMENTATION_OPERATOR), native_runner={"executable": "runner"})
     [(runner, method, params, rows, targets)] = seen

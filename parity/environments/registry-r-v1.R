@@ -86,6 +86,11 @@ if (!length(requested)) {
                 EMSC = "0.9.4",
                 specProc = "0.9.0",
                 modelskill = "0.1.1",
+                permute = "0.9-10",
+                vegan = "2.7-3",
+                microbenchmark = "1.5.0",
+                pcaPP = "2.0-5",
+                valmetrics = "1.0.0",
                 zigg = "0.0.2",
                 RcppParallel = "6.2.1",
                 Rfast = "2.1.5.2")
@@ -113,6 +118,11 @@ if (!length(requested)) {
     EMSC = "3d4ee6b7e4c1ceebcb9065f2ce99131702de15da071c53a8d7f70c6f1a3a84e1",
     specProc = "4d3b4889a33d0ae134886729cefc73f049d39a15048ebf3a153968280deb23a2",
     modelskill = "04b8fc73f36b6b3f9d936237a62c3d8660910328bd9d0bc57defa47a10f69eb9",
+    permute = "dc182b20d2f0dcafbe0384640b949b9d70faee4cbd20bf88ab55de811b105104",
+    vegan = "1fcc1f74e8f38bfb25e11a3ac68853147872043a8d4f52cd22a907a5d1120772",
+    microbenchmark = "3d1e92a9206811ad128b28795d20a0d31da5f0c29ea7f1caaf1194ed3e49765f",
+    pcaPP = "674faed967016a19f9d927506d6b3f4fc7ff2b2ab5679b2368429ee2c61b7c10",
+    valmetrics = "a7e8aa295611da2d8b719ded74464c5f44891abb494bdf7a56b8baed9aa4aab9",
     zigg = "6ca47cc54af5b4decd80fbe420952c05c6aa7d3ddba9f489b8cccb2655082cec",
     RcppParallel = "6d076439020f64f502552ae924e93f62b6fefd2bb5c193987751dc7a48826ebc",
     Rfast = "d2032ce3565b6e1e63b8d3ea66d3b4e92fcafd7db46a0e28ff93d60b87dc1697")

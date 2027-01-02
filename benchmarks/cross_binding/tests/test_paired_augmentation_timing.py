@@ -61,7 +61,6 @@ def test_cli_receipt_checks_the_samples_used_to_compute_each_median():
 
 def test_shared_reference_never_builds_the_unrelated_mixup_distance_matrix(monkeypatch):
     scipy_distance = pytest.importorskip("scipy.spatial.distance")
-    pytest.importorskip("nirs4all")
     pytest.importorskip("n4m")
     from benchmarks.cross_binding.run_augmentation_qualification import (
         SharedReference,

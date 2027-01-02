@@ -1,7 +1,6 @@
 """The contract that lets a sealed stock R SDK run become the reference of a Methods scope (standard library only).
 
-The producer (``adopt_stock_reference``), the stager's checks and the aggregate (``aggregate_staged_previews``) read this one
-contract, so the three cannot drift apart. A case that was adopted carries ``referenceAdoption``: the path and sha256 of a
+An adopted case carries ``referenceAdoption``, the path and SHA-256 of a
 method-level proof file (``reference-adoption.json``). The proof binds, for each case, the *old* reference (the analytical NumPy
 archive, its comparison, row, identity proof and C++ receipt, all kept) to the *new* one (an archive minted from the sealed R SDK
 run: its dataset, recipe and result are that run's own bytes, only the role and a ``derived_from`` record differ). Everything the

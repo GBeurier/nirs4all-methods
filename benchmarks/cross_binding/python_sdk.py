@@ -6,17 +6,21 @@ rows that the SDK gives to the final fit and to the prediction of the held-out r
 holds out the first calibration row. The final model learns from all of them, and it is the measurement.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import sys
 from contextlib import redirect_stdout
 from time import perf_counter
+from typing import TYPE_CHECKING
 
-import nirs4all
 import numpy as np
-from nirs4all.data import SpectroDataset
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 from sklearn.model_selection import PredefinedSplit
+
+if TYPE_CHECKING:
+    from nirs4all.data import SpectroDataset
 
 ENGINE = "dag-ml"
 
@@ -87,12 +91,20 @@ class Observation(RegressorMixin, BaseEstimator):
         return np.zeros(len(X))
 
 
+def is_spectral_transformer(kind: type) -> bool:
+    """A subclass has already loaded the SDK mixin when its class was defined."""
+    mixin = sys.modules.get("nirs4all.operators.base.spectra_mixin")
+    return mixin is not None and issubclass(kind, mixin.SpectraTransformerMixin)
+
+
 def dataset(name: str, inputs: dict, targets=None) -> SpectroDataset:
     """The ``fit`` rows of a scenario as the train partition and its ``evaluate`` rows as the test partition.
 
     ``targets`` gives the target of the rows of each role, by default the one of ``inputs``. A run without a target still
     needs one, and those rows count up.
     """
+    from nirs4all.data import SpectroDataset
+
     data = SpectroDataset(name)
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
@@ -115,6 +127,8 @@ def run(steps: list, data: SpectroDataset, *, engine: str = ENGINE, **options):
     Returns:
         The result, a receipt with the engine that ran and the recipe as Core read it, and the time in milliseconds.
     """
+    import nirs4all
+
     with redirect_stdout(sys.stderr):
         started = perf_counter()
         result = nirs4all.run(steps, data, **{"save_artifacts": False, "save_charts": False, **options})
@@ -181,5 +195,7 @@ def aligned(rows: list[dict], ids: list, field: str = "y_pred") -> np.ndarray:
 
 def final_row(result) -> dict:
     """The prediction of the held-out rows by the model of all the calibration rows."""
+    import nirs4all
+
     (row,) = nirs4all.results(result, "query", filters={"partition": "test", "fold_id": "final"})
     return row

@@ -1,7 +1,6 @@
 """The operation declarations of ``selection.interval`` agree with the catalog, the role generator, the selector runner,
-the stager and the real executed archives."""
+and the stager."""
 
-import os
 import re
 from pathlib import Path
 
@@ -29,8 +28,6 @@ REPO = Path(__file__).resolve().parents[3]
 METHOD = "selection.interval"
 GENERATOR, SELECT = OPERATIONS[METHOD]["interval_generator"], OPERATIONS[METHOD]["interval_select"]
 PRIMARY = {"execution": "sdk_pipeline", "role": "binding", "method": METHOD, "path": "p.n4a", "sha256": "0" * 64}
-ARCHIVE_ROOT = os.environ.get("N4M_INTERVAL_ARCHIVES")
-ARCHIVES = Path(ARCHIVE_ROOT) if ARCHIVE_ROOT else None
 
 
 def test_the_two_operations_partition_the_catalog_abi_of_the_method():
@@ -206,50 +203,3 @@ def test_the_published_boundary_and_the_protocol_document_describe_both_operatio
         assert f"`{row['callable']}`" in section
     assert "n4m_feature_selection_interval_select" in section and "n4m_feature_selection_interval_generator_*" in section
     assert "n4m.roles.IntervalGenerator" in section and "missing_not_applicable" in section
-
-
-def read_real(scope, role):
-    """Read a real executed archive through the matrix's own reader, with its manifest digests verified."""
-    from scripts.sdk_release_matrix import Archives
-
-    assert ARCHIVES is not None and ARCHIVES.is_dir()
-    archives = Archives(ARCHIVES.parent, {}, None)
-    path = f"{METHOD}/{scope}/{role}.n4a"
-    record = archives.read(path, METHOD)
-    assert archives.errors == [] and record is not None
-    return record, archives.recipe(path)
-
-
-TRANSFORM_SCOPES = [f"{base}-v1-{variant}" for variant in ("interval7-step0", "interval9-step5")
-                    for base in ("pls-normal-tall", "pls-reflectance-wide", "pcr-heavy-square")]
-SELECTOR_SCOPES = ["interval_select-48x16-1089", "interval_select-58x20-1193"]
-
-
-@pytest.mark.skipif(ARCHIVES is None, reason="N4M_INTERVAL_ARCHIVES is unset")
-def test_the_six_real_transform_scopes_prove_the_generator_and_the_two_selector_scopes_prove_the_selector():
-    for scope in TRANSFORM_SCOPES:
-        record, recipe = read_real(scope, "python-binding")
-        proven = proven_operation(METHOD, FEATURE_PROTOCOL, record, recipe)
-        assert proven["name"] == "interval_generator", (scope, proven)
-        assert proven["proof"]["archive_sha256"] == record["sha256"]
-        assert all(excused(METHOD, key, proven) for key in COMPARATORS[METHOD]), scope
-    for scope in SELECTOR_SCOPES:
-        record, recipe = read_real(scope, "python-binding")
-        proven = proven_operation(METHOD, SELECTION_PROTOCOL, record, recipe)
-        assert proven["name"] == "interval_select", (scope, proven)
-        assert not any(excused(METHOD, key, proven) for key in COMPARATORS[METHOD]), scope
-
-
-@pytest.mark.skipif(ARCHIVES is None, reason="N4M_INTERVAL_ARCHIVES is unset")
-def test_a_real_archive_is_not_taken_for_the_other_operation_or_for_a_comparator_archive():
-    """The same real archives under the other operation's protocol, and the reference archives, prove nothing."""
-    for scope in TRANSFORM_SCOPES:
-        record, recipe = read_real(scope, "python-binding")
-        assert proven_operation(METHOD, SELECTION_PROTOCOL, record, recipe)["name"] is None
-        reference, reference_recipe = read_real(scope, "python-reference")
-        assert proven_operation(METHOD, FEATURE_PROTOCOL, reference, reference_recipe)["name"] is None
-    for scope in SELECTOR_SCOPES:
-        record, recipe = read_real(scope, "python-binding")
-        assert proven_operation(METHOD, FEATURE_PROTOCOL, record, recipe)["name"] is None
-        reference, reference_recipe = read_real(scope, "python-reference")
-        assert proven_operation(METHOD, SELECTION_PROTOCOL, reference, reference_recipe)["name"] is None

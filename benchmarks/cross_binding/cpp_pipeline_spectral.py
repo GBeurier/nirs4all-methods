@@ -9,7 +9,6 @@ from pathlib import Path
 
 import numpy as np
 from n4m import roles
-from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
@@ -145,23 +144,6 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
 
     def transform_with_d(self, X, d):
         return self.transform(X, evaluation_target=_target_matrix(d))
-
-
-class CppProbeSplice(SpectraTransformerMixin):
-    """Pass the SDK's wavelength metadata to the native splice operator."""
-
-    def __init__(self, transformer):
-        self.transformer = transformer
-
-    def fit(self, X, y=None, wavelengths=None):
-        super().fit(X, y, wavelengths=wavelengths)
-        self.transformer.fit(X, axis=wavelengths)
-        return self
-
-    def _transform_impl(self, X, wavelengths):
-        if not np.array_equal(wavelengths, self.transformer.axis_):
-            raise ValueError("The splice transform received different wavelengths from the fitted axis")
-        return self.transformer.transform(X)
 
 
 class CppProbeResampler(TransformerMixin, BaseEstimator):
@@ -312,6 +294,8 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
 
             output, route, elapsed = sdk_run(label, inputs, recipe, native_probe=probe)
         elif splice:
+            from benchmarks.cross_binding.sdk_operators import CppProbeSplice
+
             output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
                 CppProbeSplice(CppProbeTransformer(method, params, **probe, record_inputs=True)))
         elif resampler:

@@ -31,8 +31,10 @@ BRIDGED_OPERATORS = {
     },
     "filters.composite": {
         "benchmarks.cross_binding.run_filter_qualification.CompositeSampleFilter",
+        "benchmarks.cross_binding.sdk_operators.CompositeSampleFilter",
     },
     "preprocessing.signal_conversion.splice_correction": {
+        "benchmarks.cross_binding.sdk_operators.MethodsSdkSplice",
         "benchmarks.cross_binding.run_transform_qualification.MethodsSdkSplice",
     },
 }

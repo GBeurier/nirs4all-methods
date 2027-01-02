@@ -2,7 +2,6 @@
 
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.pipeline_qualification import classification_check
 from benchmarks.cross_binding.run_classification_qualification import (
@@ -39,7 +38,7 @@ def test_cohort_contains_only_supported_archived_sdk_cases():
 @pytest.mark.parametrize(
     ("method", "declared", "fields"),
     [
-        ("models.classification.pls_lda", "decision_scores", ("decision_scores",)),
+        ("models.classification.pls_lda", "decision_scores", ("decision_scores", "prediction_probabilities")),
         ("models.classification.pls_logistic", "decision_scores",
          ("decision_scores", "prediction_probabilities")),
         ("models.classification.pls_qda", "prediction_probabilities",

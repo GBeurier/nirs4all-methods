@@ -37,12 +37,8 @@ calibration rows opt in to memory-only replay. The collector verifies
 effective matrices and named fit inputs, seals a results-only Rust archive
 and reopens it through Core.
 
-Use the `rust_linked_predictions` family of
-[`run_sdk_gap_campaign`](../../../parity/SCIENTIFIC_QUALIFICATION.md#closing-matrix-gaps-in-batches)
-for linked portable cases. Its underlying `replay_preview` runner can also
-repeat the unsuccessful cases listed in a prior summary with `--retry-from`.
-Weighted cases use the Python SDK revision and Methods library recorded in
-the archive.
+Use the [SDK campaign](../../../parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
+to compare the Rust host with the other bindings on the same fixtures.
 
 ## Matched classifiers
 
@@ -85,7 +81,7 @@ plans and writes one JSON recipe and result per splitter fixture and linkage.
 ## Matched spectral transforms
 
 The same executable runs the transforms of the
-[matched spectral transform cohort](../../../parity/SCIENTIFIC_QUALIFICATION.md#matched-spectral-transforms-across-c-python-and-core-wasm).
+[spectral profiles](../../../parity/SCIENTIFIC_QUALIFICATION.md#live-spectral-preprocessing).
 Its source is that cohort's portable Python SDK archive
 (`python-binding-dev-release.n4a`). A source recipe of one `n4m.roles` step
 followed by `qualification_capture_spectra` selects the transform profile.

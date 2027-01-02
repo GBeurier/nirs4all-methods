@@ -17,7 +17,6 @@ from time import perf_counter_ns
 from unittest.mock import patch
 from zipfile import ZipFile
 
-import nirs4all
 import numpy as np
 import scipy
 from n4m import library_path
@@ -434,6 +433,8 @@ def sdk_pair(scope, inputs, recipes, runtime, samples):
 
 
 def sdk_runtime(runtime):
+    import nirs4all
+
     root = Path(nirs4all.__file__).resolve().parents[1]
     git = ["git", "-C", str(root)]
     if subprocess.check_output(

@@ -6,7 +6,6 @@ from argparse import Namespace
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.qualify_predict import digest, encode_array
 from benchmarks.cross_binding.run_archived_wasm_predictions import (

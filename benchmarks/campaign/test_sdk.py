@@ -222,13 +222,13 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_a_hosted_reference_gives_four_runs_and_detects_a_wrong_parameter():
+def test_a_hosted_reference_gives_four_runs_and_detects_a_wrong_parameter(monkeypatch):
     import copy
 
-    import pytest
+    from host_controllers import cases, chains, direct, measure
 
-    pytest.importorskip("nirs4all")
-    from host_controllers import cases, chains, measure
+    # Execute both recipes on the same folds without starting an SDK host.
+    monkeypatch.setattr("host_controllers.pipeline", direct)
 
     [(method, reference)] = cases("Python", ["models.regularized.ridge"])
     outputs, errors, verdict = measure(method, reference)

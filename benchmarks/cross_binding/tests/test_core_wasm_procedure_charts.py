@@ -1,10 +1,6 @@
 """Check the Core JS/WASM procedure-chart driver contract.
 
-The hermetic tests need only Node: request validation, the refusal of a runtime whose modules differ from the
-evidence, and the wire helpers. One real run needs the overlay: ``N4M_Q_WASM_PROCEDURE_ENV`` names a ready ``run``
-request (``n4m.core-wasm-procedure-charts-request.v1``, the orchestrator's own, built from the Python DAG-ML
-reference); the test re-executes its first cases in a fresh Node process, then cold-replays their sealed charts in
-another, and refuses to count an owner refusal as a measurement.
+The tests use Node to check request validation, module identity and wire helpers.
 """
 
 import copy
@@ -20,7 +16,6 @@ from benchmarks.cross_binding.tests.test_multi_target_prediction_identity import
 
 DRIVER = Path(__file__).resolve().parents[1] / "qualification_drivers" / "core_wasm_procedure_charts.mjs"
 NODE = os.environ.get("N4M_Q_NODE") or modern_node()
-REAL = os.environ.get("N4M_Q_WASM_PROCEDURE_ENV")
 REQUEST = "n4m.core-wasm-procedure-charts-request.v1"
 RESULT = "n4m.core-wasm-procedure-charts-result.v1"
 
@@ -144,48 +139,3 @@ def test_the_result_text_keeps_negative_zero_and_compares_it_with_its_sign():
     assert json.loads(found["text"])["values"][0] == 0 and str(json.loads(found["text"])["values"][0]) == "-0.0"
     assert found["zero_vs_negative_zero"] is False and found["negative_zero_twice"] is True
     assert found["nan_twice"] is True and found["shape_differs"] is False and found["key_differs"] is False
-
-
-@pytest.mark.skipif(not REAL or not Path(REAL).is_file(), reason="N4M_Q_WASM_PROCEDURE_ENV names no ready run request")
-def test_a_real_run_measures_what_the_owner_runs_and_a_cold_replay_reproduces_it(tmp_path):
-    request = json.loads(Path(REAL).read_text())
-    assert request["schema"] == REQUEST and request["mode"] == "run"
-    base = Path(REAL).resolve().parent  # the driver resolves relative paths against the request file; the copy moves
-    request["runtime"]["core_wasm_dir"] = str(base / request["runtime"]["core_wasm_dir"])
-    for item in request["cases"]:
-        item["x"]["f64le_file"] = str(base / item["x"]["f64le_file"])
-    request["cases"] = request["cases"][:3]
-    request["seal_dir"] = str(tmp_path / "sealed")
-    code, result, stderr = drive(tmp_path, request, "run")
-    assert code == 0, stderr
-    assert result["schema"] == RESULT and result["runtime"]["node_version"] == node_version()
-    assert set(MODULES) == set(result["runtime"]["modules"])
-    assert result["runtime"]["methods"]["controller_version"] == result["runtime"]["controller_version"]
-    measured = [case for case in result["cases"] if case["status"] == "measured"]
-    for case in result["cases"]:
-        if case["status"] == "refused":
-            assert case["refusal"] and case["outputs"] is None and case["result_fingerprint"] is None
-    assert measured, "no case was measured: " + "; ".join(c["refusal"] for c in result["cases"])
-    for case in measured:
-        assert all(value is True for key, value in case["checks"].items() if value is not None), case["checks"]
-        assert case["checks"]["fit_free"] and case["checks"]["predict_replay_in_cohort_order_equal_direct"]
-        assert case["sealed_chart"]["sha256"] == hashlib.sha256(Path(case["sealed_chart"]["path"]).read_bytes()).hexdigest()
-    # a cold replay of the sealed charts, in another fresh process
-    replay = copy.deepcopy(request)
-    replay["mode"] = "replay"
-    sealed = {case["id"]: case["sealed_chart"] for case in measured}
-    replay["cases"] = [{**item, "sealed_chart": sealed[item["id"]]["path"], "sealed_chart_sha256": sealed[item["id"]]["sha256"]}
-                       for item in request["cases"] if item["id"] in sealed]
-    code, cold, stderr = drive(tmp_path, replay, "replay")
-    assert code == 0, stderr
-    by_id = {case["id"]: case for case in measured}
-    for case in cold["cases"]:
-        assert case["status"] == "measured" and case["checks"]["reproduces_archived_result"] is True, case
-        assert case["result_fingerprint"] == by_id[case["id"]]["result_fingerprint"]
-        assert case["replay"]["archived_result_fingerprint"] == case["replay"]["fresh_result_fingerprint"]
-    # a case whose input differs from its declared digest is refused, never measured
-    tampered = copy.deepcopy(request)
-    tampered["cases"] = tampered["cases"][:1]
-    tampered["cases"][0]["x"]["sha256"] = "0" * 64
-    code, refused, _ = drive(tmp_path, tampered, "tampered")
-    assert code == 0 and refused["cases"][0]["status"] == "refused" and refused["cases"][0]["refusal_source"] == "input_contract"

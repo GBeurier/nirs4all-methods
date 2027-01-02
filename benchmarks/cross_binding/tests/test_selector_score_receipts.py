@@ -7,9 +7,7 @@ promoted to the canonical reference.
 import copy
 import inspect
 import json
-import os
 import re
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -566,9 +564,6 @@ INTERVAL_TRANSFORM = {
     "pipeline": [{"operator": "n4m.roles.IntervalGenerator", "params": {"interval_size": 7, "step": 0}, "id": "transform"},
                  {"id": "observer", "operator": "qualification_capture_spectra", "params": {"output": "positional_features"}}],
 }
-INTERVAL_SCOPES = Path(os.environ.get(
-    "N4M_INTERVAL_SCOPES",
-    "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz/aggregate-current-preview/preview-merged/selection.interval"))
 
 
 def test_the_runner_attributes_both_fixed_window_cases_to_the_selector_role():
@@ -589,19 +584,3 @@ def test_the_hosted_gate_refuses_an_interval_generator_transform_as_a_selector_a
     relabelled = {**INTERVAL_TRANSFORM, "profile": "python-sdk-supervised-selection-v1", "language": "python"}
     assert "is not a Python-hosted" in refusal(relabelled, runtime(EXPECTED_VERSIONS["mdatools"], alternative="mdatools"),
                                                "third_party", "selection.interval")
-
-
-@pytest.mark.skipif(not INTERVAL_SCOPES.is_dir(), reason="the aggregate's interval archives are not mounted")
-def test_the_six_recorded_interval_scopes_are_transforms_the_selector_gate_refuses():
-    from zipfile import ZipFile
-
-    seen = 0
-    for scope in sorted(INTERVAL_SCOPES.glob("*-interval*-step*")):
-        for role in ("python-binding", "python-reference"):
-            with ZipFile(scope / f"{role}.n4a") as archive:
-                real_recipe, real_run = json.loads(archive.read("recipe.json")), json.loads(archive.read("run.json"))
-            assert real_recipe["pipeline"][0]["operator"] in {"n4m.roles.IntervalGenerator", "numpy.concatenate (ordered interval slices)"}
-            assert "profile" not in real_recipe and "reference_versions" not in real_run["runtime"]
-            assert "is not a Python-hosted" in refusal(real_recipe, real_run["runtime"], "reference", "selection.interval")
-            seen += 1
-    assert seen == 12  # six scopes, binding and reference

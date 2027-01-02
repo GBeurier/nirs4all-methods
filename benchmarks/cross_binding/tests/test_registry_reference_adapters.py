@@ -296,11 +296,11 @@ def test_on_pls_weak_orthogonal_signal():
     # Quantize only this extra control so CPU-specific exp rounding cannot
     # change the high-precision input. The registry uses the original data.
     x = np.round(generate(scenario)["x_train"] * 2**24) / 2**24
-    fit = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1]).fit(x, blocks=[8, 8, 8])
+    fit = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1], joint_basis="first_block").fit(x, blocks=[8, 8, 8])
     reconstruction = fit.fit_result_["block_reconstruction_0"]
-    # Independent 50- and 80-digit NIPALS, orthogonal filtering and joint
-    # reconstruction with the relative nPLS stop both round here.
-    assert abs(reconstruction[31, 6] - (-0.11576680444226869)) < 1e-11
+    # Independent 60- and 80-digit calculations with converged loadings. Loadings
+    # stopped at a change of 1e-14 move this value by 2e-11, outside the tolerance.
+    assert abs(reconstruction[31, 6] - (-0.11576680442227222)) < 1e-11
 
 
 def test_on_pls_two_joint_components_across_unit_sum_of_squares():
@@ -313,7 +313,7 @@ def test_on_pls_two_joint_components_across_unit_sum_of_squares():
     x = generate(case.scenario(24570))["x_train"]
 
     def fit(unit):
-        model = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1])
+        model = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1], joint_basis="first_block")
         model.fit(x * unit, blocks=[8, 8, 8])
         assert model.fit_result_["n_joint_used"] == 2
         return model.fit_result_["block_reconstruction_0"] / unit, model.transform(x * unit) / unit

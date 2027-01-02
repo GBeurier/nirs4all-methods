@@ -38,6 +38,9 @@ def _find_bench() -> tuple[Path, Path] | None:
     preset produced, the newest first); the lib is matched to the binary's own build so the
     dump comparison is bit-exact.
     """
+    if binary := os.getenv("N4M_DONOR_BENCH"):
+        path = Path(binary).resolve(strict=True)
+        return path, (path.parents[2] / "cpp/src/libn4m.so").resolve(strict=True)
     newest = {path: path.stat().st_mtime for path in REPO.glob("build/*/bench/cpp/n4m_donor_bench")}
     for binary in sorted(newest, key=newest.get, reverse=True):
         lib = binary.parents[2] / "cpp/src/libn4m.so"  # build/<tier>/cpp/src; the link names the current library

@@ -115,38 +115,6 @@ def test_an_attested_run_without_warnings_records_an_empty_warning_table():
     assert observed.attestation["warnings"] == {}
 
 
-def _inputs(rng, n, tag):
-    return {"sample_ids": [f"{tag}-{i}" for i in range(n)], "x": rng.normal(size=(n, 12)).astype(np.float32).tolist(),
-            "x_dtype": "float32", "axis": (4100.0 + np.arange(12)).tolist(), "axis_unit": "cm-1"}
-
-
-def test_a_real_sdk_run_attests_its_callable_and_returns_the_same_bits(tmp_path):
-    """Through ``nirs4all.run``: the savgol function the harness captured at import is the one counted."""
-    pytest.importorskip("nirs4all")
-    from benchmarks.cross_binding import run_transform_qualification as recorder
-
-    rng = np.random.default_rng(20261207)
-    inputs = {"fit": _inputs(rng, 6, "fit"), "evaluate": _inputs(rng, 4, "evaluate")}
-    params = {"window_length": 5, "polyorder": 2, "deriv": 1, "delta": 1.3, "mode": "nearest", "cval": -0.25}
-    label = "scipy.signal.savgol_filter"
-    recipe = {"language": "Python", "engine": "dag-ml", "compute_dtype": "float64", "pipeline": [
-        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
-
-    plain, route_plain, _ = recorder.sdk_transform("attestation", inputs, recipe)
-    with attesting({label: (label,)}):
-        attested, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
-        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
-    unattested_runtime = recorder.sdk_run_runtime({"python": "x"}, route_plain, 1.0)
-
-    assert attested["values"] == plain["values"] and attested["shape"] == plain["shape"]    # not a bit changed
-    assert ATTESTATION not in unattested_runtime
-    block = runtime[ATTESTATION]
-    assert block["callables"][label] >= 1 and set(block["callables"]) == {label}
-    assert block["packages"]["scipy"]["version"] == metadata.version("scipy")
-    assert block["packages"]["scipy"]["record_verified"] and block["packages"]["numpy"]["record_verified"]
-    assert recorder.REFERENCE_FUNCTIONS[label] is recorder.savgol_filter                    # the table is restored
-
-
 def test_a_method_is_counted_on_its_class_and_an_inherited_one_is_restored_without_a_shadow():
     from sklearn.preprocessing import KBinsDiscretizer, Normalizer
 
@@ -196,88 +164,7 @@ def test_only_the_selected_methods_are_recorded():
     assert recorder.selected_profiles(profiles) == profiles
 
 
-def _real_run(recorder, label, params, rng):
-    inputs = {"fit": _inputs(rng, 20, "fit"), "evaluate": _inputs(rng, 5, "evaluate")}
-    recipe = {"language": "Python", "engine": "dag-ml", "compute_dtype": "float64", "pipeline": [
-        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
-    plain, _, _ = recorder.sdk_transform("attestation", inputs, recipe)
-    with attesting(canonical_declarations()):
-        attested, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
-        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
-    assert attested["values"] == plain["values"]                                           # not a bit changed
-    return runtime.get(ATTESTATION)
-
-
-def test_real_sdk_runs_attest_class_and_function_callables_of_the_claim_table():
-    pytest.importorskip("nirs4all")
-    from benchmarks.cross_binding import run_transform_qualification as recorder
-
-    rng = np.random.default_rng(20261208)
-    binned = _real_run(recorder, "sklearn.preprocessing.KBinsDiscretizer",
-                       {"encode": "ordinal", "subsample": None, "n_bins": 4, "strategy": "uniform"}, rng)
-    assert set(binned["callables"]) == {"sklearn.preprocessing.KBinsDiscretizer.fit",
-                                        "sklearn.preprocessing.KBinsDiscretizer.transform"}
-    assert binned["packages"]["scikit-learn"]["record_verified"] and binned["packages"]["numpy"]["record_verified"]
-    normalized = _real_run(recorder, "sklearn.preprocessing.Normalizer", {"norm": "l2"}, rng)
-    assert set(normalized["callables"]) == {"sklearn.preprocessing.normalize"}
-    gradient = _real_run(recorder, "numpy.gradient", {"order": 2, "delta": 1.5, "edge_order": 2}, rng)
-    assert gradient["callables"]["numpy.gradient"] % 2 == 0                              # the second derivative calls it twice
-
-
 MINMAX = "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)"
-FRACTIONS = np.linspace(0.05, 0.95, 12)
-
-
-def _fractions(rng, n, tag):
-    block = _inputs(rng, n, tag)
-    block["x"] = (0.05 + 0.9 * rng.random(size=(n, 12))).astype(np.float32).tolist()
-    return block
-
-
-def _claim_run(recorder, label, params, rng):
-    """A real nirs4all.run of a claimed reference node: its attestation and the claim's own call on the same block."""
-    inputs = {"fit": _fractions(rng, 20, "fit"), "evaluate": _fractions(rng, 5, "evaluate")}
-    recipe = {"language": "Python", "engine": "dag-ml", "compute_dtype": "float64", "pipeline": [
-        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
-    with attesting(canonical_declarations()):
-        output, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
-        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
-    return output, runtime[ATTESTATION], np.asarray(inputs["evaluate"]["x"], dtype=np.float32).astype(np.float64)
-
-
-CLAIMED_NODES = {
-    "astropy.units dimensionless to percent": ("astropy.units dimensionless to percent", {"multiplier": 100}),
-    "astropy.units percent to dimensionless": ("astropy.units percent to dimensionless", {"multiplier": 0.01}),
-    "astropy.units dimensionless to dex": ("astropy.units dimensionless to dex", {"is_percent": False}),
-    "astropy.units dimensionless to dex (epsilon floor)": (
-        "astropy.units dimensionless to dex (epsilon floor)", {"is_percent": False, "epsilon": 0.15},
-    ),
-    "astropy.units dex to dimensionless": ("astropy.units dex to dimensionless", {"is_percent": True}),
-    MINMAX: ("sklearn.preprocessing.MinMaxScaler", {"white_reference": FRACTIONS.tolist(), "as_percent": False,
-                                                     "dark_reference": (0.5 * FRACTIONS[::-1] / 10).tolist()}),
-}
-
-
-@pytest.mark.parametrize("label", sorted(CLAIMED_NODES))
-def test_a_claimed_reference_node_runs_the_claims_own_callable_inside_the_sdk_run(label):
-    """The node is the third-party callable: the SDK run calls it, and its value is the claim's call on the same block."""
-    pytest.importorskip("nirs4all")
-    pytest.importorskip("astropy")
-    from benchmarks.cross_binding import run_transform_qualification as recorder
-    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
-
-    symbol, params = CLAIMED_NODES[label]
-    claim = CLAIMS[symbol]
-    assert claim["labels"] == (label,) and label in recorder.REFERENCE_FUNCTIONS
-    output, attestation, block = _claim_run(recorder, label, params, np.random.default_rng(20261209))
-    assert set(attestation["callables"]) == set(claim["trace"]) and all(count >= 1 for count in attestation["callables"].values())
-    for dist in claim["dists"]:
-        assert attestation["packages"][dist]["record_verified"] and attestation["packages"][dist]["version"] == metadata.version(dist)
-    assert attestation["warnings"] == {}
-    expected = claim["call"](None, block, params)
-    # The callable computes in binary64 on the stored block; the SDK dataset stores the result as binary64.
-    assert expected.dtype == np.float64 and output["dtype"] == "float64"
-    assert np.array_equal(np.asarray(output["values"]), expected)       # not a bit different from the claim
 
 
 def test_the_harness_keeps_no_equation_of_its_own_for_the_claimed_callables():

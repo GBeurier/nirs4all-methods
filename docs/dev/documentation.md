@@ -59,7 +59,6 @@ covers the pinned environments for collecting new measurements.
 After a build, run the browser tests with Playwright and Chromium installed.
 
 ```bash
-N4M_COMPARISON_SITE="$PWD/docs/_build/html" python -m pytest -q -rs \
-  benchmarks/cross_binding/tests/test_fixture_labels_browser.py \
-  benchmarks/cross_binding/tests/test_dashboard_display.py
+N4M_REQUIRE_REFERENCES=1 N4M_COMPARISON_SITE="$PWD/docs/_build/html" \
+  python -m pytest -q -rfE benchmarks/cross_binding/browser
 ```

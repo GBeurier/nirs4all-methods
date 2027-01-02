@@ -23,14 +23,9 @@ A parity scenario is the tuple
   blas+omp), a binding tier (`python_tier1/2`, R, MATLAB, …), or an external
   reference (`ref_python_scikit_learn`, `ref_python_nirs4all`, `ref_r_pls`, …).
 
-Scenarios are materialised as rows in the cross-binding result CSVs
-(`benchmarks/cross_binding/results/`):
-
-- `full_matrix.csv` + `dashboard_refresh_*.csv` (PLS family, via
-  `benchmarks/cross_binding/orchestrator.py` + `benchmarks/parity_timing/registry.py`).
-- the donor refreshes (`dashboard_refresh_*_n4m_fixtures.csv`,
-  `*_donor_timing.csv`, `*_donor_binding.csv`, `*_donor_reference.csv`) via
-  `donor_ops.py` + `bench_donor_{timing,binding_timing,reference_timing}.py`.
+The [campaign](../benchmarks/campaign/README.md) records the inputs and
+outputs for each scenario. The binding tests use the same donor parameters
+as the native benchmark through `benchmarks/cross_binding/donor_ops.py`.
 
 ## The two parity relations
 

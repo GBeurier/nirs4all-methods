@@ -3,6 +3,7 @@
 
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,6 +15,11 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 
 from benchmarks.cross_binding import profile_sdk_operator_timing as timing
+
+
+@pytest.fixture(autouse=True)
+def sdk(monkeypatch):
+    monkeypatch.setitem(sys.modules, "nirs4all", SimpleNamespace(run=lambda: None))
 
 
 class Operator(TransformerMixin, BaseEstimator):

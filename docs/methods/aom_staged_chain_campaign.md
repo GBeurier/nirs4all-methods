@@ -172,10 +172,6 @@ Savitzky–Golay filters use zeros beyond the spectrum. In the first and last ha
 smoothing can change the level and derivatives can retain an offset. Remove offsets before
 filtering or omit the affected channels afterwards.
 
-The [portable workflow
-qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
-covers a complete sequence of explicitly declared stages.
-
 ### Implementation
 
 `n4m.model_selection.aom_campaign.aom_staged_chain_campaign` and the named DAG-ML staged recipe. The portable C++ workflow calls the DAG coordinator and the Methods batch-scoring and fixed-refit roles.

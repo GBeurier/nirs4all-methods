@@ -72,19 +72,22 @@ def test_direct_standardization_at_the_rank_boundary_is_the_pseudo_inverse_solut
     There the native agrees with numpy.linalg.pinv and scikit-learn LinearRegression (gelsd) within the budget, and
     pycaltransfer differs from both by the same 2 to 5 budget units as from the native.
     """
+    from scipy.linalg import helmert
     from sklearn.linear_model import LinearRegression
 
     source, target, evaluate, *_ = _pairs(width, noise=noise)
     native = transfer.native_transfer(
         "DirectStandardization", source, target, evaluate, fit_intercept=True
     )
-    centred = source - source.mean(axis=0)
-    mapping = np.linalg.pinv(centred) @ (target - target.mean(axis=0))
+    # The intercept removes exactly one direction. Use orthonormal contrasts
+    # so a rounded column mean cannot appear as a 32nd singular direction.
+    contrasts = helmert(len(source))
+    mapping = np.linalg.pinv(contrasts @ source) @ (contrasts @ target)
     offset = target.mean(axis=0) - source.mean(axis=0) @ mapping
     assert runtime.compare(native, evaluate @ mapping + offset).within_budget
-    assert runtime.compare(
-        native, LinearRegression().fit(source, target).predict(evaluate)
-    ).within_budget
+    model = LinearRegression().fit(source, target)
+    assert model.rank_ == len(source) - 1
+    assert runtime.compare(native, model.predict(evaluate)).within_budget
 
 
 def test_direct_standardization_without_intercept_is_the_pseudo_inverse_solution():

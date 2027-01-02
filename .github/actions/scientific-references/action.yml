@@ -1,0 +1,125 @@
+name: Scientific references
+description: Prepare the R and Octave hosts, stock fANOVA, OnPLS and the selector sources.
+inputs:
+  python:
+    description: Python 3.11 for the registry
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+      id: reference-environment
+      with:
+        micromamba-version: "2.0.5-0"
+        environment-name: n4m-reference
+        init-shell: none
+        create-args: >-
+          --override-channels -c conda-forge
+          r-base=4.3.3=hc28aa72_21
+          r-recommended=4.3=r43hd8ed1ab_1007
+          r-matrix=1.6_5=r43he966344_1
+          r-mass=7.3_60.0.1=r43hb1dbf0f_1
+          r-mgcv=1.9_3=r43h2ae2be5_0
+          r-survival=3.8_3=r43h2b5f3a1_0
+          r-fs=1.6.6=r43h93ab643_0
+          r-curl=7.0.0=r43h10955f1_0
+          octave=10.3.0=he2007bc_0
+
+    - name: Select locked R and Octave
+      env:
+        REGISTRY_PYTHON: ${{ inputs.python }}
+        REFERENCE_PREFIX: ${{ steps.reference-environment.outputs.environment-path }}
+      shell: bash
+      run: |
+        "$REFERENCE_PREFIX/bin/Rscript" --vanilla -e 'stopifnot(getRversion() == "4.3.3")'
+        OCTAVE_HOME="$REFERENCE_PREFIX" "$REFERENCE_PREFIX/bin/octave-cli" \
+          --no-gui --quiet --norc --eval 'assert(strcmp(version(), "10.3.0"));'
+        echo "$REFERENCE_PREFIX/bin" >> "$GITHUB_PATH"
+        dirname "$REGISTRY_PYTHON" >> "$GITHUB_PATH"
+        {
+          echo "N4M_RSCRIPT=$REFERENCE_PREFIX/bin/Rscript"
+          echo "CAMPAIGN_R_MDAT016_LIBS=$RUNNER_TEMP/mdatools016"
+          echo "N4M_R_ENV=$REFERENCE_PREFIX"
+          echo "OCTAVE_HOME=$REFERENCE_PREFIX"
+          echo "OCTAVE_EXEC_HOME=$REFERENCE_PREFIX"
+          echo "N4M_OCTAVE=$REFERENCE_PREFIX/bin/octave-cli"
+          echo "N4M_VSN_OCTAVE=$REFERENCE_PREFIX/bin/octave-cli"
+          echo "OCTAVE_EXECUTABLE=$REFERENCE_PREFIX/bin/octave-cli"
+        } >> "$GITHUB_ENV"
+
+    - name: Install the system build toolchain
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          gcc-12 g++-12 gfortran ninja-build cmake libuv1-dev libcurl4-openssl-dev \
+          libopenblas-pthread-dev liblapacke-dev libssl-dev libxml2-dev libglpk-dev libgsl-dev fp-compiler libarchive-tools
+
+    - name: Install the locked Octave statistics reference dependency
+      env:
+        CC: /usr/bin/gcc-12
+        CXX: /usr/bin/g++-12
+      shell: bash
+      run: |
+        export N4M_OCTAVE_STATISTICS_ARCHIVE="$RUNNER_TEMP/statistics-1.7.7.tar.gz"
+        curl --fail --location --retry 3 --max-time 120 \
+          https://github.com/gnu-octave/statistics/releases/download/release-1.7.7/statistics-1.7.7.tar.gz \
+          --output "$N4M_OCTAVE_STATISTICS_ARCHIVE"
+        printf '%s  %s\n' cef3c090aee13eaad50b4b9beb2f003e8756cbf018d2be7233326de9696cdf7e \
+          "$N4M_OCTAVE_STATISTICS_ARCHIVE" | sha256sum --check
+        octave-cli --no-gui --quiet --norc --eval \
+          "pkg('install', '-local', getenv('N4M_OCTAVE_STATISTICS_ARCHIVE')); pkg('load', 'statistics'); installed = pkg('list', 'statistics'); assert(strcmp(installed{1}.version, '1.7.7')); assert(exist('ranksum', 'file') == 2);"
+
+    - name: Build the locked stock fANOVA reference
+      env:
+        CC: /usr/bin/gcc-12
+        CXX: /usr/bin/g++-12
+      shell: bash
+      run: |
+        tools="$RUNNER_TEMP/n4m-fanova-build"
+        target="$RUNNER_TEMP/n4m-fanova-reference"
+        python -m venv "$tools"
+        "$tools/bin/python" -m pip install 'setuptools==69.5.1' 'wheel==0.45.1' 'swig==3.0.12'
+        PATH="$tools/bin:/usr/bin:/bin" "$tools/bin/python" -m pip install \
+          --no-build-isolation --no-deps --require-hashes --target "$target" \
+          -r parity/environments/fanova-references.lock
+        echo "N4M_FANOVA_REFERENCE_DIR=$target" >> "$GITHUB_ENV"
+
+    - name: Check out the pinned upstream OnPLS reference
+      shell: bash
+      run: |
+        # stock_latent verifies the source file digests before loading it.
+        revision=4ba52aa183eeadecd83edc4f56deb24a3d24d61e
+        source_dir="$RUNNER_TEMP/onpls"
+        git init "$source_dir"
+        git -C "$source_dir" fetch --no-tags --depth=1 https://github.com/tomlof/OnPLS.git "$revision"
+        git -C "$source_dir" checkout --detach "$revision"
+        test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
+        echo "N4M_ONPLS_SOURCE=$source_dir" >> "$GITHUB_ENV"
+
+    - name: Install the authors' selector references
+      shell: bash
+      run: |
+        archive="$RUNNER_TEMP/gui_spa.zip"
+        refs="$RUNNER_TEMP/selector-references"
+        curl -fsSL --retry 3 https://www.ele.ita.br/~kawakami/spa/gui_spa.zip -o "$archive"
+        printf '%s  %s\n' 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8 "$archive" | sha256sum --check
+        mkdir -p "$refs/gui_spa"
+        unzip -q "$archive" spa.m projections_qr.m validation.m -d "$refs/gui_spa"
+        mkdir -p "$refs"/{genpls,vissa_S,itoolbox}
+        curl -fsSL --retry 3 https://sid.erda.dk/share_redirect/adxjtgK76l -o "$refs/leardi.zip"
+        curl -fsSL --retry 3 https://downloads.sourceforge.net/project/multivariate-analysis/VISSA/VISSA.rar -o "$refs/VISSA.rar"
+        curl -fsSL --retry 3 https://codeload.github.com/ucph-chemometrics/iToolbox/zip/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba -o "$refs/itoolbox.zip"
+        (
+          cd "$refs"
+          sha256sum --check <<'SUMS'
+        089298d40db50718c1c77c59d0c8ba0390c65eba3d919ece26fd18c6bf0e9e77  leardi.zip
+        4a985b0e539fd9cab27c5119ecb98ade70672558f4eaba478cb4debbaf371052  VISSA.rar
+        6260f2985eee624b03d39be9c97dbf17f62125194afb9c13c3b9c0317c08177b  itoolbox.zip
+        SUMS
+          unzip -p leardi.zip genpls.zip > genpls.zip
+          unzip -q genpls.zip -d genpls
+          bsdtar -xf VISSA.rar -C vissa_S --strip-components 1 'VISSA/*.m'
+          unzip -qj itoolbox.zip '*/iToolbox/*.m' -d itoolbox
+        )
+        echo "N4M_SELECTOR_REFERENCES=$refs" >> "$GITHUB_ENV"

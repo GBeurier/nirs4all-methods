@@ -118,6 +118,11 @@ The native procedure shares grouped means with statistical diagnostics and the d
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/row_distances.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
 
+## Qualification
+
+The primary reference uses SciPy cdist on sample means or first rows with NumPy summaries (composed stock primitives).
+Balanced groups of four. Euclidean distances, mean or first row centre, sample and global summaries.
+
 ## Catalog note
 
 Measure each replicate against its sample centre.

@@ -1,10 +1,10 @@
-# Parity references — donors, dependencies, and how to avoid matrix holes
+# External references
 
 External references are independent implementations with named library and runtime
 versions. Methods and its SDKs and bindings form one implementation family.
 Original operators use independently calculated expectations on controlled cases.
 The [qualification protocol](SCIENTIFIC_QUALIFICATION.md) describes the comparisons,
-fixtures and release checks. It lists missing work alongside measured results.
+fixtures and release checks.
 
 ## Row L2 normalization (project 1.3.16)
 
@@ -155,47 +155,15 @@ the exported latent structure; raw-input pipeline coefficients reproduce the
 pipeline predictions (1e-10 relative); profile Spearman matrices equal
 `scipy.stats.spearmanr` 1.15.3 on tied data.
 
-## Setup (one command)
+## Reference environments
 
-```bash
-N4M_R_ENV=/home/delete/miniconda3/envs/pls4all_r scripts/setup_parity_references.sh
-```
-
-Installs all reference dependencies into the parity venv + R env and finishes by
-running the doctor with `--strict`. Idempotent.
-
-## Doctor (verify before any sweep / in CI)
-
-```bash
-N4M_R_ENV=/home/delete/miniconda3/envs/pls4all_r \
-  parity/python_generator/.venv/bin/python parity/scripts/check_references.py --strict
-```
-
-Prints, per dependency layer, what is installed; exits non-zero (with `--strict`)
-if any **required** reference dependency is missing. `--json` for machine output.
-
-## Dependency layers
-
-| Layer | Where | What |
-|---|---|---|
-| **Python references** | parity venv (`parity/python_generator/.venv`) | `scikit-learn`, `numpy`, `scipy`, `auswahl` (RandomFrog/IRF/VIP_SPA/VISSA), `pyswarms` (BinaryPSO), `tensorly` (N-PLS), `ikpls`, `diPLSlib==2.5.0` (di_pls — pinned; the registry shims target this API) |
-| **R references** | `$N4M_R_ENV` (R 4.3.x) | `plsVarSel`, `enpls`, `multiblock`, `plsRglm`, `plsRcox`, `chemometrics`, `JICO`, `ropls`, `mixOmics`, `sgPLS`, `mdatools`, `mboost`, `softImpute`, `survival`, `survAUC`, `rms`, `permute`, `prospectr`, `pls`, `spls`, `OmicsPLS`, `kernlab`, `corpcor`, `genalg`, `baseline`, `EMSC`, `wavelets`, `plsdepot`, `mvdalab`, `HDANOVA`, `multiway` |
-| **Octave / libPLS** | Octave (from `$N4M_R_ENV` or system) + vendored `bindings/octave/libPLS_1.95` (called via a **one-shot `octave-cli --eval`**, not a persistent oct2py session) | `ecr` (Elastic Component Regression), `cars` (CARS selector) |
-
-### Notes / footguns
-
-- **`OCTAVE_HOME` is required for a conda/relocatable Octave.** Without it, `octave-cli`
-  cannot find its standard m-file library and `version`/`pkg` are undefined, which makes
-  the bridge fail. `_resolve_octave()` (registry) and the doctor derive `OCTAVE_HOME` as the
-  prefix above `bin/octave-cli` automatically; override with `OCTAVE_EXECUTABLE` / `OCTAVE_HOME`.
-  The libPLS bridge uses a **one-shot `octave-cli --eval`** (`_octave_run_libpls`); a persistent
-  `oct2py` session stalls on Octave 10, so `oct2py` is now **optional/unused**.
-- Python `mbpls` is installed in its locked scikit-learn environment. Its
-  regression-superweight profile is compared with the declared Westerhuis block scaling.
-- The registry runs Rscript for the pinned R references. The per-method
-  catalog declares the published profile and sources that qualify it.
-- Frozen SDK-origin fixtures document regression behavior during the port.
-  They do not establish independent reference parity.
+Use the [test instructions](../docs/dev/testing.md) and the [campaign runbook](../benchmarks/campaign/README.md).
+The [Python test lock](environments/python-tests.lock) pins the current packages.
+The [R installer](environments/registry-r-v1.R) separates the two releases of mdatools and caret.
+The [family installer](environments/install-family-references.sh) sets up the published profiles.
+The [extra test references](environments/install-test-references.sh) include the
+earlier scikit-learn interface for pycaltransfer and the pinned auswahl checkout.
+Each author source stays in the qualification directory outside the repository.
 
 ## Native-only verdicts
 

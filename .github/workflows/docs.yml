@@ -39,7 +39,26 @@ permissions:
   id-token: write
 
 jobs:
+  science:
+    runs-on: ubuntu-latest
+    env:
+      N4M_REQUIRE_REFERENCES: "1"
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r docs/requirements.txt pytest pyyaml ruff numpy jsonschema
+      - name: Build the library for the public Python signatures
+        run: |
+          cmake --preset dev-release
+          cmake --build --preset dev-release --parallel 4 --target n4m_c
+          echo "N4M_LIB_PATH=$PWD/build/dev-release/cpp/src/libn4m.so" >> "$GITHUB_ENV"
+      - run: python -m pytest -q -rfE docs/_extras
+
   build:
+    env:
+      N4M_REQUIRE_REFERENCES: "1"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
@@ -58,26 +77,6 @@ jobs:
 
       - name: Scientific overlays — reject duplicate dict keys
         run: python -m ruff check docs/_extras/scientific_*.py --select F601
-
-      - name: Generated method-science corpus gates
-        run: |
-          # The scientific-coverage gate regenerates to two empty temporary
-          # directories, verifies byte-idempotence, the current catalog,
-          # public source-level binding signatures, preserved snapshots and
-          # the checked-in corpus.  The ABI-1 lint remains a focused negative
-          # regression test for historical C-family prefixes.
-          python -m pytest \
-            docs/_extras/test_comparison_evidence.py \
-            docs/_extras/test_comparison_archive_timings.py \
-            docs/_extras/test_methods_doc_lint.py \
-            docs/_extras/test_large_data.py \
-            docs/_extras/test_reference_problems.py \
-            docs/_extras/test_method_navigation.py \
-            docs/_extras/test_method_page_bindings.py \
-            docs/_extras/test_method_scientific_coverage.py \
-            scripts/tests/test_stage_qualified_site.py \
-            scripts/tests/test_pack_methods_pages.py \
-            docs/_extras/test_withdraw_legacy_results.py -q
 
       - name: Stage shared comparison browser
         if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch' || inputs.reference_campaign
@@ -142,7 +141,7 @@ jobs:
         run: |
           python -m pip install 'playwright>=1.58,<2'
           python -m playwright install --with-deps chromium
-          python -m pytest -q benchmarks/cross_binding/tests/test_dashboard_display.py docs/_extras/test_comparison_evidence.py
+          python -m pytest -q -rfE benchmarks/cross_binding/browser
 
       - name: Withdraw legacy runs from the publication copy and pack the remaining archives
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.reference_campaign
@@ -158,7 +157,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-    needs: build
+    needs: [build, science]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

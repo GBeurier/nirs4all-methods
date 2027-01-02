@@ -97,9 +97,8 @@ python docs/_extras/generate_scientific_reference_index.py --check
 make docs-html
 python -m pip install playwright
 python -m playwright install chromium
-N4M_COMPARISON_SITE="$PWD/docs/_build/html" python -m pytest -q -rs \
-  benchmarks/cross_binding/tests/test_fixture_labels_browser.py \
-  benchmarks/cross_binding/tests/test_dashboard_display.py
+N4M_REQUIRE_REFERENCES=1 N4M_COMPARISON_SITE="$PWD/docs/_build/html" \
+  python -m pytest -q -rfE benchmarks/cross_binding/browser
 ```
 
 When editing a role declaration, regenerate the native estimator manifest
@@ -113,7 +112,7 @@ for generator in python_roles r_roles js_roles matlab_roles role_coverage; do
 done
 ```
 For an intentional C ABI change use the
-[release gates](docs/dev/release_process.md#pre-release-gates-release-blockers).
+[release gates](docs/dev/release_process.md#checks-before-release).
 Use the platform's native library filename if it differs from `libn4m.so`.
 Check affected runtime and package profiles using the [testing guide](docs/dev/testing.md).
 

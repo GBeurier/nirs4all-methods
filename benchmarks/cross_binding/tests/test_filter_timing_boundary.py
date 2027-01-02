@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 
 pytest.importorskip("n4m")
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.remeasure_filter_timings import (
     operator_clock,

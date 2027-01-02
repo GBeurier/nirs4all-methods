@@ -198,10 +198,6 @@ aom_pop.aom_chain_screen_refit:
     smoothing can change the level and derivatives can retain an offset. Remove offsets before
     filtering or omit the affected channels afterwards.
 
-    The [portable workflow
-    qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
-    covers explicit chains, head grids and retention quotas.
-
 aom_pop.aom_chain_sweep:
   purpose: >-
     Compare a grid of preprocessing chains and regression settings using fold-local prediction errors.
@@ -599,10 +595,6 @@ aom_pop.aom_staged_chain_campaign:
     Savitzky–Golay filters use zeros beyond the spectrum. In the first and last half-window,
     smoothing can change the level and derivatives can retain an offset. Remove offsets before
     filtering or omit the affected channels afterwards.
-
-    The [portable workflow
-    qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
-    covers a complete sequence of explicitly declared stages.
 
 aom_pop.aom_sweep:
   purpose: Identify a linear preprocessing and regression configuration from a predefined candidate bank.

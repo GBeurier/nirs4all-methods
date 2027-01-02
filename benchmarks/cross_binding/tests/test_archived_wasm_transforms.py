@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     HOST,

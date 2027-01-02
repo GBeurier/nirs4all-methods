@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 
 pytest.importorskip("n4m")
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding import remeasure_diagnostic_timings as timing
 

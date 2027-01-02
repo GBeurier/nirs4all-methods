@@ -1,10 +1,6 @@
 """A named-axis host's owner axis is compared with the reference run it was staged against."""
 
 import copy
-import json
-import os
-import shutil
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -199,52 +195,6 @@ def test_a_different_dataset_is_refused_outright(monkeypatch, tmp_path):
     host["datasetSha256"] = "other"
     with pytest.raises(ValueError, match="Different method or input"):
         check(monkeypatch, tmp_path, host)
-
-
-# Real archives: the staged hosts of the typed spectral cases, reread through Core. The suite never writes to them.
-STAGE = os.environ.get("N4M_NAMED_AXIS_REFERENCE_STAGE")
-NODE = os.environ.get("N4M_NAMED_AXIS_REFERENCE_NODE") or shutil.which("node")
-needs_stage = pytest.mark.skipif(
-    not (STAGE and NODE and (Path(STAGE) / "runtime/yaml/index.js").is_file()),
-    reason="needs N4M_NAMED_AXIS_REFERENCE_STAGE (a staged preview with runtime/{core,yaml}) and node")
-
-
-def stage_entries():
-    entries = {METHOD: json.loads((Path(STAGE) / "index.json").read_bytes())[METHOD]}
-    for scenario in entries[METHOD]["scenarios"]:
-        scenario["canonicalReferenceOperand"] = "reference"
-    return entries
-
-
-@needs_stage
-def test_the_real_staged_hosts_pass_against_the_astropy_reference():
-    entries = stage_entries()
-    pipeline_reference_checks.add_reference_checks(Path(STAGE).resolve(), entries, node=NODE)
-    rows = [row for scenario in entries[METHOD]["scenarios"] for row in scenario["variants"]]
-    assert len(rows) == 4 * 5
-    assert {row["referenceCheck"] for row in rows} == {"pass"}
-    assert {row["referenceDelta"]["metric"] for row in rows} == {"Max absolute spectral difference"}
-    assert all("Comparison axis" in row["note"] and "unavailable" not in row["note"] for row in rows)
-
-
-@needs_stage
-def test_a_misaligned_real_octave_archive_loses_only_its_own_check(monkeypatch):
-    entries, read = stage_entries(), pipeline_reference_checks.read_archives
-
-    def misaligned(paths, *args, **kwargs):
-        records = read(paths, *args, **kwargs)
-        for path, item in zip(paths, records, strict=True):
-            if path.name.startswith("octave") and path.parent.name == "nm-to-cm-1-density-false":
-                item["result"]["outputs"][0]["axis"][2] += 1e-6
-        return records
-
-    monkeypatch.setattr(pipeline_reference_checks, "read_archives", misaligned)
-    pipeline_reference_checks.add_reference_checks(Path(STAGE).resolve(), entries, node=NODE)
-    checks = {scenario["id"]: [row.get("referenceCheck") for row in scenario["variants"]]
-              for scenario in entries[METHOD]["scenarios"]}
-    assert sum(values.count(None) for values in checks.values()) == 1
-    assert checks["nm-to-cm-1-density-false"].count(None) == 1
-    assert all(value in {None, "pass"} for values in checks.values() for value in values)
 
 
 def adopted_reference():

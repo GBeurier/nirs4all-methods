@@ -69,7 +69,7 @@ package manifests, or build inputs require fresh measurements.
 
 The publisher checks that each catalog method has a passing SDK
 scenario, the documented limits are retained, and all linked archives ship.
-The [SDK release matrix](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-release-matrix)
+The [SDK release matrix](https://github.com/GBeurier/nirs4all-methods/blob/main/scripts/sdk_release_matrix.py)
 must also be complete. Each catalog method needs a qualifying SDK test scope.
 Each scope needs a covered paired reference, portable baseline build, binding
 route, identified accelerated CPU build and declared secondary references.

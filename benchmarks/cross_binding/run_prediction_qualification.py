@@ -18,13 +18,12 @@ from dataclasses import replace
 from functools import cache
 from importlib.metadata import version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import n4m
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import lib, library_path
-from nirs4all.data import SpectroDataset
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
@@ -118,6 +117,9 @@ from benchmarks.parity_timing.registry import (
     _RobustPlsChemometricsReference,
     mbpls_scikit_learn_compat,
 )
+
+if TYPE_CHECKING:
+    from nirs4all.data import SpectroDataset
 
 EXTENDED_MODELS = {
     "ridge_pls": {
@@ -911,6 +913,8 @@ def materialize_prediction_dataset(
     case: str, inputs: dict, recipe: dict
 ) -> SpectroDataset:
     """Materialize the recorded fit and evaluation partitions in the SDK."""
+    from nirs4all.data import SpectroDataset
+
     data = SpectroDataset(case)
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
@@ -1517,6 +1521,8 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
 
 
 def main() -> int:
+    import nirs4all
+
     parser = argparse.ArgumentParser(description=__doc__)
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument("--out", type=Path)

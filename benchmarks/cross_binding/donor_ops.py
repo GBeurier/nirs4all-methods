@@ -10,8 +10,7 @@ through the two Python binding tiers —
   * raw      → `n4m.python.<fn>(...)`        (dashboard backend `python_tier1`)
   * idiomatic→ `n4m.sklearn.<Class>(...)`    (dashboard backend `python_tier2`)
 
-`bench_donor_binding_timing.py` consumes these specs to time both tiers and
-assert raw↔idiomatic parity. Because both tiers wrap the identical ABI seeded
+`tests/test_donor_binding_specs.py` compares the raw and idiomatic calls. Because both tiers wrap the identical ABI seeded
 the same way, their outputs are bit-exact whenever the params match, so the
 raw↔idiomatic parity gate is a sharp detector of any per-tier param drift.
 
@@ -127,9 +126,7 @@ class DonorOpSpec:
 # ---------------------------------------------------------------------------
 # Dashboard naming. A few bench-op ids differ from the dashboard method names
 # the fixture rows use (the n4m_tests group names dropped the category prefix
-# for the spectral augmenters, kept the long form for others). This is the
-# reverse of `bench_donor_timing.DASHBOARD_TO_BENCH`, kept here so the binding
-# rows key onto the SAME dashboard algorithm as the C++ tier (no new algos).
+# for the spectral augmenters and kept the long form for others).
 # ---------------------------------------------------------------------------
 _DASHBOARD_ALIAS: dict[str, str] = {
     "aug_edge_curve": "aug_edge_curvature",
@@ -573,7 +570,10 @@ def run_raw(spec: DonorOpSpec, inp: dict[str, Any], seed: int) -> np.ndarray:
             kw["wavelengths"] = inp["wl"]
         out = fn(X, seed=seed, **kw)
     elif spec.category == "pp":
-        if spec.bench_id == "pp_osc":
+        if spec.bench_id == "pp_crop":
+            # The direct C call reserves -1 for an open end. The donor uses [1, p-1).
+            out = fn(X, start=kw["start"], end=X.shape[1] + kw["end"])
+        elif spec.bench_id == "pp_osc":
             out = fn(X, inp["y"], **kw)
         elif spec.bench_id == "pp_resampler":
             wl = inp["wl"]

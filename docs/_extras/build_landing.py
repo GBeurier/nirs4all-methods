@@ -6,8 +6,7 @@ dashboard-friendly shape and emits a compact JSON blob. The blob is injected int
 `docs/_templates/comparison.html` at sphinx-build time via the
 `bench_data_json` html_context variable populated by `conf.py:setup()`.
 
-Same column-naming and parity-icon conventions as `render_docs.py` so
-the dashboard agrees with the per-page markdown tables.
+Column names and parity icons match the method tables.
 """
 from __future__ import annotations
 
@@ -33,8 +32,7 @@ from selection_parity_policy import (
 )
 
 
-# Same canonical orderings & display labels as render_docs.py — kept in
-# sync deliberately so dashboard column ids match the markdown tables.
+# Keep the dashboard column IDs in the order used in the method tables.
 BACKEND_DISPLAY: dict[str, str] = {
     "registry_pls4all": "pls4all.registry",
     "cpp":          "pls4all.cpp",     # gets a build suffix
@@ -109,7 +107,7 @@ BACKEND_LONG: dict[str, tuple[str, str, str]] = {
     "matlab_pls":   ("MATLAB/Octave", "external",           "Octave statistics `plsregress` (SIMPLS, plain PLS only)"),
 }
 
-# Column ordering — matches render_docs.py canonical order.
+# Build order for C++ columns.
 CPP_BUILD_ORDER = ["dev-release", "blas-on", "omp-on", "blas-omp", "cuda-on"]
 BACKEND_ORDER = [
     "registry_pls4all",

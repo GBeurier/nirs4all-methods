@@ -16,15 +16,6 @@ residual sum of squares and the second-difference penalty zero. Both
 terms are nonnegative, so the line minimizes the objective. The stopping
 decision depends on the signs of residuals at the active channels.
 
-To examine this case, supply the paired `.n4a` archives, the Core JavaScript
-entry point and an environment with `mpmath`. The
-[diagnostic](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/diagnose_airpls_stopping.py)
-uses high-precision arithmetic to check the iteration.
-
-```bash
-python -m benchmarks.cross_binding.diagnose_airpls_stopping \
-  --binding ./python-binding.n4a --reference ./python-reference.n4a \
-  --core-sdk "$CORE_SDK"
-```
+High-precision arithmetic confirmed this reading of the iteration.
 
 See the [AirPLS method page](../methods/pp_airpls.md) for the operator and its comparison table.

@@ -20,6 +20,7 @@ attrs==26.2.0 \
     --hash=sha256:8ce5fc34601b12750c76ec11f80e940ae90a292b2f881d7f20a2a5a7a6a5f410
     # via
     #   jsonschema
+    #   pyswarms
     #   referencing
 cloudpickle==3.1.3 \
     --hash=sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb \
@@ -30,7 +31,7 @@ cloudpickle==3.1.3 \
 colorednoise==2.2.0 \
     --hash=sha256:6ffe0ab1baf3355df28cde497d0affb0fb0ef1cd0a0c41302e0d7e7814c187b6 \
     --hash=sha256:7a39faab851889bd742668d3ba1502eec6a72008d6e004bd8fa6313355c7b487
-    # via -r requirements.in
+    # via -r python-tests.in
 contourpy==1.4.0 \
     --hash=sha256:018227e134b73090b06f911e773a526c77c9af426be29065500ce096a5accd4c \
     --hash=sha256:072a702e2e178f4fcf96f04775d0c059e4c917925abf0d3208ebb6865df3c23d \
@@ -114,7 +115,7 @@ cycler==0.12.1 \
 differint==1.0.0 \
     --hash=sha256:dc4e00bc54bdc0eeea864da496e5a3c08bf9246da1882f885846a29e70d5c449 \
     --hash=sha256:f15361a394a4b10098914b705680094597d498e2ddffc4f429539a0006da7c11
-    # via -r requirements.in
+    # via -r python-tests.in
 fonttools==4.69.1 \
     --hash=sha256:017ef6361db599dd1f16c6508cc929607d690abdb66824997582819a21457b9d \
     --hash=sha256:02f39e7bafb18cdf77aa918501d8176c7abb085cf5caa8c6700daf37f80405a3 \
@@ -189,7 +190,9 @@ formulaic==1.2.2 \
 future==1.0.0 \
     --hash=sha256:929292d34f5872e70396626ef385ec22355a1fae8ad29e1a734c3e43f9fbc216 \
     --hash=sha256:bd2968309307861edae1458a4f8a4f3598c03be43b97521076aebf5d94c07b05
-    # via lsstdesc-coord
+    # via
+    #   lsstdesc-coord
+    #   pyswarms
 galsim==2.8.5 \
     --hash=sha256:02ff76c32bd7c8311830b262385d6f61c3526648fb2c96f447c7423930c32154 \
     --hash=sha256:10d1d7c972d7fcaf6e97642581c095bc0a873581d02257a5ac524af8426cd258 \
@@ -220,18 +223,18 @@ galsim==2.8.5 \
     --hash=sha256:ece6e85bc2cbcfce0319f61a636f6ed9ee9d537efa44f731c7c3aaebad1d444b \
     --hash=sha256:f2e2b947065a2ddfd8f2d104cc1e218442c365e375661e0440c0fd837ef33255 \
     --hash=sha256:fffe67e06d9e31e554a345fd24cde0ea596ab9a8aa4b5e74cfe1f6380dc462f0
-    # via -r requirements.in
+    # via -r python-tests.in
 h5netcdf==1.9.0 \
     --hash=sha256:131c789c9ff42fe824b89ebaa511da2696dfd7a7b1d6a44595b3d96f5ac3cb15 \
     --hash=sha256:75c1a74d790867d5c55fcde806cd561fbc5cdb2b5e6b620d628cd5162bd19fbe
     # via pydmd
 hitran-api==1.3.0.0 \
     --hash=sha256:ce4129913c64e1c40700d059c117c774704eafcc49faece61d875e08220950f5
-    # via -r requirements.in
+    # via -r python-tests.in
 ikpls==6.4.0 \
     --hash=sha256:4bba9c2ac0558cf8b6882b9ba306b3b1a7d7dda2d46b685fad590b844b44d2ed \
     --hash=sha256:be5402f990e5bded5466a2a425929116c67673a698d5645abc068f5241c28700
-    # via -r requirements.in
+    # via -r python-tests.in
 iniconfig==2.3.1 \
     --hash=sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960 \
     --hash=sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7
@@ -249,7 +252,7 @@ joblib==1.6.0 \
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
-    # via -r requirements.in
+    # via -r python-tests.in
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
@@ -457,12 +460,18 @@ matplotlib==3.11.2 \
     --hash=sha256:fea03cf56568cc1cba08b470be6a0559e71c3a5b688d54b7179bb35ba23d0821
     # via
     #   pydmd
+    #   pyswarms
     #   scikit-posthocs
     #   seaborn
+    #   specdal
+mbpls==1.0.4 \
+    --hash=sha256:1ca5ae20c9ad8965fed511141488840a309accbb292de7eab1b53a0f816765df \
+    --hash=sha256:3f389929f04da086c086b11c30d9101edd9c19375ac3ec5b3ae1d43deed43824
+    # via -r python-tests.in
 mpmath==1.3.0 \
     --hash=sha256:7a28eb2a9774d00c7bc92411c19a89209d5da7c4c9a9e227be8330a23a25b91f \
     --hash=sha256:a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c
-    # via -r requirements.in
+    # via -r python-tests.in
 narwhals==2.31.0 \
     --hash=sha256:0c24d825592f8dee23e9fc869d7a129456481f6e7708def3091d04f68efafde6 \
     --hash=sha256:f41ade477d3e252841b2dc89b6085933f598560859fc32413f8b0dab636a8aec
@@ -545,7 +554,7 @@ numpy==2.6.0 \
     --hash=sha256:fbc338f1c27a76fa66412bd5fb8673ed1e55294463dda15a49deaf59aeec2fa0 \
     --hash=sha256:ff410f17d33acc1d372a67d3d50ebde5cb25db3d473254f2d9de32a7f2fb3080
     # via
-    #   -r requirements.in
+    #   -r python-tests.in
     #   astropy
     #   colorednoise
     #   contourpy
@@ -557,18 +566,21 @@ numpy==2.6.0 \
     #   ikpls
     #   lsstdesc-coord
     #   matplotlib
+    #   mbpls
     #   pandas
     #   patsy
     #   pybaselines
     #   pydmd
     #   pyerfa
     #   pyopls
+    #   pyswarms
     #   pywavelets
     #   scikit-learn
     #   scikit-posthocs
     #   scipy
     #   seaborn
     #   shap
+    #   specdal
     #   statsmodels
     #   trendfitter
     #   xarray
@@ -615,7 +627,7 @@ openskill==6.2.0 \
     --hash=sha256:ea27d120b68198333f9409a2a7ee67ba4b51209e3f31a5fc3208c6dab3f728d6 \
     --hash=sha256:f6670b88641a55515bff21f39a17913b00faf923bab446e5b5a296a4a47b52d6 \
     --hash=sha256:fd97ae42b26cf4b6732434a54d64ab03d8008d1aff867f6f8d04ac5256fdfc15
-    # via -r requirements.in
+    # via -r python-tests.in
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
     --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
@@ -689,9 +701,11 @@ pandas==3.1.2 \
     --hash=sha256:fdfc776463ab8c597cc918e4a194489a9b1572228c7d6ef0c7e3f2d7c63e966d
     # via
     #   formulaic
+    #   mbpls
     #   scikit-posthocs
     #   seaborn
     #   shap
+    #   specdal
     #   statsmodels
     #   trendfitter
     #   xarray
@@ -792,7 +806,7 @@ pluggy==1.7.0 \
 pybaselines==1.2.1 \
     --hash=sha256:5cae63e00cc9f469e446d05e64c731b87a54dbfd9b70ef049e46cf80fc91ad1a \
     --hash=sha256:d8f224a0b5ac4cdcef861bc60533131c37255b4d1193f18a410bc37fe5217c73
-    # via -r requirements.in
+    # via -r python-tests.in
 pybind11==3.1.0 \
     --hash=sha256:a1cc06b524ab3edca51f8ad3895f9c4fa20b8b19283173dff4ae781449dc9639 \
     --hash=sha256:b8488090f8acffbcb6b5d6a85571a6827a0a2981ffb75e5a0b27b87c4a6b7dd0
@@ -800,7 +814,7 @@ pybind11==3.1.0 \
 pydmd==2025.8.1 \
     --hash=sha256:3f4d1c3d48e33e43430b46dc1f1ad757c507376c23f7cd68e5abaa1ae526205c \
     --hash=sha256:5a0ae2b46ce2ff0e6076934520d88d5894c3201a292d280d78bfd12480ec44b9
-    # via -r requirements.in
+    # via -r python-tests.in
 pyerfa==2.0.1.5 \
     --hash=sha256:07b80cd70701f5d066b1ac8cce406682cfcd667a1186ec7d7ade597239a6021d \
     --hash=sha256:0e43c7194e3242083f2350b46c09fd4bf8ba1bcc0ebd1460b98fc47fe2389906 \
@@ -820,15 +834,19 @@ pygments==2.21.1 \
     # via pytest
 pyopls==20.3.post1 \
     --hash=sha256:046d28315c1f6e4e5bc97040e1247421b36b684cdcafaa6b24312307a261a884
-    # via -r requirements.in
+    # via -r python-tests.in
 pyparsing==3.3.4 \
     --hash=sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac \
     --hash=sha256:dc235457bb2f8ec8dd7c902195634c4287a65c7a8cd616570a530538299fc260
     # via matplotlib
+pyswarms==1.3.0 \
+    --hash=sha256:1204aa9c332c662113e3c37d1b109906f4a0859b29ded80c1582dc66387ce34b \
+    --hash=sha256:8a51e55fbc26b0a6538913a0f2439c481b3891787b7ea98cb2cc063f834dd154
+    # via -r python-tests.in
 pytest==9.2.0 \
     --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
-    # via -r requirements.in
+    # via -r python-tests.in
 python-dateutil==4.0.0 \
     --hash=sha256:a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c \
     --hash=sha256:d7295ff14fdc0f92f662100bfb6c551d160ca090f2939f1ec5b9794265c03f06
@@ -891,7 +909,7 @@ pywavelets==1.10.0 \
     --hash=sha256:f5d627e594565bd9461898314129018f1944a8d4ebd30e37dbfa37b9e5d26827 \
     --hash=sha256:f9a24a229ae7dd53d504aa1381c67777d3adf6cb7f0f6303879e192424fe5580 \
     --hash=sha256:fab763c551e33c1bdb567688d08bf33d8d79410f2cc0cf0f964c567bf2495639
-    # via -r requirements.in
+    # via -r python-tests.in
 pyyaml==6.0.5 \
     --hash=sha256:00c1e74dbc5ce2b78be70ec547d311b31b7598f8eb5b0375a5925431f7e6e71b \
     --hash=sha256:01bc28a0460b74fb5125d953cb8fcbccb5ecf56e8d8774d9f0f9e9e366181fb5 \
@@ -969,8 +987,9 @@ pyyaml==6.0.5 \
     --hash=sha256:f7e4db8e8cc1b38cdbf6cc86f0908b3c274fa72c069ddd883eccd85161d79cc2 \
     --hash=sha256:ffdb7956c5bca882b520fa9c5a1e48393211028b32bd2220b10f26d001d7ae03
     # via
-    #   -r requirements.in
+    #   -r python-tests.in
     #   astropy
+    #   pyswarms
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \
     --hash=sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8
@@ -1130,8 +1149,9 @@ scikit-learn==1.9.1 \
     --hash=sha256:e5d7b18a5b9dca241a74695f3275fa4c895a9dadc72b3d8df5fa9d1083c9b83e \
     --hash=sha256:ffbcbbbb44202fbe9bc64bced25a145759adb9ef010b3d37a8064958ac13df2a
     # via
-    #   -r requirements.in
+    #   -r python-tests.in
     #   ikpls
+    #   mbpls
     #   pydmd
     #   pyopls
     #   shap
@@ -1139,7 +1159,7 @@ scikit-learn==1.9.1 \
 scikit-posthocs==0.20.0 \
     --hash=sha256:24841ce6769408ee3e16c6e66cb1a40e0f5da845c74854e2b48a120c46978765 \
     --hash=sha256:ce054366db6433fc342c302d6e8813728184f39db283f0e0ab76b24411035094
-    # via -r requirements.in
+    # via -r python-tests.in
 scipy==1.17.1 \
     --hash=sha256:010f4333c96c9bb1a4516269e33cb5917b08ef2166d5556ca2fd9f082a9e6ea0 \
     --hash=sha256:02ae3b274fde71c5e92ac4d54bc06c42d80e399fec704383dcd99b301df37458 \
@@ -1203,14 +1223,17 @@ scipy==1.17.1 \
     --hash=sha256:f8885db0bc2bffa59d5c1b72fad7a6a92d3e80e7257f967dd81abb553a90d293 \
     --hash=sha256:fcb310ddb270a06114bb64bbe53c94926b943f5b7f0842194d585c65eb4edd76
     # via
-    #   -r requirements.in
+    #   -r python-tests.in
     #   formulaic
+    #   mbpls
     #   pybaselines
     #   pydmd
     #   pyopls
+    #   pyswarms
     #   scikit-learn
     #   scikit-posthocs
     #   shap
+    #   specdal
     #   statsmodels
     #   trendfitter
 seaborn==0.13.2 \
@@ -1248,7 +1271,7 @@ shap==0.55.0 \
     --hash=sha256:efe47384edd17ab37dde4849a06e4839c3e379907022cf0761ec557b22dfd000 \
     --hash=sha256:f0e6bf91aa1736557669bd18a5958fae7e803e62161cfec7dc92304eb79889e3 \
     --hash=sha256:fd0aa04e55980d3a270fc3f05c8a0fe1a0dcfc29af0dc7d6bdc9fdde291102a7
-    # via -r requirements.in
+    # via -r python-tests.in
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
     --hash=sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81
@@ -1257,6 +1280,10 @@ slicer==0.0.8 \
     --hash=sha256:2e7553af73f0c0c2d355f4afcc3ecf97c6f2156fcf4593955c3f56cf6c4d6eb7 \
     --hash=sha256:6c206258543aecd010d497dc2eca9d2805860a0b3758673903456b7df7934dc3
     # via shap
+specdal==0.2.1 \
+    --hash=sha256:141033dd7b43630a6b56067240c11b8e7d351eb8a2849a7d60879a2c3bdc15ad \
+    --hash=sha256:5a4e77446818f309a034f8a5c20973d3b04bbf1ab8a1b0b2d25ce5576c5e16e7
+    # via -r python-tests.in
 statsmodels==0.15.0 \
     --hash=sha256:04e65ee05475aeceb9cb954cf96c0f9361b9cdfd497b8aae47afbab0c7c786dd \
     --hash=sha256:081adf7e5f2da63f63cbd90491447de5d4c4c2921f19814f235bcf3e736edd3c \
@@ -1313,7 +1340,7 @@ statsmodels==0.15.0 \
     --hash=sha256:ecf84918dcd410ab34d3d85d34e0b16ebb10319c9fc77dbf9a1f1a49324c59f8 \
     --hash=sha256:edd803f4606061af8c7a83e2326ea294cbfa802a908dfbda4a88347301fb6820 \
     --hash=sha256:edee066ac9b171d95c3de925225331a21de1deb5b6452f252bc853e44566e72b
-    # via -r requirements.in
+    # via -r python-tests.in
 threadpoolctl==3.8.0 \
     --hash=sha256:01080674ad7ac6182429c918a79de92da789bb448acc02fc0b620b1abd6b6137 \
     --hash=sha256:f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da
@@ -1321,17 +1348,19 @@ threadpoolctl==3.8.0 \
 tmm==0.2.0 \
     --hash=sha256:2982683aab12b5bb1ee9910a44d7c6421885ab581d22bebb615351dd70cb8ced \
     --hash=sha256:f0cde811e0785b2c13887e8d12a4d089d028d3b19c67ae280f97587ad557f724
-    # via -r requirements.in
+    # via -r python-tests.in
 tqdm==4.70.2 \
     --hash=sha256:5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e \
     --hash=sha256:ade66c02b42aad5b97ae4ac56d6a3811e1bba404be081ae325e95d510f39079c
-    # via shap
+    # via
+    #   pyswarms
+    #   shap
 trendfitter==0.0.6 \
     --hash=sha256:a70147aa3ecb9c70be25d40d4b2ba504e933e3e8df51a2013d233f51570fa6fe
-    # via -r requirements.in
+    # via -r python-tests.in
 trueskill==0.4.5 \
     --hash=sha256:9d62b48d2428369d712bd9becff9f9a2caa325e1a2ab5f9392d34bff757867bb
-    # via -r requirements.in
+    # via -r python-tests.in
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5

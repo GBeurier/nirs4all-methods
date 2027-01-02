@@ -114,7 +114,7 @@ A successful comparison applies to the inputs and options shown.
 
 - 🌐 **[Documentation site](https://methods.nirs4all.org/)** — method catalog, validation matrix and API guides
 - 📊 **[Cross-binding benchmarks](docs/benchmarks/index.md)** — local runs and release evidence
-- 🧪 **[Cross-binding runbook](benchmarks/cross_binding/README.md)** — registry refs, clean sweeps, git-pinned refs, and fixed-reference modes
+- 🧪 **[Cross-binding runbook](benchmarks/cross_binding/README.md)** — live references, fixtures and test environments
 - 🔬 **[Methodology](docs/benchmarks/methodology.md)** — reference policy and tolerances
 - 🏗️ **[Architecture](docs/architecture/overview.md)** — memory model · error model · threading · serialization
 - 🔎 **[R2 native artifact preflight](docs/native-default-r2.md)** — N4MM inspectors, limitations, archive boundary, and scientific links
@@ -166,29 +166,11 @@ Other presets enable BLAS, OpenMP or CUDA.
 
 ---
 
-## Run the cross-binding benchmark
+## Run the reference campaign
 
-```bash
-# Install registry references into the benchmark environment.
-python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
-python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
-
-# Run the registry comparisons. The script configures and builds the library.
-benchmarks/cross_binding/run_overnight.sh
-
-# Include all CPU build variants.
-FULL_MATRIX=1 benchmarks/cross_binding/run_overnight.sh
-
-# Render an existing CSV only
-python benchmarks/cross_binding/combine_and_render.py \
-  --csvs benchmarks/cross_binding/results/full_matrix.csv \
-  --out benchmarks/cross_binding/results/cross_binding.md
-```
-
-The overnight sweep writes local CSVs, logs and Markdown reports under
-`benchmarks/cross_binding/results/`. See the
-[cross-binding runbook](benchmarks/cross_binding/README.md) for environment
-variables, resumption and reporting.
+Start with the [cross-binding tests](benchmarks/cross_binding/README.md).
+The [campaign runbook](benchmarks/campaign/README.md) covers the CLI,
+SDK hosts, large inputs and publication.
 
 ---
 

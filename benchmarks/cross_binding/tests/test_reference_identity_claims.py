@@ -1,12 +1,9 @@
 """Whole-method claims of the reference identity proof: R prospectr, same-callable Python claims and receipt attachment."""
 
-import hashlib
 import json
-import os
 import shutil
 import subprocess
 from importlib import metadata
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -357,37 +354,3 @@ def test_a_direct_r_proof_bound_to_a_python_sdk_archive_is_a_witness_even_when_t
     assert row["identityWitness"]["language"] == "R" and row["identityWitness"]["executedByArchive"] is False
     assert "Standalone witness, not executed by the archived run" in row["note"] and "prospectr::msc" in row["note"]
     assert proven_cases(out, root, MSC, attested_only=True) == {}
-
-
-# --- the existing reports, as archived --------------------------------------------------------------------------------
-
-LANE = Path(os.environ.get("N4M_SPECTRAL_REAL_LANE", "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz"))
-REAL_PREVIEW = LANE / "spectral-reference-identities/preview-all"
-REAL_PROOFS = {  # report -> eligible proofs it published
-    "spectral-reference-mainstream": 51,   # prospectr SNV/MSC (6) and same-callable SciPy/NumPy/scikit-learn (45)
-    "spectral-reference-identities": 54,   # third-party identities by fresh execution (R mdatools, Astropy, PyWavelets, ...)
-}
-
-
-@pytest.mark.skipif(not REAL_PREVIEW.is_dir(), reason="the real preview of the identity reports is not mounted")
-@pytest.mark.parametrize("report", sorted(REAL_PROOFS))
-def test_no_archived_sdk_reference_of_the_51_and_54_proofs_attests_the_callable_its_witness_ran(report):
-    """The reports stay valid as standalone witnesses; none of their archives recorded the execution of the callable."""
-    index = json.loads((REAL_PREVIEW / "index.json").read_bytes())
-    witnesses, attested = 0, []
-    for document in sorted((LANE / report / "proofs").glob("*/reference-identity.json")):
-        method = document.parent.name
-        proof = json.loads(document.read_bytes())
-        cases = {case["id"]: case for case in index[method]["cases"]}
-        for case_id, entry in proof["cases"].items():
-            if not entry.get("eligible"):
-                continue
-            identity = verify_receipt(REAL_PREVIEW, method, cases[case_id], proof_path=document,
-                                      proof_sha256=hashlib.sha256(document.read_bytes()).hexdigest())
-            witnesses += 1
-            assert identity["proof"]["maxAbs"] == 0.0
-            if identity["attested"]:
-                attested.append((method, case_id))
-            else:
-                assert identity["attestationRefusal"]
-    assert witnesses == REAL_PROOFS[report] and attested == []

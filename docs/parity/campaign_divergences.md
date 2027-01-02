@@ -24,17 +24,7 @@ The table reports the raw numerical test.
 
 The CLI verification uses the standalone C ABI probe for the Python reference pairs. On n4a those fixtures use the public Python SDK drivers. The R jobs fit the R binding, a C++ role runner and the stock R reference in both modes. The n4a comparison runs nirs4all R 0.8.0. The Python stacks fit directly in CLI and through `nirs4all.run` on DAG-ML in n4a. Each uses the portable C++ composition for its mode and verifies the portable, BLAS, OpenMP, combined BLAS/OpenMP and CUDA builds. The CUDA label identifies the compiled variant and does not attest dispatch to the GPU.
 
-Build the library and qualification executables with the `dev-release` preset and `N4M_BUILD_BENCH=ON`. The library and all four variants in the replay embed source revision `5cea3903`. In the pinned campaign environment, make the current binding sources, Core Python sources and the OnPLS dependency `six` available. Point `R_LIBS` at the recorded R SDK package. Set `N4M_LIB_PATH` to the portable library and run:
-
-```bash
-python -m benchmarks.cross_binding.replay_failed_scopes \
-  --campaign docs/benchmarks/anchored-campaign.json.gz --root "$CAMPAIGN_ROOT" \
-  --library "$N4M_LIB_PATH" --runner "$ROLE_RUNNER" \
-  --stack "$DAG_CLI" "$DAG_SOURCE" "$CPP_STACK_WORKER" "$CPP_SDK_STACK_ANCHOR" \
-  --variant blas-on "$BLAS_LIBRARY" --variant omp-on "$OPENMP_LIBRARY" \
-  --variant blas-omp "$BLAS_OPENMP_LIBRARY" --variant cuda-on "$CUDA_LIBRARY" \
-  --out "$CAMPAIGN_ROOT/campaign-failure-replay.json"
-```
+The library and its four variants in the replay embed source revision `5cea3903`.
 
 ## AOM Linear Ridge Stack
 

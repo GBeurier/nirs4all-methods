@@ -1,10 +1,6 @@
 """The SciPy callable behind the audited SDK Resampler is named only when the archive proves it."""
 
 import copy
-import json
-import os
-from pathlib import Path
-from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -127,26 +123,3 @@ def test_unrelated_references_are_untouched():
     for symbol in ("scipy.interpolate.CubicSpline", "pybaselines.whittaker.asls", "nirs4all.operators.transforms.Other"):
         before = row(symbol=symbol)
         assert expose_wrapped_reference(before, RECIPE, runtime(execution_engine="legacy")) == row(symbol=symbol)
-
-
-REAL = Path(os.environ.get(
-    "N4M_RESAMPLER_STAGE", "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz/cpp-resampler-pipeline/stage-input"
-)) / "preprocessing.resampling.resampler"
-
-
-@pytest.mark.skipif(not REAL.is_dir(), reason="the real SDK resampler archives are not mounted")
-@pytest.mark.parametrize("case", ["linear-nonuniform-contracting", "linear-nonuniform-expanding"])
-def test_real_sdk_resampler_archives_prove_the_wrapped_scipy_callable(case):
-    with ZipFile(REAL / case / "python-reference.n4a") as archive:
-        real_recipe = json.loads(archive.read("recipe.json"))
-        real_runtime = json.loads(archive.read("run.json"))["runtime"]
-    if real_runtime.get("execution_engine") not in {"dag-ml", "native"}:
-        # Archived legacy-engine runs are historical evidence: they no longer prove an in-n4a identity.
-        assert "strict DAG-ML" in refusal(real_recipe, real_runtime)
-        return
-    assert refusal(real_recipe, real_runtime) is None
-    identity = wrapped_reference(real_recipe, real_runtime)
-    assert (identity["symbol"], identity["version"], identity["language"]) == (CALLABLE, real_runtime["scipy"], "Python")
-    # The same archive no longer proves it once the recorded engine or commit is altered.
-    assert wrapped_reference(real_recipe, {**real_runtime, "execution_engine": "legacy"}) is None
-    assert wrapped_reference(real_recipe, {**real_runtime, "sdk_git_commit": "1" * 40}) is None

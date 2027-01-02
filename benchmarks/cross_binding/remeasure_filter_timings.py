@@ -17,7 +17,6 @@ from time import perf_counter_ns
 from unittest.mock import patch
 from zipfile import ZipFile
 
-import nirs4all
 import numpy as np
 from n4m._ffi import library_path
 from n4m.roles import _base as native
@@ -415,6 +414,8 @@ def measure_sdk(args, scope, inputs, recipes, pair):
 
 
 def main():
+    import nirs4all
+
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("campaign", "sdk-timings", "source", "probe", "library", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)

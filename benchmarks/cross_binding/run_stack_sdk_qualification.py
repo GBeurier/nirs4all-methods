@@ -7,7 +7,6 @@ import hashlib
 from pathlib import Path
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m.ensemble import LinearRidgeStackRegressor, MomentStack
 from sklearn.model_selection import KFold
@@ -32,6 +31,8 @@ METHODS = {
 
 
 def measure(inputs: dict, recipe: dict, model_factory) -> dict:
+    import nirs4all
+
     fit, evaluate = inputs["fit"], inputs["evaluate"]
     params = recipe["pipeline"][-1]["params"]
     folds = KFold(**recipe["pipeline"][0]["params"])

@@ -90,7 +90,9 @@ for (case in cases) {
   params <- lapply(case$values, function(value)
     if (is.list(value)) unlist(value) else value)
   ok <- tryCatch({
-    n4m::n4m_role_pipeline(list(list(method_id = case$method, params = params)))
+    # Procedures cannot be pipeline steps. The width query builds the same native
+    # parameters and accepts all roles, including those with unknown output width.
+    n4m::n4m_output_columns(list(method_id = case$method, params = params), 32L)
     TRUE
   }, error = function(e) {
     refused <<- c(refused, paste(case$method, conditionMessage(e)))

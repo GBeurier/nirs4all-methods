@@ -37,8 +37,7 @@ campaign to verify that the recorded reference environments resolve and run.
 
 ## Python binding tests
 
-The suite compares with published Python, R and JavaScript packages. Install all of them:
-with `N4M_REQUIRE_REFERENCES=1` a skipped test is a failure, so a missing package cannot
+The suite compares with published Python, R and JavaScript packages. With `N4M_REQUIRE_REFERENCES=1` a skipped test is a failure, so a missing package cannot
 hide a comparison. GitHub Actions runs the suite this way on each push, in the job
 `python-references` of `.github/workflows/ci.yml`, which is also the complete recipe.
 
@@ -48,6 +47,7 @@ python -m pip install --require-hashes -r parity/environments/python-tests.lock
 python -m pip install --target ./build/hdbscan-reference -r parity/environments/hdbscan-references.lock
 Rscript --vanilla parity/environments/registry-r-v1.R pls prospectr twinning MBAnalysis ropls caret klaR
 cmake --preset analysis-all && cmake --build --preset analysis-all --target n4m_c n4m_fit_witness --parallel
+export N4M_REQUIRE_REFERENCES=1
 N4M_LIB_PATH="$PWD/build/analysis-all/cpp/src/libn4m.so" \
 N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/analysis-all/cpp/tests/libn4m_fit_witness.so" \
 N4M_HDBSCAN_REFERENCE_DIR="$PWD/build/hdbscan-reference" \
@@ -60,152 +60,62 @@ fANOVA and the published AOM chain. `parity/record_optional_references.py` recor
 again. The change of `parity/environments/python-tests.in` is followed by
 `uv pip compile --python-version 3.12 --generate-hashes`.
 
+## Evidence tests on GitHub Actions
+
+Run from the checkout root. The root pytest configuration imports the
+binding suite's skip policy. With `N4M_REQUIRE_REFERENCES=1`, a skip
+during collection, setup or execution fails the run.
+
+| Job | Tests |
+| --- | --- |
+| `ci.yml` / `python-references` | Python binding tests, scripts, catalog and CPU parity tests |
+| `ci.yml` / `evidence` | Campaign, large-data tests and every cross-binding reference case |
+| `docs.yml` / `science` | Documentation generators and comparisons against the imported study |
+| `docs.yml` / `build` | Browser checks on the assembled HTML site |
+
+The [CI workflow](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/workflows/ci.yml)
+sets up Python 3.12 and the individual Python 3.11 profiles. Follow
+[scientific qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md)
+for reference packages, authors' sources, R libraries and Octave.
+Use one numerical thread per process. Set `PYTHONPATH` to include the root,
+`bindings/python/src` and the downloaded author sources. Set
+`N4M_R_LIBS` to the directory containing the R binding. Set
+`N4M_QUALIFICATION_ENVS` to the reference directory. The environment
+installers export the interpreter paths through `GITHUB_ENV`.
+
+```bash
+export N4M_REQUIRE_REFERENCES=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --preset analysis-all
+cmake --build --preset analysis-all --parallel 4 --target n4m_c n4m_fit_witness \
+  n4m_donor_bench n4m_standalone_role_runner n4m_spectral_estimator_probe \
+  n4m_diagnostics_live_native n4m_qualify_predict
+export N4M_LIB_PATH="$PWD/build/analysis-all/cpp/src/libn4m.so"
+export PLS4ALL_LIB_PATH="$N4M_LIB_PATH"
+export N4M_STANDALONE_RUNNER="$PWD/build/analysis-all/bench/cpp/n4m_standalone_role_runner"
+export N4M_DONOR_BENCH="$PWD/build/analysis-all/bench/cpp/n4m_donor_bench"
+python -m pytest -q -rfE scripts/tests catalog/tests parity --ignore=parity/cuda
+"$CAMPAIGN_PYTHON" -m pytest -q -rfE benchmarks/campaign
+python -m benchmarks.cross_binding.run_tests
+```
+
+The cross-binding command collects the folder once. Each case runs with its
+declared Python and R versions. Use the same environments to rerun an
+individual case with `python -m pytest`. Only the SDK campaign needs the
+installed SDK packages.
+
 ## Checks outside GitHub Actions
 
-These need hardware or time that the runners do not have. Run them before a release and
-keep the result with the release evidence.
+Run these checks before a release. Keep their results with the release evidence.
 
-| Check | Command | Why it is local |
+| Check | Command | Reason |
 | --- | --- | --- |
-| CUDA kernels | `N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so python -m pytest parity/cuda -q` | needs an NVIDIA card |
-| Speed on large data | `benchmarks/campaign/large_data/measure.py` | times on a shared runner mean nothing |
-| Complete campaign | `benchmarks/campaign` with the five packages | several hours |
+| CUDA kernels | `N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so python -m pytest parity/cuda -q` | Needs an NVIDIA card |
+| Large-input speed | `python benchmarks/campaign/large_data/measure.py --out "$out/large-data.json" --sizes 5000x200 200x2000 --limit 20 --jobs 2` | Needs a dedicated measurement host |
+| Full CLI and SDK campaign | [Campaign commands](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/campaign/README.md) | Needs the complete fixture archive, five host packages and reference runtimes |
 
-For a focused check of the scikit-learn wrappers, use the smaller parity suite.
-
-```bash
-bindings/python/scripts/sklearn_parity_gate.sh
-```
-
-## Cross-binding samples
-
-Small reference-parity sample:
-
-```bash
-python benchmarks/cross_binding/orchestrator.py \
-  --algorithms pls pcr --registry-cells --threads 1 \
-  --libn4m-build blas-omp --n-runs 2 \
-  --canonical-pls4all-only --reference-backends registry --live-reference-only \
-  --timeout 180 --out-csv /tmp/n4m-cross-binding.csv --force
-```
-
-Test the numerical comparison rules separately.
-
-```bash
-PYTHONPATH=. \
-python -m pytest benchmarks/cross_binding/tests/test_orchestrator_parity.py -q
-```
-
-Live smoke for the slower selection methods:
-
-```bash
-python benchmarks/cross_binding/orchestrator.py \
-  --algorithms pcr iriv_select vissa_select bve_select pso_select \
-  --registry-cells --threads 1 --libn4m-build blas-omp --n-runs 2 \
-  --canonical-pls4all-only --reference-backends registry --live-reference-only \
-  --timeout 900 --out-csv /tmp/n4m-slow-methods.csv --force
-```
-
-Use the [scientific qualification instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md)
-to provision these references and build release evidence.
-
-For a supported R reference such as [weighted LW-PLS](../methods/lw_pls.md),
-`benchmarks.cross_binding.run_r_matched_libraries measure` runs the pinned
-package directly and through the R SDK, then replays the SDK archive in a
-fresh process. Use `python -m benchmarks.cross_binding.stock_prediction_reference --help`
-to stage those results beside the verified standalone and SDK C++ runs.
-The staging command checks the calibration and held-out input digests before
-emitting the catalog evidence.
-
-Run `python -m benchmarks.cross_binding.run_core_wasm_diagnostic_charts --help`
-for the Core WASM Preflight and Tree SHAP runner. It reads the sealed Python
-SDK datasets, runs a results-only DAG pipeline and replays its `.n4a` archive
-in a fresh Node process. Pass the independently verified native diagnostic
-record to compare the resulting fields with standalone C++ and the selected
-reference. Pass the resulting `comparison-receipts` directory as
-`--diagnostic-procedure-hosts` to the SDK preview stager. The stager checks
-the original DAG archive against the recipe, inputs and detailed results
-before it adds the binding row.
-
-Run `python -m benchmarks.cross_binding.run_octave_diagnostic_charts --help`
-for the same Preflight and Tree SHAP scopes in GNU Octave. Set
-`DAG_ML_OCTAVE` to the Octave executable and `DAG_ML_OCTAVE_METHODS_PATH` to
-the Methods binding with the procedure, version and diagnostic statistics
-MEX modules built against the same `libn4m`. Supply the DAG-ML checkout that
-provides the signed Octave chart adapter. Use the same record staging
-command for both hosts.
-
-For `python -m benchmarks.cross_binding.run_rust_diagnostic_charts --help`,
-build `benchmarks/cross_binding/qualification_drivers/rust_diagnostic_charts`
-with `--no-default-features --features methods-dynamic` or
-`--no-default-features --features methods-linked`. Use the Core and DAG-ML
-revisions of the qualification and the same Methods library as the native
-record. The runner checks which linkage the driver actually used and reopens
-the sealed charts in a new Rust process.
-
-Use the same chart runners with `--method diagnostics.explain.linear_shap`
-or `--method diagnostics.explain.model_agnostic` for the SHAP cohorts. Linear
-SHAP includes per-feature and grouped, multi-output cases. Model-agnostic
-SHAP includes exact, kernel and seeded permutation runs. Bindings running
-the same seed compare the standard errors as measured fields. Comparisons
-against exact attributions use the recorded Monte Carlo tolerances.
-The WASM controller needs a build with `explainModelSync` and the Octave
-controller needs `n4m_model_agnostic_shap_mex`. Both reuse the public
-Methods prediction callback and no fitted model is saved in the result.
-For the additive case, the native hosts fit n4m Ridge on the stored
-calibration rows. The independent Python pipeline fits scikit-learn Ridge
-on the same rows with the same penalty. This comparison checks the
-attributions and predictions within the archived field tolerances.
-
-Run missing named-role diagnostics as a batch with
-`python -m benchmarks.cross_binding.run_named_diagnostic_hosts --help`.
-Supply the release matrix and its matching preview, with one `--method`
-and `--route` per selected method and binding. The runner preserves target,
-feature-axis and reference-domain operands from the archived scenarios.
-A failed host leaves the other hosts' verified comparisons available and
-sets a nonzero exit status. Re-run with a new `--out` and
-`--reuse-hosts <previous-output>` to verify and reuse completed host records.
-The WebAssembly PCA reference-QC chart compares the archived floating-point
-fields within the same relative tolerance as the standalone comparison.
-Integer fields must agree exactly, and the WebAssembly chart must reproduce
-its own complete record on cold replay.
-Use `run_diagnostic_refusal_hosts` for the expected invalid-argument
-scenarios of loss normalization. Repeated `--route` flags restrict that
-run to the required bindings. Attach both sets of records with
-`--diagnostic-procedure-hosts`.
-
-For AOM Screen/Refit and Staged Chain Campaign, use
-`python -m benchmarks.cross_binding.run_staged_aom_hosts --help` with a
-verified `collect_portable_aom` host build and a preview containing the
-portable C++ campaign archives. The runner uses each archived DAG recipe,
-including its calibration rows, folds, ordered stages and configuration.
-It compares the retained candidates, screening and exact losses, winner and
-held-out predictions, then reruns from the sealed recipes in fresh host
-processes. Attach these records with `--prediction-host-replays` when
-staging the SDK preview.
-
-For affine stack compression, run
-`python -m benchmarks.cross_binding.run_affine_stack_charts --help`. Supply
-the preview with the C++ prediction archives, the Core WASM SDK and the
-built Methods JS binding from the qualification. The signed DAG-ML adapter
-runs the preset compression and predicts the same held-out rows. The Core
-archive retains the recipe, coefficients, intercepts and predictions for
-inspection. A fresh process replays that archive before the runner emits
-comparison records for `--prediction-host-replays`.
-For `--host rust-linked` and `--host rust-dynamic`, use the corresponding
-`rust_diagnostic_charts` build and pass the same native Methods library used
-for the C++ reference. Each Rust chart verifies the actual library linkage
-and hashes its ordered input rows.
-For `--host octave`, build `n4m_affine_predict_mex` alongside the procedure
-and version MEX modules. The signed Octave controller reads the same
-coefficient matrix and predicts through the native affine model API.
-
-Run the same cases in R with
-`python -m benchmarks.cross_binding.run_affine_stack_r --help` and the
-matching `n4m` and `nirs4all` R packages on `R_LIBS`. The runner checks the
-loaded Methods library and the ordered binary64 inputs received by
-`nirs4all_run` and `nirs4all_predict`. It reads each sealed recipe back and
-repeats the fit and prediction in a new R process before publishing records.
+For a focused check of the scikit-learn wrappers, run
+`bindings/python/scripts/sklearn_parity_gate.sh`.
 
 ## Release preflight
 
@@ -225,18 +135,20 @@ the ABI change in `docs/abi/changes_log.md`.
 
 ## Review the documentation locally
 
-For a release archive build, set `EVIDENCE` to the directory containing the
-qualified measurements and `SDK_ARCHIVES` to the verified pipeline directory.
-Point Sphinx at the prediction record and the checked-out revision. The
-builder loads the companion records from the same directory.
+Use the documentation dependencies and the native library above. The
+browser suite reads `docs/_build/html` or `N4M_COMPARISON_SITE`.
 
 ```bash
-N4M_PIPELINE_EVIDENCE_ROOT="$SDK_ARCHIVES" \
-N4M_PREDICT_EVIDENCE="$EVIDENCE/predict-evidence-v1.json" \
-N4M_EVIDENCE_SHA="$(git rev-parse HEAD)" \
-N4M_REQUIRE_RELEASE_EVIDENCE=1 \
+python -m pip install -r docs/requirements.txt pytest pyyaml ruff playwright
+python -m playwright install chromium
+python docs/_extras/build_methods.py --strict --no-bench
+git diff --exit-code -- docs/methods
+python -m pytest -q -rfE docs/_extras
+bash scripts/stage_comparison_ui.sh
 python -m sphinx -W -b html docs docs/_build/html --keep-going
+python -m pytest -q -rfE benchmarks/cross_binding/browser
 ```
 
-Open the built comparison and method pages and review the displayed
-scenarios and validation results before approving publication.
+After a complete campaign, `scripts/refresh_docs.sh "$destination"` imports
+and checks its results. Review the method pages, comparisons and registered
+differences before approving publication.

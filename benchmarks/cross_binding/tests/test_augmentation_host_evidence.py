@@ -371,7 +371,7 @@ for (const artifact of artifacts) {
 }
 const open = async () => ({
   view: () => ({ readability: { manifest: { artifacts } } }),
-  readMember: async path => new TextEncoder().encode(members[path]),
+  read_member: async path => new TextEncoder().encode(members[path]),
   close: () => {},
 });
 try {

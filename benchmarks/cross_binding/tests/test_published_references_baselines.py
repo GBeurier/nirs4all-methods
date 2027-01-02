@@ -63,12 +63,15 @@ def test_modpoly_original_rule_matches_baseline_modpolyfit(scenario, degree, tol
     not sources.available("airpls/airPLS.R"),
     reason="the authors' airPLS.R is not in the published sources directory",
 )
-@pytest.mark.xfail(strict=True, reason=baselines.AIRPLS_R_DIVERGENCE)
-def test_airpls_matches_the_authors_r_code():
+def test_airpls_edge_window_differs_from_the_authors_adaptive_r_endpoints():
+    """The default edge window and the R endpoint update solve different problems."""
     fit, evaluate = scenario_data("pls-reflectance-wide-v1")
     run = baselines.airpls_authors_r(evaluate, lam=4000.0, itermax=51)
     native = baselines.native_baseline("AirPLS", fit, evaluate, **AIRPLS)
-    assert runtime.compare(native, run.outputs["corrected"]).within_budget
+    assert baselines.rows_solved(run).all()
+    comparison = runtime.compare(native, run.outputs["corrected"])
+    assert np.isfinite(comparison.max_abs)
+    assert not comparison.within_budget
 
 
 @_requires("Matrix", "jsonlite")

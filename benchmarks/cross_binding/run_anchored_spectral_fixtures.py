@@ -19,7 +19,6 @@ from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.cpp_pipeline_spectral import (
     RESAMPLER_OPERATOR,
     CppProbeResampler,
-    CppProbeSplice,
     CppProbeTransformer,
     missing_resampler_options,
 )
@@ -313,6 +312,8 @@ def native_transform(scope, inputs, recipe, build, *, direct_only=False):
     }
 
     def factory(_, parameters):
+        from benchmarks.cross_binding.sdk_operators import CppProbeSplice
+
         if resampler:
             return CppProbeResampler(**parameters, cpp=cpp)
         transformer = CppProbeTransformer(

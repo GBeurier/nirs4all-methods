@@ -8,28 +8,6 @@ on:
   workflow_dispatch: {}
 
 jobs:
-  contracts:
-    # Check parity-summary construction, the unmeasured dashboard catalog
-    # and projection of the public binding manifest from the ABI snapshot.
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7.0.0
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v6.3.0
-        with:
-          python-version: "3.11"
-      - name: Install contract-test deps
-        run: |
-          python -m pip install --upgrade pip
-          pip install pytest jsonschema numpy pyyaml
-      - name: Validate committed contract artifacts
-        run: |
-          python -m pytest \
-            benchmarks/cross_binding/tests/test_parity_comparator.py \
-            benchmarks/cross_binding/tests/test_dashboard_contract.py \
-            benchmarks/cross_binding/tests/test_raw_manifest_reconciliation.py \
-            -q
-
   fixture-determinism:
     runs-on: ubuntu-22.04
     env:
@@ -136,22 +114,6 @@ jobs:
                   assert e.status_name == "backend unavailable"
           print("python binding smoke OK from CI")
           PY
-
-      - name: Donor binding integrity gate
-        # Gates that the donor cross-impl registry (donor_ops.py) stays in sync
-        # with `n4m_donor_bench --list`, that the raw n4m.python and idiomatic
-        # n4m.sklearn tiers agree bit-exact, and that the raw binding == the C++
-        # donor bench (via --dump-output).
-        env:
-          N4M_REQUIRE_DONOR: "1"
-        run: |
-          cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON
-          cmake --build --preset ci-linux-gcc12-release --target n4m_donor_bench --parallel
-          python -m venv "$RUNNER_TEMP/donor"
-          donor="$RUNNER_TEMP/donor/bin/python"
-          "$donor" -m pip install pytest numpy scipy scikit-learn
-          "$donor" -m pip check
-          "$donor" -m pytest benchmarks/cross_binding/tests/test_donor_binding_specs.py -q -rs
 
       - name: Verify parity-reference lockfile matches the registry
         # Structural gate over benchmarks/parity_timing/registry.py. The

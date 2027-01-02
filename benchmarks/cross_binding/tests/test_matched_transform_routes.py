@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding import run_matched_transform_routes
 from benchmarks.cross_binding.run_matched_transform_routes import (

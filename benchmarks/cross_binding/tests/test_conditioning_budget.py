@@ -163,7 +163,6 @@ def test_missing_weights_cannot_pass_without_a_finite_bound():
 
 def test_pybaselines_reference_zero_weights_allow_an_exact_condition_number():
     pybaselines = pytest.importorskip("pybaselines")
-    pytest.importorskip("nirs4all")
     pytest.importorskip("n4m")
     from benchmarks.cross_binding.run_anchored_spectral_fixtures import (
         record_reference_weights,

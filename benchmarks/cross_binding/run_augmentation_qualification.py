@@ -13,13 +13,11 @@ from functools import partial
 from importlib.metadata import version
 from itertools import chain
 from pathlib import Path
-from subprocess import CalledProcessError
 from time import perf_counter
 
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
-from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from benchmarks.cross_binding import python_sdk
@@ -48,7 +46,6 @@ from benchmarks.cross_binding.sdk_execution_attestation import (
     attesting,
     observe_sdk_run,
 )
-from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.spectral_live_evidence import (
     SPLINE_REFERENCE_PACKAGES,
     SPLINE_SMOOTHING,
@@ -193,40 +190,12 @@ def _calibration_digest(values):
     return hashlib.sha256(np.ascontiguousarray(values, dtype="<f8").tobytes()).hexdigest()
 
 
-class CppAugmenter(SpectraTransformerMixin):
-    """Run the native augmentation on the SDK's full calibration batch."""
-
-    def __init__(self, method, params, probe, input_sha256):
-        self.method = method
-        self.params = params
-        self.probe = probe
-        self.input_sha256 = input_sha256
-
-    @property
-    def _requires_wavelengths(self):
-        requirement = roles.method_class(self.method).input_requirements()["axis"]
-        return {"none": False, "optional": "optional", "required": True}[requirement]
-
-    def _transform_impl(self, X, wavelengths):
-        if _calibration_digest(X) != self.input_sha256:
-            raise ValueError(f"{self.method}: the SDK passed a different calibration batch")
-        probe = self.probe
-        try:
-            values, _ = probe_transform(
-                Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
-                self.method, self.params, X, X, None, wavelengths, False, threads=probe.get("threads", 1),
-            )
-        except CalledProcessError as error:
-            raise RuntimeError(f"{self.method}: {error.stderr.strip() or error}") from error
-        return values
-
-
 def augment_batch(operator, x, axis):
     """Call an augmentation once on the complete calibration batch."""
     if isinstance(operator, roles.NativeAugmenter):
         requirements = operator.input_requirements()
         return operator.augment(x, axis=axis if requirements["axis"] != "none" else None)
-    if isinstance(operator, SpectraTransformerMixin):
+    if python_sdk.is_spectral_transformer(type(operator)):
         return operator.fit(x, wavelengths=axis).transform(x)
     return operator.fit(x).transform(x)
 
@@ -261,6 +230,8 @@ def augmentation_estimator(scenario: str, inputs: dict, recipe: dict, *, native_
         if ("shared_profile" in transform and transform["shared_profile"][0] != method
                 or not method.startswith("augmentation.")):
             raise ValueError(f"{scenario}: the C++ augmenter must match its qualified method")
+        from benchmarks.cross_binding.sdk_operators import CppAugmenter
+
         estimator = CppAugmenter(method, transform["params"], native_probe, _calibration_digest(inputs["fit"]["x"]))
     elif "shared_profile" in transform:
         method_id, variant = transform["shared_profile"]

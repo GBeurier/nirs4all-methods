@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Which archived Python SDK operands the Core WASM named fit-input route may take, and from where.
 
-This module is the single owner of the named operand policy of the harness. The runner
-(``run_archived_wasm_named_predictions``) only orchestrates around ``named_plan``.
+Use ``named_plan`` to resolve named operands from a prediction archive.
 
 Every operand is read from the archive and none is inferred:
 

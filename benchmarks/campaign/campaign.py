@@ -10,17 +10,18 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
-ROOT = Path(os.environ["METHODS_ROOT"])
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 BASE = ROOT.parent / ".campaign-v2"
-ARCHIVE = Path(os.environ["CAMPAIGN_FIXTURES"])
-NODE = os.environ["CAMPAIGN_NODE"]
-CONDA = Path(os.environ["CAMPAIGN_CONDA"])
-LOCK = str(Path(os.environ["TMPDIR"]) / "methods-build.lock")
+ARCHIVE = Path(os.environ.get("CAMPAIGN_FIXTURES", BASE / "fixtures"))
+NODE = os.environ.get("CAMPAIGN_NODE", "node")
+CONDA = Path(os.environ.get("CAMPAIGN_CONDA", sys.prefix))
+LOCK = str(Path(tempfile.gettempdir()) / "methods-build.lock")
 NATIVE = (
     "dev-release",
     "blas-on",
@@ -125,9 +126,8 @@ CAMPAIGN_PATHS = (
     ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
     ":(exclude)docs/benchmarks/mf1",
     ":(exclude)benchmarks/cross_binding/standalone_originals_capture.py",
-    ":(exclude)benchmarks/cross_binding/tests/test_augmentation_cohort.py",
-    ":(exclude)benchmarks/cross_binding/tests/test_dashboard_display.py",
-    ":(exclude)benchmarks/cross_binding/tests/test_fixture_labels_browser.py",
+    ":(exclude)benchmarks/cross_binding/browser/test_dashboard_display.py",
+    ":(exclude)benchmarks/cross_binding/browser/test_fixture_labels_browser.py",
     ":(exclude)docs/_templates",
     ":(exclude)docs/_static",
     ":(exclude)docs/_extras/comparison_site.py",

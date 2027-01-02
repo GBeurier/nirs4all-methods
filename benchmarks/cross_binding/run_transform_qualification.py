@@ -17,7 +17,6 @@ from itertools import product
 from pathlib import Path
 
 import n4m
-import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
@@ -75,7 +74,6 @@ from n4m.roles import (
     SecondDerivative,
     SimpleScale,
     SlopeBiasCorrection,
-    SpliceCorrection,
     StandardScale,
     ToAbsorbance,
     Wavelet,
@@ -86,7 +84,6 @@ from n4m.roles import (
     WeightedSNV,
 )
 from n4m.roles import Resampler as MethodsResampler
-from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.integrate import trapezoid
 from scipy.interpolate import interp1d, make_interp_spline
@@ -195,41 +192,6 @@ SPLICE_OPTIONS = ("splices", "reference_segment", "method", "window", "taper")
 def missing_splice_options(params: dict) -> list[str]:
     """Name the splice options an archived recipe leaves implicit."""
     return [name for name in SPLICE_OPTIONS if name not in params]
-
-
-class MethodsSdkSplice(SpectraTransformerMixin):
-    """Lower the SDK's wavelength fit input to the Methods axis keyword.
-
-    The recipe carries the complete native invocation; this operator forwards
-    it unchanged and supplies no default for any option. The SDK supplies nm
-    wavelengths; ``axis_unit`` forwards the unit the recipe declares for them
-    (records archived before it existed leave it unspecified, never guessed).
-    """
-
-    _requires_wavelengths = True
-
-    def __init__(self, splices, reference_segment, method, window, taper, axis_unit=None):
-        self.splices = splices
-        self.reference_segment = reference_segment
-        self.method = method
-        self.window = window
-        self.taper = taper
-        self.axis_unit = axis_unit
-
-    def fit(self, X, y=None, wavelengths=None):
-        self.native_ = SpliceCorrection(
-            splices=self.splices,
-            reference_segment=self.reference_segment,
-            method=self.method,
-            window=self.window,
-            taper=self.taper,
-            **declared_unit(self.axis_unit, "nm"),
-        ).fit(np.asarray(X, dtype=np.float64), axis=wavelengths)
-        verify_declared_unit(self.native_, self.axis_unit)
-        return self
-
-    def _transform_impl(self, X, wavelengths):
-        return self.native_.transform(np.asarray(X, dtype=np.float64))
 
 
 def specdal_jump(rows, axis, splices, reference):
@@ -918,6 +880,8 @@ REFERENCE_FUNCTIONS = {
 
 def captured_spectra(result, kind, inputs: dict) -> dict:
     """The held-out rows as the final model of an SDK run reads them, with the axis that the SDK gives them."""
+    import nirs4all
+
     query = inputs["evaluate"]
     [rows] = nirs4all.transform(result, np.asarray(query["x"], dtype=np.float64), sample_ids=query["sample_ids"])
     [source] = rows.sources or [{"unit": None, "coordinates": None}]
@@ -961,6 +925,17 @@ def spectra(ids: list[str], axis, values, axis_provenance: str) -> dict:
 
 def transform_estimator(symbol: str, params: dict):
     """Construct one named transform alternative from its recipe parameters."""
+    if symbol == "MethodsSdkSplice" and (missing := missing_splice_options(params)):
+        # Archives collected before the options were recorded gave the native
+        # operator defaults the archive does not attest, so refuse to infer them.
+        raise ValueError(
+            f"The archived splice recipe omits {missing}; its native invocation is "
+            "not recorded, so it cannot be replayed faithfully"
+        )
+    if symbol == "MethodsSdkSplice":
+        from benchmarks.cross_binding.sdk_operators import MethodsSdkSplice
+
+        return MethodsSdkSplice(**params)
     if symbol == SDK_RESAMPLER_REFERENCE:
         # This archive names an audited SciPy wrapper, never the Methods role.
         from nirs4all.operators import transforms
@@ -1015,7 +990,6 @@ def transform_estimator(symbol: str, params: dict):
         "n4m.roles.WaveletFeatures": WaveletFeatures,
         "n4m.roles.WaveletPCA": WaveletPCA,
         "n4m.roles.WaveletSVD": WaveletSVD,
-        "MethodsSdkSplice": MethodsSdkSplice,
         "specdal.operator.jump_correct": SpecdalReference,
         "n4m.roles.SlopeBiasCorrection": SlopeBiasCorrection,
         "sklearn.linear_model.LinearRegression (per channel)": SlopeBiasReference,
@@ -1069,13 +1043,6 @@ def transform_estimator(symbol: str, params: dict):
     if operator is MinMaxScaler and isinstance(params.get("feature_range"), list):
         # JSON recipes and archives carry the range as an array.
         params = {**params, "feature_range": tuple(params["feature_range"])}
-    if operator is MethodsSdkSplice and (missing := missing_splice_options(params)):
-        # Archives collected before the options were recorded gave the native
-        # operator defaults the archive does not attest, so refuse to infer them.
-        raise ValueError(
-            f"The archived splice recipe omits {missing}; its native invocation is "
-            "not recorded, so it cannot be replayed faithfully"
-        )
     return operator(**params)
 
 
@@ -1101,6 +1068,8 @@ def _sdk_transform(
     transform, observer = recipe["pipeline"]
     estimator = estimator_factory(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
+    from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
+
     if not isinstance(estimator, (SpectraTransformerMixin, MethodsResampler)):
         wrapper = Float64Transformer if output_kind in POSITIONAL_OUTPUT_UNITS else AlignedTransformer
         estimator = wrapper(
@@ -1297,6 +1266,8 @@ def measure(
 
 
 def runtime_versions(library: Path) -> tuple[dict, dict]:
+    import nirs4all
+
     native_runtime = {
         "methods_version": n4m.version(),
         "abi_version": list(n4m.abi_version()),

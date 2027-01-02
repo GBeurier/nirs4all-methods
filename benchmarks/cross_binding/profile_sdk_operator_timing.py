@@ -24,7 +24,7 @@ excluded, with the reason kept in the receipt, when an arm's output differs
 from its archive, the arms make different operator calls, the operator starts
 a separate process inside its clock, or the reference only returns values
 computed before the call. The receipt uses the decomposition schema read by
-the documentation; ``--merge`` unions it with ``profile_sdk_pair_timing``.
+the documentation. Use ``--merge`` to combine receipts.
 """
 
 from __future__ import annotations
@@ -196,9 +196,9 @@ def _transform(scenario, inputs, recipe):
     kind = type(transforms.transform_estimator(node["operator"], node["params"]))
     # A generic scikit-learn operator is counted only through the binary64
     # adapter that wraps it, because the SDK also applies such transformers.
-    adapted = recipe.get("compute_dtype") == "float64" and not issubclass(
-        kind, transforms.SpectraTransformerMixin
-    )
+    from benchmarks.cross_binding.python_sdk import is_spectral_transformer
+
+    adapted = recipe.get("compute_dtype") == "float64" and not is_spectral_transformer(kind)
     adapters = (transforms.Float64Transformer,) if adapted else ()
     return _estimator([kind], adapters, operator=node["operator"])
 
@@ -234,13 +234,13 @@ def _splitter(inputs, recipe):
 
 
 def _filter(recipe):
-    from benchmarks.cross_binding import run_filter_qualification as filters
+    from benchmarks.cross_binding import run_filter_qualification as filters, sdk_operators
 
     step = recipe["pipeline"][0]
     if step["operand"] == "reference":
-        kind = filters.IndependentSampleFilter
+        kind = sdk_operators.IndependentSampleFilter
     elif step["method"] == "filters.composite":
-        kind = filters.CompositeSampleFilter
+        kind = sdk_operators.CompositeSampleFilter
     else:
         kind = filters.ROLES[step["method"]]
     return _estimator([kind], operator=step["operator"])

@@ -1,10 +1,7 @@
 """The R or Octave identity behind a Python-hosted selector operand is named only when the archive proves it."""
 
 import json
-import os
 import re
-from pathlib import Path
-from zipfile import ZipFile
 
 import pytest
 
@@ -219,44 +216,6 @@ def test_archived_alternatives_are_separate_from_current_registry_factories():
         archived += len(declared)
     assert archived >= 38
 
-
-STAGE = Path(os.environ.get(
-    "N4M_SELECTOR_RUNS", "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz/external-live-reference-qualification/runs/selectors"))
-
-
-@pytest.mark.skipif(not STAGE.is_dir(), reason="the real selector archives are not mounted")
-def test_real_selector_archives_prove_their_hosted_identities():
-    proven = {"reference": 0, "third_party": 0}
-    for path in sorted(STAGE.rglob("*.n4a")):
-        with ZipFile(path) as archive:
-            run = json.loads(archive.read("run.json"))
-            real_recipe = json.loads(archive.read("recipe.json"))
-        role = run["role"]
-        if role == "binding" or real_recipe["profile"] != PROFILE:
-            continue
-        if run["runtime"].get("execution_engine") not in {"dag-ml", "native"}:
-            # Archived legacy-engine runs are historical evidence: they no longer prove an in-n4a identity.
-            assert reference_identity(real_recipe, run["runtime"]) is None, path
-            assert alternative_identity(run["method"], real_recipe, run["runtime"]) is None, path
-            proven["legacy"] = proven.get("legacy", 0) + 1
-            continue
-        if role == "reference":
-            identity = reference_identity(real_recipe, run["runtime"])
-            assert identity and (identity["language"], identity["name"]) == ("R", "pls"), path
-        else:
-            identity = alternative_identity(run["method"], real_recipe, run["runtime"])
-            assert identity and identity["symbol"] == real_recipe["pipeline"][0]["operator"], path
-        proven[role] += 1
-        # The same archive no longer proves the identity once its recorded engine is altered.
-        altered = {**run["runtime"], "execution_engine": "legacy"}
-        if role == "reference":
-            assert reference_identity(real_recipe, altered) is None
-        else:
-            assert alternative_identity(run["method"], real_recipe, altered) is None
-    assert proven["reference"] + proven["third_party"] + proven.get("legacy", 0) >= 70
-
-
-# --- observed agreement is not algorithm equivalence -------------------------------------------------------------------
 
 def test_every_alternative_row_keeps_the_declared_message_and_reports_no_qualified_equivalence():
     identity = alternative_identity("selection.spa", ALTERNATIVE, ALTERNATIVE_RUNTIME)

@@ -121,6 +121,11 @@ The native kernel evaluates paired distances without a cross-distance matrix. Th
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/row_distances.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
 
+## Qualification
+
+The primary reference uses SciPy cdist with sklearn.covariance.LedoitWolf (composed stock primitives).
+Matched observations. City block distance or Mahalanobis distance with joint covariance.
+
 ## Catalog note
 
 Compare matched spectra or rows of scores.

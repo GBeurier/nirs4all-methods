@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 pytest.importorskip("n4m")
 
 from benchmarks.cross_binding import cpp_pipeline_diagnostics as diagnostics

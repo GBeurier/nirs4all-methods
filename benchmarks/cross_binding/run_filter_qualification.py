@@ -17,7 +17,6 @@ from n4m.roles import (
     XOutlierFilter,
     YOutlierFilter,
 )
-from nirs4all.operators.filters.base import SampleFilter
 from scipy.stats import chi2, median_abs_deviation
 
 from benchmarks.cross_binding import python_sdk
@@ -142,7 +141,7 @@ def reference_mask(
     raise ValueError(f"Unknown independent filter {method}")
 
 
-class IndependentSampleFilter(SampleFilter):
+class IndependentSampleFilter:
     """Run the independent fit-and-apply reference on the SDK calibration cohort."""
 
     def __init__(self, method: str, params: dict):
@@ -150,13 +149,16 @@ class IndependentSampleFilter(SampleFilter):
         self.method = method
         self.params = params
 
+    def fit(self, X, y=None):
+        return self
+
     def get_mask(self, X, y=None) -> np.ndarray:
         return reference_mask(
             self.method, X.astype(np.float64), y.astype(np.float64), self.params
         )
 
 
-class CompositeSampleFilter(SampleFilter):
+class CompositeSampleFilter:
     """Adapt the public Methods composite fit/apply interface to the SDK filter protocol."""
 
     def __init__(self, params: dict):
@@ -185,7 +187,7 @@ class CompositeSampleFilter(SampleFilter):
         return mask
 
 
-class CppSampleFilter(SampleFilter):
+class CppSampleFilter:
     """Run the standalone C ABI filter on the ``rows`` of the SDK calibration partition. The model of the fold keeps its rows."""
 
     def __init__(self, method: str, params: dict, runner: dict, rows: int, input_sha256: str,
@@ -250,20 +252,22 @@ def calibration_sha256(values) -> str:
 def sdk_filter(
     scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
 ) -> tuple[dict, dict, float]:
+    from benchmarks.cross_binding import sdk_operators
+
     step, observer = recipe["pipeline"]
     method, params = step["method"], step["params"]
     if native_runner:
         if method not in OPERATORS or step["operand"] != "binding":
             raise ValueError(f"{scenario}: the C++ probe requires a calibrated Methods filter route")
         fit = inputs["fit"]
-        operator = CppSampleFilter(
+        operator = sdk_operators.CppSampleFilter(
             method, params, native_runner, len(fit["x"]), calibration_sha256(fit["x"]),
             calibration_sha256(fit["y"]) if method == "filters.y_outlier" else None,
         )
     elif step["operand"] == "reference":
-        operator = IndependentSampleFilter(method, params)
+        operator = sdk_operators.IndependentSampleFilter(method, params)
     elif method == "filters.composite":
-        operator = CompositeSampleFilter(params)
+        operator = sdk_operators.CompositeSampleFilter(params)
     else:
         operator = ROLES[method](**params)
 

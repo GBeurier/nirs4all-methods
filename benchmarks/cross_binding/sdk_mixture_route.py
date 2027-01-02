@@ -15,7 +15,6 @@ import hashlib
 import json
 from time import perf_counter
 
-import nirs4all_core
 import numpy as np
 from n4m import roles
 from sklearn.base import BaseEstimator, RegressorMixin
@@ -129,6 +128,8 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
 
 def core_mixture(fit: dict, method: str, params: dict) -> tuple:
     """Run the augmenter in a Core recipe and read the generated rows, their parents and their weights."""
+    import nirs4all_core
+
     ids = fit["sample_ids"]
     step = {"method_id": method, "role": "augmenter", "params": params,
             "augmentation_policy": {"sample_scope": "train_only", "feature_scope": "none"}}

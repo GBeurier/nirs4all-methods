@@ -109,14 +109,16 @@ def test_campaign_scope_anchors_on_the_primary_and_excludes_retired_composites()
 
 def _run(method: str) -> list[dict]:
     cells = [q.run_case(case) for case in q.all_cases() if case.method == method]
-    if all(cell["status"] == "skipped" for cell in cells):
-        pytest.skip(cells[0]["reason"])
+    assert cells
+    for cell in cells:
+        if cell["status"] == "skipped":
+            pytest.skip(cell["reason"])
     return cells
 
 
 def test_permanova_replays_vegan_adonis2(native):
     for cell in _run("diagnostics.permanova"):
-        assert cell["status"] in ("pass", "skipped"), cell.get(
+        assert cell["status"] == "pass", cell.get(
             "error", cell.get("checks")
         )
 
@@ -124,8 +126,7 @@ def test_permanova_replays_vegan_adonis2(native):
 @pytest.mark.parametrize("method", ["bagging_pls", "random_subspace_pls"])
 def test_pls_ensemble_replays_sklearn(native, method):
     for cell in _run(f"models.ensembles.{method}"):
-        assert cell["status"] in ("pass", "skipped"), cell.get(
+        assert cell["status"] == "pass", cell.get(
             "error", cell.get("checks")
         )
-        if cell["status"] == "pass":
-            assert cell["n_draw_records"] == cell["parameters"]["n_estimators"]
+        assert cell["n_draw_records"] == cell["parameters"]["n_estimators"]

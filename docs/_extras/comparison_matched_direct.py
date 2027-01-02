@@ -405,7 +405,7 @@ def _fold_ranks(values):
 def _folds_direct(root, method, case, scenario, revision):
     """Recompute the portable C++ and live stock splitter edges recorded beside a matched folds case.
 
-    The receipt is written by ``run_direct_folds_cli``. The live reference must be the sealed SDK reference's callable at
+    For a recorded fold comparison the live reference must be the sealed SDK reference's callable at
     its archived package versions and reproduce its folds exactly, order included. C++ is then compared with it on fold
     membership, both run on the archived calibration rows.
     """

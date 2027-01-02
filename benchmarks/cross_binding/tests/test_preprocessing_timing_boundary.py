@@ -6,7 +6,6 @@ import pytest
 from sklearn.preprocessing import FunctionTransformer
 
 pytest.importorskip("n4m")
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding import remeasure_preprocessing_timings as timing
 

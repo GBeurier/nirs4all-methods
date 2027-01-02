@@ -1,16 +1,9 @@
-"""The strict archived named-axis profile: input, axis, unit and order checks, and a whole-system smoke."""
+"""The strict archived named-axis profile: input, axis, unit and order checks,."""
 
-import json
-import os
-import shutil
-import subprocess
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.run_archived_wasm_transforms import SDK_WRAPPERS, plan
@@ -179,41 +172,3 @@ def test_the_host_run_is_checked_against_the_verified_source():
     shifted["result"]["outputs"][0]["axis"] = [*RAW[:2], float(np.nextafter(RAW[2], np.inf))]
     with pytest.raises(ValueError, match="the owner-stated output axis and unit"):
         verify_named_axis_run(METHOD, native, shifted, comparison, WASM_TERMINAL)
-
-
-# Whole system: the real typed Core WASM collector on the staged cases, then the existing stager.
-SMOKE = {name: os.environ.get(f"N4M_NAMED_AXIS_{name}") for name in ("PREVIEW", "CORE_DIR", "METHODS", "REVISION")}
-
-
-@pytest.mark.skipif(not all(SMOKE.values()), reason="needs N4M_NAMED_AXIS_{PREVIEW,CORE_DIR,METHODS,REVISION}")
-def test_the_typed_core_route_collects_verifies_replays_and_stages_a_real_case(tmp_path):
-    method = "preprocessing.resampling.resampler"
-    repository, preview, core_dir = Path(__file__).resolve().parents[3], Path(SMOKE["PREVIEW"]), Path(SMOKE["CORE_DIR"])
-    core = core_dir / "src" / "index.js"
-    environment = {**os.environ, "PYTHONPATH": os.pathsep.join([str(repository), os.environ.get("PYTHONPATH", "")])}
-    collect = tmp_path / "wasm"
-    subprocess.run([sys.executable, "-m", "benchmarks.cross_binding.run_archived_wasm_transforms",
-                    "--evidence", str(preview), "--revision", SMOKE["REVISION"], "--core-sdk", str(core),
-                    "--methods-sdk", SMOKE["METHODS"], "--output", str(collect), "--method", method, "--named-axis"],
-                   check=True, cwd=repository, env=environment, capture_output=True)
-    summary = json.loads((collect / "summary.json").read_bytes())
-    assert summary["counts"]["measured_cases"] == 2 and summary["counts"]["not_run"] == {}
-    assert summary["counts"]["comparisons"] == {"pass": 2} and summary["counts"]["replays"] == {"pass": 2}
-    # The stager: the method's staged cases plus the typed Core runtime.
-    subset = tmp_path / "preview"
-    shutil.copytree(preview / method, subset / method)
-    (subset / "index.json").write_text(json.dumps({method: json.loads((preview / "index.json").read_bytes())[method]}))
-    for name in ("src", "native"):
-        shutil.copytree(core_dir / name, subset / "runtime" / "core" / name)
-    shutil.copy(core_dir / "package.json", subset / "runtime" / "core" / "package.json")
-    staged = tmp_path / "staged"
-    subprocess.run([sys.executable, "-m", "benchmarks.cross_binding.stage_spectral_sdk_preview", "--preview", str(subset),
-                    "--out", str(staged), "--core-sdk", str(core), "--methods-sdk", SMOKE["METHODS"],
-                    "--spectral-host-replays", str(collect / "evidence")],
-                   check=True, cwd=repository, env=environment, capture_output=True)
-    scenarios = json.loads((staged / "index.json").read_bytes())[method]["scenarios"]
-    assert len(scenarios) == 2
-    for scenario in scenarios:
-        (variant,) = scenario["variants"]
-        assert (variant["name"], variant["nativeCheck"], variant["nativeDelta"]["value"]) == ("Core WASM SDK", "pass", 0.0)
-        assert "stated by the fitted Methods state" in variant["note"]

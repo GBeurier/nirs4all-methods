@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.run_archived_wasm_transforms import plan
 from benchmarks.cross_binding.run_matched_transform_routes import digest

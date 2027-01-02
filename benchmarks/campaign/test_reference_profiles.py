@@ -126,9 +126,6 @@ def test_ridge_grid_distinguishes_flat_and_low_variance() -> None:
 
 
 def test_trimmed_ridge_preserves_an_instrument_offset() -> None:
-    pytest.importorskip(
-        "nirs4all", reason="The transfer adapter imports the Python SDK"
-    )
     x = np.zeros((36, 120))
     _, params, _, _, reference = composed.profile(
         "preprocessing.transfer.robust_direct_standardization", x, np.zeros(len(x)), 63

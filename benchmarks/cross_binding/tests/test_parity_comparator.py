@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-RESULTS = REPO / "benchmarks" / "cross_binding" / "results"
 
 
 @pytest.fixture
@@ -45,17 +44,6 @@ def test_totals_match_per_method(summary):
     if summary["totals"]["methods"] == len(summary["methods"]):
         assert dict(ref) == summary["totals"]["reference"]
         assert dict(bind) == summary["totals"]["binding"]
-
-
-def test_generator_runs_if_csvs_present():
-    if not (RESULTS / "full_matrix.csv").exists():
-        pytest.skip("result CSVs not present")
-    sys.path.insert(0, str(REPO / "parity" / "comparator"))
-    sys.path.insert(0, str(REPO / "docs" / "_extras"))
-    import run as comparator  # parity/comparator/run.py
-    s = comparator.build_summary(RESULTS)
-    assert s["totals"]["methods"] == len(s["methods"]) > 0
-    assert "reference" in s["totals"] and "binding" in s["totals"]
 
 
 def test_strict_missing_inputs_preserves_snapshot(tmp_path):

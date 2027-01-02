@@ -12,12 +12,10 @@ import platform
 from collections import defaultdict
 from pathlib import Path
 
-import nirs4all
 import numpy as np
 from n4m import build_info, component_analysis, explain
 from n4m._ffi import lib, library_path
 from n4m.metrics import preflight
-from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
 from benchmarks.cross_binding import diagnostic_external_boundaries as boundaries
@@ -675,6 +673,8 @@ def is_stock_reference(node: dict) -> bool:
 
 
 def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[dict, dict, float]:
+    from nirs4all.data.dataset import SpectroDataset
+
     [node] = recipe["pipeline"]
     if (
         recipe["scope"] != SCOPE
@@ -737,6 +737,8 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
 
 
 def runtime() -> dict:
+    import nirs4all
+
     sdk_path = Path(nirs4all.__file__).resolve().parents[1]
     library = Path(library_path()).resolve()
     return {

@@ -139,6 +139,12 @@ A fitted axis and saturation threshold are saved with the transformer. Noise use
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/spectral_descriptors.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
 
+## Qualification
+
+Comparison with SciPy linregress, find_peaks and trapezoid with NumPy reductions 1.17.1.
+
+Twenty descriptors on finite irregularly spaced spectra, maximum absolute training amplitude for saturation.
+
 ## Catalog note
 
 Summarise the amplitude, energy, shape, noise and quality of each spectrum.
