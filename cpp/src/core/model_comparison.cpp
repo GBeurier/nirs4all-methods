@@ -60,8 +60,8 @@ n4m_status_t signed_rank(n4m_context_t* ctx, const Params& params, Values& d, Re
             return invalid(ctx, "Exact signed ranks support up to 200 pairs");
         // Twice the midranks are integers. Convolve the sign flips, excluding
         // fixed zeros. Only the smaller tail can contribute to the answer.
-        Values mass(static_cast<std::size_t>(2 * w) + 1);
-        mass[0] = 1;
+        Values mass{1.0};
+        mass.resize(static_cast<std::size_t>(2 * w) + 1);
         for (std::size_t i = 0; i < d.size(); ++i) {
             if (d[i] == 0)
                 continue;
