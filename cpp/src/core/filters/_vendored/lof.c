@@ -211,3 +211,49 @@ int n4m_lof_matches_training(const n4m_lof_t* lof, const double* X, int64_t rows
     }
     return 1;
 }
+
+void n4m_lof_save(const n4m_lof_t* lof, n4m_state_writer_t* w) {
+    n4m_state_write_i64(w, lof->k);
+    n4m_state_write_i64(w, lof->include_ties);
+    n4m_state_write_f64(w, lof->density_offset);
+    n4m_state_write_f64_array(w, lof->train_X, lof->rows * lof->cols);
+    n4m_state_write_f64_array(w, lof->k_distance, lof->rows);
+    n4m_state_write_f64_array(w, lof->lrd, lof->rows);
+    n4m_state_write_f64_array(w, lof->training_scores, lof->rows);
+}
+
+n4m_status_t n4m_lof_load(n4m_lof_t* lof,
+                          n4m_state_reader_t* r,
+                          int64_t rows,
+                          int64_t cols,
+                          int neighbors,
+                          int ties,
+                          double offset) {
+    int64_t k, saved_ties;
+    double saved_offset;
+    if (!n4m_state_read_i64(r, &k) || k != (neighbors < rows ? neighbors : rows - 1)
+        || !n4m_state_read_i64(r, &saved_ties) || saved_ties != ties
+        || !n4m_state_read_f64(r, &saved_offset) || saved_offset != offset
+        || rows > INT64_MAX / cols)
+        return N4M_ERR_CORRUPT_BUFFER;
+    lof->rows = rows;
+    lof->cols = cols;
+    lof->k = (int)k;
+    lof->include_ties = ties;
+    lof->density_offset = offset;
+    n4m_status_t st = n4m_state_read_finite_array_new(r, rows * cols, &lof->train_X);
+    if (st == N4M_OK)
+        st = n4m_state_read_f64_array_new(r, rows, &lof->k_distance);
+    if (st == N4M_OK)
+        st = n4m_state_read_f64_array_new(r, rows, &lof->lrd);
+    if (st == N4M_OK)
+        st = n4m_state_read_f64_array_new(r, rows, &lof->training_scores);
+    if (st != N4M_OK)
+        return st;
+    /* Duplicate points can have infinite density, and outliers infinite LOF. */
+    for (int64_t i = 0; i < rows; ++i) {
+        if (!(lof->k_distance[i] >= 0 && lof->lrd[i] >= 0 && lof->training_scores[i] >= 0))
+            return N4M_ERR_CORRUPT_BUFFER;
+    }
+    return N4M_OK;
+}

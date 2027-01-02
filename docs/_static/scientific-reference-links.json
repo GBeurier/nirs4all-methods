@@ -6233,11 +6233,11 @@
     "docs/_extras/method_articles/diagnostics.yaml": "3c430c19b7dc36abf1c07fbf739a1020b2689e1360f3641453da731876c49be6",
     "docs/_extras/method_articles/model_selection.yaml": "5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77",
     "docs/_extras/method_articles/preprocessing.yaml": "6dc56b210869d472498dbc0b5b2150042d63263872fc8ed43510744661fbd6e3",
-    "docs/_extras/method_articles/utilities.yaml": "990b79583c88e79e7f7b9d137c0461b5351c7bdb98fc0f8f667ca84135572791",
+    "docs/_extras/method_articles/utilities.yaml": "85c28a8c79ee11fc048de32b2931c11e1274e867c1eca0d5b5f6e32d716b423e",
     "docs/_extras/methods_bibliography.py": "be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d",
     "docs/_extras/scientific_aom.py": "4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468",
-    "docs/_extras/scientific_augmentation_filter_split.py": "d3f3f6102e850f00ca336e0d90ef9986d2ac3e87dc620e92cc6860842e7460b7",
+    "docs/_extras/scientific_augmentation_filter_split.py": "a794fb99f8edd5141e76ab904a37f04d5f5177ba4051d259ef4a642a1d4aed91",
     "docs/_extras/scientific_legacy.py": "06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949",
-    "docs/_extras/scientific_remaining.py": "3e160da688a6835dda05a858ca711265751c62d66bdcf5083875e73084334f85"
+    "docs/_extras/scientific_remaining.py": "5a56164c633fc99dee2a927bd7ef107eda7d4b7015e1895309bbc38aafb29ae4"
   }
 }

@@ -55,6 +55,7 @@ struct n4m_filter_x_outlier_state_t {
 
     /* Fitted state. */
     int      fitted;
+    int64_t  fit_rows;
     int64_t  fit_cols;
     double   threshold_value;  /* final threshold after fit */
 
@@ -196,6 +197,7 @@ static void clear_fit(n4m_filter_x_outlier_state_t* s) {
     if (s->iforest)  { n4m_iforest_free(s->iforest); s->iforest = NULL; }
     if (s->lof)      { n4m_lof_free(s->lof); s->lof = NULL; }
     s->fitted = 0;
+    s->fit_rows = 0;
     s->fit_cols = 0;
     s->threshold_value = (double)NAN;
 }
@@ -293,9 +295,8 @@ static void mahal_distances_precision(const double* X, int64_t rows,
  * Fitters per method.
  * ========================================================================= */
 
-static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
-                                      const double* X, int64_t rows,
-                                      int64_t cols, int robust, n4m_draws* draws) {
+static int64_t mahal_width(const n4m_filter_x_outlier_state_t* s, int64_t rows, int64_t cols,
+                           int robust) {
     /* Determine effective dimensionality. */
     int64_t max_components = s->n_components > 0
         ? (int64_t)s->n_components
@@ -304,10 +305,13 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
     int64_t max_stable = rows / 3;
     if (max_stable < 2) max_stable = 2;
     int64_t eff_max = (max_components < max_stable) ? max_components : max_stable;
-    if (eff_max < 1) eff_max = 1;
-    int64_t eff_dim = (cols < eff_max) ? cols : eff_max;
-    if (eff_dim < 1) eff_dim = 1;
+    return cols < eff_max ? cols : eff_max;
+}
 
+static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
+                                      const double* X, int64_t rows,
+                                      int64_t cols, int robust, n4m_draws* draws) {
+    const int64_t eff_max = mahal_width(s, rows, cols, robust);
     /* Use PCA reduction if cols exceed eff_max. */
     const double* X_used = X;
     int64_t cols_used = cols;
@@ -317,7 +321,7 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
         if (s->maha_pca == NULL) return N4M_ERR_OUT_OF_MEMORY;
         n4m_status_t ps = n4m_pca_fit(X, rows, cols, eff_max, 1, s->maha_pca);
         if (ps != N4M_OK) return ps;
-        eff_dim = s->maha_pca->k;
+        const int64_t eff_dim = s->maha_pca->k;
         if (s->maha_pca->scores != NULL) {
             X_used = s->maha_pca->scores;
         } else {
@@ -560,6 +564,7 @@ n4m_status_t n4m_filter_x_outlier_state_fit_draws(
     if (rows < 2 || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
     if (X == NULL) return N4M_ERR_NULL_POINTER;
     clear_fit(state);
+    state->fit_rows = rows;
     state->fit_cols = cols;
     n4m_status_t st;
     switch (state->method) {
@@ -691,7 +696,12 @@ static n4m_status_t apply_pca_leverage(const n4m_filter_x_outlier_state_t* s,
 n4m_status_t n4m_filter_x_outlier_scores(
     const n4m_filter_x_outlier_state_t* state, const double* X,
     int64_t rows, int64_t cols, double* scores, double* threshold) {
+    if (!state || !scores || (rows && !X)) return N4M_ERR_NULL_POINTER;
+    if (!state->fitted) return N4M_ERR_NOT_FITTED;
+    if (cols != state->fit_cols) return N4M_ERR_SHAPE_MISMATCH;
+    if (rows < 0) return N4M_ERR_INVALID_ARGUMENT;
     if (threshold) *threshold = state->threshold_value;
+    if (!rows) return N4M_OK;
     n4m_status_t st = N4M_OK;
     switch (state->method) {
         case N4M_CORE_X_OUTLIER_MAHALANOBIS:
@@ -788,4 +798,194 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
     }
     free(scores);
     return N4M_OK;
+}
+
+int n4m_filter_x_outlier_retains_rows(const n4m_filter_x_outlier_state_t* s) {
+    return s && s->lof != NULL;
+}
+
+/* XOF1 embeds only inference quantities, never training projections. The
+ * constructor settings also let the standalone handle be refitted. */
+#define XOF1 0x31464f58
+
+static void save_projection(const n4m_pca_fit_t* p, n4m_state_writer_t* w) {
+    n4m_state_write_f64_array(w, p->mean, p->cols);
+    n4m_state_write_f64_array(w, p->components, p->cols * p->k);
+    n4m_state_write_f64_array(w, p->explained_var, p->k);
+}
+
+n4m_status_t n4m_filter_x_outlier_state_save(const n4m_filter_x_outlier_state_t* s,
+                                             n4m_state_writer_t* w) {
+    if (!s->fitted)
+        return N4M_ERR_NOT_FITTED;
+    if (!(s->threshold_value >= 0))
+        return N4M_ERR_NUMERICAL_FAILURE;
+    n4m_state_write_i64(w, XOF1);
+    n4m_state_write_i64(w, s->method);
+    n4m_state_write_i64(w, s->fit_cols);
+    n4m_state_write_i64(w, s->fit_rows);
+    n4m_state_write_i64(w, s->use_threshold);
+    n4m_state_write_f64(w, s->threshold_value);
+    n4m_state_write_i64(w, s->n_components);
+    n4m_state_write_f64(w, s->contamination);
+    n4m_state_write_i64(w, (int64_t)s->seed);
+    n4m_state_write_i64(w, s->n_estimators);
+    n4m_state_write_i64(w, s->max_samples);
+    if (s->maha_pca)
+        save_projection(s->maha_pca, w);
+    if (s->maha_mcd) {
+        n4m_state_write_i64(w, s->mcd_options.cutoff);
+        n4m_mcd_save(s->maha_mcd, w);
+    } else if (s->maha_precision) {
+        const int64_t p = s->maha_eff_dim;
+        n4m_state_write_f64_array(w, s->maha_mean, p);
+        n4m_state_write_f64_array(w, s->maha_precision, p * p);
+    } else if (s->pca_fit) {
+        save_projection(s->pca_fit, w);
+    } else if (s->iforest) {
+        n4m_iforest_save(s->iforest, w);
+    } else {
+        n4m_lof_save(s->lof, w);
+    }
+    return N4M_OK;
+}
+
+static n4m_status_t
+load_projection(n4m_pca_fit_t** out, n4m_state_reader_t* r, int64_t rows, int64_t cols, int64_t k) {
+    n4m_pca_fit_t* p = *out = calloc(1, sizeof(*p));
+    if (!p)
+        return N4M_ERR_OUT_OF_MEMORY;
+    p->rows = rows;
+    p->cols = cols;
+    p->k = k;
+    n4m_status_t st = n4m_state_read_finite_array_new(r, cols, &p->mean);
+    if (st == N4M_OK)
+        st = n4m_state_read_finite_array_new(r, cols * k, &p->components);
+    if (st == N4M_OK)
+        st = n4m_state_read_finite_array_new(r, k, &p->explained_var);
+    if (st != N4M_OK)
+        return st;
+    for (int64_t i = 0; i < k; ++i)
+        if (p->explained_var[i] < 0)
+            return N4M_ERR_CORRUPT_BUFFER;
+    return N4M_OK;
+}
+
+static n4m_status_t load_model(n4m_filter_x_outlier_state_t* s, n4m_state_reader_t* r) {
+    const int64_t rows = s->fit_rows, cols = s->fit_cols;
+    switch (s->method) {
+    case N4M_CORE_X_OUTLIER_MAHALANOBIS:
+    case N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS: {
+        const int robust = s->method == N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS;
+        const int64_t p = mahal_width(s, rows, cols, robust);
+        s->maha_eff_dim = p;
+        if (p < cols) {
+            n4m_status_t st = load_projection(&s->maha_pca, r, rows, cols, p);
+            if (st != N4M_OK)
+                return st;
+        }
+        if (robust) {
+            int64_t cutoff;
+            if (rows <= p || !n4m_state_read_i64(r, &cutoff) || cutoff != s->mcd_options.cutoff)
+                return N4M_ERR_CORRUPT_BUFFER;
+            s->maha_mcd = n4m_mcd_new();
+            if (!s->maha_mcd)
+                return N4M_ERR_OUT_OF_MEMORY;
+            return n4m_mcd_load(s->maha_mcd, r, p);
+        }
+        n4m_status_t st = n4m_state_read_finite_array_new(r, p, &s->maha_mean);
+        if (st != N4M_OK)
+            return st;
+        return n4m_state_read_finite_array_new(r, p * p, &s->maha_precision);
+    }
+    case N4M_CORE_X_OUTLIER_PCA_RESIDUAL:
+    case N4M_CORE_X_OUTLIER_PCA_LEVERAGE: {
+        int64_t k = s->n_components ? s->n_components : N4M_X_OUTLIER_PCA_DEFAULT_K;
+        if (k > rows)
+            k = rows;
+        if (k > cols)
+            k = cols;
+        return load_projection(&s->pca_fit, r, rows, cols, k);
+    }
+    case N4M_CORE_X_OUTLIER_ISOLATION_FOREST:
+        s->iforest = n4m_iforest_new();
+        if (!s->iforest)
+            return N4M_ERR_OUT_OF_MEMORY;
+        return n4m_iforest_load(
+            s->iforest, r, cols, s->n_estimators, rows < s->max_samples ? rows : s->max_samples);
+    case N4M_CORE_X_OUTLIER_LOF:
+        s->lof = n4m_lof_new();
+        if (!s->lof)
+            return N4M_ERR_OUT_OF_MEMORY;
+        return n4m_lof_load(
+            s->lof, r, rows, cols, s->lof_neighbors, s->lof_include_ties, s->lof_density_offset);
+    default:
+        return N4M_ERR_CORRUPT_BUFFER;
+    }
+}
+
+/* N4ME supplies a fresh configured kernel. The handle API supplies NULL. */
+static n4m_status_t
+read_filter(n4m_filter_x_outlier_state_t** out, n4m_state_reader_t* r, int64_t width) {
+    int64_t tag, method, cols, rows, use, components, seed, trees, samples;
+    double threshold, contamination;
+    if (!n4m_state_read_i64(r, &tag) || tag != XOF1 || !n4m_state_read_i64(r, &method) || method < 0
+        || method > N4M_CORE_X_OUTLIER_LOF || !n4m_state_read_i64(r, &cols) || cols < 1
+        || cols > INT32_MAX || !n4m_state_read_i64(r, &rows) || rows < 2
+        || !n4m_state_read_i64(r, &use) || (use != 0 && use != 1)
+        || !n4m_state_read_f64(r, &threshold) || !(threshold >= 0)
+        || !n4m_state_read_i64(r, &components) || components < 0 || components > INT32_MAX
+        || !n4m_state_read_f64(r, &contamination) || !(contamination > 0 && contamination <= 0.5)
+        || !n4m_state_read_i64(r, &seed) || !n4m_state_read_i64(r, &trees) || trees < 1
+        || trees > INT32_MAX || !n4m_state_read_i64(r, &samples) || samples < 1)
+        return N4M_ERR_CORRUPT_BUFFER;
+
+    /* Tied duplicates can give a positive infinite automatic LOF cutoff. */
+    if (!use && method != N4M_CORE_X_OUTLIER_LOF && !isfinite(threshold))
+        return N4M_ERR_CORRUPT_BUFFER;
+    n4m_filter_x_outlier_state_t* s = *out;
+    if (s) {
+        if (width != cols || s->method != method || s->use_threshold != use
+            || (use && s->threshold != threshold) || components != s->n_components
+            || contamination != s->contamination || (uint64_t)seed != s->seed
+            || trees != s->n_estimators || samples != s->max_samples)
+            return N4M_ERR_CORRUPT_BUFFER;
+    } else {
+        s = n4m_filter_x_outlier_state_new((int32_t)method,
+                                           (int)use,
+                                           threshold,
+                                           (int32_t)components,
+                                           contamination,
+                                           (uint64_t)seed,
+                                           (int32_t)trees,
+                                           samples);
+        if (!s)
+            return N4M_ERR_OUT_OF_MEMORY;
+    }
+    s->fit_cols = cols;
+    s->fit_rows = rows;
+    s->threshold_value = threshold;
+    n4m_status_t st = load_model(s, r);
+    if (st == N4M_OK && n4m_state_remaining(r))
+        st = N4M_ERR_CORRUPT_BUFFER;
+    if (st != N4M_OK) {
+        if (!*out)
+            n4m_filter_x_outlier_state_free(s);
+        return st;
+    }
+    s->fitted = 1;
+    *out = s;
+    return N4M_OK;
+}
+
+n4m_status_t n4m_filter_x_outlier_state_load(n4m_filter_x_outlier_state_t* s,
+                                             n4m_state_reader_t* r,
+                                             int64_t cols) {
+    return read_filter(&s, r, cols);
+}
+
+n4m_status_t n4m_filter_x_outlier_restore(n4m_state_reader_t* r,
+                                          n4m_filter_x_outlier_state_t** out) {
+    *out = NULL;
+    return read_filter(out, r, 0);
 }

@@ -104,3 +104,62 @@ fn restored_options() {
         1. / 32.
     );
 }
+
+#[test]
+fn x_outlier_state() {
+    let c = Context::new().unwrap();
+    let signal = run_procedure(
+        &c,
+        "utilities.signal_type_detector",
+        None,
+        &FitInputs::new(MatrixRef::row_major(&[-1., 1.], 1, 2).unwrap()),
+    )
+    .unwrap();
+    assert_eq!(signal.scalar("signal_type").unwrap(), 9.);
+    assert_eq!(signal.scalar("confidence").unwrap(), 0.9);
+    let data: Vec<_> = (0..288)
+        .map(|i| (((i / 12 + 1) * (i % 12 + 1)) as f64 * 0.19).sin())
+        .collect();
+    let held: Vec<_> = data.iter().take(60).map(|v| v + 0.25).collect();
+    let x = MatrixRef::row_major(&data, 24, 12).unwrap();
+    for method in [
+        "mahalanobis",
+        "robust_mahalanobis",
+        "pca_residual",
+        "pca_leverage",
+        "isolation_forest",
+        "lof",
+    ] {
+        let id = "filters.x_outlier";
+        let mut p = Params::new(&c, id).unwrap();
+        p.set_enum("method", method)
+            .unwrap()
+            .set_int("n_components", 3)
+            .unwrap();
+        let mut fit = Estimator::new(&c, id, Some(&p)).unwrap();
+        fit.fit(&c, &FitInputs::new(x)).unwrap();
+        let rows = method == "lof";
+        assert_eq!(fit.contains_training_rows().unwrap(), rows);
+        if rows {
+            assert!(fit.to_n4me(&c, false).is_err());
+        }
+        let bytes = fit.to_n4me(&c, rows).unwrap();
+        let back = Estimator::from_n4me(&c, &bytes).unwrap();
+        assert_eq!(back.contains_training_rows().unwrap(), rows);
+        assert_eq!(back.to_n4me(&c, rows).unwrap(), bytes);
+        for matrix in [x, MatrixRef::row_major(&held, 5, 12).unwrap()] {
+            let input = FitInputs::new(matrix);
+            let scores = |model: &Estimator| {
+                let r = model.query(&c, "scores", &input).unwrap();
+                let mut values = r.double_matrix("scores").unwrap().data;
+                values.push(r.scalar("threshold").unwrap());
+                values.into_iter().map(f64::to_bits).collect::<Vec<_>>()
+            };
+            assert_eq!(scores(&fit), scores(&back));
+            assert_eq!(
+                fit.apply_mask(&c, matrix, None).unwrap(),
+                back.apply_mask(&c, matrix, None).unwrap()
+            );
+        }
+    }
+}

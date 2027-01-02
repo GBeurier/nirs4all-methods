@@ -1,6 +1,26 @@
 function test_restore()
 X = sin((1:24)' * (1:12) * 0.19);
 y = X(:, 1) + X(:, 2);
+signal = n4m.procedure('utilities.signal_type_detector', [-1 1]);
+assert(signal.signal_type == 9 && signal.confidence == 0.9);
+for method = {'mahalanobis','robust_mahalanobis','pca_residual','pca_leverage','isolation_forest','lof'}
+    rows = strcmp(method{1}, 'lof');
+    fit = n4m.Estimator('filters.x_outlier', struct('method',method{1},'n_components',3));
+    fit.fit(X, []);
+    assert(fit.containsTrainingRows() == rows);
+    bytes = fit.toN4me(rows);
+    back = n4m.Estimator(bytes);
+    assert(back.containsTrainingRows() == rows && isequal(back.toN4me(rows), bytes));
+    for data = {X, X(1:5,:) + 0.25}
+        a = fit.query('scores', struct(), data{1});
+        b = back.query('scores', struct(), data{1});
+        assert(isequal(typecast(a.scores(:),'uint64'), typecast(b.scores(:),'uint64')));
+        assert(a.threshold == b.threshold);
+        assert(isequal(fit.getMask(data{1}), back.getMask(data{1})));
+    end
+    delete(fit);
+    delete(back);
+end
 for id = {'pls_da', 'opls_da', 'pls_lda'}
     params = struct();
     if ~strcmp(id{1}, 'pls_lda')

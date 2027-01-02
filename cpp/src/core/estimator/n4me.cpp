@@ -27,12 +27,6 @@
 
 namespace n4m::estimator {
 
-namespace {
-
-constexpr unsigned char kMagic[4] = {'N', '4', 'M', 'E'};
-constexpr std::uint64_t kMaxName = 256;
-constexpr std::uint64_t kMaxBlocks = 64;
-
 std::uint64_t fnv1a64(const unsigned char* data, std::size_t size) noexcept {
     std::uint64_t h = 0xcbf29ce484222325ULL;
     for (std::size_t i = 0; i < size; ++i) {
@@ -41,6 +35,12 @@ std::uint64_t fnv1a64(const unsigned char* data, std::size_t size) noexcept {
     }
     return h;
 }
+
+namespace {
+
+constexpr unsigned char kMagic[4] = {'N', '4', 'M', 'E'};
+constexpr std::uint64_t kMaxName = 256;
+constexpr std::uint64_t kMaxBlocks = 64;
 
 class Writer {
   public:
@@ -136,9 +136,9 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     w.bytes(kMagic, 4);
     w.u32(N4M_ESTIMATOR_SERIALIZATION_FORMAT_VERSION);
     w.u32(N4M_ABI_VERSION_MAJOR);
-    // ABI 2.33 only extends the parameter encoding for named-input roles.
-    // Keep X-based artifacts byte-identical and readable on 2.32.
-    w.u32(spec.x_required ? core::matrix_state_minor() : core::abi_minor());
+    // Keep existing artifacts byte-identical. Only the new filter block needs 2.34.
+    const bool x_outlier = std::strcmp(spec.state_format, "x_outlier_v1") == 0;
+    w.u32(x_outlier ? 34u : spec.x_required ? core::matrix_state_minor() : 33u);
     w.u32(N4M_ABI_VERSION_PATCH);
     w.str(spec.method_id);
     std::uint32_t n_written = 0;

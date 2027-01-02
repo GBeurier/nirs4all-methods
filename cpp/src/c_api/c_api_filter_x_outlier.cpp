@@ -1,38 +1,19 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// extern "C" wrappers for the Phase 13 XOutlierFilter
-// (n4m_filter_x_outlier_*). Six selectable methods over one operator.
-//
-// Per the Phase 13 brief the new n4m_filter_x_outlier_method_t enum
-// belongs in n4m.h §18 and gets added at integration; this wrapper
-// uses int32_t for the public method argument so the source compiles
-// against an un-modified n4m.h.
-//
-// Universal rules (mirrored from c_api_filters_meta.cpp):
-//   - Every entry point is wrapped in try/catch so no C++ exception ever
-//     crosses the boundary.
-//   - The opaque public type is a thin struct {engine_state*} that owns the
-//     internal allocation; this decouples the public name from the internal
-//     layout.
-//   - `_create` takes a pointer-to-pointer out-arg; it returns
-//     N4M_ERR_NULL_POINTER if `out` is NULL and N4M_ERR_INVALID_ARGUMENT for
-//     invalid constructor parameters. It writes NULL to *out on every
-//     failure.
-//   - `_destroy` is NULL-safe and never throws.
-//
-// The shared filter stats struct uses byte-identical layout with the public
-// n4m_filter_stats_t (declared in n4m.h §18). We rely on that and
-// reinterpret_cast between them rather than re-copying.
+// C handle for the six X outlier methods.
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <exception>
+#include <memory>
 #include <new>
 
 #include "n4m/n4m.h"
 
-#include "core/filters/x_outlier.h"
 #include "core/common/matrix_view.hpp"
+#include "core/estimator/state_io.hpp"
+#include "core/filters/x_outlier.h"
 
 // Layout check: the internal struct mirrors the public one. Both have the
 // same field order (n_samples, n_kept, n_excluded, exclusion_rate).
@@ -60,33 +41,6 @@ struct n4m_filter_x_outlier_handle_t {
 };
 
 // ---------------------------------------------------------------------------
-// Forward declarations for the Phase 13 ABI surface. Until integration adds
-// these to n4m.h §18 they live here so the compiler sees a declaration
-// before the definition (silences -Wmissing-declarations).
-// ---------------------------------------------------------------------------
-extern "C" {
-N4M_API n4m_status_t n4m_outlier_detection_x_outlier_create(
-    n4m_filter_x_outlier_handle_t** out,
-    std::int32_t method,
-    int          use_threshold,
-    double       threshold,
-    std::int32_t n_components,
-    double       contamination,
-    std::uint64_t seed,
-    std::int32_t n_estimators,
-    std::int64_t max_samples);
-N4M_API void n4m_outlier_detection_x_outlier_destroy(n4m_filter_x_outlier_handle_t* h);
-N4M_API n4m_status_t n4m_outlier_detection_x_outlier_fit(
-    n4m_filter_x_outlier_handle_t* h, n4m_matrix_view_t X);
-N4M_API n4m_status_t n4m_outlier_detection_x_outlier_is_fitted(
-    const n4m_filter_x_outlier_handle_t* h, int* out_fitted);
-N4M_API n4m_status_t n4m_outlier_detection_x_outlier_apply(
-    const n4m_filter_x_outlier_handle_t* h,
-    n4m_matrix_view_t X,
-    std::uint8_t* mask_out,
-    n4m_filter_stats_t* stats_out);
-}  // extern "C"
-
 namespace {
 
 n4m_status_t require_rowmajor_f64(const n4m_matrix_view_t& v,
@@ -111,7 +65,7 @@ n4m_status_t require_rowmajor_f64(const n4m_matrix_view_t& v,
 extern "C" {
 
 // ---------------------------------------------------------------------------
-// XOutlierFilter — 5 ABI entry points.
+// XOutlierFilter
 // ---------------------------------------------------------------------------
 
 N4M_API n4m_status_t n4m_outlier_detection_x_outlier_create(
@@ -208,6 +162,86 @@ N4M_API n4m_status_t n4m_outlier_detection_x_outlier_apply(
         return n4m_filter_x_outlier_state_apply(
             h->state, xp, xr, xc, mask_out,
             reinterpret_cast<n4m_core_x_filter_stats_t*>(stats_out));
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_scores(const n4m_filter_x_outlier_handle_t* h,
+                                                            n4m_matrix_view_t X,
+                                                            double* scores,
+                                                            double* threshold) {
+    if (!h || !scores)
+        return N4M_ERR_NULL_POINTER;
+    try {
+        const double* xp = nullptr;
+        std::int64_t rows = 0, cols = 0;
+        const auto st = require_rowmajor_f64(X, xp, rows, cols);
+        if (st != N4M_OK)
+            return st;
+        return n4m_filter_x_outlier_scores(h->state, xp, rows, cols, scores, threshold);
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_save(const n4m_filter_x_outlier_handle_t* h,
+                                                          std::uint32_t flags,
+                                                          std::uint8_t* buffer,
+                                                          std::size_t capacity,
+                                                          std::size_t* out_size) {
+    if (!out_size)
+        return N4M_ERR_NULL_POINTER;
+    *out_size = 0;
+    if (!h || (!buffer && capacity))
+        return N4M_ERR_NULL_POINTER;
+    if ((flags & ~N4M_EXPORT_ALLOW_TRAINING_ROWS)
+        || (!flags && n4m_filter_x_outlier_retains_rows(h->state)))
+        return N4M_ERR_INVALID_ARGUMENT;
+    try {
+        n4m_state_writer_t w;
+        const auto st = n4m_filter_x_outlier_state_save(h->state, &w);
+        if (st != N4M_OK)
+            return st;
+        const auto checksum = n4m::estimator::fnv1a64(w.bytes.data(), w.bytes.size());
+        n4m_state_write_i64(&w, static_cast<std::int64_t>(checksum));
+        *out_size = w.bytes.size();
+        if (!buffer)
+            return N4M_OK;
+        if (capacity < *out_size)
+            return N4M_ERR_INVALID_ARGUMENT;
+        std::memcpy(buffer, w.bytes.data(), *out_size);
+        return N4M_OK;
+    } catch (const std::bad_alloc&) {
+        return N4M_ERR_OUT_OF_MEMORY;
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_load(const std::uint8_t* buffer,
+                                                          std::size_t size,
+                                                          n4m_filter_x_outlier_handle_t** out) {
+    if (!out)
+        return N4M_ERR_NULL_POINTER;
+    *out = nullptr;
+    if (!buffer)
+        return N4M_ERR_NULL_POINTER;
+    try {
+        if (size < 8)
+            return N4M_ERR_CORRUPT_BUFFER;
+        n4m_state_reader_t checksum(buffer + size - 8, 8);
+        std::uint64_t saved;
+        if (!checksum.take(saved) || saved != n4m::estimator::fnv1a64(buffer, size - 8))
+            return N4M_ERR_CORRUPT_BUFFER;
+        n4m_state_reader_t r(buffer, size - 8);
+        auto h = std::make_unique<n4m_filter_x_outlier_handle_t>();
+        const auto st = n4m_filter_x_outlier_restore(&r, &h->state);
+        if (st == N4M_OK)
+            *out = h.release();
+        return st;
+    } catch (const std::bad_alloc&) {
+        return N4M_ERR_OUT_OF_MEMORY;
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }

@@ -4,7 +4,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 ## API surface
 
-**C ABI:** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI:** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L77). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10356).
 
@@ -66,7 +66,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row.
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `confidence_threshold` | `double` | `0.7` | Minimal confidence required to assign an inferred signal type. Minimum `0.0`. Maximum `1.0`. |
+| `confidence_threshold` | `double` | `0.7` | Minimum confidence for a raw signal class. Minimum `0.0`. Maximum `1.0`. |
 | `wavelength_unit` | `enum` | `"nm"` | Coordinate unit of the supplied axis. Water-band locations use vacuum wavelengths in nanometres. Values are `nm`, `um`, `cm-1`. |
 | `include_reason` | `bool` | `false` | Include the detector explanation in the reason string vector. |
 
@@ -78,7 +78,7 @@ No canonical scientific paper defines these thresholds. This is an n4m compatibi
 
 ### Mathematical principle
 
-NaN-skipping global min, max, mean, and standard deviation first detect centered, standardized, or derivative-like data and return `UNKNOWN`. Otherwise range/mean rules score absorbance, fractional/percent reflectance, and fractional/percent transmittance. Optional wavelength cues near 1450, 1940, and 2500 nm adjust scores; confidence is the best score divided by the score sum and is thresholded.
+The detector first checks for data centred near zero, as after SNV or a derivative. It ignores NaNs and computes the mean and population standard deviation across the whole matrix. It returns `N4M_SIGNAL_PREPROCESSED` (9) with confidence 0.9 if the absolute mean is below 0.01 and the standard deviation exceeds 0.1, or if the absolute mean is below 0.1 and the standard deviation differs from 1 by less than 0.1. A minimum below −0.5 and maximum below 0.5 also qualify when the absolute mean is below 0.01. This is a guess. The values alone cannot identify a previous operation. This check precedes the confidence threshold. Otherwise the detector scores absorbance, reflectance and transmittance from the range and mean, including percentage scales. Optional water-band cues near 1450, 1940 and 2500 nm adjust the scores.
 
 ### Appropriate uses
 
@@ -102,7 +102,7 @@ No published implementation verified. The original scoring protocol has hand-cal
 
 ## Catalog note
 
-The optional axis can use nm, um or cm-1. Missing observations are ignored. Confidence below the chosen threshold gives an unknown signal type.
+The optional axis can use nm, um or cm-1. Missing observations are ignored. The confidence threshold applies to raw signal classes after the preprocessing check.
 
 
 _See also_: [methods index](index.md).

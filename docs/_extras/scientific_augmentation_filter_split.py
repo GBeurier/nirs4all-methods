@@ -1137,6 +1137,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "cutoff. Set `threshold` explicitly or adjust `contamination` for Isolation Forest and LOF."
         ),
         "implementation": (
+            "All six methods can be saved. After loading, use the `scores` query with the "
+            "original or new spectra to obtain the scores and fitted threshold. Use the filter "
+            "mask for the keep decisions. Only `lof` stores the complete training rows because it "
+            "needs their neighbourhoods. Export requires explicit permission "
+            "(`allow_training_rows=True` in Python or `N4M_EXPORT_ALLOW_TRAINING_ROWS` in C). "
+            "Treat the saved LOF state as training data.\n\n"
             "Use `n4m.roles.XOutlierFilter` in Python or `n4m_x_outlier` in R to set "
             "`preset` or the individual MCD options. Recorded `draws` may hold row permutations, initial "
             "supports, initial estimates or the final raw support, selected by "

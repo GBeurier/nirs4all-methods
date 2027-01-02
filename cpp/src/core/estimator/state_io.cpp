@@ -4,6 +4,7 @@
 
 #include "core/estimator/state_io.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -107,6 +108,20 @@ int n4m_state_peek_array_length(n4m_state_reader_t* r, int64_t max_len, int64_t*
 n4m_status_t n4m_state_read_f64_array_new(n4m_state_reader_t* r, int64_t expected,
                                           double** out) {
     return read_array_new(r, expected, out, n4m_state_read_f64_array);
+}
+
+n4m_status_t n4m_state_read_finite_array_new(n4m_state_reader_t* r, int64_t expected,
+                                             double** out) {
+    const auto st = n4m_state_read_f64_array_new(r, expected, out);
+    if (st != N4M_OK) return st;
+    for (int64_t i = 0; i < expected; ++i) {
+        if (!std::isfinite((*out)[i])) {
+            std::free(*out);
+            *out = nullptr;
+            return N4M_ERR_CORRUPT_BUFFER;
+        }
+    }
+    return N4M_OK;
 }
 
 n4m_status_t n4m_state_read_i64_array_new(n4m_state_reader_t* r, int64_t expected,

@@ -25,6 +25,8 @@
 
 #include <stdint.h>
 
+#include "core/estimator/state_io.h"
+
 #include "n4m/n4m.h"
 
 #ifdef __cplusplus
@@ -63,6 +65,10 @@ n4m_status_t n4m_lof_training_scores(const n4m_lof_t* lof, double* scores);
 
 /* Full training matrix in fitted row order selects transductive scoring. */
 int n4m_lof_matches_training(const n4m_lof_t* lof, const double* X, int64_t rows, int64_t cols);
+
+void n4m_lof_save(const n4m_lof_t* lof, n4m_state_writer_t* w);
+n4m_status_t n4m_lof_load(n4m_lof_t* lof, n4m_state_reader_t* r, int64_t rows, int64_t cols,
+                         int neighbors, int ties, double offset);
 
 #ifdef __cplusplus
 }  /* extern "C" */

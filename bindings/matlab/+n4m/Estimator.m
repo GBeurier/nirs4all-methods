@@ -15,6 +15,13 @@ classdef Estimator < handle
         function out = predict(obj, X)
             out = n4m.n4m_role_pipeline_mex('predict', obj.NativeHandle, X);
         end
+        function out = getMask(obj, X, y)
+            if nargin < 3, y = []; end
+            out = n4m.n4m_role_pipeline_mex('mask', obj.NativeHandle, X, y);
+        end
+        function out = containsTrainingRows(obj)
+            out = n4m.n4m_role_pipeline_mex('contains_training_rows', obj.NativeHandle);
+        end
         function out = query(obj, operation, inputs, X)
             if nargin < 3, inputs = struct(); end
             if nargin < 4, X = []; end

@@ -290,3 +290,75 @@ n4m_status_t n4m_iforest_score(const n4m_iforest_t* f,
     }
     return N4M_OK;
 }
+
+/* The builder appends nodes in preorder. Reconstruct child indices and depth
+ * from that order so a payload cannot introduce cycles or dangling edges. */
+void n4m_iforest_save(const n4m_iforest_t* f, n4m_state_writer_t* w) {
+    for (int i = 0; i < f->n_trees; ++i) {
+        const iforest_tree_t* tree = &f->trees[i];
+        n4m_state_write_i64(w, tree->n_nodes);
+        for (int32_t j = 0; j < tree->n_nodes; ++j) {
+            const iforest_node_t* node = &tree->nodes[j];
+            n4m_state_write_i64(w, node->feature);
+            if (node->feature < 0)
+                n4m_state_write_i64(w, node->n_samples);
+            else
+                n4m_state_write_f64(w, node->split_value);
+        }
+    }
+}
+
+static int
+read_node(iforest_tree_t* t, n4m_state_reader_t* r, int64_t cols, int depth, int64_t* remaining) {
+    int64_t feature;
+    if (t->n_nodes == t->cap || !n4m_state_read_i64(r, &feature) || feature < -1 || feature >= cols)
+        return 0;
+    iforest_node_t* node = &t->nodes[t->n_nodes++];
+    node->feature = (int32_t)feature;
+    node->depth = depth;
+    if (feature == -1) {
+        int64_t count;
+        if (!n4m_state_read_i64(r, &count) || count < 1 || count > *remaining)
+            return 0;
+        *remaining -= count;
+        node->n_samples = (int32_t)count;
+        node->left = node->right = -1;
+        return 1;
+    }
+    if (depth >= t->max_depth || !n4m_state_read_f64(r, &node->split_value)
+        || !isfinite(node->split_value))
+        return 0;
+    node->left = t->n_nodes;
+    if (!read_node(t, r, cols, depth + 1, remaining))
+        return 0;
+    node->right = t->n_nodes;
+    return read_node(t, r, cols, depth + 1, remaining);
+}
+
+n4m_status_t n4m_iforest_load(
+    n4m_iforest_t* f, n4m_state_reader_t* r, int64_t cols, int n_trees, int64_t samples) {
+    if (samples > INT32_MAX || n_trees > n4m_state_remaining(r) / 24)
+        return N4M_ERR_CORRUPT_BUFFER;
+    f->trees = calloc((size_t)n_trees, sizeof(*f->trees));
+    if (!f->trees)
+        return N4M_ERR_OUT_OF_MEMORY;
+    f->n_trees = n_trees;
+    f->max_samples = samples;
+    f->cols = cols;
+    for (int i = 0; i < n_trees; ++i) {
+        int64_t count;
+        if (!n4m_state_read_i64(r, &count) || count < 1 || count > INT32_MAX
+            || count > 2 * samples - 1 || count > n4m_state_remaining(r) / 16)
+            return N4M_ERR_CORRUPT_BUFFER;
+        iforest_tree_t* tree = &f->trees[i];
+        tree->cap = (int32_t)count;
+        tree->max_depth = (int32_t)ceil(log2((double)samples));
+        tree->nodes = calloc((size_t)count, sizeof(*tree->nodes));
+        if (!tree->nodes)
+            return N4M_ERR_OUT_OF_MEMORY;
+        int64_t remaining = samples;
+        if (!read_node(tree, r, cols, 0, &remaining) || remaining || tree->n_nodes != count)
+            return N4M_ERR_CORRUPT_BUFFER;
+    }
+    return N4M_OK;
+}

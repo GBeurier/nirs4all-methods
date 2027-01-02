@@ -34,6 +34,8 @@
 
 #include <stdint.h>
 
+#include "core/estimator/state_io.h"
+
 #include "core/common/draws.h"
 #include "_vendored/min_cov_det.h"
 #include "n4m/n4m.h"
@@ -131,6 +133,15 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
     const double* X, int64_t rows, int64_t cols,
     uint8_t* mask_out,
     n4m_core_x_filter_stats_t* stats_out);
+
+int n4m_filter_x_outlier_retains_rows(const n4m_filter_x_outlier_state_t* state);
+n4m_status_t n4m_filter_x_outlier_state_save(const n4m_filter_x_outlier_state_t* state,
+                                             n4m_state_writer_t* w);
+n4m_status_t n4m_filter_x_outlier_state_load(n4m_filter_x_outlier_state_t* state,
+                                             n4m_state_reader_t* r, int64_t cols);
+/* Create a fresh handle from the saved constructor settings. */
+n4m_status_t n4m_filter_x_outlier_restore(n4m_state_reader_t* r,
+                                          n4m_filter_x_outlier_state_t** out);
 
 #ifdef __cplusplus
 }  /* extern "C" */

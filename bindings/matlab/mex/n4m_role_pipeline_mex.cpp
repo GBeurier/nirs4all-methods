@@ -781,6 +781,8 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     const std::string command = text(prhs[0]);
     if (command == "estimator") {
         require(nrhs == 3 && nlhs == 1, "estimator(method, params)");
+        check(n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR),
+              nullptr, "estimator ABI");
         auto e = std::unique_ptr<Entry>(new Entry);
         check(n4m_context_create(&e->context), nullptr, "context_create");
         if (mxIsUint8(prhs[1])) {
@@ -855,6 +857,19 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             auto view = matrix(out.get());
             check(n4m_estimator_predict(ctx, est, &X, &view), ctx, "predict");
             plhs[0] = out.release();
+        } else if (command == "mask" && nrhs == 4 && nlhs == 1) {
+            const auto x = matrix(prhs[2]);
+            const auto y = mxIsEmpty(prhs[3]) ? n4m_matrix_view_t{} : matrix(prhs[3]);
+            std::vector<uint8_t> mask(static_cast<size_t>(x.rows));
+            check(n4m_estimator_apply_mask(ctx, est, &x, mxIsEmpty(prhs[3]) ? nullptr : &y,
+                                           mask.data(), x.rows), ctx, "apply_mask");
+            MxOwner out(mxCreateLogicalMatrix(static_cast<mwSize>(x.rows), 1));
+            std::copy(mask.begin(), mask.end(), mxGetLogicals(out.get()));
+            plhs[0] = out.release();
+        } else if (command == "contains_training_rows" && nrhs == 2 && nlhs == 1) {
+            int32_t retained = 0;
+            check(n4m_estimator_contains_training_rows(est, &retained), ctx, "contains_training_rows");
+            plhs[0] = mxCreateLogicalScalar(retained != 0);
         } else if (command == "query" && nrhs == 5 && nlhs == 1) {
             MxOwner empty(mxCreateDoubleMatrix(0,0,mxREAL));
             FitStorage s(prhs[3],empty.get(),prhs[4]);

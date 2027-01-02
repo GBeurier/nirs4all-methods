@@ -125,6 +125,8 @@ filters.x_outlier:
     On clean Gaussian data with four variables, the default robust Mahalanobis rule rejected about 36%, 22% and 6.5% of rows in simulations with 30, 50 and 120 samples. The nominal rate is 2.5%. With `preset="robustbase_0_99"` the observed rates were 19%, 11% and 6.5%. R robustbase 0.99.7 gave about 20%, 12% and 4.5% in the same comparison. For four variables, prefer at least about 100 samples and check the flagged spectra.
 
     Even on clean data, the default PCA rules flag about 5% of calibration rows. Isolation Forest and LOF flag about 10%. Ties can change these fractions. Both reject every row when all scores equal the cutoff. Set `threshold` explicitly or adjust `contamination` for Isolation Forest and LOF.
+
+    All six methods can be saved. After loading, use the `scores` query with the original or new spectra to obtain the scores and fitted threshold. Use the filter mask for the keep decisions. Only `lof` stores the complete training rows because it needs their neighbourhoods. Saving therefore requires an explicit permission to include training rows. Treat the saved LOF state as training data.
   principle: >-
     The default Mahalanobis rule compares the covariance-adjusted distance with a chi-square-derived limit.
     The robust version estimates a high-coverage low-spread subset. PCA residual and leverage modes flag

@@ -1,5 +1,17 @@
 # ABI — Changes Log
 
+## 2027-01-02 — ABI 2.34.0 (unreleased)
+
+The C handle gains `n4m_outlier_detection_x_outlier_save`,
+`n4m_outlier_detection_x_outlier_load` and `n4m_outlier_detection_x_outlier_scores`.
+All six X outlier methods support N4ME export and the `scores` query.
+Only LOF retains the training rows and requires `N4M_EXPORT_ALLOW_TRAINING_ROWS`.
+The new filter state requires a 2.34 reader. Earlier methods keep their wire versions.
+
+`N4M_SIGNAL_PREPROCESSED` (9) distinguishes a likely preprocessing step from
+an unknown signal type. Values 0 through 8 keep their original meanings.
+The test, confidence and reason string are unchanged.
+
 ## 2027-01-02 — ABI 2.33.0 (unreleased)
 
 Discrete wavelet IDs 5 through 105 extend the family enumeration. IDs 0 through 4,

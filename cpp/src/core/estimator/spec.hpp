@@ -428,6 +428,7 @@ struct n4m_estimator_s {
 namespace n4m::estimator {
 
 // N4ME wire format v1 (docs/abi/estimator_roles.md, D6).
+std::uint64_t fnv1a64(const unsigned char* data, std::size_t size) noexcept;
 n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
                           std::vector<unsigned char>& out);
 n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::size_t size,

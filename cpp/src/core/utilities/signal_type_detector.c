@@ -6,7 +6,7 @@
  *
  *   1. NaN-skipping min, max, mean, std of X.
  *   2. If the data looks preprocessed (centred, standardised, or
- *      derivative-shaped), short-circuit to UNKNOWN with confidence 0.9.
+ *      derivative-shaped), short-circuit to PREPROCESSED with confidence 0.9.
  *   3. Otherwise score each of the five "raw" signal classes from value-
  *      range / mean heuristics.
  *   4. Optionally fold in a water-band cue at 1450/1940/2500 nm.
@@ -18,7 +18,7 @@
  *
  *      0 UNKNOWN, 1 ABSORBANCE, 2 REFLECTANCE, 3 REFLECTANCE_PERCENT,
  *      4 TRANSMITTANCE, 5 TRANSMITTANCE_PERCENT, 6 KUBELKA_MUNK,
- *      7 LOG_1_R, 8 LOG_1_T
+ *      7 LOG_1_R, 8 LOG_1_T, 9 PREPROCESSED
  *
  * The reason string is fixed to the 256-byte caller-owned buffer; it never
  * truncates the trailing NUL.
@@ -271,7 +271,7 @@ n4m_status_t n4m_signal_detect_impl(const double* X,
     const double sd   = (var > 0.0) ? sqrt(var) : 0.0;
 
     if (is_preprocessed(mn, mx, mean, sd)) {
-        *type_out       = K_UNKNOWN;
+        *type_out       = N4M_SIGNAL_PREPROCESSED;
         *confidence_out = 0.9;
         if (reason_buf != NULL) {
             snprintf(reason_buf, 256,

@@ -10,13 +10,12 @@ import random
 
 import numpy as np
 import pytest
+from n4m import N4MError, roles
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.distance import cdist
 from scipy.stats import chi2
 from sklearn.base import clone
 from sklearn.decomposition import PCA
-
-from n4m import N4MError, roles
 
 # Splitters ------------------------------------------------------------------
 
@@ -204,7 +203,7 @@ def test_default_outlier_cutoffs(method):
         "lof",
     ],
 )
-def test_outlier_filter_repeats_and_is_not_serializable(method):
+def test_outlier_filter_repeats_and_round_trips(method: str) -> None:
     x = np.random.default_rng(42).normal(size=(80, 5))
     x[-1] *= 100
     role = roles.XOutlierFilter(
@@ -215,8 +214,52 @@ def test_outlier_filter_repeats_and_is_not_serializable(method):
     assert np.isfinite(scores).all()
     assert mask.any() and not mask.all()
     np.testing.assert_array_equal(clone(role).fit(x).get_mask(x), mask)
-    with pytest.raises(N4MError, match="not serializable"):
-        role.to_n4me(allow_training_rows=True)
+    retains = method == "lof"
+    assert role.contains_training_rows_ == retains
+    if retains:
+        with pytest.raises(N4MError, match="training rows"):
+            role.to_n4me()
+    state = role.to_n4me(allow_training_rows=retains)
+    back = roles.NativeEstimator.from_n4me(state)
+    assert back.contains_training_rows_ == retains
+    assert back.to_n4me(allow_training_rows=retains) == state
+    assert back.query("scores", x)["scores"].tobytes() == scores.tobytes()
+    for rows in (x, x[::-2] + 0.25, np.asfortranarray(x[:7])):
+        before = role.query("scores", rows)
+        after = back.query("scores", rows)
+        assert before["scores"].tobytes() == after["scores"].tobytes()
+        assert (
+            before["threshold"] == after["threshold"] == role.fit_result_["threshold"]
+        )
+        np.testing.assert_array_equal(role.get_mask(rows), back.get_mask(rows))
+    with pytest.raises(N4MError):
+        back.query("scores", x[:, 1:])
+    for damaged in (state[:-1], state[:-9] + bytes([state[-9] ^ 1]) + state[-8:]):
+        with pytest.raises(N4MError):
+            roles.NativeEstimator.from_n4me(damaged)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"method": "robust_mahalanobis", "threshold": 2.0},
+        {"method": "robust_mahalanobis", "preset": "sklearn_1_9"},
+        {"method": "lof", "lof_n_neighbors": 2},
+        {"method": "lof", "preset": "sklearn_1_9", "lof_n_neighbors": 2},
+        {"method": "isolation_forest", "max_samples": 1},
+    ],
+)
+def test_outlier_duplicate_rows_and_exact_fit_state(params: dict) -> None:
+    axis = np.repeat(np.arange(10.0), 4)
+    train = np.column_stack((axis, 2 * axis))
+    fit = roles.XOutlierFilter(**params).fit(train)
+    state = fit.to_n4me(allow_training_rows=True)
+    back = roles.NativeEstimator.from_n4me(state)
+    for x in (train, train[::-1], np.array([[1.0, 2.0], [1.0, -2.0]])):
+        before = fit.query("scores", x)
+        after = back.query("scores", x)
+        assert before["scores"].tobytes() == after["scores"].tobytes()
+        np.testing.assert_array_equal(fit.get_mask(x), back.get_mask(x))
 
 
 # Augmenters -----------------------------------------------------------------

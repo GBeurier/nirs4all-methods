@@ -3,9 +3,7 @@
 // Sample-filter role adapters over the outlier kernels (core/filters/*):
 // fit learns the keep rule on training rows, apply_mask writes 1 (keep) or 0
 // (exclude) for any rows. The Y-outlier filter reads the one-column target at
-// fit and apply; the others read X and ignore Y. Filters are train-only DAG
-// nodes, so a kernel without state serialization (X-outlier: forests, LOF,
-// MCD) is simply not SERIALIZABLE. The composite filter fits at most one
+// fit and apply; the others read X and ignore Y. The composite filter fits at most one
 // leverage and one quality kernel on the same rows and combines their masks
 // with n4m_filter_composite_combine (the kernel of the CompositeFilter
 // handle API).
@@ -51,6 +49,9 @@ struct FilterKernel {
     n4m_status_t (*fit_draws)(S*, const Rows&, n4m_draws*) = nullptr;
     n4m_status_t (*diagnostics)(const S*, const Rows&, const Params&, n4m_method_result_t&) = nullptr;
     bool (*keeps_missing)(const Params&) = never;
+    int (*retains_rows)(const S*) = nullptr;
+    n4m_status_t (*scores)(const S*, const double*, std::int64_t, std::int64_t, double*,
+                           double*) = nullptr;
 };
 
 template <typename S>
@@ -59,7 +60,9 @@ class SampleFilterAdapter final : public Adapter {
     explicit SampleFilterAdapter(FilterKernel<S> kernel) : kernel_(std::move(kernel)) {}
 
     std::uint64_t capabilities() const noexcept override {
-        return N4M_CAP_APPLY_MASK | (kernel_.save != nullptr ? N4M_CAP_SERIALIZABLE : 0);
+        const bool rows = state_ && kernel_.retains_rows && kernel_.retains_rows(state_.get());
+        return N4M_CAP_APPLY_MASK | (kernel_.save ? N4M_CAP_SERIALIZABLE : 0) |
+               (rows ? N4M_CAP_RETAINS_TRAINING_ROWS : 0);
     }
     std::int64_t n_features_in() const noexcept override { return n_features_; }
     std::int64_t n_outputs() const noexcept override { return 0; }
@@ -86,7 +89,8 @@ class SampleFilterAdapter final : public Adapter {
         }
         if (kernel_.diagnostics != nullptr) {
             auto result = std::make_unique<n4m_method_result_t>();
-            st = kernel_.diagnostics(state_.get(), rows, params, *result);
+            if (kernel_.scores && params.get_bool("diagnostics")) st = score_rows(rows, *result);
+            if (st == N4M_OK) st = kernel_.diagnostics(state_.get(), rows, params, *result);
             if (st == N4M_OK) result_ = std::move(result);
             else if (st != N4M_ERR_UNSUPPORTED) {
                 reset();
@@ -103,6 +107,18 @@ class SampleFilterAdapter final : public Adapter {
         Rows rows{};
         const n4m_status_t st = read(ctx, X, Y, storage, rows);
         return st != N4M_OK ? st : kernel_.apply(state_.get(), rows, mask);
+    }
+
+    n4m_status_t query(n4m_context_t*, const std::string& operation, const FitInputs& in,
+                       n4m_method_result_t** out) const override {
+        if (!kernel_.scores || operation != "scores") return N4M_ERR_UNSUPPORTED;
+        if (in.X->cols != n_features_) return N4M_ERR_SHAPE_MISMATCH;
+        std::vector<double> storage;
+        const auto x = contiguous_view(*in.X, storage);
+        auto result = std::make_unique<n4m_method_result_t>();
+        const auto st = score_rows({static_cast<const double*>(x.data), x.rows, x.cols}, *result);
+        if (st == N4M_OK) *out = result.release();
+        return st;
     }
 
     n4m_status_t save_state(n4m_context_t* ctx, std::vector<StateBlock>& out) const override {
@@ -149,6 +165,16 @@ class SampleFilterAdapter final : public Adapter {
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
   private:
+    n4m_status_t score_rows(const Rows& r, n4m_method_result_t& result) const {
+        std::vector<double> scores(static_cast<std::size_t>(r.rows));
+        double cutoff;
+        const auto st = kernel_.scores(state_.get(), r.data, r.rows, r.cols, scores.data(), &cutoff);
+        if (st != N4M_OK) return st;
+        result.set_double_matrix("scores", std::move(scores), r.rows, 1);
+        result.set_scalar("threshold", cutoff);
+        return N4M_OK;
+    }
+
     n4m_status_t create(n4m_context_t* ctx, const Params& params) {
         state_.reset(kernel_.create(params));
         if (!state_) {
@@ -371,21 +397,12 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_x_outlier_state_apply(s, r.data, r.rows, r.cols, mask, nullptr);
          },
-         nullptr, nullptr,
+         n4m_filter_x_outlier_state_save, n4m_filter_x_outlier_state_load,
          [](S* s, const Rows& r, n4m_draws* draws) {
              return n4m_filter_x_outlier_state_fit_draws(s, r.data, r.rows, r.cols, draws);
          },
          [](const S* s, const Rows& r, const Params& pms, n4m_method_result_t& result) {
              const bool diagnostics = pms.get_bool("diagnostics");
-             if (diagnostics) {
-                 std::vector<double> scores(static_cast<std::size_t>(r.rows));
-                 double cutoff;
-                 const auto st = n4m_filter_x_outlier_scores(
-                     s, r.data, r.rows, r.cols, scores.data(), &cutoff);
-                 if (st != N4M_OK) return st;
-                 result.set_double_matrix("scores", std::move(scores), r.rows, 1);
-                 result.set_scalar("threshold", cutoff);
-             }
              const n4m_mcd_summary* fit = n4m_filter_x_outlier_state_mcd_summary(s);
              if (fit == nullptr) return diagnostics ? N4M_OK : N4M_ERR_UNSUPPORTED;
              std::vector<double> distances(static_cast<std::size_t>(r.rows));
@@ -409,7 +426,8 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
              result.set_scalar("exact_fit", fit->exact_fit);
              return N4M_OK;
          },  // scikit-learn IsolationForest accepts a missing value
-         [](const Params& p) { return p.get_int("method") == N4M_CORE_X_OUTLIER_ISOLATION_FOREST; }});
+         [](const Params& p) { return p.get_int("method") == N4M_CORE_X_OUTLIER_ISOLATION_FOREST; },
+         n4m_filter_x_outlier_retains_rows, n4m_filter_x_outlier_scores});
 }
 
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {

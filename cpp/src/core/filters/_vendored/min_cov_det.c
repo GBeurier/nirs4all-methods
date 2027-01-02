@@ -878,3 +878,31 @@ n4m_status_t n4m_mcd_mahalanobis_sq(const n4m_mcd_t* mcd, const double* X, int64
 const n4m_mcd_summary* n4m_mcd_get_summary(const n4m_mcd_t* mcd) {
     return mcd != NULL && mcd->fitted ? &mcd->summary : NULL;
 }
+
+/* Keep the actual scoring factors. For an exact fit these are the eigenbasis
+ * and eigenvalues of the scatter. Search supports are fit diagnostics only. */
+void n4m_mcd_save(const n4m_mcd_t* mcd, n4m_state_writer_t* w) {
+    const int64_t p = mcd->summary.cols;
+    n4m_state_write_i64(w, mcd->summary.exact_fit);
+    n4m_state_write_f64_array(w, mcd->summary.location, p);
+    n4m_state_write_f64_array(w, mcd->qr, p * p);
+    n4m_state_write_f64_array(w, mcd->tau, p);
+}
+
+n4m_status_t n4m_mcd_load(n4m_mcd_t* mcd, n4m_state_reader_t* r, int64_t cols) {
+    int64_t exact;
+    if (!n4m_state_read_i64(r, &exact) || (exact != 0 && exact != 1))
+        return N4M_ERR_CORRUPT_BUFFER;
+    n4m_status_t st = n4m_state_read_finite_array_new(r, cols, &mcd->locations);
+    if (st == N4M_OK)
+        st = n4m_state_read_finite_array_new(r, cols * cols, &mcd->qr);
+    if (st == N4M_OK)
+        st = n4m_state_read_finite_array_new(r, cols, &mcd->tau);
+    if (st != N4M_OK)
+        return st;
+    mcd->summary.cols = cols;
+    mcd->summary.location = mcd->locations;
+    mcd->summary.exact_fit = (int)exact;
+    mcd->fitted = 1;
+    return N4M_OK;
+}

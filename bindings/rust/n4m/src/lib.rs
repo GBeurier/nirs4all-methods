@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 33;
+const ABI_MINOR: u32 = 34;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -5810,8 +5810,9 @@ mod tests {
         assert_eq!(info.format_version, N4MM_FORMAT_VERSION_V3);
         assert!(!info.has_pipeline());
         assert_eq!(info.pipeline, None);
-        assert_eq!(info.writer_abi, (ABI_MAJOR, ABI_MINOR, 0));
-        assert_eq!(info.writer_abi, runtime_abi_version().unwrap());
+        // Matrix models retain the 2.32 writer for byte-stable states.
+        assert_eq!(info.writer_abi, (2, 32, 0));
+        assert_eq!(runtime_abi_version().unwrap(), (ABI_MAJOR, ABI_MINOR, 0));
         assert_eq!(info.algorithm, 0);
         assert_eq!(info.solver, 0);
         assert_eq!(info.deflation, 0);

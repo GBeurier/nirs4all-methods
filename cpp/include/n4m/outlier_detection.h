@@ -219,6 +219,21 @@ N4M_API n4m_status_t n4m_outlier_detection_x_outlier_apply(
     uint8_t* mask_out,
     n4m_filter_stats_t* stats_out);
 
+/* ABI 2.34. Write one score per row and optionally the fitted cutoff.
+ * The score uses the same units and neighbourhood as apply. */
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_scores(
+    const n4m_filter_x_outlier_handle_t* handle, n4m_matrix_view_t X,
+    double* scores_out, double* threshold_out);
+/* Portable fitted handle. Pass NULL and zero to query the required size.
+ * LOF saves training rows and requires N4M_EXPORT_ALLOW_TRAINING_ROWS.
+ * Otherwise flags may be zero. Load creates a handle owned by the caller,
+ * released by n4m_outlier_detection_x_outlier_destroy. On failure *out is NULL. */
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_save(
+    const n4m_filter_x_outlier_handle_t* handle, uint32_t flags, uint8_t* buffer, size_t capacity,
+    size_t* out_size);
+N4M_API n4m_status_t n4m_outlier_detection_x_outlier_load(
+    const uint8_t* buffer, size_t size, n4m_filter_x_outlier_handle_t** out);
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

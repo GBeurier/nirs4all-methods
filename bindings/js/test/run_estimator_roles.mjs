@@ -218,7 +218,7 @@ for (const [name, c] of Object.entries(koopman.cases)) {
 for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);
     if (c.n4me_base64 === null) {
-        // Train-only filters have no serializable state.
+        // The composite filter has no state codec.
         const fitted = new Cls(c.params).fit(xTrain, yTrain, inputsFor(c.fit_inputs));
         checkMask(fitted, c, `${c.method_id} JS fit`);
         fitted.dispose();

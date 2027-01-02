@@ -52,6 +52,9 @@ int64_t n4m_state_remaining(const n4m_state_reader_t* r);
  * N4M_ERR_OUT_OF_MEMORY; `*out` is NULL on failure. */
 n4m_status_t n4m_state_read_f64_array_new(n4m_state_reader_t* r, int64_t expected,
                                           double** out);
+/* As above, rejecting nonfinite fitted coefficients. */
+n4m_status_t n4m_state_read_finite_array_new(n4m_state_reader_t* r, int64_t expected,
+                                             double** out);
 n4m_status_t n4m_state_read_i64_array_new(n4m_state_reader_t* r, int64_t expected,
                                           int64_t** out);
 

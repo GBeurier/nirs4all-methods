@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - All 106 discrete PyWavelets banks are available. Negative crop bounds count from the end in role APIs: `end=-1` leaves out the last column, and omitting `end` keeps it.
 - Python splitters ignore unused targets and groups. Use `x_only=True` for SPXY folds without response distances.
 - Kennard–Stone and SPXY support variance-based PCA, Mahalanobis, correlation and Chebyshev distances. They refuse Mahalanobis on `n - 1` components, where all rows are equally distant.
+- The six X outlier filters can be saved and loaded, in the C API too. LOF keeps the training rows and asks for permission to save them.
+- The signal type detector returns code 9 for data that look centred, as after SNV. It used to return 0, unknown.
 - `LinearRidgeGrid` gives the scale 1 to constant columns whose mean is rounded, such as 0.1.
 - Model comparison adds paired and corrected t, Wilcoxon, McNemar, Friedman, Iman–Davenport, Nemenyi and Holm tests.
 - CARS now scores each new draw as in Li et al. Use `libpls_1_95` to replay the prior chain with libPLS coefficients.

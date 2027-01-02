@@ -29,7 +29,7 @@ parity:
       kind: "self_regression"
       reference: "The documented detector protocol withholds physical units for centered derivative-like data."
       scenario: "Symmetric negative and positive signals with exact zero mean."
-      output: "Signal type is UNKNOWN and confidence is bounded."
+      output: "Signal type is PREPROCESSED (9) with confidence 0.9."
       metric: "Exact type enum and range check."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_signal_type_heuristic_marks_centered_derivative_unavailable"
     - id: "scoped_signal_score_v1"
@@ -55,7 +55,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "The optional axis can use nm, um or cm-1. Missing observations are ignored. Confidence below the chosen threshold gives an unknown signal type."
+notes: "The optional axis can use nm, um or cm-1. Missing observations are ignored. The confidence threshold applies to raw signal classes after the preprocessing check."
 c_surface:
   - "n4m_transform_signal_type_detector"
 estimator:

@@ -453,10 +453,71 @@ void test_mcd_support_size() {
     n4m_context_destroy(ctx);
 }
 
+void test_x_outlier_state() {
+    std::vector<double> x(40 * 4);
+    for (std::size_t i = 0; i < x.size(); ++i)
+        x[i] = std::sin(static_cast<double>(i * i + 1));
+    double held[] = {0, 0, 0, 0, 12, 4, 7, 9};
+    const auto train = make_rowmajor_view(x.data(), 40, 4);
+    const auto query = make_rowmajor_view(held, 2, 4);
+    for (int method = 0; method <= METHOD_LOF; ++method) {
+        n4m_filter_x_outlier_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(
+            n4m_outlier_detection_x_outlier_create(&h, method, 0, 0, 2, 0.1, UINT64_MAX, 8, 24)
+            == N4M_OK);
+        std::size_t size = 0;
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_save(h, 0, nullptr, 0, &size)
+                         == N4M_ERR_NOT_FITTED);
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_fit(h, train) == N4M_OK);
+        const auto flags = method == METHOD_LOF ? N4M_EXPORT_ALLOW_TRAINING_ROWS : 0u;
+        if (flags) {
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_save(h, 0, nullptr, 0, &size)
+                             == N4M_ERR_INVALID_ARGUMENT);
+        }
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_save(h, flags, nullptr, 0, &size)
+                         == N4M_OK);
+        std::vector<std::uint8_t> bytes(size);
+        N4M_TEST_REQUIRE(
+            n4m_outlier_detection_x_outlier_save(h, flags, bytes.data(), size - 1, &size)
+            == N4M_ERR_INVALID_ARGUMENT);
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_save(h, flags, bytes.data(), size, &size)
+                         == N4M_OK);
+        n4m_filter_x_outlier_handle_t* restored = nullptr;
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_load(bytes.data(), size, &restored)
+                         == N4M_OK);
+        for (auto rows : {train, query}) {
+            double before[40], after[40], t1, t2;
+            std::uint8_t a[40], b[40];
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_scores(h, rows, before, &t1)
+                             == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_scores(restored, rows, after, &t2)
+                             == N4M_OK);
+            N4M_TEST_REQUIRE(std::memcmp(&t1, &t2, sizeof(double)) == 0);
+            const auto n = static_cast<std::size_t>(rows.rows);
+            N4M_TEST_REQUIRE(std::memcmp(before, after, n * sizeof(double)) == 0);
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(h, rows, a, nullptr) == N4M_OK);
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(restored, rows, b, nullptr)
+                             == N4M_OK);
+            N4M_TEST_REQUIRE(std::memcmp(a, b, n) == 0);
+        }
+        n4m_outlier_detection_x_outlier_destroy(restored);
+        for (auto len : {std::size_t{0}, size - 1, size}) {
+            if (len == size)
+                bytes[size / 2] ^= 1;
+            restored = h;
+            N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_load(bytes.data(), len, &restored)
+                             == N4M_ERR_CORRUPT_BUFFER);
+            N4M_TEST_REQUIRE(restored == nullptr);
+        }
+        n4m_outlier_detection_x_outlier_destroy(h);
+    }
+}
+
 }  // namespace
 
 void register_filter_x_outlier_tests(n4m_testing::Runner& r);
 void register_filter_x_outlier_tests(n4m_testing::Runner& r) {
+    r.run("filter_x_outlier_state", test_x_outlier_state);
     r.run("filter_x_outlier_mcd_support_size", test_mcd_support_size);
     r.run("filter_x_outlier_mahalanobis_smoke",
             test_x_outlier_mahalanobis_smoke);

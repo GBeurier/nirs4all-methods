@@ -329,7 +329,6 @@ def build_fixture() -> dict:
             "params": params,
             **({"y": TARGETS[method_id]} if method_id in TARGETS else {}),
             **({"no_target": True} if no_target else {}),
-            # Filters are train-only; the X-outlier state is not serializable.
             "n4me_base64": (
                 base64.b64encode(est.to_n4me(allow_training_rows=True)).decode()
                 if serializable
@@ -358,8 +357,7 @@ def build_fixture() -> dict:
                 case["predict_proba"] = est.predict_proba(X_test).tolist()
         cases.append(case)
     return {
-        # X-based N4ME states keep the 2.32 wire ABI in 2.33.
-        "abi": "2.32.0" if n4m.abi_version()[:2] == (2, 33) else ".".join(map(str, n4m.abi_version())),
+        "abi": ".".join(map(str, n4m.abi_version())),
         "x_train": X.tolist(),
         "y_train": y.tolist(),
         "labels_train": labels.tolist(),

@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+#include "core/estimator/state_io.h"
+
 #include "core/common/draws.h"
 
 #ifdef __cplusplus
@@ -74,6 +76,9 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
 n4m_status_t n4m_mcd_mahalanobis_sq(const n4m_mcd_t* mcd, const double* X, int64_t rows,
                                     int64_t cols, double* mahal_sq);
 const n4m_mcd_summary* n4m_mcd_get_summary(const n4m_mcd_t* mcd);
+
+void n4m_mcd_save(const n4m_mcd_t* mcd, n4m_state_writer_t* w);
+n4m_status_t n4m_mcd_load(n4m_mcd_t* mcd, n4m_state_reader_t* r, int64_t cols);
 
 #ifdef __cplusplus
 }

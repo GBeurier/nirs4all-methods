@@ -35,7 +35,7 @@ constexpr std::uint32_t kOldestStateMinor = 32;
 // Only labelled estimators use the 2.33 wire extension. Preserve the 2.32
 // writer for matrix models, including nested states and their checksums.
 constexpr std::uint32_t matrix_state_minor() noexcept {
-    return abi_minor() == 33 ? 32 : abi_minor();
+    return abi_minor() <= 34 ? 32 : abi_minor();
 }
 constexpr const char* kOldStateMessage =
     "the model was saved by an earlier release of Methods: fit it again";

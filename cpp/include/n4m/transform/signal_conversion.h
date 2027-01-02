@@ -70,7 +70,8 @@ typedef enum n4m_signal_type_t {
     N4M_SIGNAL_TRANSMITTANCE_PERCENT = 5,
     N4M_SIGNAL_KUBELKA_MUNK          = 6,
     N4M_SIGNAL_LOG_1_R               = 7,
-    N4M_SIGNAL_LOG_1_T               = 8
+    N4M_SIGNAL_LOG_1_T               = 8,
+    N4M_SIGNAL_PREPROCESSED          = 9  /* Heuristic for centred data. */
 } n4m_signal_type_t;
 
 N4M_API n4m_status_t n4m_transform_signal_type_detector(n4m_matrix_view_t X,

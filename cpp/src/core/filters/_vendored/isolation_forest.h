@@ -30,6 +30,8 @@
 
 #include <stdint.h>
 
+#include "core/estimator/state_io.h"
+
 #include "n4m/n4m.h"
 
 #ifdef __cplusplus
@@ -55,6 +57,10 @@ n4m_status_t n4m_iforest_fit(n4m_iforest_t* f,
 n4m_status_t n4m_iforest_score(const n4m_iforest_t* f,
                                 const double* X, int64_t rows, int64_t cols,
                                 double* scores);
+
+void n4m_iforest_save(const n4m_iforest_t* f, n4m_state_writer_t* w);
+n4m_status_t n4m_iforest_load(n4m_iforest_t* f, n4m_state_reader_t* r, int64_t cols,
+                              int n_trees, int64_t samples);
 
 #ifdef __cplusplus
 }  /* extern "C" */

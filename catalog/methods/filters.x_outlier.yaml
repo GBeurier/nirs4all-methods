@@ -10,6 +10,9 @@ abi_symbols:
   - "n4m_outlier_detection_x_outlier_destroy"
   - "n4m_outlier_detection_x_outlier_fit"
   - "n4m_outlier_detection_x_outlier_is_fitted"
+  - "n4m_outlier_detection_x_outlier_load"
+  - "n4m_outlier_detection_x_outlier_save"
+  - "n4m_outlier_detection_x_outlier_scores"
 tu:
   - "cpp/src/core/filters/x_outlier.c"
 headers:
@@ -102,11 +105,16 @@ c_surface:
   - "n4m_outlier_detection_x_outlier_destroy"
   - "n4m_outlier_detection_x_outlier_fit"
   - "n4m_outlier_detection_x_outlier_is_fitted"
+  - "n4m_outlier_detection_x_outlier_load"
+  - "n4m_outlier_detection_x_outlier_save"
+  - "n4m_outlier_detection_x_outlier_scores"
 estimator:
   kind: "estimator"
   adapter: "filter_x_outlier"
   roles: "[sample_filter]"
-  state: "not_serializable"
+  state: "x_outlier_v1"
+  queries:
+    scores: "[X]"
   inputs:
     y: "optional"
     draws: "optional"

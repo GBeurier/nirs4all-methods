@@ -1775,6 +1775,60 @@ void test_selectors_refuse_constant_inner_fold(n4m_context_t* ctx, const Inputs&
     CHECK(result == nullptr);
 }
 
+// Exercise the kernel readers past the outer checksum and length checks.
+void test_x_outlier_payload(n4m_context_t* ctx, Inputs& in) {
+    constexpr const char* id = "filters.x_outlier";
+    int32_t index = -1;
+    CHECK(n4m_method_find(id, &index) == N4M_OK);
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    for (const char* method : {"mahalanobis",
+                               "robust_mahalanobis",
+                               "pca_residual",
+                               "pca_leverage",
+                               "isolation_forest",
+                               "lof"}) {
+        current_ = std::string("XOF1 ") + method;
+        n4m_params_t* params = nullptr;
+        CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+        CHECK(n4m_params_set_enum(params, "method", method) == N4M_OK);
+        n4m_estimator_t* est = nullptr;
+        CHECK(n4m_estimator_create(ctx, id, params, &est) == N4M_OK);
+        n4m_params_destroy(params);
+        auto inputs = in.for_method(info);
+        CHECK(n4m_estimator_fit(ctx, est, &inputs) == N4M_OK);
+        auto bytes = export_bytes(ctx, est);
+        n4m_estimator_destroy(est);
+        const size_t caps = param_slots(bytes).back().end;
+        const size_t block_size = caps + 3 * 8 + 4 + 4;
+        const size_t start = block_size + 8 + 8;  // SFL1 length and width
+        CHECK(get_le(bytes, start, 8) == 0x31464f58);
+        auto refuse = [&](std::vector<unsigned char> damaged) {
+            reseal(damaged);
+            n4m_estimator_t* back = nullptr;
+            CHECK(n4m_estimator_import_from_buffer(ctx, damaged.data(), damaged.size(), &back)
+                  == N4M_ERR_CORRUPT_BUFFER);
+            CHECK(back == nullptr);
+        };
+        auto change = [&](size_t offset, uint64_t value) {
+            auto damaged = bytes;
+            put_le(damaged, offset, value);
+            refuse(std::move(damaged));
+        };
+        change(caps, get_le(bytes, caps, 8) ^ N4M_CAP_RETAINS_TRAINING_ROWS);
+        change(start + 8, 77);
+        change(start + 16, kCols + 1);
+        change(start + 40, 0x7ff8000000000000ULL);  // NaN cutoff
+        change(start + 88, UINT64_MAX);             // array length, cutoff mode, tree size or k
+        if (std::strcmp(method, "isolation_forest") == 0)
+            change(start + 96, kCols);
+        put_le(bytes, block_size, get_le(bytes, block_size, 8) - 1);
+        bytes.pop_back();
+        refuse(std::move(bytes));
+    }
+}
+
 // Parameters a kernel may legitimately reduce bound the effective value the
 // state holds: import refuses a request below it (and a changed reference or
 // absolute threshold), with the parameter named.
@@ -1794,6 +1848,7 @@ void test_bounded_parameters(n4m_context_t* ctx, Inputs& in) {
         {"preprocessing.orthogonalization.osc", "scale", nan, 0},
         {"filters.high_leverage", "absolute_threshold", 0.5, 0.25},
         {"filters.high_leverage", "center", nan, 0},
+        {"filters.x_outlier", "threshold", 0.5, 0.25},
         {"selection.vip_spa", "m_min", 1, 1000},
         {"selection.random_frog", "top_k", 4, 3},
         {"selection.interval_select", "interval_width", 4, 5},
@@ -3703,6 +3758,7 @@ int main() {
     run([&] { test_procedure_activity(ctx, in); });
     run([&] { test_resolved_params_round_trip(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });
+    run([&] { test_x_outlier_payload(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
     run([&] { test_mb_pls_roles_scale_the_responses(ctx); });
     run([&] { test_kernel_pls_saturated_sigmoid(ctx); });

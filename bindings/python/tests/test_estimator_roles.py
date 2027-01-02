@@ -1409,7 +1409,9 @@ def test_sample_filter_matches_n4m_reference(name, params, data):
         expected = ref.apply(target if reads_y else rows)[0].astype(bool)
         np.testing.assert_array_equal(role.get_mask(rows, target), expected)
     if roles.method_info(role._method_id).capabilities & (1 << 7):
-        back = roles.NativeEstimator.from_n4me(role.to_n4me())
+        back = roles.NativeEstimator.from_n4me(
+            role.to_n4me(allow_training_rows=role.contains_training_rows_)
+        )
         assert type(back) is type(role) and back.get_params() == effective(
             role.get_params()
         )

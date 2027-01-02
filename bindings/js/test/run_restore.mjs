@@ -36,3 +36,27 @@ for (const model of [new n4m.IntervalSelect({ scale_x: true, interval_width: 4 }
 const axis = Float64Array.from({ length: 12 }, (_, i) => 1400 + 10 * i);
 for (const op of [new n4m.Temperature(), new n4m.DeadBand(), new n4m.BatchEffect()])
     assert.notDeepEqual(op.augment(x, op instanceof n4m.DeadBand ? undefined : axis).data, x.data);
+
+const signal = new n4m.SignalTypeDetector().run(matrix(1, 2, (_, j) => 2 * j - 3));
+assert.equal(signal.signal_type, 9);
+assert.equal(signal.confidence, 0.9);
+for (const method of ["mahalanobis", "robust_mahalanobis", "pca_residual",
+    "pca_leverage", "isolation_forest", "lof"]) {
+    const fit = new n4m.XOutlierFilter({ method, n_components: 3 }).fit(x);
+    const allowTrainingRows = method === "lof";
+    assert.equal(fit.containsTrainingRows(), allowTrainingRows);
+    if (allowTrainingRows) assert.throws(() => fit.toN4me(), /training rows/);
+    const bytes = fit.toN4me({ allowTrainingRows });
+    const back = n4m.NativeEstimator.fromN4me(bytes);
+    assert.equal(back.containsTrainingRows(), allowTrainingRows);
+    assert.deepEqual(back.toN4me({ allowTrainingRows }), bytes);
+    for (const X of [x, matrix(5, 12, (i, j) => Math.sin(i * j * 0.19) + 0.25)]) {
+        const a = fit.query("scores", { X });
+        const b = back.query("scores", { X });
+        assert.deepEqual(a.scores.data, b.scores.data);
+        assert.equal(a.threshold, b.threshold);
+        assert.deepEqual(fit.getMask(X), back.getMask(X));
+    }
+    fit.dispose();
+    back.dispose();
+}

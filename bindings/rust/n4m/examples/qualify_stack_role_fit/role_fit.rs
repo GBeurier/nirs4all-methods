@@ -28,6 +28,7 @@ fn parameters(
             ParamType::Double => params.set_double(name, value.as_f64().ok_or_else(invalid)?)?,
             ParamType::Bool => params.set_bool(name, value.as_bool().ok_or_else(invalid)?)?,
             ParamType::Enum => params.set_enum(name, value.as_str().ok_or_else(invalid)?)?,
+            ParamType::String => params.set_string(name, value.as_str().ok_or_else(invalid)?)?,
             ParamType::IntArray => {
                 params.set_int_array(name, &serde_json::from_value::<Vec<i64>>(value.clone())?)?
             }

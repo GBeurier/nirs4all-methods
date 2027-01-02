@@ -462,5 +462,15 @@ def test_transfer_metrics_recover_pca_subspace_rotation_and_variance(measure):
 def test_signal_type_heuristic_marks_centered_derivative_unavailable():
     centered = np.tile([-2.0, -1.0, 0.0, 1.0, 2.0], (2, 1))
     result = roles.SignalTypeDetector().run(centered)
-    assert result["signal_type"] == 0  # N4M_SIGNAL_UNKNOWN
-    assert 0 < result["confidence"] <= 1
+    assert result["signal_type"] == 9  # N4M_SIGNAL_PREPROCESSED
+    assert result["confidence"] == 0.9
+
+
+def test_preprocessed_before_raw_confidence_threshold() -> None:
+    detector = roles.SignalTypeDetector(confidence_threshold=1.0, include_reason=True)
+    for values in ([-0.95, 1.05], [-0.6] + [0.006] * 100):
+        result = detector.run(np.array([values]))
+        assert result["signal_type"] == 9
+        assert result["confidence"] == 0.9
+        assert result["reason"][0] == "Data appears preprocessed (centered/normalized)"
+    assert detector.run(np.array([[-0.001, 0.001]]))["signal_type"] == 0

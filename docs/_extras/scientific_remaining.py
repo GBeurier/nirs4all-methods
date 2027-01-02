@@ -3216,11 +3216,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Heuristic spectral signal-type detector",
         "No canonical scientific paper defines these thresholds. This is an n4m compatibility "
         "heuristic, and `signal_type_detector.c` is the authoritative specification.",
-        "NaN-skipping global min, max, mean, and standard deviation first detect centered, "
-        "standardized, or derivative-like data and return `UNKNOWN`. Otherwise range/mean rules "
-        "score absorbance, fractional/percent reflectance, and fractional/percent transmittance. "
-        "Optional wavelength cues near 1450, 1940, and 2500 nm adjust scores; confidence is the "
-        "best score divided by the score sum and is thresholded.",
+        "The detector first checks for data centred near zero, as after SNV or a derivative. It "
+        "ignores NaNs and computes the mean and population standard deviation across the whole "
+        "matrix. It returns `N4M_SIGNAL_PREPROCESSED` (9) with confidence 0.9 if the absolute "
+        "mean is below 0.01 and the standard deviation exceeds 0.1, or if the absolute mean is "
+        "below 0.1 and the standard deviation differs from 1 by less than 0.1. A minimum below "
+        "−0.5 and maximum below 0.5 also qualify when the absolute mean is below 0.01. This is "
+        "a guess. The values alone cannot identify a previous operation. This check precedes "
+        "the confidence threshold. Otherwise the detector scores absorbance, reflectance and "
+        "transmittance from the range and mean, including percentage scales. Optional water-"
+        "band cues near 1450, 1940 and 2500 nm adjust the scores.",
         "Advisory detection of likely raw signal units before choosing absorbance or percentage "
         "conversion in an ingestion workflow.",
         "Reflectance and transmittance overlap in range. Without an axis, many reflectance spectra "

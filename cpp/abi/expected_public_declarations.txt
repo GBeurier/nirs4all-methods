@@ -608,6 +608,9 @@ n4m_status_t n4m_outlier_detection_x_outlier_create( n4m_filter_x_outlier_handle
 void n4m_outlier_detection_x_outlier_destroy(n4m_filter_x_outlier_handle_t* handle);
 n4m_status_t n4m_outlier_detection_x_outlier_fit( n4m_filter_x_outlier_handle_t* handle, n4m_matrix_view_t X);
 n4m_status_t n4m_outlier_detection_x_outlier_is_fitted( const n4m_filter_x_outlier_handle_t* handle, int* out_fitted);
+n4m_status_t n4m_outlier_detection_x_outlier_load( const uint8_t* buffer, size_t size, n4m_filter_x_outlier_handle_t** out);
+n4m_status_t n4m_outlier_detection_x_outlier_save( const n4m_filter_x_outlier_handle_t* handle, uint32_t flags, uint8_t* buffer, size_t capacity, size_t* out_size);
+n4m_status_t n4m_outlier_detection_x_outlier_scores( const n4m_filter_x_outlier_handle_t* handle, n4m_matrix_view_t X, double* scores_out, double* threshold_out);
 n4m_status_t n4m_outlier_detection_y_outlier_apply( const n4m_filter_y_outlier_handle_t* handle, const double* y, int64_t n, uint8_t* mask_out, n4m_filter_stats_t* stats_out);
 n4m_status_t n4m_outlier_detection_y_outlier_create( n4m_filter_y_outlier_handle_t** out, int32_t method, double threshold, double lower_pct, double upper_pct);
 void n4m_outlier_detection_y_outlier_destroy( n4m_filter_y_outlier_handle_t* handle);

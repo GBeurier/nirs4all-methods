@@ -29,7 +29,7 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the caller's buffer. If the fitted state contains training rows, its export
    requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
 5. Import the bytes with `n4m_estimator_import_from_buffer`. Both this function
-   and role pipelines require N4ME states written with ABI 2.32 or 2.33. Fit models
+   and role pipelines require N4ME states written with ABI 2.32 through 2.34. Fit models
    saved by earlier releases again.
 
 The JSON manifest lists the names of selection results in `selection_outputs`.
@@ -283,6 +283,11 @@ Set `diagnostics=true` to request additional fit results.
 - `filters.x_outlier` reports `scores` in the units of `threshold`.
   Robust Mahalanobis with automatic cutoff uses squared distance, while
   `distances` remains in distance units. The fitted support is unchanged.
+  The `scores` query takes X and returns an n by 1 `scores` matrix and scalar
+  `threshold`, including after import and with diagnostics disabled. Use
+  `n4m_estimator_apply_mask` for the keep decisions. The SFL1 block holds
+  the input width and XOF1 state. Only LOF retains training rows. The
+  separate C handle API writes XOF1 with a trailing FNV-1a-64 checksum.
 - `filters.y_outlier` reports `lower_bound`, `upper_bound`, `center` and
   `scale`. Z scores use the mean and population SD. The other rules use
   the median and either IQR, percentile span or 1.4826 times MAD. A
