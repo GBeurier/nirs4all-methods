@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import convolve1d, gaussian_filter1d
 from scipy.special import expit
 
 from benchmarks.cross_binding.spectral_live_evidence import Case
@@ -40,12 +40,13 @@ def detector_response(X, rng, axis, strength, noise):
 def stray_absorbance(X, rng, fraction, enhancement, edge_width, truncate):
     width = int(X.shape[1] * edge_width)
     profile = np.full(X.shape[1], fraction)
-    border = 1 + (enhancement - 1) * expit(np.linspace(2.5, -2.5, width))
-    profile[:width] *= border
-    profile[-width:] *= border[::-1]
-    stray = np.clip(profile * rng.normal(1, 0.1, X.shape), 0, 0.1)
-    transmittance = np.clip(10**-X, 1e-10, 1)
-    observed = -np.log10((transmittance + stray) / (1 + stray))
+    if width:
+        position = np.linspace(2.5, -2.5, width)
+        profile[:width] *= 1 + (enhancement - 1) * expit(position)
+        profile[-width:] *= 1 + (enhancement - 1) * expit(-position)
+    stray = np.maximum(0, profile * rng.normal(1, 0.1, X.shape))
+    # Add the stray flux to both beams before converting their ratio to absorbance.
+    observed = -np.log10((np.power(10.0, -X) + stray) / (1 + stray))
     if truncate:
         observed *= 1 - 0.05 * np.clip(X - 1.5, 0, 2)
     return observed
@@ -160,12 +161,14 @@ def physical_cases(X):
 
     def moisture(rng):
         activity = np.clip(0.7 + rng.uniform(-0.15, 0.4, len(X)), 0, 1)
-        bound = 1 - 0.35 * expit(8 * (activity - 0.5))
-        shifted = np.empty_like(X)
-        for i, fraction in enumerate(bound):
-            first = axis + 13 * fraction * gaussian(axis, 1435, 50)
-            second = axis + 10.4 * fraction * gaussian(axis, 1930, 40)
-            shifted[i] = np.interp(axis, second, np.interp(axis, first, X[i]))
+        # Increasing the free fraction displaces the bound bands towards shorter wavelengths.
+        change = 0.35 * (expit(8 * (0.7 - 0.5)) - expit(8 * (activity - 0.5)))
+        shifted = X.copy()
+        for center, width, amplitude in ((1435, 50, 13), (1930, 40, 10.4)):
+            weights = gaussian(axis, center, width)
+            for row, displacement in zip(shifted, amplitude * change, strict=True):
+                if abs(displacement) >= 0.01:  # resolution in nm
+                    row[:] = np.interp(axis - displacement * weights, axis, row)
         bands = gaussian(axis, 1435, 40) + gaussian(axis, 1930, 35)
         return shifted + 0.08 * bands * np.abs(shifted.mean(axis=1, keepdims=True))
 
@@ -187,11 +190,19 @@ def physical_cases(X):
     )
 
     def temperature(rng):
-        shift, intensity, broadening = np.array([-1.4, -0.008, 0.0063]) / 6
-        shifted = np.stack([np.interp(axis - shift * 120, axis, row) for row in X])
-        return gaussian_filter1d(
-            shifted * (1 + intensity * 120), 5 * broadening * 120, axis=1
-        )
+        delta = 120
+        shifted = np.stack([np.interp(axis + delta * 1.4 / 6, axis, row) for row in X])
+        scaled = shifted * (1 - delta * 0.008 / 6)
+        # Each region spans four standard deviations. Gaussian convolution adds
+        # variances, so average the six increases in nm² before converting to pixels.
+        sigma = np.array([120, 100, 130, 70, 40, 60]) / 4
+        growth = np.array([0.001, 0.0012, 0.0008, 0.001, 0.0008, 0.0015])
+        widened = sigma * (1 + growth * delta)
+        variance = np.mean(widened**2 - sigma**2) / np.mean(np.diff(axis)) ** 2
+        if variance < 0.4:
+            # A symmetric three-point kernel has variance twice either outer weight.
+            return convolve1d(scaled, [variance / 2, 1 - variance, variance / 2])
+        return gaussian_filter1d(scaled, np.sqrt(variance))
 
     yield case(
         "environmental.temperature",
@@ -203,7 +214,7 @@ def physical_cases(X):
             "enable_broadening": True,
         },
         temperature,
-        scipy="scipy.ndimage.gaussian_filter1d and NumPy interpolation",
+        scipy="scipy.ndimage convolution and NumPy interpolation",
     )
 
     def particle_size(rng):

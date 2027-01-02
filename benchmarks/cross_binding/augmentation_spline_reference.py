@@ -26,6 +26,27 @@ def spline_smoothing(x):
     )
 
 
+def bounded_spline_smoothing(x: np.ndarray) -> tuple[np.ndarray, dict]:
+    """Compare FITPACK smoothing within its budget and interpolation otherwise.
+
+    Keep the raw out-of-domain curves in the receipt. The choice of smoothing
+    factor depends only on the SciPy fit and the measured spectrum.
+    """
+    from scipy.interpolate import UnivariateSpline
+
+    values = spline_smoothing(x)
+    channels = np.arange(x.shape[1])
+    limit = 1.01 / len(channels)
+    rss = np.sum((values - x) ** 2, axis=1)
+    retries = []
+    for i in np.flatnonzero(rss > limit):
+        retries.append(
+            {"row": int(i), "rss": float(rss[i]), "curve": values[i].tolist()}
+        )
+        values[i] = UnivariateSpline(channels, x[i], k=3, s=0)(channels)
+    return values, {"rss_limit": limit, "retry_s": 0, "retried_rows": retries}
+
+
 def main():
     versions = {name: version(name) for name in PACKAGES}
     if versions != PACKAGES:

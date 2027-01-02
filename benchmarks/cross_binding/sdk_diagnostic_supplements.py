@@ -696,8 +696,8 @@ def finite_column_quantile_reference(x: np.ndarray, probabilities: list[float]) 
 
 
 def linear_ridge_grid_reference(x: np.ndarray) -> dict:
-    """Scale the 50 fixed ridge penalties by the floored population variance."""
-    scale = max(float(np.var(x, axis=0).sum()), 1e-12)
+    """Use unit scale for constant data and the population trace otherwise."""
+    scale = float(np.var(x, axis=0).sum()) if np.any(x != x[0]) else 1.0
     return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
 
 

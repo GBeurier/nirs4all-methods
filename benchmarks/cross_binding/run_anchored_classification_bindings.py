@@ -13,7 +13,10 @@ from sklearn.model_selection import StratifiedKFold
 
 from benchmarks.cross_binding import run_matched_direct_spectral_hosts as hosts
 from benchmarks.cross_binding.pipeline_qualification import write_json
-from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+from benchmarks.cross_binding.qualification_fixture_inventory import (
+    matched_model_recipe,
+    read_record,
+)
 from benchmarks.cross_binding.standalone_classification_bindings import (
     OPERATIONS,
     observation,
@@ -318,7 +321,7 @@ def main():
             dataset[partition]["x"] = np.asarray(
                 dataset[partition]["x"], dtype=np.float32
             ).tolist()
-        cv, estimator = read_record(args.fixtures, route["recipe"])["pipeline"]
+        cv, estimator = matched_model_recipe(args.fixtures, scope)["pipeline"]
         fit = dataset["fit"]
         folds = [
             {"train": train.tolist(), "test": test.tolist()}

@@ -59,6 +59,8 @@ def write_pair(args, row, reference, jobs, wall_ns):
         "reference_role": reference["reference_role"],
         "output": reference["output"],
     }
+    if method == "augmentation.splines.spline_smoothing":
+        record["reference_options"] = reference["reference_options"]
     if not jobs:
         args.gap(method, identity, key[2], "No matched ABI projection for this output")
         return
@@ -156,13 +158,17 @@ def archived_spectra(args, rows):
                         from measure import elapsed
 
                         from benchmarks.cross_binding.augmentation_spline_reference import (
-                            spline_smoothing,
+                            bounded_spline_smoothing,
                         )
                         from benchmarks.cross_binding.run_augmentation_qualification import (
                             augmentation_output,
                         )
 
-                        output, ms = elapsed(spline_smoothing, matrix(data["fit"]))
+                        (output, options), ms = elapsed(
+                            bounded_spline_smoothing, matrix(data["fit"])
+                        )
+                        if options != ref["reference_options"]:
+                            raise ValueError("SciPy spline retry domain changed")
                         output = augmentation_output(data, output)
                     else:
                         output, ms = direct_augmentation(scenario, data, recipe)
@@ -691,6 +697,9 @@ def predictions(args, rows):
     from lanes import config, r_prediction, read_record
 
     from benchmarks.cross_binding import run_anchored_prediction_fixtures as anch
+    from benchmarks.cross_binding.qualification_fixture_inventory import (
+        matched_model_recipe,
+    )
 
     for root, scope, k in archived_scopes(ARCHIVE, "prediction"):
         if k not in rows:
@@ -726,7 +735,7 @@ def predictions(args, rows):
                 )
                 arrays = dict(x_train=x, y_train=y.reshape(len(x), -1), x_eval=q)
                 inputs = dict(X=mat(x), Y=mat(arrays["y_train"]))
-                binding = read_record(root, routes["methods"]["recipe"])
+                binding = matched_model_recipe(root, scope)
                 params = dict(binding["pipeline"][-1]["params"])
                 for key in ("blocks", "feature_groups"):
                     if key in params:

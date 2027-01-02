@@ -196,3 +196,15 @@ def test_native_preparation_matches_legacy_trace_grid():
         )
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         LinearRidgeGrid().run(np.array([[np.inf]]))
+
+
+@pytest.mark.parametrize("value", [0.1, 0.3, 1e-7, 123.456])
+def test_grid_scale_of_a_constant_column(value):
+    from n4m.roles import LinearRidgeGrid
+
+    flat = np.full((10, 1), value)
+    assert LinearRidgeGrid().run(flat)["scale"] == 1.0
+    # A constant column adds nothing to the variance of the others.
+    varying = np.arange(10.0)[:, None] * 1e-12
+    both = LinearRidgeGrid().run(np.hstack([flat, varying]))["scale"]
+    assert both == LinearRidgeGrid().run(varying)["scale"]

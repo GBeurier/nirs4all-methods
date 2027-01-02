@@ -2893,7 +2893,7 @@ def augmentation_cases(x, *, include_mixtures=True):
         left, right = rng.uniform(-0.12, 0.12, (2, *shape))
         pivot, height = rng.random((2, *shape))
         dx = np.linspace(0, 1, cols) - pivot
-        intercept = height * np.maximum(0, x.max(axis=1, keepdims=True) / 3)
+        intercept = height / 3
         return x + (intercept + np.where(dx <= 0, left, right) * dx) * x.std(
             axis=1, keepdims=True
         )
@@ -3050,10 +3050,10 @@ def augmentation_cases(x, *, include_mixtures=True):
 
     def regions(rng):
         centers = integers(rng, 0, cols, (rows, 3))
-        half_widths = integers(rng, 5, 12, (rows, 3)) // 2
-        return np.maximum(0, centers - half_widths), np.minimum(
-            cols, centers + half_widths
-        )
+        widths = integers(rng, 5, 12, (rows, 3))
+        # Clip only after forming the full half-open interval, including odd widths.
+        starts = centers - widths // 2
+        return starts.clip(min=0), (starts + widths).clip(max=cols)
 
     def band_mask(rng, mode):
         counts = integers(rng, 1, 4, rows)
@@ -3124,7 +3124,7 @@ def augmentation_cases(x, *, include_mixtures=True):
             if rng.random() < 0.85:
                 for _ in range(2):
                     width = rng.integers(4, 8)
-                    start = rng.integers(0, cols - width)
+                    start = rng.integers(0, cols - width, endpoint=True)
                     group[:, start : start + width] = rng.normal(
                         0, 0.08, (len(group), width)
                     )
@@ -3151,7 +3151,7 @@ def augmentation_cases(x, *, include_mixtures=True):
         draws = rng.standard_normal((rows, 5)).T
         gain = np.clip(1.05 + 0.175 * draws[0], 0.7, 1.4)
         offset = np.clip(
-            0.1 + 0.15 * (np.sqrt(1 - corr**2) * draws[1] - corr * (gain - 1) / 0.175),
+            0.1 + 0.15 * (np.sqrt(1 - corr**2) * draws[1] - corr * (gain - 1.05) / 0.175),
             -0.2,
             0.4,
         )

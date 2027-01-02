@@ -42,7 +42,10 @@ from measure import (
 
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.model_references.common import SkipCell, sign_align
-from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+from benchmarks.cross_binding.qualification_fixture_inventory import (
+    matched_model_recipe,
+    read_record,
+)
 
 ERRORS = (
     ArithmeticError,
@@ -296,7 +299,9 @@ def normalize_spectral_recipe(method, recipes):
 
 def spectral_case(root, scope, builds, baseline, selected):
     from benchmarks.cross_binding import run_anchored_spectral_fixtures as anch
-    from benchmarks.cross_binding.augmentation_spline_reference import spline_smoothing
+    from benchmarks.cross_binding.augmentation_spline_reference import (
+        bounded_spline_smoothing,
+    )
     from benchmarks.cross_binding.published_references.baselines import (
         pybaselines_transform,
     )
@@ -366,6 +371,7 @@ def spectral_case(root, scope, builds, baseline, selected):
             if role == "reference" and reference_model.internal_implementation(label):
                 continue
             package_version = None
+            reference_details = {}
             if (
                 role == "reference"
                 and method
@@ -389,7 +395,14 @@ def spectral_case(root, scope, builds, baseline, selected):
                     )
                 label = primary["implementation"]
                 x = anch.matrix(data["fit"])
-                values, ms = elapsed(spline_smoothing, x)
+                (values, options), ms = elapsed(bounded_spline_smoothing, x)
+                reference_details = {
+                    "reference_options": options,
+                    "timing_scope": (
+                        "SciPy cubic smoothing, residual check and interpolation "
+                        f"on {len(options['retried_rows'])} rows above 1.01s"
+                    ),
+                }
                 out = augmentation_output(data, values)
             else:
                 out, ms = direct_fn(*argv)
@@ -420,6 +433,7 @@ def spectral_case(root, scope, builds, baseline, selected):
                         out,
                         ms,
                         **({"version": package_version} if package_version else {}),
+                        **reference_details,
                         **(
                             {
                                 "build": baseline,
@@ -485,7 +499,7 @@ def prediction_case(root, scope, builds, baseline, selected):
     if not scope["shared_primary_fixture"]:
         raise ValueError("The archived fit and reference inputs differ")
     data = read_record(root, routes["methods"]["dataset"])
-    binding = read_record(root, routes["methods"]["recipe"])
+    binding = matched_model_recipe(root, scope)
     fit, query = data["fit"], data["evaluate"]
     x, y, x_eval = (
         np.asarray(value, dtype=np.float32).astype(np.float64)
@@ -557,7 +571,10 @@ def prediction_case(root, scope, builds, baseline, selected):
                 fit_options,
                 factory,
             )
-            runs.append(native_run(anch._output(observed, ids), ms, profile, baseline))
+            run = native_run(anch._output(observed, ids), ms, profile, baseline)
+            if method == "models.local.lw_pls":
+                run["fit_parameters"] = params
+            runs.append(run)
         except ERRORS as error:
             gaps.append(problem(method, scenario, error, profile=profile))
     with TemporaryDirectory(prefix="prediction-") as directory:
@@ -583,7 +600,9 @@ def prediction_case(root, scope, builds, baseline, selected):
                 )
                 continue
             try:
-                recipe = read_record(root, route["recipe"])
+                recipe = (
+                    binding if arm == "methods" else read_record(root, route["recipe"])
+                )
                 learner = recipe["pipeline"][-1]
                 operator = learner.get("operator", learner.get("call"))
                 role = (
@@ -964,9 +983,12 @@ def typed_case(root, scope, builds, baseline, selected):
                 with anch.native_clock() as clocks:
                     observed, ms = elapsed(direct, data, recipe, native_runner=config)
             clock = anch.in_process(clocks, config.get("operator_measurements", []))
-            runs.append(
-                native_run(observed, ms if clock is None else clock, profile, baseline)
+            run = native_run(
+                observed, ms if clock is None else clock, profile, baseline
             )
+            if method == "models.sparse.sparse_pls_da":
+                run["fit_parameters"] = recipe["pipeline"][-1]["params"]
+            runs.append(run)
         except ERRORS as error:
             gaps.append(problem(method, scenario, error, profile=profile))
     host_replay = None

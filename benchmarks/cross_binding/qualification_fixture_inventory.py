@@ -19,6 +19,33 @@ def read_record(root: Path, entry: dict) -> dict:
     return json.loads(data)
 
 
+def matched_model_recipe(root: Path, scope: dict) -> dict:
+    """Resolve implicit pre-1.11 settings only for the corresponding archived controls."""
+    routes = {route["route"]: route for route in scope["routes"]}
+    recipe = read_record(root, routes["methods"]["recipe"])
+    method = scope["method"]
+    if (
+        method not in {"models.local.lw_pls", "models.sparse.sparse_pls_da"}
+        or "reference" not in routes
+    ):
+        return recipe
+
+    reference = read_record(root, routes["reference"]["recipe"])
+    control = reference["pipeline"][-1].get("operator")
+    params = recipe["pipeline"][-1]["params"]
+    if (
+        method == "models.local.lw_pls"
+        and control == "sklearn_reference.WeightedLocalPLS"
+    ):
+        # The archived bandwidth is max(1, n_neighbors / 2).
+        params.setdefault("lambda_in_similarity", 0.0)
+    elif method == "models.sparse.sparse_pls_da" and control == (
+        "NumPy Chun–Keles sparse SIMPLS and class argmax"
+    ):
+        params.setdefault("classifier", "indicator")
+    return recipe
+
+
 def store(root: Path, folder: str, data: bytes) -> dict[str, str]:
     """Keep exact fixture bytes by digest so shared datasets need a single copy."""
     digest = hashlib.sha256(data).hexdigest()

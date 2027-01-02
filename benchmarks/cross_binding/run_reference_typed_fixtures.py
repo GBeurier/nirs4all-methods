@@ -32,7 +32,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     diagnostic_fields,
     write_json,
 )
-from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+from benchmarks.cross_binding.qualification_fixture_inventory import (
+    matched_model_recipe,
+    read_record,
+)
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 OPERATIONS = {
@@ -305,8 +308,8 @@ def operands(scope: dict, fixtures: Path) -> tuple[dict, dict]:
     routes = {route["route"]: route for route in scope["routes"]}
     inputs = read_record(fixtures, routes["methods"]["dataset"])
     recipes = {
-        arm: read_record(fixtures, routes[arm]["recipe"])
-        for arm in ("methods", "reference")
+        "methods": matched_model_recipe(fixtures, scope),
+        "reference": read_record(fixtures, routes["reference"]["recipe"]),
     }
     if scope["method"] in {"model_selection.ranking", "model_selection.relative_gain"}:
         recipes["reference"]["pipeline"][0]["reference_runtime"] = "current-sdk"

@@ -473,13 +473,6 @@ def profile(method, x, y, seed):
                 TransferReference,
             )
 
-            if name == "robust_direct_standardization" and seed == 63:
-                # The public ridge option penalizes every column, including the constant.
-                design = np.column_stack([x, np.ones(n)])
-                model = TransferReference(**params, fit_intercept=False).fit(
-                    design, X_target=target
-                )
-                return dict(transform=model.transform(design))
             model = TransferReference(**params) if params else CenteringReference()
             return dict(transform=model.fit(x, X_target=target).transform(x))
 

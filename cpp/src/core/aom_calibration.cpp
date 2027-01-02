@@ -500,16 +500,20 @@ n4m_status_t raw_ridge_alpha_scale(const n4m_matrix_view_t& X, double& scale) {
     const auto* data = static_cast<const double*>(X.data);
     const double sample_count = static_cast<double>(X.rows);
     Vec means(static_cast<std::size_t>(X.cols));
+    // The rounded mean of a constant column can differ from its value.
+    std::vector<char> varies(static_cast<std::size_t>(X.cols));
     for (std::int64_t row = 0; row < X.rows; ++row) {
         for (std::int64_t col = 0; col < X.cols; ++col) {
             const double value = data[row * X.row_stride + col * X.col_stride];
             if (!std::isfinite(value)) return N4M_ERR_INVALID_ARGUMENT;
             means[static_cast<std::size_t>(col)] += value / sample_count;
+            varies[static_cast<std::size_t>(col)] |= value != data[col * X.col_stride];
         }
     }
     double trace = 0;
     for (std::int64_t row = 0; row < X.rows; ++row) {
         for (std::int64_t col = 0; col < X.cols; ++col) {
+            if (!varies[static_cast<std::size_t>(col)]) continue;
             const double centered = data[row * X.row_stride + col * X.col_stride] -
                                     means[static_cast<std::size_t>(col)];
             trace += centered * centered / sample_count;
