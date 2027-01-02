@@ -36,6 +36,10 @@ rank_qr(double* a, size_t m, size_t p, size_t original_rows, const double* norms
     out.order.assign(perm.begin(), perm.end());
     for (size_t i = 0; i < h; ++i)
         std::copy(a + i * p + i, a + (i + 1) * p, r.data() + i * p + i);
+    // Columns have unit norm, so entries this small are rounding of rounding.
+    for (double& x : r)
+        if (std::abs(x) < 1e-100)
+            x = 0;
     // Inspect the small R directly, without squaring borderline pivots.
     auto st = n4m_svd_compact(r.data(),
                               static_cast<int64_t>(h),

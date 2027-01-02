@@ -6,7 +6,9 @@
 #include <numeric>
 #include <random>
 
+#include "core/common/linalg.h"
 #include "core/common/spd.hpp"
+#include "core/common/svd.h"
 #include "core/mixed/reml.hpp"
 
 namespace {
@@ -292,6 +294,75 @@ void primitives() {
         }
 }
 
+// Equal columns leave residuals around 1e-170, whose squares underflow.
+// A reflector at both ends of the range of a double.
+void extreme_columns() {
+    for (int exponent : {-1000, -600, -460, 0, 511, 1000}) {
+        const double x = std::ldexp(1., exponent);
+        std::vector<double> a{x, x}, b{0, 0};
+        double tau = 0;
+        CHECK_TEST(n4m_householder_qr(a.data(), 2, 1, &tau) == N4M_OK);
+        b[0] = a[0];
+        CHECK_TEST(n4m_apply_q(a.data(), 2, 1, &tau, b.data()) == N4M_OK);
+        for (double v : b)
+            CHECK_TEST(std::abs(v / x - 1) < 1e-15);
+    }
+}
+void equal_columns() {
+    for (auto [rows, cols] : {std::pair<size_t, size_t>{24, 24}, {163, 33}}) {
+        Vector a(rows * cols, 1), u(rows * cols), v(cols * cols), d(cols);
+        n4m::core::RankQR qr;
+        REQUIRE_TEST(n4m::core::rank_qr(a.data(), rows, cols, rows, nullptr, qr) == N4M_OK);
+        CHECK_TEST(qr.rank == 1);
+        for (double x : qr.rows)
+            near(std::abs(x), std::sqrt(static_cast<double>(rows)));
+        a.assign(rows * cols, 1);
+        REQUIRE_TEST(n4m_svd_compact(a.data(),
+                                     static_cast<int64_t>(rows),
+                                     static_cast<int64_t>(cols),
+                                     u.data(),
+                                     d.data(),
+                                     v.data())
+                     == N4M_OK);
+        near(d[0], std::sqrt(static_cast<double>(rows * cols)));
+        for (size_t j = 1; j < cols; ++j)
+            CHECK_TEST(std::abs(d[j]) < 1e-12);
+    }
+}
+
+// Rows copied from a few groups leave a large null space, which used to
+// reach subnormal values in the iteration and lose orthogonality.
+void null_space() {
+    std::mt19937 draw(0);
+    const size_t n = 200, groups = 5, width = 40;
+    Vector table(groups * width), copies(n * width), gram(n * n), values(n);
+    for (auto& v : table)
+        v = draw() % 2 ? 1. : -1.;
+    for (size_t i = 0; i < n; ++i)
+        std::copy_n(table.begin() + static_cast<std::ptrdiff_t>(draw() % groups * width),
+                    width,
+                    copies.begin() + static_cast<std::ptrdiff_t>(i * width));
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < n; ++j)
+            gram[i * n + j] =
+                std::inner_product(
+                    &copies[i * width], &copies[i * width] + width, &copies[j * width], 0.)
+                / width;
+    Vector vectors = gram;
+    REQUIRE_TEST(spd::eigen(vectors.data(), n, values.data()) == N4M_OK);
+    for (size_t i = 0; i < n; i += 3)
+        for (size_t j = 0; j < n; j += 7) {
+            double unit = 0, s = 0;
+            for (size_t h = 0; h < n; ++h) {
+                double product = vectors[i * n + h] * vectors[j * n + h];
+                unit += product;
+                s += product * values[h];
+            }
+            CHECK_TEST(std::abs(unit - (i == j ? 1. : 0.)) < 1e-12);
+            CHECK_TEST(std::abs(s - gram[i * n + j]) < 1e-12);
+        }
+}
+
 void refusals() {
     Vector x(12, 1), y{2, 1, 3, 4, 0, 5}, K(36);
     std::vector<size_t> id{0, 1, 2, 3, 4, 5};
@@ -477,6 +548,9 @@ int main(int argc, char** argv) {
         scale_case(std::strcmp(argv[1], "one") == 0 ? 1 : 2);
     else {
         primitives();
+        extreme_columns();
+        equal_columns();
+        null_space();
         refusals();
         reference();
         kernels();

@@ -20,6 +20,20 @@
 /* Columns factored together when the matrix is wider. */
 enum { PANEL = 32 };
 
+/* Sums of squares below this value have lost entries to underflow. */
+#define N4M_QR_SMALL 0x1p-900
+/* Above this one the square of the reflector can overflow. */
+#define N4M_QR_LARGE 0x1p+900
+
+static double column_squares(const double* A, int64_t rows, int64_t cols, int64_t k) {
+    double sum = 0.0;
+    for (int64_t i = k; i < rows; ++i) {
+        const double v = A[(size_t)i * (size_t)cols + (size_t)k];
+        sum += v * v;
+    }
+    return sum;
+}
+
 /* Factors the columns first..last - 1 and applies their reflectors up to column
  * last - 1. */
 static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, int64_t last,
@@ -51,10 +65,24 @@ static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, i
             }
         }
         /* Compute ||A[k:rows, k]||. */
-        double sigma = 0.0;
-        for (int64_t i = k; i < rows; ++i) {
-            const double v = A[(size_t)i * (size_t)cols + (size_t)k];
-            sigma += v * v;
+        double sigma = column_squares(A, rows, cols, k);
+        /* A column of rounding noise, such as the rest of an equal column,
+         * has squares below the normal range. Rescale it by a power of two:
+         * the reflector does not depend on the scale. */
+        int exponent = 0;
+        if (!(sigma >= N4M_QR_SMALL && sigma <= N4M_QR_LARGE)) {
+            double largest = 0.0;
+            for (int64_t i = k; i < rows; ++i) {
+                largest = fmax(largest, fabs(A[(size_t)i * (size_t)cols + (size_t)k]));
+            }
+            if (largest > 0.0 && isfinite(largest)) {
+                (void)frexp(largest, &exponent);
+                for (int64_t i = k; i < rows; ++i) {
+                    double* v = A + (size_t)i * (size_t)cols + (size_t)k;
+                    *v = ldexp(*v, -exponent);
+                }
+                sigma = column_squares(A, rows, cols, k);
+            }
         }
         sigma = sqrt(sigma);
         const double Akk = A[(size_t)k * (size_t)cols + (size_t)k];
@@ -77,7 +105,7 @@ static void factor_panel(double* A, int64_t rows, int64_t cols, int64_t first, i
         const double v_norm_sq = -2.0 * alpha * vk0;
         const double t = 2.0 / v_norm_sq * vk0 * vk0;
         const double inv_vk0 = 1.0 / vk0;
-        A[(size_t)k * (size_t)cols + (size_t)k] = alpha;
+        A[(size_t)k * (size_t)cols + (size_t)k] = exponent ? ldexp(alpha, exponent) : alpha;
         for (int64_t i = k + 1; i < rows; ++i) {
             A[(size_t)i * (size_t)cols + (size_t)k] *= inv_vk0;
         }

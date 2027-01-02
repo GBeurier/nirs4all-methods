@@ -332,17 +332,21 @@ static n4m_status_t apply_pending(pending_rotations_t* pending) {
 /* Implicit-shift QL (EISPACK tql2 / Numerical Recipes tqli) on the unreduced
  * block [lo, hi] of the tridiagonal (d, e), adding its rotations to `pending`.
  * Deflation uses the local test |e[m]| <= eps * (|d[m]| + |d[m+1]|), which
- * only involves the block's own entries. *iter counts QL sweeps against the
- * whole-matrix budget max_iter. */
+ * only involves the block's own entries. It never passes once its right side
+ * underflows, and rotations of subnormal values are not orthogonal. Entries
+ * below sqrt(DBL_MIN) are therefore negligible too, as in dsteqr. Blocks that
+ * small are scaled first. *iter counts QL sweeps against the whole-matrix
+ * budget max_iter. */
 static n4m_status_t ql_block(double* d, double* e, int64_t lo, int64_t hi,
                              pending_rotations_t* pending, int64_t* iter,
                              int64_t max_iter) {
+    const double negligible = sqrt(DBL_MIN);
     for (int64_t l = lo; l <= hi; ++l) {
         for (;;) {
             int64_t m = l;
             for (; m < hi; ++m) {
                 const double dd = fabs(d[m]) + fabs(d[m + 1]);
-                if (fabs(e[m]) <= DBL_EPSILON * dd) {
+                if (fabs(e[m]) <= fmax(DBL_EPSILON * dd, negligible)) {
                     break;
                 }
             }
