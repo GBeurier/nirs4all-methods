@@ -69,6 +69,10 @@ Use `--methods models.regularized.ridge`, `--arms native` or `--sizes 200x200`
 for a subset. Repeat the command with the same output to resume. Add
 `--retry-errors` to repeat failed calls.
 
+`large_data/results.json` feeds the developer details of the method pages.
+Cases where Methods was slower were measured four times and keep the best
+time of each side.
+
 ## Measure the catalogue
 
 [The host driver](catalog_host.py) runs the same recipes in Rust, Python,
