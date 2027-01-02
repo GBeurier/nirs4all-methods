@@ -2,7 +2,7 @@
 #pragma once
 #include <optional>
 
-#include "reduce.hpp"
+#include "constraints.hpp"
 
 namespace n4m::core::mixed {
 enum class Route { automatic, spectral, general };
@@ -13,6 +13,9 @@ struct Options {
     // Single kernel only. Fix genetic / residual variance in input units,
     // profile the residual scale. Its free information includes both terms.
     std::optional<double> ratio = std::nullopt;
+    const Constraints* constraints = nullptr;
+    // Limit for a dense covariance work square (including PSD validation).
+    size_t square_bytes = SIZE_MAX;
 };
 enum class Reason {
     none,
@@ -28,6 +31,7 @@ enum class Reason {
     memory
 };
 struct Report {
+    size_t required_bytes = 0;
     n4m_status_t status = N4M_ERR_NOT_FITTED;
     Reason reason = Reason::none;
     Route route = Route::automatic;
@@ -55,6 +59,13 @@ struct Result {
     // eigenbasis in the spectral route. diagonal holds square-root pivots.
     Reduction reduced;
     Vector precision, diagonal, projection, upper, dual, coefficients;
+    // Diagonal plus grouped covariance. loading is the unit incidence
+    // after dividing cell rows by diagonal.
+    Vector loading;
+    // Rows map free directions to input variance coordinates.
+    Vector directions;
+    bool reml = true;
+    size_t parameters = 0;
 };
 
 // With a observed, g total entities, p fixed columns and k variances:
@@ -62,9 +73,16 @@ struct Result {
 // (two squares during diagonalisation). External PSD validation uses one g*g
 // square, two for singular fallback, released before iteration.
 // Additional O((a+p)*p*k + g*(p+k) + k*k + iterations + dropped) words.
+// Crossed terms use observed cells for a and one BLUP per declared term
+// level (diag groups share the output block). If an independent effect is
+// diagonal on cells, only b*b is factored for b remaining distinct tuples.
+// Extra O(plots + a*terms + levels + a*(p+k)) words, no expanded kernels.
 // An existing result is replaced, including on failure (report only).
 n4m_status_t fit(const Data&, const Options&, Result&) noexcept;
 n4m_status_t evaluate(const Data&, const Options&, const Vector& variance, Result&) noexcept;
+
+// Shared with stage fitting. Throws status inside a guarded call.
+void validate_kernel(Matrix, size_t levels, bool check_psd, size_t& pivot, double& minimum);
 
 // Internal continuation after reduce and an orthogonal change of basis.
 // The caller supplies matching transformed kernels and entity dimensions.

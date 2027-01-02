@@ -28,6 +28,9 @@ set_property(SOURCE core/common/version.cpp APPEND PROPERTY COMPILE_DEFINITIONS
 add_library(n4m_core OBJECT
     core/common/spd.cpp
     core/common/rank_qr.cpp
+    core/mixed/design.cpp
+    core/mixed/inference.cpp
+    core/mixed/constraints.cpp
     core/mixed/reduce.cpp
     core/mixed/reml.cpp
     core/genomic/calls.cpp
@@ -38,6 +41,9 @@ add_library(n4m_core OBJECT
     core/genomic/marker_solve.cpp
     core/genomic/parents.cpp
     core/genomic/crosses.cpp
+    core/genomic/stages.cpp
+    core/genomic/stability.cpp
+    core/genomic/rank.cpp
     core/clustering/_vendored/hdbscan.cpp
     core/optimization/_vendored/rectangular_lsap.cpp
     core/aom_operators.cpp

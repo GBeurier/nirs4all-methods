@@ -10,6 +10,15 @@ namespace n4m::core::mixed {
 using std::size_t;
 using Vector = std::vector<double>;
 using Matrix = n4m_strided_t;
+enum class Covariance { idv, diag, vm, ide };
+struct Term {
+    Covariance type;
+    size_t levels;
+    const size_t* incidence;        // zero-based plot codes
+    Matrix kernel{};                // vm only
+    const size_t* group = nullptr;  // diag only, one code per level
+    size_t groups = 1;
+};
 // All views are borrowed. X is plots by columns (include an explicit constant
 // for an intercept), kernels are entities by entities in incidence order.
 // Vectors are contiguous. NaN responses are omitted, null weights mean ones.
@@ -20,9 +29,21 @@ struct Data {
     const size_t* entity;
     const double* weight;
     std::vector<Matrix> kernels;
+    // Alternative to entity/entities/kernels. ide must reuse a vm incidence.
+    // Components in term order, diag expanded in group order.
+    std::vector<Term> terms{};
 };
 
+struct Cells {
+    std::vector<std::vector<size_t>> levels;  // term by observed cell
+    std::vector<size_t> term, group, first;
+    // If a term is diagonal on cells, the remaining terms use a smaller
+    // common incidence. base maps cells to representative indices.
+    std::vector<size_t> base, representative;
+    size_t diagonal = SIZE_MAX;
+};
 struct Reduction {
+    Cells cells;
     size_t n = 0, intercept = 0;
     std::vector<size_t> observed, dropped;
     Vector d, origin, scale, offset;
@@ -38,5 +59,6 @@ inline double at(Matrix a, size_t i, size_t j) {
 }
 // O(entities * (columns+1) + columns^2) doubles, plus dropped indices.
 // Called inside the fit/evaluate exception boundary.
-n4m_status_t reduce(const Data& data, Reduction& out);
+n4m_status_t reduce(const Data& data, Reduction& out, bool known = false);
+double covariance(const Term&, size_t group, size_t i, size_t j);
 }  // namespace n4m::core::mixed

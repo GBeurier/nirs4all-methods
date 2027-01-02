@@ -10,6 +10,7 @@
 #include "core/common/linalg.hpp"
 #include "core/common/spd.hpp"
 #include "core/common/svd.h"
+#include "design.hpp"
 
 namespace n4m::core::mixed {
 namespace {
@@ -105,6 +106,7 @@ void validate(Matrix kernel,
 }
 
 struct Point {
+    Vector loading, norm, pivots;
     Vector t, root, r, beta, z, f, score, ai, projection, whitened;
     double likelihood = 0, quad = 0;
 };
@@ -115,15 +117,31 @@ class Solver {
     Reduction& red;
     Report& report;
     const size_t a, m, p, k, df;
+    const Cells& cells;
+    const size_t groups;
+    VarianceMap map;
+    bool split() const {
+        return cells.diagonal != SIZE_MAX;
+    }
+    bool diagonal(size_t h) const {
+        return split() && cells.term[h] == cells.diagonal;
+    }
+    double raw(size_t h, size_t i, size_t j) const {
+        if (data.terms.empty())
+            return at(data.kernels[h], red.observed[i], red.observed[j]);
+        const auto t = cells.term[h];
+        return covariance(data.terms[t], cells.group[h], cells.levels[t][i], cells.levels[t][j]);
+    }
+    void products(const Vector&, Vector&) const;
+    void split_trace(const Point&, Vector&) const;
     Vector scale, work, eig, x, y;
     bool spectral() const {
         return report.route == Route::spectral;
     }
     double kernel(size_t h, size_t i, size_t j) const {
-        return (at(data.kernels[h], red.observed[i], red.observed[j]) / scale[h]) * red.d[i]
-               * red.d[j];
+        return (raw(h, i, j) / scale[h]) * red.d[i] * red.d[j];
     }
-    void independence();
+    void independence(bool known);
     void whiten(const Point&, Vector&, size_t, bool) const;
     void rotate(Vector&, size_t, bool) const;
     void derivatives(Point&, const Vector&);
@@ -140,13 +158,15 @@ public:
           a(red.d.size()),
           m(red.y.size()),
           p(red.design.rank),
-          k(data.kernels.size() + 1),
+          k((data.terms.empty() ? data.kernels.size() : red.cells.term.size()) + 1),
           df(red.n - (options.reml ? p : 0)),
+          cells(red.cells),
+          groups(split() ? cells.representative.size() : a),
           scale(k, 1),
           x(red.x),
           y(red.y) {
     }
-    void prepare();
+    void prepare(bool known);
     Point compute(const Vector& t, bool information);
     Point profile(double ratio);
     Point optimize();
@@ -155,7 +175,7 @@ public:
 
 // Compress the vectorised projected covariance derivatives by streamed QR.
 // A Gram test loses the distinction between equal and nearly equal kernels.
-void Solver::independence() {
+void Solver::independence(bool known) {
     if (k == 1) {
         report.condition = 1;
         return;
@@ -163,8 +183,10 @@ void Solver::independence() {
     Vector qr = x, tau(p);
     if (p)
         check(n4m_householder_qr(qr.data(), dim(m), dim(p), tau.data()));
-    Vector q = basis(qr, tau, m, p), adjust((k - 1) * m * p);
-    for (size_t h = 0; h + 1 < k && p; ++h) {
+    Vector q = basis(qr, tau, m, p);
+    const bool sample = split() && m > 512;
+    Vector adjust(sample ? 0 : (k - 1) * m * p);
+    for (size_t h = 0; h + 1 < k && p && !sample; ++h) {
         // A = KQ - Q(Q'KQ)/2, so (I-QQ')K(I-QQ') = K-AQ'-QA'.
         double* b = adjust.data() + h * m * p;
         for (size_t i = 0; i < a; ++i)
@@ -199,41 +221,117 @@ void Solver::independence() {
             std::fill_n(block.data() + j * k, j, 0.);
         rows = k;
     };
-    for (size_t i = 0; i < m; ++i)
-        for (size_t j = 0; j <= i; ++j) {
-            double* row = block.data() + rows * k;
-            for (size_t h = 0; h < k; ++h) {
-                double v = h == k - 1 ? (i == j ? 1. : 0.) : (i < a ? kernel(h, i, j) : 0.);
-                for (size_t l = 0; l < p; ++l) {
-                    if (h == k - 1)
-                        v -= q[i * p + l] * q[j * p + l];
-                    else
-                        v -= adjust[(h * m + i) * p + l] * q[j * p + l]
-                             + q[i * p + l] * adjust[(h * m + j) * p + l];
-                }
-                row[h] = i == j ? v : v * std::sqrt(2.);
-            }
-            if (++rows == panel + k)
-                fold();
-        }
     if (red.n > m) {
         std::fill_n(block.data() + rows * k, k, 0.);
         block[rows * k + k - 1] = std::sqrt(count(red.n - m));
         ++rows;
     }
-    fold();
-    Vector u(k * k), s(k), v(k * k);
-    check(n4m_svd_compact(block.data(), dim(k), dim(k), u.data(), s.data(), v.data()));
-    report.condition =
-        s.back() > 0 ? s.front() / s.back() : std::numeric_limits<double>::infinity();
-    report.weak_direction.assign(v.end() - dim(k), v.end());
-    const double threshold = eps * count(red.n) * std::max(s.front(), std::sqrt(count(red.n)));
-    if (s.back() <= threshold) {
+    const size_t f = options.constraints ? map.basis.size() / k : k;
+    Vector u(k * f), s(f), vt(f * f);
+    auto inspect = [&]() {
+        fold();
+        Vector matrix(k * f);
+        if (options.constraints)
+            linalg::gemm(linalg::Trans_No,
+                         linalg::Trans_Yes,
+                         k,
+                         f,
+                         k,
+                         1,
+                         block.data(),
+                         k,
+                         map.basis.data(),
+                         k,
+                         0,
+                         matrix.data(),
+                         f);
+        else
+            std::copy_n(block.data(), k * k, matrix.data());
+        check(n4m_svd_compact(matrix.data(), dim(k), dim(f), u.data(), s.data(), vt.data()));
+        report.condition =
+            s.back() > 0 ? s.front() / s.back() : std::numeric_limits<double>::infinity();
+        report.weak_direction.assign(vt.end() - dim(f), vt.end());
+        return eps * count(red.n) * std::max(s.front(), std::sqrt(count(red.n)));
+    };
+    if (sample) {
+        // A full-rank subset of columns certifies independence. For a
+        // deficiency continue to exhaustion, never infer it from a sample.
+        Vector e(m), values, small(p * k);
+        for (size_t j = 0; j < m; ++j) {
+            for (size_t i = 0; i < m; ++i) {
+                e[i] = i == j ? 1. : 0.;
+                for (size_t l = 0; l < p; ++l)
+                    e[i] -= q[i * p + l] * q[j * p + l];
+            }
+            products(e, values);
+            if (p) {
+                linalg::gemm(linalg::Trans_Yes,
+                             linalg::Trans_No,
+                             p,
+                             k,
+                             m,
+                             1,
+                             q.data(),
+                             p,
+                             values.data(),
+                             k,
+                             0,
+                             small.data(),
+                             k);
+                linalg::gemm(linalg::Trans_No,
+                             linalg::Trans_No,
+                             m,
+                             k,
+                             p,
+                             -1,
+                             q.data(),
+                             p,
+                             small.data(),
+                             k,
+                             1,
+                             values.data(),
+                             k);
+            }
+            for (size_t i = 0; i < m; ++i) {
+                std::copy_n(values.data() + i * k, k, block.data() + rows * k);
+                if (++rows == panel + k)
+                    fold();
+            }
+            double limit = inspect();
+            if (s.back() > limit)
+                return;
+        }
+    } else {
+        for (size_t i = 0; i < m; ++i)
+            for (size_t j = 0; j <= i; ++j) {
+                double* row = block.data() + rows * k;
+                for (size_t h = 0; h < k; ++h) {
+                    double v = h == k - 1 ? (i == j ? 1. : 0.) : (i < a ? kernel(h, i, j) : 0.);
+                    for (size_t l = 0; l < p; ++l) {
+                        if (h == k - 1)
+                            v -= q[i * p + l] * q[j * p + l];
+                        else
+                            v -= adjust[(h * m + i) * p + l] * q[j * p + l]
+                                 + q[i * p + l] * adjust[(h * m + j) * p + l];
+                    }
+                    row[h] = i == j ? v : v * std::sqrt(2.);
+                }
+                if (++rows == panel + k)
+                    fold();
+            }
+    }
+    double threshold = inspect();
+    if (s.back() <= threshold && !known) {
         for (size_t h = 0; h < k; ++h) {
             double weight = 0;
-            for (size_t j = 0; j < k; ++j)
-                if (s[j] <= threshold)
-                    weight += v[j * k + h] * v[j * k + h];
+            for (size_t j = 0; j < f; ++j)
+                if (s[j] <= threshold) {
+                    double w = 0;
+                    for (size_t l = 0; l < f; ++l)
+                        w += vt[j * f + l]
+                             * (options.constraints ? map.basis[l * k + h] : (l == h ? 1. : 0.));
+                    weight += w * w;
+                }
             if (weight > eps * count(k))
                 report.confounded.push_back(h);
         }
@@ -262,35 +360,43 @@ void Solver::rotate(Vector& b, size_t cols, bool transpose) const {
     std::copy(result.begin(), result.end(), b.begin());
 }
 
-void Solver::prepare() {
-    report.route = options.route == Route::automatic ? (k == 2 ? Route::spectral : Route::general)
-                                                     : options.route;
-    require(report.route == Route::general || (spectral() && k == 2));
+void Solver::prepare(bool known) {
+    report.route =
+        options.route == Route::automatic
+            ? (k == 2 && !split() && !options.constraints ? Route::spectral : Route::general)
+            : options.route;
+    require(report.route == Route::general || (spectral() && k == 2 && !split()));
     report.reason = Reason::kernel;
-    const size_t g = data.entities;
+    auto budget = [&](size_t n) {
+        if (n && n > SIZE_MAX / sizeof(double) / n)
+            report.required_bytes = SIZE_MAX;
+        else
+            report.required_bytes = std::max(report.required_bytes, n * n * sizeof(double));
+        if (report.required_bytes == SIZE_MAX || report.required_bytes > options.square_bytes) {
+            report.reason = Reason::memory;
+            throw N4M_ERR_OUT_OF_MEMORY;
+        }
+    };
+    if (k > 1)
+        budget(groups);
     report.minimum_eigenvalue.resize(k - 1, std::numeric_limits<double>::quiet_NaN());
     for (size_t h = 0; h + 1 < k; ++h) {
         report.component = h;
-        auto K = data.kernels[h];
-        require(valid_view(K, g, g));
-        double maxdiag = 0;
-        for (size_t i = 0; i < g; ++i)
-            maxdiag = std::max(maxdiag, at(K, i, i));
-        require(maxdiag > 0);
-        for (size_t i = 0; i < g; ++i)
-            for (size_t j = 0; j <= i; ++j) {
-                require(std::isfinite(at(K, i, j))
-                        && std::abs(at(K, i, j) - at(K, j, i)) <= eps * count(g) * maxdiag);
-            }
+        const Term* t = data.terms.empty() ? nullptr : &data.terms[cells.term[h]];
+        if (!t || t->type == Covariance::vm) {
+            const size_t g = t ? t->levels : data.entities;
+            auto K = t ? t->kernel : data.kernels[h];
+            budget(g);
+            validate_kernel(
+                K, g, t || !spectral() || a != g, report.pivot, report.minimum_eigenvalue[h]);
+        }
         long double trace = 0;
         for (size_t i = 0; i < a; ++i)
-            trace += static_cast<long double>(at(K, red.observed[i], red.observed[i])) * red.d[i]
-                     * red.d[i];
+            trace += static_cast<long double>(raw(h, i, i)) * red.d[i] * red.d[i];
         scale[h] = static_cast<double>(trace / red.n);
+        if (!scale[h] && t)
+            scale[h] = 1;  // unobserved group, checked after constraints
         require(scale[h] > 0 && std::isfinite(scale[h]));
-        if (!spectral() || a != g) {
-            validate(K, g, nullptr, maxdiag, report.pivot, report.minimum_eigenvalue[h]);
-        }
     }
     report.kernel_scales.assign(scale.begin(), scale.end() - 1);
     for (double d : scale) {
@@ -298,8 +404,13 @@ void Solver::prepare() {
         numerical(unit > 0 && std::isfinite(unit));
         report.units.push_back(unit);
     }
-    if (!options.ratio)
-        independence();
+    if (options.constraints) {
+        report.reason = Reason::input;
+        map.prepare(*options.constraints, report.units);
+    }
+    if (!options.ratio && (!options.constraints || !map.basis.empty())
+        && (!known || data.terms.empty()) && red.n > p)
+        independence(known);
     if (spectral()) {
         work.resize(a * a);
         for (size_t i = 0; i < a; ++i)
@@ -324,6 +435,35 @@ void Solver::prepare() {
 void Solver::whiten(const Point& pt, Vector& b, size_t cols, bool transpose) const {
     if (!cols)
         return;
+    if (split()) {
+        // V = D [I + U(B-I)U'] D, U'U = I. Only U coordinates
+        // require triangular solves. Apply the complement implicitly.
+        Vector grouped(groups * cols);
+        for (size_t i = 0; i < m; ++i) {
+            for (size_t j = 0; j < cols; ++j) {
+                auto& z = b[i * cols + j];
+                if (!transpose)
+                    z /= pt.root[std::min(i, a)];
+                if (i < a && groups)
+                    grouped[cells.base[i] * cols + j] += pt.loading[i] * z;
+            }
+        }
+        if (groups) {
+            Vector old = grouped;
+            spd::solve(work.data(), groups, groups, grouped.data(), cols, cols, transpose);
+            for (size_t i = 0; i < grouped.size(); ++i)
+                grouped[i] -= old[i];
+        }
+        for (size_t i = 0; i < m; ++i)
+            for (size_t j = 0; j < cols; ++j) {
+                auto& z = b[i * cols + j];
+                if (i < a && groups)
+                    z += pt.loading[i] * grouped[cells.base[i] * cols + j];
+                if (transpose)
+                    z /= pt.root[std::min(i, a)];
+            }
+        return;
+    }
     if (!spectral() && k > 1)
         spd::solve(work.data(), a, a, b.data(), cols, cols, transpose);
     for (size_t i = (spectral() || k == 1) ? 0 : a; i < m; ++i)
@@ -340,6 +480,40 @@ Point Solver::compute(const Vector& t, bool information) {
     if (spectral()) {
         for (size_t i = 0; i < a; ++i)
             pt.root[i] = std::sqrt(e + t[0] * eig[i]);
+    } else if (split()) {
+        pt.norm.assign(groups, 0);
+        pt.loading.resize(a);
+        for (size_t i = 0; i < a; ++i) {
+            double v = e;
+            for (size_t h = 0; h + 1 < k; ++h)
+                if (diagonal(h))
+                    v += t[h] * kernel(h, i, i);
+            pt.root[i] = std::sqrt(v);
+            if (groups) {
+                pt.loading[i] = red.d[i] / pt.root[i];
+                pt.norm[cells.base[i]] += pt.loading[i] * pt.loading[i];
+            }
+        }
+        for (double& v : pt.norm)
+            v = std::sqrt(v);
+        if (groups) {
+            for (size_t i = 0; i < a; ++i)
+                pt.loading[i] /= pt.norm[cells.base[i]];
+            work.resize(groups * groups);
+            for (size_t i = 0; i < groups; ++i)
+                for (size_t j = 0; j <= i; ++j) {
+                    double v = 0;
+                    for (size_t h = 0; h + 1 < k; ++h)
+                        if (!diagonal(h))
+                            v += t[h] * raw(h, cells.representative[i], cells.representative[j])
+                                 / scale[h];
+                    work[i * groups + j] = (i == j ? 1. : 0.) + pt.norm[i] * pt.norm[j] * v;
+                }
+            report.pivot = spd::factor(work.data(), groups, groups);
+            numerical(report.pivot == groups);
+            for (size_t i = 0; i < groups; ++i)
+                pt.pivots.push_back(work[i * groups + i]);
+        }
     } else if (k > 1) {
         work.resize(a * a);
         for (size_t i = 0; i < a; ++i)
@@ -370,6 +544,8 @@ Point Solver::compute(const Vector& t, bool information) {
     long double logdet = count(red.n - a) * std::log(e) - red.log_weight;
     for (size_t i = 0; i < a; ++i)
         logdet += 2 * std::log(pt.root[i]);
+    for (double d : pt.pivots)
+        logdet += 2 * std::log(d);
     if (options.reml) {
         logdet += 2 * red.log_design;
         for (size_t j = 0; j < p; ++j)
@@ -392,19 +568,76 @@ Point Solver::compute(const Vector& t, bool information) {
     return pt;
 }
 
-void Solver::derivatives(Point& pt, const Vector& tau) {
-    pt.f.resize(m * k);
-    for (size_t i = 0; i < m; ++i) {
-        pt.f[i * k + k - 1] = pt.z[i];
-        if (i >= a)
-            continue;
+void Solver::products(const Vector& z, Vector& f) const {
+    f.assign(m * k, 0.);
+    for (size_t i = 0; i < m; ++i)
+        f[i * k + k - 1] = z[i];
+    if (split()) {
+        Vector sums(groups), values(groups * k);
+        if (groups)
+            for (size_t i = 0; i < a; ++i)
+                sums[cells.base[i]] += red.d[i] * z[i];
+        for (size_t h = 0; h + 1 < k; ++h) {
+            if (diagonal(h)) {
+                for (size_t i = 0; i < a; ++i)
+                    f[i * k + h] = kernel(h, i, i) * z[i];
+            } else {
+                for (size_t i = 0; i < groups; ++i)
+                    for (size_t j = 0; j < groups; ++j)
+                        values[i * k + h] +=
+                            raw(h, cells.representative[i], cells.representative[j]) * sums[j]
+                            / scale[h];
+                for (size_t i = 0; i < a; ++i)
+                    f[i * k + h] = red.d[i] * values[cells.base[i] * k + h];
+            }
+        }
+        return;
+    }
+    for (size_t i = 0; i < a; ++i) {
         if (spectral())
-            pt.f[i * k] = eig[i] * pt.z[i];
-        else
+            f[i * k] = eig[i] * z[i];
+        else if (k > 1)
             for (size_t j = 0; j < a; ++j)
                 for (size_t h = 0; h + 1 < k; ++h)
-                    pt.f[i * k + h] += kernel(h, i, j) * pt.z[j];
+                    f[i * k + h] += kernel(h, i, j) * z[j];
     }
+}
+void Solver::split_trace(const Point& pt, Vector& trace) const {
+    Vector fixed(groups * p);
+    for (size_t i = 0; i < m; ++i) {
+        const size_t g = i < a ? cells.base[i] : 0;
+        double v =
+            i < a && groups ? 1 + pt.loading[i] * pt.loading[i] * (work[g * groups + g] - 1) : 1;
+        v /= pt.root[std::min(i, a)] * pt.root[std::min(i, a)];
+        if (options.reml)
+            for (size_t l = 0; l < p; ++l) {
+                double t = pt.projection[i * p + l];
+                v -= t * t;
+                if (i < a && groups)
+                    fixed[g * p + l] += red.d[i] * t;
+            }
+        trace.back() += v;
+        if (i < a)
+            for (size_t h = 0; h + 1 < k; ++h)
+                if (diagonal(h))
+                    trace[h] += v * kernel(h, i, i);
+    }
+    for (size_t i = 0; i < groups; ++i)
+        for (size_t j = 0; j <= i; ++j) {
+            double v = pt.norm[i] * pt.norm[j] * work[i * groups + j];
+            if (options.reml)
+                for (size_t l = 0; l < p; ++l)
+                    v -= fixed[i * p + l] * fixed[j * p + l];
+            for (size_t h = 0; h + 1 < k; ++h)
+                if (!diagonal(h))
+                    trace[h] += (i == j ? v : 2 * v)
+                                * raw(h, cells.representative[i], cells.representative[j])
+                                / scale[h];
+        }
+}
+
+void Solver::derivatives(Point& pt, const Vector& tau) {
+    products(pt.z, pt.f);
     // Project the whitened derivative columns orthogonally to the fixed
     // space. Keep them for the rank-revealing free step.
     pt.whitened = pt.f;
@@ -433,29 +666,33 @@ void Solver::derivatives(Point& pt, const Vector& tau) {
                  0,
                  pt.ai.data(),
                  k);
-    if (!spectral() && k > 1)
-        check(spd::inverse(work.data(), a, a));
+    if (!spectral() && k > 1 && groups)
+        check(spd::inverse(work.data(), groups, groups));
     Vector trace(k - 1);
     trace.push_back(count(red.n - m) / pt.t.back());
-    for (size_t i = 0; i < m; ++i) {
-        const size_t start = (spectral() || i >= a || k == 1) ? i : 0;
-        for (size_t j = start; j <= i; ++j) {
-            double s = (spectral() || i >= a || k == 1) ? 1 / std::pow(pt.root[i < a ? i : a], 2)
-                                                        : work[i * a + j];
-            if (options.reml)
-                for (size_t h = 0; h < p; ++h)
-                    s -= pt.projection[i * p + h] * pt.projection[j * p + h];
-            if (i == j)
-                trace.back() += s;
-            if (i < a) {
-                if (spectral())
-                    trace[0] += s * eig[i];
-                else
-                    for (size_t h = 0; h + 1 < k; ++h)
-                        trace[h] += (i == j ? s : 2 * s) * kernel(h, i, j);
+    if (split())
+        split_trace(pt, trace);
+    else
+        for (size_t i = 0; i < m; ++i) {
+            const size_t start = (spectral() || i >= a || k == 1) ? i : 0;
+            for (size_t j = start; j <= i; ++j) {
+                double s = (spectral() || i >= a || k == 1)
+                               ? 1 / std::pow(pt.root[i < a ? i : a], 2)
+                               : work[i * a + j];
+                if (options.reml)
+                    for (size_t h = 0; h < p; ++h)
+                        s -= pt.projection[i * p + h] * pt.projection[j * p + h];
+                if (i == j)
+                    trace.back() += s;
+                if (i < a) {
+                    if (spectral())
+                        trace[0] += s * eig[i];
+                    else
+                        for (size_t h = 0; h + 1 < k; ++h)
+                            trace[h] += (i == j ? s : 2 * s) * kernel(h, i, j);
+                }
             }
         }
-    }
     pt.score.resize(k);
     for (size_t h = 0; h < k; ++h) {
         long double s = 0;
@@ -467,6 +704,15 @@ void Solver::derivatives(Point& pt, const Vector& tau) {
 }
 
 Vector Solver::direction(const Point& pt) {
+    if (options.constraints)
+        return map.step(pt.t,
+                        pt.score,
+                        pt.ai,
+                        red.n - p,
+                        report.active,
+                        report.information_rank,
+                        report.projected_score,
+                        report.relative_step);
     std::vector<size_t> free;
     report.active.clear();
     report.projected_score = 0;
@@ -540,6 +786,8 @@ double Solver::gain(const Point& from, const Point& to) const {
     };
     for (size_t i = 0; i < a; ++i)
         delta -= 2 * ratio(from.root[i], to.root[i]);
+    for (size_t i = 0; i < from.pivots.size(); ++i)
+        delta -= 2 * ratio(from.pivots[i], to.pivots[i]);
     delta -= count(red.n - a) * ratio(from.t.back(), to.t.back());
     if (options.reml)
         for (size_t j = 0; j < p; ++j)
@@ -586,14 +834,15 @@ Vector Solver::scan() {
 }
 
 Point Solver::optimize() {
-    Vector t = spectral() ? scan() : Vector(k, 1 / count(k));
+    Vector t = options.constraints ? map.start : spectral() ? scan() : Vector(k, 1 / count(k));
     report.start = t;
     Point pt = compute(t, true);
     for (;;) {
         report.history.push_back(pt.likelihood);
         report.last = pt.t;
         Vector step = direction(pt);
-        if (pt.t.back() <= eps * count(red.n) && pt.score.back() < 0) {
+        if (pt.t.back() <= eps * count(red.n) && pt.score.back() < 0
+            && (!options.constraints || step.back() < 0)) {
             report.reason = Reason::residual_boundary;
             throw N4M_ERR_CONVERGENCE_FAILED;
         }
@@ -643,7 +892,7 @@ void Solver::finish(Point& pt, Result& result) {
     for (size_t h = 0; h < k; ++h) {
         result.variance[h] = pt.t[h] * report.units[h];
         result.score[h] = pt.score[h] / report.units[h];
-        if (pt.t[h] > 0)
+        if (!options.constraints && pt.t[h] > 0)
             result.free.push_back(h);
         for (size_t j = 0; j < k; ++j)
             result.ai[h * k + j] = pt.ai[h * k + j] / report.units[h] / report.units[j];
@@ -672,14 +921,63 @@ void Solver::finish(Point& pt, Result& result) {
     result.dual.resize(a);
     for (size_t i = 0; i < a; ++i)
         result.dual[i] = pt.z[i] * red.d[i] / red.response_scale;
-    result.blup.resize((k - 1) * data.entities);
-    for (size_t h = 0; h + 1 < k; ++h)
-        for (size_t i = 0; i < data.entities; ++i) {
-            double sum = 0;
-            for (size_t j = 0; j < a; ++j)
-                sum += at(data.kernels[h], i, red.observed[j]) * result.dual[j];
-            result.blup[h * data.entities + i] = result.variance[h] * sum;
+    result.reml = options.reml;
+    result.loading = std::move(pt.loading);
+    if (options.constraints) {
+        Vector directions = map.free_basis(report.active);
+        result.directions = directions;
+        for (size_t i = 0; i < result.directions.size(); ++i)
+            result.directions[i] *= report.units[i % k];
+
+        size_t f = result.directions.size() / k;
+        for (size_t i = 0; i < f; ++i) {
+            result.free.push_back(i);
+            for (size_t j = 0; j < f; ++j) {
+                double info = 0;
+                for (size_t l = 0; l < k; ++l)
+                    for (size_t h = 0; h < k; ++h)
+                        info += directions[i * k + l] * pt.ai[l * k + h] * directions[j * k + h];
+                result.free_information.push_back(info);
+            }
         }
+        result.parameters = map.basis.size() / k;
+    } else {
+        result.parameters = options.ratio ? 1 : k;
+        if (options.ratio)
+            result.directions = {*options.ratio, 1};
+        else
+            for (auto i : result.free) {
+                result.directions.resize(result.directions.size() + k);
+                result.directions[result.directions.size() - k + i] = 1;
+            }
+    }
+    if (!data.terms.empty()) {
+        for (size_t h = 0; h < data.terms.size(); ++h) {
+            auto& term = data.terms[h];
+            Vector sums(term.levels);
+            for (size_t j = 0; j < a; ++j)
+                sums[cells.levels[h][j]] += result.dual[j];
+            for (size_t i = 0; i < term.levels; ++i) {
+                double value = sums[i];
+                if (term.type == Covariance::vm) {
+                    value = 0;
+                    for (size_t j = 0; j < term.levels; ++j)
+                        value += at(term.kernel, i, j) * sums[j];
+                }
+                size_t group = term.type == Covariance::diag ? term.group[i] : 0;
+                result.blup.push_back(value * result.variance[cells.first[h] + group]);
+            }
+        }
+    } else {
+        result.blup.resize((k - 1) * data.entities);
+        for (size_t h = 0; h + 1 < k; ++h)
+            for (size_t i = 0; i < data.entities; ++i) {
+                double sum = 0;
+                for (size_t j = 0; j < a; ++j)
+                    sum += at(data.kernels[h], i, red.observed[j]) * result.dual[j];
+                result.blup[h * data.entities + i] = result.variance[h] * sum;
+            }
+    }
     for (const Vector* values :
          {&result.variance, &result.score, &result.ai, &result.blue, &result.blup, &result.dual})
         for (double v : *values)
@@ -701,7 +999,8 @@ n4m_status_t run(const Data& data,
         auto& red = result.reduced;
         if (prepared)
             red = std::move(*prepared);
-        auto st = prepared ? N4M_OK : reduce(data, red);
+        require(!options.constraints || (!variance && !options.ratio));
+        auto st = prepared ? N4M_OK : reduce(data, red, variance != nullptr);
         report.rank = red.design.rank;
         report.rank_tolerance = red.design.tolerance;
         report.dropped = std::move(red.dropped);
@@ -714,10 +1013,10 @@ n4m_status_t run(const Data& data,
             throw st;
         }
         if (options.ratio)
-            require(!variance && data.kernels.size() == 1 && *options.ratio >= 0
-                    && std::isfinite(*options.ratio));
+            require(!variance && (data.kernels.size() == 1 || red.cells.term.size() == 1)
+                    && *options.ratio >= 0 && std::isfinite(*options.ratio));
         Solver solver(data, options, result);
-        solver.prepare();
+        solver.prepare(variance != nullptr);
         Point pt;
         if (options.ratio) {
             double ratio = *options.ratio * report.kernel_scales[0];
@@ -746,6 +1045,8 @@ n4m_status_t run(const Data& data,
         } else
             pt = solver.optimize();
         solver.finish(pt, result);
+        if (variance)
+            result.parameters = 0;
         if (options.ratio) {
             double r = *options.ratio;
             const auto& ai = result.ai;
@@ -771,6 +1072,20 @@ n4m_status_t run(const Data& data,
 }
 }  // namespace
 
+void validate_kernel(Matrix K, size_t g, bool check_psd, size_t& pivot, double& minimum) {
+    require(valid_view(K, g, g));
+    double maxdiag = 0;
+    for (size_t i = 0; i < g; ++i)
+        maxdiag = std::max(maxdiag, at(K, i, i));
+    require(maxdiag > 0);
+    for (size_t i = 0; i < g; ++i)
+        for (size_t j = 0; j <= i; ++j)
+            require(std::isfinite(at(K, i, j))
+                    && std::abs(at(K, i, j) - at(K, j, i)) <= eps * count(g) * maxdiag);
+    if (check_psd)
+        validate(K, g, nullptr, maxdiag, pivot, minimum);
+}
+
 n4m_status_t fit(const Data& data, const Options& options, Result& out) noexcept {
     return run(data, options, nullptr, out);
 }
@@ -794,32 +1109,16 @@ double fixed_mean(const Result& model, const double* fixed, Vector& v) {
     double mean = 0;
     double intercept = red.intercept < c ? fixed[red.intercept] / red.constant : 0;
     mean = intercept * red.origin[c];
-    Vector l(c), estimable(p);
-    for (size_t j = 0; j < c; ++j) {
-        require(std::isfinite(fixed[j]));
-        l[j] = (fixed[j] - intercept * red.origin[j]) / red.scale[j];
-    }
-    // Test the discarded columns against the training row space, then
-    // transform the estimable row by the fitted triangular solve.
+    Vector l;
+    for (double residual : fixed_aliases(red, fixed, l))
+        require(residual == 0);
     for (size_t j = 0; j < p; ++j) {
         size_t h = red.design.order[j];
         mean += l[h] * model.coefficients[j];
-        double s = l[h] * red.design.scales[h], t = l[h];
-        for (size_t i = 0; i < j; ++i) {
-            s -= estimable[i] * red.design.rows[i * c + h];
+        double t = l[h];
+        for (size_t i = 0; i < j; ++i)
             t -= v[i] * model.upper[i * p + j];
-        }
-        estimable[j] = s / red.design.rows[j * c + h];
         v[j] = t / model.upper[j * p + j];
-    }
-    for (size_t h : model.report.aliases) {
-        double s = l[h], bound = std::abs(s);
-        for (size_t i = 0; i < p; ++i) {
-            double t = estimable[i] * red.design.rows[i * c + h];
-            s -= t;
-            bound += std::abs(t);
-        }
-        require(std::abs(s) <= 32 * eps * count(red.n) * std::max(1., bound));
     }
     return mean;
 }
@@ -893,7 +1192,7 @@ n4m_status_t predict(const Data& data,
             return N4M_ERR_NOT_FITTED;
         const auto& red = model.reduced;
         size_t a = red.d.size(), c = red.origin.size() - 1, k = model.variance.size() - 1;
-        require(rows > 0 && k == data.kernels.size() && data.entities >= a
+        require(red.cells.term.empty() && rows > 0 && k == data.kernels.size() && data.entities >= a
                 && red.observed.back() < data.entities);
         require(rows <= SIZE_MAX / std::max({size_t(1), c, k * a}) && fixed.size() == rows * c
                 && prior.size() == rows * k && cross.size() == rows * k * a);

@@ -5,6 +5,7 @@
 #include <climits>
 #include <cmath>
 #include <limits>
+#include <map>
 
 #include "core/common/linalg.h"
 
@@ -20,8 +21,114 @@ bool valid_view(Matrix a, size_t rows, size_t cols) {
                   <= (limit - (rows - 1) * static_cast<size_t>(a.down)) / cols;
 }
 
-n4m_status_t reduce(const Data& data, Reduction& out) {
+double covariance(const Term& t, size_t group, size_t i, size_t j) {
+    if (t.type == Covariance::vm)
+        return at(t.kernel, i, j);
+    return i == j && (t.type != Covariance::diag || t.group[i] == group) ? 1. : 0.;
+}
+namespace {
+using Codes = std::vector<size_t>;
+n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
+    if (!data.kernels.empty() || !data.plots || data.plots > INT_MAX || !data.y)
+        return N4M_ERR_INVALID_ARGUMENT;
+    Cells cells;
+    size_t count = data.terms.size();
+    cells.levels.resize(count);
+    for (size_t h = 0; h < count; ++h) {
+        auto& t = data.terms[h];
+        if (!t.incidence || !t.levels || t.levels > INT_MAX / 3 || !t.groups || t.groups > t.levels
+            || (t.type != Covariance::diag && t.groups != 1)
+            || cells.term.size() >= INT_MAX - t.groups)
+            return N4M_ERR_INVALID_ARGUMENT;
+        if (t.type == Covariance::vm) {
+            if (!valid_view(t.kernel, t.levels, t.levels))
+                return N4M_ERR_INVALID_ARGUMENT;
+        } else if (t.type == Covariance::diag) {
+            if (!t.group)
+                return N4M_ERR_INVALID_ARGUMENT;
+            for (size_t i = 0; i < t.levels; ++i)
+                if (t.group[i] >= t.groups)
+                    return N4M_ERR_INVALID_ARGUMENT;
+        } else if (t.type == Covariance::ide) {
+            bool match = false;
+            for (auto& u : data.terms)
+                if (u.type == Covariance::vm && u.incidence && t.levels == u.levels
+                    && std::equal(t.incidence, t.incidence + data.plots, u.incidence))
+                    match = true;
+            if (!match)
+                return N4M_ERR_INVALID_ARGUMENT;
+        } else if (t.type != Covariance::idv)
+            return N4M_ERR_INVALID_ARGUMENT;
+        cells.first.push_back(cells.term.size());
+        for (size_t j = 0; j < t.groups; ++j) {
+            cells.term.push_back(h);
+            cells.group.push_back(j);
+        }
+    }
+    Codes id(data.plots), key(count);
+    std::map<Codes, size_t> index;
+    for (size_t i = 0; i < data.plots; ++i) {
+        for (size_t j = 0; j < count; ++j) {
+            key[j] = data.terms[j].incidence[i];
+            if (key[j] >= data.terms[j].levels)
+                return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (std::isnan(data.y[i]))
+            continue;
+        auto pair = index.emplace(key, index.size());
+        id[i] = pair.first->second;
+        if (pair.second)
+            for (size_t j = 0; j < count; ++j)
+                cells.levels[j].push_back(key[j]);
+    }
+    size_t a = index.size();
+    if (!a)
+        return N4M_ERR_INVALID_ARGUMENT;
+    index.clear();
+    for (size_t h = 0; h < count; ++h) {
+        auto& t = data.terms[h];
+        if (t.type == Covariance::vm || t.levels < a)
+            continue;
+        std::vector<bool> used(t.levels);
+        bool unique = true;
+        for (auto i : cells.levels[h]) {
+            if (used[i]) {
+                unique = false;
+                break;
+            }
+            used[i] = true;
+        }
+        if (!unique)
+            continue;
+        cells.diagonal = h;
+        cells.base.resize(a);
+        if (count > 1) {
+            for (size_t i = 0; i < a; ++i) {
+                for (size_t j = 0; j < count; ++j)
+                    key[j] = j == h ? 0 : cells.levels[j][i];
+                auto pair = index.emplace(key, index.size());
+                cells.base[i] = pair.first->second;
+                if (pair.second)
+                    cells.representative.push_back(i);
+            }
+        }
+        if (cells.representative.size() < a)
+            break;
+        cells.diagonal = SIZE_MAX;
+        cells.base.clear();
+        cells.representative.clear();
+        index.clear();
+    }
+    Data common{data.plots, data.columns, a, data.x, data.y, id.data(), data.weight, {}};
+    auto st = reduce(common, out, known);
+    out.cells = std::move(cells);
+    return st;
+}
+}  // namespace
+n4m_status_t reduce(const Data& data, Reduction& out, bool known) {
     out = {};
+    if (!data.terms.empty())
+        return crossed(data, out, known);
     const size_t n = data.plots, p = data.columns, g = data.entities, c = p + 1;
     if (!n || !g || !data.y || !data.entity || p >= INT_MAX || g > INT_MAX / 3 || n > INT_MAX
         || data.kernels.size() >= INT_MAX || !valid_view(data.x, n, p))
@@ -126,7 +233,7 @@ n4m_status_t reduce(const Data& data, Reduction& out) {
             return st;
     }
     const size_t r = out.design.rank;
-    if (out.n <= r)
+    if (out.n <= r && !known)
         return N4M_ERR_INVALID_ARGUMENT;
     out.x.resize(m * r);
     out.offset.resize(r);
@@ -156,7 +263,16 @@ n4m_status_t reduce(const Data& data, Reduction& out) {
     double norm = 0;
     for (double v : y)
         norm = std::hypot(norm, v);
-    if (!(norm > initial * std::numeric_limits<double>::epsilon() * static_cast<double>(out.n)))
+    const double noise =
+        initial * std::numeric_limits<double>::epsilon() * static_cast<double>(out.n);
+    if (known && (out.n == r || norm <= noise)) {
+        for (double& v : out.offset)
+            v *= out.scale[p];
+        out.response_scale = 1;
+        out.y.assign(m, 0);
+        return N4M_OK;
+    }
+    if (!(norm > noise))
         return N4M_ERR_NUMERICAL_FAILURE;
     out.response_scale = out.scale[p] * norm / std::sqrt(static_cast<double>(out.n - r));
     if (!(out.response_scale > 0) || !std::isfinite(out.response_scale))
