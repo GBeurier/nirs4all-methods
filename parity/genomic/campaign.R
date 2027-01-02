@@ -41,5 +41,14 @@ hybrid <- function() {
   hybrid_stock(h, z$m, z$f, z$s, is.na(h$y), hybrid_control())
 }
 
-result <- if (args[1] == "r-sommer-hybrid") hybrid() else mixed()
+result <- if (args[1] == "r-sommer-hybrid") {
+  hybrid()
+} else if (args[1] %in% c("r-sommer-network", "r-nlme-network", "r-lme4-correlated")) {
+  dat <- data.frame(d$data, y = d$y)
+  dat$g <- factor(dat$g)
+  if ("trial" %in% names(dat)) dat$trial <- factor(dat$trial)
+  structured_stock(dat, request$p$random, request$p$reml)
+} else {
+  mixed()
+}
 cat(jsonlite::toJSON(result, digits = NA, auto_unbox = TRUE))

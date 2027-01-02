@@ -136,8 +136,6 @@ public:
             error("expected " + s);
     }
     string lhs() {
-        if (peek() == "cbind" && peek(1) == "(")
-            later("cbind", col());
         if (eat("~"))
             return {};
         if (ident(peek()) && peek(1) == "~") {
@@ -161,7 +159,7 @@ public:
         if (!ident(peek()))
             error("expected a name, 1 or 0");
         string f = pop();
-        if (f == "trait" || f == "mv")
+        if (f == "mv")
             later(f, a.column);
         if (!eat("(")) {
             a.label = f;
@@ -173,6 +171,63 @@ public:
             fail(f, a.column, "unknown function, use a variable, vm(f, K) or f:g");
         if (!sig->second.runs)
             later(f, a.column);
+        if (f == "str") {
+            auto start = cursor;
+            if (eat("form"))
+                need("=");
+            need("~");
+            if (!ident(peek()) || peek(1) != "+")
+                later(f, a.column);
+            auto group = pop();
+            need("+");
+            auto left = pop();
+            need(":");
+            auto right = pop();
+            if ((left == group) == (right == group) || !ident(left) || !ident(right))
+                later(f, a.column);
+            need(",");
+            if (eat("vmodel"))
+                need("=");
+            need("~");
+            if (!eat("us"))
+                later(f, a.column);
+            need("(");
+            need("2");
+            if (eat(",")) {
+                if (eat("init"))
+                    need("=");
+                need("c");
+                need("(");
+                do {
+                    string prefix;
+                    if (peek(1) == "=") {
+                        prefix = pop() + "=";
+                        pop();
+                    }
+                    a.args["init"].push_back(prefix + scalar());
+                } while (eat(","));
+                need(")");
+            }
+            need(")");
+            need(":");
+            need("id");
+            need("(");
+            auto id = pop();
+            if (id != group && !std::isdigit(static_cast<unsigned char>(id.front())))
+                later(f, a.column);
+            need(")");
+            need(")");
+            a.name = literal(left == group ? right : left);
+            a.args["group"] = {literal(group)};
+            if (id != group)
+                a.args["size"] = {id};
+            a.function = "str";
+            a.structure = "us";
+            a.label = "str(";
+            for (size_t j = start; j < cursor; ++j)
+                a.label += tokens[j].text;
+            return a;
+        }
         if (f == "dsum") {
             if (eat("form"))
                 need("=");
@@ -185,10 +240,17 @@ public:
             a.label = "dsum(~units | " + a.name + ")";
             return a;
         }
-        if ((f == "diag" || f == "idh") && peek(1) == "("
+        if (f == "us" && peek() == "obj" && peek(1) == "=") {
+            pop();
+            pop();
+        }
+        if ((f == "diag" || f == "idh" || f == "us") && peek(1) == "("
             && (peek() == "pol" || peek() == "leg" || peek() == "grp" || peek() == "mbf")) {
             auto basis = atom();
-            basis.diagonal = true;
+            if (f == "us")
+                basis.structure = f;
+            else
+                basis.diagonal = true;
             basis.label = f + "(" + basis.label + ")";
             if (eat(",")) {
                 if (eat("init"))
@@ -197,7 +259,12 @@ public:
                 if (eat("c")) {
                     need("(");
                     do {
-                        init.push_back(scalar());
+                        string prefix;
+                        if (peek(1) == "=") {
+                            prefix = pop() + "=";
+                            pop();
+                        }
+                        init.push_back(prefix + scalar());
                     } while (eat(","));
                     need(")");
                 } else
@@ -227,6 +294,8 @@ public:
             if (std::find(args.begin(), args.end(), key) == args.end() || a.args.count(key))
                 fail(key, a.column, "wrong or duplicate argument to " + f);
             if (ident(peek()) && peek(1) == "(" && peek() != "c") {
+                if (peek() == "rep" && key == "init")
+                    later(f, a.column);
                 if (functions.count(peek()))
                     later(peek(), col());
                 error("expected a name or literal, nested calls are not evaluated");
@@ -251,7 +320,9 @@ public:
         if (args.empty() || !a.args.count(args[0]))
             fail(f, a.column, "missing variable");
         a.name = literal(a.arg(args[0]));
-        if (a.name == "trait" || a.name == "mv")
+        if (f == "us" || f == "fa" || f == "rr" || f.rfind("cor", 0) == 0)
+            a.structure = f;
+        if (a.name == "mv")
             later(a.name, a.column);
         if (!ident(a.name))
             later(f, a.column);
@@ -262,9 +333,14 @@ public:
                     a.label += ",";
                 if (k != args.front())
                     a.label += k + "=";
+                bool vector = !a.structure.empty() && a.args[k].size() > 1;
+                if (vector)
+                    a.label += "c(";
                 for (auto& v : a.args[k])
                     a.label += v + ",";
                 a.label.pop_back();
+                if (vector)
+                    a.label += ")";
             }
         a.label += ")";
         return a;
@@ -473,7 +549,25 @@ void Atom::error(const string& s) const {
 Formula parse_formula(const string& text) {
     ModelParser parser(text);
     Formula out;
-    out.response = parser.lhs();
+    if (parser.peek() == "cbind" && parser.peek(1) == "(") {
+        parser.pop();
+        parser.pop();
+        std::set<string> seen;
+        do {
+            if (!ident(parser.peek()))
+                parser.error("expected a response name");
+            auto name = literal(parser.pop());
+            if (!seen.insert(name).second)
+                parser.error("duplicate cbind response");
+            out.responses.push_back(name);
+        } while (parser.eat(","));
+        if (out.responses.size() < 2)
+            parser.error("expected several cbind responses");
+        parser.need(")");
+        parser.need("~");
+        out.response = "cbind";
+    } else
+        out.response = parser.lhs();
     auto terms = parser.expand();
     if (!parser.peek().empty())
         parser.error("expected +, :, *, /, -, ^ or %in%");
@@ -502,8 +596,12 @@ Delta vpredict(const Result& fit,
     Arithmetic parser(text);
     label = parser.lhs();
     parser.theta = fit.variance;
+    size_t scale =
+        !fit.structured.blocks.empty() && fit.structured.blocks.back().name == "units:trait"
+            ? fit.structured.blocks.back().offset
+            : parser.theta.size();
     if (explicit_scale)
-        parser.theta.push_back(1);
+        parser.theta.insert(parser.theta.begin() + static_cast<ptrdiff_t>(scale), 1);
     for (size_t i = 0; i < names.size(); ++i) {
         parser.index[names[i]] = i;
         parser.index["V" + std::to_string(i + 1)] = i;
@@ -512,7 +610,7 @@ Delta vpredict(const Result& fit,
     if (!parser.peek().empty())
         parser.error("unexpected text in vpredict");
     if (explicit_scale)
-        value.d.pop_back();
+        value.d.erase(value.d.begin() + static_cast<ptrdiff_t>(scale));
     Delta out;
     if (variance_function(
             fit,

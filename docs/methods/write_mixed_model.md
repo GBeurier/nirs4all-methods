@@ -58,6 +58,159 @@ variance from plot variance. A binary response or spatially dependent errors
 need a different model. To test performance on new genotypes, withhold all
 plots of each test genotype together.
 
+## Estimate genetic correlations between trials
+
+The first example gives every pair of trials the same genetic covariance.
+A factor analytic model lets the trials differ. In the example below, each
+genotype has one common genetic score. A loading for each trial multiplies
+that score. An independent genetic deviation for each genotype and trial
+allows a response specific to that environment. Replicate plots share
+both genetic effects.
+
+```r
+library(n4m)
+set.seed(417)
+plots <- expand.grid(genotype = factor(1:36), trial = factor(1:5), rep = 1:3)
+g <- as.integer(plots$genotype)
+t <- as.integer(plots$trial)
+n <- nrow(plots)
+a <- rnorm(36)
+plots$yield <- 20 + t + a[g] * c(1, 1.4, 0.8, 1.2, 0.5)[t] +
+    rnorm(180, sd = 0.4)[g + 36 * (t - 1)] + rnorm(n, sd = 0.6)
+network <- n4m_mixed_model(yield ~ trial, random = ~ fa(trial, 1):genotype,
+                           data = plots)
+fit <- n4m_fit_result(network)
+fit$loadings
+fit$explained
+fit$start_likelihoods
+head(predict(network, classify = "genotype:trial")$pvals)
+head(predict(network, classify = "genotype")$pvals)
+```
+
+In trial 1 the loading is 1.09878. The common factor explains 92.32% of
+the **genetic** variance in this trial and 49.93% in trial 5. Genotype 1
+has predicted yield 23.01561 (standard error 0.26737) in trial 1. Its
+equally weighted mean over the five trials is 24.75789 (standard error
+0.15507). The standard error of a mean uses the full error covariance
+between trials.
+
+### Choose a covariance and read the parameter table
+
+Use one structured axis with 2 to 64 levels, on its own or paired with a
+group such as `genotype`, `id(genotype)` or `vm(genotype,K)`. With K the
+genetic covariance between two plots is the corresponding entry of K
+times the covariance between their trials. The fit allows up to 2,048
+covariance parameters including the residuals. Replication and overlap
+matter. With only one genotype, a general covariance across its trials
+can have too little information for estimation.
+
+| Structure | Parameters in order for q levels |
+|---|---|
+| `cor(trial)`, `corv(trial)` | One correlation for all pairs, then one variance |
+| `corh(trial)` | One correlation, then q variances |
+| `corg(trial)`, `corgv(trial)` | Pair correlations in lower triangle order by row, then one variance |
+| `corgh(trial)` | The same correlations, then q variances |
+| `us(trial)` | Lower triangle including the diagonal by row, starting with variance 1, covariance 2 with 1, variance 2 |
+| `fa(trial,k)` | q specific variances, then k columns of q loadings |
+| `rr(trial,k)` | k columns of q loadings, no specific variance |
+
+In the random terms above, `cor` and `corg` acquire an implied scale.
+Their `init` can give just the correlations. For three levels the pair
+order is (2,1), (3,1), (3,2). Inspect `variance_names`, `variance` and
+`variance_se` for component names, values and standard errors. The first
+random term has outputs `covariance` and `correlation`. Subsequent terms
+use suffixes `_2`, `_3` and so on. See `covariance_terms` for their order.
+Residual matrices use `_residual`.
+
+For a factor model with loadings L the common covariance is $LL^T$.
+The fitted parameter table uses triangular identification when loadings
+are unrestricted. Its first j − 1 entries in column j are zero.
+The separate `loadings` matrix gives orthogonal columns in decreasing
+order of squared length, with the largest absolute entry positive.
+`explained` divides each diagonal of $LL^T$ by the corresponding total
+genetic variance. Rotations preserve the covariance. Compare the
+covariance across software, since signs and rotations may differ.
+
+Four deterministic starts explore the likelihood when loadings are free.
+`start_likelihoods` shows their final log likelihoods, with a missing
+value for a failed start. Here all four reach −635.1616. The fit keeps
+the highest converged value. A zero specific variance or a singular
+unstructured estimate can be optimal. Check `boundary` and
+`projected_score`. The solver searches within the positive semidefinite
+cone and refuses indefinite input matrices. Standard errors from average
+information are local approximations, especially at a boundary. Active
+bounds and singular information can make an error unavailable.
+
+## Analyse two traits with incomplete records
+
+Keep the plots above and add height. Each row represents a plot. This
+model estimates genetic covariance between yield and height as well as a
+separate covariance for the two errors on the same plot. It assumes
+the same genetic effects across trials and fits a mean for each trait
+in each trial.
+
+```r
+plots$height <- 80 + 2*t + 1.5*a[g] + rnorm(36)[g] + rnorm(n)
+plots$height[seq(1, n, by = 7)] <- NA_real_
+pair <- n4m_mixed_model(cbind(yield, height) ~ trait + trait:trial,
+                        random = ~ us(trait):genotype,
+                        residual = ~ units:us(trait), data = plots)
+n4m_fit_result(pair)$covariance
+n4m_fit_result(pair)$covariance_residual
+vpredict(pair, rg ~ V2 / sqrt(V1 * V3))
+head(predict(pair, classify = "genotype:trait")$pvals)
+```
+
+The 78 missing heights leave all 540 yields in the fit. The estimated
+genetic covariance is 1.77902, the error covariance −0.01508 and the
+genetic correlation 0.88593 (delta standard error 0.04182). Use
+`diag(trait)` in either term for separate variances with zero covariance.
+`id(units):us(trait)` is another spelling of the residual above. The
+trait levels follow the response names in `cbind`. Dropped observation
+indices count traits within plots, starting at zero. In Python, supply
+both response columns in `data` and leave y out.
+
+Each trait is fitted on its own scale, so grams and tonnes give the same
+estimates after conversion. Two traits whose plot errors are almost
+proportional (correlation above 0.9996 in our simulations) can stop the
+fit with a convergence error. One of them then adds little information.
+
+V1 to V3 describe the genetic covariance. V4 is the fixed
+`units:trait!R` scale of one. V5 to V7 describe the residual covariance.
+Omit the display scale from `start`, `lower` and `upper`. The score and
+average information also omit this scale. The table follows the
+bivariate examples in sections 4.7 and 7 of the ASReml-R manual.
+Tests use the printed coop components for four derived estimates and
+the rice components for the three covariance matrices in Table 7.10.
+For the balanced grass example, centered records with the printed
+within-group covariance reproduce the restricted log likelihood −158.04
+after removing the Gaussian constant. The largest difference from the
+15 printed component errors is 0.00092. These comparisons use summary
+statistics. Separate simulated records test the fit against dense
+likelihood calculations.
+
+### Size and scope
+
+Repeated plots are reduced by genotype, design and observed trait
+pattern. A single identity product uses independent blocks. A shared
+kernel with matching incidence and precision across genotypes admits
+a Kronecker rotation. Unequal profiles or crossed random terms can need
+a dense matrix on the reduced rows. The fit reports `solver` and an
+estimate of numerical workspace in `required_bytes`. Set `memory_limit`
+in bytes to refuse an oversized solve before optimization. A small
+positive budget requests a size diagnostic on refusal. Kernel validation or the
+initial reduction can reach the limit first and report its own size. Zero leaves the budget unset. Input tables,
+host overhead and prediction grids require separate memory.
+
+The structured solver supports bounds and fixed values. Linear ties,
+products of two structured axes, arbitrary `str` formulas and structured
+residuals beyond the forms shown here are unavailable. Methods reports
+variances on the response scale. ASReml-R can use residual ratios
+internally and apply other starting, boundary and rotation conventions.
+Live comparisons use lme4 for correlated slopes, sommer for trial
+structures and nlme for covariance between balanced trial means.
+
+
 ## Read and change the formulas
 
 - The left side of `~` names the response. Omit it if you pass y separately.
@@ -110,7 +263,15 @@ average response. In the random formula, `genotype:x` and `x:genotype`
 both give a slope for each genotype. Use `genotype + genotype:x` to allow
 different starting yields as well. **The intercept and slope are independent,
 so the fit depends on the origin of x.** Choose zero at a meaningful water
-deficit. A general covariance between the coefficients (`us`) is unavailable.
+deficit.
+
+To estimate their covariance use
+`str(~ genotype + genotype:x, ~ us(2):id(genotype))`. The table gives
+the intercept variance, covariance and slope variance on the original
+scale. The equivalent `us(pol(x,1)):genotype` uses orthogonal coefficients.
+Moving the origin changes the raw coefficients and their covariance.
+It preserves the fitted means, likelihood and prediction errors for
+both unstructured fits.
 
 | Random term | Coefficients and variances |
 |---|---|
@@ -246,7 +407,9 @@ named list or dictionary to select and order the grid. Other fixed factors
 are averaged uniformly and numeric columns default to their training means.
 Classifying by a numeric variable in a polynomial gives the observed design
 points unless you supply an explicit grid.
-A random term contributes when all its factors are in the grid. The
+A random grouping term contributes when its groups are in the grid.
+A structured trial or trait axis omitted from the classification is
+averaged over its levels. The
 `status` column flags aliased means. `vcov` is the prediction error covariance.
 Compare two levels using `sed`, the standard error of their difference.
 The `contrast` query also returns the matrix of signed differences.
@@ -280,6 +443,8 @@ formula never run as host code.
 | `random=~vm(genotype,K)` | Same formula with a labelled matrix K |
 | `residual=~units` | Same independent error model |
 | `residual=~dsum(~units \| trial)` | Separate independent error variances per trial |
+| `random=~fa(trial,2):genotype` | Same formula, separate rotated loadings in the fit result |
+| `cbind(a,b) ~ trait` | Same response formula, supply a trait residual such as `~ units:us(trait)` |
 | `sparse=~block` | Add block to fixed if a dense design fits in memory |
 | `weights="precision"` | A data column name or a positive vector |
 | `na.action` | Missing y is omitted, missing covariates are refused |
@@ -378,21 +543,22 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 | `uni(obj)` | Recognised, not available yet | Syntax and refusal |
 | `gpf(obj)` | Recognised, not available yet | Syntax and refusal |
 | `dsum(form, levels, outer)` | Available for independent residual scales, units by factor | nlme varIdent and dense weighted ML and REML |
-| `trait` | Recognised, not available yet | Syntax and refusal |
+| `cbind(...)` | Available for multiple numeric responses | Incomplete traits against dense GLS |
+| `trait` | Available for response factor in cbind models | Trait means, errors and printed component order |
 | `mv` | Recognised, not available yet | Syntax and refusal |
 | `spl(x, k)` | Recognised, not available yet | Syntax and refusal |
 | `dev(x)` | Recognised, not available yet | Syntax and refusal |
 | `ma(obj)` | Recognised, not available yet | Syntax and refusal |
-| `str(form, vmodel)` | Recognised, not available yet | Syntax and refusal |
+| `str(form, vmodel)` | Available for correlated intercept and slope | lme4 correlated slopes and origin invariance |
 | `own(obj, fun, init, type, con)` | Recognised, not available yet | Syntax and refusal |
-| `us(obj, init)` | Recognised, not available yet | Syntax and refusal |
+| `us(obj, init)` | Available for unstructured covariance | Dense likelihood, singular REML optimum, sommer and nlme |
 | `chol(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `cholc(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `ante(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `sfa(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
-| `fa(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
+| `fa(obj, k, init)` | Available for factor analytic covariance | Dense score, loadings and zero specific variance |
 | `facv(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
-| `rr(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
+| `rr(obj, k, init)` | Available for reduced rank covariance | Dense score and rotated loadings |
 | `ar1(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `ar1v(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `ar1h(obj, init)` | Recognised, not available yet | Syntax and refusal |
@@ -417,12 +583,12 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 | `arma(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `armav(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `armah(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `cor(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `corv(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `corh(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `corg(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `corgv(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `corgh(obj, init)` | Recognised, not available yet | Syntax and refusal |
+| `cor(obj, init)` | Available for uniform correlation | Dense covariance and score |
+| `corv(obj, init)` | Available for uniform correlation and one variance | nlme compound symmetry and dense likelihood |
+| `corh(obj, init)` | Available for uniform correlation and unequal variances | Dense covariance and score |
+| `corg(obj, init)` | Available for general correlation | Dense covariance and score |
+| `corgv(obj, init)` | Available for general correlation and one variance | Dense covariance and score |
+| `corgh(obj, init)` | Available for general correlation and unequal variances | Dense likelihood and singular REML optimum |
 | `corb(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `corbv(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `corbh(obj, k, init)` | Recognised, not available yet | Syntax and refusal |

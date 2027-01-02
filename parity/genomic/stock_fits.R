@@ -41,3 +41,51 @@ hybrid_stock <- function(h, m, f, s, test, sc) {
   ref <- mmes(y ~ 1, random = ~ vsm(ism(m)) + vsm(ism(f)) + vsm(ism(s)), data = dat, control = sc)
   list(variance = as.numeric(unlist(ref$theta)), mean = drop(drop(ref$b) + query %*% ref$u))
 }
+
+# Replicates allow an independent within-cell estimate of the residual.
+# For a balanced network with an interior optimum, GLS on the means fits
+# G + I * residual / replicates. Remove that known sampling term afterwards.
+structured_stock <- function(dat, random, reml = TRUE) {
+  if (startsWith(random, "str")) {
+    fit <- lme4::lmer(y ~ x + (1 + x | g), dat, REML = reml, control = mixed_lmer_control())
+    g <- as.matrix(lme4::VarCorr(fit)$g)
+    return(list(variance = c(g[1, 1], g[2, 1], g[2, 2], sigma(fit)^2),
+                mean = unname(fitted(fit)), likelihood_per_df = as.numeric(logLik(fit)) / (nrow(dat) - 2)))
+  }
+  if (startsWith(random, "cor")) {
+    cells <- interaction(dat$trial, dat$g)
+    reps <- unique(as.numeric(table(cells)))
+    stopifnot(length(reps) == 1, reps > 1)
+    e <- sum((dat$y - ave(dat$y, cells))^2) / (nrow(dat) - nlevels(cells))
+    means <- aggregate(y ~ trial + g, dat, mean)
+    means <- means[order(means$g, means$trial), ]
+    means$i <- as.integer(means$trial)
+    homogeneous <- startsWith(random, "corv")
+    # Empirical moments give feasible starts for the general correlation.
+    wide <- xtabs(y ~ g + trial, means)
+    init <- cor(wide)
+    corr <- if (homogeneous) nlme::corCompSymm(form = ~ 1 | g) else
+      nlme::corSymm(init[lower.tri(init)], form = ~ i | g)
+    weights <- if (!homogeneous) {
+      scales <- apply(wide, 2, sd)
+      nlme::varIdent(scales[-1] / scales[1], form = ~ 1 | trial)
+    }
+    fit <- nlme::gls(y ~ trial, means, correlation = corr, weights = weights,
+                     control = nlme::glsControl(tolerance = 1e-11, msTol = 1e-12))
+    g <- as.matrix(nlme::getVarCov(fit, individual = 1))
+    diag(g) <- diag(g) - e / reps
+    stopifnot(min(eigen(g, symmetric = TRUE)$values) > 0)
+    r <- cov2cor(g)
+    v <- if (homogeneous) c(r[2, 1], g[1, 1]) else c(r[upper.tri(r)], diag(g))
+    return(list(variance = c(v, e)))
+  }
+  diagonal <- startsWith(random, "diag")
+  fit <- if (diagonal) {
+    mmes(y ~ trial, random = ~ vsm(dsm(trial), ism(g)), data = dat, control = mixed_sommer_control())
+  } else {
+    mmes(y ~ trial, random = ~ vsm(usm(trial), ism(g)), data = dat, control = mixed_sommer_control())
+  }
+  g <- fit$theta[[1]]
+  v <- if (diagonal) diag(g) else g[upper.tri(g, diag = TRUE)]
+  list(variance = c(v, fit$theta[[2]]))
+}

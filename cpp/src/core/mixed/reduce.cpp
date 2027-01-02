@@ -436,4 +436,133 @@ n4m_status_t reduce(const Data& data, Reduction& out, bool known) {
     }
     return finish(out, p, x, y, known);
 }
+
+// Apply the same orthogonal transformation to every observed trait of a
+// plot. Group by missingness first: deleting a trait selects a principal
+// submatrix of R, so the discarded contrasts still have a known pattern.
+n4m_status_t
+reduce_panels(const Data& data, size_t traits, Reduction& out, PanelRows& rows, size_t limit) {
+    const size_t p = data.columns, t = data.terms.size();
+    if (!traits || !data.plots || data.plots % traits || !data.y || !data.entity
+        || !valid_view(data.x, data.plots, p))
+        return N4M_ERR_INVALID_ARGUMENT;
+    auto status = initialize(data, out);
+    if (status != N4M_OK)
+        return status;
+    if (traits > 1) {
+        // A common origin would cost the digits of the trait with small units.
+        out.origin[p] = 0;
+        out.scale[p] = 1;
+    }
+    rows.spread.assign(traits, 1.);
+    for (size_t h = 0; traits > 1 && h < traits; ++h) {
+        double mean = 0, sum = 0, count = 0;
+        for (size_t i = h; i < data.plots; i += traits)
+            if (!std::isnan(data.y[i])) {
+                const double d = data.y[i] - mean;
+                mean += d / ++count;
+                sum += d * (data.y[i] - mean);
+            }
+        const double sd = std::sqrt(sum / count);
+        if (sd > 0 && std::isfinite(sd)) {
+            rows.spread[h] = sd;
+            out.log_weight -= 2 * count * std::log(sd);
+        }
+    }
+    auto& cells = out.cells;
+    cells.levels.resize(t);
+    cells.weights.resize(t);
+    std::map<Codes, size_t> pattern_index;
+    std::map<Codes, Codes> groups;
+    for (size_t i = 0; i < data.plots; i += traits) {
+        Codes observed;
+        for (size_t j = 0; j < traits; ++j)
+            if (!std::isnan(data.y[i + j]))
+                observed.push_back(data.residual ? data.residual[i + j] : j);
+        if (observed.empty())
+            continue;
+        auto found = pattern_index.emplace(observed, pattern_index.size());
+        if (found.second)
+            rows.patterns.push_back({observed, 0});
+        Codes key;
+        for (auto& term : data.terms)
+            key.push_back(term.incidence[i]);
+        key.push_back(found.first->second);
+        groups[key].push_back(i);
+        ++rows.patterns[key.back()].omitted;
+    }
+    Vector x, y;
+    // Each pattern retains one fixed-design triangle. The random
+    // triangle is reused across incidence groups, one group at a time.
+    // Count in wide arithmetic before allocating either square.
+    long double tails = 0, peak = 0;
+    for (auto& pattern : rows.patterns) {
+        long double h = static_cast<long double>(pattern.traits.size());
+        long double c = h * static_cast<long double>(p + 1);
+        long double r = h * static_cast<long double>(t);
+        tails += c * c;
+        peak = std::max(peak, (r + 1) * (r + c));
+    }
+    const long double bytes = (tails + peak) * sizeof(double);
+    rows.workspace =
+        bytes >= static_cast<long double>(SIZE_MAX) ? SIZE_MAX : static_cast<size_t>(bytes);
+    if (rows.workspace == SIZE_MAX || rows.workspace > limit)
+        return N4M_ERR_OUT_OF_MEMORY;
+    std::vector<Vector> within(rows.patterns.size());
+    auto keep = [&](size_t pattern, const Codes* key, const double* z, const double* fixed) {
+        const auto& obs = rows.patterns[pattern].traits;
+        --rows.patterns[pattern].omitted;
+        size_t first = y.size();
+        for (size_t h = 0; h < obs.size(); ++h) {
+            for (size_t j = 0; j < t; ++j) {
+                cells.levels[j].push_back(key ? (*key)[j] : 0);
+                cells.weights[j].push_back(z ? z[h * t + j] : 0.);
+            }
+            rows.plot.push_back(first);
+            rows.trait.push_back(obs[h]);
+            out.d.push_back(1);
+            x.insert(x.end(), fixed, fixed + p);
+            y.push_back(fixed[p]);
+            fixed += p + 1;
+        }
+    };
+    for (auto& item : groups) {
+        auto& key = item.first;
+        const size_t g = key.back();
+        const auto& obs = rows.patterns[g].traits;
+        const size_t r = t * obs.size(), c = (p + 1) * obs.size(), w = r + c;
+        auto& tail = within[g];
+        if (tail.empty())
+            tail.resize(c * c);
+        Vector triangle(r * w), row(w);
+        for (auto first : item.second) {
+            double root = std::sqrt(data.weight ? data.weight[first] : 1.);
+            for (size_t h = 0; h < obs.size(); ++h) {
+                size_t i = first + (traits > 1 ? obs[h] : 0);
+                const double f = traits > 1 ? root / rows.spread[obs[h]] : root;
+                for (size_t j = 0; j < t; ++j) {
+                    auto slope = data.terms[j].slope;
+                    row[h * t + j] = f * (slope ? slope[i] : 1.);
+                }
+                for (size_t j = 0; j <= p; ++j)
+                    row[r + h * (p + 1) + j] =
+                        f
+                        * (((j < p ? at(data.x, i, j) : data.y[i]) - out.origin[j]) / out.scale[j]);
+            }
+            insert(triangle, row, 0, r);
+            insert(tail, row, r, w);
+        }
+        for (size_t j = 0; j < r; ++j)
+            if (triangle[j * w + j] != 0)
+                keep(g, &key, triangle.data() + j * w, triangle.data() + j * w + r);
+    }
+    rows.between = y.size();
+    for (size_t g = 0; g < within.size(); ++g) {
+        size_t c = (p + 1) * rows.patterns[g].traits.size();
+        for (size_t j = 0; j < c; ++j)
+            if (within[g][j * c + j] != 0)
+                keep(g, nullptr, nullptr, within[g].data() + j * c);
+    }
+    return finish(out, p, x, y, false);
+}
 }  // namespace n4m::core::mixed

@@ -66,5 +66,18 @@ inline double at(Matrix a, size_t i, size_t j) {
 // O(entities * (columns+1) + columns^2) doubles, plus dropped indices.
 // Called inside the fit/evaluate exception boundary.
 n4m_status_t reduce(const Data& data, Reduction& out, bool known = false);
+struct ResidualPattern {
+    std::vector<size_t> traits;
+    size_t omitted = 0;
+};
+struct PanelRows {
+    std::vector<ResidualPattern> patterns;
+    std::vector<size_t> plot, trait;
+    size_t between = 0, workspace = 0;
+    // Traits may have different units. Rows are divided by the spread of
+    // their trait, like a weight, and the covariance keeps the user's units.
+    Vector spread;
+};
+n4m_status_t reduce_panels(const Data&, size_t traits, Reduction&, PanelRows&, size_t limit);
 double covariance(const Term&, size_t group, size_t i, size_t j);
 }  // namespace n4m::core::mixed

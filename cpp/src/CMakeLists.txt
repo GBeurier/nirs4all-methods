@@ -34,6 +34,7 @@ add_library(n4m_core OBJECT
     core/mixed/constraints.cpp
     core/mixed/reduce.cpp
     core/mixed/reml.cpp
+    core/mixed/structured.cpp
     core/mixed/approximate.cpp
     core/genomic/calls.cpp
     core/genomic/qc.cpp

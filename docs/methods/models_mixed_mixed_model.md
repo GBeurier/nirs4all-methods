@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.mixed`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10627).
+**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100, memory_limit=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10627).
 
 ```python
 from n4m.roles import MixedModel
@@ -18,7 +18,7 @@ predictions = model.query("predict", classify="genotype")
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2321).
+**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2321).
 
 ```r
 library(n4m)
@@ -41,7 +41,7 @@ delete(model);
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10913).
+**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10915).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,14 +85,15 @@ Use a vector of &str genotype labels and an f64 response per plot.
 |---|---|---|---|
 | `fixed` | `string` | `"1"` | Response and fixed effects, defaulting to an intercept with a separate response. |
 | `random` | `string` | `"~ 0"` | Random terms in formula syntax. The default has no random component. |
-| `residual` | `string` | `"~ units"` | Independent errors with relative precision weights, common by default or grouped with dsum(~units \| trial). |
+| `residual` | `string` | `"~ units"` | Independent plots with relative precision weights. Use dsum for trial scales or units:us(trait) for correlated traits. |
 | `reml` | `bool` | `true` | Use restricted likelihood by default. Choose false for maximum likelihood when comparing different fixed designs. |
 | `lower` | `double_array` | `[]` | Component minima in model order with the residual last. Equal lower and upper values fix a component. |
 | `upper` | `double_array` | `[]` | Component maxima in model order. The residual must remain positive. |
-| `equations` | `double_array` | `[]` | Row-major coefficients of linear equalities. Use a row with entries 1 and -1 to tie two variances. |
+| `equations` | `double_array` | `[]` | Row-major coefficients of linear equalities for independent components. Structured covariances accept bounds only. |
 | `rhs` | `double_array` | `[]` | Right hand side of each equality, zero for a tie. |
-| `start` | `double_array` | `[]` | Initial variances before optimization, one per estimated component including the residual. |
-| `max_iter` | `int` | `100` | Maximum number of likelihood iterations before reporting failure. Minimum `1`. Maximum `2147483647`. |
+| `start` | `double_array` | `[]` | Initial parameters in variance_names order including residuals and omitting any fixed display scale. |
+| `max_iter` | `int` | `100` | Maximum number of likelihood iterations per start before reporting failure. Minimum `1`. Maximum `2147483647`. |
+| `memory_limit` | `int` | `0` | Workspace budget in bytes. Zero leaves the budget unset. Structured models report the estimated size before optimization on refusal. Minimum `0`. |
 
 ## Explanations
 
@@ -108,13 +109,20 @@ estimates the variance of each random component and the residual. Query predict 
 adjusted means, contrast for differences or vpredict for a function of fitted variances.
 Repeated plots share a random effect through their labels. Multiply the incidence
 by a covariate for a random slope. With independent intercepts and slopes the
-origin of that covariate matters. Use dsum for trial-specific residual variances.
+origin of that covariate matters. Estimate their covariance with str or us on a
+polynomial basis. Use dsum for trial-specific residual variances. Use cbind responses
+to model the covariance between traits measured on a plot.
 
 For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
 $j$. Its random coefficients $u_j$ have mean zero and covariance $a_j K_j$, where $a_j$
 is a variance and $K_j$ is a supplied relationship or the identity. With independent
 components, residual variance $e$ and positive precisions $w_i$,
 $V=\sum_j a_j Z_j K_j Z_j^T+e\operatorname{diag}(1/w_i)$ is the covariance of $y$.
+For a structured term ordered by genotype then trial, replace $a_j K_j$ throughout
+by $K_j \otimes G_j$, where $G_j$ is the trial covariance. In a factor model
+$G_j=LL^T+D$ with loadings $L$ and diagonal specific variances $D$. Reduced rank
+sets $D=0$. With several traits, each plot contributes the submatrix of $R/w_i$
+for its observed traits to the residual covariance, where $R$ is the trait error matrix.
 On an independent set of columns the fixed estimate is
 $b=(X^T V^{-1}X)^{-1}X^T V^{-1}y$. Put $r=y-Xb$. The random prediction is
 $a_j K_j Z_j^T V^{-1}r$. The negative twice log likelihood, up to constants, is
@@ -126,9 +134,9 @@ $\sqrt{g^T I^{-1}g}$ using average information $I$ in the free directions.
 
 Estimate adjusted means and separate sources of variation in replicated Gaussian trials.
 
-Use one observation per row, with enough independent replication to distinguish the random
+Use one plot per row, with enough independent replication to distinguish the random
 effects. Keep labels for genotypes, sites and blocks. Hold out entire genotypes when
-evaluating predictions for new lines. For a worked trial network, see
+evaluating predictions for new lines. For a trial network and two traits, see
 [Write a mixed model](write_mixed_model.md).
 
 ### Limits and validation

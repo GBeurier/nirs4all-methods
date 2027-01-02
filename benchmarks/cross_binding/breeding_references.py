@@ -15,7 +15,15 @@ import numpy as np
 
 SEEDS = (375, 376)
 MIXED = ("r-lme4-mixed", "r-nlme-mixed", "r-sommer-mixed")
+STRUCTURED = {
+    "r-lme4-correlated",
+    "r-nlme-network",
+    "r-sommer-network",
+    "numpy-mixed-network",
+    "numpy-mixed-traits",
+}
 PROFILES = {
+    *STRUCTURED,
     *MIXED,
     "numpy-mixed-slopes",
     "r-sommer-hybrid",
@@ -31,6 +39,69 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
     """Return constructor, fit/run and query arguments, including the factor dictionaries."""
     rng = np.random.default_rng(seed)
     second = seed == 376
+    if ref in STRUCTURED:
+        g, t, _ = np.indices((30 if ref.startswith("r-") else 7, 3, 4)).reshape(3, -1)
+        n = len(g)
+        u = rng.normal(size=(g.max() + 1, 3))
+        y = t * 0.5 + u[g, 0] + 0.7 * u[g, t] + rng.normal(0, 0.65, n)
+        data = {"g": g.astype(str), "trial": t.astype(str)}
+        if ref == "r-lme4-correlated":
+            x = rng.normal(size=n)
+            data = {"g": g.astype(str), "x": x}
+            y = u[g, 0] + x * (u[g, 1] + 0.3 * u[g, 0]) + rng.normal(size=n)
+            return (
+                {"fixed": "x", "random": "str(~g+g:x,~us(2):id(g))", "reml": second},
+                {"y": y, "data": data},
+                {"data": data},
+            )
+        if ref.startswith("r-"):
+            kind = (
+                ("corgh" if second else "corv")
+                if ref == "r-nlme-network"
+                else ("diag" if second else "us")
+            )
+            return (
+                {"fixed": "trial", "random": f"{kind}(trial):g"},
+                {"y": y, "data": data},
+                {"classify": "g"},
+            )
+        if ref == "numpy-mixed-traits":
+            data.update(a=y, b=0.4 * y + rng.normal(size=n))
+            theta = [1.6, 0.4, 1.1, 0.7, -0.2, 0.9]
+            return (
+                {
+                    "fixed": "cbind(a,b)~trait+trait:trial",
+                    "random": "us(trait):g",
+                    "residual": "units:us(trait)",
+                    "lower": theta,
+                    "upper": theta,
+                    "reml": second,
+                },
+                {"data": data},
+                {"classify": "g:trait"},
+            )
+        theta = [0.8, 0.4, 0.7, 1.3, -0.6, 0.2, 0.6]
+        return (
+            {
+                "fixed": "trial",
+                "random": "fa(trial,1):vm(g,K)",
+                "lower": theta,
+                "upper": theta,
+                "reml": second,
+            },
+            {
+                "y": y,
+                "data": data,
+                "kernels": {
+                    "K": (
+                        list("6543210"),
+                        0.5 ** abs(np.subtract.outer(np.arange(7), np.arange(7))),
+                    )
+                },
+                "sample_weight": rng.uniform(0.5, 2, n),
+            },
+            {"classify": "g:trial"},
+        )
     if ref in MIXED:
         g, t, _ = np.indices((12, 3, 3)).reshape(3, -1)
         y = 2 + t / 2 + rng.normal(size=12)[g] + rng.normal(0, 0.6, len(g))
@@ -157,6 +228,12 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
         return {k: out[k] for k in ("inclusion", "mean", "null_means", "upper_tail")}
     fit = model.fit(**inputs).fit_result_
     q = model.query("predict", **query)
+    if ref in STRUCTURED and ref.startswith("r-"):
+        result = {"variance": fit["variance"]}
+        if ref == "r-lme4-correlated":
+            df = len(inputs["y"]) - fit["rank"]
+            result.update(mean=q["mean"], likelihood_per_df=fit["likelihood"] / df)
+        return result
     if ref in MIXED:
         if q["levels"] != list(dict.fromkeys(inputs["factors"]["treatment"])):
             raise ValueError("Treatment order differs from the reference grid")
@@ -178,7 +255,7 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
             stage_means=fit["stage_means"],
             stage_se=np.sqrt(fit["stage_covariance"].diagonal()),
         )
-    if ref == "numpy-mixed-slopes":
+    if ref in {"numpy-mixed-slopes", "numpy-mixed-network", "numpy-mixed-traits"}:
         result["likelihood"] = fit["likelihood"]
     return result
 
@@ -191,11 +268,38 @@ def relationship(x: np.ndarray) -> np.ndarray:
 
 def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
     """Full plot covariance and GLS, independent of the native reductions and stage solver."""
-    y = np.asarray(inputs["y"])
+    if ref == "numpy-mixed-traits":
+        y = np.column_stack([inputs["data"][key] for key in ("a", "b")]).ravel()
+    else:
+        y = np.asarray(inputs["y"])
     n = len(y)
     f = inputs.get("factors", {})
     out = {}
-    if ref == "numpy-hybrid-dense":
+    if ref in {"numpy-mixed-network", "numpy-mixed-traits"}:
+        i, t = (np.asarray(inputs["data"][key], int) for key in ("g", "trial"))
+        if ref == "numpy-mixed-network":
+            v = p["lower"]
+            ids, k = inputs["kernels"]["K"]
+            index = [ids.index(str(j)) for j in range(7)]
+            prior = np.kron(
+                np.asarray(k)[np.ix_(index, index)],
+                np.diag(v[:3]) + np.outer(v[3:6], v[3:6]),
+            )
+            z = np.eye(21)[3 * i + t]
+            noise = np.diag(v[-1] / np.asarray(inputs["sample_weight"]))
+            d = np.vstack([np.eye(3)[t], np.tile(np.eye(3), (7, 1))])
+        else:
+            a, b, c, e, f12, h = p["lower"]
+            prior = np.kron(np.eye(7), [[a, b], [b, c]])
+            z = np.kron(np.eye(7)[i], np.eye(2))
+            noise = np.kron(np.eye(len(i)), [[e, f12], [f12, h]])
+            d = np.vstack(
+                [np.kron(np.eye(3)[t], np.eye(2)), np.tile(np.eye(2), (7, 3)) / 3]
+            )
+        all_z = np.vstack([z, np.eye(len(prior))])
+        g = all_z @ prior @ all_z.T
+        test = slice(n, None)
+    elif ref == "numpy-hybrid-dense":
         pools = np.hsplit(np.vstack([inputs["X"], query["X"]]), 2)
         grams = []
         for key, x in zip(("mother", "father"), pools, strict=True):
@@ -244,8 +348,12 @@ def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
         mean=d[test] @ beta + cross @ z,
         pev=np.diag(g[test, test] - cross @ inv @ cross.T + h @ cov @ h.T),
     )
-    if ref == "numpy-mixed-slopes":
-        ll = (n - 2 * p["reml"]) * np.log(2 * np.pi) + np.linalg.slogdet(v)[1] + y @ z
+    if ref in {"numpy-mixed-slopes", "numpy-mixed-network", "numpy-mixed-traits"}:
+        ll = (
+            (n - design.shape[1] * p["reml"]) * np.log(2 * np.pi)
+            + np.linalg.slogdet(v)[1]
+            + y @ z
+        )
         out["likelihood"] = -0.5 * (ll - p["reml"] * np.linalg.slogdet(cov)[1])
     return out
 

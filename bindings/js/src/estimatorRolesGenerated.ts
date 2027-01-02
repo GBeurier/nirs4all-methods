@@ -10907,6 +10907,8 @@ export interface MixedModelParams {
     start?: number[];
     /** Default 100. */
     max_iter?: number;
+    /** Default 0. */
+    memory_limit?: number;
 }
 
 /** Native `models.mixed.mixed_model` (regressor). */
@@ -10923,6 +10925,7 @@ export class MixedModel extends NativeEstimator implements Regressor {
         rhs: "double_array",
         start: "double_array",
         max_iter: "int",
+        memory_limit: "int",
     } as const;
 
     constructor(params: MixedModelParams = {}) {

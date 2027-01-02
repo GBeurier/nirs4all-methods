@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Mixed models fit random slopes and polynomial curves per genotype, with or without a relationship matrix, and one residual variance per trial. `HybridGBLUP` predicts untested single crosses from their inbred parents, and `TwoStage` analyses each trial before the genomic model and keeps the full covariance of the adjusted means. `InbredParents`, `PanelStability` and `CandidateRank` complete them.
 
+Mixed models estimate genetic correlations between trials and between traits, with uniform, unstructured, factor analytic and reduced rank covariances. `cbind(yield, height)` fits several traits and accepts incomplete records.
+
 Gaussian mixed models now accept labelled formulas in five languages, with adjusted means, contrasts, variance functions and prediction errors for exact GBLUP and RKHS fits.
 
 The selector and regressor roles now offer marker quality control, LD pruning, GBLUP and Gaussian RKHS genomic prediction in all five languages.

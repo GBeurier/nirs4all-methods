@@ -43,11 +43,16 @@ if (length(args) > 1L) {
   # The native test driver prints the formal names of positional arguments.
   # Keep their values, interaction order and intercept when comparing with R.
   normalize <- function(s) gsub(",(source|singG|contr|l)=", ",", gsub(", +", ",", gsub(" *= *", "=", s)))
+  normalize_labels <- function(s) {
+    s <- gsub(" *[+] *", "+", normalize(s))
+    gsub("[.]0+([,)])", "\\1", s)
+  }
   expected <- vapply(formulas[!later], function(f) {
+    if (grepl("^str", f)) f <- paste("~", f)
     tt <- terms(as.formula(f))
     paste(c(attr(tt, "intercept"), attr(tt, "term.labels")), collapse = " ")
   }, "")
-  different <- which(normalize(expected) != normalize(parsed[!later]))
+  different <- which(normalize_labels(expected) != normalize_labels(parsed[!later]))
   cat(length(expected), "manual expansions,", length(different), "differences from R\n")
   if (length(different)) print(cbind(expected, parsed[!later])[different, , drop = FALSE])
   stopifnot(!length(different))

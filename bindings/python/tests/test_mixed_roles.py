@@ -249,7 +249,7 @@ def test_deferred_function_coverage():
                 N4MError, match="column .*recognised, not available yet.*coverage"
             ):
                 MixedModel(random=f"~ {term}").fit(y=Y, factors={"g": G})
-    with pytest.raises(N4MError, match="trait.*recognised, not available yet"):
+    with pytest.raises(N4MError, match="trait.*requires cbind"):
         MixedModel(random="idv(trait)").fit(y=Y, factors={"trait": G})
 
 
