@@ -52,10 +52,11 @@ error 0.07184) describes the genotype share of the random variance **of one
 plot**. For a genotype mean over three independent trials and four repeats,
 use `V1 / (V1 + V2/3 + V3/12)` under these assumptions.
 
-Use the method for continuous responses with independent errors and adequate
+Use the method for continuous responses and adequate
 replication. One observation per genotype cannot separate independent genotype
-variance from plot variance. A binary response or spatially dependent errors
-need a different model. To test performance on new genotypes, withhold all
+variance from plot variance. Plots that resemble their neighbours need
+[correlated residuals](#correlate-the-plots-of-a-field). A binary response
+needs a different model. To test performance on new genotypes, withhold all
 plots of each test genotype together.
 
 ## Estimate genetic correlations between trials
@@ -204,7 +205,9 @@ host overhead and prediction grids require separate memory.
 
 The structured solver supports bounds and fixed values. Linear ties,
 products of two structured axes, arbitrary `str` formulas and structured
-residuals beyond the forms shown here are unavailable. Methods reports
+residuals beyond the forms shown here are unavailable. ASReml-R counts the
+levels of an axis, so rows 2 and 4 are neighbours when row 3 is absent from
+the factor. Methods reads the numbers and keeps them two rows apart. Methods reports
 variances on the response scale. ASReml-R can use residual ratios
 internally and apply other starting, boundary and rotation conventions.
 Live comparisons use lme4 for correlated slopes, sommer for trial
@@ -297,8 +300,78 @@ Write `residual="~ dsum(~ units | trial)"` or `residual="~ at(trial):units"`.
 Errors are independent. In trial $t$ a plot of weight $w$ has variance
 $e_t/w$. Supply bounds in random component order followed by one value
 per trial in factor order. The final `units!R` in the report is fixed at
-one. Only this direct sum of independent units is supported. Nested
-correlation models and the `levels` and `outer` options are unavailable.
+one. The `outer` option is unavailable.
+
+### Correlate the plots of a field
+
+Soil and water change slowly across a field, so neighbouring plots share
+part of their error. Name the two axes of the field in the residual
+formula. The Nebraska wheat trial that comes with the R package nlme has 224
+plots in 22 rows and 11 columns.
+
+```r
+library(n4m)
+plots <- as.data.frame(nlme::Wheat2)
+plots$row <- factor(round(plots$longitude / 1.2))
+plots$column <- factor(round(plots$latitude / 4.3))
+blocks <- n4m_mixed_model(yield ~ variety, random = ~Block, data = plots)
+field <- n4m_mixed_model(yield ~ variety, residual = ~ar1(column):ar1(row),
+                         data = plots)
+both <- n4m_mixed_model(yield ~ variety, random = ~units,
+                        residual = ~ar1(column):ar1(row), data = plots)
+sapply(list(blocks, field, both), function(m) n4m_fit_result(m)$aic)
+predict(both, classify = "variety")$avsed
+```
+
+Two plots $d$ columns and $h$ rows apart have residual covariance
+$s\rho^d\phi^h$. The report lists the variance $s$, then the correlation of
+each axis. Here the neighbours along a column of plots have correlation
+0.65552, those along a row 0.43747. The AIC falls from 1221.7 with blocks to
+1113.4. The average standard error of a difference between two varieties
+falls from 4.979 to 2.922.
+
+Plots also have an error of their own, from sampling or harvest. Add it with
+`random = ~units`. The AIC is then 1075.2. The correlation is
+0.92955 between rows and 0.84950 between columns, and the plot error has
+variance 12.43. Compare models with the same
+fixed effects.
+
+Check these points before a fit.
+
+- The axes are whole numbers, and their differences are the distances
+  between plots. Rows can come in any order. A hole in the field, a skipped
+  row and a missing yield need no extra line in the data.
+- Each position holds one plot. For several fields write
+  `~dsum(~ar1(column):ar1(row) | trial)`, with separate parameters for each
+  trial. Fields can have different structures, as in
+  `~dsum(~ar1(column):ar1(row) + units | trial, levels = list(c(1, 3), 2))`.
+  A number is the position of the trial among the levels, a quoted text
+  is its label.
+- `id(column):ar1(row)` correlates the plots of each column and leaves the
+  columns independent. `ar1(time)` is enough for one series.
+- `ar1v` puts the variance on an axis, as in ASReml. The model is the same.
+  The table then shows `column:row!R` fixed at one.
+
+`variogram` is half the mean squared difference between residuals at each
+distance, up to 20 plots along each axis. `variogram_lag` has one column per
+axis, in the order of `variogram_axes`. A steady rise along one
+axis suggests a trend to add to the fixed effects. Waves every few plots
+suggest the passes of a machine, which a random row or column describes.
+The fit returns `residuals`, which a saved model leaves out.
+
+With a plot error the likelihood can have several maxima. The fit starts
+from correlations 0.1, 0.6 and 0.9. When neighbouring plots differ more
+than distant ones along an axis, it also starts from 0.6 and 0.9 with a
+negative sign on that axis. It keeps the best result and lists them all in
+`start_likelihoods`. Correlations stay within ±0.9999, and the variance of
+the field stays above one millionth of the variance of the response. A
+correlation near this limit with a very large variance describes a smooth
+trend, where the data determine only the combination of the two.
+
+These models use REML. Several traits, `sample_weight` and random terms with
+`us`, `fa`, `rr`, `cor` or `str` are not available with them yet. Random
+effects can use a relationship matrix that is positive definite, or its
+sparse inverse.
 
 The live comparisons in `parity/genomic/breeding.R` fit independent
 intercepts and slopes for sleepstudy with lme4 using
@@ -584,6 +657,8 @@ formula never run as host code.
 | `random=~vm(genotype,K)` | Same formula with a labelled matrix K |
 | `residual=~units` | Same independent error model |
 | `residual=~dsum(~units \| trial)` | Separate independent error variances per trial |
+| `residual=~ar1v(Column):ar1(Row)` | Same formula and same parameter names. Data need no sorting and no lines for missing plots |
+| `residual=~dsum(~ar1(Column):ar1(Row) \| trial, levels=c(1,3))` | Same formula, with every trial named once in a list or in several `dsum` |
 | `random=~fa(trial,2):genotype` | Same formula, separate rotated loadings in the fit result |
 | `cbind(a,b) ~ trait` | Same response formula, supply a trait residual such as `~ units:us(trait)` |
 | `sparse=~block` | Add block to fixed if a dense design fits in memory |
@@ -654,6 +729,16 @@ optimum to within $10^{-10}$. Removing the column block term lowers
 the restricted log likelihood by 26.60583224, in agreement with lme4.
 The script prints the signed differences from the manual separately.
 
+The manual also fits correlated plots to this barley trial. The restricted
+log likelihood is $-700.3225$ here and $-700.3226$ in the manual, then
+$-696.8227$ in both with a plot error. The correlations are 0.45861 and
+0.68377, against 0.45838 and 0.68378. Variances differ by less than
+0.1%, adjusted means by less than 0.01% and the average standard error of a
+difference by less than 0.1%. The last iteration of the manual still changed
+one parameter by 0.3%. Live comparisons fit the same
+correlation along one axis with `nlme::gls` and two axes with the covariance
+of the plots written out.
+
 ## Coverage
 
 The table comes from the native parser registry. A recognized entry stops
@@ -684,7 +769,7 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 | `sbs(obj)` | Recognised, not available yet | Syntax and refusal |
 | `uni(obj)` | Recognised, not available yet | Syntax and refusal |
 | `gpf(obj)` | Recognised, not available yet | Syntax and refusal |
-| `dsum(form, levels, outer)` | Available for independent residual scales, units by factor | nlme varIdent and dense weighted ML and REML |
+| `dsum(form, levels, outer)` | Available for residual structure repeated for each trial | nlme varIdent, dense weighted ML and REML, and one field structure per trial |
 | `cbind(...)` | Available for multiple numeric responses | Incomplete traits against dense GLS |
 | `trait` | Available for response factor in cbind models | Trait means, errors and printed component order |
 | `mv` | Recognised, not available yet | Syntax and refusal |
@@ -701,8 +786,8 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 | `fa(obj, k, init)` | Available for factor analytic covariance | Dense score, loadings and zero specific variance |
 | `facv(obj, k, init)` | Recognised, not available yet | Syntax and refusal |
 | `rr(obj, k, init)` | Available for reduced rank covariance | Dense score and rotated loadings |
-| `ar1(obj, init)` | Recognised, not available yet | Syntax and refusal |
-| `ar1v(obj, init)` | Recognised, not available yet | Syntax and refusal |
+| `ar1(obj, init)` | Available for residuals correlated along one axis of a field | nlme corCAR1, covariance of the plots and published barley trial |
+| `ar1v(obj, init)` | Available for the same with its own variance | Same fit as ar1 and published barley trial |
 | `ar1h(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `ar2(obj, init)` | Recognised, not available yet | Syntax and refusal |
 | `ar2v(obj, init)` | Recognised, not available yet | Syntax and refusal |

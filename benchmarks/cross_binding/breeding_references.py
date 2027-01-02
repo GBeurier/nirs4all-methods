@@ -22,11 +22,19 @@ STRUCTURED = {
     "numpy-mixed-network",
     "numpy-mixed-traits",
 }
+LIKELIHOOD = {
+    "numpy-mixed-slopes",
+    "numpy-mixed-network",
+    "numpy-mixed-traits",
+    "numpy-mixed-field",
+}
 PROFILES = {
     *STRUCTURED,
     *MIXED,
     "numpy-mixed-slopes",
     "r-sommer-animal",
+    "r-nlme-field",
+    "numpy-mixed-field",
     "r-sommer-hybrid",
     "numpy-hybrid-dense",
     "r-sommer-diallel",
@@ -152,6 +160,36 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             },
             {"classify": "animal"},
         )
+    if ref in {"r-nlme-field", "numpy-mixed-field"}:
+        # Plots of a field in random order, with holes and a skipped row.
+        stock = ref.startswith("r-")
+        rho = (0.0, 0.6) if stock else (0.3, 0.7)
+        column, row = np.indices((14, 20) if stock else (6, 9)).reshape(2, -1)
+        row += 2 * (row > 4)
+        root = np.linalg.cholesky(between(rho, column, row))
+        n, x = len(row), rng.normal(size=len(row))
+        y = 4 + x / 2 + root @ rng.normal(size=n)
+        g = rng.integers(8, size=n)
+        keep = rng.permutation(n)[: n - n // (9 if second else 20)]
+        data = {
+            "g": g.astype(str),
+            "x": x,
+            "column": (column + 1).astype(str),
+            "row": (row + 1).astype(str),
+        }
+        data = {k: v[keep] for k, v in data.items()}
+        params = {"fixed": "x", "residual": "id(column):ar1(row)"}
+        if not stock:
+            v = [0.8, 0.4, 1.5, *rho] if second else [0.8, 1.5, *rho]
+            params = {
+                "fixed": "x",
+                "random": "g+units" if second else "g",
+                "residual": "ar1(column):ar1(row)",
+                "lower": v,
+                "upper": v,
+            }
+        query = {"data": {**data}}
+        return params, {"y": y[keep], "data": data}, query
     if ref == "numpy-mixed-slopes":
         g = np.arange(63 if second else 66) % 6
         x = rng.normal(size=g.size)
@@ -349,6 +387,12 @@ def kinship(parents: list, i: int | None, j: int | None) -> float:
     return (kinship(parents, mother, j) + kinship(parents, father, j)) / 2
 
 
+def between(rho: tuple, column: np.ndarray, row: np.ndarray) -> np.ndarray:
+    """Correlation of plots, a power of the distance along each axis."""
+    a, b = (abs(np.subtract.outer(v, v)) for v in (column, row))
+    return np.power(rho[0], a) * np.power(rho[1], b)
+
+
 def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
     if not query:
         out = model.run(**inputs)
@@ -390,6 +434,14 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
                 likelihood_per_df=fit["likelihood"] / (len(inputs["y"]) - fit["rank"]),
             )
         return result
+    if ref == "r-nlme-field":
+        df = len(inputs["y"]) - fit["rank"]
+        return {
+            "variance": fit["variance"],
+            "mean": q["mean"],
+            "std_error": q["std_error"],
+            "likelihood_per_df": fit["likelihood"] / df,
+        }
     if ref == "r-sommer-animal":
         ids = inputs["precisions"]["A"][0]
         names = [f"vm(animal, A)!animal_{k}" for k in ids]
@@ -405,7 +457,7 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
             stage_means=fit["stage_means"],
             stage_se=np.sqrt(fit["stage_covariance"].diagonal()),
         )
-    if ref in {"numpy-mixed-slopes", "numpy-mixed-network", "numpy-mixed-traits"}:
+    if ref in LIKELIHOOD:
         result["likelihood"] = fit["likelihood"]
     return result
 
@@ -514,6 +566,18 @@ def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
         cov = np.linalg.inv(cells.T @ w)
         out.update(stage_means=cov @ w.T @ y, stage_se=np.sqrt(cov.diagonal()))
         test = slice(None)
+    elif ref == "numpy-mixed-field":
+        data = inputs["data"]
+        *v, one, two = p["lower"]
+        label = np.asarray(data["g"])
+        same = label[:, None] == label
+        field = between(
+            (one, two), *(np.asarray(data[k], int) for k in ("column", "row"))
+        )
+        noise = v[-1] * field + (v[1] if len(v) == 3 else 0) * np.eye(n)
+        g = v[0] * same
+        d = np.c_[np.ones(n), data["x"]]
+        test = slice(None)
     else:
         ids, k = inputs["kernels"]["K"]
         i = [ids.index(label) for label in inputs["data"]["g"]]
@@ -534,13 +598,14 @@ def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
         mean=d[test] @ beta + cross @ z,
         pev=np.diag(g[test, test] - cross @ inv @ cross.T + h @ cov @ h.T),
     )
-    if ref in {"numpy-mixed-slopes", "numpy-mixed-network", "numpy-mixed-traits"}:
+    if ref in LIKELIHOOD:
+        reml = p.get("reml", True)
         ll = (
-            (n - design.shape[1] * p["reml"]) * np.log(2 * np.pi)
+            (n - design.shape[1] * reml) * np.log(2 * np.pi)
             + np.linalg.slogdet(v)[1]
             + y @ z
         )
-        out["likelihood"] = -0.5 * (ll - p["reml"] * np.linalg.slogdet(cov)[1])
+        out["likelihood"] = -0.5 * (ll - reml * np.linalg.slogdet(cov)[1])
     return out
 
 

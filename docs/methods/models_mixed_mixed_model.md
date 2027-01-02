@@ -85,7 +85,7 @@ Use a vector of &str genotype labels and an f64 response per plot.
 |---|---|---|---|
 | `fixed` | `string` | `"1"` | Response and fixed effects, defaulting to an intercept with a separate response. |
 | `random` | `string` | `"~ 0"` | Random terms in formula syntax. The default has no random component. |
-| `residual` | `string` | `"~ units"` | Independent plots with relative precision weights. Use dsum for trial scales or units:us(trait) for correlated traits. |
+| `residual` | `string` | `"~ units"` | Independent plots with relative precision weights. Use dsum for trial scales, ar1(column):ar1(row) for the plots of a field or units:us(trait) for correlated traits. |
 | `reml` | `bool` | `true` | Use restricted likelihood by default. Choose false for maximum likelihood when comparing different fixed designs. |
 | `lower` | `double_array` | `[]` | Component minima in model order with the residual last. Equal lower and upper values fix a component. |
 | `upper` | `double_array` | `[]` | Component maxima in model order. The residual must remain positive. |
@@ -111,8 +111,9 @@ Repeated plots share a random effect through their labels. Multiply the incidenc
 by a covariate for a random slope. With independent intercepts and slopes the
 origin of that covariate matters. Estimate their covariance with str or us on a
 polynomial basis. A relationship can be given by its sparse inverse, as
-for the animal model of a large pedigree. Use dsum for trial-specific residual variances. Use cbind responses
-to model the covariance between traits measured on a plot.
+for the animal model of a large pedigree. Use dsum for trial-specific residual variances,
+and ar1 on the row and the column of a field when neighbouring plots resemble each other.
+Use cbind responses to model the covariance between traits measured on a plot.
 
 For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
 $j$. Its random coefficients $u_j$ have mean zero and covariance $a_j K_j$, where $a_j$
@@ -131,6 +132,11 @@ dense route.
 Small samples can have several maxima. A fit that ends with a variance at zero, or has
 one random term, compares the likelihood at other variance ratios and climbs again from
 a better one.
+On a field, two plots $d$ columns and $h$ rows apart have residual covariance
+$s\rho^d\phi^h$ with $|\rho|,|\phi|<1$. The inverse of $\rho^d$ along an axis is
+tridiagonal, whatever the gaps between the occupied positions. The inverse for the
+grid is the Kronecker product of the two, and a position without a plot is one more
+unknown of the equations.
 For a structured term ordered by genotype then trial, replace $a_j K_j$ throughout
 by $K_j \otimes G_j$, where $G_j$ is the trial covariance. In a factor model
 $G_j=LL^T+D$ with loadings $L$ and diagonal specific variances $D$. Reduced rank
@@ -160,8 +166,9 @@ genotype and genotype by trial as random effects. The worked example gives varia
 The live R comparisons use sleepstudy, oats, crossed effects, nested groups and this
 network. The largest scaled component difference was 2.12e-7. An animal model with
 ancestors without records agrees with sommer on every variance and animal effect.
-Avoid unreplicated designs with indistinguishable sources of variation, binary responses
-and spatially correlated errors. Standard errors condition on the fitted variance model.
+The published spatial analyses of a barley trial are reproduced with a likelihood within
+0.0002. Avoid unreplicated designs with indistinguishable sources of variation and binary
+responses. Standard errors condition on the fitted variance model.
 Kernel export requires permission to include training information.
 
 ### Implementation

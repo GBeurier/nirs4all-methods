@@ -68,8 +68,12 @@ Vector tangent(Vector q, size_t n, const std::vector<size_t>& active) {
     return Vector(q.begin() + static_cast<ptrdiff_t>(first), q.end());
 }
 }  // namespace
-void VarianceMap::prepare(const Constraints& c, const Vector& units) {
+void VarianceMap::prepare(const Constraints& c,
+                          const Vector& units,
+                          const std::vector<bool>& correlation) {
     size_t n = units.size();
+    const auto variances = static_cast<double>(
+        n - static_cast<size_t>(std::count(correlation.begin(), correlation.end(), true)));
     require((c.lower.empty() || c.lower.size() == n) && (c.upper.empty() || c.upper.size() == n)
             && (c.start.empty() || c.start.size() == n) && c.equations.size() % n == 0
             && c.equations.size() / n == c.rhs.size());
@@ -78,16 +82,22 @@ void VarianceMap::prepare(const Constraints& c, const Vector& units) {
     upper.resize(n);
     start.resize(n);
     for (size_t i = 0; i < n; ++i) {
+        const bool rho = !correlation.empty() && correlation[i];
+        // Closer to one the equations lose too many digits.
+        const double limit = rho ? 0.9999 : std::numeric_limits<double>::infinity();
         lower[i] = c.lower.empty() ? 0 : c.lower[i] / units[i];
-        upper[i] =
-            c.upper.empty() ? std::numeric_limits<double>::infinity() : c.upper[i] / units[i];
-        require(lower[i] >= 0 && std::isfinite(lower[i]) && upper[i] >= lower[i]);
+        upper[i] = std::min(limit, c.upper.empty() ? limit : c.upper[i] / units[i]);
+        if (rho)
+            lower[i] = std::max(-limit, c.lower.empty() ? -limit : c.lower[i]);
+        require((rho || lower[i] >= 0) && std::isfinite(lower[i]) && upper[i] >= lower[i]);
         if (lower[i] == upper[i]) {
             Vector v(n);
             v[i] = 1;
             append(q, d, v, lower[i]);
         }
-        start[i] = c.start.empty() ? 1. / static_cast<double>(n) : c.start[i] / units[i];
+        start[i] = !c.start.empty() && !std::isnan(c.start[i]) ? c.start[i] / units[i]
+                   : rho                                       ? .1
+                                                               : 1. / variances;
         require(std::isfinite(start[i]));
     }
     for (size_t j = 0; j < c.rhs.size(); ++j) {
@@ -104,7 +114,12 @@ void VarianceMap::prepare(const Constraints& c, const Vector& units) {
     auto feasible = project(start);
     if (!c.start.empty())
         for (size_t i = 0; i < n; ++i)
-            require(std::abs(feasible[i] - start[i]) <= tol * std::max(1., std::abs(start[i])));
+            require(std::isnan(c.start[i])
+                    || std::abs(feasible[i] - start[i]) <= tol * std::max(1., std::abs(start[i])));
+    if (!correlation.empty()) {
+        start = std::move(feasible);
+        return;
+    }
     if (feasible.back() <= 0 && c.start.empty()) {
         start.back() += 1;
         feasible = project(start);

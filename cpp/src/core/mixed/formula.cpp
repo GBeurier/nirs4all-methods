@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <locale>
 #include <set>
 #include <sstream>
@@ -27,13 +28,15 @@ namespace {
 }
 struct Signature {
     const char* args;
-    bool runs;
+    enum { model, residual, later } use;
 };
 const std::map<string, Signature> functions{
-#define MODEL(f, args, desc) {#f, {args, true}},
-#define LATER(f, args) {#f, {args, false}},
+#define MODEL(f, args, desc) {#f, {args, Signature::model}},
+#define FIELD(f, args, desc) {#f, {args, Signature::residual}},
+#define LATER(f, args) {#f, {args, Signature::later}},
 #include "functions.inc"
 #undef MODEL
+#undef FIELD
 #undef LATER
 };
 struct Token {
@@ -49,9 +52,10 @@ bool ident(const string& s) {
 class Tokens {
     std::vector<Token> tokens;
     size_t cursor = 0;
+    bool residual;
 
 public:
-    explicit Tokens(const string& s) {
+    explicit Tokens(const string& s, bool errors = false) : residual(errors) {
         if (s.size() > 16384)
             fail(s, 1, "formula longer than 16384 bytes");
         int depth = 0;
@@ -169,8 +173,10 @@ public:
         auto sig = functions.find(f);
         if (sig == functions.end())
             fail(f, a.column, "unknown function, use a variable, vm(f, K) or f:g");
-        if (!sig->second.runs)
+        if (sig->second.use == Signature::later)
             later(f, a.column);
+        if (sig->second.use == Signature::residual && !residual)
+            fail(f, a.column, "available in the residual formula only, not yet for random effects");
         if (f == "str") {
             auto start = cursor;
             if (eat("form"))
@@ -231,13 +237,60 @@ public:
         if (f == "dsum") {
             if (eat("form"))
                 need("=");
-            if (!eat("~") || !eat("units") || !eat("|") || !ident(peek()))
-                later(f, a.column);
+            need("~");
+            a.label = "dsum(~";
+            do {
+                a.label += a.inner.empty() ? "" : " + ";
+                a.inner.emplace_back();
+                do {
+                    a.label += a.inner.back().empty() ? "" : ":";
+                    a.inner.back().push_back(atom());
+                    a.label += a.inner.back().back().label;
+                } while (eat(":"));
+            } while (eat("+"));
+            need("|");
+            if (!ident(peek()))
+                error("expected the name of the trials");
             a.name = literal(pop());
-            if (!eat(")"))
-                later(f, a.column);
             a.function = f;
-            a.label = "dsum(~units | " + a.name + ")";
+            a.label += " | " + a.name;
+            if (eat(",")) {
+                if (peek() == "outer")
+                    later(f + " with outer", a.column);
+                if (eat("levels"))
+                    need("=");
+                const size_t start = cursor;
+                auto one = [&] {
+                    a.levels.emplace_back();
+                    if (!eat("c")) {
+                        a.levels.back().push_back(scalar());
+                        return;
+                    }
+                    need("(");
+                    do
+                        a.levels.back().push_back(scalar());
+                    while (eat(","));
+                    need(")");
+                };
+                if (eat("list")) {
+                    need("(");
+                    do
+                        one();
+                    while (eat(","));
+                    need(")");
+                } else
+                    one();
+                a.label += ", levels = ";
+                for (size_t j = start; j < cursor; ++j)
+                    a.label += tokens[j].text;
+            }
+            if (peek() == ",")
+                later(f + " with outer", a.column);
+            need(")");
+            a.label += ")";
+            if (a.levels.size() != a.inner.size() && (a.inner.size() > 1 || !a.levels.empty()))
+                fail(
+                    f, a.column, "give the levels of each structure, levels = list(c(1, 3), c(2))");
             return a;
         }
         if (f == "us" && peek() == "obj" && peek(1) == "=") {
@@ -324,6 +377,8 @@ public:
             a.structure = f;
         if (a.name == "mv")
             later(a.name, a.column);
+        if (!ident(a.name) && (f.rfind("ar1", 0) == 0 || f == "id" || f == "idv"))
+            fail(f, a.column, "expected a column of positions, a size is not available");
         if (!ident(a.name))
             later(f, a.column);
         a.label = f + "(";
@@ -546,8 +601,8 @@ string Atom::arg(const string& key, const string& fallback) const {
 void Atom::error(const string& s) const {
     fail(label.empty() ? name : label, column, s);
 }
-Formula parse_formula(const string& text) {
-    ModelParser parser(text);
+Formula parse_formula(const string& text, bool residual) {
+    ModelParser parser(text, residual);
     Formula out;
     if (parser.peek() == "cbind" && parser.peek(1) == "(") {
         parser.pop();
@@ -568,6 +623,31 @@ Formula parse_formula(const string& text) {
         out.response = "cbind";
     } else
         out.response = parser.lhs();
+    if (residual) {
+        // A sum of products, kept as written: the order of the axes names the
+        // parameters. An intercept has no meaning here.
+        std::function<void()> sum = [&] {
+            do {
+                if (parser.eat("0") || parser.eat("1"))
+                    continue;
+                if (parser.eat("(")) {
+                    sum();
+                    parser.need(")");
+                    continue;
+                }
+                auto& product = out.terms.emplace_back();
+                do
+                    product.push_back(parser.atom());
+                while (parser.eat(":"));
+            } while (parser.eat("+"));
+        };
+        sum();
+        if (out.terms.empty())
+            parser.error("expected a residual term");
+        if (!parser.peek().empty())
+            parser.error("expected + or : in the residual formula");
+        return out;
+    }
     auto terms = parser.expand();
     if (!parser.peek().empty())
         parser.error("expected +, :, *, /, -, ^ or %in%");
@@ -592,16 +672,12 @@ Delta vpredict(const Result& fit,
                const Strings& names,
                const string& text,
                string& label,
-               bool explicit_scale) {
+               const std::vector<size_t>& ones) {
     Arithmetic parser(text);
     label = parser.lhs();
     parser.theta = fit.variance;
-    size_t scale =
-        !fit.structured.blocks.empty() && fit.structured.blocks.back().name == "units:trait"
-            ? fit.structured.blocks.back().offset
-            : parser.theta.size();
-    if (explicit_scale)
-        parser.theta.insert(parser.theta.begin() + static_cast<ptrdiff_t>(scale), 1);
+    for (size_t i : ones)
+        parser.theta.insert(parser.theta.begin() + static_cast<ptrdiff_t>(i), 1);
     for (size_t i = 0; i < names.size(); ++i) {
         parser.index[names[i]] = i;
         parser.index["V" + std::to_string(i + 1)] = i;
@@ -609,8 +685,8 @@ Delta vpredict(const Result& fit,
     auto value = parser.expression();
     if (!parser.peek().empty())
         parser.error("unexpected text in vpredict");
-    if (explicit_scale)
-        value.d.erase(value.d.begin() + static_cast<ptrdiff_t>(scale));
+    for (auto i = ones.rbegin(); i != ones.rend(); ++i)
+        value.d.erase(value.d.begin() + static_cast<ptrdiff_t>(*i));
     Delta out;
     if (variance_function(
             fit,

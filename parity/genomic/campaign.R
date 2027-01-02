@@ -30,6 +30,19 @@ mixed <- function() {
        likelihood_per_df = as.numeric(logLik(fit)) / (nrow(dat) - ncol(grid)))
 }
 
+field <- function() {
+  dat <- data.frame(y = d$y, x = d$data$x, column = factor(d$data$column),
+                    row = as.numeric(d$data$row))
+  # corCAR1 keeps the distance across missing rows.
+  fit <- gls(y ~ x, dat, correlation = corCAR1(.5, ~ row | column),
+             control = glsControl(tolerance = 1e-11, msTol = 1e-12))
+  phi <- as.numeric(coef(fit$modelStruct$corStruct, unconstrained = FALSE))
+  plots <- model.matrix(~x, dat)
+  list(variance = c(sigma(fit)^2, phi), mean = drop(plots %*% coef(fit)),
+       std_error = sqrt(rowSums((plots %*% vcov(fit)) * plots)),
+       likelihood_per_df = as.numeric(logLik(fit)) / (nrow(dat) - 2))
+}
+
 animal <- function() {
   ids <- d$precisions$A[[1]]
   v <- d$precisions$A[[2]]
@@ -94,6 +107,8 @@ result <- if (args[1] == "r-aghmatrix-pedigree") {
   single_step()
 } else if (args[1] == "r-sommer-animal") {
   animal()
+} else if (args[1] == "r-nlme-field") {
+  field()
 } else if (args[1] == "r-sommer-hybrid") {
   hybrid()
 } else if (args[1] == "r-sommer-diallel") {

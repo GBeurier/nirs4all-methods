@@ -55,6 +55,13 @@ const bred = animal.query("predict", {classify:"id"});
 assert.deepEqual(bred.levels, [..."abxy"]);
 [2.1,4.1,2.3,3.1].forEach((v,i) => assert.ok(Math.abs(bred.mean.data[i] - v) < 1e-12));
 animal.dispose();
+const plots = [2, .5, .25];
+const field = new n4m.MixedModel({residual:"ar1(column):ar1(row)", lower:plots, upper:plots});
+field.fit(null, Float64Array.from([3,1,2,5,4,2]), {factors:{row:[..."124124"], column:[..."111222"]}});
+const spread = field.fitResult();
+assert.ok(Math.abs(spread.blue.data[0] - 2.7938388625592414) < 1e-12);
+assert.deepEqual(spread.variogram_axes, ["column", "row"]);
+field.dispose();
 if (process.env.N4M_BREEDING_STATES) {
     const bytes = readFileSync(process.env.N4M_BREEDING_STATES + "/slopes.n4me");
     const back = n4m.NativeEstimator.fromN4me(bytes);

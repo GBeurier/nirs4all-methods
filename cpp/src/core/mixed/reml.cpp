@@ -177,6 +177,11 @@ public:
     void prepare(bool known);
     Point compute(const Vector& t, bool information);
     Point profile(double ratio);
+    std::vector<size_t> residuals() const {
+        std::vector<size_t> out(data.strata);
+        std::iota(out.begin(), out.end(), k - data.strata);
+        return out;
+    }
     Point climb(const Vector& start);
     Point optimize();
     void finish(Point&, Result&);
@@ -873,7 +878,7 @@ Point Solver::climb(const Vector& start) {
     report.start = start;
     return ascend(
         compute(start, true),
-        data.strata,
+        residuals(),
         red.n,
         options,
         report,
@@ -901,6 +906,7 @@ Point Solver::optimize() {
     best = challenge(
         std::move(best),
         k - data.strata,
+        residuals(),
         count(df),
         open,
         report,
@@ -1082,7 +1088,10 @@ void report_variances(const Vector& variance,
     for (size_t h = 0; h < k; ++h) {
         result.variance[h] = variance[h] * report.units[h];
         result.score[h] = score[h] / report.units[h];
-        if (!options.constraints && variance[h] > 0)
+        const bool active =
+            std::find(report.active.begin(), report.active.end(), h) != report.active.end();
+        // Correlations may be negative.
+        if (!options.constraints && !active && (variance[h] > 0 || map.lower[h] < 0))
             result.free.push_back(h);
         for (size_t j = 0; j < k; ++j)
             result.ai[h * k + j] = ai[h * k + j] / report.units[h] / report.units[j];

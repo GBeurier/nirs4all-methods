@@ -34,7 +34,9 @@ CHECKS = {
     "diag": "Trial slopes and separate polynomial variances",
     "idh": "Group incidence",
     "at": "Masked incidence and trial residuals",
-    "dsum": "nlme varIdent and dense weighted ML and REML",
+    "dsum": "nlme varIdent, dense weighted ML and REML, and one field structure per trial",
+    "ar1": "nlme corCAR1, covariance of the plots and published barley trial",
+    "ar1v": "Same fit as ar1 and published barley trial",
     "pol": "Least squares and dense random regression",
     "leg": "Least squares and dense random regression",
     "pow": "Quadratic least squares",
@@ -46,14 +48,14 @@ def render() -> str:
     for row in SOURCE.read_text().splitlines():
         if row.startswith("//") or not row:
             continue
-        match = re.fullmatch(r'(MODEL|LATER)\((\w+),"([^"]*)"(?:,"([^"]*)")?\)', row)
+        match = re.fullmatch(r'(MODEL|FIELD|LATER)\((\w+),"([^"]*)"(?:,"([^"]*)")?\)', row)
         if not match:
             raise ValueError(row)
         kind, name, args, detail = match.groups()
         signature = name + "(" + ", ".join(args.split()) + ")" if args else name
         status = (
             "Available for " + detail.lower()
-            if kind == "MODEL"
+            if kind != "LATER"
             else "Recognised, not available yet"
         )
         check = CHECKS.get(

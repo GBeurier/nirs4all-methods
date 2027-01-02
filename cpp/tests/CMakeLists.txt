@@ -287,6 +287,15 @@ if(TARGET n4m_c_static)
     add_test(NAME n4m_mixed_equations_tests COMMAND n4m_mixed_equations_tests)
     set_tests_properties(n4m_mixed_equations_tests PROPERTIES LABELS "parity" TIMEOUT 45)
 
+    add_executable(n4m_mixed_field_tests test_mixed_field.cpp)
+    target_link_libraries(n4m_mixed_field_tests PRIVATE n4m_c_static)
+    target_include_directories(n4m_mixed_field_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/cpp/src
+        ${PROJECT_BINARY_DIR}/generated)
+    n4m_add_warnings(n4m_mixed_field_tests)
+    add_test(NAME n4m_mixed_field_tests COMMAND n4m_mixed_field_tests)
+    set_tests_properties(n4m_mixed_field_tests PROPERTIES LABELS "parity" TIMEOUT 45)
+
     add_executable(n4m_internal_tests
         test_internal_rng_choice.cpp
         test_wavelet_banks.cpp

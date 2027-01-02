@@ -34,6 +34,7 @@ add_library(n4m_core OBJECT
     core/mixed/inference.cpp
     core/mixed/constraints.cpp
     core/mixed/equations.cpp
+    core/mixed/field.cpp
     core/mixed/reduce.cpp
     core/mixed/reml.cpp
     core/mixed/structured.cpp

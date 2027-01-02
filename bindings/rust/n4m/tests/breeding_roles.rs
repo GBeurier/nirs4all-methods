@@ -178,6 +178,31 @@ fn sparse_animal_model() {
 }
 
 #[test]
+fn field_residuals() {
+    let c = Context::new().unwrap();
+    let id = "models.mixed.mixed_model";
+    let v = [2., 0.5, 0.25];
+    let mut p = Params::new(&c, id).unwrap();
+    p.set_string("residual", "ar1(column):ar1(row)").unwrap();
+    p.set_double_array("lower", &v).unwrap();
+    p.set_double_array("upper", &v).unwrap();
+    let mut model = Estimator::new(&c, id, Some(&p)).unwrap();
+    let named = [
+        NamedInput::factor("row", &["1", "2", "4", "1", "2", "4"]).unwrap(),
+        NamedInput::factor("column", &["1", "1", "1", "2", "2", "2"]).unwrap(),
+    ];
+    let y = MatrixRef::row_major(&[3., 1., 2., 5., 4., 2.], 6, 1).unwrap();
+    model
+        .fit(&c, &FitInputs::without_x().named(&named).y(y))
+        .unwrap();
+    let out = model.fit_result().unwrap().unwrap();
+    let mean = out.double_matrix("blue").unwrap().data[0];
+    assert!((mean - 2.7938388625592414).abs() < 1e-12);
+    let axes = out.string_vector("variogram_axes").unwrap();
+    assert_eq!(axes, ["column", "row"]);
+}
+
+#[test]
 fn shared_slopes() {
     if let Ok(root) = std::env::var("N4M_BREEDING_STATES") {
         let c = Context::new().unwrap();

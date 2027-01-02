@@ -12,6 +12,10 @@ struct Atom {
     std::map<std::string, Strings> args;
     bool diagonal = false;
     std::string structure;
+    // dsum: the structures and the levels of the trials that each one describes,
+    // every trial when there are none.
+    std::vector<std::vector<Atom>> inner;
+    std::vector<Strings> levels;
     Strings values(const std::string& key) const;
     std::string arg(const std::string& key, const std::string& fallback = "") const;
     [[noreturn]] void error(const std::string&) const;
@@ -23,9 +27,13 @@ struct Formula {
     bool intercept = true;
     std::vector<Product> terms;
 };
-Formula parse_formula(const std::string&);
+Formula parse_formula(const std::string&, bool residual = false);
 std::string literal(const std::string&);
 double number(const std::string&, size_t column = 1);
-Delta vpredict(
-    const Result&, const Strings&, const std::string&, std::string& label, bool explicit_scale);
+// `ones` are the places, in order, of the names whose parameter is fixed at one.
+Delta vpredict(const Result&,
+               const Strings&,
+               const std::string&,
+               std::string& label,
+               const std::vector<size_t>& ones = {});
 }  // namespace n4m::core::mixed

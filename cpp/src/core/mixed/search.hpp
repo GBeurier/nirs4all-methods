@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-// Shared by the evaluators of a restricted likelihood whose parameters are
-// variances, the residual ones last.
+// Shared by the evaluators of a restricted likelihood.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -25,11 +24,22 @@ void report_variances(const Vector& variance,
 // coordinates, to coefficients of the columns of the data.
 void report_fixed(const Vector& beta, Vector upper, size_t columns, Result&);
 
+// Gain between two close points as the integral of the directional score. It
+// has no subtraction of rounded log likelihoods, and its own error is of third
+// order in the step.
+template<class Point>
+double integral(const Point& from, const Point& to) {
+    double sum = 0;
+    for (size_t j = 0; j < from.t.size(); ++j)
+        sum += (to.t[j] - from.t[j]) * (from.score[j] + to.score[j]) * .5;
+    return sum;
+}
+
 // Average information steps with halving. A Point holds t, score and
 // likelihood. `direction` also fills the convergence measures of the report.
 template<class Point, class Direction, class Compute, class Gain>
 Point ascend(Point pt,
-             size_t strata,
+             const std::vector<size_t>& scales,  // residual variances, positive
              size_t observations,
              const Options& options,
              Report& report,
@@ -42,7 +52,7 @@ Point ascend(Point pt,
         report.history.push_back(pt.likelihood);
         report.last = pt.t;
         Vector step = direction(pt);
-        for (size_t h = k - strata; h < k; ++h)
+        for (size_t h : scales)
             if (pt.t[h] <= noise && pt.score[h] < 0 && (!options.constraints || step[h] < 0)) {
                 report.component = h;
                 report.reason = Reason::residual_boundary;
@@ -55,22 +65,28 @@ Point ascend(Point pt,
             throw N4M_ERR_CONVERGENCE_FAILED;
         }
         bool accepted = false;
+        n4m_status_t failure = N4M_OK;
         for (int cut = 0; cut < 40; ++cut) {
             Vector next = pt.t;
             for (size_t j = 0; j < k; ++j)
                 next[j] += std::ldexp(step[j], -cut);
-            if (std::all_of(
-                    next.end() - static_cast<std::ptrdiff_t>(strata), next.end(), [](double v) {
-                        return v > 0;
-                    })) {
-                Point trial = compute(next);
+            if (std::all_of(scales.begin(), scales.end(), [&](size_t h) {
+                    return next[h] > 0;
+                })) {
+                Point trial;
+                try {
+                    trial = compute(next);
+                } catch (n4m_status_t status) {
+                    // Too far for the factorisation, like a correlation beside one.
+                    if (status != N4M_ERR_NUMERICAL_FAILURE)
+                        throw;
+                    failure = status;
+                    ++report.cuts;
+                    continue;
+                }
                 double increase = gain(pt, trial);
-                if (std::abs(increase) <= 64 * noise) {
-                    // At roundoff use the local integral of the directional
-                    // score. It has no subtraction of rounded log likelihoods.
-                    increase = 0;
-                    for (size_t j = 0; j < k; ++j)
-                        increase += (next[j] - pt.t[j]) * (pt.score[j] + trial.score[j]) * .5;
+                if (std::abs(increase) <= std::max(64 * noise, 1e-8)) {
+                    increase = integral(pt, trial);
                 }
                 if (increase > 0) {
                     pt = std::move(trial);
@@ -81,8 +97,10 @@ Point ascend(Point pt,
             ++report.cuts;
         }
         if (!accepted) {
-            report.reason =
-                step.back() <= -pt.t.back() ? Reason::residual_boundary : Reason::line_search;
+            if (failure != N4M_OK)
+                throw failure;
+            report.reason = step[scales.back()] <= -pt.t[scales.back()] ? Reason::residual_boundary
+                                                                        : Reason::line_search;
             throw N4M_ERR_CONVERGENCE_FAILED;
         }
         ++report.iterations;
@@ -96,6 +114,7 @@ Point ascend(Point pt,
 template<class Point, class Value, class Climb>
 Point challenge(Point best,
                 size_t free,
+                const std::vector<size_t>& scales,
                 double df,
                 const VarianceMap& map,
                 Report& report,
@@ -108,8 +127,8 @@ Point challenge(Point best,
     if (!free || !(k == 2 || zero))
         return best;
     double residual = 0;
-    for (size_t h = free; h < k; ++h)
-        residual += best.t[h] / static_cast<double>(k - free);
+    for (size_t h : scales)
+        residual += best.t[h] / static_cast<double>(scales.size());
     const double roundoff = 1e-9 * std::max(1., std::abs(best.likelihood));
     double highest = best.likelihood + roundoff;
     Vector start;
@@ -125,13 +144,15 @@ Point challenge(Point best,
             const Point at = value(t);
             const double scale = at.quad / df;
             Vector scaled = t;
-            for (double& v : scaled)
-                v *= scale;
+            for (size_t h = 0; h < free; ++h)
+                scaled[h] *= scale;
+            for (size_t h : scales)
+                scaled[h] *= scale;
             const Vector allowed = map.project(scaled);
             double likelihood = at.likelihood;
             bool same = scale > 0;
             for (size_t h = 0; h < k; ++h)
-                same = same && std::abs(allowed[h] - scaled[h]) <= 1e-9 * scaled[h];
+                same = same && std::abs(allowed[h] - scaled[h]) <= 1e-9 * std::abs(scaled[h]);
             if (same) {
                 likelihood -= .5 * (df * std::log(scale) + df - at.quad);
                 t = scaled;

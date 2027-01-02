@@ -89,4 +89,14 @@ animal.fit([],[3;1;2;5;4;2],aux);
 q = animal.query('predict',struct('classify','id'));
 assert(max(abs(q.mean(:)' - [2.1 4.1 2.3 3.1])) < 1e-12);
 delete(animal);
+field = n4m.Estimator('models.mixed.mixed_model', struct('residual','ar1(column):ar1(row)', ...
+    'lower',[2 0.5 0.25],'upper',[2 0.5 0.25]));
+aux = struct();
+aux.factors.row = {'1','2','4','1','2','4'};
+aux.factors.column = {'1','1','1','2','2','2'};
+field.fit([],[3;1;2;5;4;2],aux);
+r = field.fitResult();
+assert(abs(r.blue(1) - 2.7938388625592414) < 1e-12);
+assert(isequal(r.variogram_axes(:)', {'column','row'}));
+delete(field);
 end

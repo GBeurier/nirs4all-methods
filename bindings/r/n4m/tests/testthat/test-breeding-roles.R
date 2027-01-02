@@ -75,6 +75,22 @@ test_that("the sparse inverse of a pedigree fits an animal model", {
   expect_equal(drop(q$mean), c(2.1,4.1,2.3,3.1))
 })
 
+test_that("residuals follow two axes of a field", {
+  plots <- expand.grid(row = factor(c(1, 2, 4)), column = factor(1:2))
+  plots$yield <- c(3, 1, 2, 5, 4, 2)
+  v <- c(2, .5, .25)
+  fit <- n4m_mixed_model(yield ~ 1, residual = ~ar1(column):ar1(row), data = plots,
+                         lower = v, upper = v)
+  out <- n4m_fit_result(fit)
+  expect_equal(out$variance_names, paste0("column:row!", c("R", "column!cor", "row!cor")))
+  expect_equal(drop(out$blue), 2.7938388625592414, tolerance = 1e-12)
+  expect_equal(out$variogram_axes, c("column", "row"))
+  expect_equal(dim(out$variogram_lag), c(length(out$variogram_pairs), 2))
+  own <- n4m_mixed_model(yield ~ 1, residual = ~dsum(~id(column):ar1(row) | column), data = plots,
+                         lower = c(2, .25, 2, .25), upper = c(2, .25, 2, .25))
+  expect_length(n4m_fit_result(own)$variance, 4)
+})
+
 if (nzchar(Sys.getenv("N4M_BREEDING_STATES"))) {
   test_that("the common slope state retains its grouped variances", {
     path <- file.path(Sys.getenv("N4M_BREEDING_STATES"), "slopes.n4me")

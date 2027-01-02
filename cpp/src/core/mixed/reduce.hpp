@@ -18,6 +18,7 @@ struct Precision {
     std::vector<size_t> rows, columns;
     Vector values;
 };
+struct Grid;  // field.hpp
 struct Term {
     Covariance type;
     size_t levels;
@@ -44,13 +45,17 @@ struct Data {
     std::vector<Term> terms{};
     const size_t* residual = nullptr;  // optional stratum per plot
     size_t strata = 1;
+    // Instead of strata: correlated residuals on grids, every plot at its own
+    // place among the cells of all grids. Only for the sparse equations.
+    const std::vector<Grid>* grids = nullptr;
+    const size_t* place = nullptr;
     bool definite = false;  // kernels already known to be positive semidefinite
 };
 
 inline bool sparse(const Data& data) {
-    return std::any_of(data.terms.begin(), data.terms.end(), [](const Term& t) {
-        return t.precision;
-    });
+    return data.grids || std::any_of(data.terms.begin(), data.terms.end(), [](const Term& t) {
+               return t.precision;
+           });
 }
 
 struct Cells {

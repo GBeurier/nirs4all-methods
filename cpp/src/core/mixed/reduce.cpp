@@ -9,6 +9,7 @@
 #include <numeric>
 
 #include "core/common/linalg.h"
+#include "field.hpp"
 
 namespace n4m::core::mixed {
 bool valid_view(Matrix a, size_t rows, size_t cols) {
@@ -259,6 +260,59 @@ regression(const Data& data, Reduction& out, bool known, Cells& cells, const Cod
     out.cells = std::move(cells);
     return finish(out, p, x, y, known);
 }
+// One row per cell of the grids, zero without a response. Plots stay apart.
+n4m_status_t gridded(const Data& data, Reduction& out, bool known, Cells& cells) {
+    const size_t n = data.plots, p = data.columns, t = data.terms.size();
+    if (data.weight || !data.place || !valid_view(data.x, n, p))
+        return N4M_ERR_INVALID_ARGUMENT;
+    auto st = initialize(data, out);
+    if (st != N4M_OK)
+        return st;
+    Vector x, y;
+    for (size_t i = 0; i < n; ++i) {
+        if (std::isnan(data.y[i]))
+            continue;
+        out.observed.push_back(data.place[i]);
+        for (size_t j = 0; j < p; ++j)
+            x.push_back((at(data.x, i, j) - out.origin[j]) / out.scale[j]);
+        y.push_back((data.y[i] - out.origin[p]) / out.scale[p]);
+    }
+    out.d.assign(out.n, 1);
+    st = finish(out, p, x, y, known);
+    if (st != N4M_OK)
+        return st;
+    size_t size = 0;
+    for (const Grid& grid : *data.grids)
+        size += grid.size();
+    const size_t r = out.design.rank;
+    Vector rows(size * r), response(size);
+    out.d.assign(size, 0);
+    for (size_t i = 0; i < out.n; ++i) {
+        const size_t to = out.observed[i];
+        if (to >= size || out.d[to] != 0)
+            return N4M_ERR_INVALID_ARGUMENT;
+        out.d[to] = 1;
+        response[to] = out.y[i];
+        std::copy_n(out.x.data() + i * r, r, rows.data() + to * r);
+    }
+    out.x.swap(rows);
+    out.y.swap(response);
+    cells.levels.assign(t, Codes(size));
+    cells.weights.assign(t, Vector(size));
+    for (size_t j = 0; j < t; ++j)
+        for (size_t i = 0; i < n; ++i) {
+            const auto& term = data.terms[j];
+            const double weight = term.slope ? term.slope[i] : 1;
+            if (term.incidence[i] >= term.levels || !std::isfinite(weight))
+                return N4M_ERR_INVALID_ARGUMENT;
+            if (std::isnan(data.y[i]))
+                continue;
+            cells.levels[j][data.place[i]] = term.incidence[i];
+            cells.weights[j][data.place[i]] = weight;
+        }
+    out.cells = std::move(cells);
+    return N4M_OK;
+}
 n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
     if (!data.kernels.empty() || !data.plots || data.plots > INT_MAX || !data.y)
         return N4M_ERR_INVALID_ARGUMENT;
@@ -305,6 +359,8 @@ n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
             cells.group.push_back(j);
         }
     }
+    if (data.grids)
+        return gridded(data, out, known, cells);
     Codes id(data.plots), key(count);
     std::map<Codes, size_t> index;
     for (size_t i = 0; i < data.plots; ++i) {
@@ -373,7 +429,7 @@ n4m_status_t reduce(const Data& data, Reduction& out, bool known) {
     out = {};
     if (!data.strata || (data.strata > 1 && !data.residual))
         return N4M_ERR_INVALID_ARGUMENT;
-    if (!data.terms.empty() || data.residual)
+    if (!data.terms.empty() || data.residual || data.grids)
         return crossed(data, out, known);
     const size_t n = data.plots, p = data.columns, g = data.entities, c = p + 1;
     if (!n || !g || !data.y || !data.entity || p >= INT_MAX || g > INT_MAX / 3 || n > INT_MAX

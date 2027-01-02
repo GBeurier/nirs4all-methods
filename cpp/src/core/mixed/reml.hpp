@@ -72,6 +72,9 @@ struct Equations {
     sparse::Factor factor;
     std::vector<sparse::Factor> priors;  // of the precision of each term, empty for an identity
     std::vector<size_t> offset;          // first unknown of each term, one more at the end
+    size_t fixed = 0;                    // first fixed column, after the cells without response
+    Vector start_likelihoods;            // of several starts, NaN without convergence
+    Vector residuals;                    // of each cell of the grids, NaN without response
 };
 struct Result {
     Report report;

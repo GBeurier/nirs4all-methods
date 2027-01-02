@@ -153,4 +153,28 @@ if (nzchar(source_file) || requireNamespace("agridat", quietly = TRUE)) {
   delta <- r$likelihood - n4m_fit_result(no_col)$likelihood
   stopifnot(abs(delta - as.numeric(logLik(both) - logLik(row_only))) < 1e-7)
   print(c(likelihood_difference = delta))
+  # Correlated plots, ASReml-R 4.2 manual section 7.6, printed values.
+  sh[c("row", "col")] <- lapply(sh[c("row", "col")], factor)
+  constant <- (nrow(sh) - 25)*log(2*pi)/2
+  field <- function(random, criterion, components, errors, means, std_error, avsed) {
+    m <- n4m_mixed_model(yield ~ gen, random, ~ar1v(row):ar1(col), data = sh)
+    r <- n4m_fit_result(m)
+    p <- predict(m, classify = "gen")
+    print(c(criterion = r$likelihood + constant, avsed = p$avsed))
+    print(cbind(ours = drop(r$variance), manual = components, se = drop(r$variance_se), manual_se = errors))
+    fixed <- components == 1
+    relative <- function(a, b) max(abs(a/b - 1)[!fixed])
+    stopifnot(abs(r$likelihood + constant - criterion) <= 1.5e-4,
+              relative(drop(r$variance), components) < 1e-3,
+              relative(drop(r$variance_se), errors) < 5e-3,
+              max(abs(p$mean[1:6]/means - 1)) < 1e-4, max(abs(p$std_error[1:6]/std_error - 1)) < 1e-3,
+              abs(p$avsed/avsed - 1) < 1e-3)
+  }
+  field(~0, -700.3226, c(1, .4583760, 38749.83, .6837836), c(NA, .08259721, 7728.136, .06328472),
+        c(1257.980, 1501.444, 1404.987, 1412.568, 1514.480, 1553.458),
+        c(64.61798, 64.98182, 64.62953, 64.90618, 65.59235, 64.14967), 59.05232)
+  field(~units, -696.8227, c(4861.842, 1, .6826484, 45798.13, .8437782),
+        c(1787.924, NA, .1022922, 16676.22, .06845720),
+        c(1245.582, 1516.234, 1403.984, 1404.918, 1471.612, 1521.937),
+        c(97.87574, 97.86387, 98.25652, 98.00409, 98.37730, 97.98780), 60.51089)
 } else message("Slate Hall skipped, supply agridat or N4M_SLATEHALL")

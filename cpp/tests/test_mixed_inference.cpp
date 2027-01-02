@@ -761,7 +761,7 @@ int main(int argc, char** argv) {
             v.variance = {1, 2, 4, 1, 3, 2, 5};
             std::string name;
             auto estimate = [&](const char* text) {
-                return vpredict(v, Strings(7), text, name, false).value;
+                return vpredict(v, Strings(7), text, name).value;
             };
             near(estimate("heritA ~ 4*V1/(V1 + V5)"), 1);
             near(estimate("heritB ~ 4*V3/(V3 + V7)"), 16. / 9.);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-// Function, formal arguments, implementation or reason for deferral
+// Function, formal arguments, implementation or reason for deferral.
+// FIELD functions belong to the residual formula.
 MODEL(vm,"obj source singG","Relationship by id")
 MODEL(ide,"obj source","Independent companion to vm")
 MODEL(id,"obj","Identity")
@@ -20,7 +21,7 @@ MODEL(units,"","Observation index")
 LATER(sbs,"obj")
 LATER(uni,"obj")
 LATER(gpf,"obj")
-MODEL(dsum,"form levels outer","Independent residual scales, units by factor")
+MODEL(dsum,"form levels outer","Residual structure repeated for each trial")
 MODEL(cbind,"...","Multiple numeric responses")
 MODEL(trait,"","Response factor in cbind models")
 LATER(mv,"")
@@ -37,8 +38,8 @@ LATER(sfa,"obj k init")
 MODEL(fa,"obj k init","Factor analytic covariance")
 LATER(facv,"obj k init")
 MODEL(rr,"obj k init","Reduced rank covariance")
-LATER(ar1,"obj init")
-LATER(ar1v,"obj init")
+FIELD(ar1,"obj init","Residuals correlated along one axis of a field")
+FIELD(ar1v,"obj init","The same with its own variance")
 LATER(ar1h,"obj init")
 LATER(ar2,"obj init")
 LATER(ar2v,"obj init")

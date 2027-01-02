@@ -14,7 +14,10 @@ struct Constraints {
 // O(k^2) scratch apart from input equations. Throws status inside fit.
 struct VarianceMap {
     Vector lower, upper, offset, basis, start;
-    void prepare(const Constraints&, const Vector& units);
+    // Correlations lie within (-1, 1) and start at 0.1, the other parameters
+    // are variances. Starts that are NaN take their default.
+    void
+    prepare(const Constraints&, const Vector& units, const std::vector<bool>& correlation = {});
     Vector project(const Vector&) const;
     Vector free_basis(const std::vector<size_t>& active) const;
     Vector step(const Vector& point,

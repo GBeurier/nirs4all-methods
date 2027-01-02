@@ -112,7 +112,7 @@ def test_fixed_and_transformed_effects():
 @pytest.mark.parametrize(
     ("term", "reason"),
     [
-        ("ar1(g)", "recognised, not available yet"),
+        ("ar1(g)", "residual formula only"),
         ("(1 | g)", "random"),
         ("g +", "column"),
         ("unknown(g)", "unknown function"),

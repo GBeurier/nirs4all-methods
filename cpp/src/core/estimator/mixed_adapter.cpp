@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #include "core/mixed/equations.hpp"
+#include "core/mixed/field.hpp"
 #include "core/mixed/structured.hpp"
 #include "labelled.hpp"
 
@@ -224,9 +225,333 @@ class Mixed final : public Adapter, public FixedDesign {
     std::vector<Random> random;
     Strings variance_names, blup_names;
     bool explicit_scale = false;
-    size_t strata = 1;
+    size_t strata = 1;  // residual parameters
+    Codes held;         // places of the residual variances of fields fixed at one
+    // Half the mean squared difference of residuals by trial and lag.
+    struct Variogram {
+        Strings axes, trial;
+        Vector lag;  // a column per axis
+        Codes pairs;
+        Vector value;
+    } variogram;
     m::Result model;
     Result report;
+    struct Layout {
+        std::vector<m::Grid> grids;
+        Strings trials;
+        Codes place;                    // cell of each plot
+        std::vector<bool> correlation;  // parameters that may be negative
+        struct Axis {
+            string name;
+            bool ordered;  // false when the levels are only names
+        };
+        std::vector<std::vector<Axis>> axes;  // of each grid
+    };
+    // The residual of the trials `levels`, of every trial when there are none.
+    struct Section {
+        m::Product axes;
+        Strings levels;
+    };
+    static void check_field(const m::Product& axes) {
+        size_t scales = 0;
+        if (axes.size() > 2)
+            axes[2].error("a correlated residual has one or two axes");
+        for (auto& a : axes) {
+            const auto& f = a.function;
+            if ((a.name == "units" && axes.size() > 1)
+                || (!f.empty() && f != "id" && f != "idv" && f != "ar1" && f != "ar1v"))
+                a.error("expected id or ar1 of a field axis");
+            scales += f == "idv" || f == "ar1v";
+            if (scales > 1)
+                a.error("the residual already has a variance, use id or ar1");
+        }
+        if (axes.size() == 2 && axes[0].name == axes[1].name)
+            axes[1].error("expected another axis");
+    }
+    // One section per trial, in the order of the levels.
+    static std::vector<size_t>
+    cover(const Atom& trial, const std::vector<Section>& sections, const Field& f) {
+        if (!f.factor() || trial.name == "units")
+            trial.error("residual grouping requires a factor");
+        std::vector<size_t> out(f.levels.size(), SIZE_MAX);
+        for (size_t s = 0; s < sections.size(); ++s) {
+            Atom a = trial;
+            a.args["l"] = sections[s].levels;
+            for (size_t l : selected(a, f)) {
+                if (out[l] != SIZE_MAX)
+                    trial.error("two residual structures for " + f.levels[l]);
+                out[l] = s;
+            }
+        }
+        for (size_t l = 0; l < out.size(); ++l)
+            if (out[l] == SIZE_MAX)
+                trial.error("no residual structure for " + f.levels[l]);
+        return out;
+    }
+    // Positions along an axis. Independent lines need no distance.
+    static Codes positions(const Atom& a,
+                           const Field& f,
+                           const Observations& obs,
+                           const std::vector<bool>& used,
+                           bool& ordered) {
+        const bool distance = a.function.rfind("ar1", 0) == 0;
+        std::vector<int64_t> at;
+        auto refuse = [&](const string& text) {
+            require(false,
+                    "the axis ",
+                    a.name,
+                    " needs whole numbers, the position of each plot, got ",
+                    text);
+        };
+        auto whole = [](double v) {
+            return std::floor(v) == v && std::abs(v) < 1e9;
+        };
+        ordered = true;
+        if (a.name == "units" && !distance) {
+            ordered = false;
+            return obs.codes;
+        }
+        if (f.factor()) {
+            std::map<size_t, int64_t> level;
+            std::set<int64_t> values;
+            for (size_t i = 0; i < used.size(); ++i) {
+                if (!used[i] || level.count(obs.codes[i]))
+                    continue;
+                const string& l = f.levels[obs.codes[i]];
+                double v = missing;
+                try {
+                    v = m::number(l);
+                } catch (const std::exception&) {
+                }
+                if (!whole(v)) {
+                    if (distance)
+                        refuse(l);
+                    ordered = false;
+                    return obs.codes;
+                }
+                values.insert(level[obs.codes[i]] = static_cast<int64_t>(v));
+            }
+            ordered = values.size() == level.size();
+            if (!ordered && !distance)
+                return obs.codes;
+            for (size_t i = 0; i < used.size(); ++i)
+                at.push_back(used[i] ? level.at(obs.codes[i]) : 0);
+        } else
+            for (size_t i = 0; i < used.size(); ++i) {
+                const double v = used[i] ? value(*obs.x, i) : 0;
+                if (!whole(v))
+                    refuse(std::to_string(v));
+                at.push_back(static_cast<int64_t>(v));
+            }
+        int64_t low = std::numeric_limits<int64_t>::max();
+        for (size_t i = 0; i < used.size(); ++i)
+            if (used[i])
+                low = std::min(low, at[i]);
+        Codes out(used.size());
+        for (size_t i = 0; i < used.size(); ++i)
+            if (used[i])
+                out[i] = static_cast<size_t>(at[i] - low);
+        return out;
+    }
+    Layout lay_out(const std::vector<Section>& sections,
+                   const Atom* trial,
+                   const Batch& batch,
+                   const n4m_matrix_view_t& y,
+                   Strings& initial) {
+        Layout map;
+        const size_t n = static_cast<size_t>(y.rows);
+        map.trials = {""};
+        std::vector<size_t> section_of{0};
+        const Codes* which = nullptr;
+        if (trial) {
+            const auto& f = fields.at(trial->name);
+            section_of = cover(*trial, sections, f);
+            map.trials = f.levels;
+            which = &batch.at(trial->name).codes;
+        }
+        std::vector<Codes> members(map.trials.size());
+        std::vector<std::vector<bool>> used(sections.size(), std::vector<bool>(n));
+        for (size_t i = 0; i < n; ++i)
+            if (!std::isnan(value(y, i))) {
+                const size_t g = which ? (*which)[i] : 0;
+                members[g].push_back(i);
+                used[section_of[g]][i] = true;
+            }
+        std::vector<std::vector<Codes>> places;
+        std::vector<std::vector<Layout::Axis>> described;
+        for (const auto& section : sections) {
+            auto& at = places.emplace_back();
+            auto& names = described.emplace_back();
+            if (section.axes.size() == 1)
+                at.emplace_back(n);
+            for (const auto& a : section.axes) {
+                bool ordered;
+                at.push_back(positions(
+                    a, fields.at(a.name), batch.at(a.name), used[places.size() - 1], ordered));
+                names.push_back({a.name, ordered});
+            }
+        }
+        map.place.resize(n);
+        map.correlation.assign(initial.size(), false);
+        size_t cells = 0;
+        for (size_t g = 0; g < members.size(); ++g) {
+            const auto& axes = sections[section_of[g]].axes;
+            const auto& at = places[section_of[g]];
+            const bool two = axes.size() == 2;
+            const string both = two ? axes[0].name + ":" + axes[1].name : axes[0].name;
+            const bool scaled = std::any_of(axes.begin(), axes.end(), [](const Atom& a) {
+                return a.function == "ar1v" || a.function == "idv";
+            });
+            map.axes.push_back(described[section_of[g]]);
+            require(!members[g].empty(),
+                    "no response in ",
+                    trial ? trial->name : both,
+                    " ",
+                    map.trials[g]);
+            m::Grid grid;
+            size_t j = 0;
+            for (m::Line* line : {&grid.first, &grid.second}) {
+                auto& c = line->coordinates;
+                for (size_t i : members[g])
+                    c.push_back(at[j][i]);
+                std::sort(c.begin(), c.end());
+                c.erase(std::unique(c.begin(), c.end()), c.end());
+                ++j;
+            }
+            const size_t width = grid.second.size();
+            require(product(grid.first.size(), width) <= 20000000,
+                    "the grid of ",
+                    both,
+                    " has more than 20 million positions");
+            std::vector<size_t> taken(grid.size(), SIZE_MAX);
+            auto find = [](const m::Line& line, size_t v) {
+                const auto& c = line.coordinates;
+                return static_cast<size_t>(std::lower_bound(c.begin(), c.end(), v) - c.begin());
+            };
+            for (size_t i : members[g]) {
+                const size_t cell =
+                    find(grid.first, at[0][i]) * width + find(grid.second, at[1][i]);
+                require(taken[cell] == SIZE_MAX,
+                        "rows ",
+                        std::to_string(taken[cell] + 1),
+                        " and ",
+                        std::to_string(i + 1),
+                        " are at the same position of ",
+                        both,
+                        ", name the trial in dsum or at");
+                taken[cell] = i;
+                map.place[i] = cells + cell;
+            }
+            cells += grid.size();
+            // The names follow ASReml: the variance, then each axis.
+            const string prefix = trial ? trial->name + "_" + map.trials[g] : both;
+            if (scaled)
+                held.push_back(variance_names.size());
+            variance_names.push_back(prefix + "!R");
+            auto parameter = [&](const string& name, const string& start, bool correlation) {
+                if (!name.empty())
+                    variance_names.push_back(prefix + "!" + name);
+                initial.push_back(start);
+                map.correlation.push_back(correlation);
+            };
+            if (!scaled)
+                parameter("", "NA", false);
+            for (size_t i = 0; i < axes.size(); ++i) {
+                const auto& a = axes[i];
+                const bool correlated = a.function.rfind("ar1", 0) == 0;
+                const bool own = a.function == "ar1v" || a.function == "idv";
+                const auto start = a.values("init");
+                const size_t expected = size_t{correlated} + size_t{own};
+                if (!start.empty() && start.size() != expected)
+                    a.error(own && correlated ? "expected init=c(correlation, variance)"
+                                              : "expected one initial value");
+                m::Line& line = two && i == 0 ? grid.first : grid.second;
+                require(!correlated || line.size() > 1,
+                        "the axis ",
+                        a.name,
+                        " has a single position",
+                        trial ? " in " + trial->name + " " + map.trials[g] : "",
+                        ", use id(",
+                        a.name,
+                        ")");
+                line.correlated = correlated;
+                if (correlated)
+                    parameter(a.name + "!cor", start.empty() ? "NA" : start.front(), true);
+                if (own) {
+                    grid.scale = grid.parameters() - size_t{1};
+                    parameter(a.name + "!var", start.empty() ? "NA" : start.back(), false);
+                }
+            }
+            map.grids.push_back(std::move(grid));
+        }
+        strata = 0;
+        for (const auto& grid : map.grids)
+            strata += grid.parameters();
+        return map;
+    }
+    void spatial(const Layout& map) {
+        const Vector& e = model.equations.residuals;
+        for (const auto& grid : map.axes)
+            for (const auto& axis : grid)
+                if (auto& names = variogram.axes;
+                    std::find(names.begin(), names.end(), axis.name) == names.end())
+                    names.push_back(axis.name);
+        size_t start = 0;
+        for (size_t g = 0; g < map.grids.size(); ++g) {
+            const auto& u = map.grids[g].first.coordinates;
+            const auto& v = map.grids[g].second.coordinates;
+            const auto& axes = map.axes[g];
+            const bool two = axes.size() == 2;
+            // Distances between names mean nothing.
+            const size_t reach = axes.back().ordered ? 20 : 0,
+                         far = two && !axes.front().ordered ? 0 : 20;
+            const size_t across = std::min(far, u.back() - u.front()) + 1,
+                         down = std::min(reach, v.back() - v.front()) + 1;
+            Vector sum(across * down);
+            Codes count(across * down);
+            for (size_t i = 0; i < u.size(); ++i)
+                for (size_t k = i; k < u.size() && u[k] - u[i] < across; ++k)
+                    for (size_t j = 0; j < v.size(); ++j) {
+                        const double a = e[start + i * v.size() + j];
+                        if (std::isnan(a))
+                            continue;
+                        auto pair = [&](size_t l) {
+                            const double b = e[start + k * v.size() + l];
+                            if (std::isnan(b))
+                                return;
+                            const size_t lag =
+                                (u[k] - u[i]) * down + (l > j ? v[l] - v[j] : v[j] - v[l]);
+                            sum[lag] += (a - b) * (a - b) / 2;
+                            ++count[lag];
+                        };
+                        for (size_t l = j + (k == i ? 1 : 0); l < v.size() && v[l] - v[j] < down;
+                             ++l)
+                            pair(l);
+                        for (size_t l = j; k > i && l-- > 0 && v[j] - v[l] < down;)
+                            pair(l);
+                    }
+            for (size_t lag = 0; lag < sum.size(); ++lag)
+                if (count[lag]) {
+                    variogram.trial.push_back(map.trials[g]);
+                    for (const auto& name : variogram.axes)
+                        variogram.lag.push_back(
+                            name == axes.back().name           ? static_cast<double>(lag % down)
+                            : two && name == axes.front().name ? static_cast<double>(lag / down)
+                                                               : missing);
+                    variogram.pairs.push_back(count[lag]);
+                    variogram.value.push_back(sum[lag] / static_cast<double>(count[lag]));
+                }
+            start += u.size() * v.size();
+        }
+    }
+    void residuals(const Layout& map, const n4m_matrix_view_t& y) {
+        Vector e(map.place.size(), missing);
+        for (size_t i = 0; i < e.size(); ++i)
+            if (!std::isnan(value(y, i)))
+                e[i] = model.equations.residuals[map.place[i]];
+        col(report, "residuals", e);
+        Vector().swap(model.equations.residuals);
+    }
     void prepare_random(const Formula& formula,
                         const Batch& batch,
                         Inputs& in,
@@ -597,10 +922,13 @@ class Mixed final : public Adapter, public FixedDesign {
         }
     }
 
-    size_t scale_index() const {
+    // Places, in order, of the residual variances fixed at one among the reported ones.
+    Codes ones() const {
+        if (!explicit_scale || !held.empty())
+            return held;
         auto& bs = model.structured.blocks;
-        return !bs.empty() && bs.back().name == "units:trait" ? bs.back().offset
-                                                              : model.variance.size();
+        return {!bs.empty() && bs.back().name == "units:trait" ? bs.back().offset
+                                                               : model.variance.size()};
     }
     void structured_diagnostics() {
         auto& state = model.structured;
@@ -659,6 +987,18 @@ class Mixed final : public Adapter, public FixedDesign {
         if (!model.equations.offset.empty()) {
             report.set_string_vector("solver", {"Sparse"});
             report.set_scalar("required_bytes", static_cast<double>(r.required_bytes));
+            if (const auto& starts = model.equations.start_likelihoods; !starts.empty())
+                col(report, "start_likelihoods", starts);
+        }
+        if (!variogram.value.empty()) {
+            report.set_string_vector("variogram_axes", variogram.axes);
+            report.set_string_vector("variogram_trial", variogram.trial);
+            report.set_double_matrix("variogram_lag",
+                                     variogram.lag,
+                                     static_cast<int64_t>(variogram.value.size()),
+                                     static_cast<int64_t>(variogram.axes.size()));
+            ids(report, "variogram_pairs", variogram.pairs);
+            col(report, "variogram", variogram.value);
         }
         Vector se(model.variance.size(), missing);
         for (size_t i = 0; i < se.size(); ++i) {
@@ -676,8 +1016,8 @@ class Mixed final : public Adapter, public FixedDesign {
                 se[i] = *delta.se;
         }
         auto variance = model.variance;
-        if (explicit_scale) {
-            auto pos = static_cast<ptrdiff_t>(scale_index());
+        for (size_t i : ones()) {
+            const auto pos = static_cast<ptrdiff_t>(i);
             variance.insert(variance.begin() + pos, 1);
             se.insert(se.begin() + pos, missing);
         }
@@ -727,15 +1067,36 @@ public:
         Inputs in(raw);
         auto ff = m::parse_formula(p.get_string("fixed")),
              rf = m::parse_formula(p.get_string("random")),
-             ef = m::parse_formula(p.get_string("residual"));
+             ef = m::parse_formula(p.get_string("residual"), true);
         require(rf.response.empty() && ef.response.empty(), "only fixed may name a response");
-        require(ef.terms.size() == 1 && !ef.terms.front().empty(),
-                "expected one residual structure");
+        require(!ef.terms.empty() && !ef.terms.front().empty(), "expected a residual structure");
+        // Residual structures, each for some levels of a factor or for all plots.
+        std::vector<Section> sections;
+        const Atom e = ef.terms.front().front();
+        bool by_trial = true;
+        for (const auto& term : ef.terms) {
+            const auto& a = term.front();
+            const bool sum = term.size() == 1 && a.function == "dsum",
+                       at = term.size() > 1 && a.function == "at";
+            if ((!sum && !at && ef.terms.size() > 1) || a.name != e.name)
+                a.error("expected one residual structure, or one for each trial of dsum or at");
+            by_trial &= sum || at;
+            for (size_t i = 0; i < a.inner.size(); ++i)
+                sections.push_back({a.inner[i], a.levels.empty() ? Strings{} : a.levels[i]});
+            if (at)
+                sections.push_back({{term.begin() + 1, term.end()}, a.values("l")});
+            else if (!sum)
+                sections.push_back({term, {}});
+        }
         auto& err = ef.terms.front();
-        auto& e = err.front();
-        bool grouped = (err.size() == 1 && e.function == "dsum")
-                       || (err.size() == 2 && e.function == "at" && e.values("l").empty()
-                           && err.back().name == "units" && err.back().function.empty());
+        const bool units = std::all_of(sections.begin(), sections.end(), [](const Section& s) {
+            return s.axes.size() == 1 && s.axes.front().name == "units";
+        });
+        const bool grouped =
+            by_trial && units
+            && std::all_of(sections.begin(), sections.end(), [](const Section& s) {
+                   return s.axes.front().function.empty() || s.axes.front().function == "id";
+               });
         bool multi = !ff.responses.empty();
         size_t traits = multi ? ff.responses.size() : 1;
         bool structured = multi;
@@ -760,14 +1121,19 @@ public:
                     && err.back().function != "idh"))
                 e.error("cbind requires units:us(trait) or units:diag(trait)");
         }
+        const bool plain =
+            !by_trial && units && (e.function.empty() || e.function == "id" || e.function == "idv");
+        const bool gridded = !multi && !grouped && !plain;
+        if (gridded) {
+            for (const auto& section : sections)
+                check_field(section.axes);
+            if (structured)
+                e.error(
+                    "residuals of a field are not available yet with us, fa, rr, cor or str terms");
+            require(!raw.sample_weight, "sample_weight is not available with residuals of a field");
+            require(p.get_bool("reml"), "residuals of a field are fitted by REML only");
+        }
         explicit_scale = e.function == "idv" || grouped || multi;
-        if (!multi && !grouped
-            && (err.size() != 1 || e.name != "units"
-                || (!e.function.empty() && e.function != "id" && !explicit_scale)))
-            e.error(
-                "residual recognised, not available yet, use ~ units or ~ dsum(~ units | trial) (methods/write_mixed_model.html#coverage)");
-        if (grouped)
-            err.resize(1);
         auto y = raw.Y;
         std::vector<const n4m_matrix_view_t*> responses;
         if (multi) {
@@ -801,7 +1167,15 @@ public:
             batch["trait"].codes.resize(n);
         }
         std::vector<Formula*> formulas{&ff, &rf};
-        if (grouped)
+        ef.terms.resize(1);
+        if (!multi) {
+            err.clear();
+            if (by_trial)
+                err.push_back(e);
+            for (const auto& section : sections)
+                err.insert(err.end(), section.axes.begin(), section.axes.end());
+        }
+        if (grouped || gridded)
             formulas.push_back(&ef);
         for (auto formula : formulas)
             for (auto& term : formula->terms)
@@ -851,6 +1225,7 @@ public:
             prepare_random(rf, batch, in, initial, p.get_bool("reml"), limit);
         prepare_fixed(ff, batch, in);
         in.finish();
+        Layout map;
         // The univariate sigma table lists the fitted residual component
         // before the fixed scale (ASReml-R 4.2, section 4.7).
         if (multi) {
@@ -861,10 +1236,12 @@ public:
             residual.width = traits;
             variance_names.push_back("units:trait!R");
             block_names(residual, "trait", ff.responses, err.back().values("init"), initial);
+        } else if (gridded) {
+            map = lay_out(sections, by_trial ? &e : nullptr, batch, *y, initial);
+            explicit_scale = !held.empty();
         } else if (grouped) {
             auto& f = fields.at(e.name);
-            if (!f.factor() || e.name == "units")
-                e.error("residual grouping requires a factor");
+            cover(e, sections, f);
             strata = f.levels.size();
             for (auto& l : f.levels) {
                 variance_names.push_back(e.name + "_" + l + "!R");
@@ -875,7 +1252,7 @@ public:
                 variance_names.push_back("units!units");
             initial.push_back(e.arg("init", "NA"));
         }
-        if (!multi) {
+        if (!multi && !gridded) {
             variance_names.push_back("units!R");
             if (structured) {
                 m::Structure residual;
@@ -921,14 +1298,20 @@ public:
         if (grouped) {
             data.residual = batch.at(e.name).codes.data();
             data.strata = strata;
-            bool needed = fixed_keys.count(e.name);
+        }
+        if (gridded) {
+            data.grids = &map.grids;
+            data.place = map.place.data();
+        }
+        for (const auto& a : err) {
+            bool needed = multi || !(grouped || gridded) || fixed_keys.count(a.name);
             for (auto& t : random) {
-                needed |= std::find(t.keys.begin(), t.keys.end(), e.name) != t.keys.end();
+                needed |= std::find(t.keys.begin(), t.keys.end(), a.name) != t.keys.end();
                 for (auto& b : t.slopes)
-                    needed |= b.name == e.name;
+                    needed |= b.name == a.name;
             }
             if (!needed)
-                fields.erase(e.name);
+                fields.erase(a.name);
         }
         m::Options options;
         options.reml = p.get_bool("reml");
@@ -939,36 +1322,49 @@ public:
                          p.get_doubles("rhs"),
                          p.get_doubles("start")};
         auto k = initial.size();
-        if (multi)
+        if (const auto places = ones(); multi || gridded)
             for (auto* v : {&c.lower, &c.upper, &c.start})
-                if (v->size() == k + 1) {
-                    auto index = model.structured.blocks.back().offset;
-                    require((*v)[index] == 1., "units:trait!R is fixed at one");
-                    v->erase(v->begin() + static_cast<ptrdiff_t>(index));
-                }
+                if (v->size() == k + places.size())
+                    for (size_t j = places.size(); j-- > 0;) {
+                        require(
+                            (*v)[places[j]] == 1., variance_names[places[j]], " is fixed at one");
+                        v->erase(v->begin() + static_cast<ptrdiff_t>(places[j]));
+                    }
         for (auto& v : {&c.lower, &c.upper, &c.start})
             require(v->empty() || v->size() == k, "wrong variance vector length");
         require(k <= 2048 || !structured, "too many covariance parameters");
         require(c.equations.size() == k * c.rhs.size(), "one equation row per rhs");
+        // Covariances and correlations may be negative.
+        auto floor = [&](size_t j) {
+            return structured || (j < map.correlation.size() && map.correlation[j])
+                       ? -std::numeric_limits<double>::infinity()
+                       : 0.;
+        };
+        auto bounded = [&] {
+            for (size_t i = c.lower.size(); i < k; ++i)
+                c.lower.push_back(floor(i));
+        };
+        const bool partial = structured || gridded;
         for (size_t j = 0; j < k; ++j) {
             auto s = initial[j];
             if (s == "NA")
                 continue;
             if (c.start.empty())
-                c.start.assign(k, structured ? missing : 1.);
+                c.start.assign(k, partial ? missing : 1.);
             bool fix = s.rfind("F=", 0) == 0;
             bool positive = s.rfind("P=", 0) == 0;
-            if (fix || positive || (structured && s.rfind("U=", 0) == 0))
+            if (fix || positive || (partial && s.rfind("U=", 0) == 0))
                 s = s.substr(2);
-            if (structured && positive) {
-                if (c.lower.empty())
-                    c.lower.assign(k, -std::numeric_limits<double>::infinity());
+            if (partial && positive) {
+                bounded();
                 c.lower[j] = std::max(0., c.lower[j]);
             }
             c.start[j] = m::number(s);
             if (fix) {
-                if (c.lower.empty())
-                    c.lower.assign(k, structured ? -std::numeric_limits<double>::infinity() : 0.);
+                const double low = j < c.lower.size() ? c.lower[j] : floor(j);
+                require(c.start[j] >= low && (c.upper.empty() || c.start[j] <= c.upper[j]),
+                        "the value fixed by init is outside lower and upper");
+                bounded();
                 if (c.upper.empty())
                     c.upper.assign(k, std::numeric_limits<double>::infinity());
                 c.lower[j] = c.upper[j] = c.start[j];
@@ -1012,7 +1408,11 @@ public:
                             r.projected_score);
             return st;
         }
+        if (gridded)
+            spatial(map);
         diagnostics();
+        if (gridded)
+            residuals(map, *y);
         for (auto& t : random) {
             Codes().swap(t.codes);
             Vector().swap(t.multipliers);
@@ -1029,12 +1429,12 @@ public:
             auto formula = in.option("formula");
             in.finish();
             string label;
-            auto d = m::vpredict(model, variance_names, formula, label, explicit_scale);
+            auto d = m::vpredict(model, variance_names, formula, label, ones());
             r.set_string_vector("name", {label});
             r.set_scalar("estimate", d.value);
             r.set_scalar("se", d.se.value_or(missing));
-            if (explicit_scale)
-                d.gradient.insert(d.gradient.begin() + static_cast<ptrdiff_t>(scale_index()), 0);
+            for (size_t i : ones())
+                d.gradient.insert(d.gradient.begin() + static_cast<ptrdiff_t>(i), 0);
             col(r, "gradient", d.gradient);
         } else if (op == "predict" || op == "contrast") {
             auto classify = in.option("classify");
@@ -1163,11 +1563,17 @@ private:
                     require(f.levels.size() == fields.at(term.keys[term.vm]).levels.size(),
                             "unseen level in mbf requires a table entry");
                 size_t n = f.levels.size();
-                require(model.equations.offset.empty() || (!supplied && n == term.levels),
-                        "another relationship of this fit is a sparse inverse, so ",
+                const bool known = n == fields.at(term.keys[term.vm]).levels.size();
+                require(model.equations.offset.empty() || known,
+                        "a fit with a correlated residual or a sparse inverse needs every level of ",
                         term.name,
-                        " needs every level before the fit");
-                if (term.keys.size() == 1 && (supplied || n != term.levels)) {
+                        " before the fit");
+                if (supplied && known && !model.equations.offset.empty()) {
+                    require(term.keys.size() == 1,
+                            "supply a joint kernel only for a simple vm term");
+                    const auto K = kernel(*supplied, f, false, false);
+                    require(K == term.K, "query kernel changes training block");
+                } else if (term.keys.size() == 1 && (supplied || n != term.levels)) {
                     auto& K = kernels[j];
                     if (supplied) {
                         K = kernel(*supplied, f, false, false);
@@ -1487,7 +1893,13 @@ private:
         if (equations) {
             auto& state = m.equations;
             double bytes = static_cast<double>(r.required_bytes);
-            io(state.offset, bytes);
+            io(state.offset, state.fixed, state.start_likelihoods, bytes, s.held);
+            auto& v = s.variogram;
+            io(v.axes, v.trial, v.lag, v.pairs, v.value);
+            require(v.axes.size() <= 2 * s.strata && v.trial.size() == v.value.size()
+                        && v.lag.size() == v.value.size() * v.axes.size()
+                        && v.pairs.size() == v.value.size() && state.start_likelihoods.size() <= 5,
+                    "variogram");
             core::sparse::Factor::transfer(io, state.factor);
             for (auto& t : s.random)
                 io(t.sparse);
@@ -1514,7 +1926,8 @@ private:
                 const size_t w = s.blue_names.size(), k = m.variance.size(), f = m.free.size(),
                              p = qr.rank;
                 require(state.offset.back() == unknowns && m.blup.size() == unknowns
-                            && state.factor.restore() && state.factor.size() == unknowns + p,
+                            && state.factor.restore() && state.fixed >= unknowns
+                            && state.factor.size() == state.fixed + p,
                         "equation factor");
                 require(w && w <= 16384 && k && p <= w && d.origin.size() == w + 1
                             && d.scale.size() == w + 1 && qr.order.size() == w
@@ -1522,7 +1935,7 @@ private:
                             && m.blue.size() == w && m.coefficients.size() == p
                             && m.upper.size() == p * p && m.free_information.size() == product(f, f)
                             && m.directions.size() == product(f, k) && m.ai.size() == product(k, k)
-                            && s.variance_names.size() == k + s.explicit_scale && s.strata
+                            && s.variance_names.size() == k + s.ones().size() && s.strata
                             && s.strata <= k && c.first.size() == count,
                         "inference dimensions");
                 for (auto j : qr.order)
@@ -1538,7 +1951,12 @@ private:
                     require(c.first[j] == pos && t.groups && t.groups <= k, "component order");
                     pos += t.groups;
                 }
-                require(pos + s.strata == k, "component count");
+                require(
+                    pos + s.strata == k && (s.held.empty() || s.explicit_scale)
+                        && std::adjacent_find(s.held.begin(), s.held.end(), std::greater_equal<>())
+                               == s.held.end()
+                        && (s.held.empty() || s.held.back() < s.variance_names.size()),
+                    "component count");
                 check_fields(s);
             }
             return;

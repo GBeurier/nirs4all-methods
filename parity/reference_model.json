@@ -7005,6 +7005,32 @@
      "domain": "Animal model with the sparse inverse of a pedigree, ancestors without records, a fixed covariate and independent pens. REML components and effects of every animal.",
      "provenance": "Independent comparison, results only. benchmarks/cross_binding/breeding_references.py and parity/genomic/campaign.R",
      "lane": "extended"
+    },
+    {
+     "id": "r-nlme-field",
+     "language": "R",
+     "implementation": "nlme::gls",
+     "package": "nlme",
+     "version": "3.1-168",
+     "license": "GPL (>= 2)",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Residuals correlated along the rows of each column of a field, with holes and a skipped row. REML variance, correlation, fixed effects with standard errors and likelihood.",
+     "provenance": "Independent comparison, results only. benchmarks/cross_binding/breeding_references.py and parity/genomic/campaign.R",
+     "lane": "extended"
+    },
+    {
+     "id": "numpy-mixed-field",
+     "language": "Python",
+     "implementation": "NumPy dense covariance and GLS projection",
+     "package": "NumPy",
+     "version": "1.26.4",
+     "license": "BSD-3-Clause",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Residuals correlated along two axes of a field with holes, with and without an independent plot error. Fixed parameters, REML likelihood, genotype predictions and PEV.",
+     "provenance": "Separate reference calculation, results only. benchmarks/cross_binding/breeding_references.py",
+     "lane": "extended"
     }
    ],
    "secondaries": [],
@@ -7102,6 +7128,21 @@
      "metrics": [
       "variance",
       "animal"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent optimizer stopping criteria. Checked by benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-nlme-field-optimum",
+     "reference_id": "r-nlme-field",
+     "profiles": [
+      "stock-r-nlme-field-375",
+      "stock-r-nlme-field-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean",
+      "std_error"
      ],
      "max_abs_diff": 1e-05,
      "evidence": "Independent optimizer stopping criteria. Checked by benchmarks/cross_binding/tests/test_breeding_references.py."
