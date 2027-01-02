@@ -9,7 +9,7 @@ The fixture records Python fits and procedure outputs for comparison in
 R, JS/WASM and Rust. For serializable estimators all four bindings check
 that importing and exporting the state preserves every byte.
 
-**280 of 288 catalog entries covered.**
+**284 of 292 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -17,9 +17,9 @@ that importing and exporting the state preserves every byte.
 | augmentation | 40 | 40 |
 | diagnostics | 27 | 31 |
 | filters | 7 | 7 |
-| models | 51 | 52 |
+| models | 53 | 54 |
 | preprocessing | 73 | 73 |
-| selection | 29 | 29 |
+| selection | 31 | 31 |
 | splitters | 9 | 9 |
 | utilities | 20 | 22 |
 
@@ -149,6 +149,8 @@ that importing and exporting the state preserves every byte.
 | `models.ensembles.componentwise_boosting` | estimator | regressor | Fit and N4ME replay |
 | `models.ensembles.moment_stack` | not yet | - | - |
 | `models.ensembles.random_subspace_pls` | estimator | regressor | Fit and N4ME replay |
+| `models.genomic.gblup` | estimator | regressor | Fit and N4ME replay |
+| `models.genomic.rkhs` | estimator | regressor | Fit and N4ME replay |
 | `models.heads.pls_cox` | estimator | regressor | Fit and N4ME replay |
 | `models.heads.pls_glm` | estimator | regressor | Fit and N4ME replay |
 | `models.local.local_ridge` | procedure | generic | Run |
@@ -270,6 +272,8 @@ that importing and exporting the state preserves every byte.
 | `selection.emcuve` | estimator | selector | Fit and N4ME replay |
 | `selection.enpls_fs` | estimator | selector | Fit and N4ME replay |
 | `selection.ga` | estimator | selector | Fit and N4ME replay |
+| `selection.genomic.ld_prune` | estimator | selector | Fit and N4ME replay |
+| `selection.genomic.marker_qc` | estimator | selector | Fit and N4ME replay |
 | `selection.interval` | estimator | transformer | Fit and N4ME replay |
 | `selection.interval_select` | estimator | selector | Fit and N4ME replay |
 | `selection.ipw` | estimator | selector | Fit and N4ME replay |

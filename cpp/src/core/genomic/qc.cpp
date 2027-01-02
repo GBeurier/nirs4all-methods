@@ -41,7 +41,7 @@ n4m_status_t qc(const Calls& calls,
                 const int64_t* groups) noexcept {
     return guarded([&] {
         require(calls.valid() && !training.empty());
-        for (double x : {f.min_sample_rate, f.min_marker_rate, f.min_maf, f.min_hwe})
+        for (double x : {f.min_sample_rate, f.min_marker_rate, f.min_maf, f.min_hwe, f.max_missing})
             require(x >= 0 && x <= 1);
         require(f.min_maf <= .5);
         QC q;
@@ -122,9 +122,11 @@ n4m_status_t qc(const Calls& calls,
                                                      : std::numeric_limits<double>::quiet_NaN());
             q.hwe.push_back(p);
             unsigned reason = count ? (low == high ? constant : 0u) : no_calls;
-            if (rate < f.min_marker_rate)
+            if (rate < f.min_marker_rate
+                || number(q.rows.size() - count) / number(q.rows.size()) > f.max_missing)
                 reason |= low_rate;
-            if (std::min(freq, 1 - freq) < f.min_maf)
+            const long double alleles = static_cast<long double>(count) * ploidy;
+            if (count && static_cast<double>(std::min(sum, alleles - sum) / alleles) < f.min_maf)
                 reason |= rare;
             if (f.min_hwe > 0 && count) {
                 require(hard);

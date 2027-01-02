@@ -18,7 +18,7 @@ Transfer paired spectra between instruments using local wavelength regressions.
 
 **C ABI:** [`n4m_domain_adaptation_piecewise_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L251) · [`n4m_domain_adaptation_piecewise_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L254) · [`n4m_domain_adaptation_piecewise_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L256) · [`n4m_domain_adaptation_piecewise_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L262) · [`n4m_domain_adaptation_piecewise_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L259). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PiecewiseDirectStandardization(*, window_size=5, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7543).
+**Python (source-verified):** [`PiecewiseDirectStandardization(*, window_size=5, fit_intercept=True, ridge=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7614).
 
 ```python
 from n4m.roles import PiecewiseDirectStandardization
@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_piecewise_direct_standardization(window_size = 5L, fit_intercept = TRUE, ridge = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1905).
+**R (source-verified):** [`n4m_piecewise_direct_standardization(window_size = 5L, fit_intercept = TRUE, ridge = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1925).
 
 ```r
 library(n4m)
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`PiecewiseDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8196).
+**JavaScript / WASM (source-verified):** [`PiecewiseDirectStandardization.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8271).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

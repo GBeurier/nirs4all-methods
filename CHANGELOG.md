@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+The selector and regressor roles now offer marker quality control, LD pruning, GBLUP and Gaussian RKHS genomic prediction in all five languages.
+
 Fit models and pipelines again if you saved them with an earlier release of Methods. This release cannot load them.
 
 These corrections change results:

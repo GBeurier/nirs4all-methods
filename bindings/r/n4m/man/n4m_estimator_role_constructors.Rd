@@ -117,6 +117,8 @@
 \alias{n4m_boosting_pls}
 \alias{n4m_componentwise_boosting}
 \alias{n4m_random_subspace_pls}
+\alias{n4m_gblup}
+\alias{n4m_rkhs}
 \alias{n4m_pls_cox}
 \alias{n4m_pls_glm}
 \alias{n4m_local_ridge}
@@ -238,6 +240,8 @@
 \alias{n4m_emcuve}
 \alias{n4m_enpls_fs}
 \alias{n4m_ga}
+\alias{n4m_ld_prune}
+\alias{n4m_marker_qc}
 \alias{n4m_interval}
 \alias{n4m_interval_select}
 \alias{n4m_ipw}
@@ -399,6 +403,8 @@ n4m_bagging_pls(n_components = 2L, n_estimators = 50L, seed = NULL)
 n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)
 n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")
 n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)
+n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE)
+n4m_rkhs(gamma = 1.0, reml = TRUE)
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)
@@ -520,6 +526,8 @@ n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L,
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)
 n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, preset = "none")
+n4m_ld_prune(window_size = 50L, threshold = 0.8)
+n4m_marker_qc(min_maf = 0.0, max_missing = 1.0, min_hwe = 0.0)
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L, preset = "none")
@@ -628,6 +636,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{branches}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{bw_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{bw_lo}{Native parameter (int); defaults come from the n4m manifest.}
+\item{by_segment}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{c1}{Native parameter (double); defaults come from the n4m manifest.}
 \item{c2}{Native parameter (double); defaults come from the n4m manifest.}
 \item{categorical}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -852,6 +861,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{max_iter}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_level}{Native parameter (int); defaults come from the n4m manifest.}
+\item{max_missing}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_mixture_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_nan_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_samples}{Native parameter (int); defaults come from the n4m manifest.}
@@ -882,14 +892,17 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mcd_start}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_support_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mean_size_um}{Native parameter (double); defaults come from the n4m manifest.}
+\item{memory_limit}{Native parameter (int); defaults come from the n4m manifest.}
 \item{meta_intercept}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{meta_weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{metric}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{min_cluster_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_features}{Native parameter (int); defaults come from the n4m manifest.}
+\item{min_hwe}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_left}{Native parameter (double); defaults come from the n4m manifest.}
+\item{min_maf}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_observations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_path_length}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_samples}{Native parameter (int); defaults come from the n4m manifest.}
@@ -937,6 +950,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_parameters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_permutations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_predictive}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_probes}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_random_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_regions}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_repeats}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1060,6 +1074,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
+\item{relationship}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{reml}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{resampling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_centers}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1124,6 +1140,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{smoothing_kernel_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{snv}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{solver}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{solver_tol}{Native parameter (double); defaults come from the n4m manifest.}
 \item{source_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{sparse_alpha}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sparsity_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1352,6 +1369,8 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_boosting_pls}: \code{models.ensembles.boosting_pls} (regressor)
 \item \code{n4m_componentwise_boosting}: \code{models.ensembles.componentwise_boosting} (regressor)
 \item \code{n4m_random_subspace_pls}: \code{models.ensembles.random_subspace_pls} (regressor)
+\item \code{n4m_gblup}: \code{models.genomic.gblup} (regressor)
+\item \code{n4m_rkhs}: \code{models.genomic.rkhs} (regressor)
 \item \code{n4m_pls_cox}: \code{models.heads.pls_cox} (regressor)
 \item \code{n4m_pls_glm}: \code{models.heads.pls_glm} (regressor)
 \item \code{n4m_local_ridge}: \code{models.local.local_ridge} (generic)
@@ -1473,6 +1492,8 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_emcuve}: \code{selection.emcuve} (selector)
 \item \code{n4m_enpls_fs}: \code{selection.enpls_fs} (selector)
 \item \code{n4m_ga}: \code{selection.ga} (selector)
+\item \code{n4m_ld_prune}: \code{selection.genomic.ld_prune} (selector)
+\item \code{n4m_marker_qc}: \code{selection.genomic.marker_qc} (selector)
 \item \code{n4m_interval}: \code{selection.interval} (transformer)
 \item \code{n4m_interval_select}: \code{selection.interval_select} (selector)
 \item \code{n4m_ipw}: \code{selection.ipw} (selector)

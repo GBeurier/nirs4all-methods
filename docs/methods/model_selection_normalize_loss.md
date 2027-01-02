@@ -16,7 +16,7 @@ result = NormalizeLoss().run(losses, baseline)
 
 Match each loss to a positive baseline loss in the same row.
 
-**R (source-verified):** [`n4m_normalize_loss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1197).
+**R (source-verified):** [`n4m_normalize_loss()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1205).
 
 ```r
 library(n4m)

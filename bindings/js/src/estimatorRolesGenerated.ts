@@ -4569,6 +4569,81 @@ export class RandomSubspacePLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.ensembles.random_subspace_pls", RandomSubspacePLS);
 
+/** Parameters of GBLUP; unset values take the native defaults. */
+export interface GBLUPParams {
+    /** Default "additive". */
+    relationship?: "additive" | "standardized" | "additive_dominance" | "additive_epistasis";
+    /** Default false. */
+    by_segment?: boolean;
+    /** Default "exact". */
+    method?: "exact" | "approximate";
+    /** Default 32. */
+    n_probes?: number;
+    /** Default 1e-08. */
+    solver_tol?: number;
+    /** Default 500. */
+    max_iter?: number;
+    /** Default 375. */
+    random_state?: number;
+    /** Default 0. */
+    memory_limit?: number;
+    /** Default true. */
+    reml?: boolean;
+}
+
+/** Native `models.genomic.gblup` (regressor). */
+export class GBLUP extends NativeEstimator implements Regressor {
+    readonly methodId = "models.genomic.gblup";
+    readonly paramTypes = {
+        relationship: "enum",
+        by_segment: "bool",
+        method: "enum",
+        n_probes: "int",
+        solver_tol: "double",
+        max_iter: "int",
+        random_state: "int",
+        memory_limit: "int",
+        reml: "bool",
+    } as const;
+
+    constructor(params: GBLUPParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.genomic.gblup", GBLUP);
+
+/** Parameters of RKHS; unset values take the native defaults. */
+export interface RKHSParams {
+    /** Default 1. */
+    gamma?: number;
+    /** Default true. */
+    reml?: boolean;
+}
+
+/** Native `models.genomic.rkhs` (regressor). */
+export class RKHS extends NativeEstimator implements Regressor {
+    readonly methodId = "models.genomic.rkhs";
+    readonly paramTypes = {
+        gamma: "double",
+        reml: "bool",
+    } as const;
+
+    constructor(params: RKHSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.genomic.rkhs", RKHS);
+
 /** Parameters of PLSCox; unset values take the native defaults. */
 export interface PLSCoxParams {
     /** Default 2. */
@@ -8814,6 +8889,71 @@ export class GA extends NativeEstimator implements Selector {
     }
 }
 NativeMethod.register("selection.ga", GA);
+
+/** Parameters of LDPrune; unset values take the native defaults. */
+export interface LDPruneParams {
+    /** Default 50. */
+    window_size?: number;
+    /** Default 0.8. */
+    threshold?: number;
+}
+
+/** Native `selection.genomic.ld_prune` (selector). Required fit inputs: feature_groups. */
+export class LDPrune extends NativeEstimator implements Selector {
+    readonly methodId = "selection.genomic.ld_prune";
+    readonly paramTypes = {
+        window_size: "int",
+        threshold: "double",
+    } as const;
+
+    constructor(params: LDPruneParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+
+    selectedIndices(): number[] {
+        return this.selectedIndexArray();
+    }
+}
+NativeMethod.register("selection.genomic.ld_prune", LDPrune);
+
+/** Parameters of MarkerQC; unset values take the native defaults. */
+export interface MarkerQCParams {
+    /** Default 0. */
+    min_maf?: number;
+    /** Default 1. */
+    max_missing?: number;
+    /** Default 0. */
+    min_hwe?: number;
+}
+
+/** Native `selection.genomic.marker_qc` (selector). */
+export class MarkerQC extends NativeEstimator implements Selector {
+    readonly methodId = "selection.genomic.marker_qc";
+    readonly paramTypes = {
+        min_maf: "double",
+        max_missing: "double",
+        min_hwe: "double",
+    } as const;
+
+    constructor(params: MarkerQCParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+
+    selectedIndices(): number[] {
+        return this.selectedIndexArray();
+    }
+}
+NativeMethod.register("selection.genomic.marker_qc", MarkerQC);
 
 /** Parameters of IntervalGenerator; unset values take the native defaults. */
 export interface IntervalGeneratorParams {

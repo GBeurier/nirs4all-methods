@@ -31,7 +31,7 @@ X_aug = LocalClip().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L891).
+**R (source-verified):** [`n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L899).
 
 ```r
 library(n4m)

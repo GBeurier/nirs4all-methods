@@ -14,7 +14,7 @@ This operation has no declared tuning parameters.
 
 **C ABI:** [`n4m_transform_simple_scale_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L28) · [`n4m_transform_simple_scale_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L30) · [`n4m_transform_simple_scale_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6737).
+**Python (source-verified):** [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6808).
 
 ```python
 from n4m.roles import SimpleScale
@@ -26,7 +26,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_simple_scale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1737).
+**R (source-verified):** [`n4m_simple_scale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1757).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SimpleScale.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7300).
+**JavaScript / WASM (source-verified):** [`SimpleScale.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7375).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

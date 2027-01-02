@@ -52,7 +52,7 @@ Current implementation: [cpp/src/core/recursive_pls.cpp](https://github.com/GBeu
 
 **C ABI:** [`n4m_estimators_recursive_pls_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RecursivePLS(*, n_components=2, window_size=None, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5565).
+**Python (source-verified):** [`RecursivePLS(*, n_components=2, window_size=None, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5636).
 
 ```python
 from n4m.roles import RecursivePLS
@@ -65,7 +65,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1491).
+**R (source-verified):** [`n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1511).
 
 ```r
 library(n4m)
@@ -90,7 +90,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RecursivePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5976).
+**JavaScript / WASM (source-verified):** [`RecursivePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6051).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

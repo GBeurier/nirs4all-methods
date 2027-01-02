@@ -63,6 +63,8 @@ n4m_status_t predict(const Model&,
                      const Vector& fixed,
                      Vector& mean,
                      const Calls* reference = nullptr) noexcept;
+// Intercept-only point state needs the BLUE, without the reduced design or QR.
+n4m_status_t predict_intercept(const Model&, const Calls&, Vector&, const Calls*) noexcept;
 struct Prediction {
     Vector mean, pev, genetic_pev, reliability;  // NaN reliability at zero genetic prior
 };

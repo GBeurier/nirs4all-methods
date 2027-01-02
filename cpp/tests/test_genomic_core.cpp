@@ -307,6 +307,94 @@ struct Trial {
         return {30, 1, 10, view(ones, 1), y.data(), id.data(), nullptr, {}};
     }
 };
+// The public view repeats each genotype over weighted plots, in padded
+// column-major storage. The internal fit receives unique rows and incidence.
+void public_roles() {
+    Trial t;
+    Vector storage(4 * 61, -99), weights(30);
+    std::vector<int64_t> ids;
+    for (size_t i = 0; i < 30; ++i) {
+        ids.push_back(90 - static_cast<int64_t>(t.id[i]));
+        weights[i] = 1 + .25 * num(i % 5);
+        for (size_t j = 0; j < 4; ++j)
+            storage[j * 61 + 2 * i] = t.x[4 * t.id[i] + j];
+    }
+    auto d = t.data();
+    d.weight = weights.data();
+    n4m_context_t* ctx = nullptr;
+    REQUIRE_TEST(n4m_context_create(&ctx) == N4M_OK);
+    n4m_matrix_view_t x{}, y{}, pred{};
+    REQUIRE_TEST(n4m_matrix_view_init_rowmajor(&x, storage.data(), 30, 4, N4M_DTYPE_F64) == N4M_OK);
+    x.row_stride = 2;
+    x.col_stride = 61;
+    REQUIRE_TEST(n4m_matrix_view_init_rowmajor(&y, t.y.data(), 30, 1, N4M_DTYPE_F64) == N4M_OK);
+    Vector out(60, -12);
+    REQUIRE_TEST(n4m_matrix_view_init_rowmajor(&pred, out.data(), 30, 1, N4M_DTYPE_F64) == N4M_OK);
+    pred.row_stride = 2;
+    n4m_fit_inputs_v1_t in{};
+    in.struct_size = sizeof(in);
+    in.X = &x;
+    in.Y = &y;
+    in.groups = ids.data();
+    in.n_groups = 30;
+    in.sample_weight = weights.data();
+    in.n_sample_weight = 30;
+    for (auto k : {Kernel::additive,
+                   Kernel::standardized,
+                   Kernel::dominance,
+                   Kernel::epistasis,
+                   Kernel::gaussian}) {
+        bool gaussian = k == Kernel::gaussian;
+        const char* method = gaussian ? "models.genomic.rkhs" : "models.genomic.gblup";
+        std::vector<Spec> specs{{k, 1, {}}};
+        if (k == Kernel::dominance || k == Kernel::epistasis)
+            specs.insert(specs.begin(), Spec{});
+        Model model;
+        REQUIRE_TEST(fit(doses(t.x, 4), t.q, d, specs, {}, model) == N4M_OK);
+        int32_t index;
+        n4m_params_t* params = nullptr;
+        REQUIRE_TEST(n4m_method_find(method, &index) == N4M_OK);
+        REQUIRE_TEST(n4m_params_create(ctx, index, &params) == N4M_OK);
+        const char* relationships[] = {
+            "additive", "standardized", "additive_dominance", "additive_epistasis"};
+        if (!gaussian)
+            REQUIRE_TEST(
+                n4m_params_set_enum(params, "relationship", relationships[static_cast<int>(k)])
+                == N4M_OK);
+        n4m_estimator_t* est = nullptr;
+        REQUIRE_TEST(n4m_estimator_create(ctx, method, params, &est) == N4M_OK);
+        n4m_params_destroy(params);
+        REQUIRE_TEST(n4m_estimator_fit(ctx, est, &in) == N4M_OK);
+        const n4m_method_result_t* r = nullptr;
+        REQUIRE_TEST(n4m_estimator_fit_result(est, &r) == N4M_OK);
+        auto check = [&](const char* name, const Vector& v) {
+            const double* values = nullptr;
+            int64_t rows, cols;
+            REQUIRE_TEST(n4m_method_result_get_double_matrix(r, name, &values, &rows, &cols)
+                         == N4M_OK);
+            CHECK_TEST(Vector(values, values + rows * cols) == v);
+        };
+        check("variance", model.fit.variance);
+        check("blup", model.genetic);
+        check("frequency", t.q.frequency);
+        if (!gaussian)
+            check("marker_effects", model.effects.slope);
+        double ll;
+        REQUIRE_TEST(n4m_method_result_get_scalar(r, "likelihood", &ll) == N4M_OK);
+        CHECK_TEST(ll == model.fit.likelihood);
+        auto ref = doses(t.x, 4);
+        Vector expected;
+        REQUIRE_TEST(predict(model, ref, Vector(10, 1), expected, &ref) == N4M_OK);
+        REQUIRE_TEST(n4m_estimator_predict(ctx, est, &x, &pred) == N4M_OK);
+        for (size_t i = 0; i < 30; ++i) {
+            near(out[2 * i], expected[t.id[i]], 1e-13);
+            CHECK_TEST(out[2 * i + 1] == -12);
+        }
+        n4m_estimator_destroy(est);
+    }
+    n4m_context_destroy(ctx);
+}
+
 void regression() {
     Trial t;
     auto d = t.data();
@@ -719,6 +807,7 @@ int main(int argc, char** argv) {
     quality();
     thinning();
     relationships();
+    public_roles();
     regression();
     routes();
     isolation();

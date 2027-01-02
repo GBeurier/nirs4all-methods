@@ -1,0 +1,64 @@
+catalog_version: 1
+method_id: "models.genomic.rkhs"
+family: "models.genomic"
+category: "models"
+subcategory: "genomic"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/genomic_adapters.cpp"
+  - "cpp/src/core/genomic/prediction.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "rrBLUP"
+      version: "4.6.3"
+      function: "mixed.solve, A.mat"
+      doi_or_url: "https://cran.r-project.org/package=rrBLUP"
+  tolerances: []
+  profiles:
+    - id: "marker_panel_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R rrBLUP 4.6.3. GPL packages run separately for results only."
+      scenario: "48 plots, 10 loci and seven queries. REML at gamma 1 and ML at gamma 0.4."
+      output: "Predictions, variance components and log likelihood with matching constants."
+      metric: "Maximum scaled prediction error 9.24e-8, within 1e-5 for independent optimization. Maximum absolute differences in variance and log likelihood per degree of freedom below 2.05e-6 and 2.62e-13 respectively."
+      test: "benchmarks/cross_binding/tests/test_genomic_references.py:test_genomic_reference"
+bench:
+  bench_id: "models.genomic.rkhs"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Gianola and van Kaam (2008). Reproducing kernel Hilbert spaces regression methods for genomic assisted prediction of quantitative traits. DOI [10.1534/genetics.107.084285](https://doi.org/10.1534/genetics.107.084285)."
+notes: "Predict total genetic value with a Gaussian kernel on centered allele doses. Supply diploid doses in [0, 2] with NaN for missing calls."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "rkhs"
+  roles: "[regressor]"
+  state: "genomic"
+  inputs:
+    y: "required"
+    sample_weight: "optional"
+    groups: "optional"
+  params:
+    - name: "gamma"
+      type: "double"
+      default: 1.0
+      min: 0
+      recorded: true
+    - name: "reml"
+      type: "bool"
+      default: true
+fq_name: "n4m.estimators.regression.genomic.rkhs"
+leaf: "rkhs"
+legacy_ids:
+  - "models.genomic.rkhs"
+namespace: "estimators.regression.genomic"

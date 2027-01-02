@@ -43,7 +43,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1155).
+**R (source-verified):** [`n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1163).
 
 ```r
 library(n4m)

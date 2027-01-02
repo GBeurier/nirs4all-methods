@@ -84,7 +84,7 @@ Selected variables, coefficients, RMSECV and retained ratio per run.
 
 **C ABI:** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7944).
+**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8015).
 
 ```python
 from n4m.roles import CARS
@@ -96,7 +96,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1971).
+**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1991).
 
 ```r
 library(n4m)
@@ -120,7 +120,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8607).
+**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8682).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

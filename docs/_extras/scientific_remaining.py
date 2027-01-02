@@ -31,6 +31,92 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_genomic_gblup": _entry(
+        "Genomic best linear unbiased prediction",
+        "VanRaden (2008). Efficient methods to compute genomic predictions. DOI "
+        "[10.3168/jds.2007-0980](https://doi.org/10.3168/jds.2007-0980). Vitezica, Varona and "
+        "Legarra (2013). On the additive and dominant variance and covariance of individuals within "
+        "the genomic selection scope. [DOI](https://doi.org/10.1534/genetics.113.155176). Jiang and "
+        "Reif (2015). Modeling epistasis in genomic selection. "
+        "[DOI](https://doi.org/10.1534/genetics.115.177907).",
+        "Count each training genotype once when estimating frequencies. Replace missing "
+        "calls with training means and fit a variance for each relationship and the residual.",
+        "Use one row per plot and a single response. Pass a genotype identifier in groups for "
+        "repeated plots. Calls must agree within genotype, including the missing positions. "
+        "Withhold entire genotypes when evaluating prediction of new lines. Keep alleles and marker "
+        "order fixed. This fit includes a common intercept. Correct field effects separately when "
+        "necessary.",
+        "Read variance components in segment order, additive first for a pair, with the residual "
+        "last. Each row of blup gives one genetic term in first-genotype order. Marker effects "
+        "describe only the linear contribution. Exact sampling errors use inverse free average "
+        "information and are unavailable at active bounds or singular information. Approximate fits "
+        "report Monte Carlo errors separately from sampling errors. Compare several seeds before "
+        "interpreting small differences. These errors exclude truncation bias and residual solver "
+        "error.",
+        "Reduce weighted plots before solving. A single linear term can use the smaller marker "
+        "space. The linear state stores the intercept, training means and slopes. Nonlinear export "
+        "requires N4M_EXPORT_ALLOW_TRAINING_ROWS.",
+        _REPO + "cpp/src/core/genomic/prediction.cpp and " + _REPO + "parity/genomic/marker_roles.R",
+    ),
+    "models_genomic_rkhs": _entry(
+        "Gaussian reproducing kernel Hilbert space regression",
+        "Gianola and van Kaam (2008). Reproducing kernel Hilbert spaces regression methods for "
+        "genomic assisted prediction of quantitative traits. DOI "
+        "[10.1534/genetics.107.084285](https://doi.org/10.1534/genetics.107.084285).",
+        "Count each training genotype once when centering marker doses. Supply repeated genotype "
+        "identifiers in groups and relative plot precisions in sample_weight. Discard constant or "
+        "unobserved markers and fill missing calls with training means. A new row is compared with "
+        "the original training genotypes, whose marker values are included only in an explicitly "
+        "authorized export.",
+        "Use this regression when similar marker profiles may share nonlinear effects. Select the "
+        "bandwidth inside the training folds. Keep repeated plots of a genotype in the same fold. A "
+        "large inverse bandwidth can leave an unfamiliar candidate with almost no similarity to "
+        "training lines, so its prediction approaches the fitted intercept.",
+        "For example, at a normalized squared distance of one and gamma equal to one, similarity is "
+        "about 0.368. An identical marker profile has similarity one. The training BLUP is the "
+        "genetic part of the prediction. There is no single slope per marker. Compare held-out "
+        "predictions with an additive fit on exactly the same genotypes.",
+        "Diagonalize the scaled training covariance and use cross-kernel rows for new genotypes. "
+        "Export requires N4M_EXPORT_ALLOW_TRAINING_ROWS.",
+        _REPO + "cpp/src/core/genomic/prediction.cpp and " + _REPO + "parity/genomic/marker_roles.R",
+    ),
+    "selection_genomic_ld_prune": _entry(
+        "Local linkage disequilibrium pruning",
+        "Purcell et al. (2007). PLINK, a tool set for whole-genome association and population-based "
+        "linkage analyses. DOI [10.1086/519795](https://doi.org/10.1086/519795).",
+        "Ignore constant and unobserved loci. Scan once from left to right, advancing one eligible "
+        "locus at a time. Compare each locus with retained predecessors in the current window. "
+        "Reset the window at a chromosome change. Fit on training genotypes only. New rows keep "
+        "those columns and any missing calls.",
+        "Use a physically ordered panel when several loci tag the same inherited segment. Supply "
+        "chromosome labels in feature_groups and optionally positions in axis. Each chromosome "
+        "occupies one block. Positions must be nondecreasing within a block. Pruning depends on "
+        "this order.",
+        "For example, adjacent columns with doses (0, 1, 2) and (2, 1, 0) have squared correlation "
+        "one. At a threshold of 0.8 only the first survives on the same chromosome. Both survive "
+        "across a chromosome boundary. Different tie rules in other pruning software can change the "
+        "support.",
+        "Maintain a queue of centered retained columns within the current chromosome. gaston "
+        "supplies the squared correlations for an independent greedy scan.",
+        _REPO + "cpp/src/core/genomic/prune.cpp and " + _REPO + "parity/genomic/marker_roles.R",
+    ),
+    "selection_genomic_marker_qc": _entry(
+        "Diploid marker quality control",
+        "Wigginton, Cutler and Abecasis (2005). A note on exact tests of Hardy-Weinberg "
+        "equilibrium. DOI [10.1086/429864](https://doi.org/10.1086/429864).",
+        "Count the observed calls at each locus. Discard empty and constant columns, including "
+        "constant heterozygotes. Apply all three cutoffs to the remaining markers. The selected "
+        "columns stay in their original order and retain missing calls on transformation.",
+        "Fit once on the training genotypes in each fold. Use one row per genotype so replicated "
+        "plots do not change the allele counts. Supply doses from zero to two and mark missing "
+        "calls with NaN. Use the same allele and column order at prediction time.",
+        "A departure from Hardy–Weinberg equilibrium can reflect inbreeding or population "
+        "structure. In a panel of inbred lines, an equilibrium filter could discard informative "
+        "loci.",
+        "Accumulate observed counts over unique training records, then enumerate conditional "
+        "heterozygote probabilities from the mode.",
+        _REPO + "cpp/src/core/genomic/qc.cpp and " + _REPO + "parity/genomic/marker_roles.R",
+    ),
     "models_specialized_exponential_pls": _entry(
         "Recursive exponentially weighted partial least squares",
         "Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applications "

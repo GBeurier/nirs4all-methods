@@ -16,7 +16,7 @@ result = PairedBootstrap().run(scores)
 
 scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.
 
-**R (source-verified):** [`n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1041).
+**R (source-verified):** [`n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1049).
 
 ```r
 library(n4m)

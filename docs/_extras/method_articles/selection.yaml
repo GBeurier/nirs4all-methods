@@ -1059,3 +1059,63 @@ selection.wvc_threshold:
     The comparison uses plsVarSel 0.10.0 `WVC_pls` with the same fixed threshold.
   validation: >-
     The fit fails if thresholding leaves no nonzero weight for a component.
+
+selection.genomic.marker_qc:
+  purpose: Remove uninformative or poorly called diploid markers before fitting a genomic model.
+  when_to_use: |-
+    Fit once on the training genotypes in each fold. Use one row per genotype so replicated plots
+    do not change the allele counts. Supply doses from zero to two and mark missing calls with NaN.
+    Use the same allele and column order at prediction time.
+
+    A departure from Hardy–Weinberg equilibrium can reflect inbreeding or population structure.
+    In a panel of inbred lines, an equilibrium filter could discard informative loci.
+  principle: >-
+    Count the observed calls at each locus. Discard empty and constant columns, including constant
+    heterozygotes. Apply all three cutoffs to the remaining markers. The selected columns stay in
+    their original order and retain missing calls on transformation.
+  mathematics: |-
+    With $n$ training rows and $c$ observed doses $x_i$, the counted allele has frequency
+    $p=\sum_i x_i/(2c)$. Retain loci with minor frequency $\min(p,1-p)$ at least the lower limit
+    and missing fraction $(n-c)/n$ at most the upper limit.
+
+    For integer calls let $r$ be the minor allele count. Given $r$, the relative probability of
+    $h$ heterozygotes is $w_h=2^h/(h!a!b!)$, where $a=(r-h)/2$ and $b=c-a-h$ count the two
+    homozygotes. Sum over nonnegative integer counts. The two-sided exact probability is
+    $\sum_{h:w_h\le w_H}w_h/\sum_h w_h$ for the observed count $H$.
+  quantitative: true
+  parameters:
+    min_maf: Minimum frequency of the less common allele among observed calls.
+    max_missing: Largest permitted fraction of missing calls at one locus.
+    min_hwe: Minimum exact equilibrium probability. A positive cutoff requires integer calls.
+  validation: |-
+    For example, doses 0, 1, 2 and one missing call give a minor frequency of 0.5 and a missing
+    fraction of 0.25. A missing limit of 0.2 removes this marker. Inspect the training frequencies,
+    call rates and equilibrium probabilities alongside the retained indices. The rejection flags
+    are 1 for no calls, 2 for a constant marker, 4 for low call rate, 8 for low frequency and 16 for
+    disequilibrium. Several flags may apply.
+
+selection.genomic.ld_prune:
+  purpose: Thin a marker panel by removing locally redundant allele counts within each chromosome.
+  when_to_use: |-
+    Use a physically ordered panel when several loci tag the same inherited segment. Supply
+    chromosome labels in feature_groups and optionally positions in axis. Each chromosome occupies
+    one block. Positions must be nondecreasing within a block. Pruning depends on this order.
+  principle: >-
+    Ignore constant and unobserved loci. Scan once from left to right, advancing one eligible locus
+    at a time. Compare each locus with retained predecessors in the current window. Reset the window
+    at a chromosome change. Fit on training genotypes only. New rows keep those columns and any
+    missing calls.
+  mathematics: |-
+    Let $m_{ij}=x_{ij}-\bar x_j$ for observed dose $x_{ij}$ of training genotype $i$ at locus $j$.
+    The mean $\bar x_j$ uses observed calls. Set $m_{ij}=0$ at missing calls. With $m_j$ denoting
+    the column, compute $r_{jk}^2=(m_j^T m_k)^2/[(m_j^T m_j)(m_k^T m_k)]$.
+    Discard $j$ if any retained locus $k$ on the same chromosome satisfies $0<j-k<w$ and
+    $r_{jk}^2>t$, where $w$ is the window size and $t$ the threshold.
+  quantitative: true
+  parameters:
+    window_size: Number of eligible loci including the current one. One disables pairwise removal.
+    threshold: Largest squared Pearson correlation retained. Equality keeps the later marker.
+  validation: |-
+    For example, adjacent columns with doses (0, 1, 2) and (2, 1, 0) have squared correlation one.
+    At a threshold of 0.8 only the first survives on the same chromosome. Both survive across a
+    chromosome boundary. Different tie rules in other pruning software can change the support.

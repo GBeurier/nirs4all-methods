@@ -58,7 +58,7 @@ Comparison with [OmicsPLS::o2m](https://doi.org/10.1186/s12859-018-2371-3).
 
 The default component counts require at least four columns in each block.
 
-**Python (source-verified):** [`O2PLS(*, n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4478).
+**Python (source-verified):** [`O2PLS(*, n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4549).
 
 ```python
 from n4m.roles import O2PLS
@@ -70,7 +70,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. The default fit needs at least four columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1311).
+**R (source-verified):** [`n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1331).
 
 ```r
 library(n4m)
@@ -94,7 +94,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. The default fit needs at least four columns in each block.
 
-**JavaScript / WASM (source-verified):** [`O2PLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4808).
+**JavaScript / WASM (source-verified):** [`O2PLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4883).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from benchmarks.cross_binding import genomic_references as genomic
 from benchmarks.cross_binding.fixture_domain import classify
 from campaign import read, write
 from measure import (
@@ -152,6 +153,9 @@ LOCAL_BLEND = 407
 
 def design(name, package, seed):
     """Use a smooth band design and a separate dense, full-rank design."""
+    if name in genomic.NAMES:
+        args = genomic.design(name, seed)
+        return classify(args[2]), *args
     if package == "fastPLS":
         # The linear branch in fastPLS operates on X, unlike its Gram branches.
         rng = np.random.default_rng(seed // 10)
@@ -297,6 +301,8 @@ def koopman_rows(seed):
 
 def fit_operands(name, seed):
     """Inputs of the fit beside X and y."""
+    if name in genomic.NAMES:
+        return genomic.operands(name)
     if name == "paired_bootstrap" and PAIRED[seed][0]:
         return {"groups": models(seed)[2]}
     if name != "koopman_pls":
@@ -529,6 +535,8 @@ def javascript_bundle():
 
 
 def stock(spec, name, x, y, query, params, bundle, browser, **operands):
+    if spec["id"] in genomic.PROFILES:
+        return genomic.stock(name, x, y, query, params, **operands)
     sdk = host(spec)
     package = spec.get("package") or {
         "python-local-ridge-gram": "numpy",
@@ -617,6 +625,8 @@ def native(method, role, params, x, y, query, **operands):
     if role == "interval":
         return model.run(x, y, **operands)[role]
     model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
+    if role == "selected_indices":
+        return model.selected_indices_
     if role == "predict_proba":
         return model.predict_proba(query)
     return (
@@ -699,6 +709,8 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
 
 
 def designs(spec):
+    if spec["id"] in genomic.PROFILES:
+        return genomic.PROFILES[spec["id"]][1]
     if spec["id"] == "python-sklearn-pls-canonical":
         return (403, 404, 819)
     if spec.get("package") == "fastPLS":
@@ -790,9 +802,12 @@ def executor(sdk, stack, bundle):
                 request["eval"] = {"X": mat(query)}
             else:
                 inputs["X_target"] = mat(query)
-        recipe, ids, kind = prepare(
-            dict(method=method, request=request), entries[method]
-        )
+        task = dict(method=method, request=request)
+        if role == "selected_indices":
+            request["roles"] = ["selector"]
+        if params.get("relationship") == "additive_dominance":
+            task["retention"] = True
+        recipe, ids, kind = prepare(task, entries[method])
         key = hashlib.sha256(
             json.dumps(recipe, sort_keys=True, allow_nan=False).encode()
         ).hexdigest()

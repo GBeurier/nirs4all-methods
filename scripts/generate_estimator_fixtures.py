@@ -316,13 +316,17 @@ def build_fixture() -> dict:
         target = labels if issubclass(cls, roles.NativeClassifier) else y
         if method_id in TARGETS:
             target = targets[TARGETS[method_id]]
-        est = cls(**params).fit(X, target, **fit_inputs(cls, X_target))
+        no_target = not roles.method_info(method_id).inputs[0] and not issubclass(
+            cls, roles.NativeClassifier
+        )
+        est = cls(**params).fit(X, None if no_target else target, **fit_inputs(cls, X_target))
         serializable = roles.method_info(method_id).capabilities & CAP_SERIALIZABLE
         case = {
             "method_id": method_id,
             "fit_inputs": sorted(fit_inputs(cls, X_target)),
             "params": params,
             **({"y": TARGETS[method_id]} if method_id in TARGETS else {}),
+            **({"no_target": True} if no_target else {}),
             # Filters are train-only; the X-outlier state is not serializable.
             "n4me_base64": (
                 base64.b64encode(est.to_n4me(allow_training_rows=True)).decode()
@@ -483,6 +487,8 @@ def render_r(doc: dict) -> str:
             f"    fit_inputs = c({inputs})",
             f"    params = list({params})",
         ]
+        if case.get("no_target"):
+            fields.append("    no_target = TRUE")
         if "writer_abi" in case:
             major, minor, patch = case["writer_abi"].split(".")
             fields.append(f"    writer_abi = c({major}L, {minor}L, {patch}L)")

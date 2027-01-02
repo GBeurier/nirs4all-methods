@@ -119,6 +119,8 @@
   "models.ensembles.boosting_pls" = c("regressor"),
   "models.ensembles.componentwise_boosting" = c("regressor"),
   "models.ensembles.random_subspace_pls" = c("regressor"),
+  "models.genomic.gblup" = c("regressor"),
+  "models.genomic.rkhs" = c("regressor"),
   "models.heads.pls_cox" = c("regressor"),
   "models.heads.pls_glm" = c("regressor"),
   "models.local.local_ridge" = c("generic"),
@@ -240,6 +242,8 @@
   "selection.emcuve" = c("selector"),
   "selection.enpls_fs" = c("selector"),
   "selection.ga" = c("selector"),
+  "selection.genomic.ld_prune" = c("selector"),
+  "selection.genomic.marker_qc" = c("selector"),
   "selection.interval" = c("transformer"),
   "selection.interval_select" = c("selector"),
   "selection.ipw" = c("selector"),
@@ -402,6 +406,8 @@
   "models.ensembles.boosting_pls" = "n4m_boosting_pls",
   "models.ensembles.componentwise_boosting" = "n4m_componentwise_boosting",
   "models.ensembles.random_subspace_pls" = "n4m_random_subspace_pls",
+  "models.genomic.gblup" = "n4m_gblup",
+  "models.genomic.rkhs" = "n4m_rkhs",
   "models.heads.pls_cox" = "n4m_pls_cox",
   "models.heads.pls_glm" = "n4m_pls_glm",
   "models.local.local_ridge" = "n4m_local_ridge",
@@ -523,6 +529,8 @@
   "selection.emcuve" = "n4m_emcuve",
   "selection.enpls_fs" = "n4m_enpls_fs",
   "selection.ga" = "n4m_ga",
+  "selection.genomic.ld_prune" = "n4m_ld_prune",
+  "selection.genomic.marker_qc" = "n4m_marker_qc",
   "selection.interval" = "n4m_interval",
   "selection.interval_select" = "n4m_interval_select",
   "selection.ipw" = "n4m_ipw",
@@ -1266,6 +1274,18 @@ n4m_random_subspace_pls <- function(n_components = 2L, n_estimators = 50L, featu
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_gblup <- function(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE) {
+  .n4m_estimator("models.genomic.gblup", c("regressor"), list(relationship = relationship, by_segment = by_segment, method = method, n_probes = n_probes, solver_tol = solver_tol, max_iter = max_iter, random_state = random_state, memory_limit = memory_limit, reml = reml))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_rkhs <- function(gamma = 1.0, reml = TRUE) {
+  .n4m_estimator("models.genomic.rkhs", c("regressor"), list(gamma = gamma, reml = reml))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_pls_cox <- function(n_components = 2L, max_iter = 50L, tol = 1e-10) {
   .n4m_estimator("models.heads.pls_cox", c("regressor"), list(n_components = n_components, max_iter = max_iter, tol = tol))
 }
@@ -1988,6 +2008,18 @@ n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_run
 #' @export
 n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, preset = "none") {
   .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, procedure = procedure, binary_population_size = binary_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, preset = preset))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_ld_prune <- function(window_size = 50L, threshold = 0.8) {
+  .n4m_estimator("selection.genomic.ld_prune", c("selector"), list(window_size = window_size, threshold = threshold))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_marker_qc <- function(min_maf = 0.0, max_missing = 1.0, min_hwe = 0.0) {
+  .n4m_estimator("selection.genomic.marker_qc", c("selector"), list(min_maf = min_maf, max_missing = max_missing, min_hwe = min_hwe))
 }
 
 #' @rdname n4m_estimator_role_constructors

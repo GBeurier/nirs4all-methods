@@ -4260,6 +4260,77 @@ class RandomSubspacePLS(NativeRegressor):
         self.seed = seed
 
 
+class GBLUP(NativeRegressor):
+    """Native ``models.genomic.gblup`` (regressor)."""
+
+    _method_id = "models.genomic.gblup"
+    _param_types: ClassVar[dict[str, str]] = {
+        "relationship": "enum",
+        "by_segment": "bool",
+        "method": "enum",
+        "n_probes": "int",
+        "solver_tol": "double",
+        "max_iter": "int",
+        "random_state": "int",
+        "memory_limit": "int",
+        "reml": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "relationship": (
+            "additive",
+            "standardized",
+            "additive_dominance",
+            "additive_epistasis",
+        ),
+        "method": (
+            "exact",
+            "approximate",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        relationship="additive",
+        by_segment=False,
+        method="exact",
+        n_probes=32,
+        solver_tol=1e-08,
+        max_iter=500,
+        random_state=375,
+        memory_limit=0,
+        reml=True,
+    ) -> None:
+        self.relationship = relationship
+        self.by_segment = by_segment
+        self.method = method
+        self.n_probes = n_probes
+        self.solver_tol = solver_tol
+        self.max_iter = max_iter
+        self.random_state = random_state
+        self.memory_limit = memory_limit
+        self.reml = reml
+
+
+class RKHS(NativeRegressor):
+    """Native ``models.genomic.rkhs`` (regressor)."""
+
+    _method_id = "models.genomic.rkhs"
+    _param_types: ClassVar[dict[str, str]] = {
+        "gamma": "double",
+        "reml": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        gamma=1,
+        reml=True,
+    ) -> None:
+        self.gamma = gamma
+        self.reml = reml
+
+
 class PLSCox(NativeRegressor):
     """Native ``models.heads.pls_cox`` (regressor)."""
 
@@ -8197,6 +8268,50 @@ class GA(NativeSelector):
         self.preset = preset
 
 
+class LDPrune(NativeSelector):
+    """Native ``selection.genomic.ld_prune`` (selector).
+
+    Required fit inputs: feature_groups.
+    """
+
+    _method_id = "selection.genomic.ld_prune"
+    _param_types: ClassVar[dict[str, str]] = {
+        "window_size": "int",
+        "threshold": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        window_size=50,
+        threshold=0.8,
+    ) -> None:
+        self.window_size = window_size
+        self.threshold = threshold
+
+
+class MarkerQC(NativeSelector):
+    """Native ``selection.genomic.marker_qc`` (selector)."""
+
+    _method_id = "selection.genomic.marker_qc"
+    _param_types: ClassVar[dict[str, str]] = {
+        "min_maf": "double",
+        "max_missing": "double",
+        "min_hwe": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        min_maf=0,
+        max_missing=1,
+        min_hwe=0,
+    ) -> None:
+        self.min_maf = min_maf
+        self.max_missing = max_missing
+        self.min_hwe = min_hwe
+
+
 class IntervalGenerator(NativeTransformer):
     """Native ``selection.interval`` (transformer)."""
 
@@ -9821,6 +9936,7 @@ __all__ = [
     "EMSC",
     "EPO",
     "GA",
+    "GBLUP",
     "GPRPLS",
     "IPW",
     "IRF",
@@ -9846,6 +9962,7 @@ __all__ = [
     "POPPLS",
     "PSO",
     "REP",
+    "RKHS",
     "RNV",
     "ROSA",
     "SCARS",
@@ -9959,6 +10076,7 @@ __all__ = [
     "KernelRosipalTrejo",
     "KoopmanPLS",
     "KubelkaMunk",
+    "LDPrune",
     "LinearDrift",
     "LinearRidgeGrid",
     "LinearStackCompress",
@@ -9973,6 +10091,7 @@ __all__ = [
     "LogTransform",
     "MBPLSStandardizedSIMPLS",
     "MagnitudeWarp",
+    "MarkerQC",
     "MissingAwareNIPALS",
     "Mixup",
     "ModPoly",

@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **288** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. See the [scientific reference index](scientific-references.md) for sources.
+Browse **292** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -165,6 +165,8 @@ models_classification_opls_da
 models_classification_pls_da
 models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
+models_genomic_gblup
+models_genomic_rkhs
 models_local_local_ridge
 models_neural_multibranch_regressor
 models_pls_dynamic_pls
@@ -286,6 +288,8 @@ rosa
 scars_select
 scientific-references
 selection_enpls_fs
+selection_genomic_ld_prune
+selection_genomic_marker_qc
 selection_swpa_pls
 shaving_select
 sipls_select
@@ -467,6 +471,8 @@ wvc_threshold_select
 | [`rosa`](rosa.md) | `models.multiblock.rosa` | `n4m.roles.ROSA` |
 | [`so_pls`](so_pls.md) | `models.multiblock.so_pls` | `n4m.roles.SOPLS` |
 | [`multibranch_regressor`](models_neural_multibranch_regressor.md) | `models.neural.multibranch_regressor` | `n4m.roles.MultibranchRegressor` |
+| [`gblup`](models_genomic_gblup.md) | `models.genomic.gblup` | `n4m.roles.GBLUP` |
+| [`rkhs`](models_genomic_rkhs.md) | `models.genomic.rkhs` | `n4m.roles.RKHS` |
 | [`pls_glm`](pls_glm.md) | `models.heads.pls_glm` | `n4m.roles.PLSGLM` |
 | [`gpr_pls`](gpr_pls.md) | `models.specialized.gpr_pls` | `n4m.roles.GPRPLS` |
 | [`kernel_pls`](kernel_pls_rbf.md) | `models.pls.kernel` | `n4m.roles.KernelPLS` |
@@ -503,6 +509,8 @@ wvc_threshold_select
 |---|---|---|
 | [`correlation`](filter_correlation.md) | `filters.correlation` | `n4m.roles.CorrelationFilter` |
 | [`variance`](filter_variance.md) | `filters.variance` | `n4m.roles.VarianceFilter` |
+| [`ld_prune`](selection_genomic_ld_prune.md) | `selection.genomic.ld_prune` | `n4m.roles.LDPrune` |
+| [`marker_qc`](selection_genomic_marker_qc.md) | `selection.genomic.marker_qc` | `n4m.roles.MarkerQC` |
 | [`interval`](interval_generator.md) | `selection.interval` | `n4m.roles.IntervalGenerator` |
 | [`variable_select`](variable_select_vip.md) | `selection.variable_select` | `n4m.roles.VariableSelect` |
 | [`bipls`](bipls_select.md) | `selection.bipls` | `n4m.roles.BiPLS` |

@@ -117,6 +117,14 @@ def materialize(steps):
     source = data["sources"][0]
     ids = data["sample_ids"]
     x = source["array"]["values"]
+    if ".genomic." in name:
+        import random
+
+        rng = random.Random(375)
+        # Repeated genotypes with independent plot errors in both halves.
+        panel = [[rng.randrange(3) for _ in range(width)] for _ in range(n // 4)]
+        x[:] = [panel[i % len(panel)] for i in range(n)]
+        data["y"]["values"] = [r[0] - 1.5 * r[2] + rng.gauss(0, 0.5) for r in x]
     if name in SHAPES:
         y = [sum((j % 3 + 1) * v for j, v in enumerate(row[:8])) for row in x]
         data["y"]["values"] = y

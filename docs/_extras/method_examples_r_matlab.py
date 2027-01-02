@@ -247,6 +247,8 @@ def _inputs(mid, estimator, role, params):
     )
     if fitted and role != "sample_filter":
         hint = "Use training and new spectra with the same columns in the same order."
+    if ".genomic." in mid:
+        hint = "Supply marker doses from 0 to 2, with the same markers in the same order for new samples."
     x, hint = _INPUTS.get(mid, (x, hint))
     hints = [hint]
     y = "y_train" if train else "y"

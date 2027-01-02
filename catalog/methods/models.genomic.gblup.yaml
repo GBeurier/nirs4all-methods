@@ -1,0 +1,132 @@
+catalog_version: 1
+method_id: "models.genomic.gblup"
+family: "models.genomic"
+category: "models"
+subcategory: "genomic"
+since_abi: "2.32.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/genomic_adapters.cpp"
+  - "cpp/src/core/genomic/prediction.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "rrBLUP"
+      version: "4.6.3"
+      function: "mixed.solve, A.mat"
+      doi_or_url: "https://cran.r-project.org/package=rrBLUP"
+    - library: "AGHmatrix"
+      version: "3.0.3"
+      function: "Gmatrix"
+      doi_or_url: "https://cran.r-project.org/package=AGHmatrix"
+    - library: "sommer"
+      version: "4.5.32"
+      function: "mmes"
+      doi_or_url: "https://cran.r-project.org/package=sommer"
+  tolerances: []
+  profiles:
+    - id: "marker_panel_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R rrBLUP 4.6.3, AGHmatrix 3.0.3, sommer 4.5.32. GPL packages run separately for results only."
+      scenario: "48 plots, 10 loci and seven queries. Additive ML and REML, standardized REML and additive plus dominance REML."
+      output: "Predictions, variance components and log likelihood with matching constants."
+      metric: "Maximum scaled error 4.42e-8 for rrBLUP and 2.56e-8 for sommer with AGHmatrix, within 1e-5 for independent optimization. Maximum absolute differences in variance and log likelihood per degree of freedom below 2.93e-7 and 7.41e-16 respectively."
+      test: "benchmarks/cross_binding/tests/test_genomic_references.py:test_genomic_reference"
+    - id: "marker_approximation_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Exact restricted likelihood on the same panel and measured solver residuals."
+      scenario: "Missing doses and one additive term, 32 probes, seeds 375 through 380."
+      output: "Variance components and log likelihood relative to their Monte Carlo standard errors."
+      metric: "Maximum standardized difference 2.81 for variance and 2.35 for log likelihood. Both below 3."
+      test: "bindings/python/tests/test_genomic_roles.py:test_probe_errors_against_exact_reml"
+bench:
+  bench_id: "models.genomic.gblup"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "VanRaden (2008). Efficient methods to compute genomic predictions. DOI [10.3168/jds.2007-0980](https://doi.org/10.3168/jds.2007-0980)."
+  - "Vitezica, Varona and Legarra (2013). On the additive and dominant variance and covariance of individuals within the genomic selection scope. [DOI](https://doi.org/10.1534/genetics.113.155176)."
+  - "Jiang and Reif (2015). Modeling epistasis in genomic selection. [DOI](https://doi.org/10.1534/genetics.115.177907)."
+notes: "Estimate genomic breeding values from marker relationships with a common intercept and relative plot precisions. Supply diploid doses in [0, 2] with NaN for missing calls."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "gblup"
+  roles: "[regressor]"
+  state: "genomic"
+  inputs:
+    y: "required"
+    sample_weight: "optional"
+    groups: "optional"
+    feature_groups: "optional"
+  required_inputs_when:
+    - input: "feature_groups"
+      parameter: "by_segment"
+      values: "[true]"
+  params:
+    - name: "relationship"
+      type: "enum"
+      choices: "[additive, standardized, additive_dominance, additive_epistasis]"
+      default: "additive"
+      recorded: true
+    - name: "by_segment"
+      type: "bool"
+      default: false
+    - name: "method"
+      type: "enum"
+      choices: "[exact, approximate]"
+      default: "exact"
+    - name: "n_probes"
+      type: "int"
+      default: 32
+      min: 2
+      max: 2147483646
+      active_when:
+        parameter: "method"
+        values: "[approximate]"
+    - name: "solver_tol"
+      type: "double"
+      default: 1e-08
+      min: 0
+      max: 1
+      active_when:
+        parameter: "method"
+        values: "[approximate]"
+    - name: "max_iter"
+      type: "int"
+      default: 500
+      min: 1
+      max: 2147483647
+      active_when:
+        parameter: "method"
+        values: "[approximate]"
+    - name: "random_state"
+      type: "int"
+      default: 375
+      min: 0
+      active_when:
+        parameter: "method"
+        values: "[approximate]"
+    - name: "memory_limit"
+      type: "int"
+      default: 0
+      min: 0
+      active_when:
+        parameter: "method"
+        values: "[exact]"
+    - name: "reml"
+      type: "bool"
+      default: true
+fq_name: "n4m.estimators.regression.genomic.gblup"
+leaf: "gblup"
+legacy_ids:
+  - "models.genomic.gblup"
+namespace: "estimators.regression.genomic"

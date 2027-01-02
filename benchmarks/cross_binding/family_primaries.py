@@ -11,6 +11,10 @@ import numpy as np
 # One direct comparison per method, in addition to the complete owning suite.
 # The terminal field specifies the external observable, including its coordinates.
 PRIMARY = {
+    "models.genomic.gblup": ("rrBLUP", "predict"),
+    "models.genomic.rkhs": ("rrBLUP", "predict"),
+    "selection.genomic.marker_qc": ("gaston", "selected_indices"),
+    "selection.genomic.ld_prune": ("gaston", "selected_indices"),
     "aom_pop.aom_pls_da": ("NumPy, R pls and scikit-learn", "decision_function"),
     "aom_pop.aom_ridge_classifier": ("NumPy and scikit-learn", "decision_function"),
     "diagnostics.classification_metrics": ("sklearn.metrics.roc_auc_score", "roc_auc"),
@@ -39,7 +43,7 @@ PRIMARY = {
 
 
 def reference_language(source):
-    if source in {"ropls", "mboost", "rchemo", "spls", "enpls", "plsVarSel"}:
+    if source in {"rrBLUP", "gaston", "ropls", "mboost", "rchemo", "spls", "enpls", "plsVarSel"}:
         return "R"
     if source in {"Rabatel MATLAB via Octave", "authors' spa.m"}:
         return "Octave"
@@ -132,11 +136,15 @@ def comparison(method, native, expected):
         method.startswith("selection.") or method == "models.sparse.sparse_pls_da"
     )
     tol = 0 if discrete else 1e-12
+    # The marker profile compares independently optimized likelihoods.
+    atol = 1e-5 if method.startswith("models.genomic.") else tol
+    if method.startswith("models.genomic."):
+        tol = 0
     if (
         native.shape != expected.shape
         or not native.size
         or not np.isfinite(expected).all()
-        or not np.allclose(native, expected, rtol=tol, atol=tol)
+        or not np.allclose(native, expected, rtol=tol, atol=atol)
     ):
         raise ValueError(
             f"{method}: standalone output differs from {PRIMARY[method][0]}"
@@ -147,7 +155,7 @@ def comparison(method, native, expected):
         "status": "pass",
         "metric": "elementwise_allclose",
         "output": PRIMARY[method][1],
-        "atol": tol,
+        "atol": atol,
         "rtol": tol,
         "max_absolute_delta": float(np.max(np.abs(native - expected))),
     }

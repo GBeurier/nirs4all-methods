@@ -171,6 +171,9 @@ def test_classes_expose_exactly_their_role_interfaces(cls):
 @pytest.mark.parametrize("cls", REGRESSORS, ids=lambda c: c.__name__)
 def test_fit_predict_roundtrip(cls, data):
     X, y, X_test, X_target, y_test = data
+    if cls in (roles.GBLUP, roles.RKHS):
+        scale = np.abs(X).max() + np.abs(X_test).max()
+        X, X_test = 1 + X / scale, 1 + X_test / scale
     # PLS-Cox reads (time, event): times fall with y, so the risk score rises with it.
     target = (
         np.column_stack([np.exp(-0.3 * y), np.arange(y.size) % 4 != 0])
@@ -210,7 +213,7 @@ def test_unused_and_missing_inputs_are_refused(cls, data):
     X, y, _, X_target, _ = data
     with pytest.raises(N4MError, match="not used by this method"):
         # Koopman PLS reads groups: they name its time series.
-        unused = "axis" if cls is roles.KoopmanPLS else "groups"
+        unused = "axis" if roles.method_info(cls._method_id).inputs[3] else "groups"
         size = X.shape[1] if unused == "axis" else X.shape[0]
         build(cls).fit(X, y, **{unused: np.arange(size)}, **fit_kwargs(cls, X_target))
     if fit_kwargs(cls, X_target):
@@ -528,7 +531,10 @@ def selector(cls):
 @pytest.mark.parametrize("cls", SELECTORS, ids=lambda c: c.__name__)
 def test_selector_roundtrip(cls, data):
     X, y, X_test, _, _ = data
-    est = selector(cls).fit(X, y)
+    if not roles.method_info(cls._method_id).inputs[0]:
+        X, X_test = 1 + np.tanh(X), 1 + np.tanh(X_test)
+        y = None
+    est = selector(cls).fit(X, y, **fit_kwargs(cls, None))
     idx = est.selected_indices_
     assert len(set(idx.tolist())) == idx.size > 0
     np.testing.assert_array_equal(est.get_support(indices=True), np.sort(idx))
@@ -1463,6 +1469,7 @@ def test_conditional_input_requirements_from_the_manifest():
         "diagnostics.paired_bootstrap",
         "diagnostics.permanova",
         "diagnostics.spectral_reference_qc",
+        "models.genomic.gblup",
         "preprocessing.orthogonalization.epo",
     }
 
@@ -1800,7 +1807,10 @@ def test_selection_outputs(data, labelled):
         observed = set()
         for settings in [{}, *variants.get(name, [])]:
             est = selector(cls) if cls in SELECTORS else build(cls)
-            est.set_params(**settings).fit(X, target, **fit_kwargs(cls, X_target))
+            features = X
+            if method["inputs"]["y"] == "none" and cls in SELECTORS:
+                features, target = 1 + np.tanh(X), None
+            est.set_params(**settings).fit(features, target, **fit_kwargs(cls, X_target))
             observed.update(est.fit_result_ or {})
         assert set(outputs) <= observed, (name, set(outputs) - observed)
 

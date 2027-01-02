@@ -16,7 +16,7 @@ result = AdjustedRandIndex().run(X, labels=labels, groups=groups)
 
 Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Assign an integer label to each row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L957).
+**R (source-verified):** [`n4m_adjusted_rand_index(trivial_partition = "undefined")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L965).
 
 ```r
 library(n4m)

@@ -73,7 +73,7 @@ Comparison with [N-way Toolbox 3.5 npls + npred](https://doi.org/10.1002/(SICI)1
 
 **C ABI:** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L197). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`NPLS(*, n_components=2, mode_j=None, mode_k=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5590).
+**Python (source-verified):** [`NPLS(*, n_components=2, mode_j=None, mode_k=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5661).
 
 ```python
 from n4m.roles import NPLS
@@ -86,7 +86,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Each row is a flattened sample of dimensions mode_j by mode_k. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1497).
+**R (source-verified):** [`n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1517).
 
 ```r
 library(n4m)
@@ -111,7 +111,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. The two mode sizes must multiply to the number of columns.
 
-**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6011).
+**JavaScript / WASM (source-verified):** [`NPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6086).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

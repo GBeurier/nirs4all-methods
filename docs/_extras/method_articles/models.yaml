@@ -1953,3 +1953,92 @@ models.transfer.pds:
     and global predictions.
   comparison_preset: >-
     chemotools
+
+models.genomic.gblup:
+  purpose: Predict breeding values or total genetic values from diploid marker doses and measured phenotypes.
+  when_to_use: |-
+    Use one row per plot and a single response. Pass a genotype identifier in groups for repeated
+    plots. Calls must agree within genotype, including the missing positions. Withhold entire
+    genotypes when evaluating prediction of new lines. Keep alleles and marker order fixed.
+    This fit includes a common intercept. Correct field effects separately when necessary.
+  principle: |-
+    Estimate frequencies once per training genotype, discard constant or unobserved markers and
+    replace missing calls by the training mean. Fit one variance per relationship and one residual
+    variance. Relative plot precisions enter through sample_weight. Optional feature_groups split
+    the markers into segments with separate normalizations.
+
+    Additive fits return marker slopes. Adding dominance or epistasis predicts total genetic value.
+    These fits retain one marker row per training genotype. Sharing that state requires explicit
+    permission to export training rows.
+  mathematics: |-
+    Write $p_j$ for half the observed mean dose at locus $j$, $v_j=2p_j(1-p_j)$ and
+    $M_{ij}=x_{ij}-2p_j$ for genotype $i$. Missing calls contribute zero. For $m$ retained loci,
+    the additive relationship is $A=MM^T/\sum_j v_j$. Standardization gives
+    $M\operatorname{diag}(1/v_j)M^T/m$. For dominance, code calls 0, 1 and 2 as
+    $-2p_j^2$, $v_j$ and $-2(1-p_j)^2$, respectively, with zero for missing calls. Call the
+    resulting matrix $D$. Add $DD^T/\sum_j v_j^2$ for dominance or the elementwise product
+    $A\circ A$ for epistasis.
+
+    Let $Z$ assign plots to genotypes, $K_l$ denote relationship $l$, $a_l$ its variance,
+    $e$ the residual variance and $w_i$ the positive plot weights. The response has mean
+    $\mathbf{1}b$ and covariance $V=Z(\sum_l a_l K_l)Z^T+e\operatorname{diag}(1/w_i)$.
+    For the fitted intercept $b$, put $z=Z^TV^{-1}(y-\mathbf{1}b)$.
+    The training contribution is $a_l K_l z$. For a single additive term the raw dose slopes
+    are $a_1 M^Tz/\sum_j v_j$. Add their dot product with a centered candidate to $b$.
+    The reported genomic fraction is $\sum_l a_l/(\sum_l a_l+e)$ for unit kernel diagonals
+    and unit plot precision. It includes every fitted genetic term.
+  quantitative: true
+  parameters:
+    relationship: Choose additive counts, variance-standardized counts, or an additive term plus dominance or epistasis. Dominance requires integer calls.
+    by_segment: Fit the selected terms separately for each label in feature_groups, in order of first occurrence. Every segment needs variation.
+    reml: Estimate variances by restricted likelihood when true or full maximum likelihood when false.
+    method: Exact likelihood or stochastic restricted likelihood. Approximation supports additive, standardized and additive with dominance.
+    n_probes: Number of random sign vectors for stochastic traces and Lanczos log determinants.
+    solver_tol: Required relative residual for preconditioned conjugate gradients, strictly between zero and one.
+    max_iter: Iteration limit for each Krylov solve or quadrature run.
+    random_state: Seed for the common probes held fixed during optimization.
+    memory_limit: Maximum estimated additional array bytes for the exact fit. Zero leaves the limit unset. Exceeding it stops the fit.
+  validation: |-
+    For example, two plots of the first genotype and one of the second use groups [1, 1, 2].
+    Their marker frequencies count each genotype once. Repeat this pattern across the panel.
+    A genotype observed twice with unit weights contributes twice the precision of a single plot.
+
+    Read variance components in segment order, additive first for a pair, with the residual last.
+    Each row of blup gives one genetic term in first-genotype order. Marker effects describe only
+    the linear contribution. Exact sampling errors use inverse free average information and are
+    unavailable at active bounds or singular information. Approximate fits report Monte Carlo
+    errors separately from sampling errors. Compare several seeds before interpreting small
+    differences. These errors exclude truncation bias and residual solver error.
+
+models.genomic.rkhs:
+  purpose: Predict total genetic value from a Gaussian measure of similarity between genotypes.
+  when_to_use: |-
+    Use this regression when similar marker profiles may share nonlinear effects. Select the
+    bandwidth inside the training folds. Keep repeated plots of a genotype in the same fold.
+    A large inverse bandwidth can leave an unfamiliar candidate with almost no similarity to
+    training lines, so its prediction approaches the fitted intercept.
+  principle: >-
+    Count each training genotype once when centering marker doses. Supply repeated genotype
+    identifiers in groups and relative plot precisions in sample_weight. Discard constant or
+    unobserved markers and fill missing calls with training means. A new row is compared with the
+    original training genotypes, whose marker values are included only in an explicitly authorized export.
+  mathematics: |-
+    For observed dose $x_{ij}$ of genotype $i$ at locus $j$, set $m_{ij}=x_{ij}-2p_j$, where
+    $p_j$ is half the observed training mean. Missing calls give zero. With
+    $c=\sum_j 2p_j(1-p_j)$ and centered rows $m_i$, set
+    $K_{ik}=\exp(-\gamma\|m_i-m_k\|^2/c)$.
+
+    Let $Z$ assign plots to genotypes. With genetic variance $a$, residual variance $e$ and
+    relative precisions $w_i$, the plot covariance is $V=aZKZ^T+e\operatorname{diag}(1/w_i)$.
+    For a candidate with similarity vector $k_*$, the prediction is
+    $b+a k_*^T Z^T V^{-1}(y-\mathbf{1}b)$, where $b$ is the estimated common intercept and
+    $y$ the response. The genomic fraction at unit precision is $a/(a+e)$ because $K_{ii}=1$.
+  quantitative: true
+  parameters:
+    gamma: Positive inverse bandwidth multiplying the normalized squared distance. Larger values shorten the range of similarity.
+    reml: Use restricted likelihood when true or full maximum likelihood when false.
+  validation: |-
+    For example, at a normalized squared distance of one and gamma equal to one, similarity is
+    about 0.368. An identical marker profile has similarity one. The training BLUP is the
+    genetic part of the prediction. There is no single slope per marker. Compare held-out
+    predictions with an additive fit on exactly the same genotypes.

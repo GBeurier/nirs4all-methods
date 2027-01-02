@@ -94,6 +94,7 @@ add_library(n4m_core OBJECT
     core/estimator/linear_adapters.cpp
     core/estimator/n4me.cpp
     core/estimator/selector_adapters.cpp
+    core/estimator/genomic_adapters.cpp
     core/estimator/transform_adapters.cpp
     core/estimator/block_rms_adapter.cpp
     core/preprocessing/scaling/row_l2_normalize.cpp

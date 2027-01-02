@@ -16,7 +16,7 @@ result = BhAdjust().run(p_values)
 
 Supply one column of p-values from the same family of tests.
 
-**R (source-verified):** [`n4m_bh_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L969).
+**R (source-verified):** [`n4m_bh_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L977).
 
 ```r
 library(n4m)

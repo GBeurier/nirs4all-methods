@@ -21,7 +21,7 @@ Fit a polynomial in a moving window and return its value or derivative at the ce
 
 **C ABI:** [`n4m_transform_savitzky_golay_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L76) · [`n4m_transform_savitzky_golay_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L83) · [`n4m_transform_savitzky_golay_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L84). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SavitzkyGolay(*, window_length=5, polyorder=2, deriv=0, delta=1, mode='mirror', cval=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6255).
+**Python (source-verified):** [`SavitzkyGolay(*, window_length=5, polyorder=2, deriv=0, delta=1, mode='mirror', cval=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6326).
 
 ```python
 from n4m.roles import SavitzkyGolay
@@ -33,7 +33,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1629).
+**R (source-verified):** [`n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1649).
 
 ```r
 library(n4m)
@@ -57,7 +57,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SavitzkyGolay.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6752).
+**JavaScript / WASM (source-verified):** [`SavitzkyGolay.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6827).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

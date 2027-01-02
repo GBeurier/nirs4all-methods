@@ -16,7 +16,7 @@ result = RegressionScores().run(predictions, observed)
 
 Align predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
-**R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1119).
+**R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1127).
 
 ```r
 library(n4m)

@@ -68,7 +68,7 @@ Comparison with [chemotools.adaptation.PiecewiseDirectStandardization c7a53094c3
 
 **C ABI:** [`n4m_domain_adaptation_pds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L303). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PDS(*, window_half_width=2, local_model='least_squares', n_components=2, scale=True, blend=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5677).
+**Python (source-verified):** [`PDS(*, window_half_width=2, local_model='least_squares', n_components=2, scale=True, blend=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5748).
 
 ```python
 from n4m.roles import PDS
@@ -80,7 +80,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Pair each row of X_target with the same sample in X_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pds(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1515).
+**R (source-verified):** [`n4m_pds(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1535).
 
 ```r
 library(n4m)
@@ -104,7 +104,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Pair source and target calibration spectra in the same row order.
 
-**JavaScript / WASM (source-verified):** [`PDS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6110).
+**JavaScript / WASM (source-verified):** [`PDS.fit(X_train, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6185).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

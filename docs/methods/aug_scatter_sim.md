@@ -33,7 +33,7 @@ X_aug = ScatterSimMSC().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L861).
+**R (source-verified):** [`n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L869).
 
 ```r
 library(n4m)

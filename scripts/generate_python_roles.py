@@ -40,6 +40,8 @@ LEGACY = (
 )
 
 ACRONYMS = {
+    "gblup",
+    "rkhs",
     "osc",
     "pca",
     "svd",
@@ -75,6 +77,8 @@ ACRONYMS = {
     "emsc",
 }
 CLASS_NAMES = {
+    "selection.genomic.marker_qc": "MarkerQC",
+    "selection.genomic.ld_prune": "LDPrune",
     "models.specialized.tensor_pls": "NPLS",
     "models.pls.pls_fit_simple": "SimplePLS",
     "selection.bipls": "BiPLS",

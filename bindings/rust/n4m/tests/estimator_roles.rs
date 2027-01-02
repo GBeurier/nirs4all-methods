@@ -760,7 +760,9 @@ fn replays_the_cross_language_fixture() {
         let response = case
             .get("y")
             .map(|name| Dense::new(&fx[name.as_str().unwrap()]));
-        let base = if case.get("classes").is_some() {
+        let base = if case["no_target"] == true {
+            FitInputs::new(xt)
+        } else if case.get("classes").is_some() {
             FitInputs::new(xt).labels(&labels)
         } else if let Some(response) = &response {
             FitInputs::new(xt).y(response.view())

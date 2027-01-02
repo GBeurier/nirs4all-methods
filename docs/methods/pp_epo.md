@@ -20,7 +20,7 @@ Remove spectral directions associated with a measured nuisance factor before cal
 
 In regression mode, pass a nuisance variable such as temperature as the second argument. Passing the property to predict would remove its spectral signal. In one test, this reduced the R² of a regression on four principal components from 0.98 to 0.00.
 
-**Python (source-verified):** [`EPO(*, scale=True, n_components=1, differences='regression')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6424).
+**Python (source-verified):** [`EPO(*, scale=True, n_components=1, differences='regression')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6495).
 
 ```python
 from n4m.roles import EPO
@@ -32,7 +32,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Supply the measured nuisance variable, such as temperature, for each training sample. Passing the property to predict would remove its spectral signal. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1659).
+**R (source-verified):** [`n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1679).
 
 ```r
 library(n4m)
@@ -56,7 +56,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Supply the measured nuisance variable, such as temperature, for each training sample. Passing the property to predict would remove its spectral signal.
 
-**JavaScript / WASM (source-verified):** [`EPO.fit(X_train, external_parameter)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6923).
+**JavaScript / WASM (source-verified):** [`EPO.fit(X_train, external_parameter)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6998).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

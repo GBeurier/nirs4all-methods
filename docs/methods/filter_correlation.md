@@ -29,7 +29,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_correlation(threshold = 0.0, top_k = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1161).
+**R (source-verified):** [`n4m_correlation(threshold = 0.0, top_k = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1169).
 
 ```r
 library(n4m)

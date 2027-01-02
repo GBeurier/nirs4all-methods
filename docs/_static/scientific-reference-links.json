@@ -2869,6 +2869,64 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.1534/genetics.113.155176"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1534/genetics.115.177907"
+        },
+        {
+          "kind": "doi",
+          "value": "10.3168/jds.2007-0980"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1534/genetics.113.155176"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1534/genetics.115.177907"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.3168/jds.2007-0980"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R"
+        }
+      ],
+      "page": "models_genomic_gblup"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1534/genetics.107.084285"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1534/genetics.107.084285"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R"
+        }
+      ],
+      "page": "models_genomic_rkhs"
+    },
+    {
+      "links": [
+        {
           "kind": "url",
           "value": "https://arxiv.org/abs/2605.13587"
         },
@@ -5091,6 +5149,48 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1086/519795"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1086/519795"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prune.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R"
+        }
+      ],
+      "page": "selection_genomic_ld_prune"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1086/429864"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1086/429864"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/qc.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R"
+        }
+      ],
+      "page": "selection_genomic_marker_qc"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1007/s11306-010-0213-z"
         },
         {
@@ -5990,6 +6090,6 @@
     "docs/_extras/scientific_aom.py": "4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468",
     "docs/_extras/scientific_augmentation_filter_split.py": "eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277",
     "docs/_extras/scientific_legacy.py": "06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949",
-    "docs/_extras/scientific_remaining.py": "359c0a422f6c57fdb1bc53fc7ab1cfe716bb088efd553988f741de25339c3a7f"
+    "docs/_extras/scientific_remaining.py": "e77ab7237d1e094d501f527619736cae6ed3314dded4c8ae6bd94be9ea9cd4e8"
   }
 }

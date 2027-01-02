@@ -891,6 +891,21 @@
     ]
   },
   {
+    "id": "models.genomic.gblup",
+    "family": "models",
+    "page": "models_genomic_gblup",
+    "name": "gblup",
+    "seedParameters": [
+      "random_state"
+    ]
+  },
+  {
+    "id": "models.genomic.rkhs",
+    "family": "models",
+    "page": "models_genomic_rkhs",
+    "name": "rkhs"
+  },
+  {
     "id": "models.heads.pls_cox",
     "family": "models",
     "page": "pls_cox",
@@ -1639,6 +1654,18 @@
     "seedParameters": [
       "seed"
     ]
+  },
+  {
+    "id": "selection.genomic.ld_prune",
+    "family": "selection",
+    "page": "selection_genomic_ld_prune",
+    "name": "Local linkage disequilibrium pruning"
+  },
+  {
+    "id": "selection.genomic.marker_qc",
+    "family": "selection",
+    "page": "selection_genomic_marker_qc",
+    "name": "Diploid marker quality control"
   },
   {
     "id": "selection.interval",

@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **288**
-- Curated scientific records: **293**
-- Resolved documentation pages: **288**
+- Catalog entries: **292**
+- Curated scientific records: **297**
+- Resolved documentation pages: **292**
 
 | Catalogue ID | Documentation page |
 |---|---|
@@ -132,6 +132,8 @@ This generated report records the documentation source used for each catalog ent
 | `models.ensembles.componentwise_boosting` | [models_ensembles_componentwise_boosting](models_ensembles_componentwise_boosting.md) |
 | `models.ensembles.moment_stack` | [models_ensembles_moment_stack](models_ensembles_moment_stack.md) |
 | `models.ensembles.random_subspace_pls` | [random_subspace_pls](random_subspace_pls.md) |
+| `models.genomic.gblup` | [models_genomic_gblup](models_genomic_gblup.md) |
+| `models.genomic.rkhs` | [models_genomic_rkhs](models_genomic_rkhs.md) |
 | `models.heads.pls_cox` | [pls_cox](pls_cox.md) |
 | `models.heads.pls_glm` | [pls_glm](pls_glm.md) |
 | `models.local.local_ridge` | [models_local_local_ridge](models_local_local_ridge.md) |
@@ -253,6 +255,8 @@ This generated report records the documentation source used for each catalog ent
 | `selection.emcuve` | [emcuve_select](emcuve_select.md) |
 | `selection.enpls_fs` | [selection_enpls_fs](selection_enpls_fs.md) |
 | `selection.ga` | [ga_select](ga_select.md) |
+| `selection.genomic.ld_prune` | [selection_genomic_ld_prune](selection_genomic_ld_prune.md) |
+| `selection.genomic.marker_qc` | [selection_genomic_marker_qc](selection_genomic_marker_qc.md) |
 | `selection.interval` | [interval_generator](interval_generator.md) |
 | `selection.interval_select` | [interval_select](interval_select.md) |
 | `selection.ipw` | [ipw_select](ipw_select.md) |

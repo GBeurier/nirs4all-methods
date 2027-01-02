@@ -17,6 +17,7 @@
 
 #include "core/estimator/advanced_state.hpp"
 #include "core/estimator/generated_factories.hpp"
+#include "core/estimator/genomic_adapters.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/mse_cv_selection.hpp"
@@ -129,6 +130,7 @@ struct SelectionRule {
         holds;
     bool allow_empty = false;
     std::function<Columns(const Params&, std::int64_t p)> size = {};
+    n4m_status_t (*check_query)(n4m_context_t*, const n4m_matrix_view_t&) = nullptr;
 };
 
 // Every column of Y holds one value: there is nothing to select for.
@@ -207,6 +209,10 @@ class SelectorAdapter final : public Adapter {
             out.cols != transform_cols()) {
             set_error(ctx, "selector transform expects F64 views of the selected width");
             return N4M_ERR_SHAPE_MISMATCH;
+        }
+        if (rule_.check_query) {
+            const auto st = rule_.check_query(ctx, X);
+            if (st != N4M_OK) return st;
         }
         std::vector<std::int64_t> cols(selected_);
         std::sort(cols.begin(), cols.end());
@@ -671,6 +677,16 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
 }
 
 }  // namespace
+
+std::unique_ptr<Adapter> make_marker_qc(const MethodSpec&) {
+    SelectionRule rule;
+    rule.check_query = check_doses;
+    return std::make_unique<SelectorAdapter>(select_markers, rule);
+}
+
+std::unique_ptr<Adapter> make_ld_prune(const MethodSpec& spec) {
+    return make_marker_qc(spec);
+}
 
 std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
     return with_spa_split([](core::Context& ctx, const Params&, const n4m_matrix_view_t& X,

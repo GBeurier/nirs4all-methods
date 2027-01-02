@@ -16,7 +16,7 @@ result = CorrelationTest().run(values, y)
 
 Pass one column in values and the paired measurements in y.
 
-**R (source-verified):** [`n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L987).
+**R (source-verified):** [`n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L995).
 
 ```r
 library(n4m)

@@ -16,7 +16,7 @@ result = RelativeGain().run(losses)
 
 The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.
 
-**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1209).
+**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1217).
 
 ```r
 library(n4m)

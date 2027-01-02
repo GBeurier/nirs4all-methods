@@ -18,7 +18,7 @@ Convert reflectance or transmittance to $A=-\log_{10}R$ with a floor at `epsilon
 
 **C ABI:** [`n4m_transform_to_absorbance_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L14) · [`n4m_transform_to_absorbance_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L17) · [`n4m_transform_to_absorbance_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ToAbsorbance(*, is_percent=False, epsilon=1e-10, clip_negative=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7367).
+**Python (source-verified):** [`ToAbsorbance(*, is_percent=False, epsilon=1e-10, clip_negative=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7438).
 
 ```python
 from n4m.roles import ToAbsorbance
@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1875).
+**R (source-verified):** [`n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1895).
 
 ```r
 library(n4m)
@@ -54,7 +54,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`ToAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8019).
+**JavaScript / WASM (source-verified):** [`ToAbsorbance.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8094).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

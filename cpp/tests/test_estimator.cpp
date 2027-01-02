@@ -578,12 +578,17 @@ void conformance_transform_only(n4m_context_t* ctx, const n4m_estimator_t* est, 
     n4m_estimator_destroy(back);
 }
 
-void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
+void conformance(n4m_context_t* ctx, Inputs& spectra, int32_t index) {
     n4m_method_info_v1_t info{};
     info.struct_size = sizeof(info);
     CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
     current_ = info.method_id;
     if (info.kind != N4M_METHOD_ESTIMATOR) return;
+    Inputs markers;
+    // The same latent response on fractional allele doses in [0, 2].
+    for (auto* values : {&markers.data.x_train, &markers.data.x_test})
+        for (auto& x : *values) x = 1.0 + x / 3.0;
+    Inputs& in = current_.find(".genomic.") != std::string::npos ? markers : spectra;
 
     n4m_params_t* params = nullptr;
     CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);

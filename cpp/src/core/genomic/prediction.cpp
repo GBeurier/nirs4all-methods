@@ -220,21 +220,23 @@ n4m_status_t fit(const Calls& calls,
         out = std::move(model);
     return status;
 }
-n4m_status_t predict(const Model& model,
-                     const Calls& query,
-                     const Vector& fixed,
-                     Vector& mean,
-                     const Calls* reference) noexcept {
+static n4m_status_t point(const Model& model,
+                          const Calls& query,
+                          const Vector* fixed,
+                          Vector& mean,
+                          const Calls* reference) noexcept {
     return guarded([&] {
         if (model.fit.report.status != N4M_OK)
             throw N4M_ERR_NOT_FITTED;
         size_t h = query.samples, p = model.fit.blue.size();
         require(query.valid() && query.markers == model.effects.slope.size()
-                && fixed.size() == area(h, p));
+                && (fixed ? fixed->size() == area(h, p) : p == 1));
         Vector values(h), scratch;
         for (size_t i = 0; i < h; ++i)
-            values[i] = mixed::fixed_mean(model.fit, p ? fixed.data() + i * p : nullptr, scratch)
-                        + genetic_value(model.effects, query, i);
+            values[i] =
+                (fixed ? mixed::fixed_mean(model.fit, p ? fixed->data() + i * p : nullptr, scratch)
+                       : model.fit.blue[0])
+                + genetic_value(model.effects, query, i);
         for (size_t k = 0; k < model.terms.size(); ++k) {
             const auto& c = model.terms[k];
             if (linear(c.kind))
@@ -262,6 +264,19 @@ n4m_status_t predict(const Model& model,
                 throw N4M_ERR_NUMERICAL_FAILURE;
         mean.swap(values);
     });
+}
+n4m_status_t predict(const Model& model,
+                     const Calls& query,
+                     const Vector& fixed,
+                     Vector& mean,
+                     const Calls* reference) noexcept {
+    return point(model, query, &fixed, mean, reference);
+}
+n4m_status_t predict_intercept(const Model& model,
+                               const Calls& query,
+                               Vector& mean,
+                               const Calls* reference) noexcept {
+    return point(model, query, nullptr, mean, reference);
 }
 n4m_status_t predict(const Model& model,
                      const Calls& query,

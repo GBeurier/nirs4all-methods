@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **293**
+- Curated records: **297**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -25,7 +25,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `359c0a422f6c57fdb1bc53fc7ab1cfe716bb088efd553988f741de25339c3a7f`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `e77ab7237d1e094d501f527619736cae6ed3314dded4c8ae6bd94be9ea9cd4e8`
 
 ## References by documentation page
 
@@ -947,6 +947,18 @@ Breiman, L. (1996). [Stacked regressions](https://doi.org/10.1007/BF00117832).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ensemble.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/moment_facade.py
 
+### [`models_genomic_gblup`](models_genomic_gblup.md) — Genomic best linear unbiased prediction
+
+VanRaden (2008). Efficient methods to compute genomic predictions. DOI [10.3168/jds.2007-0980](https://doi.org/10.3168/jds.2007-0980). Vitezica, Varona and Legarra (2013). On the additive and dominant variance and covariance of individuals within the genomic selection scope. [DOI](https://doi.org/10.1534/genetics.113.155176). Jiang and Reif (2015). Modeling epistasis in genomic selection. [DOI](https://doi.org/10.1534/genetics.115.177907).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
+
+### [`models_genomic_rkhs`](models_genomic_rkhs.md) — Gaussian reproducing kernel Hilbert space regression
+
+Gianola and van Kaam (2008). Reproducing kernel Hilbert spaces regression methods for genomic assisted prediction of quantitative traits. DOI [10.1534/genetics.107.084285](https://doi.org/10.1534/genetics.107.084285).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
+
 ### [`models_local_local_ridge`](models_local_local_ridge.md) — Local Ridge with kernel neighborhoods
 
 Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). See Supplement S7, Tables S11–S14.
@@ -1680,6 +1692,18 @@ Cao, D.-S., Liang, Y.-Z., Xu, Q.-S., Yun, Y.-F. & Li, H.-D. (2011). *Toward bett
 Xiao, N., Cao, D.-S., Li, M.-Z. & Xu, Q.-S. (2025). *enpls: Ensemble Partial Least Squares Regression*, 6.1.1. [Package DOI](https://doi.org/10.32614/CRAN.package.enpls).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/enpls_selection.cpp
+
+### [`selection_genomic_ld_prune`](selection_genomic_ld_prune.md) — Local linkage disequilibrium pruning
+
+Purcell et al. (2007). PLINK, a tool set for whole-genome association and population-based linkage analyses. DOI [10.1086/519795](https://doi.org/10.1086/519795).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prune.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
+
+### [`selection_genomic_marker_qc`](selection_genomic_marker_qc.md) — Diploid marker quality control
+
+Wigginton, Cutler and Abecasis (2005). A note on exact tests of Hardy-Weinberg equilibrium. DOI [10.1086/429864](https://doi.org/10.1086/429864).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/qc.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
 ### [`selection_swpa_pls`](selection_swpa_pls.md) — Subwindow permutation analysis with PLS
 

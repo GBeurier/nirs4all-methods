@@ -248,7 +248,7 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         est.dispose();
     }
 
-    const target = c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
+    const target = c.no_target ? undefined : c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
     const fitted = new Cls(c.params).fit(xTrain, target, inputsFor(c.fit_inputs));
     try {
         const label = `${c.method_id} JS fit`;

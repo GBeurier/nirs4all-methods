@@ -1748,6 +1748,38 @@ const ParamSpec kParams_models_ensembles_random_subspace_pls[] = {
     {"features_per_subspace", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_features_per_subspace, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_models_ensembles_random_subspace_pls_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
 };
+const std::int64_t kDefault_models_genomic_gblup_relationship[] = {0};
+const char* const kChoices_models_genomic_gblup_relationship[] = {"additive", "standardized", "additive_dominance", "additive_epistasis"};
+const std::int64_t kDefault_models_genomic_gblup_by_segment[] = {0};
+const std::int64_t kDefault_models_genomic_gblup_method[] = {0};
+const char* const kChoices_models_genomic_gblup_method[] = {"exact", "approximate"};
+const std::int64_t kDefault_models_genomic_gblup_n_probes[] = {32};
+const double kDefault_models_genomic_gblup_solver_tol[] = {1e-08};
+const std::int64_t kDefault_models_genomic_gblup_max_iter[] = {500};
+const std::int64_t kDefault_models_genomic_gblup_random_state[] = {375};
+const std::int64_t kDefault_models_genomic_gblup_memory_limit[] = {0};
+const std::int64_t kDefault_models_genomic_gblup_reml[] = {1};
+const ParamSpec kParams_models_genomic_gblup[] = {
+    {"relationship", N4M_METHOD_PARAM_ENUM, true, kDefault_models_genomic_gblup_relationship, nullptr, 1, kNaN, kNaN, kChoices_models_genomic_gblup_relationship, 4, false, true},
+    {"by_segment", N4M_METHOD_PARAM_BOOL, true, kDefault_models_genomic_gblup_by_segment, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_models_genomic_gblup_method, nullptr, 1, kNaN, kNaN, kChoices_models_genomic_gblup_method, 2, false, false},
+    {"n_probes", N4M_METHOD_PARAM_INT, true, kDefault_models_genomic_gblup_n_probes, nullptr, 1, 2.0, 2147483646.0, nullptr, 0, false, false, false, 2, UINT64_C(2)},
+    {"solver_tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_genomic_gblup_solver_tol, 1, 0.0, 1.0, nullptr, 0, false, false, false, 2, UINT64_C(2)},
+    {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_genomic_gblup_max_iter, nullptr, 1, 1.0, 2147483647.0, nullptr, 0, false, false, false, 2, UINT64_C(2)},
+    {"random_state", N4M_METHOD_PARAM_INT, true, kDefault_models_genomic_gblup_random_state, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, false, 2, UINT64_C(2)},
+    {"memory_limit", N4M_METHOD_PARAM_INT, true, kDefault_models_genomic_gblup_memory_limit, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, false, 2, UINT64_C(1)},
+    {"reml", N4M_METHOD_PARAM_BOOL, true, kDefault_models_genomic_gblup_reml, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
+const std::int64_t kConditionValues_models_genomic_gblup_0[] = {1};
+const InputCondition kConditions_models_genomic_gblup[] = {
+    {4, 1, kConditionValues_models_genomic_gblup_0, 1},
+};
+const double kDefault_models_genomic_rkhs_gamma[] = {1.0};
+const std::int64_t kDefault_models_genomic_rkhs_reml[] = {1};
+const ParamSpec kParams_models_genomic_rkhs[] = {
+    {"gamma", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_genomic_rkhs_gamma, 1, 0.0, kNaN, nullptr, 0, false, true},
+    {"reml", N4M_METHOD_PARAM_BOOL, true, kDefault_models_genomic_rkhs_reml, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
 const std::int64_t kDefault_models_heads_pls_cox_n_components[] = {2};
 const std::int64_t kDefault_models_heads_pls_cox_max_iter[] = {50};
 const double kDefault_models_heads_pls_cox_tol[] = {1e-10};
@@ -3344,6 +3376,22 @@ const ParamSpec kParams_selection_ga[] = {
 const char* const kSelectionOutputs_selection_ga[] = {"selected_indices", "best_n_variables", "best_components", "best_response", "selection_frequency", "variable_order", "final_stepwise", "all_variables_components", "all_variables_response", "best_chromosome_by_run", "best_components_by_run", "best_response_by_run", "max_response_by_run", "population_by_generation", "fitness_by_generation", "best_fitness"};
 const PresetValue kPresetValues_selection_ga_0[] = {{12, INT64_C(1), 0.0, true}, {17, INT64_C(1), 0.0, true}, {18, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_selection_ga[] = {{"plsvarsel", "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)", kPresetValues_selection_ga_0, 3}};
+const std::int64_t kDefault_selection_genomic_ld_prune_window_size[] = {50};
+const double kDefault_selection_genomic_ld_prune_threshold[] = {0.8};
+const ParamSpec kParams_selection_genomic_ld_prune[] = {
+    {"window_size", N4M_METHOD_PARAM_INT, true, kDefault_selection_genomic_ld_prune_window_size, nullptr, 1, 1.0, 2147483647.0, nullptr, 0, false, false},
+    {"threshold", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_genomic_ld_prune_threshold, 1, 0.0, 1.0, nullptr, 0, false, false},
+};
+const char* const kSelectionOutputs_selection_genomic_ld_prune[] = {"selected_indices", "frequency", "call_rate", "hwe", "qc_reason"};
+const double kDefault_selection_genomic_marker_qc_min_maf[] = {0.0};
+const double kDefault_selection_genomic_marker_qc_max_missing[] = {1.0};
+const double kDefault_selection_genomic_marker_qc_min_hwe[] = {0.0};
+const ParamSpec kParams_selection_genomic_marker_qc[] = {
+    {"min_maf", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_genomic_marker_qc_min_maf, 1, 0.0, 0.5, nullptr, 0, false, false},
+    {"max_missing", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_genomic_marker_qc_max_missing, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"min_hwe", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_genomic_marker_qc_min_hwe, 1, 0.0, 1.0, nullptr, 0, false, false},
+};
+const char* const kSelectionOutputs_selection_genomic_marker_qc[] = {"selected_indices", "frequency", "call_rate", "hwe", "qc_reason"};
 const std::int64_t kDefault_selection_interval_interval_size[] = {32};
 const std::int64_t kDefault_selection_interval_step[] = {0};
 const ParamSpec kParams_selection_interval[] = {
@@ -4181,6 +4229,8 @@ const MethodSpec kMethods[] = {
     {"models.ensembles.boosting_pls", "n4m.ensemble.boosting_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_ensembles_boosting_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_boosting_pls, nullptr},
     {"models.ensembles.componentwise_boosting", "n4m.ensemble.componentwise_boosting", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_ensembles_componentwise_boosting, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_componentwise_boosting, nullptr, nullptr, 0, kPresets_models_ensembles_componentwise_boosting, 1, 6},
     {"models.ensembles.random_subspace_pls", "n4m.ensemble.random_subspace_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_ensembles_random_subspace_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_affine_random_subspace_pls, nullptr},
+    {"models.genomic.gblup", "n4m.estimators.regression.genomic.gblup", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_gblup, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "genomic", &make_gblup, nullptr, kConditions_models_genomic_gblup, 1},
+    {"models.genomic.rkhs", "n4m.estimators.regression.genomic.rkhs", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_rkhs, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "genomic", &make_rkhs, nullptr},
     {"models.heads.pls_cox", "n4m.estimators.survival.pls_cox", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_cox, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_cox", &make_pls_cox, nullptr},
     {"models.heads.pls_glm", "n4m.estimators.regression.glm.pls_glm", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_glm, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_glm", &make_pls_glm, nullptr},
     {"models.local.local_ridge", "n4m.estimators.regression.local.local_ridge", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_models_local_local_ridge, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_local_ridge, nullptr, 0, nullptr, 0, -1, kAlign_models_local_local_ridge, 1, nullptr},
@@ -4302,6 +4352,8 @@ const MethodSpec kMethods[] = {
     {"selection.emcuve", "n4m.feature_selection.wrapper.emcuve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_emcuve, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_emcuve, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, kSelectionOutputs_selection_emcuve, 7},
     {"selection.enpls_fs", "n4m.feature_selection.wrapper.enpls_fs", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_enpls_fs, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_enpls_fs, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, kSelectionOutputs_selection_enpls_fs, 4},
     {"selection.ga", "n4m.feature_selection.wrapper.ga", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ga, 19, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ga, nullptr, nullptr, 0, kPresets_selection_ga, 1, 16, nullptr, 0, nullptr, kSelectionOutputs_selection_ga, 16},
+    {"selection.genomic.ld_prune", "n4m.feature_selection.genomic.ld_prune", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_genomic_ld_prune, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_ld_prune, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, kSelectionOutputs_selection_genomic_ld_prune, 5},
+    {"selection.genomic.marker_qc", "n4m.feature_selection.genomic.marker_qc", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_genomic_marker_qc, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_marker_qc, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, kSelectionOutputs_selection_genomic_marker_qc, 5},
     {"selection.interval", "n4m.feature_selection.interval.interval", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_selection_interval, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_interval_generator, nullptr},
     {"selection.interval_select", "n4m.feature_selection.wrapper.interval_select", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_interval_select, 11, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_interval, nullptr, nullptr, 0, kPresets_selection_interval_select, 1, 10, nullptr, 0, nullptr, kSelectionOutputs_selection_interval_select, 21},
     {"selection.ipw", "n4m.feature_selection.wrapper.ipw", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ipw, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ipw, nullptr, nullptr, 0, kPresets_selection_ipw, 1, 5, nullptr, 0, nullptr, kSelectionOutputs_selection_ipw, 5},

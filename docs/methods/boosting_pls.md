@@ -73,7 +73,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1251).
+**R (source-verified):** [`n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1259).
 
 ```r
 library(n4m)

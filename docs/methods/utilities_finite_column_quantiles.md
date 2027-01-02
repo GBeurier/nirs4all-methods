@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.finite_col
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`FiniteColumnQuantiles(*, probabilities=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9495).
+**Python (source-verified):** [`FiniteColumnQuantiles(*, probabilities=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9610).
 
 ```python
 from n4m.roles import FiniteColumnQuantiles
@@ -16,7 +16,7 @@ result = FiniteColumnQuantiles(probabilities=[0.25, 0.5, 0.75]).run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_finite_column_quantiles(probabilities = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2193).
+**R (source-verified):** [`n4m_finite_column_quantiles(probabilities = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2225).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.finite_column_quantiles', X, params);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`FiniteColumnQuantiles.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10221).
+**JavaScript / WASM (source-verified):** [`FiniteColumnQuantiles.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10361).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

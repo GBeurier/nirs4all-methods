@@ -72,7 +72,7 @@ Comparison with [sgPLS::gPLS + predict.gPLS 1.8.1](https://rdrr.io/cran/sgPLS/ma
 
 **C ABI:** [`n4m_estimators_group_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L230) · [`n4m_estimators_group_sparse_pls_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L227). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GroupSparsePLS(*, n_components=2, keep_groups=(0,), mode='regression', scale=True, max_iter=500, tol=1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5294).
+**Python (source-verified):** [`GroupSparsePLS(*, n_components=2, keep_groups=(0,), mode='regression', scale=True, max_iter=500, tol=1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5365).
 
 ```python
 from n4m.roles import GroupSparsePLS
@@ -84,7 +84,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Assign a group code to each column. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1443).
+**R (source-verified):** [`n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1463).
 
 ```r
 library(n4m)
@@ -108,7 +108,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give a group ID for each column.
 
-**JavaScript / WASM (source-verified):** [`GroupSparsePLS.fit(X_train, y_train, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5681).
+**JavaScript / WASM (source-verified):** [`GroupSparsePLS.fit(X_train, y_train, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5756).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

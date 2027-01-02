@@ -21,7 +21,7 @@ Group-aware SPXY k-fold splitter.
 
 **C ABI:** [`n4m_model_selection_spxy_g_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L109) · [`n4m_model_selection_spxy_g_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L113) · [`n4m_model_selection_spxy_g_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L114) · [`n4m_model_selection_spxy_g_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L116). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXYGroupFold(*, n_splits=5, y_metric='euclidean', aggregation='mean', metric='euclidean', pca_components=0, test_size=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9393).
+**Python (source-verified):** [`SPXYGroupFold(*, n_splits=5, y_metric='euclidean', aggregation='mean', metric='euclidean', pca_components=0, test_size=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9508).
 
 ```python
 from n4m.roles import SPXYGroupFold
@@ -31,7 +31,7 @@ folds = list(SPXYGroupFold().split(X, y, groups=groups))
 
 Use one sample per row. The default five folds need at least five groups. Put the corresponding measured responses in y. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2175).
+**R (source-verified):** [`n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2207).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Give a group ID for each row. The default five folds need at least five groups.
 
-**JavaScript / WASM (source-verified):** [`SPXYGroupFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10132).
+**JavaScript / WASM (source-verified):** [`SPXYGroupFold.split(X, y, groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10272).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -16,7 +16,7 @@ result = PreflightNoiseProxy(window_length=7, polyorder=2).run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1089).
+**R (source-verified):** [`n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1097).
 
 ```r
 library(n4m)
