@@ -30,9 +30,13 @@ using Result = n4m_method_result_t;
 constexpr double missing = std::numeric_limits<double>::quiet_NaN();
 
 // The message is built only on failure: some checks run once per marker call.
-template<class... Parts> void require(bool ok, const Parts&... parts) {
-    if (!ok)
-        throw std::invalid_argument((string() + ... + parts));
+template<class... Parts>
+void require(bool ok, const Parts&... parts) {
+    if (!ok) {
+        std::ostringstream message;
+        (message << ... << parts);
+        throw std::invalid_argument(message.str());
+    }
 }
 inline size_t product(size_t n, size_t p) {
     require(!p || n <= std::numeric_limits<int>::max() / p, "design or prediction grid too large");
@@ -68,7 +72,8 @@ struct Inputs {
         for (int64_t j = 0; j < in.n_named; ++j) {
             auto& v = in.named[j];
             require(entries.emplace(std::make_pair(v.kind, string(v.name)), &v).second,
-                    "duplicate input " + string(v.name));
+                    "duplicate input ",
+                    v.name);
         }
     }
     const Named* take(int kind, const string& name) {
@@ -83,7 +88,7 @@ struct Inputs {
         auto p = take(1, "." + key);
         if (!p)
             return {};
-        require(p->n_row_ids == 1 && p->matrix->rows == 1, "expected one " + key);
+        require(p->n_row_ids == 1 && p->matrix->rows == 1, "expected one ", key);
         return labels(p->row_ids, 1).front();
     }
     void finish() const {
@@ -119,13 +124,14 @@ inline void decode(const Named& v, Field& f, Observations& obs, bool training, b
     auto& x = *v.matrix;
     if (v.kind == 1) {
         require(x.cols == 1 && v.n_row_ids && !v.n_column_ids,
-                "expected one factor column for " + string(v.name));
+                "expected one factor column for ",
+                v.name);
         auto levels = labels(v.row_ids, v.n_row_ids);
         if (training) {
             f.levels = levels;
             f.index();
         }
-        require(f.factor(), "expected numeric input " + string(v.name));
+        require(f.factor(), "expected numeric input ", v.name);
         Codes map;
         for (auto& l : levels) {
             if (!f.codes.count(l) && extend) {
@@ -143,7 +149,8 @@ inline void decode(const Named& v, Field& f, Observations& obs, bool training, b
         }
     } else {
         require(!f.factor() && !v.n_row_ids && !v.n_column_ids,
-                "expected factor or unlabelled numeric column " + string(v.name));
+                "expected factor or unlabelled numeric column ",
+                v.name);
         obs.x = &x;
         if (training) {
             f.width = static_cast<size_t>(x.cols);
@@ -213,6 +220,8 @@ struct Basis {
         const auto& v = row.at(name);
         if (!f.factor()) {
             double x = v[0];
+            if (fn == "str")
+                return {1., (x - offset) / power};
             if (fn == "pow")
                 return {std::pow(x + offset, power)};
             if (fn != "pol" && fn != "leg")
@@ -399,7 +408,7 @@ struct FixedDesign {
                 auto& f = fields.at(a.name);
                 auto rest = vars;
                 rest.erase(a.label);
-                if (a.diagonal)
+                if (a.diagonal || !a.structure.empty())
                     a.error("variance structure in fixed formula");
                 bool full = need_full || !prior.count(rest);
                 if (f.factor() && a.function.empty())

@@ -17,6 +17,15 @@ REFERENCES = {
 }
 
 
+# Before the next import, use the existing mixed model package pins for
+# the new designs. After import the register supplies their own records.
+for profile in breeding.STRUCTURED - REFERENCES.keys():
+    package = profile.split("-")[1] if profile.startswith("r-") else "numpy"
+    source = "numpy-mixed-slopes" if package == "numpy" else f"r-{package}-mixed"
+    method, spec = REFERENCES[source]
+    REFERENCES[profile] = (method, dict(spec, id=profile))
+
+
 @pytest.mark.parametrize("ref", sorted(breeding.PROFILES))
 @pytest.mark.parametrize("seed", breeding.SEEDS)
 def test_breeding_reference(ref: str, seed: int) -> None:

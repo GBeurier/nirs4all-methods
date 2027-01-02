@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #pragma once
 #include <optional>
+#include <string>
 
 #include "constraints.hpp"
 
@@ -46,11 +47,27 @@ struct Report {
     Vector units, kernel_scales, minimum_eigenvalue, weak_direction, start, last, history;
 };
 
+struct Structure {
+    std::string kind, name;
+    size_t first = 0, offset = 0, width = 1, rank = 0;
+    // Raw intercept/slope = [1,-center/spread;0,1/spread] * fitted coefficients.
+    double center = 0, spread = 1;
+    Vector matrix;
+};
+struct StructuredState {
+    std::vector<Structure> blocks;
+    std::vector<size_t> panels;  // sizes of contiguous independent solves
+    Vector rotation;             // eigenvectors on the common genotype axis, if used
+    Vector start_likelihoods;    // NaN for starts that did not converge
+    bool boundary = false;
+};
+
 // All outputs in input units. Variances and derivatives in kernel order,
 // residual last. AI and its free submatrix are row-major. Aliased BLUE
 // coefficients are set to zero. BLUP is term-major over ALL entities.
 struct Result {
     Report report;
+    StructuredState structured;
     double likelihood = 0;
     Vector variance, score, ai, free_information, blue, blup;
     std::vector<size_t> free;

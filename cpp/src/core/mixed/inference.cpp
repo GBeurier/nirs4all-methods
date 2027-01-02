@@ -7,6 +7,7 @@
 #include <numeric>
 
 #include "core/common/spd.hpp"
+#include "structured.hpp"
 
 namespace n4m::core::mixed {
 namespace {
@@ -60,6 +61,10 @@ void apply(const Result& fit, Row& row) {
     for (size_t i = 0; i < n; ++i)
         for (size_t j = 0; j < row.v.size(); ++j)
             row.v[j] -= fit.projection[i * row.v.size() + j] * row.h[i];
+    if (!fit.structured.blocks.empty()) {
+        row.precision_h = block_multiply(fit, row.h);
+        return;
+    }
     if (fit.report.route == Route::general && cells.diagonal == SIZE_MAX) {
         row.precision_h = multiply(fit.precision, row.h);
         return;
@@ -110,7 +115,10 @@ n4m_status_t contrast(const Data& data,
         bool crossed = !data.terms.empty();
         require(n && data.columns + 1 == red.origin.size()
                 && data.terms.size() == cells.levels.size());
-        if (crossed) {
+        bool structured = !fit.structured.blocks.empty();
+        if (structured) {
+            require(!fit.structured.panels.empty() && cells.first.size() == data.terms.size());
+        } else if (crossed) {
             size_t k = 0;
             for (size_t h = 0; h < data.terms.size(); ++h) {
                 auto& term = data.terms[h];
@@ -176,6 +184,17 @@ n4m_status_t contrast(const Data& data,
             row.h.assign(a, 0);
             for (auto& u : target.random)
                 for (size_t j = 0; j < a; ++j) {
+                    if (structured) {
+                        auto& b = fit.structured.blocks[cells.first[u.term]];
+                        double sum = 0;
+                        for (size_t t = b.first; t < b.first + b.width; ++t)
+                            sum += cells.weights[t][j]
+                                   * effect_covariance(
+                                       data, fit, u.term, u.level, t, cells.levels[t][j]);
+                        e.value[i] += u.weight * sum * fit.dual[j];
+                        row.h[j] += u.weight * sum / s2;
+                        continue;
+                    }
                     double x =
                         u.weight * cov(u, crossed ? cells.levels[u.term][j] : red.observed[j]);
                     if (!cells.weights.empty())
@@ -192,7 +211,11 @@ n4m_status_t contrast(const Data& data,
                         double prior = 0;
                         for (auto& u : targets[i].random)
                             for (auto& v : targets[j].random)
-                                if (u.term == v.term)
+                                if (structured)
+                                    prior += u.weight * v.weight
+                                             * effect_covariance(
+                                                 data, fit, u.term, u.level, v.term, v.level);
+                                else if (u.term == v.term)
                                     prior += u.weight * v.weight * cov(u, v.level);
                         double gain = rows[i].h.empty() || rows[j].h.empty()
                                           ? 0
@@ -271,7 +294,14 @@ variance_function(const Result& fit, const Expression& expression, Delta& out) n
         require(std::isfinite(result.value) && result.gradient.size() == k);
         for (double x : result.gradient)
             require(std::isfinite(x));
-        if (f && fit.report.active.empty()) {
+        bool supported = fit.report.active.empty();
+        if (!fit.structured.blocks.empty()) {
+            supported = true;
+            for (auto i : fit.report.active)
+                if (result.gradient[i] != 0)
+                    supported = false;
+        }
+        if (f && supported) {
             Vector info = fit.free_information, g(f), scale(f);
             bool valid = true;
             for (size_t i = 0; i < f; ++i) {

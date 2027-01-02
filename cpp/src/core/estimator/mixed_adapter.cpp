@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#include "core/mixed/structured.hpp"
 #include "labelled.hpp"
 
 namespace n4m::estimator {
@@ -13,7 +14,7 @@ void table(const Named& v, Field& f) {
     for (auto& id : rows)
         map.emplace(id, map.size());
     for (auto& l : f.levels) {
-        require(map.count(l), "missing table row " + l);
+        require(map.count(l), "missing table row ", l);
         for (size_t j = 0; j < f.width; ++j) {
             double z = value(x, map.at(l), j);
             require(std::isfinite(z), "non-finite lookup");
@@ -38,8 +39,7 @@ Vector kernel(const Named& v, Field& f, bool inverse, bool extend) {
     }
     Codes a, b;
     for (auto& l : f.levels) {
-        require(rows.count(l) && cols.count(l),
-                "missing kernel row or column " + l + " in " + v.name);
+        require(rows.count(l) && cols.count(l), "missing kernel row or column ", l, " in ", v.name);
         a.push_back(rows.at(l));
         b.push_back(cols.at(l));
     }
@@ -305,7 +305,251 @@ class Mixed final : public Adapter, public FixedDesign {
             }
         }
     }
+    void block_names(
+        m::Structure& b, const string& key, const Strings& levels, Strings init, Strings& initial) {
+        size_t n = b.width, count = m::parameter_count(b);
+        b.offset = initial.size();
+        require(init.empty() || init.size() == count, "wrong init length for ", b.kind);
+        if (init.empty())
+            init.resize(count, "NA");
+        initial.insert(initial.end(), init.begin(), init.end());
+        auto prefix = b.name + "!" + key + "_";
+        auto diagonal = [&]() {
+            for (auto& l : levels)
+                variance_names.push_back(prefix + l);
+        };
+        if (b.kind == "idv")
+            variance_names.push_back(b.name);
+        else if (b.kind == "diag")
+            diagonal();
+        else if (b.rank) {
+            if (b.kind == "fa")
+                diagonal();
+            for (size_t j = 0; j < b.rank; ++j)
+                for (auto& l : levels)
+                    variance_names.push_back(prefix + l + ":fa" + std::to_string(j + 1));
+        } else {
+            if (b.kind == "corv" || b.kind == "corh")
+                variance_names.push_back(b.name + "!" + key + "!cor");
+            else
+                for (size_t i = 0; i < n; ++i)
+                    for (size_t j = 0; j < i + size_t(b.kind == "us"); ++j)
+                        variance_names.push_back(prefix + levels[i] + ":" + levels[j]);
+            if (b.kind == "corv" || b.kind == "corgv")
+                variance_names.push_back(b.name + "!" + key);
+            if (b.kind == "corh" || b.kind == "corgh")
+                diagonal();
+        }
+        model.structured.blocks.push_back(b);
+    }
+
+    void prepare_blocks(
+        const Formula& formula, const Batch& batch, Inputs& in, Strings& initial, size_t limit) {
+        std::map<string, std::pair<const Named*, bool>> matrices;
+        for (auto& term : formula.terms) {
+            m::Structure b;
+            b.first = random.size();
+            Random t;
+            Basis basis;
+            Strings init, levels;
+            string key;
+            const Atom* axis = nullptr;
+            const Named* relationship = nullptr;
+            bool inverse = false;
+            b.kind = "idv";
+            for (auto& a : term) {
+                auto& f = fields.at(a.name);
+                auto& fn = a.function;
+                string label = a.name;
+                if (!a.structure.empty() || fn == "diag" || fn == "idh") {
+                    if (axis)
+                        a.error("multiple variance structures in a product");
+                    axis = &a;
+                    b.kind = a.structure.empty() ? "diag" : a.structure;
+                    if (fn == "cor" || fn == "corg")
+                        b.kind += "v";
+                    key = a.name;
+                    if (fn == "str") {
+                        if (f.factor() || f.width != 1 || f.high == f.low)
+                            a.error("str requires a varying numeric slope");
+                        auto& group = fields.at(a.arg("group"));
+                        if (a.args.count("size")
+                            && m::number(a.arg("size")) != static_cast<double>(group.levels.size()))
+                            a.error("id size does not match the grouping factor");
+                        basis.name = a.name;
+                        basis.fn = "str";
+                        basis.width = 2;
+                        b.center = basis.offset = f.means[0];
+                        b.spread = basis.power = (f.high - f.low) * .5;
+                        levels = {"Intercept", a.name};
+                        label = a.label;
+                    } else if (fn == "pol" || fn == "leg" || fn == "grp" || fn == "mbf") {
+                        basis.prepare(a, f, batch.at(a.name), true, in);
+                        for (size_t j = 0; j < basis.width; ++j)
+                            levels.push_back(std::to_string(j + basis.first));
+                        label = a.label;
+                    } else {
+                        if (!f.factor())
+                            a.error("variance structure requires a factor");
+                        levels = f.levels;
+                        basis.name = a.name;
+                        basis.width = levels.size();
+                    }
+                    b.width = levels.size();
+                    if (b.width < 2 || b.width > 64)
+                        a.error("expected 2 to 64 covariance levels");
+                    if (fn == "fa" || fn == "rr") {
+                        double rank = m::number(a.arg("k", "1"), a.column);
+                        if (rank < 1 || rank > static_cast<double>(b.width)
+                            || rank != std::floor(rank))
+                            a.error("invalid factor rank");
+                        b.rank = static_cast<size_t>(rank);
+                        if (m::parameter_count(b) - b.rank * (b.rank - 1) / 2
+                            > b.width * (b.width + 1) / 2)
+                            a.error("factor rank is not identifiable");
+                    }
+                    init = a.values("init");
+                    if (!init.empty() && (fn == "cor" || fn == "corg")
+                        && init.size() + 1 == m::parameter_count(b))
+                        init.push_back("NA");
+                } else {
+                    if (!f.factor() || (fn != "" && fn != "id" && fn != "vm" && fn != "idv"))
+                        a.error("expected an identity factor or vm beside a covariance structure");
+                    if (fn == "idv") {
+                        if (term.size() != 1)
+                            a.error("two free variance scales are not identifiable");
+                        init = a.values("init");
+                    }
+                    if (fn == "vm") {
+                        if (relationship)
+                            a.error("multiple relationships");
+                        t.source = m::literal(a.arg("source", a.name));
+                        auto mode = m::literal(a.arg("singG", "NULL"));
+                        if (mode != "NULL" && mode != "PD" && mode != "PSD" && mode != "ND"
+                            && mode != "NSD")
+                            a.error("unknown singG");
+                        if (!matrices.count(t.source)) {
+                            auto* v = in.take(4, t.source);
+                            bool inv = !v;
+                            if (!v)
+                                v = in.take(4, ".inverse." + t.source);
+                            if (!v)
+                                a.error("missing kernel " + t.source);
+                            matrices[t.source] = {v, inv};
+                        }
+                        std::tie(relationship, inverse) = matrices.at(t.source);
+                        label = "vm(" + a.name + ", " + t.source + ")";
+                    }
+                    t.keys.push_back(a.name);
+                }
+                if (!b.name.empty())
+                    b.name += ":";
+                b.name += label;
+            }
+            if (axis && (t.keys.size() > 1 || (!t.keys.empty() && t.keys[0] == key)))
+                axis->error("expected one distinct identity factor or vm");
+            if (relationship && t.keys.size() != 1)
+                term.front().error("expected one vm factor");
+            Vector K;
+            if (relationship) {
+                double n = static_cast<double>(relationship->matrix->rows);
+                double bytes = 3 * n * n * sizeof(double);
+                require(bytes <= static_cast<double>(limit),
+                        "kernel validation needs ",
+                        static_cast<uint64_t>(bytes),
+                        " bytes, over memory_limit");
+                K = kernel(*relationship, fields.at(t.keys[0]), inverse, true);
+                retains = true;
+            }
+            block_names(b, key, levels, init, initial);
+            require(random.size() + b.width <= 2048 && initial.size() <= 2048,
+                    "too many covariance parameters");
+            t.layout(fields, 1000000);
+            for (size_t j = 0; j < b.width; ++j) {
+                auto col = t;
+                if (relationship && !j) {
+                    col.vm = 0;
+                    col.K = std::move(K);
+                }
+                col.name = b.name;
+                if (axis) {
+                    col.slopes.push_back(basis);
+                    col.component.push_back(j);
+                    col.name += "!" + key + "_" + levels[j];
+                }
+                for (size_t i = 0; i < t.levels; ++i) {
+                    size_t l = i;
+                    string suffix;
+                    for (auto it = t.keys.rbegin(); it != t.keys.rend(); ++it) {
+                        auto& lev = fields.at(*it).levels;
+                        suffix = "!" + *it + "_" + lev[l % lev.size()] + suffix;
+                        l /= lev.size();
+                    }
+                    blup_names.push_back(col.name + suffix);
+                }
+                random.push_back(std::move(col));
+            }
+        }
+    }
+
+    size_t scale_index() const {
+        auto& bs = model.structured.blocks;
+        return !bs.empty() && bs.back().name == "units:trait" ? bs.back().offset
+                                                              : model.variance.size();
+    }
+    void structured_diagnostics() {
+        auto& state = model.structured;
+        if (state.blocks.empty())
+            return;
+        report.set_scalar("required_bytes", static_cast<double>(model.report.required_bytes));
+        report.set_scalar("starts", static_cast<double>(state.start_likelihoods.size()));
+        col(report, "start_likelihoods", state.start_likelihoods);
+        report.set_scalar("boundary", state.boundary ? 1 : 0);
+        report.set_scalar("relative_step", model.report.relative_step);
+        // A dense between-genotype solve may also have independent
+        // within-plot contrasts, so the number of panels is insufficient.
+        bool blocks = random.empty() || (state.blocks.size() == 2 && random.front().vm == SIZE_MAX);
+        report.set_string_vector("solver",
+                                 {!state.rotation.empty() ? "Kronecker"
+                                  : blocks                ? "Block"
+                                                          : "Dense"});
+        Strings names;
+        for (size_t h = 0; h < state.blocks.size(); ++h) {
+            auto& b = state.blocks[h];
+            bool residual = h + 1 == state.blocks.size();
+            names.push_back(b.name);
+            auto g = m::covariance_matrix(b, model.variance);
+            size_t n = b.width;
+            Vector corr(n * n, missing);
+            for (size_t i = 0; i < n; ++i)
+                for (size_t j = 0; j < n; ++j) {
+                    double den = std::sqrt(g[i * n + i] * g[j * n + j]);
+                    if (den > 0)
+                        corr[i * n + j] = g[i * n + j] / den;
+                }
+            string suffix = residual ? "_residual" : h ? "_" + std::to_string(h + 1) : "";
+            square(report, "covariance" + suffix, g, n);
+            square(report, "correlation" + suffix, corr, n);
+            if (b.rank) {
+                auto load = m::rotated_loadings(b, model.variance);
+                Vector share(n);
+                for (size_t i = 0; i < n; ++i) {
+                    for (size_t j = 0; j < b.rank; ++j)
+                        share[i] += load[i * b.rank + j] * load[i * b.rank + j];
+                    share[i] = g[i * n + i] > 0 ? share[i] / g[i * n + i] : missing;
+                }
+                report.set_double_matrix("loadings" + suffix,
+                                         load,
+                                         static_cast<int64_t>(n),
+                                         static_cast<int64_t>(b.rank));
+                col(report, "explained" + suffix, share);
+            }
+        }
+        report.set_string_vector("covariance_terms", names);
+    }
+
     void diagnostics() {
+        structured_diagnostics();
         auto& r = model.report;
         Vector se(model.variance.size(), missing);
         for (size_t i = 0; i < se.size(); ++i) {
@@ -324,8 +568,9 @@ class Mixed final : public Adapter, public FixedDesign {
         }
         auto variance = model.variance;
         if (explicit_scale) {
-            variance.push_back(1);
-            se.push_back(missing);
+            auto pos = static_cast<ptrdiff_t>(scale_index());
+            variance.insert(variance.begin() + pos, 1);
+            se.insert(se.begin() + pos, missing);
         }
         col(report, "variance", variance);
         col(report, "variance_se", se);
@@ -382,8 +627,32 @@ public:
         bool grouped = (err.size() == 1 && e.function == "dsum")
                        || (err.size() == 2 && e.function == "at" && e.values("l").empty()
                            && err.back().name == "units" && err.back().function.empty());
-        explicit_scale = e.function == "idv" || grouped;
-        if (!grouped
+        bool multi = !ff.responses.empty();
+        size_t traits = multi ? ff.responses.size() : 1;
+        bool structured = multi;
+        for (auto& product : rf.terms) {
+            for (auto& atom : product) {
+                structured |= !atom.structure.empty();
+                if (atom.function == "str" && product.size() != 1)
+                    atom.error("str must be a complete random term");
+            }
+            if (product.front().function == "str") {
+                Atom group;
+                group.name = group.label = product.front().arg("group");
+                group.column = product.front().column;
+                product.push_back(std::move(group));
+            }
+        }
+        if (multi) {
+            require(traits <= 64, "at most 64 response traits");
+            if (err.size() != 2 || e.name != "units" || (!e.function.empty() && e.function != "id")
+                || err.back().name != "trait"
+                || (err.back().function != "us" && err.back().function != "diag"
+                    && err.back().function != "idh"))
+                e.error("cbind requires units:us(trait) or units:diag(trait)");
+        }
+        explicit_scale = e.function == "idv" || grouped || multi;
+        if (!multi && !grouped
             && (err.size() != 1 || e.name != "units"
                 || (!e.function.empty() && e.function != "id" && !explicit_scale)))
             e.error(
@@ -391,6 +660,20 @@ public:
         if (grouped)
             err.resize(1);
         auto y = raw.Y;
+        std::vector<const n4m_matrix_view_t*> responses;
+        if (multi) {
+            require(!y, "cbind names the response columns in data");
+            for (auto& key : ff.responses) {
+                auto* v = in.take(2, ".data." + key);
+                if (!v)
+                    v = in.take(2, key);
+                require(v && v->matrix->cols == 1 && (!y || v->matrix->rows == y->rows),
+                        "expected one numeric response column for ",
+                        key);
+                y = v->matrix;
+                responses.push_back(y);
+            }
+        }
         if (!y && !ff.response.empty()) {
             auto response = in.take(2, ".data." + ff.response);
             if (!response)
@@ -402,12 +685,20 @@ public:
         size_t n = static_cast<size_t>(y->rows);
         require(!raw.sample_weight || raw.n_sample_weight == y->rows, "wrong sample_weight length");
         Batch batch;
+        if (multi) {
+            auto& field = fields["trait"];
+            field.levels = ff.responses;
+            field.index();
+            batch["trait"].codes.resize(n);
+        }
         std::vector<Formula*> formulas{&ff, &rf};
         if (grouped)
             formulas.push_back(&ef);
         for (auto formula : formulas)
             for (auto& term : formula->terms)
                 for (auto& a : term) {
+                    if (a.name == "trait" && !multi)
+                        a.error("trait requires cbind in the fixed formula");
                     if (fields.count(a.name))
                         continue;
                     auto& f = fields[a.name];
@@ -442,12 +733,26 @@ public:
                         table(*t, fields.at(a.name));
                         retains = true;
                     }
-        prepare_random(rf, batch, in, initial);
+        auto requested = static_cast<uint64_t>(p.get_int("memory_limit"));
+        size_t limit =
+            requested ? static_cast<size_t>(std::min<uint64_t>(requested, SIZE_MAX)) : SIZE_MAX;
+        if (structured)
+            prepare_blocks(rf, batch, in, initial, limit);
+        else
+            prepare_random(rf, batch, in, initial);
         prepare_fixed(ff, batch, in);
         in.finish();
         // The univariate sigma table lists the fitted residual component
         // before the fixed scale (ASReml-R 4.2, section 4.7).
-        if (grouped) {
+        if (multi) {
+            m::Structure residual;
+            residual.first = random.size();
+            residual.kind = err.back().function == "us" ? "us" : "diag";
+            residual.name = "units:trait";
+            residual.width = traits;
+            variance_names.push_back("units:trait!R");
+            block_names(residual, "trait", ff.responses, err.back().values("init"), initial);
+        } else if (grouped) {
             auto& f = fields.at(e.name);
             if (!f.factor() || e.name == "units")
                 e.error("residual grouping requires a factor");
@@ -461,28 +766,46 @@ public:
                 variance_names.push_back("units!units");
             initial.push_back(e.arg("init", "NA"));
         }
-        variance_names.push_back("units!R");
-        Vector x, yv;
-        x.reserve(product(n, blue_names.size()));
-        Codes entity(n);
-        for (size_t i = 0; i < n; ++i) {
+        if (!multi) {
+            variance_names.push_back("units!R");
+            if (structured) {
+                m::Structure residual;
+                residual.first = random.size();
+                residual.kind = grouped ? "diag" : "idv";
+                residual.name = "units";
+                residual.width = strata;
+                residual.offset = initial.size() - strata;
+                model.structured.blocks.push_back(residual);
+            }
+        }
+        Vector x, yv, weights;
+        size_t observations = product(n, traits);
+        x.reserve(product(observations, blue_names.size()));
+        Codes entity(observations);
+        for (size_t l = 0; l < observations; ++l) {
+            size_t i = l / traits;
             auto row = row_at(batch, fields, i);
+            if (multi) {
+                row["trait"] = {static_cast<double>(l % traits)};
+                if (raw.sample_weight)
+                    weights.push_back(raw.sample_weight[i]);
+            }
             auto z = design(row);
             x.insert(x.end(), z.begin(), z.end());
-            yv.push_back(value(*y, i));
+            yv.push_back(value(multi ? *responses[l % traits] : *y, i));
             for (auto& t : random) {
                 t.codes.push_back(t.code(row, fields));
                 if (!t.slopes.empty())
                     t.multipliers.push_back(t.multiplier(row, fields));
             }
         }
-        m::Data data{n,
+        m::Data data{observations,
                      blue_names.size(),
                      1,
                      {x.data(), static_cast<int64_t>(blue_names.size()), 1},
                      yv.data(),
                      entity.data(),
-                     raw.sample_weight,
+                     weights.empty() ? raw.sample_weight : weights.data(),
                      {}};
         for (auto& t : random)
             data.terms.push_back(t.view());
@@ -507,22 +830,36 @@ public:
                          p.get_doubles("rhs"),
                          p.get_doubles("start")};
         auto k = initial.size();
+        if (multi)
+            for (auto* v : {&c.lower, &c.upper, &c.start})
+                if (v->size() == k + 1) {
+                    auto index = model.structured.blocks.back().offset;
+                    require((*v)[index] == 1., "units:trait!R is fixed at one");
+                    v->erase(v->begin() + static_cast<ptrdiff_t>(index));
+                }
         for (auto& v : {&c.lower, &c.upper, &c.start})
             require(v->empty() || v->size() == k, "wrong variance vector length");
+        require(k <= 2048 || !structured, "too many covariance parameters");
         require(c.equations.size() == k * c.rhs.size(), "one equation row per rhs");
         for (size_t j = 0; j < k; ++j) {
             auto s = initial[j];
             if (s == "NA")
                 continue;
             if (c.start.empty())
-                c.start.assign(k, 1);
+                c.start.assign(k, structured ? missing : 1.);
             bool fix = s.rfind("F=", 0) == 0;
-            if (fix || s.rfind("P=", 0) == 0)
+            bool positive = s.rfind("P=", 0) == 0;
+            if (fix || positive || (structured && s.rfind("U=", 0) == 0))
                 s = s.substr(2);
+            if (structured && positive) {
+                if (c.lower.empty())
+                    c.lower.assign(k, -std::numeric_limits<double>::infinity());
+                c.lower[j] = std::max(0., c.lower[j]);
+            }
             c.start[j] = m::number(s);
             if (fix) {
                 if (c.lower.empty())
-                    c.lower.assign(k, 0);
+                    c.lower.assign(k, structured ? -std::numeric_limits<double>::infinity() : 0.);
                 if (c.upper.empty())
                     c.upper.assign(k, std::numeric_limits<double>::infinity());
                 c.lower[j] = c.upper[j] = c.start[j];
@@ -530,9 +867,23 @@ public:
         }
         if (!c.lower.empty() || !c.upper.empty() || !c.start.empty() || !c.rhs.empty())
             options.constraints = &c;
-        auto st = m::fit(data, options, model);
+        n4m_status_t st = N4M_OK;
+        options.square_bytes = limit;
+        if (structured) {
+            try {
+                m::fit_structured(data, options, c, model);
+            } catch (n4m_status_t failure) {
+                st = failure;
+            }
+        } else
+            st = m::fit(data, options, model);
         if (st != N4M_OK) {
             auto& r = model.report;
+            if (r.reason == m::Reason::memory) {
+                ctx->set_errorf("mixed model needs %llu bytes, over memory_limit",
+                                static_cast<unsigned long long>(r.required_bytes));
+                return st;
+            }
             static const char* messages[] = {"failed",
                                              "invalid data, weights, constraints or start",
                                              "no residual degrees of freedom",
@@ -572,7 +923,7 @@ public:
             r.set_scalar("estimate", d.value);
             r.set_scalar("se", d.se.value_or(missing));
             if (explicit_scale)
-                d.gradient.push_back(0);
+                d.gradient.insert(d.gradient.begin() + static_cast<ptrdiff_t>(scale_index()), 0);
             col(r, "gradient", d.gradient);
         } else if (op == "predict" || op == "contrast") {
             auto classify = in.option("classify");
@@ -597,16 +948,23 @@ private:
             std::istringstream stream(classify);
             for (string key; std::getline(stream, key, ':');) {
                 require(fields.count(key) && std::find(keys.begin(), keys.end(), key) == keys.end(),
-                        "unknown or repeated classify name " + key);
+                        "unknown or repeated classify name ",
+                        key);
                 keys.push_back(key);
             }
             require(!keys.empty() && classify.back() != ':',
                     "expected classify = factor or factor:factor");
             rows = 1;
         }
+        auto margins = fixed_keys;
+        if (!classify.empty() && !model.structured.blocks.empty())
+            for (auto& t : random)
+                for (auto& b : t.slopes)
+                    if (fields.at(b.name).factor())
+                        margins.insert(b.name);
         for (auto& [key, v] : q) {
             bool classified = std::find(keys.begin(), keys.end(), key) != keys.end();
-            bool fixed_key = fixed_keys.count(key);
+            bool fixed_key = margins.count(key);
             auto input = in.take(v.factor() ? 1 : 2, key);
             if (!input)
                 input = in.take(v.factor() ? 1 : 2, ".data." + key);
@@ -619,7 +977,7 @@ private:
                         rows = n;
                     require(rows == n, "inconsistent prediction row count");
                 } else {
-                    require(classified, "levels supplied outside classify for " + key);
+                    require(classified, "levels supplied outside classify for ", key);
                     for (size_t i = 0; i < n; ++i) {
                         if (v.factor())
                             grid[key].push_back({static_cast<double>(b.codes[i])});
@@ -761,7 +1119,13 @@ private:
                         size_t l;
                         if (novel) {
                             unseen[i] = 1;
-                            if (t.vm != SIZE_MAX) {
+                            if (!model.structured.blocks.empty()
+                                && model.structured.blocks[model.reduced.cells.first[j]].width
+                                       > 1) {
+                                require(t.keys.size() == 1, "unseen structured interaction");
+                                l = tuple[0];
+                                v.levels = std::max(v.levels, l + 1);
+                            } else if (t.vm != SIZE_MAX) {
                                 require(t.keys.size() == 1,
                                         "unseen interaction requires a simple vm term");
                                 l = tuple[0];
@@ -870,7 +1234,7 @@ private:
     // Save the reduced inference factors and dictionaries. No response,
     // plot rows or optimizer replay are needed at load time.
     template<class IO, class State>
-    static void transfer(IO& io, State& s, bool extended) {
+    static void transfer(IO& io, State& s, bool extended, bool structured) {
         auto& m = s.model;
         auto& d = m.reduced;
         auto& c = d.cells;
@@ -921,6 +1285,68 @@ private:
             }
         }
         transfer_fit(io, m);
+        if (structured) {
+            auto& state = m.structured;
+            auto& bs = state.blocks;
+            size_t n = bs.size();
+            double bytes = static_cast<double>(r.required_bytes);
+            io(n,
+               state.panels,
+               state.rotation,
+               state.start_likelihoods,
+               state.boundary,
+               bytes,
+               r.relative_step);
+            require(n && n <= count + 1 && !state.start_likelihoods.empty()
+                        && state.start_likelihoods.size() <= 4,
+                    "covariance block count");
+            if constexpr (std::is_same_v<IO, Reader>) {
+                bs.resize(n);
+                require(bytes >= 0 && bytes < static_cast<double>(SIZE_MAX), "workspace size");
+                r.required_bytes = static_cast<size_t>(bytes);
+            }
+            size_t first = 0, offset = 0;
+            for (auto& b : bs) {
+                io(b.kind,
+                   b.name,
+                   b.first,
+                   b.offset,
+                   b.width,
+                   b.rank,
+                   b.center,
+                   b.spread,
+                   b.matrix);
+                require(b.kind == "idv" || b.kind == "diag" || b.kind == "us" || b.kind == "fa"
+                            || b.kind == "rr" || b.kind == "corv" || b.kind == "corh"
+                            || b.kind == "corgv" || b.kind == "corgh",
+                        "unknown covariance structure");
+                require(b.width && b.width <= 2048 && b.rank <= b.width && b.first == first
+                            && b.offset == offset && b.matrix.size() == product(b.width, b.width)
+                            && ((b.kind == "fa" || b.kind == "rr") == bool(b.rank))
+                            && (b.width == 2 || (b.center == 0 && b.spread == 1)) && b.spread > 0,
+                        "covariance block dimensions");
+                if (&b != &bs.back())
+                    first += b.width;
+                offset += m::parameter_count(b);
+            }
+            require(first == count && offset == m.variance.size(), "covariance parameter count");
+            size_t a = d.d.size(), rows = 0, words = 0;
+            for (size_t width : state.panels) {
+                require(width && width <= a - rows, "panel size");
+                rows += width;
+                words += product(width, width);
+            }
+            require(rows == a && a && words == m.precision.size(), "panel precision");
+            if (!state.rotation.empty()) {
+                size_t g =
+                    static_cast<size_t>(std::sqrt(static_cast<double>(state.rotation.size())));
+                require(g && product(g, g) == state.rotation.size() && g <= state.panels.size()
+                            && product(g, state.panels.front()) <= a,
+                        "kernel rotation");
+            }
+            for (size_t i : r.active)
+                require(i < offset, "active parameter");
+        }
         if constexpr (std::is_same_v<IO, Reader>) {
             bool spectral = r.route == m::Route::spectral;
             size_t p = qr.rank, a = d.d.size(), w = s.blue_names.size(), k = m.variance.size(),
@@ -948,15 +1374,24 @@ private:
                             "variance sharing");
                     pos -= t.groups;
                 }
-                require(t.levels && c.levels[j].size() == a && c.first[j] == pos && t.groups > 0
-                            && t.groups <= k
+                if (structured) {
+                    auto& bs = m.structured.blocks;
+                    require(c.first[j] < bs.size() - 1, "block index");
+                    auto& block = bs[c.first[j]];
+                    require(j >= block.first && j < block.first + block.width
+                                && t.keys == s.random[block.first].keys,
+                            "covariance incidence");
+                }
+                require(t.levels && c.levels[j].size() == a && (structured || c.first[j] == pos)
+                            && t.groups > 0 && t.groups <= k
                             && (t.vm == SIZE_MAX || t.K.size() == product(t.levels, t.levels)),
                         "incidence dimensions");
                 for (auto l : c.levels[j])
                     require(l < t.levels, "incidence");
                 pos += t.groups;
             }
-            require(s.strata && s.strata <= k && pos + s.strata == k, "component count");
+            require(s.strata && s.strata <= k && (structured || pos + s.strata == k),
+                    "component count");
             size_t b = c.representative.size();
             if (spectral || c.diagonal != SIZE_MAX)
                 require(m.diagonal.size() >= a, "pivots");
@@ -969,7 +1404,7 @@ private:
                 for (auto j : c.base)
                     require(j < b, "group index");
             }
-            if (c.diagonal == SIZE_MAX && count)
+            if (!structured && c.diagonal == SIZE_MAX && count)
                 require(m.precision.size() >= product(a, a), "precision dimensions");
             for (auto& [key, v] : s.fields)
                 require(v.width && v.width <= 16384 && (v.factor() || v.means.size() == v.width)
@@ -984,18 +1419,24 @@ private:
     n4m_status_t save_state(n4m_context_t*, std::vector<StateBlock>& out) const override {
         Writer io;
         bool extended = strata > 1 || !model.reduced.cells.weights.empty();
-        transfer(io, *this, extended);
-        out.push_back({extended ? 0x3258494du : 0x3158494du, std::move(io.w.bytes)});
+        bool structured = !model.structured.blocks.empty();
+        transfer(io, *this, extended || structured, structured);
+        out.push_back({structured ? 0x3358494du
+                       : extended ? 0x3258494du
+                                  : 0x3158494du,
+                       std::move(io.w.bytes)});
         return N4M_OK;
     }
     n4m_status_t
     load_state(n4m_context_t* ctx, const Params&, const std::vector<StateBlock>& blocks) override {
-        if (blocks.size() != 1 || (blocks[0].tag != 0x3158494d && blocks[0].tag != 0x3258494d))
+        if (blocks.size() != 1
+            || (blocks[0].tag != 0x3158494d && blocks[0].tag != 0x3258494d
+                && blocks[0].tag != 0x3358494d))
             return N4M_ERR_CORRUPT_BUFFER;
         auto& b = blocks[0].bytes;
         Reader io{{b.data(), b.size()}};
         try {
-            transfer(io, *this, blocks[0].tag == 0x3258494d);
+            transfer(io, *this, blocks[0].tag != 0x3158494d, blocks[0].tag == 0x3358494d);
             require(!io.r.remaining(), "trailing bytes");
             diagnostics();
         } catch (const std::exception& e) {

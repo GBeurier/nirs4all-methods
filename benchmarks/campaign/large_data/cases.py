@@ -525,7 +525,49 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
     return params, kwargs
 
 
-def native(method: str, data: Data) -> Callable[[], object]:
+def mixed_network(
+    structure: str,
+    genotypes: int = 300,
+    trials: int = 6,
+    replicates: int = 3,
+    *,
+    related: bool = False,
+) -> Callable:
+    """Time the existing mixed model role on a common balanced network."""
+    rng = np.random.default_rng(42)
+    group, trial, _ = np.indices((genotypes, trials, replicates)).reshape(3, -1)
+    effects = rng.normal(size=(genotypes, trials))
+    y = (
+        effects[group, 0] * (1 + trial * 0.15)
+        + effects[group, 1] * (1 - trial * 0.2)
+        + effects[group, trial] * 0.4
+        + trial
+        + rng.normal(0, 0.6, len(group))
+    )
+    data = Data(
+        np.column_stack((trial, group)).astype(float),
+        y,
+        trial,
+        group,
+        np.zeros(2, int),
+        None,
+    )
+    kernel = None
+    if related:
+        ids = np.arange(genotypes)
+        kernel = (ids.astype(str).tolist(), 0.6 ** np.abs(ids[:, None] - ids))
+    return native(
+        "models.mixed.mixed_model", data, mixed_structure=structure, mixed_kernel=kernel
+    )
+
+
+def native(
+    method: str,
+    data: Data,
+    *,
+    mixed_structure: str | None = None,
+    mixed_kernel: tuple[list[str], np.ndarray] | None = None,
+) -> Callable[[], object]:
     from n4m import component_analysis as ca
     from n4m import ensemble, explain, roles
 
@@ -601,6 +643,13 @@ def native(method: str, data: Data) -> Callable[[], object]:
     if method == "diagnostics.genomic.panel_stability":
         x, kwargs = _panels(data)
     if method == "models.mixed.mixed_model":
+        if mixed_structure is not None:
+            params["random"] = mixed_structure + (
+                ":block" if mixed_kernel is None else ":vm(block,K)"
+            )
+            if mixed_kernel is not None:
+                kwargs["kernels"] = {"K": mixed_kernel}
+            return lambda: cls(**params).fit(y=y, **kwargs).fit_result_
         return lambda: cls(**params).fit(y=y, **kwargs).fit_result_["variance"]
     target = (
         y

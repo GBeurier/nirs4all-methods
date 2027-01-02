@@ -252,3 +252,15 @@ def test_quantiles_with_missing_and_repeated_ranks(probs: list[float]) -> None:
             out["quantiles"][:, j], np.quantile(x[finite[:, j], j], probs)
         )
     assert np.isnan(out["quantiles"][:, -1]).all()
+
+
+@pytest.mark.parametrize(
+    "structure", ["us(treatment)", "fa(treatment,1)", "fa(treatment,2)"]
+)
+@pytest.mark.parametrize("related", [False, True])
+def test_mixed_network(structure: str, related: bool) -> None:
+    report = cases.mixed_network(structure, related=related)()
+    assert report["solver"] == ["Kronecker" if related else "Block"]
+    assert report["covariance"].shape == (6, 6)
+    assert report["projected_score"] < 1e-8
+    assert report["required_bytes"] < 8 * (300 * 6) ** 2

@@ -8,6 +8,7 @@ abi_symbols: []
 tu:
   - "cpp/src/core/estimator/mixed_adapter.cpp"
   - "cpp/src/core/mixed/formula.cpp"
+  - "cpp/src/core/mixed/structured.cpp"
 headers:
   - "cpp/include/n4m/estimator.h"
 carry_along_tu: []
@@ -53,6 +54,22 @@ parity:
       output: "Variance components, likelihood and fitted means for slopes, variance components for grouped residuals."
       metric: "Scaled component and mean error below 1e-5, log likelihood error per residual degree of freedom below 1e-7."
       test: "parity/genomic/breeding.R:slopes"
+    - id: "mixed_covariances"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "Direct Gaussian likelihood and finite differences on the observed plot rows."
+      scenario: "Trial networks with a relationship matrix, correlated slopes, factor models and partially observed traits."
+      output: "Likelihood, scores, average information, means and prediction error covariance."
+      metric: "Absolute likelihood error below 1e-10, score error within 1e-7 absolute and relative, mean and covariance errors below 1e-9."
+      test: "bindings/python/tests/test_mixed_covariance.py:test_network"
+    - id: "mixed_network"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "lme4::lmer, nlme::gls and sommer::mmes in separate R processes."
+      scenario: "Correlated intercepts and slopes, compound symmetry, unstructured and diagonal trial effects."
+      output: "REML estimates and adjusted means where the reference supplies them."
+      metric: "Absolute error below 1e-5 for components and predictions and 1e-7 for log likelihood per residual degree of freedom."
+      test: "benchmarks/cross_binding/tests/test_breeding_references.py:test_breeding_reference"
 bench:
   bench_id: "models.mixed.mixed_model"
   registry_entry: null
@@ -111,6 +128,11 @@ estimator:
       default: 100
       min: 1
       max: 2147483647
+    - name: "memory_limit"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
 fq_name: "n4m.estimators.regression.mixed.mixed_model"
 leaf: "mixed_model"
 legacy_ids:

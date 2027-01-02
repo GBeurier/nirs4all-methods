@@ -10639,6 +10639,7 @@ class MixedModel(NativeRegressor):
         "rhs": "double_array",
         "start": "double_array",
         "max_iter": "int",
+        "memory_limit": "int",
     }
 
     def __init__(
@@ -10654,6 +10655,7 @@ class MixedModel(NativeRegressor):
         rhs=(),
         start=(),
         max_iter=100,
+        memory_limit=0,
     ) -> None:
         self.fixed = fixed
         self.random = random
@@ -10665,6 +10667,7 @@ class MixedModel(NativeRegressor):
         self.rhs = rhs
         self.start = start
         self.max_iter = max_iter
+        self.memory_limit = memory_limit
 
 
 class CandidateRank(NativeProcedure):

@@ -14,6 +14,7 @@
 #include "core/mixed/design.hpp"
 #include "core/mixed/formula.hpp"
 #include "core/mixed/inference.hpp"
+#include "core/mixed/structured.hpp"
 #include "n4m/estimator.h"
 
 namespace {
@@ -656,6 +657,47 @@ void panels() {
         near(a.upper_tail, 1);
     }
 }
+void correlated_trials() {
+    // Orthogonal genotype contrasts give an exact interior REML optimum.
+    // Subtract the sampling variance of a two-plot mean from each diagonal.
+    Vector x, y, a, b;
+    std::vector<size_t> id;
+    for (size_t g = 0; g < 4; ++g) {
+        double u = g < 2 ? -2. : 2.;
+        double v = .5 * u + (g % 2 ? 2. : -2.);
+        for (size_t t = 0; t < 2; ++t)
+            for (double error : {-.5, .5}) {
+                id.push_back(g);
+                a.push_back(1. - num(t));
+                b.push_back(num(t));
+                x.insert(x.end(), {1., num(t)});
+                y.push_back((t ? v : u) + error);
+            }
+    }
+    Data data{y.size(), 2, 4, view(x, 2), y.data(), id.data(), nullptr, {}};
+    data.terms = {{Covariance::idv, 4, id.data(), {}, nullptr, 1, a.data()},
+                  {Covariance::idv, 4, id.data(), {}, nullptr, 1, b.data()}};
+    Result r;
+    Structure trial, error;
+    trial.kind = "us";
+    trial.width = 2;
+    error.kind = "idv";
+    error.first = 2;
+    error.offset = 3;
+    r.structured.blocks = {trial, error};
+    try {
+        fit_structured(data, {}, {}, r);
+    } catch (n4m_status_t status) {
+        throw std::runtime_error("structured fit status " + std::to_string(status));
+    }
+    CHECK(r.report.status == N4M_OK && r.report.projected_score < 1e-8);
+    CHECK(!r.structured.boundary && r.structured.panels.size() >= 4);
+    compare(r.variance, {16. / 3 - .25, 8. / 3, 20. / 3 - .25, .5}, 1e-6);
+    auto& g = r.structured.blocks.front().matrix;
+    near(g[1], g[2]);
+    near(g[1], 8. / 3, 1e-6);
+}
+
 void random_regression() {
     const size_t n = 20000;
     Vector x(n), y(n), fixed(n, 1);
@@ -725,6 +767,7 @@ int main(int argc, char** argv) {
             near(estimate("heritB ~ 4*V3/(V3 + V7)"), 16. / 9.);
             near(estimate("gc ~ V2/sqrt((V1*V3))"), 1);
             near(estimate("pc ~ (V2+V6)/sqrt(((V1 + V5)*(V3 + V7)))"), 2. / 3.);
+            correlated_trials();
             random_regression();
             design();
             for (bool split : {true, false})
