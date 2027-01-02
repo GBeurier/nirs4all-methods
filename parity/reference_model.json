@@ -7110,6 +7110,32 @@
      "domain": "Mean and prediction error variance at fixed components for an unobserved parental combination.",
      "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
      "lane": "extended"
+    },
+    {
+     "id": "r-sommer-diallel",
+     "language": "R",
+     "implementation": "sommer::mmes",
+     "package": "sommer",
+     "version": "4.5.32",
+     "license": "GPL-3",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Diallel of inbred parents with and without general reciprocal effects. REML variance components and the mean of a withheld cross.",
+     "provenance": "Separate reference calculation, results only. parity/genomic/breeding.R",
+     "lane": "extended"
+    },
+    {
+     "id": "numpy-diallel-dense",
+     "language": "Python",
+     "implementation": "NumPy marker and marker-pair effects with enumerated gametes and GLS",
+     "package": "NumPy",
+     "version": "1.26.4",
+     "license": "BSD-3-Clause",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Mean and prediction error variance at fixed components in one shared pool, with selfs, reciprocal effects and segregating parents.",
+     "provenance": "Separate reference calculation, results only. benchmarks/cross_binding/breeding_references.py",
+     "lane": "extended"
     }
    ],
    "justified_warnings": [
@@ -7119,6 +7145,20 @@
      "profiles": [
       "stock-r-sommer-hybrid-375",
       "stock-r-sommer-hybrid-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent REML stopping criteria. Absolute cap from parity/genomic/mixed_roles.R and breeding.R, checked in benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-sommer-diallel-optimum",
+     "reference_id": "r-sommer-diallel",
+     "profiles": [
+      "stock-r-sommer-diallel-375",
+      "stock-r-sommer-diallel-376"
      ],
      "metrics": [
       "variance",
@@ -7142,6 +7182,57 @@
     "draws": "deterministic",
     "domain": "Weighted replicated plots with independent blocks in each trial and an additive relationship. Joint predictions and prediction error variance with known components.",
     "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "utilities.genomic.parent_probabilities": {
+   "stochastic": false,
+   "primary": {
+    "id": "numpy-parent-enumeration",
+    "language": "Python",
+    "implementation": "NumPy sum over every combination of parental doses",
+    "package": "NumPy",
+    "version": "1.26.4",
+    "license": "BSD-3-Clause",
+    "basis": "analytic-witness",
+    "draws": "deterministic",
+    "domain": "Crosses of five heterozygous parents with cycles and a self. Dose probabilities, call errors and likelihood.",
+    "provenance": "Separate reference calculation, results only. bindings/python/tests/test_parent_probabilities.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "utilities.genomic.pedigree": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-aghmatrix-pedigree",
+    "language": "R",
+    "implementation": "AGHmatrix::Amatrix",
+    "package": "AGHmatrix",
+    "version": "3.0.3",
+    "license": "GPL-3",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Additive relationship of a diploid pedigree with selfs, backcrosses and an unknown parent, in any row order.",
+    "provenance": "Separate reference calculation, results only. parity/genomic/campaign.R",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "utilities.genomic.single_step": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-aghmatrix-singlestep",
+    "language": "R",
+    "implementation": "AGHmatrix::Hmatrix",
+    "package": "AGHmatrix",
+    "version": "3.0.3",
+    "license": "GPL-3",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Combined relationship without blending or alignment, with equal and unequal weights of the two inverses.",
+    "provenance": "Separate reference calculation, results only. parity/genomic/campaign.R",
     "lane": "extended"
    },
    "secondaries": []

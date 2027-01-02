@@ -372,6 +372,8 @@ utilities.genomic.inbred_parents:
     Homozygous offspring determine both parents. A heterozygous offspring requires opposite
     alleles. Propagate both possible starting alleles through each connected group and
     retain the solutions satisfying all crosses.
+    [Parental dose probabilities](utilities_genomic_parent_probabilities.md) also accept
+    heterozygous parents and calling errors.
   mathematics: |-
     At one locus let $b_i$ be zero or one. Each observed dose gives
     $b_i+b_j=x_{ij}$. A unique solution returns $2b_i$ for parent $i$.
@@ -382,6 +384,114 @@ utilities.genomic.inbred_parents:
     An exhaustive binary enumeration checks unique, contradictory and ambiguous calls.
     Read the parents vector for output row order. Code 3 means unresolved. The ambiguous
     and inconsistent masks distinguish the reasons. Do not feed code 3 to a marker model.
+utilities.genomic.parent_probabilities:
+  purpose: Calculate the probability of each parental dose from the marker calls of the offspring.
+  when_to_use: |-
+    Use one row per genotyped plant with its mother and father labels. Plants of the same
+    cross take one row each. A parent can be mother and father, and a self has the same label
+    twice. The dose output is the expected count, in the order of parents. It can enter
+    [hybrid GBLUP](models_genomic_hybrid_gblup.md) with `parents="any"`.
+
+    An expected dose of one can come from a heterozygous parent or from two equally likely
+    homozygous ones. The outputs probability_0, probability_1 and probability_2 distinguish
+    them. Large values of call_error point to calls that contradict the rest of the crosses.
+  principle: |-
+    Each parent passes one of its two alleles at random. The calculation sums over all
+    parental doses, one parent after the other, so that its cost depends on how tightly the
+    crosses link the parents and not on their number. Every marker is treated on its own.
+  mathematics: |-
+    A parent of dose $g$ passes the counted allele with probability $g/2$. With error rate
+    $e$, a call equals the true dose with probability $1-e$ and each other dose with
+    probability $e/2$. The prior dose probabilities are $q^2+Fpq$, $2pq(1-F)$ and $p^2+Fpq$,
+    where $p$ is half the mean call of the marker, $q=1-p$ and $F$ the inbreeding of the parents.
+  quantitative: true
+  parameters:
+    error: Probability that a call is wrong. With zero, one impossible call makes all parents linked to it inconsistent, with missing probabilities.
+    inbreeding: Inbreeding coefficient of the parents in the prior, one for fully inbred lines.
+    approximate: Use belief propagation instead of the exact sum. The approximation is exact when the crosses form no cycle. It needs an error above zero, because around a cycle it cannot prove that calls are impossible. Markers that do not converge have missing probabilities and a zero in converged.
+  validation: |-
+    A sum over every combination of doses checks the probabilities, the call errors and the
+    likelihood, with cycles, selfs, missing calls and hundreds of plants per cross. Without
+    errors and for inbred lines, the doses agree with
+    [inbred parents](utilities_genomic_inbred_parents.md) wherever that method finds a single
+    answer. Where it reports an ambiguous parent, this one returns the expected dose.
+
+    The exact sum builds joint tables of up to 12 parents, one table per parent. Crosses with
+    few testers stay well below this limit. A complete factorial with more than 11 parents on
+    its smaller side or a complete diallel of more than 12 parents is refused unless
+    `approximate` is set. Only the crosses with a call at the marker count. All parents share one allele frequency per
+    marker, which is a weak prior when mothers and fathers come from different pools.
+utilities.genomic.pedigree:
+  purpose: Calculate the additive relationship, the inbreeding and the inverse relationship of a pedigree.
+  when_to_use: |-
+    Supply one id, one mother and one father per individual, in any order. Write `0`, `*` or
+    `NA` for an unknown parent. A parent without a row of its own becomes a founder and
+    follows the listed individuals in ids. Pass the relationship with its ids to
+    [a mixed model](models_mixed_mixed_model.md) as the kernel of `vm(id,A)`, or to
+    [the single-step relationship](utilities_genomic_single_step.md).
+
+    For a line, the optional covariate selfed gives the number of generations of selfing
+    after the cross of its two parents. An infinite number means a doubled haploid. A
+    single plant selfed once from a parent is a cross of that parent with itself.
+  principle: |-
+    The relationship of two individuals is twice the probability that two genes, one from
+    each, are identical by descent. Each row of the table is the mean of the rows of the two
+    parents. The mendelian output is the additive variance that remains once the parents are
+    known, in units of the additive variance of the base population.
+  mathematics: |-
+    With parents $m$ and $f$, an earlier individual $j$ has
+    $A_{ij}=(A_{mj}+A_{fj})/2$. The diagonal is $A_{ii}=1+F_i$, and a cross has
+    $F_i=A_{mf}/2$. Selfing for $g$ generations gives $1-(1-F_i)/2^g$. The inverse is
+    $A^{-1}=(I-P)^T D^{-1}(I-P)$, where $P$ holds the halves of the parental equations and
+    $D$ the diagonal of mendelian variances.
+
+    With partial selfing $s$, an individual whose father is unknown is a self of its mother
+    with probability $s$. Both the relationships and the inbreeding are then expected values.
+  quantitative: true
+  parameters:
+    inbreeding: Inbreeding of the founders, one for a base of unrelated inbred lines. A population that has selfed with probability s for a long time has s/(2-s).
+    selfing: Probability that an individual with one known parent is a self of this parent.
+    groups: Number of first rows that name groups of founders instead of individuals. Every unknown parent must then be one of these groups. The contributions output gives the expected share of each group in each individual, to use as fixed covariates.
+    maternal_grandsire: Read the mother column as the father of the mother, who is herself not recorded.
+    inverse: Also return the nonzero entries of the lower triangle of the inverse, with zero-based rows and columns. Identical individuals, such as a self of a doubled haploid, have no inverse.
+  validation: |-
+    AGHmatrix gives the same relationships for random pedigrees with selfs, backcrosses and
+    unknown parents. An enumeration of every transmission of the founder alleles checks
+    selfed generations, doubled haploids and their relatives.
+
+    The full table needs memory for the square of the number of individuals. The inverse
+    itself is sparse. Diploid and additive inheritance is assumed, without sex chromosomes.
+utilities.genomic.single_step:
+  purpose: Combine a pedigree and marker data when only some individuals have marker data.
+  when_to_use: |-
+    Supply two labelled kernels. A is the relationship of all individuals, for instance from
+    [the pedigree](utilities_genomic_pedigree.md). G is the genomic relationship of those with marker data.
+    The result follows the order of A. Use it as the kernel of `vm(id,H)` in
+    [a mixed model](models_mixed_mixed_model.md), where individuals without marker data
+    borrow information from their relatives.
+  principle: |-
+    Markers replace the pedigree relationships of the genotyped individuals. The difference
+    spreads to all others by their regression on the genotyped individuals. G measures
+    relationships from the marker frequencies and A from the founders, so `align` first
+    brings G to the same base.
+  mathematics: |-
+    Let block 2 hold the genotyped individuals. Alignment replaces $G$ by $a+bG$, with $a$
+    and $b$ chosen so that the mean of all elements and the mean of the diagonal equal those
+    of $A_{22}$. With weight $w$, $G_w=(1-w)G+wA_{22}$. The combined relationship $H$ has the inverse
+
+    $H^{-1}=A^{-1}+\begin{pmatrix}0&0\\0&\tau G_w^{-1}-\omega A_{22}^{-1}\end{pmatrix}.$
+  quantitative: true
+  parameters:
+    weight: Share of the pedigree relationship in the genomic relationship. Markers do not explain all genetic variance, and a small share also makes G invertible.
+    align: Match the mean and the mean diagonal of G to those of the pedigree before blending.
+    tau: Weight of the inverse genomic relationship. With tau and omega both zero the result is the pedigree relationship.
+    omega: Weight of the inverse pedigree relationship of the genotyped individuals. Values of tau and omega other than one change the scale of the predictions.
+  validation: |-
+    AGHmatrix gives the same matrix without alignment or blending, with equal and unequal
+    weights. A dense calculation of the inverse above checks all options together.
+
+    Two clones with marker data make the pedigree block singular and are refused. Keep one
+    of them. The result is dense and needs memory for the square of the number of individuals.
 utilities.genomic.candidate_rank:
   purpose: Select the highest predicted values in each group while keeping everyone tied at the cutoff.
   when_to_use: |-

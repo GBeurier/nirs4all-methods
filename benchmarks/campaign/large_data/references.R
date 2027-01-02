@@ -49,6 +49,19 @@ if (method == "models.genomic.hybrid_gblup") {
     cols <- seq_len(p / 2)
     ctl <- hybrid_control()
 }
+if (package == "AGHmatrix") {
+    tree <- data.frame(seq_len(n), labels, G)
+    if (method == "utilities.genomic.single_step") {
+        A <- Amatrix(tree, ploidy = 2)
+        ids <- as.character(seq_len(n))
+        A <- A[ids, ids]
+        typed <- seq(1, n, 3)
+        z <- sweep(X[typed, ], 2, colMeans(X))
+        spread <- sum(colMeans(z^2) - colMeans(z)^2)
+        K <- tcrossprod(z) / spread + diag(0.1, length(typed))
+        dimnames(K) <- list(ids[typed], ids[typed])
+    }
+}
 if (package == "gaston") {
     RcppParallel::setThreadOptions(numThreads = 1L)
     options(gaston.auto.set.stats = FALSE)
@@ -144,6 +157,8 @@ calculate <- function() switch(method,
             X[match(seq_len(nrow(B)), h$j), -cols], h)
         hybrid_stock(h, z$m, z$f, z$s, is.na(h$y), ctl)
     },
+    utilities.genomic.pedigree = Amatrix(tree, ploidy = 2),
+    utilities.genomic.single_step = Hmatrix(A, K, method = "Martini"),
     models.mixed.mixed_model = {
         fit <- lme4::lmer(y ~ treatment + (1 | block), dat, REML = TRUE, control = ctl)
         c(lme4::VarCorr(fit)$block[1], sigma(fit)^2)

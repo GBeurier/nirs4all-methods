@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **303**
-- Curated scientific records: **308**
-- Resolved documentation pages: **303**
+- Catalog entries: **306**
+- Curated scientific records: **311**
+- Resolved documentation pages: **306**
 
 | Catalogue ID | Documentation page |
 |---|---|
@@ -302,6 +302,9 @@ This generated report records the documentation source used for each catalog ent
 | `utilities.finite_column_quantiles` | [utilities_finite_column_quantiles](utilities_finite_column_quantiles.md) |
 | `utilities.genomic.candidate_rank` | [utilities_genomic_candidate_rank](utilities_genomic_candidate_rank.md) |
 | `utilities.genomic.inbred_parents` | [utilities_genomic_inbred_parents](utilities_genomic_inbred_parents.md) |
+| `utilities.genomic.parent_probabilities` | [utilities_genomic_parent_probabilities](utilities_genomic_parent_probabilities.md) |
+| `utilities.genomic.pedigree` | [utilities_genomic_pedigree](utilities_genomic_pedigree.md) |
+| `utilities.genomic.single_step` | [utilities_genomic_single_step](utilities_genomic_single_step.md) |
 | `utilities.hotelling_t2` | [utilities_hotelling_t2](utilities_hotelling_t2.md) |
 | `utilities.moments` | [utilities_moments](utilities_moments.md) |
 | `utilities.q_residuals` | [utilities_q_residuals](utilities_q_residuals.md) |

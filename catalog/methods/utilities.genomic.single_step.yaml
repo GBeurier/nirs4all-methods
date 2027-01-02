@@ -1,0 +1,77 @@
+catalog_version: 1
+method_id: "utilities.genomic.single_step"
+family: "utilities.genomic"
+category: "utilities"
+subcategory: "genomic"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/pedigree_adapters.cpp"
+  - "cpp/src/core/genomic/pedigree.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "AGHmatrix"
+      version: "3.0.3"
+      function: "Hmatrix"
+      doi_or_url: "https://cran.r-project.org/package=AGHmatrix"
+  tolerances: []
+  profiles:
+    - id: "single_step_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "AGHmatrix::Hmatrix, results only."
+      scenario: "Pedigree of which one part is genotyped."
+      output: "Combined relationship."
+      metric: "Absolute difference below 1e-10."
+      test: "benchmarks/cross_binding/tests/test_breeding_references.py:test_breeding_reference"
+    - id: "single_step_dense"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "NumPy inverse of the combined mixed model equations."
+      scenario: "Scaling, blending and both inverse weights."
+      output: "Combined relationship."
+      metric: "Absolute difference below 1e-10."
+      test: "bindings/python/tests/test_pedigree.py:test_single_step"
+bench:
+  bench_id: "utilities.genomic.single_step"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Legarra et al. (2009). A relationship matrix including full pedigree and genomic information. [DOI](https://doi.org/10.3168/jds.2009-2061)."
+  - "Christensen and Lund (2010). Genomic prediction when some animals are not genotyped. [DOI](https://doi.org/10.1186/1297-9686-42-2)."
+notes: "Combine pedigree and genomic relationships of individuals with and without marker data."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "single_step"
+  roles: "[generic]"
+  x_required: false
+  named_inputs: "[kernels]"
+  params:
+    - name: "weight"
+      type: "double"
+      default: 0.05
+      min: 0
+      max: 1
+    - name: "align"
+      type: "bool"
+      default: true
+    - name: "tau"
+      type: "double"
+      default: 1.0
+      min: 0
+    - name: "omega"
+      type: "double"
+      default: 1.0
+fq_name: "n4m.utilities.genomic.single_step"
+leaf: "single_step"
+legacy_ids:
+  - "utilities.genomic.single_step"
+namespace: "utilities.genomic"

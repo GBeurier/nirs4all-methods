@@ -1355,6 +1355,47 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
         n4m_params_t* p;
         ~ParamsGuard() { n4m_params_destroy(p); }
     } guard{params};
+    if (current_ == "utilities.genomic.pedigree" || current_ == "utilities.genomic.single_step") {
+        const bool pedigree = current_ == "utilities.genomic.pedigree";
+        double values[] = {1, 0.5, 0.5, 1}, marker = 1.2;
+        int64_t ids[] = {0, 1}, parents[] = {2, 0};
+        const char* names[] = {"a", "b", "0"};
+        n4m_matrix_view_t A{}, G{}, id{}, parent{};
+        CHECK(n4m_matrix_view_init_rowmajor(&A, values, 2, 2, N4M_DTYPE_F64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_rowmajor(&G, &marker, 1, 1, N4M_DTYPE_F64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_rowmajor(&id, ids, 2, 1, N4M_DTYPE_I64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_rowmajor(&parent, parents, 2, 1, N4M_DTYPE_I64) == N4M_OK);
+        const uint32_t size = sizeof(n4m_named_input_v1_t);
+        // b is a selfed offspring of a.
+        n4m_named_input_v1_t rows[] = {
+            {size, N4M_NAMED_FACTOR, "id", &id, names, 3, nullptr, 0},
+            {size, N4M_NAMED_FACTOR, "mother", &parent, names, 3, nullptr, 0},
+            {size, N4M_NAMED_FACTOR, "father", &parent, names, 3, nullptr, 0}};
+        n4m_named_input_v1_t kernels[] = {{size, N4M_NAMED_KERNEL, "A", &A, names, 2, nullptr, 0},
+                                          {size, N4M_NAMED_KERNEL, "G", &G, names, 1, nullptr, 0}};
+        // One genotyped individual has no contrast to align.
+        if (!pedigree) CHECK(n4m_params_set_bool(params, "align", 0) == N4M_OK);
+        n4m_fit_inputs_v1_t named{};
+        named.struct_size = sizeof(named);
+        ResultPtr out, replay;
+        CHECK(run(ctx, index, params, named, out) == N4M_ERR_INVALID_ARGUMENT);
+        named.named = pedigree ? rows : kernels;
+        named.n_named = pedigree ? 3 : 2;
+        CHECK(run(ctx, index, params, named, out) == N4M_OK);
+        CHECK(run(ctx, index, params, named, replay) == N4M_OK);
+        CHECK(same_result(out.p, replay.p));
+        const double* matrix = nullptr;
+        int64_t n = 0, p = 0;
+        CHECK(n4m_method_result_get_double_matrix(out.p, "relationship", &matrix, &n, &p) == N4M_OK);
+        CHECK(n == 2 && p == 2);
+        // G* = 0.95 * 1.2 + 0.05, and b follows a with regression 0.5.
+        const double first = pedigree ? 1 : 1.19;
+        const double cross = pedigree ? 1 : 0.5 * first, last = pedigree ? 1.5 : 0.75 + 0.25 * first;
+        CHECK(std::fabs(matrix[0] - first) < 1e-12 && std::fabs(matrix[1] - cross) < 1e-12);
+        CHECK(std::fabs(matrix[3] - last) < 1e-12);
+        ++counts.generic;
+        return;
+    }
     if (current_.find(".genomic.") != std::string::npos) {
         bool panel = current_ == "diagnostics.genomic.panel_stability";
         bool rank = current_ == "utilities.genomic.candidate_rank";

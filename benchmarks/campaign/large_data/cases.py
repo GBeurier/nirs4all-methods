@@ -28,6 +28,7 @@ WIDTHS = {
     "model_selection.relative_gain": 2,
     "models.mixed.mixed_model": 2,
     "utilities.genomic.candidate_rank": 1,
+    "utilities.genomic.pedigree": 2,
     "utilities.concentration_sampler": 1,
     "utilities.ragged_summary": 1,
 }
@@ -168,6 +169,7 @@ SETTINGS = {
     "splitters.kennard_stone": {"test_size": 0.25},
     "utilities.concentration_sampler": {"n_samples": 20},
     "utilities.genomic.candidate_rank": {"cutoff": 5},
+    "utilities.genomic.single_step": {"weight": 0.0, "align": False},
     "utilities.transfer_metrics": {"paired": True},
 }
 
@@ -193,6 +195,27 @@ def _breeding(method: str, n: int, p: int, rng: np.random.Generator) -> Data:
         x = (a[labels] + b[groups]).astype(float)
         x[:, 0] = 1  # Both parental orientations fit.
         x[0, 1], x[1, 1] = 0, 2  # Conflicting calls for one mother.
+        y = x[:, 0]
+    elif method == "utilities.genomic.parent_probabilities":
+        # Disjoint 2 by 3 mating designs of heterozygous parents.
+        labels = row // 3
+        groups = 3 * (row // 6) + row % 3
+        a = rng.binomial(2, 0.4, (labels.max() + 1, p))
+        b = rng.binomial(2, 0.4, (groups.max() + 1, p))
+        x = rng.binomial(1, a[labels] / 2) + rng.binomial(1, b[groups] / 2)
+        x = x.astype(float)
+        y = x[:, 0]
+    elif method in ("utilities.genomic.pedigree", "utilities.genomic.single_step"):
+        # One fifth founders. Codes count from one, zero is an unknown parent.
+        founders = max(4, n // 5)
+        labels, groups = np.zeros((2, n), int)
+        x = rng.binomial(2, 0.4, (n, p)).astype(float)
+        for i in range(founders, n):
+            labels[i], groups[i] = 1 + rng.integers(i, size=2)
+            x[i] = rng.binomial(1, x[labels[i] - 1] / 2)
+            x[i] += rng.binomial(1, x[groups[i] - 1] / 2)
+        if method == "utilities.genomic.pedigree":
+            x = np.column_stack((labels, groups)).astype(float)
         y = x[:, 0]
     elif method == "models.genomic.hybrid_gblup":
         # Reserve the diagonal for prediction. Every parent occurs in training.
@@ -227,6 +250,22 @@ def _breeding(method: str, n: int, p: int, rng: np.random.Generator) -> Data:
                 x[:, j] = 2 - x[:, j - 2]
     y = y + rng.normal(0, 0.7, n)
     return Data(x, y, labels, groups, axis, target)
+
+
+def _relationships(data: Data) -> dict:
+    """Pedigree relationship of all rows and a genomic one of every third row."""
+    n, p = data.x.shape
+    A = np.zeros((n, n))
+    for i, (mother, father) in enumerate(zip(data.labels, data.groups, strict=True)):
+        A[i, i] = 1
+        if mother:
+            A[i, :i] = (A[mother - 1, :i] + A[father - 1, :i]) / 2
+            A[:i, i] = A[i, :i]
+            A[i, i] += A[mother - 1, father - 1] / 2
+    z = data.x[::3] - data.x.mean(0)
+    G = z @ z.T / (z.var(0).sum() or 1) + 0.1 * np.eye(len(z))
+    ids = np.arange(n).astype(str)
+    return {"A": (ids.tolist(), A), "G": (ids[::3].tolist(), G)}
 
 
 def _panels(data: Data) -> tuple[np.ndarray, dict]:
@@ -444,7 +483,20 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
             "treatment": labels.astype(str),
             "block": groups.astype(str),
         }
-    if method in ("models.genomic.hybrid_gblup", "utilities.genomic.inbred_parents"):
+    if method == "utilities.genomic.pedigree":
+        ids = np.arange(n + 1).astype(str)
+        kwargs["factors"] = {
+            "id": ids[1:],
+            "mother": ids[labels],
+            "father": ids[groups],
+        }
+    if method == "utilities.genomic.single_step":
+        kwargs["kernels"] = _relationships(data)
+    if method in (
+        "models.genomic.hybrid_gblup",
+        "utilities.genomic.inbred_parents",
+        "utilities.genomic.parent_probabilities",
+    ):
         kwargs["factors"] = {
             "mother": np.char.add("m", labels.astype(str)),
             "father": np.char.add("f", groups.astype(str)),
@@ -668,7 +720,7 @@ def native(
     def run():
         op = cls(**params)
         if role in ("generic", "augmenter"):
-            return op.run(x, target, **kwargs)
+            return op.run(x if spec.get("x_required", True) else None, target, **kwargs)
         if role == "splitter":
             return list(op.split(x, target, **kwargs))
         op.fit(x, target, **kwargs)
@@ -965,6 +1017,9 @@ PACKAGES = {
     "utilities.finite_column_quantiles": "numpy",
     "utilities.genomic.candidate_rank": "scipy",
     "utilities.genomic.inbred_parents": "Python",
+    "utilities.genomic.parent_probabilities": "numpy",
+    "utilities.genomic.pedigree": "AGHmatrix",
+    "utilities.genomic.single_step": "AGHmatrix",
     "utilities.hotelling_t2": "specProc",
     "utilities.moments": "numpy",
     "utilities.q_residuals": "specProc",
@@ -1107,6 +1162,9 @@ NOTES = {
     "utilities.finite_column_quantiles": "Compute the quartiles and finite counts.",
     "utilities.genomic.candidate_rank": "Rank one breeding value per candidate within groups of 50. Keep the top five including ties.",
     "utilities.genomic.inbred_parents": "Infer parental calls from independent four by five crosses. The reference enumerates each family separately.",
+    "utilities.genomic.parent_probabilities": "Infer heterozygous parents from independent two by three crosses. The reference enumerates each family separately.",
+    "utilities.genomic.pedigree": "Calculate the relationship of all individuals, one fifth of them founders.",
+    "utilities.genomic.single_step": "Combine the pedigree of all individuals with markers of every third one. Both relationships are ready before the timing.",
     "utilities.hotelling_t2": "The reference uses the Hotelling statistic from the PCA residual calculation.",
     "utilities.ragged_summary": "Split the series at one quarter and one half of its length.",
     "utilities.sweep": "The reference runs ridge cross-validation only.",

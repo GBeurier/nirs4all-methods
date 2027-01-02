@@ -10740,6 +10740,24 @@ class HybridGBLUP(NativeRegressor):
         "variance": "double_array",
         "reml": "bool",
         "max_iter": "int",
+        "pools": "enum",
+        "parents": "enum",
+        "reciprocal": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pools": (
+            "separate",
+            "shared",
+        ),
+        "parents": (
+            "inbred",
+            "any",
+        ),
+        "reciprocal": (
+            "none",
+            "general",
+            "full",
+        ),
     }
 
     def __init__(
@@ -10749,11 +10767,17 @@ class HybridGBLUP(NativeRegressor):
         variance=(),
         reml=True,
         max_iter=100,
+        pools="separate",
+        parents="inbred",
+        reciprocal="none",
     ) -> None:
         self.fixed = fixed
         self.variance = variance
         self.reml = reml
         self.max_iter = max_iter
+        self.pools = pools
+        self.parents = parents
+        self.reciprocal = reciprocal
 
 
 class TwoStage(NativeRegressor):
@@ -10857,6 +10881,81 @@ class InbredParents(NativeProcedure):
 
     def __init__(self) -> None:
         pass
+
+
+class ParentProbabilities(NativeProcedure):
+    """Native ``utilities.genomic.parent_probabilities`` (generic)."""
+
+    _method_id = "utilities.genomic.parent_probabilities"
+    _param_types: ClassVar[dict[str, str]] = {
+        "error": "double",
+        "inbreeding": "double",
+        "approximate": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        error=0.01,
+        inbreeding=0,
+        approximate=False,
+    ) -> None:
+        self.error = error
+        self.inbreeding = inbreeding
+        self.approximate = approximate
+
+
+class Pedigree(NativeProcedure):
+    """Native ``utilities.genomic.pedigree`` (generic)."""
+
+    _method_id = "utilities.genomic.pedigree"
+    _param_types: ClassVar[dict[str, str]] = {
+        "inbreeding": "double",
+        "selfing": "double",
+        "groups": "int",
+        "maternal_grandsire": "bool",
+        "inverse": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        inbreeding=0,
+        selfing=0,
+        groups=0,
+        maternal_grandsire=False,
+        inverse=False,
+    ) -> None:
+        self.inbreeding = inbreeding
+        self.selfing = selfing
+        self.groups = groups
+        self.maternal_grandsire = maternal_grandsire
+        self.inverse = inverse
+
+
+class SingleStep(NativeProcedure):
+    """Native ``utilities.genomic.single_step`` (generic)."""
+
+    _method_id = "utilities.genomic.single_step"
+    _param_types: ClassVar[dict[str, str]] = {
+        "weight": "double",
+        "align": "bool",
+        "tau": "double",
+        "omega": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        weight=0.05,
+        align=True,
+        tau=1,
+        omega=1,
+    ) -> None:
+        self.weight = weight
+        self.align = align
+        self.tau = tau
+        self.omega = omega
 
 
 __all__ = [
@@ -11058,8 +11157,10 @@ __all__ = [
     "PairedBootstrap",
     "PairedDistances",
     "PanelStability",
+    "ParentProbabilities",
     "ParticleSize",
     "PathLength",
+    "Pedigree",
     "PercentToFraction",
     "Permanova",
     "Permdisp",
@@ -11107,6 +11208,7 @@ __all__ = [
     "SignalTypeDetector",
     "SimplePLS",
     "SimpleScale",
+    "SingleStep",
     "SlopeBiasCorrection",
     "SparsePLSDA",
     "SparseSIMPLS",

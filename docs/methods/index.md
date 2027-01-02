@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **303** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
+Browse **306** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -327,6 +327,9 @@ utilities_concentration_sampler
 utilities_finite_column_quantiles
 utilities_genomic_candidate_rank
 utilities_genomic_inbred_parents
+utilities_genomic_parent_probabilities
+utilities_genomic_pedigree
+utilities_genomic_single_step
 utilities_hotelling_t2
 utilities_moments
 utilities_q_residuals
@@ -750,6 +753,9 @@ wvc_threshold_select
 | [`target_sampler`](utilities_target_sampler.md) | `utilities.target_sampler` | `n4m.roles.TargetSampler` |
 | [`candidate_rank`](utilities_genomic_candidate_rank.md) | `utilities.genomic.candidate_rank` | `n4m.roles.CandidateRank` |
 | [`inbred_parents`](utilities_genomic_inbred_parents.md) | `utilities.genomic.inbred_parents` | `n4m.roles.InbredParents` |
+| [`parent_probabilities`](utilities_genomic_parent_probabilities.md) | `utilities.genomic.parent_probabilities` | `n4m.roles.ParentProbabilities` |
+| [`pedigree`](utilities_genomic_pedigree.md) | `utilities.genomic.pedigree` | `n4m.roles.Pedigree` |
+| [`single_step`](utilities_genomic_single_step.md) | `utilities.genomic.single_step` | `n4m.roles.SingleStep` |
 
 ---
 

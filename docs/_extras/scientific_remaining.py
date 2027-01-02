@@ -69,10 +69,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "models_genomic_hybrid_gblup": _entry(
         "Hybrid genomic BLUP",
-        "Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860).",
-        "Fit two general combining abilities and a specific effect on observed single crosses.",
-        "Supply ordered inbred parents in two disjoint pools.",
-        "The model excludes reciprocal crosses and heterozygous parents.",
+        "Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860). "
+        "Griffing (1956). Concept of general and specific combining ability in relation to diallel crossing systems. [DOI](https://doi.org/10.1071/BI9560463). "
+        "Cockerham and Weir (1977). Quadratic analyses of reciprocal crosses. [DOI](https://doi.org/10.2307/2529312).",
+        "Fit general, specific and reciprocal effects of observed crosses.",
+        "Supply the marker profile and label of the mother and the father of each record.",
+        "Separate pools cannot share a parent. Heterozygous parents need an explicit option.",
         "The native crosses calculation uses the generic labelled role interface.",
         _REPO + "cpp/src/core/genomic/crosses.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
     ),
@@ -93,6 +95,40 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "The size of the selected set can exceed the cutoff when scores are tied.",
         "The native rank calculation uses the generic labelled role interface.",
         _REPO + "cpp/src/core/genomic/rank.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
+    "utilities_genomic_parent_probabilities": _entry(
+        "Parental dose probabilities",
+        "Elston and Stewart (1971). A general model for the genetic analysis of pedigree data. "
+        "[DOI](https://doi.org/10.1159/000152448). Cannings et al. (1978). Probability functions on complex "
+        "pedigrees. [DOI](https://doi.org/10.2307/1426718).",
+        "Weigh every combination of parental doses by its probability given the calls of the offspring.",
+        "Recover heterozygous or uncertain parents that have no marker data of their own.",
+        "A dose near one can mean a heterozygous parent or an undecided one. Read the three probabilities.",
+        "The native sum uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/parentage.cpp and " + _REPO
+        + "bindings/python/tests/test_parent_probabilities.py",
+    ),
+    "utilities_genomic_pedigree": _entry(
+        "Pedigree relationship",
+        "Henderson (1976). A simple method for computing the inverse of a numerator relationship matrix used in "
+        "prediction of breeding values. [DOI](https://doi.org/10.2307/2529339). Quaas (1988). Additive genetic "
+        "model with groups and relationships. [DOI](https://doi.org/10.3168/jds.S0022-0302%2888%2979691-5).",
+        "Follow the genes of the founders through each cross and each generation of selfing.",
+        "Give relatives a covariance when no marker data exist.",
+        "Founders are taken as unrelated. Errors in parentage change all descendants.",
+        "The native table and inverse use the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/pedigree.cpp and " + _REPO + "bindings/python/tests/test_pedigree.py",
+    ),
+    "utilities_genomic_single_step": _entry(
+        "Single-step relationship",
+        "Legarra et al. (2009). A relationship matrix including full pedigree and genomic information. "
+        "[DOI](https://doi.org/10.3168/jds.2009-2061). Christensen and Lund (2010). Genomic prediction when some "
+        "animals are not genotyped. [DOI](https://doi.org/10.1186/1297-9686-42-2).",
+        "Correct the pedigree relationship of all individuals with the markers of some of them.",
+        "Use records of relatives without marker data in genomic prediction.",
+        "Both relationships must refer to the same base population. The alignment assumes one population.",
+        "The native combination uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/pedigree.cpp and " + _REPO + "bindings/python/tests/test_pedigree.py",
     ),
     "utilities_genomic_inbred_parents": _entry(
         "Inbred parent reconstruction",

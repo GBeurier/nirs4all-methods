@@ -414,14 +414,18 @@ void Solver::prepare(bool known) {
             const size_t g = t ? t->levels : data.entities;
             auto K = t ? t->kernel : data.kernels[h];
             budget(g);
-            validate_kernel(
-                K, g, t || !spectral() || a != g, report.pivot, report.minimum_eigenvalue[h]);
+            if (!data.definite)
+                validate_kernel(K,
+                                g,
+                                t || !spectral() || a != g,
+                                report.pivot,
+                                report.minimum_eigenvalue[h]);
         }
         long double trace = 0;
         for (size_t i = 0; i < a; ++i)
             trace += static_cast<long double>(raw(h, i, i)) * red.d[i] * red.d[i];
         scale[h] = static_cast<double>(trace / red.n);
-        if (!scale[h] && t)
+        if (!scale[h] && (t || data.definite))
             scale[h] = 1;  // unobserved group, checked after constraints
         require(scale[h] > 0 && std::isfinite(scale[h]));
     }

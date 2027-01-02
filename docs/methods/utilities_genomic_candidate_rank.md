@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities.genomic`** · _Fully-qualified_: `n4m.utilities.ge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`CandidateRank(*, cutoff=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10836).
+**Python (source-verified):** [`CandidateRank(*, cutoff=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10860).
 
 ```python
 from n4m.roles import CandidateRank
@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.genomic.candidate_rank', X, struct(), [], [], 
 
 Use a column of predicted values in X and one unique label per candidate.
 
-**JavaScript / WASM (source-verified):** [`CandidateRank.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11090).
+**JavaScript / WASM (source-verified):** [`CandidateRank.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11099).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

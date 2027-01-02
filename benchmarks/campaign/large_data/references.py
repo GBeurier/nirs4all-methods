@@ -164,6 +164,25 @@ def _breeding(method: str, data: Data) -> Call:
 
         return parents
 
+    if ref == "numpy-parent-enumeration":
+        from benchmarks.cross_binding.breeding_references import parent_enumeration
+
+        def doses():
+            families = []
+            for start in range(0, len(x), 6):
+                rows = slice(start, start + 6)
+                factors = {k: v[rows] for k, v in kwargs["factors"].items()}
+                families.append(
+                    parent_enumeration(
+                        params, {"X": x[rows], "factors": factors}, x.mean(0) / 2
+                    )
+                )
+            total = sum(f.pop("log_likelihood") for f in families)[:, None]
+            out = {k: np.vstack([f[k] for f in families]) for k in families[0]}
+            return out | {"log_likelihood": total}
+
+        return doses
+
     if ref != "numpy-two-stage-joint":
         raise KeyError(method)
 

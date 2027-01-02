@@ -169,7 +169,8 @@ def test_r_and_javascript_take_the_parameters_of_the_table() -> None:
             "JavaScript": _javascript_defaults(javascript, classes[key]),
         }
         for language, found in sources.items():
-            if language == "R" and method["estimator"].get("x_required") is False:
+            labelled = method["estimator"]["kind"] == "estimator" and method["estimator"].get("x_required") is False
+            if language == "R" and labelled:
                 for fit_input in ("data", "kernels", "weights", "tables"):
                     assert found.pop(fit_input) is None
             if found.keys() != table.keys():
@@ -222,7 +223,7 @@ def test_example_calls_set_parameters_of_the_table() -> None:
             node for node in ast.walk(ast.parse(code["python"]))
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id[0].isupper()
         )
-        if method["estimator"].get("x_required") is False:
+        if method["estimator"]["kind"] == "estimator" and method["estimator"].get("x_required") is False:
             r_call = code["r"].split("fit <- ")[1].split("data =")[0]
         else:
             r_call = code["r"].split("spec <- ")[1].split("<-")[0]

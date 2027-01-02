@@ -335,11 +335,101 @@ print(fit.fit_result_["blue"], cross["effects"], cross["mean"], cross["pev"])
 The intercept of 1.97381 and effects of 0.53894, −0.17201 and −0.75979
 give 1.58095 for D by z, with prediction error variance 1.09899. The three contributions measure the mother, father and
 pair effects. Their sum plus the intercept gives the predicted mean.
-The prediction error variance excludes future plot noise. The model
-covers direct single crosses. Shared parents, reciprocal and multiple
-crosses, heterozygous parents, backcrosses and polyploids need different
-designs. If only F1 calls are available, [inbred parent recovery](utilities_genomic_inbred_parents.md)
-reports unresolved and conflicting calls separately.
+The prediction error variance excludes future plot noise. If only F1
+calls are available, [inbred parent recovery](utilities_genomic_inbred_parents.md)
+reports unresolved and conflicting calls separately. Heterozygous parents need
+[dose probabilities](utilities_genomic_parent_probabilities.md) instead.
+
+## Use a pedigree
+
+A relationship calculated from a pedigree enters the model as a kernel. In
+this example X and Y are two lines from the cross of A and B. Y is a doubled
+haploid, given by an infinite number of selfed generations. Only X, Y and A
+have marker data, and the last step adds their genomic relationship G.
+
+```python
+import numpy as np
+from n4m.roles import MixedModel, Pedigree, SingleStep
+
+tree = Pedigree().run(
+    factors=dict(id=list("ABXY"), mother=list("00AA"), father=list("00BB")),
+    covariates=dict(selfed=np.array([0, 0, 0, np.inf])))
+ids, A = tree["ids"], tree["relationship"]
+print(A)
+
+y = np.array([4., 6., 5., 7., 4.5, 5.5, 5.5, 7.5])
+data = dict(id=np.array(list("ABXYABXY")))
+spec = dict(random="vm(id,K)", lower=[1., .5], upper=[1., .5])
+fit = MixedModel(**spec).fit(y=y, data=data, kernels=dict(K=(ids, A)))
+print(fit.query("predict", classify="id")["mean"])
+
+G = np.array([[1.1, .4, .6], [.4, 1., .5], [.6, .5, 1.9]])
+H = SingleStep().run(kernels=dict(A=(ids, A), G=(list("AXY"), G)))["relationship"]
+fit = MixedModel(**spec).fit(y=y, data=data, kernels=dict(K=(ids, H)))
+print(fit.query("predict", classify="id")["mean"])
+```
+
+X and Y share half of their genes by descent, and the relationship of Y with
+itself is 2 because the line is homozygous. The predicted means are 4.5635,
+5.7635, 5.2212 and 6.9519 with the pedigree, and 4.5645, 5.7648, 5.2556 and
+6.9152 with the genomic relationship included. B has no marker data, yet its
+prediction changes through its offspring.
+The example holds both variances fixed. Remove `lower` and `upper` to
+estimate them from a real trial.
+
+| ASReml-R `ainverse` | `Pedigree` |
+|---|---|
+| Columns of the pedigree | `id`, `mother` and `father`, in any row order |
+| `fgen` with generations | Covariate `selfed`, infinite for a doubled haploid |
+| `fgen` with an inbreeding F below 1 for a founder | `selfed` of -log2(1 - F), for example 1 for F = 0.5 |
+| `groups` | `groups`, with the shares of the groups in `contributions` as fixed covariates |
+| `selfing` | `selfing` |
+| `inBreed` | `inbreeding` for the founders. `inBreed` also selfs every cross until it is an inbred line: give these lines an infinite `selfed`. |
+| `mgs` | `maternal_grandsire`, with the grandsire in the column `mother` |
+| `mv` | Always `0`, `*` and `NA` |
+| Sparse inverse as result | `inverse=True` adds it to the relationship. The mixed model takes the relationship. |
+
+## Predict crosses from a diallel
+
+In a diallel the same parents serve as mothers and fathers. Set
+`pools="shared"` to fit one general effect per parent and one specific
+effect per pair. Here `reciprocal="general"` also lets a parent differ
+between its two roles. The example withholds A by D and keeps D by A.
+It then predicts A by D and a three-way cross whose mother is the single
+cross of A and B. The expected dose of that mother is the mean of A and B,
+which needs `parents="any"`.
+
+```python
+import numpy as np
+from n4m.roles import HybridGBLUP
+
+doses = np.array([[0, 0, 2], [0, 2, 0], [2, 0, 0], [2, 2, 2]], float)
+i, j = np.indices((4, 4)).reshape(2, -1)
+observed = (i != j) & ~((i == 0) & (j == 3))
+i, j = i[observed], j[observed]
+y = np.arange(11.) % 4
+names = np.array(list("ABCD"))
+fit = HybridGBLUP(variance=[1., .5, .3, 1.], pools="shared", parents="any",
+                  reciprocal="general")
+fit.fit(np.c_[doses[i], doses[j]], y,
+        factors=dict(mother=names[i], father=names[j]))
+single = np.r_[doses[0], doses[3]]                       # A by D
+three_way = np.r_[(doses[0] + doses[1]) / 2, doses[3]]   # (A by B) by D
+cross = fit.query("predict", np.c_[single, three_way].T)
+print(fit.fit_result_["variance_names"])
+print(cross["mean"].ravel(), cross["pev"].ravel())
+print(fit.fit_result_["blue"], cross["effects"])
+```
+
+The predicted means are −0.41807 for A by D and 0.16336 for the
+three-way cross, with prediction error variances 2.11764 and 0.89468.
+The three columns of effects are the general, specific and reciprocal
+contributions. For A by D they are −0.94915, −0.37747 and −0.30661.
+Added to the intercept of 1.21516 they give the mean.
+
+Records of single plants or small families vary more when a parent is
+heterozygous. Pass the number of plants of each record as the covariate
+`plants` to add this variance. Polyploids need a different model.
 
 ## Carry trial uncertainty into genomic prediction
 
@@ -451,6 +541,7 @@ formula never run as host code.
 | `G.param` | Use init, start, lower, upper, equations and rhs |
 | `family` | Gaussian response with identity link only |
 | `predict(fit,classify="genotype")` | Same call, with the grid and covariance in the result |
+| `ainverse(pedigree)` and `vm(id,ainv)` | `n4m_pedigree()` gives a relationship A to use as `vm(id,A)`, see [pedigrees](#use-a-pedigree) |
 | `vpredict(fit,h2 ~ V1/(V1+V2))` | Same call, with the order taken from variance_names |
 | `wald(fit)` | No automatic Wald table or denominator degrees of freedom |
 
@@ -459,7 +550,7 @@ requests a more permissive treatment. It never adds a ridge. Inverses must
 be positive definite. The fitted dictionary travels with the model. Kernel
 and lookup table export requires explicit permission to include training
 information. The formula subset has no standalone ASReml command flags,
-arbitrary R transformations, pedigree construction or automatic selection of
+arbitrary R transformations or automatic selection of
 variance structures. The parser limits text to 16,384 bytes, 4,096 tokens
 and 48 levels of parentheses. Large expansions and prediction grids have
 separate limits.

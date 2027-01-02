@@ -234,6 +234,8 @@ def render_procedure(m: dict, name: str) -> list[str]:
     iface, signature, body = PROCEDURE_METHODS[
         "target_augmenter" if mixes_targets else role
     ]
+    if m.get("x_required") is False:
+        signature = signature.replace("X: Matrix,", "X: Matrix | null = null,")
     needed = [k for k, v in m["inputs"].items() if v == "required"]
     doc = f"Native `{m['method_id']}` ({role})."
     if needed:

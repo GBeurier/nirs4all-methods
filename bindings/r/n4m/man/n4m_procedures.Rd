@@ -18,11 +18,11 @@ n4m_augment(object, X, y = NULL, axis = NULL, draws = NULL)
 
 \method{n4m_augment}{n4m_augmenter}(object, X, y = NULL, axis = NULL, draws = NULL)
 
-n4m_run(object, X, y = NULL, ...)
+n4m_run(object, X = NULL, y = NULL, ...)
 
 \method{n4m_run}{n4m_procedure}(object, X, y = NULL, ...)
 
-n4m_run_typed(object, X, y = NULL, ...)
+n4m_run_typed(object, X = NULL, y = NULL, ...)
 
 \method{n4m_run_typed}{n4m_procedure}(object, X, y = NULL, ...)
 }

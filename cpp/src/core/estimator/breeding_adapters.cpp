@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#include <array>
+
 #include "core/genomic/crosses.hpp"
 #include "core/genomic/rank.hpp"
 #include "core/genomic/relationship.hpp"
@@ -15,35 +17,6 @@ using IDs = std::vector<int64_t>;
 m::Matrix matrix(const Vector& v, size_t width) {
     return {v.data(), static_cast<int64_t>(width), 1};
 }
-g::Calls calls(const n4m_matrix_view_t& x) {
-    return {static_cast<size_t>(x.rows),
-            static_cast<size_t>(x.cols),
-            nullptr,
-            nullptr,
-            0,
-            {static_cast<const double*>(x.data), x.row_stride, x.col_stride}};
-}
-const Named* field(Inputs& in, int kind, const string& name, size_t n, bool required = true) {
-    auto v = in.take(kind, name);
-    if (!v)
-        v = in.take(kind, ".data." + name);
-    require(!required || v, "missing " + name);
-    if (v)
-        require(static_cast<size_t>(v->matrix->rows) == n, "wrong length for " + name);
-    return v;
-}
-Strings factor(Inputs& in, const string& key, size_t n, bool required = true) {
-    auto v = field(in, 1, key, n, required);
-    if (!v)
-        return {};
-    Field f;
-    Observations obs;
-    decode(*v, f, obs, true, false);
-    Strings result;
-    for (auto i : obs.codes)
-        result.push_back(f.levels[i]);
-    return result;
-}
 Codes sequence(size_t n) {
     Codes v(n);
     std::iota(v.begin(), v.end(), 0);
@@ -52,9 +25,14 @@ Codes sequence(size_t n) {
 void disjoint(const Strings& mother, const Strings& father) {
     std::set<string> pool(mother.begin(), mother.end());
     for (auto& id : father)
-        require(!pool.count(id),
-                "C1: shared parents, selfs and reciprocal crosses are unsupported");
+        require(!pool.count(id), "a parent is used as mother and father, set pools=\"shared\"");
 }
+// Names and first marker column of one parent. X holds one or two sides.
+struct Side {
+    const Strings* names;
+    size_t offset;
+};
+using Sides = std::vector<Side>;
 struct Panel {
     Strings keys;
     Vector reference;
@@ -68,10 +46,13 @@ struct Panel {
         labels_unique();
         if (inbred)
             for (double v : reference)
-                require(v == 0 || v == 2 || std::isnan(v),
-                        "C3/C4/C5: inbred diploid parents require 0, 2 or missing");
+                require(
+                    v == 0 || v == 2 || std::isnan(v),
+                    "inbred diploid parents require 0, 2 or missing, otherwise set parents=\"any\"");
+        g::Filters filters;
+        filters.segregating = !inbred;
         g::QC qc;
-        require(g::qc(view(width), sequence(keys.size()), {}, qc) == N4M_OK
+        require(g::qc(view(width), sequence(keys.size()), filters, qc) == N4M_OK
                     && g::coding(qc, {}, coding) == N4M_OK,
                 "invalid marker dose or no variable training markers");
     }
@@ -82,23 +63,31 @@ struct Panel {
     }
     // A named query can contain new lines, but cannot change a reference
     // genotype or assign two marker profiles to the same new id.
-    Codes identify(const Strings& names, const g::Calls& x, size_t offset) const {
+    // Codes of the rows of each side in turn.
+    Codes identify(const Sides& sides, const g::Calls& x) const {
         Map index;
         for (size_t i = 0; i < keys.size(); ++i)
             index.emplace(keys[i], i);
         Codes result;
-        for (size_t i = 0; i < names.size(); ++i) {
-            auto [it, added] = index.emplace(names[i], keys.size() + i);
-            const size_t k = it->second;
-            result.push_back(k);
-            if (added)
-                continue;
-            for (size_t j = 0; j < coding.width; ++j) {
-                double old = k < keys.size() ? reference[k * coding.width + j]
-                                             : m::at(x.doses, k - keys.size(), offset + j);
-                double value = m::at(x.doses, i, offset + j);
-                require(value == old || (std::isnan(value) && std::isnan(old)),
-                        "conflicting calls for ", names[i]);
+        for (size_t s = 0; s < sides.size(); ++s) {
+            auto& names = *sides[s].names;
+            for (size_t i = 0; i < names.size(); ++i) {
+                auto [it, added] = index.emplace(names[i], keys.size() + s * x.samples + i);
+                const size_t k = it->second;
+                result.push_back(k);
+                if (added)
+                    continue;
+                const size_t row = k < keys.size() ? 0 : k - keys.size();
+                for (size_t j = 0; j < coding.width; ++j) {
+                    double old =
+                        k < keys.size()
+                            ? reference[k * coding.width + j]
+                            : m::at(x.doses, row % x.samples, sides[row / x.samples].offset + j);
+                    double value = m::at(x.doses, i, sides[s].offset + j);
+                    require(value == old || (std::isnan(value) && std::isnan(old)),
+                            "conflicting calls for ",
+                            names[i]);
+                }
             }
         }
         return result;
@@ -108,32 +97,30 @@ struct Panel {
         require(g::relationship(view(coding.width), coding, K) == N4M_OK, "relationship failed");
         return K;
     }
-    Codes train(const Strings& names,
-                const g::Calls& x,
-                const Vector& y,
-                size_t offset,
-                size_t width,
-                bool inbred) {
+    Codes train(const Sides& sides, const g::Calls& x, const Vector& y, size_t width, bool inbred) {
         Map index;
         Codes ids;
-        for (size_t i = 0; i < names.size(); ++i) {
-            if (std::isnan(y[i]))
-                continue;
-            auto [it, added] = index.emplace(names[i], index.size());
-            if (added)
-                keys.push_back(names[i]);
-            ids.push_back(it->second);
-            for (size_t j = 0; j < width; ++j) {
-                double v = m::at(x.doses, i, j + offset);
+        for (auto& side : sides)
+            for (size_t i = 0; i < y.size(); ++i) {
+                if (std::isnan(y[i]))
+                    continue;
+                auto& name = (*side.names)[i];
+                auto [it, added] = index.emplace(name, index.size());
                 if (added)
-                    reference.push_back(v);
-                else {
-                    double old = reference[it->second * width + j];
-                    require(v == old || (std::isnan(v) && std::isnan(old)),
-                            "conflicting calls for ", names[i]);
+                    keys.push_back(name);
+                ids.push_back(it->second);
+                for (size_t j = 0; j < width; ++j) {
+                    double v = m::at(x.doses, i, j + side.offset);
+                    if (added)
+                        reference.push_back(v);
+                    else {
+                        double old = reference[it->second * width + j];
+                        require(v == old || (std::isnan(v) && std::isnan(old)),
+                                "conflicting calls for ",
+                                name);
+                    }
                 }
             }
-        }
         initialize(width, inbred);
         return ids;
     }
@@ -144,16 +131,27 @@ struct Panel {
             for (size_t j = 0; j < x.markers; ++j) {
                 double v = m::at(x.doses, i, j);
                 require(!(v < 0 || v > 2) && (!inbred || std::isnan(v) || v == 0 || v == 2),
-                        "invalid query dose (C3: no heterozygous parents)");
+                        "invalid query dose, heterozygous parents need parents=\"any\"");
             }
         require(g::cross_rows(view(coding.width), coding, x, rows, diag) == N4M_OK,
                 "invalid query markers");
+    }
+    // Relationship between two marker blocks of the same row.
+    double between(const g::Calls& x, size_t row, size_t first, size_t second) const {
+        double sum = 0;
+        for (size_t k = 0; k < coding.markers.size(); ++k)
+            sum += coding.code(m::at(x.doses, row, first + coding.markers[k]), k)
+                   * coding.code(m::at(x.doses, row, second + coding.markers[k]), k);
+        return sum / coding.denominator;
     }
 };
 
 class Breeding final : public Adapter, public FixedDesign {
     bool hybrid;
     size_t width = 0;
+    g::Crossing crossing;
+    bool inbred = true;
+    // A shared pool keeps every parent in the first panel.
     Panel a, b;
     Strings markers;
     Codes left, right, offsets;
@@ -162,6 +160,32 @@ class Breeding final : public Adapter, public FixedDesign {
     Strings trial_names, mean_names;
     m::Result model;
     Result report;
+    const Panel& fathers() const {
+        return crossing.shared ? a : b;
+    }
+    size_t terms() const {
+        return hybrid ? crossing.terms() : 1;
+    }
+    Strings component_names() const {
+        Strings names{"mother", "father", "mother:father"};
+        if (crossing.shared) {
+            names = {"general", "specific"};
+            if (crossing.general_reciprocal)
+                names.push_back("general_reciprocal");
+            if (crossing.specific_reciprocal)
+                names.push_back("specific_reciprocal");
+        }
+        names.push_back("units!R");
+        return names;
+    }
+    void configure(const Params& p) {
+        if (!hybrid)
+            return;
+        auto reciprocal = p.get_int("reciprocal");
+        crossing = {p.get_int("pools") == 1, reciprocal > 0, reciprocal == 2};
+        inbred = p.get_int("parents") == 0;
+        require(crossing.shared || !reciprocal, "reciprocal effects need pools=\"shared\"");
+    }
     void diagnostics() {
         col(report, "blue", model.blue);
         col(report, "blup", model.blup);
@@ -171,9 +195,8 @@ class Breeding final : public Adapter, public FixedDesign {
         ids(report, "aliases", model.report.aliases);
         ids(report, "active", model.report.active);
         report.set_string_vector("fixed_names", blue_names);
-        report.set_string_vector("variance_names",
-                                 hybrid ? Strings{"mother", "father", "mother:father", "units!R"}
-                                        : Strings{"vm(genotype, K)", "units!R"});
+        report.set_string_vector(
+            "variance_names", hybrid ? component_names() : Strings{"vm(genotype, K)", "units!R"});
         report.set_scalar("likelihood", model.likelihood);
         report.set_scalar("rank", static_cast<double>(model.reduced.design.rank));
         report.set_scalar("iterations", static_cast<double>(model.report.iterations));
@@ -184,7 +207,7 @@ class Breeding final : public Adapter, public FixedDesign {
             for (auto j : left)
                 maternal.push_back(a.keys.at(j));
             for (auto j : right)
-                paternal.push_back(b.keys.at(j));
+                paternal.push_back(fathers().keys.at(j));
             report.set_string_vector("mother", maternal);
             report.set_string_vector("father", paternal);
         } else {
@@ -197,41 +220,65 @@ class Breeding final : public Adapter, public FixedDesign {
             col(report, "stage_variance", stage_variances);
         }
     }
-    n4m_status_t crosses(const Codes& mom,
-                         const Codes& dad,
+    // `parents` holds the mothers of the plots, then their fathers.
+    n4m_status_t crosses(const Codes& parents,
+                         const Vector& plants,
                          const Vector& y,
                          const Vector& weights,
                          const Vector& design_rows,
                          const m::Options& opt,
                          const Vector& variance) {
-        auto A = a.kernel(), B = b.kernel();
-        g::Pool u{IDs(a.keys.size()), matrix(A, a.keys.size())},
-            v{IDs(b.keys.size()), matrix(B, b.keys.size())};
+        const size_t n = y.size();
+        auto& sires = fathers();
+        auto A = a.kernel(), B = crossing.shared ? Vector{} : b.kernel();
+        g::Pool u{IDs(a.keys.size()), matrix(A, a.keys.size())}, v = u;
         std::iota(u.ids.begin(), u.ids.end(), 0);
-        std::iota(v.ids.begin(), v.ids.end(), static_cast<int64_t>(a.keys.size()));
-        std::map<std::pair<size_t, size_t>, size_t> index;
-        std::vector<g::Cross> pairs;
+        v.ids = u.ids;
+        if (!crossing.shared) {
+            v = {IDs(b.keys.size()), matrix(B, b.keys.size())};
+            std::iota(v.ids.begin(), v.ids.end(), static_cast<int64_t>(a.keys.size()));
+        }
+        // Records of one cross share their value, unless they hold different
+        // plants of a segregating cross.
+        Vector hm, hf;
+        if (!plants.empty())
+            require(g::heterozygosity(a.view(width), a.coding, hm) == N4M_OK
+                        && g::heterozygosity(sires.view(width), sires.coding, hf) == N4M_OK,
+                    "plants needs observed marker calls for every parent");
+        std::map<std::array<size_t, 3>, size_t> index;
+        std::vector<g::Cross> pairs, rows;
         Codes id;
-        for (size_t i = 0; i < y.size(); ++i) {
-            auto [it, added] = index.emplace(std::make_pair(mom[i], dad[i]), index.size());
+        Vector counts, extra;
+        for (size_t i = 0; i < n; ++i) {
+            const size_t mom = parents[i], dad = parents[n + i];
+            const bool segregates = !plants.empty() && (hm[mom] > 0 || hf[dad] > 0);
+            auto [it, added] = index.emplace(
+                std::array<size_t, 3>{mom, dad, segregates ? i + 1 : 0}, index.size());
             if (added) {
-                pairs.push_back({u.ids[mom[i]], v.ids[dad[i]]});
-                left.push_back(mom[i]);
-                right.push_back(dad[i]);
+                pairs.push_back({u.ids[mom], v.ids[dad]});
+                rows.push_back({static_cast<int64_t>(mom), static_cast<int64_t>(dad)});
+                left.push_back(mom);
+                right.push_back(dad);
+                counts.push_back(plants.empty() ? 1. : plants[i]);
             }
             id.push_back(it->second);
         }
+        if (!plants.empty())
+            require(g::segregation(a.view(width),
+                                   a.coding,
+                                   sires.view(width),
+                                   sires.coding,
+                                   rows,
+                                   counts,
+                                   crossing,
+                                   extra)
+                        == N4M_OK,
+                    "invalid number of plants");
         size_t p = blue_names.size();
-        m::Data data{y.size(),
-                     p,
-                     pairs.size(),
-                     matrix(design_rows, p),
-                     y.data(),
-                     id.data(),
-                     weights.data(),
-                     {}};
+        m::Data data{
+            n, p, pairs.size(), matrix(design_rows, p), y.data(), id.data(), weights.data(), {}};
         g::Combining fit;
-        auto status = g::crosses(u, v, pairs, data, opt, fit, variance);
+        auto status = g::crosses(u, v, pairs, data, opt, fit, variance, crossing, extra);
         model = std::move(fit.fit);
         return status;
     }
@@ -372,8 +419,10 @@ public:
         auto key = factor(in, hybrid ? "mother" : "genotype", n);
         auto dad = hybrid ? factor(in, "father", n) : Strings{};
         auto block = hybrid ? Strings{} : factor(in, "block", n, false);
-        if (hybrid)
+        configure(params);
+        if (hybrid && !crossing.shared)
             disjoint(key, dad);
+        auto counts = hybrid && !inbred ? field(in, 2, "plants", n, false) : nullptr;
         auto formula = m::parse_formula(params.get_string("fixed"));
         Batch batch;
         if (!hybrid) {
@@ -394,14 +443,16 @@ public:
                     atom.error("use numeric columns in the genomic fixed design");
                 if (fields.count(atom.name))
                     continue;
-                auto v = field(in, 1, atom.name, n, false);
+                // The number of plants can also be a fixed covariate.
+                auto v =
+                    counts && atom.name == "plants" ? counts : field(in, 1, atom.name, n, false);
                 if (!v)
                     v = field(in, 2, atom.name, n);
                 decode(*v, fields[atom.name], batch[atom.name], true, false);
             }
         prepare_fixed(formula, batch, in);
         in.finish();
-        Vector y(n), kept, weights, design_rows;
+        Vector y(n), kept, weights, design_rows, plants;
         Codes dropped;
         Strings trials, blocks;
         average.resize(blue_names.size());
@@ -415,6 +466,12 @@ public:
             }
             kept.push_back(y[i]);
             weights.push_back(w);
+            if (counts) {
+                plants.push_back(value(*counts->matrix, i));
+                require(counts->matrix->cols == 1 && plants.back() >= 1
+                            && std::isfinite(plants.back()),
+                        "plants needs one finite count of at least 1 per record");
+            }
             if (!block.empty())
                 blocks.push_back(block[i]);
             auto row = row_at(batch, fields, i);
@@ -428,20 +485,21 @@ public:
         require(!kept.empty(), "no observed responses");
         for (auto& v : average)
             v /= static_cast<double>(kept.size());
-        auto id = a.train(key, x, y, 0, width, hybrid);
+        Sides sides{{&key, 0}};
+        if (crossing.shared)
+            sides.push_back({&dad, width});
+        auto id = a.train(sides, x, y, width, hybrid && inbred);
+        if (hybrid && !crossing.shared) {
+            auto second = b.train({{&dad, width}}, x, y, width, inbred);
+            id.insert(id.end(), second.begin(), second.end());
+        }
         auto variance = params.get_doubles("variance");
-        require(variance.empty() || variance.size() == (hybrid ? 4u : 1u),
+        require(variance.empty() || variance.size() == terms() + hybrid,
                 "wrong number of fixed variances");
         m::Options opt;
         opt.reml = params.get_bool("reml");
         opt.max_iterations = static_cast<size_t>(params.get_int("max_iter"));
-        auto status = hybrid ? crosses(id,
-                                       b.train(dad, x, y, width, width, true),
-                                       kept,
-                                       weights,
-                                       design_rows,
-                                       opt,
-                                       variance)
+        auto status = hybrid ? crosses(id, plants, kept, weights, design_rows, opt, variance)
                              : stages(id,
                                       trials,
                                       blocks,
@@ -451,6 +509,18 @@ public:
                                       opt,
                                       variance,
                                       params.get_doubles("stage_variance"));
+        if (hybrid && status != N4M_OK) {
+            const auto names = component_names();
+            const auto& diagnosis = model.report;
+            string mixed_up;
+            for (auto h : diagnosis.confounded)
+                mixed_up += (mixed_up.empty() ? "" : ", ") + names.at(h);
+            require(mixed_up.empty(), "these crosses do not separate the variances of ", mixed_up);
+            require(diagnosis.reason != m::Reason::no_variation || diagnosis.component >= terms(),
+                    "these crosses do not identify the variance of ",
+                    names.at(std::min(diagnosis.component, terms())),
+                    ", its effect is the same for all of them");
+        }
         if (status != N4M_OK) {
             ctx->set_errorf(
                 "%s failed, check marker variation, variance identifiability, replication and bounds (reason %d, iteration %zu)",
@@ -489,19 +559,31 @@ private:
         }
         auto key = factor(in, hybrid ? "mother" : "genotype", n, false);
         if (!key.empty()) {
-            auto first = a.identify(key, x, 0);
+            auto dad = hybrid ? factor(in, "father", n) : Strings{};
+            Sides sides{{&key, 0}};
+            if (crossing.shared)
+                sides.push_back({&dad, width});
+            auto first = a.identify(sides, x);
             Codes unseen(n);
             if (hybrid) {
-                auto dad = factor(in, "father", n);
-                disjoint(key, dad);
-                disjoint(key, b.keys);
-                disjoint(a.keys, dad);
-                auto second = b.identify(dad, x, width);
+                if (!crossing.shared) {
+                    disjoint(key, dad);
+                    disjoint(key, b.keys);
+                    disjoint(a.keys, dad);
+                    auto second = b.identify({{&dad, width}}, x);
+                    first.insert(first.end(), second.begin(), second.end());
+                }
+                // A cross and its reciprocal are one cross without reciprocal effects.
+                auto pair = [&](size_t i, size_t j) {
+                    if (crossing.shared && !crossing.general_reciprocal && j < i)
+                        std::swap(i, j);
+                    return std::make_pair(i, j);
+                };
                 std::set<std::pair<size_t, size_t>> pairs;
                 for (size_t j = 0; j < left.size(); ++j)
-                    pairs.emplace(left[j], right[j]);
+                    pairs.insert(pair(left[j], right[j]));
                 for (size_t i = 0; i < n; ++i)
-                    unseen[i] = !pairs.count({first[i], second[i]});
+                    unseen[i] = !pairs.count(pair(first[i], first[n + i]));
             } else {
                 for (size_t i = 0; i < n; ++i)
                     unseen[i] = first[i] >= a.keys.size();
@@ -525,20 +607,29 @@ private:
         }
         in.finish();
         Vector A, B, da, db, cross, prior;
-        a.cross(x, 0, hybrid, A, da);
+        a.cross(x, 0, hybrid && inbred, A, da);
+        const auto& sires = fathers();
         if (hybrid)
-            b.cross(x, width, true, B, db);
-        const size_t r = left.size(), terms = hybrid ? 3 : 1;
-        cross.resize(product(product(n, r), terms));
+            sires.cross(x, width, inbred, B, db);
+        const size_t r = left.size(), count = terms();
+        cross.resize(product(product(n, r), count));
         for (size_t i = 0; i < n; ++i) {
             if (hybrid) {
-                prior.insert(prior.end(), {da[i], db[i], da[i] * db[i]});
-                for (size_t j = 0; j < r; ++j) {
-                    double u = A[i * a.keys.size() + left[j]], v = B[i * b.keys.size() + right[j]];
-                    cross[3 * i * r + j] = u;
-                    cross[(3 * i + 1) * r + j] = v;
-                    cross[(3 * i + 2) * r + j] = u * v;
-                }
+                const double same = crossing.shared ? a.between(x, i, 0, width) : 0;
+                crossing.variances(da[i], same, db[i], [&](size_t, double v) {
+                    prior.push_back(v);
+                });
+                const double *u = A.data() + i * a.keys.size(),
+                             *v = B.data() + i * sires.keys.size();
+                for (size_t j = 0; j < r; ++j)
+                    crossing.covariances(u[left[j]],
+                                         crossing.shared ? u[right[j]] : 0,
+                                         crossing.shared ? v[left[j]] : 0,
+                                         v[right[j]],
+                                         [&](size_t h, double k) {
+                                             cross[(count * i + h) * r + j] =
+                                                 prior[count * i + h] > 0 ? k : 0;
+                                         });
             } else {
                 prior.push_back(da[i]);
                 for (size_t j = 0; j < whitening.size(); ++j) {
@@ -563,15 +654,15 @@ private:
             col(*result, "mean", y);
             col(*result, "pev", pev);
             result->set_double_matrix(
-                "effects", contributions, raw.X->rows, static_cast<int64_t>(terms));
+                "effects", contributions, raw.X->rows, static_cast<int64_t>(count));
             std::fill(fixed_rows.begin(), fixed_rows.end(), 0);
             require(m::predict_derived(model, n, fixed_rows, cross, prior, pred) == N4M_OK,
                     "genetic prediction failed");
             Vector reliability, genetic;
             for (size_t i = 0; i < n; ++i) {
                 double v = 0;
-                for (size_t h = 0; h < terms; ++h)
-                    v += prior[i * terms + h] * model.variance[h];
+                for (size_t h = 0; h < count; ++h)
+                    v += prior[i * count + h] * model.variance[h];
                 genetic.push_back(pred[i].pev);
                 reliability.push_back(v > 0 ? 1 - pred[i].pev / v : missing);
             }
@@ -604,11 +695,12 @@ private:
         transfer_fit(io, s.model);
     }
     void validate() {
-        a.initialize(width, hybrid);
-        if (hybrid) {
-            b.initialize(width, true);
+        a.initialize(width, hybrid && inbred);
+        if (hybrid && !crossing.shared) {
+            b.initialize(width, inbred);
             disjoint(a.keys, b.keys);
-        }
+        } else
+            require(b.keys.empty() && b.reference.empty(), "unexpected second pool");
         size_t n = left.size(), p = blue_names.size(), r = model.reduced.design.rank;
         auto& d = model.reduced;
         auto& qr = d.design;
@@ -618,7 +710,7 @@ private:
                     && model.coefficients.size() == r && model.upper.size() == product(r, r)
                     && model.precision.size() == product(n, n)
                     && model.projection.size() >= product(n, r) && model.dual.size() == n
-                    && model.variance.size() == (hybrid ? 4u : 2u) && average.size() == p
+                    && model.variance.size() == terms() + 1 && average.size() == p
                     && model.blue.size() == p
                     && (model.report.route == m::Route::general
                         || (!hybrid && model.diagonal.size() >= n))
@@ -638,7 +730,7 @@ private:
         if (hybrid) {
             require(right.size() == n, "missing paternal rows");
             for (auto j : right)
-                require(j < b.keys.size(), "invalid paternal index");
+                require(j < fathers().keys.size(), "invalid paternal index");
         } else {
             require(offsets.size() == whitening.size() + 1 && offsets.front() == 0
                         && offsets.back() == n && means.size() == n
@@ -691,6 +783,7 @@ public:
         auto& bytes = blocks.front().bytes;
         Reader io{{bytes.data(), bytes.size()}};
         try {
+            configure(p);
             transfer(io, *this);
             require(!io.r.remaining() && model.reml == p.get_bool("reml"),
                     "incompatible breeding state");

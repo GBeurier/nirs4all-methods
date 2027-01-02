@@ -1,6 +1,7 @@
 import hashlib
 import json
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -1587,11 +1588,12 @@ def test_pls_cox_calibration_control_is_distinct_from_a_numpy_package_reference(
     assert result["third_parties"]["python:numpy"]["native_scopes"] == 1
 
 
-def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_package():
+def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_package(monkeypatch):
     """Check each analytical control's implementation and non-installable publication ID."""
     import importlib.metadata
     import importlib.util
 
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "docs/_extras")
     from docs._extras.comparison_registry import _annotate_recorded_references
 
     registry = pytest.importorskip("benchmarks.parity_timing.registry")

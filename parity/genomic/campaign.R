@@ -2,7 +2,7 @@
 source(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])),
                  "stock_fits.R"))
 args <- commandArgs(trailingOnly = TRUE)
-pkg <- strsplit(args[1], "-")[[1]][2]
+pkg <- sub("aghmatrix", "AGHmatrix", strsplit(args[1], "-")[[1]][2])
 stopifnot(packageDescription(pkg)$Version == args[2])
 suppressPackageStartupMessages(library(pkg, character.only = TRUE))
 request <- jsonlite::fromJSON(file("stdin"))
@@ -41,8 +41,47 @@ hybrid <- function() {
   hybrid_stock(h, z$m, z$f, z$s, is.na(h$y), hybrid_control())
 }
 
-result <- if (args[1] == "r-sommer-hybrid") {
+diallel <- function() {
+  x <- rbind(d$X, q$X)
+  mother <- c(d$factors$mother, q$factors$mother)
+  father <- c(d$factors$father, q$factors$father)
+  cols <- seq_len(ncol(x) / 2)
+  parents <- unique(c(mother, father))
+  calls <- rbind(x[, cols], x[, -cols])[match(parents, c(mother, father)), ]
+  h <- data.frame(i = match(mother, parents), j = match(father, parents),
+                  y = c(d$y, rep(NA_real_, nrow(q$X))))
+  z <- diallel_design(calls, h)
+  hybrid_stock(h, z$general, z$specific, if (is.null(request$p$reciprocal)) NULL else z$reciprocal,
+               is.na(h$y), hybrid_control())
+}
+
+# AGHmatrix writes its progress to the standard output.
+quietly <- function(x) {
+  sink(stderr())
+  on.exit(sink())
+  force(x)
+}
+
+pedigree <- function() {
+  f <- d$factors
+  list(relationship = quietly(Amatrix(data.frame(f$id, f$mother, f$father), ploidy = 2))[f$id, f$id])
+}
+
+single_step <- function() {
+  K <- lapply(d$kernels, function(k) matrix(k[[2]], length(k[[1]]), dimnames = list(k[[1]], k[[1]])))
+  H <- quietly(Hmatrix(K$A, K$G, method = "Martini", tau = if (is.null(request$p$tau)) 1 else request$p$tau,
+                       omega = if (is.null(request$p$omega)) 1 else request$p$omega))
+  list(relationship = H[rownames(K$A), rownames(K$A)])
+}
+
+result <- if (args[1] == "r-aghmatrix-pedigree") {
+  pedigree()
+} else if (args[1] == "r-aghmatrix-singlestep") {
+  single_step()
+} else if (args[1] == "r-sommer-hybrid") {
   hybrid()
+} else if (args[1] == "r-sommer-diallel") {
+  diallel()
 } else if (args[1] %in% c("r-sommer-network", "r-nlme-network", "r-lme4-correlated")) {
   dat <- data.frame(d$data, y = d$y)
   dat$g <- factor(dat$g)

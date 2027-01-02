@@ -35,7 +35,8 @@ double exact(size_t n, size_t rare_count, size_t het, std::vector<long double>& 
 }
 // Visit every call in tiles: row-major doses are not read one distant cell at
 // a time, and packed loci stay contiguous.
-template<class F> void each_call(const Calls& calls, const Indices& rows, F visit) {
+template<class F>
+void each_call(const Calls& calls, const Indices& rows, F visit) {
     for (size_t first = 0; first < calls.markers; first += 64) {
         const size_t last = std::min(calls.markers, first + 64);
         for (size_t k = 0; k < rows.size(); ++k)
@@ -133,7 +134,10 @@ n4m_status_t qc(const Calls& calls,
             q.heterozygosity.push_back(hard && count ? number(het) / number(count)
                                                      : std::numeric_limits<double>::quiet_NaN());
             q.hwe.push_back(p);
-            unsigned reason = count ? (low == high ? constant : 0u) : no_calls;
+            unsigned reason = !count ? no_calls
+                              : low == high && !(f.segregating && low > 0 && low < ploidy)
+                                  ? constant
+                                  : 0u;
             if (rate < f.min_marker_rate
                 || number(q.rows.size() - count) / number(q.rows.size()) > f.max_missing)
                 reason |= low_rate;

@@ -13,6 +13,9 @@ struct Filters {
     double min_sample_rate = 0, min_marker_rate = 0, min_maf = 0, min_hwe = 0;
     // Compare the missing count directly to avoid rounding at inclusive cutoffs.
     double max_missing = 1;
+    // Keep markers at which every sample is heterozygous. Their dose is
+    // constant but their gametes differ.
+    bool segregating = false;
 };
 struct QC {
     // Sample arrays follow unique training rows before sample filtering.

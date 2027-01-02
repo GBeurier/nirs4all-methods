@@ -35,7 +35,9 @@ def test_breeding_reference(ref: str, seed: int) -> None:
     for key, value in expected.items():
         a, b = np.ravel(actual[key]), np.ravel(value)
         assert a.shape == b.shape and np.isfinite(b).all()
-        if spec["language"] == "R":
+        if spec["package"] == "AGHmatrix":
+            np.testing.assert_allclose(a, b, atol=1e-10, rtol=0)
+        elif spec["language"] == "R":
             # The original REML checks use 1e-5 scaled, 1e-7 per residual df.
             # The field-specific campaign warning cap is stricter for large values.
             limit = 1e-7 if key == "likelihood_per_df" else 1e-5

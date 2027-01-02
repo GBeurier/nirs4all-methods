@@ -41,6 +41,22 @@ parity:
       output: "Conditional mean and prediction error variance at fixed variance components."
       metric: "Absolute and relative tolerances of 1e-9."
       test: "bindings/python/tests/test_breeding_roles.py:test_hybrid_gblup"
+    - id: "diallel_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "sommer mmes, results only."
+      scenario: "Diallel of eight parents with reciprocals and one withheld cross."
+      output: "Variances of general, specific and general reciprocal effects, mean of the withheld cross."
+      metric: "Scaled errors below 1e-5 for independent REML fits."
+      test: "parity/genomic/breeding.R:diallel"
+    - id: "diallel_dense"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "NumPy marker and marker-pair effects, generalized least squares and enumerated gametes."
+      scenario: "Shared pool with selfs and reciprocals, segregating parents and three-way crosses."
+      output: "Conditional mean and prediction error variance at fixed variance components."
+      metric: "Absolute and relative tolerances of 1e-9."
+      test: "bindings/python/tests/test_breeding_roles.py:test_shared_pool_diallel"
 bench:
   bench_id: "models.genomic.hybrid_gblup"
   registry_entry: null
@@ -49,7 +65,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "[sommer reference](https://doi.org/10.1371/journal.pone.0156744)."
-notes: "Predict single crosses with two parental additive relationships and their product."
+notes: "Predict crosses from the marker profiles of their parents, with general, specific and reciprocal effects."
 c_surface: "none"
 estimator:
   kind: "estimator"
@@ -77,6 +93,23 @@ estimator:
       default: 100
       min: 1
       max: 2147483647
+    - name: "pools"
+      type: "enum"
+      choices: "[separate, shared]"
+      default: "separate"
+      recorded: true
+    - name: "parents"
+      type: "enum"
+      choices: "[inbred, any]"
+      default: "inbred"
+    - name: "reciprocal"
+      type: "enum"
+      choices: "[none, general, full]"
+      default: "none"
+      recorded: true
+      active_when:
+        parameter: "pools"
+        values: "[shared]"
 fq_name: "n4m.estimators.regression.genomic.hybrid_gblup"
 leaf: "hybrid_gblup"
 legacy_ids:

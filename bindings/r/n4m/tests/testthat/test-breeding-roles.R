@@ -39,6 +39,21 @@ test_that("single crosses and trial means replay the common marker states", {
   p <- n4m_run(n4m_inbred_parents(), x,
                factors = list(mother = c("a","a"), father = c("b","c")))
   expect_equal(p$ambiguous[,3], rep(1,3))
+  p <- n4m_run(n4m_parent_probabilities(), x,
+               factors = list(mother = c("a","a"), father = c("b","c")))
+  expect_equal(p$probability_0[1,1], 1076355/1793941)
+})
+
+test_that("pedigree and single-step relationships need no X", {
+  p <- n4m_run(n4m_pedigree(), factors = list(id = c("y","x"), mother = c("x","a"),
+                                              father = c("x","b")))
+  expect_equal(p$ids, c("y","x","a","b"))
+  expect_equal(p$relationship[1,], c(1.5,1,.5,.5))
+  A <- p$relationship
+  dimnames(A) <- list(p$ids, p$ids)
+  G <- matrix(1.2, 1, 1, dimnames = list("x", "x"))
+  h <- n4m_run(n4m_single_step(align = FALSE), kernels = list(A = A, G = G))
+  expect_equal(diag(h$relationship)[1:2], c(1.69,1.19))
 })
 
 if (nzchar(Sys.getenv("N4M_BREEDING_STATES"))) {

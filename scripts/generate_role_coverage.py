@@ -38,6 +38,8 @@ def render(manifest: dict) -> str:
     for method in ("hybrid_gblup", "two_stage"):
         checks["models.genomic." + method] = "Labelled fit, queries and N4ME replay"
     for mid in ("utilities.genomic.inbred_parents", "utilities.genomic.candidate_rank",
+                "utilities.genomic.parent_probabilities", "utilities.genomic.pedigree",
+                "utilities.genomic.single_step",
                 "diagnostics.genomic.panel_stability"):
         checks[mid] = "Labelled procedure"
     if checks.keys() != by_id.keys():

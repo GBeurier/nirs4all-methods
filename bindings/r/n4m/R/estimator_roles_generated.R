@@ -2334,8 +2334,8 @@ n4m_panel_stability <- function(n_draws = 999L, seed = 375L, exhaustive = FALSE)
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_hybrid_gblup <- function(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L) {
-  .n4m_estimator("models.genomic.hybrid_gblup", c("regressor"), list(fixed = fixed, variance = variance, reml = reml, max_iter = max_iter))
+n4m_hybrid_gblup <- function(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L, pools = "separate", parents = "inbred", reciprocal = "none") {
+  .n4m_estimator("models.genomic.hybrid_gblup", c("regressor"), list(fixed = fixed, variance = variance, reml = reml, max_iter = max_iter, pools = pools, parents = parents, reciprocal = reciprocal))
 }
 
 .n4m_method_roles <- c(.n4m_method_roles, list("models.genomic.two_stage" = c("regressor")))
@@ -2371,4 +2371,31 @@ n4m_candidate_rank <- function(cutoff = 0L) {
 #' @export
 n4m_inbred_parents <- function() {
   .n4m_estimator("utilities.genomic.inbred_parents", c("generic"), list())
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.parent_probabilities" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("utilities.genomic.parent_probabilities" = "n4m_parent_probabilities"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_parent_probabilities <- function(error = 0.01, inbreeding = 0.0, approximate = FALSE) {
+  .n4m_estimator("utilities.genomic.parent_probabilities", c("generic"), list(error = error, inbreeding = inbreeding, approximate = approximate))
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.pedigree" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("utilities.genomic.pedigree" = "n4m_pedigree"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_pedigree <- function(inbreeding = 0.0, selfing = 0.0, groups = 0L, maternal_grandsire = FALSE, inverse = FALSE) {
+  .n4m_estimator("utilities.genomic.pedigree", c("generic"), list(inbreeding = inbreeding, selfing = selfing, groups = groups, maternal_grandsire = maternal_grandsire, inverse = inverse))
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.single_step" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("utilities.genomic.single_step" = "n4m_single_step"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_single_step <- function(weight = 0.05, align = TRUE, tau = 1.0, omega = 1.0) {
+  .n4m_estimator("utilities.genomic.single_step", c("generic"), list(weight = weight, align = align, tau = tau, omega = omega))
 }

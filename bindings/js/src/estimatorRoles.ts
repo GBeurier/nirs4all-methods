@@ -1041,7 +1041,7 @@ export type ProcedureOutput = Matrix | number[] | string[] | number;
 
 /** Base of the generated procedures: one native run, no fitted state. */
 export abstract class NativeProcedure extends NativeMethod {
-    protected runRaw<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike<number> | undefined,
+    protected runRaw<T>(X: Matrix | null, y: Matrix | Float64Array | ArrayLike<number> | undefined,
                         inputs: FitInputs, read: (result: number) => T): T {
         const m = getModule();
         const result = withFitInputs(X, y, false, inputs, (struct, hold) => withContext((ctx) => {
@@ -1113,7 +1113,7 @@ export abstract class NativeProcedure extends NativeMethod {
         }));
     }
 
-    protected runOutputs(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>,
+    protected runOutputs(X: Matrix | null, y?: Matrix | Float64Array | ArrayLike<number>,
                          inputs: FitInputs = {}): Record<string, ProcedureOutput> {
         return this.runRaw(X, y, inputs, untypedOutputs);
     }
@@ -1125,7 +1125,7 @@ export abstract class NativeProcedure extends NativeMethod {
      * vectors as exact BigInt64Array, strings as UTF-8. Inputs, parameters and
      * refusals are those of run(); the untyped outputs of run() are unchanged.
      */
-    runTyped(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>,
+    runTyped(X: Matrix | null, y?: Matrix | Float64Array | ArrayLike<number>,
              inputs: FitInputs = {}): ProcedureResult {
         return this.runRaw(X, y, inputs, readTypedEntries);
     }

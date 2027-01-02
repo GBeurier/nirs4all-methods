@@ -1,0 +1,82 @@
+catalog_version: 1
+method_id: "utilities.genomic.pedigree"
+family: "utilities.genomic"
+category: "utilities"
+subcategory: "genomic"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/pedigree_adapters.cpp"
+  - "cpp/src/core/genomic/pedigree.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "AGHmatrix"
+      version: "3.0.3"
+      function: "Amatrix"
+      doi_or_url: "https://cran.r-project.org/package=AGHmatrix"
+  tolerances: []
+  profiles:
+    - id: "pedigree_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "AGHmatrix::Amatrix, results only."
+      scenario: "Pedigree with selfs, backcrosses and half sibs."
+      output: "Additive relationship of every pair."
+      metric: "Absolute difference below 1e-12."
+      test: "benchmarks/cross_binding/tests/test_breeding_references.py:test_breeding_reference"
+    - id: "pedigree_gametes"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "NumPy enumeration of every transmission of founder alleles."
+      scenario: "Small pedigree with selfed generations, doubled haploids and partial selfing."
+      output: "Relationship and inbreeding coefficients."
+      metric: "Absolute difference below 1e-12."
+      test: "bindings/python/tests/test_pedigree.py:test_identity_by_descent"
+bench:
+  bench_id: "utilities.genomic.pedigree"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Henderson (1976). A simple method for computing the inverse of a numerator relationship matrix used in prediction of breeding values. [DOI](https://doi.org/10.2307/2529339)."
+  - "Quaas (1988). Additive genetic model with groups and relationships. [DOI](https://doi.org/10.3168/jds.S0022-0302%2888%2979691-5)."
+notes: "Calculate the additive relationship, inbreeding and inverse relationship of a pedigree."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "pedigree"
+  roles: "[generic]"
+  x_required: false
+  named_inputs: "[factors, covariates]"
+  params:
+    - name: "inbreeding"
+      type: "double"
+      default: 0.0
+      min: 0
+      max: 1
+    - name: "selfing"
+      type: "double"
+      default: 0.0
+      min: 0
+      max: 1
+    - name: "groups"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "maternal_grandsire"
+      type: "bool"
+      default: false
+    - name: "inverse"
+      type: "bool"
+      default: false
+fq_name: "n4m.utilities.genomic.pedigree"
+leaf: "pedigree"
+legacy_ids:
+  - "utilities.genomic.pedigree"
+namespace: "utilities.genomic"

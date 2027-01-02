@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from breeding_examples import INPUTS as BREEDING
+from breeding_examples import INPUTS as BREEDING, WITHOUT_X
 
 import re
 from functools import lru_cache
@@ -350,6 +350,24 @@ def examples(method: dict) -> list[dict[str, str]]:
     if not role:
         return _direct(method, binding)
     name, line = _classes()[key]
+    if key in WITHOUT_X:
+        group, fields, hint = WITHOUT_X[key]
+        py = ", ".join(
+            f'"{f}": ({ids}, {f})' if group == "kernels" else f'"{f}": {f}'
+            for f, ids in fields.items()
+        )
+        js = ", ".join(
+            f"{f}: [{ids}, {f}]" if group == "kernels" else f for f, ids in fields.items()
+        )
+        return [
+            _python(binding, f"{name}.run(...)", f"result = {name}().run({group}={{{py}}})", hint),
+            _javascript(
+                f"{_ROLES}#L{line}",
+                f"{name}.run(...)",
+                f"const result = new n4m.{name}().run(null, undefined, {{ {group}: {{ {js} }} }});",
+                hint,
+            ),
+        ]
     if key in BREEDING:
         fields, hint = BREEDING[key]
         factors = ", ".join(f'"{f}": {f}' for f in fields)

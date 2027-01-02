@@ -725,7 +725,7 @@ void hybrids() {
                 h[i] = value;
             else {
                 cov[i * 45 + j] = value + (i == j ? .5 : 0.);
-                near(m.specific[id[i] * 15 + k], u * v);
+                near(m.kernels[2][id[i] * 15 + k], u * v);
             }
         }
     }
@@ -740,6 +740,48 @@ void hybrids() {
     CHECK_TEST(predict_crosses(a, b, m, {{3, 8}}, {1}, pred) != N4M_OK);
     b.ids[0] = 0;
     CHECK_TEST(crosses(a, b, obs, d, {}, m) != N4M_OK);
+}
+// Two unrelated groups inside one shared pool keep the covariances of
+// separate pools, and swapping the parents changes the reciprocal terms only.
+void diallels() {
+    const Crossing full{true, true, true};
+    CHECK_TEST(full.terms() == 4 && Crossing{}.terms() == 3);
+    auto terms = [&](double mk, double ml, double fk, double fl) {
+        Vector v(4);
+        full.covariances(mk, ml, fk, fl, [&](size_t h, double x) {
+            v[h] = x;
+        });
+        return v;
+    };
+    compare(terms(2, 0, 0, 3), {5, 6, 5, 6});
+    compare(terms(2, .5, .25, 3), {5.75, 6.125, 4.25, 5.875});
+    compare(terms(.25, 3, 2, .5), {5.75, 6.125, -4.25, -5.875});
+    Pool pool{{0, 1, 2}};
+    std::vector<Cross> obs{{0, 1}, {1, 0}, {0, 2}, {2, 1}};
+    Vector y{1, 2, 4, 3}, ones(4, 1);
+    Indices id{0, 1, 2, 3};
+    mixed::Data d{4, 1, 4, view(ones, 1), y.data(), id.data(), nullptr, {}};
+    Combining m;
+    REQUIRE_TEST(crosses(pool, pool, obs, d, {}, m, {1, 1, 1, 1, 1}, full) == N4M_OK);
+    // Identity relationship: a shared parent counts once in the general term.
+    compare(m.kernels[0], {2, 2, 1, 1, 2, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2});
+    compare(m.kernels[1], {1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+    compare(m.kernels[2], {2, -2, 1, 1, -2, 2, -1, -1, 1, -1, 2, -1, 1, -1, -1, 2});
+    compare(m.kernels[3], {1, -1, 0, 0, -1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+    std::vector<mixed::Prediction> pred;
+    REQUIRE_TEST(predict_crosses(pool, pool, m, {{1, 2}, {0, 1}}, {1, 1}, pred) == N4M_OK);
+    CHECK_TEST(pred[0].terms.size() == 4 && pred[0].pev > pred[1].pev);
+    // Repeated pairs need their own variance around the cross mean.
+    obs[3] = {0, 1};
+    CHECK_TEST(crosses(pool, pool, obs, d, {}, m, {1, 1, 1, 1, 1}, full) != N4M_OK);
+    Vector extra(16, .5);
+    REQUIRE_TEST(crosses(pool, pool, obs, d, {}, m, {1, 1, 1, 1, 1}, full, extra) == N4M_OK);
+    near(m.kernels[0][0], 2.5);
+    near(m.kernels[0][3], 2);
+    extra[5] = -1;
+    CHECK_TEST(crosses(pool, pool, obs, d, {}, m, {1, 1, 1, 1, 1}, full, extra) != N4M_OK);
+    Pool other{{0, 1, 3}};
+    CHECK_TEST(crosses(pool, other, obs, d, {}, m, {1, 1, 1, 1, 1}, full, Vector(16)) != N4M_OK);
 }
 // Optional scale driver. Persist the raw sum between bounded jobs so each
 // command fits the campaign time slice. Run in an empty scratch directory.
@@ -834,5 +876,6 @@ int main(int argc, char** argv) {
     isolation();
     inheritance();
     hybrids();
+    diallels();
     return failures ? 1 : 0;
 }

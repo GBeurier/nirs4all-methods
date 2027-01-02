@@ -42,7 +42,9 @@ add_library(n4m_core OBJECT
     core/genomic/prune.cpp
     core/genomic/prediction.cpp
     core/genomic/marker_solve.cpp
+    core/genomic/parentage.cpp
     core/genomic/parents.cpp
+    core/genomic/pedigree.cpp
     core/genomic/crosses.cpp
     core/genomic/stages.cpp
     core/genomic/stability.cpp
@@ -97,6 +99,7 @@ add_library(n4m_core OBJECT
     core/estimator/n4me.cpp
     core/estimator/selector_adapters.cpp
     core/estimator/genomic_adapters.cpp
+    core/estimator/pedigree_adapters.cpp
     core/estimator/breeding_adapters.cpp
     core/estimator/mixed_adapter.cpp
     core/estimator/transform_adapters.cpp

@@ -1291,7 +1291,7 @@ def _result_dict(result: ctypes.c_void_p) -> dict[str, Any]:
 class NativeProcedure(_ProcedureBase):
     """Generic procedure (diagnostics, utilities): inputs -> named outputs."""
 
-    def run(self, X, y=None, **inputs) -> dict[str, Any]:
+    def run(self, X=None, y=None, **inputs) -> dict[str, Any]:
         """Named outputs of the native function (arrays or floats)."""
         return self._call(_result_dict, X, y, **inputs)
 

@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#include "pedigree.hpp"
+
+#include <array>
+#include <cmath>
+#include <numeric>
+
+#include "core/common/linalg.hpp"
+#include "core/common/spd.hpp"
+#include "core/mixed/reml.hpp"
+#include "internal.hpp"
+namespace n4m::core::genomic {
+n4m_status_t lineage(const std::vector<Individual>& rows,
+                     const Founding& base,
+                     Lineage& result,
+                     size_t& row) noexcept {
+    return guarded([&] {
+        const size_t total = rows.size(), groups = base.groups;
+        row = total;
+        require(total > groups && base.inbreeding >= 0 && base.inbreeding <= 1 && base.selfing >= 0
+                && base.selfing <= 1 && (!base.grandsire || (!base.selfing && !groups)));
+        const size_t n = total - groups;
+        Lineage out;
+        out.individuals = n;
+        out.links.resize(n);
+        out.shares.resize(n);
+        std::vector<Indices> children(n);
+        Indices pending(n);
+        for (row = 0; row < total; ++row) {
+            auto parents = rows[row];
+            require(parents.selfed >= 0);
+            if (row < groups) {
+                require(parents.mother == unknown && parents.father == unknown && !parents.selfed);
+                continue;
+            }
+            const size_t i = row - groups;
+            auto known = [&](size_t p) {
+                require(p == unknown || (p < total && p != row));
+                return p != unknown && p >= groups;
+            };
+            // A selfed fraction moves the share of an unknown mate to the parent.
+            const bool first = known(parents.mother), second = known(parents.father);
+            auto& share = out.shares[i];
+            share = base.grandsire ? std::make_pair(.25, .5) : std::make_pair(.5, .5);
+            if (first != second && !base.grandsire)
+                share = first ? std::make_pair((1 + base.selfing) / 2, 0.)
+                              : std::make_pair(0., (1 + base.selfing) / 2);
+            if (!first)
+                share.first = 0;
+            if (!second)
+                share.second = 0;
+            auto link = [&](size_t p, bool used) {
+                if (!used)
+                    return unknown;
+                children[p - groups].push_back(i);
+                ++pending[i];
+                return p - groups;
+            };
+            out.links[i] = {
+                link(parents.mother, first), link(parents.father, second), parents.selfed};
+        }
+        // First in, first out keeps the order of the rows where it can.
+        for (size_t i = 0; i < n; ++i)
+            if (!pending[i])
+                out.order.push_back(i);
+        for (size_t k = 0; k < out.order.size(); ++k)
+            for (auto child : children[out.order[k]])
+                if (!--pending[child])
+                    out.order.push_back(child);
+        if (out.order.size() < n) {
+            row = groups;
+            while (!pending[row - groups])
+                ++row;
+            throw N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (groups) {
+            out.contributions.resize(area(n, groups));
+            for (auto i : out.order) {
+                row = i + groups;
+                auto* q = out.contributions.data() + i * groups;
+                const double rest = 1 - out.shares[i].first - out.shares[i].second;
+                const auto& link = out.links[i];
+                const std::array<std::pair<size_t, double>, 2> links{
+                    {{link.mother, out.shares[i].first}, {link.father, out.shares[i].second}}};
+                double missing = 0;
+                for (auto [p, w] : links) {
+                    if (p == unknown)
+                        ++missing;
+                    else
+                        for (size_t g = 0; g < groups; ++g)
+                            q[g] += w * out.contributions[p * groups + g];
+                }
+                for (auto p : {rows[row].mother, rows[row].father})
+                    if (p == unknown || p < groups) {
+                        require(p != unknown);
+                        q[p] += rest / missing;
+                    }
+            }
+        }
+        row = total;
+        result = std::move(out);
+    });
+}
+
+n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result) noexcept {
+    return guarded([&] {
+        const size_t n = tree.individuals;
+        require(n && tree.order.size() == n && tree.links.size() == n && tree.shares.size() == n);
+        Kinship out;
+        out.relationship.resize(area(n, n));
+        out.inbreeding.resize(n);
+        out.mendelian.resize(n);
+        Vector heterozygosity(n);
+        auto& A = out.relationship;
+        for (size_t k = 0; k < n; ++k) {
+            const size_t i = tree.order[k];
+            const auto& link = tree.links[i];
+            const auto [u, v] = tree.shares[i];
+            const double* a = link.mother == unknown ? nullptr : &A[link.mother * n];
+            const double* b = link.father == unknown ? nullptr : &A[link.father * n];
+            for (size_t h = 0; h < k; ++h) {
+                const size_t j = tree.order[h];
+                const double value = (a ? u * a[j] : 0) + (b ? v * b[j] : 0);
+                A[i * n + j] = A[j * n + i] = value;
+            }
+            // Heterozygosity of the cross itself, half of it is lost at each
+            // selfed generation. `rest` is the variance left by the parents
+            // without selfing. Both as sums of positive parts, so that lines
+            // after many generations keep their small differences.
+            const double ha = a ? heterozygosity[link.mother] : 0;
+            const double hb = b ? heterozygosity[link.father] : 0;
+            double cross = 1, rest = 0;
+            if (!a && !b) {
+                cross = 1 - base.inbreeding;
+                rest = 1 + base.inbreeding;
+            } else if (base.grandsire) {
+                cross = a && b ? 1 - a[link.father] / 4 : 1;
+                rest = 1 - (a ? .125 - ha / 16 : 0) - (b ? .5 - hb / 4 : 0);
+            } else if (a && b) {
+                // A heterozygous parent differs from any allele half of the time.
+                cross = link.mother == link.father
+                            ? ha / 2
+                            : std::max({1 - a[link.father] / 2, ha / 2, hb / 2});
+                rest = (ha + hb) / 4;
+            } else {
+                const double s = base.selfing, h = ha + hb;
+                cross = 1 - s + s * h / 2;
+                rest = (1 - s * s) / 2 + (1 + s * s) * h / 4;
+            }
+            const double left = std::exp2(-link.selfed);
+            heterozygosity[i] = cross * left;
+            A[i * n + i] = 2 - heterozygosity[i];
+            out.inbreeding[i] = 1 - heterozygosity[i];
+            out.mendelian[i] = cross * (1 - left) + rest;
+        }
+        result = std::move(out);
+    });
+}
+
+n4m_status_t
+inverse_kinship(const Lineage& tree, const Vector& mendelian, Triplets& result) noexcept {
+    return guarded([&] {
+        const size_t n = tree.individuals;
+        require(n && mendelian.size() == n);
+        struct Entry {
+            size_t row, column;
+            double value, size;
+        };
+        std::vector<Entry> entries;
+        entries.reserve(6 * n);
+        for (size_t i = 0; i < n; ++i) {
+            require(mendelian[i] > 0);
+            const auto& link = tree.links[i];
+            const std::array<std::pair<size_t, double>, 3> terms{
+                {{i, 1.},
+                 {link.mother, -tree.shares[i].first},
+                 {link.father, -tree.shares[i].second}}};
+            for (size_t a = 0; a < 3; ++a)
+                for (size_t b = 0; b < 3; ++b) {
+                    const auto [r, x] = terms[a];
+                    const auto [c, y] = terms[b];
+                    // Both orders of a pair with equal rows belong to the diagonal.
+                    if (r != unknown && c != unknown && r >= c)
+                        entries.push_back(
+                            {r, c, x * y / mendelian[i], std::abs(x * y / mendelian[i])});
+                }
+        }
+        std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+            return std::tie(a.row, a.column) < std::tie(b.row, b.column);
+        });
+        Triplets out;
+        for (size_t k = 0; k < entries.size();) {
+            auto sum = entries[k++];
+            for (;
+                 k < entries.size() && entries[k].row == sum.row && entries[k].column == sum.column;
+                 ++k) {
+                sum.value += entries[k].value;
+                sum.size += entries[k].size;
+            }
+            // The parts of an unselfed cross between a parent and its child can cancel.
+            if (std::abs(sum.value) <= 8 * std::numeric_limits<double>::epsilon() * sum.size)
+                continue;
+            out.rows.push_back(sum.row);
+            out.columns.push_back(sum.column);
+            out.values.push_back(sum.value);
+        }
+        result = std::move(out);
+    });
+}
+
+namespace {
+// Cholesky factor of a matrix that is positive definite beyond rounding.
+void factor(Vector& K, size_t n) {
+    Vector diagonal(n);
+    for (size_t i = 0; i < n; ++i)
+        diagonal[i] = K[i * (n + 1)];
+    require(spd::factor(K.data(), n, n) == n);
+    const double tolerance = 16 * number(n) * std::numeric_limits<double>::epsilon();
+    for (size_t i = 0; i < n; ++i)
+        require(K[i * (n + 1)] * K[i * (n + 1)] > tolerance * diagonal[i]);
+}
+}  // namespace
+
+n4m_status_t single_step(Vector& A,
+                         const Vector& G,
+                         const Indices& genotyped,
+                         const Blend& blend,
+                         Mismatch& failure) noexcept {
+    failure = Mismatch::none;
+    return guarded([&] {
+        const size_t g = genotyped.size();
+        const auto n = static_cast<size_t>(std::llround(std::sqrt(number(A.size()))));
+        require(g && g <= n && area(n, n) == A.size() && area(g, g) == G.size() && blend.weight >= 0
+                && blend.weight <= 1 && std::isfinite(blend.tau) && blend.tau >= 0
+                && std::isfinite(blend.omega));
+        Vector A22(G.size());
+        for (size_t i = 0; i < g; ++i)
+            for (size_t j = 0; j < g; ++j)
+                A22[i * g + j] = A[genotyped[i] * n + genotyped[j]];
+        double shift = 0, slope = 1;
+        if (blend.align) {
+            auto means = [&](const Vector& K) {
+                double all = 0, diagonal = 0;
+                for (size_t i = 0; i < g; ++i) {
+                    all += std::accumulate(&K[i * g], &K[i * g] + g, 0.);
+                    diagonal += K[i * (g + 1)];
+                }
+                return std::make_pair(all / number(g) / number(g), diagonal / number(g));
+            };
+            auto [ma, da] = means(A22);
+            auto [mg, dg] = means(G);
+            // Both spreads are mean Mendelian differences between individuals.
+            failure = Mismatch::scale;
+            require(dg - mg > 0 && da - ma > 0);
+            slope = (da - ma) / (dg - mg);
+            shift = ma - slope * mg;
+        }
+        Vector joint(G.size());
+        for (size_t i = 0; i < joint.size(); ++i)
+            joint[i] = (1 - blend.weight) * (shift + slope * G[i]) + blend.weight * A22[i];
+        Vector root = A22;
+        failure = Mismatch::pedigree;
+        factor(root, g);
+        failure = Mismatch::genomic;
+        size_t pivot = 0;
+        double minimum = 0;
+        mixed::validate_kernel(square(joint, g), g, true, pivot, minimum);
+        if (blend.tau != 1 || blend.omega != 1) {
+            auto inverse = [&](Vector K, Mismatch reason) {
+                failure = reason;
+                factor(K, g);
+                check(spd::inverse(K.data(), g, g));
+                return K;
+            };
+            auto P = inverse(joint, Mismatch::genomic);
+            const auto Q = inverse(A22, Mismatch::pedigree);
+            for (size_t i = 0; i < P.size(); ++i)
+                P[i] = blend.tau * P[i] + (1 - blend.omega) * Q[i];
+            joint = inverse(std::move(P), Mismatch::genomic);
+            for (size_t i = 0; i < g; ++i)
+                for (size_t j = 0; j < i; ++j)
+                    joint[j * g + i] = joint[i * g + j];
+        }
+        // B = A22^-1 A2., then H = A + B'(G* - A22) B over all individuals.
+        Vector B(area(g, n)), change(B.size());
+        for (size_t i = 0; i < g; ++i)
+            std::copy_n(&A[genotyped[i] * n], n, &B[i * n]);
+        for (bool transpose : {false, true})
+            spd::solve(root.data(), g, g, B.data(), n, n, transpose);
+        for (size_t i = 0; i < joint.size(); ++i)
+            joint[i] -= A22[i];
+        using namespace linalg;
+        gemm(Trans_No, Trans_No, g, n, g, 1, joint.data(), g, B.data(), n, 0, change.data(), n);
+        gemm(Trans_Yes, Trans_No, n, n, g, 1, B.data(), n, change.data(), n, 1, A.data(), n);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < i; ++j)
+                A[i * n + j] = A[j * n + i] = (A[i * n + j] + A[j * n + i]) / 2;
+        failure = Mismatch::none;
+    });
+}
+}  // namespace n4m::core::genomic

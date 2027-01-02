@@ -531,8 +531,8 @@ print.n4m_method <- function(x, ...) {
   invisible(x)
 }
 
-.n4m_procedure_run <- function(object, X, y = NULL, inputs = list(), typed = FALSE) {
-  X <- .n4m_as_matrix(X)
+.n4m_procedure_run <- function(object, X = NULL, y = NULL, inputs = list(), typed = FALSE) {
+  if (!is.null(X)) X <- .n4m_as_matrix(X)
   y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, nrow(X))
   kinds <- c("factors", "covariates", "tables", "kernels")
   if (any(kinds %in% names(inputs))) {
@@ -626,21 +626,21 @@ n4m_augment.n4m_augmenter <- function(object, X, y = NULL, axis = NULL, draws = 
 
 #' @rdname n4m_procedures
 #' @export
-n4m_run <- function(object, X, y = NULL, ...) UseMethod("n4m_run")
+n4m_run <- function(object, X = NULL, y = NULL, ...) UseMethod("n4m_run")
 
 #' @rdname n4m_procedures
 #' @export
-n4m_run.n4m_procedure <- function(object, X, y = NULL, ...) {
+n4m_run.n4m_procedure <- function(object, X = NULL, y = NULL, ...) {
   .n4m_procedure_run(object, X, y, list(...))
 }
 
 #' @rdname n4m_procedures
 #' @export
-n4m_run_typed <- function(object, X, y = NULL, ...) UseMethod("n4m_run_typed")
+n4m_run_typed <- function(object, X = NULL, y = NULL, ...) UseMethod("n4m_run_typed")
 
 #' @rdname n4m_procedures
 #' @export
-n4m_run_typed.n4m_procedure <- function(object, X, y = NULL, ...) {
+n4m_run_typed.n4m_procedure <- function(object, X = NULL, y = NULL, ...) {
   .n4m_procedure_run(object, X, y, list(...), typed = TRUE)
 }
 

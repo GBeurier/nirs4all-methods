@@ -28,10 +28,15 @@ PROFILES = {
     "numpy-mixed-slopes",
     "r-sommer-hybrid",
     "numpy-hybrid-dense",
+    "r-sommer-diallel",
+    "numpy-diallel-dense",
     "numpy-two-stage-joint",
     "python-inbred-enumeration",
+    "numpy-parent-enumeration",
     "scipy-candidate-rank",
     "scipy-panel-jaccard",
+    "r-aghmatrix-pedigree",
+    "r-aghmatrix-singlestep",
 }
 
 
@@ -164,6 +169,47 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             },
             {"X": x[test], "factors": {k: v[test] for k, v in factors.items()}},
         )
+    if ref in {"r-sommer-diallel", "numpy-diallel-dense"}:
+        stock = ref.startswith("r-")
+        # Few loci allow every gamete of a heterozygous parent to be listed.
+        a = (
+            2.0 * rng.binomial(1, 0.5, (8, 40))
+            if stock
+            else rng.binomial(2, 0.5, (5, 6)) * 1.0
+        )
+        i, j, _ = np.indices((len(a), len(a), 3)).reshape(3, -1)
+        keep = (i != j) | (second and not stock)
+        i, j = i[keep], j[keep]
+        u, v = rng.normal(size=(2, len(a)))
+        pair = rng.normal(size=(len(a), len(a)))
+        y = 2 + u[i] + u[j] + 0.8 * (v[i] - v[j]) + 0.5 * (pair + pair.T)[i, j]
+        y += rng.normal(0, 0.7, len(i))
+        held = (i == 1) & (j == 0)
+        test = np.flatnonzero(held)[:1]
+        factors = {
+            "mother": np.char.add("p", i.astype(str)),
+            "father": np.char.add("p", j.astype(str)),
+        }
+        x = np.c_[a[i], a[j]]
+        params = {"pools": "shared"}
+        if not (stock and second):
+            params["reciprocal"] = "general" if stock else "full"
+        train = {
+            "X": x[~held],
+            "y": y[~held],
+            "factors": {k: v[~held] for k, v in factors.items()},
+        }
+        if not stock:
+            params |= {"parents": "any", "variance": [1.5, 0.7, 0.4, 0.3, 1.0]}
+            if not second:
+                train["covariates"] = {
+                    "plants": rng.integers(1, 6, len(y))[~held] * 1.0
+                }
+        return (
+            params,
+            train,
+            {"X": x[test], "factors": {k: v[test] for k, v in factors.items()}},
+        )
     if ref == "numpy-two-stage-joint":
         markers = rng.binomial(2, 0.5, (8, 20)).astype(float)
         i, t, b = np.indices((8, 3, 3)).reshape(3, -1)
@@ -192,6 +238,18 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             {"X": x, "factors": {"mother": list(mother), "father": list(father)}},
             {},
         )
+    if ref == "numpy-parent-enumeration":
+        mother, father = list("abcdaabee"), list("bcdacabde")
+        doses = dict(zip("abcde", rng.integers(3, size=(5, 6)), strict=True))
+        calls = np.array(
+            [
+                rng.binomial(1, doses[a] / 2) + rng.binomial(1, doses[b] / 2)
+                for a, b in zip(mother, father, strict=True)
+            ]
+        )
+        params = {"error": 0.05, "inbreeding": 0.5} if second else {}
+        factors = {"mother": mother, "father": father}
+        return params, {"X": calls.astype(float), "factors": factors}, {}
     if ref == "scipy-candidate-rank":
         x = np.array([1, 2, 2, 0, 3, 1.0])
         f = {"id": list("dbacfe"), "group": list("ababab" if second else "aaabbb")}
@@ -206,18 +264,70 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             "maf_bin": list("1122" if second else "1111"),
         }
         return {"exhaustive": True}, {"X": panels, "factors": f, "X_target": draws}, {}
+    if ref.startswith("r-aghmatrix-"):
+        # Six founders, then crosses that include selfs and backcrosses.
+        n = 24
+        parents = [("0", "0")] * 6
+        for i in range(6, n):
+            pair = rng.integers(i, size=2)
+            parents.append(tuple(f"i{k}" for k in (pair if i % 5 else pair[[0, 0]])))
+        if second:
+            parents[9] = (parents[9][0], "0")
+        ids = [f"i{i}" for i in range(n)]
+        if ref.endswith("pedigree"):
+            order = rng.permutation(n)
+            rows = [(ids[i], *parents[i]) for i in order]
+            factors = zip(
+                ("id", "mother", "father"), zip(*rows, strict=True), strict=True
+            )
+            return {}, {"factors": {k: list(v) for k, v in factors}}, {}
+        # Gene drop of many loci, so that neither relationship is singular.
+        steps = [[None if p == "0" else int(p[1:]) for p in pair] for pair in parents]
+        genes = np.empty((n, 2, 4000))
+        for i, pair in enumerate(steps):
+            for side, p in enumerate(pair):
+                new = rng.normal(size=4000)
+                pick = rng.integers(2, size=4000)
+                genes[i, side] = new if p is None else genes[p, pick, np.arange(4000)]
+        value = genes.sum(1)
+        A = np.array([[kinship(steps, i, j) for j in range(n)] for i in range(n)])
+        typed = rng.permutation(np.r_[0:6, 11:n:3])
+        G = value[typed] @ value[typed].T / 4000
+        weights = {"tau": 1.4, "omega": 0.7} if second else {}
+        return (
+            {"weight": 0.0, "align": False, **weights},
+            {"kernels": {"A": (ids, 2 * A), "G": ([ids[i] for i in typed], G)}},
+            {},
+        )
     raise KeyError(ref)
+
+
+def kinship(parents: list, i: int | None, j: int | None) -> float:
+    """Probability that random genes of two individuals are identical by descent."""
+    if i is None or j is None:
+        return 0.0
+    if i < j:
+        i, j = j, i
+    mother, father = parents[i]
+    if i == j:
+        return (1 + kinship(parents, mother, father)) / 2
+    return (kinship(parents, mother, j) + kinship(parents, father, j)) / 2
 
 
 def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
     if not query:
         out = model.run(**inputs)
+        if ref.startswith("r-aghmatrix-"):
+            return {"relationship": out["relationship"]}
         if ref == "python-inbred-enumeration":
             f = inputs["factors"]
             pairs = zip(f["mother"], f["father"], strict=True)
             parents = list(dict.fromkeys(v for pair in pairs for v in pair))
             idx = [out["parents"].index(p) for p in parents]
             return {k: out[k][idx] for k in ("dose", "ambiguous", "inconsistent")}
+        if ref == "numpy-parent-enumeration":
+            keys = [f"probability_{k}" for k in range(3)]
+            return {k: out[k] for k in (*keys, "call_error", "log_likelihood")}
         if ref == "scipy-candidate-rank":
             ids = inputs["factors"]["id"]
             return {
@@ -245,7 +355,7 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
                 likelihood_per_df=fit["likelihood"] / (len(inputs["y"]) - fit["rank"]),
             )
         return result
-    if ref == "r-sommer-hybrid":
+    if ref in {"r-sommer-hybrid", "r-sommer-diallel"}:
         return {"variance": fit["variance"], "mean": q["mean"]}
     result = {"mean": q["mean"], "pev": q["pev"]}
     if ref == "numpy-two-stage-joint":
@@ -264,6 +374,37 @@ def relationship(x: np.ndarray) -> np.ndarray:
     p = x.mean(axis=0) / 2
     z = x - 2 * p
     return z @ z.T / (2 * p @ (1 - p))
+
+
+def diallel_covariance(p: dict, inputs: dict, query: dict) -> np.ndarray:
+    """Covariance of the crosses from marker and marker-pair effects, with all gametes."""
+    first, second = np.hsplit(np.vstack([inputs["X"], query["X"]]), 2)
+    f, q = inputs["factors"], query["factors"]
+    labels = [*f["mother"], *q["mother"], *f["father"], *q["father"]]
+    parents = np.vstack([first, second])[np.unique(labels, return_index=True)[1]]
+    freq = parents.mean(axis=0) / 2
+    scale = np.sqrt(2 * freq @ (1 - freq))
+
+    def features(a: np.ndarray, b: np.ndarray) -> list[np.ndarray]:
+        a, b = (a - 2 * freq) / scale, (b - 2 * freq) / scale
+        pair = np.einsum("ij,ik->ijk", a, b)
+        swap = pair.transpose(0, 2, 1)
+        flat = [
+            (pair + sign * swap).reshape(len(a), -1) / np.sqrt(2) for sign in (1, -1)
+        ]
+        return [a + b, flat[0], a - b, flat[1]]
+
+    def gametes(dose: np.ndarray) -> np.ndarray:
+        return np.array(list(product(*[(0, 2) if x == 1 else (x,) for x in dose])))
+
+    variance = p["variance"][:-1]
+    g = sum(v * z @ z.T for v, z in zip(variance, features(first, second), strict=True))
+    for r, count in enumerate(inputs.get("covariates", {}).get("plants", ())):
+        a, b = gametes(first[r]), gametes(second[r])
+        i, j = np.indices((len(a), len(b))).reshape(2, -1)
+        for v, z in zip(variance, features(a[i], b[j]), strict=True):
+            g[r, r] += v * z.var(axis=0).sum() / count
+    return g
 
 
 def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
@@ -313,6 +454,11 @@ def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
         d = np.ones((len(g), 1))
         noise = e * np.eye(n)
         test = slice(n, None)
+    elif ref == "numpy-diallel-dense":
+        g = diallel_covariance(p, inputs, query)
+        d = np.ones((len(g), 1))
+        noise = p["variance"][-1] * np.eye(n)
+        test = slice(n, None)
     elif ref == "numpy-two-stage-joint":
         i, t, b = (np.asarray(f[k], int) for k in ("genotype", "trial", "block"))
         markers = np.asarray(inputs["X"])[np.unique(i, return_index=True)[1]]
@@ -358,7 +504,39 @@ def dense(ref: str, p: dict, inputs: dict, query: dict) -> dict:
     return out
 
 
+def parent_enumeration(
+    p: dict, inputs: dict, frequency: np.ndarray | None = None
+) -> dict:
+    """Sum over every combination of parental doses, with the alleles listed."""
+    x = np.asarray(inputs["X"]).astype(int)
+    f = inputs["factors"]
+    error, inbreeding = p.get("error", 0.01), p.get("inbreeding", 0)
+    pairs = zip(f["mother"], f["father"], strict=True)
+    parents = list(dict.fromkeys(v for pair in pairs for v in pair))
+    i, j = ([parents.index(v) for v in f[side]] for side in ("mother", "father"))
+    alleles = np.array([[0, 0], [0, 1], [1, 1]])
+    sums = alleles[:, None, :, None] + alleles[None, :, None, :]
+    transmit = np.array([(sums == k).mean((2, 3)) for k in range(3)])
+    states = np.array(list(product(range(3), repeat=len(parents))))
+    true = transmit[x[:, :, None], states[:, i].T[:, None], states[:, j].T[:, None]]
+    wrong = error / 2 * (1 - true)
+    if frequency is None:
+        frequency = x.mean(0) / 2
+    het = 2 * frequency * (1 - frequency) * (1 - inbreeding)
+    prior = np.array([1 - frequency - het / 2, het, frequency - het / 2])
+    joint = prior[states].prod(1).T * (wrong + (1 - error) * true).prod(0)
+    total = joint.sum(1)
+    joint /= total[:, None]
+    out = {f"probability_{k}": (states == k).T @ joint.T * 1.0 for k in range(3)}
+    out["call_error"] = np.einsum(
+        "ijs,js->ij", wrong / (wrong + (1 - error) * true), joint
+    )
+    return out | {"log_likelihood": np.log(total)}
+
+
 def python_stock(ref: str, p: dict, inputs: dict, query: dict) -> dict:
+    if ref == "numpy-parent-enumeration":
+        return parent_enumeration(p, inputs)
     if ref.startswith("numpy-"):
         return dense(ref, p, inputs, query)
     x = np.asarray(inputs["X"])

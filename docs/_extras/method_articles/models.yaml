@@ -2122,32 +2122,72 @@ models.mixed.mixed_model:
     and spatially correlated errors. Standard errors condition on the fitted variance model.
     Kernel export requires permission to include training information.
 models.genomic.hybrid_gblup:
-  purpose: Predict an untested single cross using the marker profiles of its two inbred parents.
+  purpose: Predict untested crosses from the marker profiles of their parents.
   when_to_use: |-
-    Use two disjoint pools and repeated plots. Each row of X contains the mother's marker
-    counts followed by the father's in the same locus order. Supply one mother and one father
-    label per row. See [Write a mixed model](write_mixed_model.md) for a worked cross.
+    Each row of X contains the mother's marker counts followed by the father's in the same
+    locus order. Supply one mother and one father label per row, with replicated plots.
+    Keep `pools="separate"` for two groups without a common parent, such as two heterotic pools.
+    Use `pools="shared"` for a diallel, where a parent can be mother in one cross and father
+    in another. A self is a cross of a parent with itself. Add an indicator of the selfs to
+    `fixed` to model their inbreeding depression.
+
+    With `parents="any"` a dose can take any value from 0 to 2. The mother of a three-way
+    cross is then the single cross itself, and its expected dose is the mean of its two
+    parents. The same rule covers double crosses and top crosses with a tester.
+    See [Write a mixed model](write_mixed_model.md) for two worked examples.
   principle: |-
-    Estimate marker frequencies once per observed parent within each pool. Center diploid
-    doses and fill missing calls at the training mean. Fit maternal and paternal general
-    combining ability and specific combining ability. The three columns of the prediction
-    result called effects add to the genetic contribution. The mean also includes fixed effects.
+    Estimate marker frequencies once per observed parent, within each separate pool or over
+    the shared pool. Center diploid doses and fill missing calls at the training mean.
+    Separate pools have one general combining ability (GCA) per mother, one per father and a
+    specific combining ability (SCA) per cross. A shared pool has one GCA per parent, and one
+    SCA for a cross and its reciprocal. Reciprocal crosses can differ when `reciprocal` is
+    `general`, which adds the effect of a parent as mother minus its effect as father, or
+    `full`, which also adds an effect specific to the direction of each cross.
+
+    The columns of the prediction result called effects follow the order of variance_names
+    and add to the genetic contribution. The mean also includes fixed effects.
+
+    Plants of a cross differ when a parent is heterozygous. The optional covariate plants
+    gives the number of plants in each record and adds their sampling variance. Without it,
+    records are means of many plants. Predictions always concern the mean of the cross.
   mathematics: |-
-    For crosses $(i,j)$ and $(k,l)$ with parental relationships $A$ and $B$, the genetic
-    covariance is $a A_{ik}+b B_{jl}+c A_{ik}B_{jl}$. In each pool the relationship is
-    $ZZ^T / (2\sum_s p_s(1-p_s))$ for centered doses $Z$ and allele frequencies $p_s$.
-    The residual variance for a plot of weight $w$ is $e/w$.
+    The relationship is $K=ZZ^T/d$ with $d=2\sum_s p_s(1-p_s)$ for centered doses $Z$ and
+    allele frequencies $p_s$. For crosses $(i,j)$ and $(k,l)$ of separate pools with
+    relationships $A$ and $B$, the genetic covariance is
+    $a A_{ik}+b B_{jl}+c A_{ik}B_{jl}$. For a shared pool it is the sum of four terms.
+
+    - General, $g\,(K_{ik}+K_{il}+K_{jk}+K_{jl})$.
+    - Specific, $s\,(K_{ik}K_{jl}+K_{il}K_{jk})$.
+    - General reciprocal, $r\,(K_{ik}-K_{il}-K_{jk}+K_{jl})$.
+    - Specific reciprocal, $t\,(K_{ik}K_{jl}-K_{il}K_{jk})$.
+
+    The residual variance for a plot of weight $w$ is $e/w$. For $n$ plants, a gamete of
+    parent $i$ adds $h_i/n$ to each general term, where $h_i=\sum_s x_{is}(2-x_{is})/d$ for
+    doses $x_{is}$. The products gain the corresponding cross terms. The marker effects have
+    independent priors, so linkage does not change this variance in separate pools. In a
+    shared pool the specific terms also contain the product of two gametes at the same loci,
+    which is calculated for unlinked loci.
   quantitative: true
   parameters:
     fixed: Formula for known plot effects. With no query predictors the fitted fixed design is averaged across observed plots.
-    variance: Supply maternal, paternal, specific and residual variances in that order to hold them fixed. An empty vector estimates all four.
+    variance: Supply the variances in the order of variance_names, residual last, to hold them fixed. An empty vector estimates all of them.
     reml: Estimate variances by restricted likelihood, or by full likelihood if false.
     max_iter: Maximum number of likelihood iterations.
+    pools: Keep mothers and fathers in separate pools, or share one pool in which a parent can take both roles.
+    parents: Accept inbred parents with doses 0 and 2 only, or any dose from 0 to 2.
+    reciprocal: Differences between reciprocal crosses in a shared pool. A fit that estimates variances refuses a component that the crosses cannot separate from the others.
   validation: |-
-    The live sommer comparison withholds a complete cross. A separate dense calculation
-    checks its mean and prediction error variance. Use direct single crosses only. Shared
-    parents between pools, reciprocal crosses, outbred parents and polyploids require
-    different models. Export includes parent calls and needs explicit consent.
+    The live sommer comparisons withhold a complete cross from a factorial and from a diallel.
+    Dense calculations from explicit marker and marker-pair effects check the mean and the
+    prediction error variance of the cross, and the mean of every term. An enumeration of all
+    gametes checks the variance between plants.
+
+    REML needs enough crosses per parent to separate general and specific effects. A missing
+    call counts with the mean heterozygosity of its parent, in proportion to the heterozygosity
+    expected from the frequency of the marker, at most complete. A reciprocal term that only
+    differs from zero by rounding counts as zero. Polyploids and residual parental
+    effects without markers require different models. Export includes parent calls and needs
+    explicit consent.
 models.genomic.two_stage:
   purpose: Predict genetic values from replicated field trials while retaining the uncertainty of their adjusted means.
   when_to_use: |-

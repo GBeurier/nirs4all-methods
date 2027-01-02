@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from breeding_examples import INPUTS as BREEDING
+from breeding_examples import INPUTS as BREEDING, WITHOUT_X
 
 import re
 from functools import lru_cache
@@ -401,7 +401,21 @@ def examples(method: dict) -> list[dict[str, str]]:
     """Return copyable examples without loading a native binding at build time."""
     mid = method["method_id"]
     constructors, lines, r, matlab = _bindings()
-    if (method.get("estimator") or {}).get("x_required") is False:
+    if mid in WITHOUT_X:
+        group, fields, inputs = WITHOUT_X[mid]
+        rsym, msym = constructors[mid], "procedure"
+        kernels = group == "kernels"
+        rcode = f"spec <- {rsym}()\n"
+        if kernels:
+            rcode += "".join(f"dimnames({f}) <- list({ids}, {ids})\n" for f, ids in fields.items())
+        named = ", ".join(f"{f} = {f}" for f in fields)
+        rcode += f"result <- n4m_run(spec, {group} = list({named}))"
+        mcode = "".join(
+            f"aux.{group}.{f} = " + (f"{{{ids}, {f}}};\n" if kernels else f"{f};\n")
+            for f, ids in fields.items()
+        )
+        mcode += f"result = n4m.procedure('{mid}', [], struct(), [], [], aux);"
+    elif (method.get("estimator") or {}).get("x_required") is False:
         rsym, msym = constructors[mid], "Estimator"
         inputs = "Use one response and one genotype label per plot, with repeated plots per genotype."
         rcode = """fit <- n4m_mixed_model(yield ~ 1, ~ genotype, data = plots)

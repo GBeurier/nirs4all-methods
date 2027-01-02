@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **308**
+- Curated records: **311**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -21,12 +21,12 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `ed5c45a4870879c54931f73df19152d66b17c0c84c08107e09d937475561d878`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `81dda23eddf8cd737d9082dce414ee2722d1d47815705c45373ccb3d6a3ded1a`
-- `docs/_extras/method_articles/utilities.yaml` — SHA-256 `85c28a8c79ee11fc048de32b2931c11e1274e867c1eca0d5b5f6e32d716b423e`
+- `docs/_extras/method_articles/utilities.yaml` — SHA-256 `02632ecdf91d4d8a8fd33861473f80009a971a29674871ee234638b615e98e51`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d`
 - `docs/_extras/scientific_aom.py` — SHA-256 `0e06e9adff2fb50c610ff1c86af786103c87ef1208e61c82177c0e05bab95f45`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `a794fb99f8edd5141e76ab904a37f04d5f5177ba4051d259ef4a642a1d4aed91`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `4eb70b9bead06f3e3e6425ff5f545b12810e415f9e739c5f174f23e4be5ecbb7`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `97b07b472933ca123a6f270711a45b4a60650cb7edee1009c3e878230ed7106d`
 
 ## References by documentation page
 
@@ -980,7 +980,7 @@ VanRaden (2008). Efficient methods to compute genomic predictions. DOI [10.3168/
 
 ### [`models_genomic_hybrid_gblup`](models_genomic_hybrid_gblup.md) — Hybrid genomic BLUP
 
-Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860).
+Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860). Griffing (1956). Concept of general and specific combining ability in relation to diallel crossing systems. [DOI](https://doi.org/10.1071/BI9560463). Cockerham and Weir (1977). Quadratic analyses of reciprocal crosses. [DOI](https://doi.org/10.2307/2529312).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/crosses.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
@@ -1913,6 +1913,24 @@ SciPy. [Rank data with the minimum convention](https://docs.scipy.org/doc/scipy/
 Python. [Cartesian product for exhaustive binary enumeration](https://docs.python.org/3/library/itertools.html#itertools.product).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/parents.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
+
+### [`utilities_genomic_parent_probabilities`](utilities_genomic_parent_probabilities.md) — Parental dose probabilities
+
+Elston and Stewart (1971). A general model for the genetic analysis of pedigree data. [DOI](https://doi.org/10.1159/000152448). Cannings et al. (1978). Probability functions on complex pedigrees. [DOI](https://doi.org/10.2307/1426718).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/parentage.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_parent_probabilities.py
+
+### [`utilities_genomic_pedigree`](utilities_genomic_pedigree.md) — Pedigree relationship
+
+Henderson (1976). A simple method for computing the inverse of a numerator relationship matrix used in prediction of breeding values. [DOI](https://doi.org/10.2307/2529339). Quaas (1988). Additive genetic model with groups and relationships. [DOI](https://doi.org/10.3168/jds.S0022-0302%2888%2979691-5).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/pedigree.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_pedigree.py
+
+### [`utilities_genomic_single_step`](utilities_genomic_single_step.md) — Single-step relationship
+
+Legarra et al. (2009). A relationship matrix including full pedigree and genomic information. [DOI](https://doi.org/10.3168/jds.2009-2061). Christensen and Lund (2010). Genomic prediction when some animals are not genotyped. [DOI](https://doi.org/10.1186/1297-9686-42-2).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/pedigree.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_pedigree.py
 
 ### [`utilities_hotelling_t2`](utilities_hotelling_t2.md) — Standalone PCA Hotelling T² statistic
 

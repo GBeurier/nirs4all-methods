@@ -97,6 +97,44 @@ fn breeding_procedures() {
     )
     .unwrap();
     assert_eq!(r.double_matrix("ambiguous").unwrap().data[2], 1.);
+    let r = run_procedure(
+        &c,
+        "utilities.genomic.parent_probabilities",
+        None,
+        &FitInputs::new(x).named(&parents),
+    )
+    .unwrap();
+    assert!((r.double_matrix("probability_0").unwrap().data[0] - 1076355. / 1793941.).abs() < 1e-12);
+}
+
+#[test]
+fn relationships_without_x() {
+    let c = Context::new().unwrap();
+    // y is a selfed offspring of x.
+    let rows = [
+        NamedInput::factor("id", &["y", "x"]).unwrap(),
+        NamedInput::factor("mother", &["x", "a"]).unwrap(),
+        NamedInput::factor("father", &["x", "b"]).unwrap(),
+    ];
+    let inputs = FitInputs::without_x().named(&rows);
+    let r = run_procedure(&c, "utilities.genomic.pedigree", None, &inputs).unwrap();
+    let a = r.double_matrix("relationship").unwrap().data;
+    assert_eq!(a[..4], [1.5, 1., 0.5, 0.5]);
+    let kernels = [
+        NamedInput::kernel(
+            "A",
+            MatrixRef::row_major(&a, 4, 4).unwrap(),
+            &["y", "x", "a", "b"],
+        )
+        .unwrap(),
+        NamedInput::kernel("G", MatrixRef::row_major(&[1.2], 1, 1).unwrap(), &["x"]).unwrap(),
+    ];
+    let mut p = Params::new(&c, "utilities.genomic.single_step").unwrap();
+    p.set_bool("align", false).unwrap();
+    let inputs = FitInputs::without_x().named(&kernels);
+    let r = run_procedure(&c, "utilities.genomic.single_step", Some(&p), &inputs).unwrap();
+    let h = r.double_matrix("relationship").unwrap().data;
+    assert!((h[0] - 1.69).abs() < 1e-12 && (h[5] - 1.19).abs() < 1e-12);
 }
 
 #[test]

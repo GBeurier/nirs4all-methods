@@ -10,6 +10,7 @@
 #include <unordered_set>
 
 #include "core/common/spd.hpp"
+#include "core/genomic/calls.hpp"
 #include "core/mixed/formula.hpp"
 #include "generated_factories.hpp"
 #include "state_io.hpp"
@@ -592,6 +593,38 @@ void transfer_fit(IO& io, Fit& m) {
         r.rank = qr.rank;
         r.route = spectral ? m::Route::spectral : m::Route::general;
     }
+}
+// SIZE_MAX accepts any length.
+inline const Named*
+field(Inputs& in, int kind, const string& name, size_t n, bool required = true) {
+    auto v = in.take(kind, name);
+    if (!v)
+        v = in.take(kind, ".data." + name);
+    require(!required || v, "missing " + name);
+    if (v)
+        require(n == SIZE_MAX || static_cast<size_t>(v->matrix->rows) == n,
+                "wrong length for " + name);
+    return v;
+}
+inline Strings factor(Inputs& in, const string& key, size_t n, bool required = true) {
+    auto v = field(in, 1, key, n, required);
+    if (!v)
+        return {};
+    Field f;
+    Observations obs;
+    decode(*v, f, obs, true, false);
+    Strings result;
+    for (auto i : obs.codes)
+        result.push_back(f.levels[i]);
+    return result;
+}
+inline core::genomic::Calls calls(const n4m_matrix_view_t& x) {
+    return {static_cast<size_t>(x.rows),
+            static_cast<size_t>(x.cols),
+            nullptr,
+            nullptr,
+            0,
+            {static_cast<const double*>(x.data), x.row_stride, x.col_stride}};
 }
 }  // namespace labelled
 }  // namespace n4m::estimator

@@ -36,6 +36,7 @@ struct Data {
     std::vector<Term> terms{};
     const size_t* residual = nullptr;  // optional stratum per plot
     size_t strata = 1;
+    bool definite = false;  // kernels already known to be positive semidefinite
 };
 
 struct Cells {

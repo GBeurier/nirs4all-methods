@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [Unreleased]
 
 - A PLS fit that fails on the graphics card for a degenerate component is now always counted as a device fit in `n_pls_moment_cuda_device_cv_fits`. Scores are unchanged.
+- Eigenvectors of matrices with many equal rows are orthogonal again. In such matrices the iteration reached subnormal numbers, lost up to 0.7 of orthogonality or failed to converge. Kernel methods, mixed models and decompositions that use the portable eigensolver are concerned. Builds with LAPACK were correct for mixed models.
+- QR factorisations of matrices with many equal columns no longer fail. The residual columns are so small that their squares underflowed.
+- New procedures `utilities.genomic.pedigree` (relationship, inbreeding and sparse inverse, with selfed lines, partial selfing and groups of founders) and `utilities.genomic.single_step` (pedigree and markers together). `run` no longer needs X for such procedures.
+- New procedure `utilities.genomic.parent_probabilities`, the probability of each parental dose from the calls of the offspring, for heterozygous parents and with calling errors.
+- Hybrid GBLUP covers diallels with shared parents, selfs and reciprocal effects, three-way and top crosses, and heterozygous parents with the variance between plants.
 - Explore spectra with exact-neighbour UMAP, paired distances, repetition spread and named spectral descriptors.
 
 - Temperature, batch effect and dead band now perturb absorbance spectra by default. Explicit zero effects still copy the input.

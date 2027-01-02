@@ -234,7 +234,7 @@ def test_hybrid_gblup() -> None:
     assert_array_equal(omitted.predict(X), model.predict(X))
     with pytest.raises(N4MError):
         model.to_n4me()
-    with pytest.raises(N4MError, match="C1"):
+    with pytest.raises(N4MError, match="pools="):
         HybridGBLUP().fit(
             X[:-1], y[:-1], factors={"mother": f["mother"], "father": f["mother"]}
         )
@@ -357,6 +357,351 @@ def test_shared_replay() -> None:
         assert_array_equal(m.from_n4me(state).predict(X), m.predict(X))
         if path := os.getenv("N4M_BREEDING_STATES"):
             (Path(path) / f"{name}.n4me").write_bytes(state)
+
+
+def feature_model(
+    doses: np.ndarray, first: np.ndarray, second: np.ndarray, reciprocal: str
+) -> tuple[list[np.ndarray], np.ndarray]:
+    """Explicit marker and marker-pair features of crosses in one shared pool.
+
+    `first` and `second` hold twice the transmitted alleles of each parent, so
+    a plant and the mean of a cross go through the same code.
+    """
+    p = doses.mean(0) / 2
+    keep = (p > 0) & (p < 1)
+    scale = np.sqrt((2 * p * (1 - p))[keep].sum())
+    u, v = (((x - 2 * p)[:, keep]) / scale for x in (first, second))
+    outer = np.einsum("ij,ik->ijk", u, v)
+    other = outer.transpose(0, 2, 1)
+    terms = [u + v, (outer + other).reshape(len(u), -1) / np.sqrt(2)]
+    if reciprocal != "none":
+        terms.append(u - v)
+    if reciprocal == "full":
+        terms.append((outer - other).reshape(len(u), -1) / np.sqrt(2))
+    return terms, p
+
+
+def diallel(rng: np.random.Generator, doses: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Every ordered cross and self, two plots each, in a random order."""
+    i, j = np.indices((len(doses), len(doses))).reshape(2, -1)
+    order = rng.permutation(np.repeat(np.arange(i.size), 2))
+    i, j = i[order], j[order]
+    return i, j, rng.normal(size=i.size)
+
+
+@pytest.mark.parametrize("reciprocal", ["none", "general", "full"])
+def test_shared_pool_diallel(reciprocal: str) -> None:
+    rng = np.random.default_rng(11)
+    doses = rng.integers(2, size=(5, 13)) * 2.0
+    i, j, y = diallel(rng, doses)
+    train = ~((i == 1) & (j == 3))  # the reciprocal 3 x 1 stays observed
+    X = np.c_[doses[i], doses[j]]
+    names = np.array([f"p{k}" for k in range(5)])
+    variance = [1.3, 0.6, 0.4, 0.2][: {"none": 2, "general": 3, "full": 4}[reciprocal]]
+    terms, _ = feature_model(doses, doses[i], doses[j], reciprocal)
+    G = sum(v * z @ z.T for v, z in zip(variance, terms, strict=True))
+    F = np.ones((y.size, 1))
+    f = {"mother": names[i], "father": names[j]}
+    spec = {"pools": "shared", "reciprocal": reciprocal}
+    model = HybridGBLUP(variance=[*variance, 0.8], **spec).fit(
+        X[train], y[train], factors={k: v[train] for k, v in f.items()}
+    )
+    q = model.query("predict", X, factors=f)
+    for k in (
+        np.flatnonzero(~train)[0],
+        np.flatnonzero(i == j)[0],
+        np.flatnonzero(train)[0],
+    ):
+        mean, pev = dense(
+            y[train],
+            F[train],
+            G[np.ix_(train, train)] + 0.8 * np.eye(train.sum()),
+            G[k : k + 1, train],
+            G[k : k + 1, k : k + 1],
+            F[:1],
+        )
+        close(q["mean"][k], mean)
+        close(q["pev"][k : k + 1], pev)
+        close(q["effects"][k].sum() + model.fit_result_["blue"][0, 0], mean)
+    # Without reciprocal effects 1 x 3 has the value of the observed 3 x 1.
+    assert q["unseen"][np.flatnonzero(~train)[0]] == (reciprocal != "none")
+    state = model.from_n4me(model.to_n4me(allow_training_rows=True))
+    assert_array_equal(state.predict(X), model.predict(X))
+    if reciprocal == "none":
+        close(model.query("predict", np.c_[doses[j], doses[i]])["mean"], q["mean"])
+
+
+def test_shared_pool_matches_separate_pools() -> None:
+    """Groups that segregate at different loci are unrelated in the shared pool."""
+    rng = np.random.default_rng(5)
+    A, B = np.ones((6, 24)), np.ones((4, 24))
+    A[:, :12] = rng.permuted(np.tile([[0.0], [2]], (3, 12)), axis=0)
+    B[:, 12:] = rng.permuted(np.tile([[0.0], [2]], (2, 12)), axis=0)
+    i, j = np.indices((6, 4)).reshape(2, -1)
+    y = rng.normal(size=i.size)
+    X = np.c_[A[i], B[j]]
+    f = {
+        "mother": np.char.add("m", i.astype(str)),
+        "father": np.char.add("f", j.astype(str)),
+    }
+    separate = HybridGBLUP(variance=[0.9, 0.9, 0.5, 1.0], parents="any").fit(
+        X, y, factors=f
+    )
+    shared = HybridGBLUP(variance=[0.9, 0.5, 1.0], parents="any", pools="shared").fit(
+        X, y, factors=f
+    )
+    left, right = (m.query("predict", X) for m in (separate, shared))
+    for key in ("mean", "pev", "reliability"):
+        close(left[key], right[key])
+
+
+@pytest.mark.parametrize("pools", ["separate", "shared"])
+def test_segregating_parents(pools: str) -> None:
+    """Enumerate every gamete to obtain the covariance of single plants."""
+    rng = np.random.default_rng(3)
+    shared = pools == "shared"
+    groups = [rng.integers(3, size=(4, 5)) * 1.0 for _ in range(1 if shared else 2)]
+    mothers, fathers = groups[0], groups[-1]
+    for x in groups:
+        x[0], x[1] = 0, 2
+    i, j = (k.ravel() for k in np.indices((4, 4)))
+    plants = rng.integers(1, 5, size=i.size) * 1.0
+    y = rng.normal(size=i.size)
+
+    def features(u: np.ndarray, v: np.ndarray) -> list[np.ndarray]:
+        if shared:
+            return feature_model(mothers, u, v, "full")[0]
+        z = []
+        for x, side in ((mothers, u), (fathers, v)):
+            p = x.mean(0) / 2
+            z.append((side - 2 * p) / np.sqrt((2 * p * (1 - p)).sum()))
+        return [*z, np.einsum("ij,ik->ijk", *z).reshape(len(u), -1)]
+
+    def gametes(x: np.ndarray) -> np.ndarray:
+        choices = [(0.0, 2.0) if dose == 1 else (dose,) for dose in x]
+        return np.array(list(product(*choices)))
+
+    variance = [1.1, 0.7, 0.5, 0.3][: 4 if shared else 3]
+    means = features(mothers[i], fathers[j])
+    G = sum(v * z @ z.T for v, z in zip(variance, means, strict=True))
+    V = G.copy()
+    for k in range(i.size):
+        a, b = gametes(mothers[i[k]]), gametes(fathers[j[k]])
+        u, v = (w.ravel() for w in np.indices((len(a), len(b))))
+        for scale, z in zip(variance, features(a[u], b[v]), strict=True):
+            V[k, k] += (
+                scale * ((z**2).sum(1).mean() - (z.mean(0) ** 2).sum()) / plants[k]
+            )
+    names = [
+        np.char.add(k, n.astype(str))
+        for k, n in (("a", i), ("a" if shared else "b", j))
+    ]
+    spec = {"pools": pools, "parents": "any"} | (
+        {"reciprocal": "full"} if shared else {}
+    )
+    model = HybridGBLUP(variance=[*variance, 0.9], **spec)
+    X = np.c_[mothers[i], fathers[j]]
+    f = dict(zip(("mother", "father"), names, strict=True))
+    model.fit(X, y, factors=f, covariates={"plants": plants})
+    q = model.query("predict", X[6:7])
+    F = np.ones((y.size, 1))
+    mean, pev = dense(y, F, V + 0.9 * np.eye(y.size), G[6:7], G[6:7, 6:7], F[:1])
+    close(q["mean"].ravel(), mean)
+    close(q["pev"], pev)
+    # Without counts the records are means of many plants.
+    mean, _ = dense(y, F, G + 0.9 * np.eye(y.size), G[6:7], G[6:7, 6:7], F[:1])
+    close(model.fit(X, y, factors=f).predict(X[6:7]).ravel(), mean)
+
+
+def test_three_way_cross_is_the_mean_of_its_single_crosses() -> None:
+    rng = np.random.default_rng(8)
+    doses = rng.integers(2, size=(6, 17)) * 2.0
+    i, j = np.triu_indices(6, 1)
+    y = rng.normal(size=i.size)
+    names = np.array(list("ABCDEF"))
+    model = HybridGBLUP(variance=[1.0, 0.5, 0.7], pools="shared", parents="any").fit(
+        np.c_[doses[i], doses[j]], y, factors={"mother": names[i], "father": names[j]}
+    )
+    single = model.predict(np.c_[doses[[0, 1]], doses[[2, 2]]])
+    close(model.predict(np.r_[doses[:2].mean(0), doses[2]][None]), single.mean())
+
+
+def test_reciprocal_effects_through_relationships() -> None:
+    """Related parents identify both roles without a parent used twice."""
+    doses = np.array(
+        [[0, 0, 0], [0, 0, 2], [0, 2, 2], [2, 0, 0], [2, 2, 0], [2, 2, 2.0]]
+    )
+    names = np.array(list("abcdef"))
+    factorial = np.indices((3, 3)).reshape(2, -1) + [[0], [3]]
+    for reciprocal, pairs in (("general", factorial), ("full", np.triu_indices(6, 1))):
+        i, j = (np.repeat(k, 2) for k in pairs)
+        y = np.random.default_rng(1).normal(size=i.size)
+        terms, _ = feature_model(doses, doses[i], doses[j], reciprocal)
+        variance = [1.0, 0.8, 0.6, 0.4][: len(terms)]
+        G = sum(v * z @ z.T for v, z in zip(variance, terms, strict=True))
+        model = HybridGBLUP(
+            variance=[*variance, 0.5], pools="shared", reciprocal=reciprocal
+        ).fit(
+            np.c_[doses[i], doses[j]],
+            y,
+            factors={"mother": names[i], "father": names[j]},
+        )
+        V = G + 0.5 * np.eye(y.size)
+        mean, _ = dense(y, np.ones((y.size, 1)), V, G[:1], G[:1, :1], np.ones((1, 1)))
+        close(model.predict(np.c_[doses[i], doses[j]][:1]).ravel(), mean)
+
+
+def test_reciprocal_term_that_cancels() -> None:
+    """One marker has no antisymmetric pair, rounding must not replace it."""
+    doses = np.array([2.0, 0, 1, 1, 0])[:, None]
+    i = np.repeat([3, 4, 3, 0, 1, 1, 2, 0], 2)
+    j = np.repeat([0, 2, 2, 1, 0, 2, 3, 3], 2)
+    names = np.array(list("abcde"))
+    y = np.random.default_rng(3).normal(size=16)
+    with pytest.raises(N4MError, match="specific_reciprocal, its effect is the same"):
+        HybridGBLUP(pools="shared", parents="any", reciprocal="full").fit(
+            np.c_[doses[i], doses[j]],
+            y,
+            factors={"mother": names[i], "father": names[j]},
+        )
+    # With known variances the term is zero and the rest of the model holds.
+    f = {"mother": names[i], "father": names[j]}
+    X = np.c_[doses[i], doses[j]]
+    spec = {"pools": "shared", "parents": "any"}
+    known = [1.0, 0.5, 0.4]
+    full = HybridGBLUP(reciprocal="full", variance=[*known, 0.3, 1.0], **spec)
+    general = HybridGBLUP(reciprocal="general", variance=[*known, 1.0], **spec)
+    left, right = (m.fit(X, y, factors=f).query("predict", X) for m in (full, general))
+    close(left["mean"], right["mean"])
+    close(left["pev"], right["pev"])
+
+
+def test_rounding_makes_no_reciprocal_effect() -> None:
+    """Neither the variance between plants nor a query brings the term back."""
+    i, j = np.indices((3, 3)).reshape(2, -1).repeat(2, axis=1)
+    X = np.array([1.0, 1, 2])[np.c_[i, j]]
+    y = np.random.default_rng(0).normal(size=18)
+    data = {
+        "factors": {"mother": i.astype(str), "father": j.astype(str)},
+        "covariates": {"plants": np.ones(18)},
+    }
+    spec = {"pools": "shared", "parents": "any"}
+    with pytest.raises(N4MError, match="specific_reciprocal, its effect is the same"):
+        HybridGBLUP(reciprocal="full", **spec).fit(X, y, **data)
+    fixed = {"reciprocal": "full", "variance": [0.0, 0, 0, 1, 1]}
+    q = HybridGBLUP(**fixed, **spec).fit(X, y, **data).query("predict", X)
+    close(q["effects"], 0)
+    close(q["mean"], y.mean())
+
+
+def test_uniform_mothers() -> None:
+    """Mothers without differences still segregate, known terms stay in the model."""
+    B = np.array([[0.0, 0], [1, 2], [0, 2]])
+    i, j = np.indices((3, 3)).reshape(2, -1).repeat(3, axis=1)
+    X = np.c_[np.ones((27, 2)), B[j]]
+    plants = np.arange(27) % 3 + 1.0
+    y = np.random.default_rng(2).normal(size=27)
+    f = {"mother": i.astype(str), "father": (j + 3).astype(str)}
+    variance = [1.0, 2.0, 0.5, 0.8]
+    K = relationship(B)
+    spread = B.mean(0) * (1 - B.mean(0) / 2)
+    h = (B * (2 - B)).sum(1) / spread.sum()
+    # Both maternal loci are heterozygous, one relationship of 2 per gamete.
+    inner = np.diag(K) + h
+    G = 2 * K[np.ix_(j, j)]
+    V = G + np.diag((2 + 2 * h[j] + 0.5 * 2 * inner[j]) / plants + 0.8)
+    model = HybridGBLUP(parents="any", variance=variance)
+    model.fit(X, y, factors=f, covariates={"plants": plants})
+    q = model.query("predict", X)
+    mean, pev = dense(y, np.ones((27, 1)), V, G[:1], G[:1, :1], np.ones((1, 1)))
+    close(q["mean"][0], mean)
+    close(q["pev"][:1], pev)
+    with pytest.raises(N4MError, match="variance of mother, its effect is the same"):
+        HybridGBLUP(parents="any").fit(X, y, factors=f)
+
+
+def test_plants_of_common_heterozygous_loci() -> None:
+    """A locus at which all parents are heterozygous still segregates."""
+    doses = np.array([[0.0, 1], [2, 1]])
+    i, j = np.array([0, 1, 0, 1]), np.array([1, 0, 0, 1])
+    names = np.array(["a", "b"])
+    y = np.array([1.0, 2, 4, 3])
+    f = {"mother": names[i], "father": names[j]}
+    X = np.c_[doses[i], doses[j]]
+    spec = {"pools": "shared", "parents": "any", "variance": [1.0, 0.5, 1.0]}
+    terms, _ = feature_model(doses, doses[i], doses[j], "none")
+    G = terms[0] @ terms[0].T + 0.5 * terms[1] @ terms[1].T
+    plants = np.array([1.0, 2, 1, 3])
+    V = G + np.eye(4)
+    for k in range(4):
+        u, v = (
+            np.array([[d[0], g] for g in (0, 2)]) for d in (doses[i[k]], doses[j[k]])
+        )
+        a, b = np.indices((2, 2)).reshape(2, -1)
+        for scale, z in zip(
+            [1, 0.5], feature_model(doses, u[a], v[b], "none")[0], strict=True
+        ):
+            V[k, k] += scale * z.var(0).sum() / plants[k]
+    model = HybridGBLUP(**spec).fit(X, y, factors=f, covariates={"plants": plants})
+    mean, pev = dense(y, np.ones((4, 1)), V, G[:1], G[:1, :1], np.ones((1, 1)))
+    q = model.query("predict", X[:1])
+    close(q["mean"].ravel(), mean)
+    close(q["pev"], pev)
+    # The count can be a fixed effect at the same time.
+    both = HybridGBLUP(fixed="1+plants", **spec).fit(
+        X, y, factors=f, covariates={"plants": plants}
+    )
+    F = np.c_[np.ones(4), plants]
+    mean, _ = dense(y, F, V, G, G, F)
+    close(both.predict(X, covariates={"plants": plants}).ravel(), mean)
+
+
+def test_missing_calls_stay_within_one_locus() -> None:
+    """The variance of a missing heterozygous call is at most that of a known one."""
+    doses = np.array([[1.0, np.nan], [0, 0], [0, 2]])
+    i, j = np.repeat([0, 0, 1, 2], 3), np.repeat([1, 2, 2, 0], 3)
+    names = np.array(list("abc"))
+    y = np.random.default_rng(2).normal(size=12)
+    f = {"mother": names[i], "father": names[j]}
+    spec = {"pools": "shared", "parents": "any", "variance": [1.0, 1e-9, 1.0]}
+    X = np.c_[doses[i], doses[j]]
+    model = HybridGBLUP(**spec).fit(X, y, factors=f, covariates={"plants": np.ones(12)})
+    p = np.nanmean(doses, axis=0) / 2
+    d = 2 * p @ (1 - p)
+    z = np.nan_to_num(doses - 2 * p)
+    K = z @ z.T / d
+    G = K[np.ix_(i, i)] + K[np.ix_(i, j)] + K[np.ix_(j, i)] + K[np.ix_(j, j)]
+    h = np.array([2, 0, 0]) / d  # both loci complete
+    V = G + np.diag(1 + h[i] + h[j])
+    mean, _ = dense(y, np.ones((12, 1)), V, G[:1], G[:1, :1], np.ones((1, 1)))
+    assert_allclose(model.predict(X[:1]).ravel(), mean, atol=1e-7)
+
+
+def test_cross_designs_refused() -> None:
+    doses = np.array([[0.0, 2, 0, 2], [2, 0, 0, 0], [0, 0, 2, 2]])
+    i, j = np.array([0, 0, 1, 0, 0, 1]), np.array([1, 2, 2, 1, 2, 2])
+    names = np.array(list("ABC"))
+    f = {"mother": names[i], "father": names[j]}
+    X, y = np.c_[doses[i], doses[j]], np.arange(6.0)
+    fixed = {"variance": [1.0, 1.0, 1.0], "pools": "shared"}
+    with pytest.raises(N4MError, match="pools="):
+        HybridGBLUP().fit(X, y, factors=f)
+    same = {"mother": names[i], "father": names[i]}
+    with pytest.raises(N4MError, match="of general_reciprocal, its effect is the same"):
+        HybridGBLUP(pools="shared", reciprocal="general").fit(
+            np.c_[doses[i], doses[i]], y, factors=same
+        )
+    changed = X.copy()
+    changed[2, 0] = 0
+    with pytest.raises(N4MError, match="conflicting calls for B"):
+        HybridGBLUP(**fixed).fit(changed, y, factors=f)
+    X[X == 2] = 1
+    with pytest.raises(N4MError, match="parents="):
+        HybridGBLUP(**fixed).fit(X, y, factors=f)
+    with pytest.raises(N4MError, match="plants"):
+        HybridGBLUP(parents="any", **fixed).fit(
+            X, y, factors=f, covariates={"plants": np.zeros(6)}
+        )
 
 
 def test_shared_slope_replay() -> None:

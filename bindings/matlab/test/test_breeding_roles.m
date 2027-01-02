@@ -62,4 +62,17 @@ aux.factors.mother = {'a','a'};
 aux.factors.father = {'b','c'};
 r = n4m.procedure('utilities.genomic.inbred_parents',X,struct(),[],[],aux);
 assert(all(r.ambiguous(:,3)==1));
+r = n4m.procedure('utilities.genomic.parent_probabilities',X,struct(),[],[],aux);
+assert(abs(r.probability_0(1,1) - 1076355/1793941) < 1e-12);
+aux.factors = struct();
+aux.factors.id = {'y','x'};
+aux.factors.mother = {'x','a'};
+aux.factors.father = {'x','b'};
+r = n4m.procedure('utilities.genomic.pedigree',[],struct(),[],[],aux);
+assert(max(abs(r.relationship(1,:) - [1.5 1 0.5 0.5])) < 1e-12);
+aux = struct();
+aux.kernels.A = {{'y','x','a','b'}, r.relationship};
+aux.kernels.G = {{'x'}, 1.2};
+r = n4m.procedure('utilities.genomic.single_step',[],struct('align',false),[],[],aux);
+assert(abs(r.relationship(1,1) - 1.69) < 1e-12);
 end

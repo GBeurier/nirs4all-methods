@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from breeding_examples import INPUTS as BREEDING
+from breeding_examples import INPUTS as BREEDING, WITHOUT_X
 
 _SRC = "bindings/rust/n4m/src/"
 
@@ -244,6 +244,27 @@ def examples(method: dict) -> list[dict[str, str]]:
     role = method.get("estimator")
     if not role:
         return []
+    if identifier in WITHOUT_X:
+        group, fields, hint = WITHOUT_X[identifier]
+        kernels = group == "kernels"
+        lines = [
+            "use n4m::Context;",
+            "use n4m::roles::{run_procedure, FitInputs, NamedInput};",
+            "let ctx = Context::new()?;",
+            f'let id = "{identifier}";',
+            "let named = [",
+            *(
+                f'    NamedInput::kernel("{f}", {f.lower()}, &{ids})?,'
+                if kernels
+                else f'    NamedInput::factor("{f}", &{f})?,'
+                for f, ids in fields.items()
+            ),
+            "];",
+            "let inputs = FitInputs::without_x().named(&named);",
+            "let result = run_procedure(&ctx, id, None, &inputs)?;",
+            'let relationship = result.double_matrix("relationship")?;',
+        ]
+        return [_example("roles", "run_procedure", lines, hint + " Use MatrixRef views and &str labels.")]
     if identifier in BREEDING:
         fields, hint = BREEDING[identifier]
         procedure = role["kind"] == "procedure"
@@ -264,6 +285,7 @@ def examples(method: dict) -> list[dict[str, str]]:
                 "let result = run_procedure(&ctx, id, None, &inputs)?;",
                 {
                     "utilities.genomic.inbred_parents": 'let doses = result.double_matrix("dose")?;',
+                    "utilities.genomic.parent_probabilities": 'let doses = result.double_matrix("dose")?;',
                     "utilities.genomic.candidate_rank": 'let ranks = result.int64_vector("rank")?;',
                     "diagnostics.genomic.panel_stability": 'let mean = result.scalar("mean")?;',
                 }[identifier],

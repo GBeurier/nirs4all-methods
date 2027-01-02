@@ -82,6 +82,11 @@ COMMON_EXPORTS = [
 ]
 
 
+def labelled_formula(m: dict) -> bool:
+    """Estimators without X take their rows from the constructor. Procedures use n4m_run."""
+    return m["kind"] == "estimator" and m.get("x_required") is False
+
+
 def constructor_name(method: dict) -> str:
     return "n4m_" + method["method_id"].rsplit(".", 1)[-1]
 
@@ -143,7 +148,7 @@ def render_r(manifest: dict) -> str:
                     f'.n4m_method_roles <- c(.n4m_method_roles, list("{m["method_id"]}" = c({roles})))',
                     f'.n4m_method_constructors <- c(.n4m_method_constructors, c("{m["method_id"]}" = "{constructor_name(m)}"))',
             ]
-        if m.get("x_required") is False:
+        if labelled_formula(m):
             args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
             out += [
                     "#' @export", f"{constructor_name(m)} <- function({args}) {{",
@@ -176,7 +181,7 @@ def render_rd(manifest: dict) -> str:
     ]
     for m in methods:
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in m["params"])
-        if m.get("x_required") is False:
+        if labelled_formula(m):
             args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
         lines.append(f"{constructor_name(m)}({args})")
     lines += [
@@ -184,7 +189,7 @@ def render_rd(manifest: dict) -> str:
         "\\arguments{",
     ]
     seen: dict[str, str] = {}
-    if any(m.get("x_required") is False for m in methods):
+    if any(map(labelled_formula, methods)):
         seen.update(data="labelled observations", kernels="named relationships",
                     weights="positive relative precisions", tables="keyed numeric matrices")
     for m in methods:

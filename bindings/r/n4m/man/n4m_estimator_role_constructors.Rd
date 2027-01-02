@@ -287,6 +287,9 @@
 \alias{n4m_finite_column_quantiles}
 \alias{n4m_candidate_rank}
 \alias{n4m_inbred_parents}
+\alias{n4m_parent_probabilities}
+\alias{n4m_pedigree}
+\alias{n4m_single_step}
 \alias{n4m_hotelling_t2}
 \alias{n4m_moments}
 \alias{n4m_q_residuals}
@@ -419,7 +422,7 @@ n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)
 n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")
 n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)
 n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, seed = 375L, memory_limit = 0L, reml = TRUE)
-n4m_hybrid_gblup(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L)
+n4m_hybrid_gblup(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L, pools = "separate", parents = "inbred", reciprocal = "none")
 n4m_rkhs(gamma = 1.0, reml = TRUE)
 n4m_two_stage(fixed = "trial", random = "~ vm(genotype, K)", stage_variance = c(), variance = c(), reml = TRUE, max_iter = 100L)
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
@@ -584,6 +587,9 @@ n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c()
 n4m_finite_column_quantiles(probabilities = NULL)
 n4m_candidate_rank(cutoff = 0L)
 n4m_inbred_parents()
+n4m_parent_probabilities(error = 0.01, inbreeding = 0.0, approximate = FALSE)
+n4m_pedigree(inbreeding = 0.0, selfing = 0.0, groups = 0L, maternal_grandsire = FALSE, inverse = FALSE)
+n4m_single_step(weight = 0.05, align = TRUE, tau = 1.0, omega = 1.0)
 n4m_hotelling_t2(n_components = 5L, alpha = 0.05)
 n4m_moments()
 n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")
@@ -610,6 +616,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{additional_kernel_sizes}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{aggregation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{algorithm}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{align}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{allow_single_cluster}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{alpha}{Native parameter (double); defaults come from the n4m manifest.}
 \item{alpha_grid_high}{Native parameter (double); defaults come from the n4m manifest.}
@@ -622,6 +629,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{amplitude_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{amplitude_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{angle}{Native parameter (double); defaults come from the n4m manifest.}
+\item{approximate}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{arithmetic}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{as_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{assessment_fraction}{Native parameter (double); defaults come from the n4m manifest.}
@@ -774,6 +782,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{eps}{Native parameter (double); defaults come from the n4m manifest.}
 \item{epsilon}{Native parameter (double); defaults come from the n4m manifest.}
 \item{equations}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{error}{Native parameter (double); defaults come from the n4m manifest.}
 \item{evr_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{exclude_zero_details}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{exhaustive}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -812,6 +821,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{gating_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{generations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{gram_centering}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{groups}{Native parameter (int); defaults come from the n4m manifest.}
 \item{half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{head}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{head_hidden}{Native parameter (int); defaults come from the n4m manifest.}
@@ -821,6 +831,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{huber_k}{Native parameter (double); defaults come from the n4m manifest.}
 \item{identity_shrinkage}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ignore_missing}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{inbreeding}{Native parameter (double); defaults come from the n4m manifest.}
 \item{include_baseline_distortion}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_duration}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_length}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -840,6 +851,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{interval_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
+\item{inverse}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{is_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{joint_basis}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{k}{Native parameter (int); defaults come from the n4m manifest.}
@@ -887,6 +899,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{m_min}{Native parameter (int); defaults come from the n4m manifest.}
 \item{mad_divisor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mask_initial_peaks}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{maternal_grandsire}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{max_arrangements}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_chains}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1032,6 +1045,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{offset_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offset_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{omega}{Native parameter (double); defaults come from the n4m manifest.}
 \item{on_exhaustion}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{op_kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{op_kinds}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -1048,6 +1062,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{paired}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{param}{Native parameter (double); defaults come from the n4m manifest.}
 \item{param_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{parents}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{path_length}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_sensitivity}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_std}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1071,6 +1086,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{polynomial_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{pools}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{posthoc}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prediction}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1099,6 +1115,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{rank_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{read_noise}{Native parameter (double); defaults come from the n4m manifest.}
+\item{reciprocal}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{reference_electrons}{Native parameter (double); defaults come from the n4m manifest.}
 \item{reference_mode}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1156,6 +1173,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{selection}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{selection_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{selection_rule}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{selfing}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_mean}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1220,6 +1238,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{target_range}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{tau}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temp_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temp_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temperature_delta}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1265,6 +1284,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{wavelength_exponent}{Native parameter (double); defaults come from the n4m manifest.}
 \item{wavelength_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_decay}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_power}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_rule}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1592,6 +1612,9 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_finite_column_quantiles}: \code{utilities.finite_column_quantiles} (generic)
 \item \code{n4m_candidate_rank}: \code{utilities.genomic.candidate_rank} (generic)
 \item \code{n4m_inbred_parents}: \code{utilities.genomic.inbred_parents} (generic)
+\item \code{n4m_parent_probabilities}: \code{utilities.genomic.parent_probabilities} (generic)
+\item \code{n4m_pedigree}: \code{utilities.genomic.pedigree} (generic)
+\item \code{n4m_single_step}: \code{utilities.genomic.single_step} (generic)
 \item \code{n4m_hotelling_t2}: \code{utilities.hotelling_t2} (generic)
 \item \code{n4m_moments}: \code{utilities.moments} (generic)
 \item \code{n4m_q_residuals}: \code{utilities.q_residuals} (generic)

@@ -61,3 +61,24 @@ hybrid <- function() {
   stopifnot(max(err) < 1e-5)
 }
 hybrid()
+
+diallel <- function() {
+  set.seed(379)
+  M <- matrix(2 * rbinom(8*40, 1, .5), 8)
+  h <- expand.grid(i = 1:8, j = 1:8, r = 1:3)
+  h <- h[h$i != h$j,]
+  z <- diallel_design(M, h)
+  h$y <- drop(5 + z$general %*% rnorm(ncol(z$general)) + z$specific %*% rnorm(ncol(z$specific), sd=.9) +
+              z$reciprocal %*% rnorm(ncol(z$reciprocal), sd=.8) + rnorm(nrow(h)))
+  test <- h$i == 1 & h$j == 2
+  X <- cbind(M[h$i,], M[h$j,])
+  native <- n4m_estimator_fit(n4m_hybrid_gblup(pools = "shared", reciprocal = "general"),
+    X[!test,], h$y[!test], factors = list(mother=paste0("P", h$i[!test]), father=paste0("P", h$j[!test])))
+  ref <- hybrid_stock(h, z$general, z$specific, z$reciprocal, test, sc)
+  print(ref$variance)
+  err <- c(sommer = scaled(n4m_fit_result(native)$variance, ref$variance),
+           held_out = scaled(predict(native, X[test,]), ref$mean))
+  print(err)
+  stopifnot(min(ref$variance) > 1e-3, max(err) < 1e-5)
+}
+diallel()

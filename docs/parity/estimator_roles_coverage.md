@@ -10,7 +10,7 @@ R, JS/WASM and Rust. For serializable estimators all four bindings check
 that importing and exporting the state preserves every byte.
 The mixed_roles tests share a separate labelled trial in five hosts.
 
-**295 of 303 catalog entries covered.**
+**298 of 306 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -22,7 +22,7 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | preprocessing | 75 | 75 |
 | selection | 31 | 31 |
 | splitters | 9 | 9 |
-| utilities | 22 | 24 |
+| utilities | 25 | 27 |
 
 | Method | Kind | Roles | Shared fixture check |
 |---|---|---|---|
@@ -320,6 +320,9 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `utilities.finite_column_quantiles` | procedure | generic | Run |
 | `utilities.genomic.candidate_rank` | procedure | generic | Labelled procedure |
 | `utilities.genomic.inbred_parents` | procedure | generic | Labelled procedure |
+| `utilities.genomic.parent_probabilities` | procedure | generic | Labelled procedure |
+| `utilities.genomic.pedigree` | procedure | generic | Labelled procedure |
+| `utilities.genomic.single_step` | procedure | generic | Labelled procedure |
 | `utilities.hotelling_t2` | procedure | generic | Run |
 | `utilities.moments` | procedure | generic | Run |
 | `utilities.q_residuals` | procedure | generic | Run |

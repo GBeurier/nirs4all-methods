@@ -10964,6 +10964,12 @@ export interface HybridGBLUPParams {
     reml?: boolean;
     /** Default 100. */
     max_iter?: number;
+    /** Default "separate". */
+    pools?: "separate" | "shared";
+    /** Default "inbred". */
+    parents?: "inbred" | "any";
+    /** Default "none". */
+    reciprocal?: "none" | "general" | "full";
 }
 
 /** Native `models.genomic.hybrid_gblup` (regressor). */
@@ -10974,6 +10980,9 @@ export class HybridGBLUP extends NativeEstimator implements Regressor {
         variance: "double_array",
         reml: "bool",
         max_iter: "int",
+        pools: "enum",
+        parents: "enum",
+        reciprocal: "enum",
     } as const;
 
     constructor(params: HybridGBLUPParams = {}) {
@@ -11124,3 +11133,102 @@ export class InbredParents extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("utilities.genomic.inbred_parents", InbredParents);
+
+/** Parameters of ParentProbabilities; unset values take the native defaults. */
+export interface ParentProbabilitiesParams {
+    /** Default 0.01. */
+    error?: number;
+    /** Default 0. */
+    inbreeding?: number;
+    /** Default false. */
+    approximate?: boolean;
+}
+
+/** Native `utilities.genomic.parent_probabilities` (generic). */
+export class ParentProbabilities extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.genomic.parent_probabilities";
+    readonly paramTypes = {
+        error: "double",
+        inbreeding: "double",
+        approximate: "bool",
+    } as const;
+
+    constructor(params: ParentProbabilitiesParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.genomic.parent_probabilities", ParentProbabilities);
+
+/** Parameters of Pedigree; unset values take the native defaults. */
+export interface PedigreeParams {
+    /** Default 0. */
+    inbreeding?: number;
+    /** Default 0. */
+    selfing?: number;
+    /** Default 0. */
+    groups?: number;
+    /** Default false. */
+    maternal_grandsire?: boolean;
+    /** Default false. */
+    inverse?: boolean;
+}
+
+/** Native `utilities.genomic.pedigree` (generic). */
+export class Pedigree extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.genomic.pedigree";
+    readonly paramTypes = {
+        inbreeding: "double",
+        selfing: "double",
+        groups: "int",
+        maternal_grandsire: "bool",
+        inverse: "bool",
+    } as const;
+
+    constructor(params: PedigreeParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix | null = null, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.genomic.pedigree", Pedigree);
+
+/** Parameters of SingleStep; unset values take the native defaults. */
+export interface SingleStepParams {
+    /** Default 0.05. */
+    weight?: number;
+    /** Default true. */
+    align?: boolean;
+    /** Default 1. */
+    tau?: number;
+    /** Default 1. */
+    omega?: number;
+}
+
+/** Native `utilities.genomic.single_step` (generic). */
+export class SingleStep extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.genomic.single_step";
+    readonly paramTypes = {
+        weight: "double",
+        align: "bool",
+        tau: "double",
+        omega: "double",
+    } as const;
+
+    constructor(params: SingleStepParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix | null = null, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.genomic.single_step", SingleStep);

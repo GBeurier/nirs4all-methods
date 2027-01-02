@@ -2001,6 +2001,24 @@
     "name": "inbred parents"
   },
   {
+    "id": "utilities.genomic.parent_probabilities",
+    "family": "utilities",
+    "page": "utilities_genomic_parent_probabilities",
+    "name": "parent probabilities"
+  },
+  {
+    "id": "utilities.genomic.pedigree",
+    "family": "utilities",
+    "page": "utilities_genomic_pedigree",
+    "name": "pedigree"
+  },
+  {
+    "id": "utilities.genomic.single_step",
+    "family": "utilities",
+    "page": "utilities_genomic_single_step",
+    "name": "single step"
+  },
+  {
     "id": "utilities.hotelling_t2",
     "family": "utilities",
     "page": "utilities_hotelling_t2",

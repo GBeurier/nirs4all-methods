@@ -132,6 +132,9 @@ _RANK_METHOD_PAGES = {"variable_select_coef": "coefficient", "variable_select_sr
 _METHOD_ARTICLE_PAGES = {
     "utilities_genomic_inbred_parents": "utilities.genomic.inbred_parents",
     "utilities_genomic_candidate_rank": "utilities.genomic.candidate_rank",
+    "utilities_genomic_parent_probabilities": "utilities.genomic.parent_probabilities",
+    "utilities_genomic_pedigree": "utilities.genomic.pedigree",
+    "utilities_genomic_single_step": "utilities.genomic.single_step",
     "diagnostics_genomic_panel_stability": "diagnostics.genomic.panel_stability",
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",

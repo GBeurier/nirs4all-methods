@@ -36,6 +36,15 @@ const panels = new n4m.PanelStability().run(x, undefined, {factors:{chromosome:[
 assert.equal(panels.mean, 1/3);
 const parents = new n4m.InbredParents().run(x, undefined, {factors:{mother:[..."aa"], father:[..."bc"]}});
 assert.equal(parents.ambiguous.data[2], 1);
+const likely = new n4m.ParentProbabilities().run(x, undefined, {factors:{mother:[..."aa"], father:[..."bc"]}});
+assert.ok(Math.abs(likely.probability_0.data[0] - 1076355/1793941) < 1e-12);
+const tree = new n4m.Pedigree().run(null, undefined,
+    {factors:{id:["y","x"], mother:["x","a"], father:["x","b"]}});
+assert.deepEqual(tree.ids, [..."yxab"]);
+assert.deepEqual([...tree.relationship.data.slice(0, 4)], [1.5,1,.5,.5]);
+const joined = new n4m.SingleStep({align:false}).run(null, undefined,
+    {kernels:{A:[tree.ids, tree.relationship], G:[["x"], matrix([[1.2]])]}});
+assert.ok(Math.abs(joined.relationship.data[0] - 1.69) < 1e-12);
 if (process.env.N4M_BREEDING_STATES) {
     const bytes = readFileSync(process.env.N4M_BREEDING_STATES + "/slopes.n4me");
     const back = n4m.NativeEstimator.fromN4me(bytes);

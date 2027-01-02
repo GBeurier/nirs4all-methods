@@ -1,0 +1,66 @@
+catalog_version: 1
+method_id: "utilities.genomic.parent_probabilities"
+family: "utilities.genomic"
+category: "utilities"
+subcategory: "genomic"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/pedigree_adapters.cpp"
+  - "cpp/src/core/genomic/parentage.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "Python"
+      version: "3.11"
+      function: "itertools.product"
+      doi_or_url: "https://docs.python.org/3/library/itertools.html#itertools.product"
+  tolerances: []
+  profiles:
+    - id: "parent_probabilities_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "NumPy sum over every combination of parental doses, results only."
+      scenario: "Crosses that form cycles, with selfs, missing calls and several plants per cross."
+      output: "Dose probabilities of the parents, probability that each call is wrong and likelihood."
+      metric: "Absolute difference below 1e-12."
+      test: "bindings/python/tests/test_parent_probabilities.py:test_enumeration"
+bench:
+  bench_id: "utilities.genomic.parent_probabilities"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Elston and Stewart (1971). A general model for the genetic analysis of pedigree data. [DOI](https://doi.org/10.1159/000152448)."
+  - "Cannings et al. (1978). Probability functions on complex pedigrees. [DOI](https://doi.org/10.2307/1426718)."
+notes: "Calculate the probability of each parental dose from the marker calls of the offspring."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "parent_probabilities"
+  roles: "[generic]"
+  named_inputs: "[factors]"
+  params:
+    - name: "error"
+      type: "double"
+      default: 0.01
+      min: 0
+      max: 0.5
+    - name: "inbreeding"
+      type: "double"
+      default: 0.0
+      min: 0
+      max: 1
+    - name: "approximate"
+      type: "bool"
+      default: false
+fq_name: "n4m.utilities.genomic.parent_probabilities"
+leaf: "parent_probabilities"
+legacy_ids:
+  - "utilities.genomic.parent_probabilities"
+namespace: "utilities.genomic"

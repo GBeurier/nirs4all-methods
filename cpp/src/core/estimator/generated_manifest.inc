@@ -1848,11 +1848,20 @@ const InputCondition kConditions_models_genomic_gblup[] = {
 const double kDefault_models_genomic_hybrid_gblup_variance[] = {0};
 const std::int64_t kDefault_models_genomic_hybrid_gblup_reml[] = {1};
 const std::int64_t kDefault_models_genomic_hybrid_gblup_max_iter[] = {100};
+const std::int64_t kDefault_models_genomic_hybrid_gblup_pools[] = {0};
+const char* const kChoices_models_genomic_hybrid_gblup_pools[] = {"separate", "shared"};
+const std::int64_t kDefault_models_genomic_hybrid_gblup_parents[] = {0};
+const char* const kChoices_models_genomic_hybrid_gblup_parents[] = {"inbred", "any"};
+const std::int64_t kDefault_models_genomic_hybrid_gblup_reciprocal[] = {0};
+const char* const kChoices_models_genomic_hybrid_gblup_reciprocal[] = {"none", "general", "full"};
 const ParamSpec kParams_models_genomic_hybrid_gblup[] = {
     {"fixed", N4M_METHOD_PARAM_STRING, true, nullptr, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, false, -1, 0, "1"},
     {"variance", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_models_genomic_hybrid_gblup_variance, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"reml", N4M_METHOD_PARAM_BOOL, true, kDefault_models_genomic_hybrid_gblup_reml, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_genomic_hybrid_gblup_max_iter, nullptr, 1, 1.0, 2147483647.0, nullptr, 0, false, false},
+    {"pools", N4M_METHOD_PARAM_ENUM, true, kDefault_models_genomic_hybrid_gblup_pools, nullptr, 1, kNaN, kNaN, kChoices_models_genomic_hybrid_gblup_pools, 2, false, true},
+    {"parents", N4M_METHOD_PARAM_ENUM, true, kDefault_models_genomic_hybrid_gblup_parents, nullptr, 1, kNaN, kNaN, kChoices_models_genomic_hybrid_gblup_parents, 2, false, false},
+    {"reciprocal", N4M_METHOD_PARAM_ENUM, true, kDefault_models_genomic_hybrid_gblup_reciprocal, nullptr, 1, kNaN, kNaN, kChoices_models_genomic_hybrid_gblup_reciprocal, 3, false, true, false, 4, UINT64_C(2)},
 };
 const double kDefault_models_genomic_rkhs_gamma[] = {1.0};
 const std::int64_t kDefault_models_genomic_rkhs_reml[] = {1};
@@ -4147,6 +4156,36 @@ const std::int64_t kDefault_utilities_genomic_candidate_rank_cutoff[] = {0};
 const ParamSpec kParams_utilities_genomic_candidate_rank[] = {
     {"cutoff", N4M_METHOD_PARAM_INT, true, kDefault_utilities_genomic_candidate_rank_cutoff, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
+const double kDefault_utilities_genomic_parent_probabilities_error[] = {0.01};
+const double kDefault_utilities_genomic_parent_probabilities_inbreeding[] = {0.0};
+const std::int64_t kDefault_utilities_genomic_parent_probabilities_approximate[] = {0};
+const ParamSpec kParams_utilities_genomic_parent_probabilities[] = {
+    {"error", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_parent_probabilities_error, 1, 0.0, 0.5, nullptr, 0, false, false},
+    {"inbreeding", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_parent_probabilities_inbreeding, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"approximate", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_genomic_parent_probabilities_approximate, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
+const double kDefault_utilities_genomic_pedigree_inbreeding[] = {0.0};
+const double kDefault_utilities_genomic_pedigree_selfing[] = {0.0};
+const std::int64_t kDefault_utilities_genomic_pedigree_groups[] = {0};
+const std::int64_t kDefault_utilities_genomic_pedigree_maternal_grandsire[] = {0};
+const std::int64_t kDefault_utilities_genomic_pedigree_inverse[] = {0};
+const ParamSpec kParams_utilities_genomic_pedigree[] = {
+    {"inbreeding", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_pedigree_inbreeding, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"selfing", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_pedigree_selfing, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"groups", N4M_METHOD_PARAM_INT, true, kDefault_utilities_genomic_pedigree_groups, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"maternal_grandsire", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_genomic_pedigree_maternal_grandsire, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"inverse", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_genomic_pedigree_inverse, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
+const double kDefault_utilities_genomic_single_step_weight[] = {0.05};
+const std::int64_t kDefault_utilities_genomic_single_step_align[] = {1};
+const double kDefault_utilities_genomic_single_step_tau[] = {1.0};
+const double kDefault_utilities_genomic_single_step_omega[] = {1.0};
+const ParamSpec kParams_utilities_genomic_single_step[] = {
+    {"weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_single_step_weight, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"align", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_genomic_single_step_align, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"tau", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_single_step_tau, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"omega", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_genomic_single_step_omega, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
 const std::int64_t kDefault_utilities_hotelling_t2_n_components[] = {5};
 const double kDefault_utilities_hotelling_t2_alpha[] = {0.05};
 const ParamSpec kParams_utilities_hotelling_t2[] = {
@@ -4397,7 +4436,7 @@ const MethodSpec kMethods[] = {
     {"models.ensembles.componentwise_boosting", "n4m.ensemble.componentwise_boosting", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_ensembles_componentwise_boosting, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_componentwise_boosting, nullptr, nullptr, 0, kPresets_models_ensembles_componentwise_boosting, 1, 6},
     {"models.ensembles.random_subspace_pls", "n4m.ensemble.random_subspace_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_ensembles_random_subspace_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_affine_random_subspace_pls, nullptr},
     {"models.genomic.gblup", "n4m.estimators.regression.genomic.gblup", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_gblup, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "genomic", &make_gblup, nullptr, kConditions_models_genomic_gblup, 1, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, nullptr, "{\"predict\": [\"X\"]}"},
-    {"models.genomic.hybrid_gblup", "n4m.estimators.regression.genomic.hybrid_gblup", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_hybrid_gblup, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "breeding", &make_hybrid_gblup, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\", \"covariates\"]", "{\"predict\": [\"X\", \"factors\", \"covariates\"]}"},
+    {"models.genomic.hybrid_gblup", "n4m.estimators.regression.genomic.hybrid_gblup", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_hybrid_gblup, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "breeding", &make_hybrid_gblup, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\", \"covariates\"]", "{\"predict\": [\"X\", \"factors\", \"covariates\"]}"},
     {"models.genomic.rkhs", "n4m.estimators.regression.genomic.rkhs", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_rkhs, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "genomic", &make_rkhs, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, nullptr, "{\"predict\": [\"X\"]}"},
     {"models.genomic.two_stage", "n4m.estimators.regression.genomic.two_stage", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_genomic_two_stage, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "breeding", &make_two_stage, nullptr, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\", \"covariates\"]", "{\"predict\": [\"X\", \"factors\", \"covariates\"]}"},
     {"models.heads.pls_cox", "n4m.estimators.survival.pls_cox", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_cox, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_cox", &make_pls_cox, nullptr},
@@ -4562,6 +4601,9 @@ const MethodSpec kMethods[] = {
     {"utilities.finite_column_quantiles", "n4m.utilities.finite_column_quantiles", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_finite_column_quantiles, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_finite_column_quantiles},
     {"utilities.genomic.candidate_rank", "n4m.utilities.genomic.candidate_rank", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_genomic_candidate_rank, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_candidate_rank, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\"]", nullptr},
     {"utilities.genomic.inbred_parents", "n4m.utilities.genomic.inbred_parents", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_inbred_parents, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\"]", nullptr},
+    {"utilities.genomic.parent_probabilities", "n4m.utilities.genomic.parent_probabilities", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_genomic_parent_probabilities, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_parent_probabilities, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, true, "[\"factors\"]", nullptr},
+    {"utilities.genomic.pedigree", "n4m.utilities.genomic.pedigree", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_genomic_pedigree, 5, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pedigree, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, false, "[\"factors\", \"covariates\"]", nullptr},
+    {"utilities.genomic.single_step", "n4m.utilities.genomic.single_step", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_genomic_single_step, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_single_step, nullptr, 0, nullptr, 0, -1, nullptr, 0, nullptr, nullptr, 0, false, "[\"kernels\"]", nullptr},
     {"utilities.hotelling_t2", "n4m.outlier_detection.hotelling_t2", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_hotelling_t2, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_hotelling_t2},
     {"utilities.moments", "n4m.lowlevel.moments.moments", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_moments},
     {"utilities.q_residuals", "n4m.outlier_detection.q_residuals", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_q_residuals, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_q_residuals, nullptr, 0, kPresets_utilities_q_residuals, 1, 2},
