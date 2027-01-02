@@ -190,3 +190,21 @@ def test_query_isolation_and_marker_order(role) -> None:
     np.testing.assert_allclose(
         reordered.predict(QUERY[:, perm]), expected, rtol=0, atol=1e-9
     )
+
+
+def test_pruning_at_an_observed_correlation():
+    rng = np.random.default_rng(9)
+    X = rng.binomial(2, 0.4, (40, 60)).astype(float)
+    X[:, 30:50] = X[:, :20]
+    rows = rng.integers(0, 40, 20)
+    X[rows, np.arange(30, 50)] = rng.integers(0, 3, 20)
+    R2 = np.corrcoef(X, rowvar=False) ** 2
+    for window in (17, 35, 60):
+        for threshold in (R2[3, 33] * (1 - 1e-12), R2[3, 33] * (1 + 1e-12), 0.1):
+            kept = []
+            for j in range(60):
+                if all(j - i >= window or R2[i, j] <= threshold for i in kept):
+                    kept.append(j)
+            m = LDPrune(window_size=window, threshold=threshold)
+            m.fit(X, feature_groups=np.zeros(60, dtype=int))
+            assert list(m.selected_indices_) == kept

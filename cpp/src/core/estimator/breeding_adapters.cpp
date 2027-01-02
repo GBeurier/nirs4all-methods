@@ -98,7 +98,7 @@ struct Panel {
                                              : m::at(x.doses, k - keys.size(), offset + j);
                 double value = m::at(x.doses, i, offset + j);
                 require(value == old || (std::isnan(value) && std::isnan(old)),
-                        "conflicting calls for " + names[i]);
+                        "conflicting calls for ", names[i]);
             }
         }
         return result;
@@ -130,7 +130,7 @@ struct Panel {
                 else {
                     double old = reference[it->second * width + j];
                     require(v == old || (std::isnan(v) && std::isnan(old)),
-                            "conflicting calls for " + names[i]);
+                            "conflicting calls for ", names[i]);
                 }
             }
         }
@@ -143,7 +143,7 @@ struct Panel {
         for (size_t i = 0; i < x.samples; ++i)
             for (size_t j = 0; j < x.markers; ++j) {
                 double v = m::at(x.doses, i, j);
-                require(std::isnan(v) || v == 0 || v == 2 || (!inbred && v >= 0 && v <= 2),
+                require(!(v < 0 || v > 2) && (!inbred || std::isnan(v) || v == 0 || v == 2),
                         "invalid query dose (C3: no heterozygous parents)");
             }
         require(g::cross_rows(view(coding.width), coding, x, rows, diag) == N4M_OK,
@@ -482,7 +482,7 @@ private:
             for (size_t i = 0; i < n; ++i)
                 for (size_t start = 0; start < x.markers; start += width)
                     for (auto& id : markers) {
-                        require(order.count(id), "missing marker " + id);
+                        require(order.count(id), "missing marker ", id);
                         ordered.push_back(m::at(x.doses, i, start + order.at(id)));
                     }
             x.doses = matrix(ordered, x.markers);
@@ -704,8 +704,9 @@ public:
     }
 };
 IDs encode(const Strings& names) {
-    std::set<string> sorted(names.begin(), names.end());
-    std::map<string, int64_t> index;
+    Strings sorted = names;
+    std::sort(sorted.begin(), sorted.end());
+    std::unordered_map<string, int64_t> index;
     for (auto& id : sorted)
         index.emplace(id, static_cast<int64_t>(index.size()));
     IDs ids;

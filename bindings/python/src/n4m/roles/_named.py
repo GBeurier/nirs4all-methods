@@ -33,6 +33,10 @@ def text_bytes(value: str) -> bytes:
 def _labels(values: Any) -> list[bytes]:
     if np.ndim(values) != 1:
         raise ValueError("expected a vector of level ids")
+    plain = isinstance(values, np.ndarray) and values.dtype.kind in "iuUO"
+    values = values.tolist() if plain else list(values)
+    if set(map(type, values)) <= {str} and not any("\0" in value for value in values):
+        return [value.encode() for value in values]
     out = []
     for value in values:
         if isinstance(value, (int, np.integer)):
@@ -55,7 +59,9 @@ def named_inputs(inputs: FitInputsV1, keep: list[Any], *groups: Any) -> None:
                     _labels(declared) if declared is not None else sorted(set(labels))
                 )
                 codes = {label: i for i, label in enumerate(rows)}
-                data = np.array([codes[label] for label in labels], dtype=np.int64)
+                data = np.fromiter(
+                    map(codes.__getitem__, labels), np.int64, len(labels)
+                )
             else:
                 if kind >= 3:
                     if hasattr(value, "columns"):

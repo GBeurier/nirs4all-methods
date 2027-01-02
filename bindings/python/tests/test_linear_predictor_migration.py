@@ -13,7 +13,6 @@ from pls4all import (
     Context,
     Model,
     Pls4allError,
-    abi_version,
     export_linear_predictor_n4mm,
     inspect_n4mm,
 )
@@ -29,7 +28,8 @@ def test_linear_predictor_export_is_predict_exact_and_round_trips() -> None:
     info = inspect_n4mm(n4mm)
     assert info.schema_version == 1
     assert info.format_version == 1
-    assert info.writer_abi == abi_version()
+    # Matrix models retain the 2.32 writer for byte-stable states.
+    assert info.writer_abi == (2, 32, 0)
     assert info.algorithm == 11
     assert info.solver == 0
     assert info.deflation == 0

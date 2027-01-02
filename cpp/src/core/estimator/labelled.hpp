@@ -5,7 +5,9 @@
 #include <numeric>
 #include <set>
 #include <sstream>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "core/common/spd.hpp"
 #include "core/mixed/formula.hpp"
@@ -27,9 +29,10 @@ using Map = std::map<string, size_t>;
 using Result = n4m_method_result_t;
 constexpr double missing = std::numeric_limits<double>::quiet_NaN();
 
-inline void require(bool ok, const string& msg) {
+// The message is built only on failure: some checks run once per marker call.
+template<class... Parts> void require(bool ok, const Parts&... parts) {
     if (!ok)
-        throw std::invalid_argument(msg);
+        throw std::invalid_argument((string() + ... + parts));
 }
 inline size_t product(size_t n, size_t p) {
     require(!p || n <= std::numeric_limits<int>::max() / p, "design or prediction grid too large");
@@ -47,10 +50,10 @@ inline void square(Result& r, const string& name, const Vector& v, size_t n) {
 }
 inline Strings labels(const char* const* p, int64_t n) {
     Strings s;
-    std::set<string> seen;
+    std::unordered_set<std::string_view> seen;
     for (int64_t i = 0; i < n; ++i) {
         require(p[i] && *p[i], "empty id");
-        require(seen.insert(p[i]).second, "duplicate id " + string(p[i]));
+        require(seen.insert(p[i]).second, "duplicate id ", p[i]);
         s.emplace_back(p[i]);
     }
     return s;
@@ -98,7 +101,7 @@ struct Field {
     void index() {
         codes.clear();
         for (auto& l : levels)
-            require(codes.emplace(l, codes.size()).second, "duplicate level " + l);
+            require(codes.emplace(l, codes.size()).second, "duplicate level ", l);
     }
     bool factor() const {
         return !levels.empty();
@@ -135,7 +138,7 @@ inline void decode(const Named& v, Field& f, Observations& obs, bool training, b
             auto c = static_cast<const int64_t*>(x.data)[i * x.row_stride];
             require(c >= 0 && c < v.n_row_ids, "invalid factor code");
             auto j = map[static_cast<size_t>(c)];
-            require(j != SIZE_MAX, "unseen fixed level of " + string(v.name));
+            require(j != SIZE_MAX, "unseen fixed level of ", v.name);
             obs.codes.push_back(j);
         }
     } else {
@@ -152,7 +155,7 @@ inline void decode(const Named& v, Field& f, Observations& obs, bool training, b
             long double sum = 0;
             for (size_t i = 0; i < static_cast<size_t>(x.rows); ++i) {
                 double a = value(x, i, j);
-                require(std::isfinite(a), "missing covariate " + string(v.name));
+                require(std::isfinite(a), "missing covariate ", v.name);
                 if (training) {
                     sum += static_cast<long double>(a);
                     f.low = std::min(f.low, a);

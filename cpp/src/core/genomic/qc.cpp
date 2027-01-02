@@ -33,6 +33,22 @@ double exact(size_t n, size_t rare_count, size_t het, std::vector<long double>& 
     }
     return static_cast<double>(tail / sum);
 }
+// Visit every call in tiles: row-major doses are not read one distant cell at
+// a time, and packed loci stay contiguous.
+template<class F> void each_call(const Calls& calls, const Indices& rows, F visit) {
+    for (size_t first = 0; first < calls.markers; first += 64) {
+        const size_t last = std::min(calls.markers, first + 64);
+        for (size_t k = 0; k < rows.size(); ++k)
+            for (size_t j = first; j < last; ++j)
+                visit(k, j, calls(rows[k], j));
+    }
+}
+struct Tally {
+    size_t count = 0, het = 0, hom = 0;
+    long double sum = 0;
+    double low = ploidy, high = 0;
+    bool hard = true;
+};
 }  // namespace
 n4m_status_t qc(const Calls& calls,
                 const Indices& training,
@@ -66,16 +82,14 @@ n4m_status_t qc(const Calls& calls,
             bool hard = true;
         };
         std::vector<Sample> samples(q.training.size());
-        for (size_t j = 0; j < m; ++j)
-            for (size_t k = 0; k < samples.size(); ++k) {
-                double x = calls(q.training[k], j);
-                if (std::isnan(x))
-                    continue;
-                auto& s = samples[k];
-                ++s.count;
-                s.het += x == 1;
-                s.hard &= x == 0 || x == 1 || x == 2;
-            }
+        each_call(calls, q.training, [&](size_t k, size_t, double x) {
+            if (std::isnan(x))
+                return;
+            auto& s = samples[k];
+            ++s.count;
+            s.het += x == 1;
+            s.hard &= (x == 0) | (x == 1) | (x == 2);
+        });
         for (size_t k = 0; k < samples.size(); ++k) {
             auto [count, het, hard] = samples[k];
             size_t i = q.training[k];
@@ -91,23 +105,21 @@ n4m_status_t qc(const Calls& calls,
         }
         require(!q.rows.empty());
         std::vector<long double> weights;
+        std::vector<Tally> tallies(m);
+        each_call(calls, q.rows, [&](size_t, size_t j, double x) {
+            if (std::isnan(x))
+                return;
+            auto& t = tallies[j];
+            ++t.count;
+            t.sum += x;
+            t.het += x == 1;
+            t.hom += x == 2;
+            t.hard &= (x == 0) | (x == 1) | (x == 2);
+            t.low = std::min(t.low, x);
+            t.high = std::max(t.high, x);
+        });
         for (size_t j = 0; j < m; ++j) {
-            size_t count = 0, het = 0, hom = 0;
-            long double sum = 0;
-            double low = ploidy, high = 0;
-            bool hard = true;
-            for (auto i : q.rows) {
-                double x = calls(i, j);
-                if (std::isnan(x))
-                    continue;
-                ++count;
-                sum += x;
-                het += x == 1;
-                hom += x == 2;
-                hard &= x == 0 || x == 1 || x == 2;
-                low = std::min(low, x);
-                high = std::max(high, x);
-            }
+            const auto [count, het, hom, sum, low, high, hard] = tallies[j];
             double rate = number(count) / number(q.rows.size());
             double freq = count ? static_cast<double>(sum / count / ploidy)
                                 : std::numeric_limits<double>::quiet_NaN();

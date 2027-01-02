@@ -111,9 +111,9 @@ def test_full_native_encoders_preserve_regression_profile(order):
         assert regression.export_state()[:4] == b"N4MF"
         with MultimodalPipeline.from_state(regression.export_state(), recipe=old, source_schemas=schemas) as replay:
             assert_allclose(replay.predict(blocks), regression.predict(blocks), rtol=0, atol=0)
-        for delta, reason in [(-1, "earlier release of Methods: fit it again"), (1, "later release")]:
+        for minor, reason in [(31, "earlier release of Methods: fit it again"), (abi_version()[1] + 1, "later release")]:
             skew = bytearray(regression.export_state())
-            struct.pack_into("<I", skew, 12, abi_version()[1] + delta)
+            struct.pack_into("<I", skew, 12, minor)
             with pytest.raises(N4MError, match=reason):
                 MultimodalPipeline.from_state(reseal(skew), recipe=old, source_schemas=schemas)
         with pytest.raises(N4MError):
@@ -127,7 +127,8 @@ def test_portable_roundtrip_without_fit_and_external_table(monkeypatch):
         trained.fit(blocks, names * 5)
         state = trained.export_state()
         labels, proba = trained.predict(blocks), trained.predict_proba(blocks)
-    assert struct.unpack_from("<4I", state, 4) == (1, *abi_version())
+    # Matrix models retain the 2.32 writer for byte-stable states.
+    assert struct.unpack_from("<4I", state, 4) == (1, 2, 32, 0)
 
     def forbidden(*args, **kwargs):
         raise AssertionError("replay must not fit")

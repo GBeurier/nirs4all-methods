@@ -2,6 +2,7 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include "core/mixed/reduce.hpp"
 
@@ -23,7 +24,24 @@ struct Calls {
     Matrix doses{};
     bool valid() const;
     // Internal, after shape checks. Out-of-domain calls throw a status.
-    double operator()(size_t i, size_t j) const;
+    double operator()(size_t i, size_t j) const {
+        if (doses.data) {
+            const double x = mixed::at(doses, i, j);
+            if (x < 0 || x > ploidy)
+                refuse();
+            return x;
+        }
+        const int x = packed ? (packed[j * ((samples + 3) / 4) + i / 4] >> (2 * (i % 4))) & 3
+                             : bytes[j * samples + i];
+        if (x == 3)
+            return std::numeric_limits<double>::quiet_NaN();
+        if (x < 0 || x > 2)
+            refuse();
+        return x;
+    }
+
+private:
+    [[noreturn]] static void refuse();
 };
 
 // Row-major imputed tile, at most 256 columns. O(rows * width) words.

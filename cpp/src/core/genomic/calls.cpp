@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-#include <limits>
-
 #include "internal.hpp"
 namespace n4m::core::genomic {
 bool Calls::valid() const {
@@ -12,17 +10,8 @@ bool Calls::valid() const {
     return (packed ? (samples + 3) / 4 : samples)
            <= std::min<size_t>(extent, PTRDIFF_MAX) / markers;
 }
-double Calls::operator()(size_t i, size_t j) const {
-    if (packed) {
-        auto b = packed[j * ((samples + 3) / 4) + i / 4];
-        int x = (b >> (2 * (i % 4))) & 3;
-        return x == 3 ? std::numeric_limits<double>::quiet_NaN() : static_cast<double>(x);
-    }
-    double x = bytes ? bytes[j * samples + i] : mixed::at(doses, i, j);
-    if (bytes && x == 3)
-        return std::numeric_limits<double>::quiet_NaN();
-    require(!(x < 0 || x > ploidy));
-    return x;
+void Calls::refuse() {
+    throw N4M_ERR_INVALID_ARGUMENT;
 }
 
 n4m_status_t impute(const Calls& calls,
