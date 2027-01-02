@@ -1561,6 +1561,10 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
         const int cuda_status = ::n4m::cuda_dispatch::pls1_moment_components(
             p, a, C.data(), s.data(), yy, eps, W.data(), P.data(), Q.data(),
             &yy_after, &cuda_error);
+        // A degenerate component (status 1) was still computed on the device.
+        if (used_cuda_device_components != nullptr) {
+            *used_cuda_device_components = cuda_status == 0 || cuda_status == 1;
+        }
         if (cuda_status != 0) {
             if (!cuda_error.empty()) {
                 ctx.set_error(cuda_error.c_str());
@@ -1573,9 +1577,6 @@ double ridge_heldout_sse_from_moments(const MomentStats& heldout,
         }
         yy = yy_after;
         pls1_components_ready = true;
-        if (used_cuda_device_components != nullptr) {
-            *used_cuda_device_components = true;
-        }
     }
 #endif
     if (!pls1_components_ready) {

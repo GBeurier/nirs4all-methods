@@ -37,17 +37,39 @@ campaign to verify that the recorded reference environments resolve and run.
 
 ## Python binding tests
 
-Use Python 3.12 and the comparison dependencies from the package-smoke job.
-SciPy 1.17.1 supplies the FITPACK knot-selection reference for the spline
-smoothing test. See the measured version-specific difference on the
-[spline smoothing page](../methods/aug_spline_smooth.md).
+The suite compares with published Python, R and JavaScript packages. Install all of them:
+with `N4M_REQUIRE_REFERENCES=1` a skipped test is a failure, so a missing package cannot
+hide a comparison. GitHub Actions runs the suite this way on each push, in the job
+`python-references` of `.github/workflows/ci.yml`, which is also the complete recipe.
 
 ```bash
-python -m pip install pytest 'numpy==2.5.5' 'scikit-learn==1.9.1' 'scipy==1.17.1'
-N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
-N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/dev-release/cpp/tests/libn4m_fit_witness.so" \
-PYTHONPATH=bindings/python/src python -m pytest bindings/python/tests -q
+python3.12 -m venv .venv-tests && . .venv-tests/bin/activate
+python -m pip install --require-hashes -r parity/environments/python-tests.lock
+python -m pip install --target ./build/hdbscan-reference -r parity/environments/hdbscan-references.lock
+Rscript --vanilla parity/environments/registry-r-v1.R pls prospectr twinning MBAnalysis ropls caret klaR
+cmake --preset analysis-all && cmake --build --preset analysis-all --target n4m_c n4m_fit_witness --parallel
+N4M_LIB_PATH="$PWD/build/analysis-all/cpp/src/libn4m.so" \
+N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/analysis-all/cpp/tests/libn4m_fit_witness.so" \
+N4M_HDBSCAN_REFERENCE_DIR="$PWD/build/hdbscan-reference" \
+PYTHONPATH=bindings/python/src python -m pytest bindings/python/tests -q -rs
 ```
+
+Without the variable, a test whose reference is absent is skipped and listed by `-rs`.
+Two comparisons read recorded outputs, because their packages need NumPy 1: the stock
+fANOVA and the published AOM chain. `parity/record_optional_references.py` records them
+again. The change of `parity/environments/python-tests.in` is followed by
+`uv pip compile --python-version 3.12 --generate-hashes`.
+
+## Checks outside GitHub Actions
+
+These need hardware or time that the runners do not have. Run them before a release and
+keep the result with the release evidence.
+
+| Check | Command | Why it is local |
+| --- | --- | --- |
+| CUDA kernels | `N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so python -m pytest parity/cuda -q` | needs an NVIDIA card |
+| Speed on large data | `benchmarks/campaign/large_data/measure.py` | times on a shared runner mean nothing |
+| Complete campaign | `benchmarks/campaign` with the five packages | several hours |
 
 For a focused check of the scikit-learn wrappers, use the smaller parity suite.
 

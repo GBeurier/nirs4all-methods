@@ -138,6 +138,80 @@ jobs:
             build/${{ matrix.cfg.preset }}/cpp/cli/n4m_cli*
           if-no-files-found: warn
 
+  python-references:
+    name: python suite / every reference installed
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6.4.0
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@1.96.0
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.3.3"
+
+      - name: Install the system build toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-12 g++-12 gfortran ninja-build cmake \
+            libopenblas-pthread-dev liblapacke-dev libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev
+
+      - name: Install the locked Python and Node references
+        run: |
+          python -m pip install --require-hashes -r parity/environments/python-tests.lock
+          python -m pip install --target "$RUNNER_TEMP/hdbscan" -r parity/environments/hdbscan-references.lock
+          bash parity/environments/install-ml-pls.sh
+          python -m pip list --format=freeze
+
+      - name: Build every analysis engine, and the BLAS and OpenMP variants
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          multiarch=$(gcc-12 -print-multiarch)
+          export CONDA_PREFIX="$RUNNER_TEMP/n4m-blas-prefix"
+          mkdir -p "$CONDA_PREFIX/lib"
+          ln -s "/usr/include/$multiarch" "$CONDA_PREFIX/include"
+          ln -s "/usr/lib/$multiarch/libopenblas.so" "$CONDA_PREFIX/lib/libopenblas.so"
+          cmake --preset analysis-all
+          cmake --build --preset analysis-all --target n4m_c n4m_fit_witness --parallel 4
+          for preset in blas-on omp-on; do
+            cmake --preset "$preset"
+            cmake --build --preset "$preset" --target n4m_c --parallel 4
+          done
+
+      - name: Install the locked R references and the R binding
+        run: |
+          Rscript --vanilla parity/environments/registry-r-v1.R pls prospectr twinning MBAnalysis ropls caret klaR
+          mkdir -p "$RUNNER_TEMP/r-binding"
+          export N4M_R_LINK_PREBUILT=1 N4M_INCLUDE_DIR="$PWD/cpp/include"
+          export N4M_LIB_DIR="$PWD/build/analysis-all/cpp/src" N4M_GENERATED_DIR="$PWD/build/analysis-all/generated"
+          LD_LIBRARY_PATH="$N4M_LIB_DIR" \
+            R CMD INSTALL --preclean --no-multiarch --library="$RUNNER_TEMP/r-binding" bindings/r/n4m
+
+      # A skipped test fails here: the job installs everything that the suite compares with.
+      - name: Full Python suite, without a skip
+        env:
+          N4M_REQUIRE_REFERENCES: "1"
+          N4M_RSCRIPT: Rscript
+          OMP_NUM_THREADS: "2"
+          OPENBLAS_NUM_THREADS: "2"
+          PYTHONPATH: bindings/python/src
+        run: |
+          export N4M_LIB_PATH="$PWD/build/analysis-all/cpp/src/libn4m.so"
+          export N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/analysis-all/cpp/tests/libn4m_fit_witness.so"
+          export N4M_BLAS_LIB="$PWD/build/blas-on/cpp/src/libn4m.so"
+          export N4M_OMP_LIB="$PWD/build/omp-on/cpp/src/libn4m.so"
+          export N4M_R_TEST_LIB="$RUNNER_TEMP/r-binding" N4M_R_LIBS="$RUNNER_TEMP/r-binding"
+          export N4M_HDBSCAN_REFERENCE_DIR="$RUNNER_TEMP/hdbscan"
+          export LD_LIBRARY_PATH="$PWD/build/analysis-all/cpp/src${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          python -m pytest bindings/python/tests -q -rfE
+
   python-package-smoke:
     name: python package smoke / nirs4all-methods
     runs-on: ubuntu-22.04
@@ -153,13 +227,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake
           python3 -m pip install --upgrade pip
-          # Keep the knot-selection oracle on the version used for the FITPACK port.
           python3 -m pip install build pytest 'numpy==2.5.5' 'scikit-learn==1.9.1' 'scipy==1.17.1'
 
       - name: Build libn4m for package smoke
         run: |
           cmake --preset ci-linux-gcc12-release
-          cmake --build --preset ci-linux-gcc12-release --target n4m_c n4m_cli n4m_fit_witness --parallel
+          cmake --build --preset ci-linux-gcc12-release --target n4m_c n4m_cli --parallel
 
       - name: Check generated Python, R, JS and MATLAB estimator roles
         run: |
@@ -171,29 +244,6 @@ jobs:
 
       - name: Unit-test package smoke helpers
         run: python3 -m pytest bindings/python/tests/test_installed_nirs4all_methods_smoke.py -q
-
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: "4.3.3"
-
-      - name: Install the MB-PLS reference for the Python binding suite
-        run: |
-          Rscript --vanilla -e 'install.packages(c("ggplot2", "ggrepel", "jsonlite"), repos = "https://packagemanager.posit.co/cran/2026-05-16")'
-          Rscript --vanilla -e 'stopifnot(getRversion() == "4.3.3", all(vapply(c("ggplot2", "ggrepel", "jsonlite"), requireNamespace, logical(1), quietly = TRUE)))'
-          curl -fsSL --retry 3 https://cran.r-project.org/src/contrib/Archive/MBAnalysis/MBAnalysis_2.1.1.tar.gz -o "$RUNNER_TEMP/MBAnalysis.tar.gz"
-          echo "65f7998d706a32860f1dced815ce0b1f7e151f67c68bc93c18edf38260a24a8f  $RUNNER_TEMP/MBAnalysis.tar.gz" | sha256sum --check
-          R CMD INSTALL "$RUNNER_TEMP/MBAnalysis.tar.gz"
-          Rscript --vanilla -e 'stopifnot(packageVersion("MBAnalysis") == "2.1.1", requireNamespace("jsonlite"))'
-
-      - name: Full Python binding suite
-        env:
-          N4M_RSCRIPT: Rscript
-        run: |
-          N4M_LIB_PATH="$PWD/$(ls build/ci-linux-gcc12-release/cpp/src/libn4m.so.*.*.* | head -1)" \
-          N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/ci-linux-gcc12-release/cpp/tests/libn4m_fit_witness.so" \
-          PYTHONPATH=bindings/python/src \
-          OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 \
-            python3 -m pytest bindings/python/tests -q
 
       - name: Installed wheel smoke
         run: make test-python-install

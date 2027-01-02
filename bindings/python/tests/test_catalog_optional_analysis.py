@@ -2,15 +2,15 @@
 """Scientific profiles for the enabled optional analysis backends."""
 
 import json
-import os
 from itertools import combinations, product
 from pathlib import Path
 
 import numpy as np
 import pytest
-from _reference_measurements import absolute_error, exact_mismatch, record_reference
 from n4m import component_analysis as ca
 from n4m._ffi import lib
+
+from _reference_measurements import absolute_error, exact_mismatch, record_reference
 
 _FIXTURE = (
     Path(__file__).resolve().parents[3]
@@ -170,44 +170,35 @@ def test_fanova_uniform_factorial_integration(seed, higher_order, record_propert
 @pytest.mark.skipif(
     not lib.n4m_fanova_backend_available_v1(), reason="requires the fANOVA backend"
 )
-@pytest.mark.skipif(
-    not os.environ.get("N4M_FANOVA_REFERENCE_DIR"),
-    reason="requires the stock automl/fanova target built from parity/environments/fanova-references.lock",
-)
 @pytest.mark.parametrize("seed", [31, 227])
 @pytest.mark.parametrize("higher_order", [False, True])
 def test_fanova_stock_reference(seed, higher_order, record_property):
-    """The authors' fanova.fANOVA, unmodified, on the same complete factorial and forest hyperparameters."""
+    """The authors' fanova.fANOVA, unmodified, on the same complete factorial and forest
+    hyperparameters. Its results are recorded: it cannot run with a current NumPy."""
     from benchmarks.cross_binding import stock_fanova
+    from parity.record_optional_references import CARDINALITIES, factorial
 
-    cardinalities = (2, 3, 2)
-    grid = np.array(list(product(*(range(n) for n in cardinalities))), dtype=float)
-    a, b, c = grid.T
-    a, b, c = 2 * a - 1, b - 1, 2 * c - 1
-    response = 2 * a + b - 0.75 * c + 1.25 * a * b - 0.5 * b * c
-    if higher_order:
-        response += 0.65 * a * b * c
-    repetitions = 128
-    train = np.tile(grid, (repetitions, 1))
-    data = {
-        "X": train,
-        "Y": np.tile(response, repetitions),
-        "validation_X": grid,
-        "validation_Y": response,
-        "types": np.array(cardinalities, dtype=np.uint32),
-    }
-    stock = stock_fanova.reference(data, {"seed": seed})
+    root = Path(__file__).resolve().parents[3]
+    path = root / "parity/fixtures/fanova_recorded_v1.json"
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    (stock,) = (
+        case["result"]
+        for case in recorded["cases"]
+        if (case["seed"], case["higher_order"]) == (seed, higher_order)
+    )
+    data = factorial(higher_order)
+    train = data["X"]
     result = ca.fanova(
         train,
         data["Y"],
-        cardinalities,
+        CARDINALITIES,
         [[0, 1], [0, 2], [0, 1]],
         n_trees=stock_fanova.N_TREES,
         min_samples_leaf=stock_fanova.MIN_SAMPLES_LEAF,
         max_depth=stock_fanova.MAX_DEPTH,
         seed=seed,
-        X_valid=grid,
-        y_valid=response,
+        X_valid=data["validation_X"],
+        y_valid=data["validation_Y"],
     )
     assert result["state"] == "ready", result
     diagnostics = result["diagnostics"]
@@ -238,13 +229,12 @@ def test_fanova_stock_reference(seed, higher_order, record_property):
     metrics.extend(
         absolute_error("validation RMSE", diagnostics["validation_rmse"], stock["validation_rmse"], 2e-12)
     )
-    identity = stock_fanova.identity()
     record_reference(
         record_property,
         f"Complete 2×3×2 factorial (three-way interaction={higher_order}), different training random streams",
         train,
         "automl/fanova stock fanova.fANOVA on a pyrfr fanova_forest",
-        ", ".join(f"{name} {row['version']}" for name, row in identity["packages"].items()),
+        ", ".join(f"{name} {version}" for name, version in recorded["packages"].items()),
         metrics,
         seed=seed,
     )
@@ -254,7 +244,7 @@ def test_fanova_stock_reference(seed, higher_order, record_property):
     assert diagnostics["validation_rmse"] < 2e-12
     assert stock["validation_rmse"] < 2e-12
     # The two forests are different draws of the same complete surface: the streams are not shared and the record says so.
-    assert identity["rng"]["same_training_stream"] is False
+    assert recorded["same_training_stream"] is False
 
 
 @pytest.mark.skipif(

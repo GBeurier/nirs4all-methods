@@ -8,7 +8,7 @@ versions <- c(survival = "3.8-3", softImpute = "1.4-3",
               baseline = "1.3-7", prospectr = "0.2.8", quadprog = "1.5-8",
               twinning = "1.1", JICO = "0.1", kernlab = "0.9-33",
               sgPLS = "1.8.1", rchemo = "0.1-4", bigPLSR = "0.7.2",
-              yardstick = "1.5.0")
+              yardstick = "1.5.0", caret = "6.0-94", klaR = "1.7-4")
 bioc <- c(mixOmics = "6.26.0", ropls = "1.34.0")
 requested <- commandArgs(trailingOnly = TRUE)
 if (length(requested)) {
@@ -56,6 +56,8 @@ checksums <- c(
   rchemo = "f41446301d238cd15ebc6c6a7cebd0426df75e03b39c0546d7765ffde5ad4391",
   bigPLSR = "ca46e6fbe94a5384e02a46b1221461f4b3c48e1b836defba8b91efdd805a34c7",
   yardstick = "95ae54b1e94b9172369b447d072cfa8874b2f3d148f9f63a998c4ebdb53fe125",
+  caret = "2715e83ca260bb739cd926a55b0d2da1e3f6308b17b56862466e738d930d29a8",
+  klaR = "3488b3118960234bb17dbd8936be0599f769cb86dc3c324786fd397880307f0e",
   ropls = "fbdcde1abdf5169f549c645362c5f7fd2072a796f1913d320613ffab160b72cc"
 )
 # Direct references for the historical family profiles. The short PR job
@@ -86,8 +88,7 @@ if (!length(requested)) {
                 modelskill = "0.1.1",
                 zigg = "0.0.2",
                 RcppParallel = "6.2.1",
-                Rfast = "2.1.5.2",
-                caret = "6.0-94")
+                Rfast = "2.1.5.2")
   checksums <- c(checksums,
     JICO = "808f64d201064eba34ca468fa12fbfe828969e9bc4f293424e361ca039091fe1",
     nleqslv = "6f29ad65049338006a52e457dbbeba529813b6dd952c4d774ef8b9c42193ef75",
@@ -114,8 +115,7 @@ if (!length(requested)) {
     modelskill = "04b8fc73f36b6b3f9d936237a62c3d8660910328bd9d0bc57defa47a10f69eb9",
     zigg = "6ca47cc54af5b4decd80fbe420952c05c6aa7d3ddba9f489b8cccb2655082cec",
     RcppParallel = "6d076439020f64f502552ae924e93f62b6fefd2bb5c193987751dc7a48826ebc",
-    Rfast = "d2032ce3565b6e1e63b8d3ea66d3b4e92fcafd7db46a0e28ff93d60b87dc1697",
-    caret = "2715e83ca260bb739cd926a55b0d2da1e3f6308b17b56862466e738d930d29a8")
+    Rfast = "d2032ce3565b6e1e63b8d3ea66d3b4e92fcafd7db46a0e28ff93d60b87dc1697")
 }
 verified_archive <- function(name, version) {
   file <- paste0(name, "_", version, ".tar.gz")

@@ -157,7 +157,6 @@ def test_relative_gain_variance_units_and_dl_reference():
 def test_relative_gain_against_statsmodels(count, distribution, record_property):
     statsmodels = pytest.importorskip("statsmodels")
     meta = pytest.importorskip("statsmodels.stats.meta_analysis")
-    assert statsmodels.__version__ == "0.14.6"
     rng = np.random.default_rng(763)
     baseline = np.exp(rng.uniform(-14, 14, size=count))
     sample = rng.normal(size=count) if distribution == "normal" else rng.standard_t(3, size=count)

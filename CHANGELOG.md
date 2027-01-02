@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+- A PLS fit that fails on the graphics card for a degenerate component is now always counted as a device fit in `n_pls_moment_cuda_device_cv_fits`. Scores are unchanged.
+- Explore spectra with exact-neighbour UMAP, paired distances, repetition spread and named spectral descriptors.
+
 - Temperature, batch effect and dead band now perturb absorbance spectra by default. Explicit zero effects still copy the input.
 - PLS-DA and OPLS-DA expose softmax and kernel Bayes probabilities, and PLS-LDA exposes Gaussian posteriors, including in pipelines.
 - All 106 discrete PyWavelets banks are available. Negative crop bounds count from the end in role APIs: `end=-1` leaves out the last column, and omitting `end` keeps it.

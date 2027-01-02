@@ -16,6 +16,8 @@ python -m pip install -r parity/environments/env-py-registry-v1/requirements.loc
 python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
 ```
 
+The Python suite has its own environment, `parity/environments/python-tests.lock` (Python 3.12, NumPy 2), described in [testing](../../docs/dev/testing.md).
+
 For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
 For live ranking comparisons, install `parity/environments/ranking-references.lock` alongside the same base lock.
 For the live witnesses of the spectra synthesis methods, install `parity/environments/synthesis-references.lock` with `--no-deps` alongside the same base lock.

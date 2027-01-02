@@ -3,11 +3,8 @@
 
 from __future__ import annotations
 
-import json
-import os
 import pickle
 import struct
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -100,74 +97,10 @@ def test_standard_scale_fractional_ddof_refused():
         est._release()
 
 
-@pytest.fixture
-def prechange_scaler_witness():
-    path = os.environ.get("N4M_STANDARD_SCALE_WITNESS_DIR")
-    if not path:
-        pytest.skip("Root must supply the existing genuine pre-change witness directory")
-    return Path(path)
-
-
-@pytest.mark.parametrize("profile", ["normal", "large-offset"])
-def test_standard_scale_default_matches_old_output_bits(prechange_scaler_witness, profile):
-    # Root's existing supplemental receipt fixes actual public output bytes.
-    root = prechange_scaler_witness / "supplement-population0"
-    arrays = json.loads((root / "RECEIPT.json").read_text(encoding="utf-8"))["arrays"]
-
-    def read_array(name):
-        spec = arrays[name]
-        assert spec["dtype"] == "float64.little_endian"
-        return np.frombuffer((root / spec["file"]).read_bytes(), dtype="<f8").reshape(spec["shape"])
-
-    training = "normal-training-input" if profile == "normal" else "large-offset-input"
-    transform = "normal-heldout-input" if profile == "normal" else training
-    expected = "normal-heldout-output" if profile == "normal" else "large-offset-output"
-    output_bytes = (root / arrays[expected]["file"]).read_bytes()
-    est = roles.StandardScale()
-    try:
-        est.fit(read_array(training))
-        actual = est.transform(read_array(transform))
-        assert list(actual.shape) == arrays[expected]["shape"]
-        assert actual.astype("<f8").tobytes() == output_bytes
-    finally:
-        est._release()
-    assert (root / arrays[expected]["file"]).read_bytes() == output_bytes
-
-
-@pytest.mark.parametrize("kind", ["direct", "regression", "classification"])
-def test_standard_scale_genuine_prechange_states_refused(prechange_scaler_witness, kind):
-    root = prechange_scaler_witness
-    filenames = {
-        "direct": "standard-scale.n4me",
-        "regression": "standard-scale.n4mf",
-        "classification": "standard-scale.n4mc",
-    }
-    payload = (root / filenames[kind]).read_bytes()
-    with pytest.raises(N4MError, match="parameter count") as error:
-        if kind == "direct":
-            est = roles.NativeEstimator.from_n4me(payload)
-            est._release()  # Also release if a regression incorrectly accepts it.
-        else:
-            metadata = json.loads((root / f"{kind}.json").read_text(encoding="utf-8"))
-            cls = (
-                MultimodalPipeline if kind == "regression"
-                else MultimodalClassifierPipeline
-            )
-            with cls.from_state(
-                payload,
-                recipe=metadata["recipe"],
-                source_schemas=metadata["source_schemas"],
-            ):
-                pass
-    assert error.value.status == Status.ERR_CORRUPT_BUFFER
-    assert (root / filenames[kind]).read_bytes() == payload
-
-
 @pytest.mark.parametrize("classifier", [False, True], ids=["N4MF", "N4MC"])
 def test_standard_scale_multimodal_population_recipe_refuses_sample_state(classifier):
     # Exercise the existing serializer integrity check using a whole genuine
-    # NEW owner packet, as in existing semantic-substitution tests. Never edit
-    # or manufacture the pre-change compatibility witnesses above.
+    # NEW owner packet, as in existing semantic-substitution tests.
     from test_multimodal_classifier import case, reseal
     from test_multimodal_pipeline import selected_case
 

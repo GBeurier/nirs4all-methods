@@ -1,5 +1,8 @@
 """Training-only FastAOM screens, score shrinkage and kernel selection."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 from n4m import roles
@@ -120,47 +123,23 @@ def test_adaptive_prediction(policy):
 
 @pytest.mark.parametrize("policy", ["hard", "soft"])
 def test_published_chain(policy):
-    bases = pytest.importorskip("aom_nirs.fast.bases")
-    from aom_nirs.fast.lowrank import fit_lowrank_bases
-    from aom_nirs.fast.models.hard_aom_chain_pls_ridge import HardAOMChainPLSRidge
-    from aom_nirs.fast.models.soft_aom_chain_pls_ridge import SoftAOMChainPLSRidge
-    from aom_nirs.fast.operator_chain import OperatorChain
-    from aom_nirs.fast.screening import fast_covariance_screen
-    from aom_nirs.pls.operators import DetrendProjectionOperator, IdentityOperator
-
-    x, y, z, ids = data()
-    raw = [bases.RawBase()]
-    lr = fit_lowrank_bases(raw, x, y, rank=3)
-    chains = [
-        OperatorChain([op])
-        for op in [IdentityOperator(8), DetrendProjectionOperator(1, 8)]
-    ]
-    scores = fast_covariance_screen(lr, chains)
-    stock = HardAOMChainPLSRidge if policy == "hard" else SoftAOMChainPLSRidge
+    """Results of the code of the paper, see parity/record_optional_references.py."""
+    root = Path(__file__).resolve().parents[3]
+    path = root / "parity/fixtures/aom_chain_recorded_v1.json"
+    stock = json.loads(path.read_text(encoding="utf-8"))
+    x, y, z = (np.array(stock[key]) for key in ("x", "y", "query"))
     opts = {} if policy == "hard" else {"rho": 0.01}
-    model = stock(
-        raw,
-        lr,
-        [(0, c.chain) for c in scores],
-        n_components=2,
-        lambdas=[0.3],
-        component_shrinkage_gamma=0.5,
-        **opts,
-    ).fit(x, y)
     fit = roles.AOMChainRidgePLS(**CHAINS, policy=policy, **opts).fit(
-        x, y, fold_ids=ids
+        x, y, fold_ids=np.arange(len(y)) % 3
     )
     np.testing.assert_allclose(
         np.sort(fit.fit_result_["screen_scores"].ravel())[::-1],
-        [c.score for c in scores],
+        stock["screen_scores"],
         atol=1e-11,
         rtol=0,
     )
     np.testing.assert_allclose(
-        fit.predict(z).ravel(),
-        model.predict(z).ravel(),
-        atol=1e-11,
-        rtol=0,
+        fit.predict(z).ravel(), stock["predictions"][policy], atol=1e-11, rtol=0
     )
 
 

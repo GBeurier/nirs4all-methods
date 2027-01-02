@@ -6,11 +6,6 @@ directory. The loader must resolve candidates only inside that request and must
 never fall back to a bundled (``*.libs`` / ``lib/``), development or system
 library, otherwise a process silently runs a different native runtime than the
 one it declared. Standard discovery still applies when the override is unset.
-
-Optional real-library checks (subprocess, skipped when unset):
-
-* ``N4M_TEST_INCOMPATIBLE_LIB`` — an older-ABI libn4m that must be refused.
-* ``N4M_TEST_ALTERNATE_LIB`` — a second compatible libn4m that must load as is.
 """
 
 from __future__ import annotations
@@ -23,9 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 import n4m
+import pytest
 from n4m import _ffi
 
 _PROBE = """
@@ -207,26 +201,44 @@ def test_explicit_file_and_directory_load_exactly_the_request(tmp_path):
         assert result["sha256"] == _sha256(loaded)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs a C compiler that builds ELF or Mach-O")
 def test_incompatible_explicit_library_refuses(tmp_path):
-    old = os.environ.get("N4M_TEST_INCOMPATIBLE_LIB")
-    if not old:
-        pytest.skip("set N4M_TEST_INCOMPATIBLE_LIB to an older-ABI libn4m")
+    # A library that reports the previous ABI minor, as an older release does.
+    source = tmp_path / "older.c"
+    source.write_text(
+        "#include <stdint.h>\n"
+        f"uint32_t n4m_get_abi_version_major(void) {{ return {_ffi.ABI_VERSION_MAJOR}; }}\n"
+        f"uint32_t n4m_get_abi_version_minor(void) {{ return {_ffi.ABI_VERSION_MINOR - 1}; }}\n"
+        "uint32_t n4m_get_abi_version_patch(void) { return 0; }\n"
+        "int n4m_check_abi_compatibility(uint32_t major, uint32_t minor) {\n"
+        "    return major != n4m_get_abi_version_major() || minor > n4m_get_abi_version_minor();\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    old = tmp_path / "libn4m.so.2"
+    subprocess.run(["cc", "-shared", "-fPIC", "-o", old, source], check=True)
     site = _wheel_like_site(tmp_path, _loaded_library())
-    result = _probe(site, tmp_path, N4M_LIB_PATH=old)
+    result = _probe(site, tmp_path, N4M_LIB_PATH=str(old))
     assert result["status"] == "refused", result
     assert "ABI mismatch: library reports ABI" in result["error"]
-    assert f"requires ABI {_ffi.ABI_VERSION_MAJOR}.x with minor >= {_ffi.ABI_VERSION_MINOR}" in result["error"]
+    assert (
+        f"requires ABI {_ffi.ABI_VERSION_MAJOR}.x with minor >= {_ffi.ABI_VERSION_MINOR}"
+        in result["error"]
+    )
 
 
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="only an ELF file accepts extra bytes"
+)
 def test_alternate_explicit_library_loads_with_its_identity(tmp_path):
-    alternate = os.environ.get("N4M_TEST_ALTERNATE_LIB")
-    if not alternate:
-        pytest.skip("set N4M_TEST_ALTERNATE_LIB to a second compatible libn4m")
+    # Same code, other bytes: the digest must come from the requested file.
+    alternate = tmp_path / "libn4m-alternate.so.2"
+    alternate.write_bytes(_loaded_library().read_bytes() + b"alternate")
     site = _wheel_like_site(tmp_path, _loaded_library())
-    result = _probe(site, tmp_path, N4M_LIB_PATH=alternate)
+    result = _probe(site, tmp_path, N4M_LIB_PATH=str(alternate))
     assert result["status"] == "loaded", result
-    assert result["library_path"] == os.path.abspath(alternate)
-    assert result["sha256"] == _sha256(alternate)
+    assert result["library_path"] == str(alternate)
+    assert result["sha256"] == _sha256(alternate) != _sha256(_loaded_library())
 
 
 # --------------------------------------------------------------------------- #

@@ -651,7 +651,11 @@ def _learned(est):
     return found
 
 
-@pytest.fixture(params=CASES, ids=lambda c: f"{c.__module__.split('.')[0]}.{c.__name__}")
+def _case_id(cls):
+    return f"{cls.__module__.split('.')[0]}.{cls.__name__}"
+
+
+@pytest.fixture(params=CASES, ids=_case_id)
 def case(request):
     return request.param, *CASES[request.param]
 
@@ -681,10 +685,14 @@ def test_refit_after_a_change_equals_a_new_object(case):
     assert _same(_read(runner, _fit(runner, used)), expected)
 
 
+@pytest.mark.parametrize(
+    "case",
+    [c for c in CASES if CASES[c][2].rows is not None and c not in NOT_BY_ROW],
+    indirect=True,
+    ids=_case_id,
+)
 def test_a_row_does_not_depend_on_the_other_rows(case):
     cls, base, _change, runner = case
-    if runner.rows is None or cls in NOT_BY_ROW:
-        pytest.skip("no result for each new row")
     est = _fit(runner, _new(cls, base))
     rows = runner.rows
     batch = _read(runner, est)

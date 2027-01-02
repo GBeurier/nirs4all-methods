@@ -1,0 +1,91 @@
+{
+ "packages": {
+  "fanova": "2.0.20.dev0",
+  "pyrfr": "0.9.0",
+  "ConfigSpace": "0.7.1"
+ },
+ "same_training_stream": false,
+ "cases": [
+  {
+   "seed": 31,
+   "higher_order": false,
+   "result": {
+    "main_fractions": [
+     0.6213592233009708,
+     0.10355987055016178,
+     0.08737864077669905
+    ],
+    "pair_fractions": [
+     0.1618122977346279,
+     1.6383873761458618e-16,
+     0.025889967637540475
+    ],
+    "informative_trees": 16,
+    "total_variance": 6.4375,
+    "remaining_fraction": -2.7755575615628914e-16,
+    "validation_rmse": 0.0
+   }
+  },
+  {
+   "seed": 31,
+   "higher_order": true,
+   "result": {
+    "main_fractions": [
+     0.5953119186407044,
+     0.09921865310678404,
+     0.08371573855884906
+    ],
+    "pair_fractions": [
+     0.15502914547935018,
+     1.9724599811181156e-16,
+     0.024804663276696046
+    ],
+    "informative_trees": 16,
+    "total_variance": 6.719166666666666,
+    "remaining_fraction": 0.04191988093761606,
+    "validation_rmse": 0.0
+   }
+  },
+  {
+   "seed": 227,
+   "higher_order": false,
+   "result": {
+    "main_fractions": [
+     0.6213592233009708,
+     0.10355987055016178,
+     0.08737864077669902
+    ],
+    "pair_fractions": [
+     0.16181229773462796,
+     1.3150214466433892e-16,
+     0.025889967637540486
+    ],
+    "informative_trees": 16,
+    "total_variance": 6.4375,
+    "remaining_fraction": -1.942890293094024e-16,
+    "validation_rmse": 0.0
+   }
+  },
+  {
+   "seed": 227,
+   "higher_order": true,
+   "result": {
+    "main_fractions": [
+     0.5953119186407044,
+     0.09921865310678404,
+     0.08371573855884906
+    ],
+    "pair_fractions": [
+     0.15502914547935018,
+     1.982786996726064e-16,
+     0.02480466327669605
+    ],
+    "informative_trees": 16,
+    "total_variance": 6.719166666666666,
+    "remaining_fraction": 0.04191988093761606,
+    "validation_rmse": 0.0
+   }
+  }
+ ],
+ "recorded_with": "parity/record_optional_references.py fanova, CPython 3.11.14, NumPy 1.26.4"
+}
