@@ -188,7 +188,9 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
     };
 
     // Some queries together, so that the products with X are products of matrices.
-    constexpr std::size_t kBatch = 16;
+    // Reuse each packed panel of X across a full block of queries.
+    // Keep the old working set bound for large component paths.
+    const std::size_t kBatch = n_components <= 4 && rows <= 8192 ? 64 : 16;
     const std::size_t batch = std::min(kBatch, n_queries);
     std::vector<double> distances(batch * rows), weights(batch * rows), centered_y(batch * rows);
     std::vector<double> weighted(batch * rows), t_a(batch * rows), scores(batch * rows * n_components);
@@ -347,6 +349,7 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
                     q_a /= denom;
                     predictions[idx(first + g, targets, tcol)] += t_q * q_a;
 
+                    if (comp + 1 == n_components) continue;
                     std::copy(t, t + rows, scores.data() + (comp * batch + g) * rows);
                     denominators[comp * batch + g] = denom;
                     query_scores[comp * batch + g] = t_q;

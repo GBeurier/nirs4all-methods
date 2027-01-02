@@ -988,64 +988,28 @@ n4m_status_t n4m_svd_truncated_randomized_seeded(const double* A, int64_t m,
         }
     }
 
+    const n4m_strided_t plain = {As, n, 1}, transposed = {As, 1, n};
     memset(Q, 0, (size_t)m * (size_t)l * sizeof(double));
-    for (int64_t i = 0; i < m; ++i) {
-        const double* row = As + (size_t)i * (size_t)n;
-        double* qrow = Q + (size_t)i * (size_t)l;
-        for (int64_t j = 0; j < n; ++j) {
-            const double aij = row[j];
-            const double* omegaj = Omega + (size_t)j * (size_t)l;
-            for (int64_t c = 0; c < l; ++c) {
-                qrow[c] += aij * omegaj[c];
-            }
-        }
-    }
-    orthonormalize_columns(Q, m, l);
-
-    for (int64_t iter = 0; iter < power_iter; ++iter) {
+    n4m_status_t st = n4m_multiply_add(m, l, n, 1.0, plain, (n4m_strided_t){Omega, l, 1},
+                                        Q, l, N4M_WHOLE);
+    if (st == N4M_OK) orthonormalize_columns(Q, m, l);
+    for (int64_t iter = 0; iter < power_iter && st == N4M_OK; ++iter) {
         memset(Z, 0, (size_t)n * (size_t)l * sizeof(double));
-        for (int64_t i = 0; i < m; ++i) {
-            const double* row = As + (size_t)i * (size_t)n;
-            const double* qrow = Q + (size_t)i * (size_t)l;
-            for (int64_t j = 0; j < n; ++j) {
-                double* zrow = Z + (size_t)j * (size_t)l;
-                const double aij = row[j];
-                for (int64_t c = 0; c < l; ++c) {
-                    zrow[c] += aij * qrow[c];
-                }
-            }
-        }
+        st = n4m_multiply_add(n, l, m, 1.0, transposed, (n4m_strided_t){Q, l, 1},
+                              Z, l, N4M_WHOLE);
+        if (st != N4M_OK) break;
         orthonormalize_columns(Z, n, l);
-
         memset(Q, 0, (size_t)m * (size_t)l * sizeof(double));
-        for (int64_t i = 0; i < m; ++i) {
-            const double* row = As + (size_t)i * (size_t)n;
-            double* qrow = Q + (size_t)i * (size_t)l;
-            for (int64_t j = 0; j < n; ++j) {
-                const double aij = row[j];
-                const double* zrow = Z + (size_t)j * (size_t)l;
-                for (int64_t c = 0; c < l; ++c) {
-                    qrow[c] += aij * zrow[c];
-                }
-            }
-        }
-        orthonormalize_columns(Q, m, l);
+        st = n4m_multiply_add(m, l, n, 1.0, plain, (n4m_strided_t){Z, l, 1},
+                              Q, l, N4M_WHOLE);
+        if (st == N4M_OK) orthonormalize_columns(Q, m, l);
     }
-
-    memset(B, 0, (size_t)l * (size_t)n * sizeof(double));
-    for (int64_t i = 0; i < m; ++i) {
-        const double* row = As + (size_t)i * (size_t)n;
-        const double* qrow = Q + (size_t)i * (size_t)l;
-        for (int64_t c = 0; c < l; ++c) {
-            double* brow = B + (size_t)c * (size_t)n;
-            const double qic = qrow[c];
-            for (int64_t j = 0; j < n; ++j) {
-                brow[j] += qic * row[j];
-            }
-        }
+    if (st == N4M_OK) {
+        memset(B, 0, (size_t)l * (size_t)n * sizeof(double));
+        st = n4m_multiply_add(l, n, m, 1.0, (n4m_strided_t){Q, 1, l}, plain,
+                              B, n, N4M_WHOLE);
     }
-
-    const n4m_status_t st = n4m_svd_compact(B, l, n, Ub, Sb, Vtb);
+    if (st == N4M_OK) st = n4m_svd_compact(B, l, n, Ub, Sb, Vtb);
     if (st != N4M_OK) {
         free(Omega); free(Q); free(Z); free(B); free(Ub); free(Sb); free(Vtb);
         free(scaled);

@@ -89,10 +89,11 @@ Vec centered(const Vec& A, std::size_t rows, std::size_t cols, bool center) {
 }
 
 Vec take_rows(const Vec& A, std::size_t cols, const Index& rows) {
-    Vec out(rows.size() * cols);
-    for (std::size_t r = 0; r < rows.size(); ++r) {
-        std::copy_n(A.begin() + static_cast<std::ptrdiff_t>(rows[r] * cols), cols,
-                    out.begin() + static_cast<std::ptrdiff_t>(r * cols));
+    Vec out;
+    out.reserve(rows.size() * cols);
+    for (const auto row : rows) {
+        const double* first = A.data() + row * cols;
+        out.insert(out.end(), first, first + cols);
     }
     return out;
 }

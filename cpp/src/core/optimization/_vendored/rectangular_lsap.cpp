@@ -20,6 +20,8 @@
 // unchanged.
 #include "core/optimization/_vendored/rectangular_lsap.hpp"
 
+#include "core/common/numerical_domain.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -199,30 +201,18 @@ Status solve(std::size_t nr, std::size_t nc, const double* input_cost, bool maxi
     // A tall rectangular cost matrix must be transposed.
     const bool transpose = nc < nr;
 
-    std::vector<double> cost(nr * nc);
-    if (transpose) {
-        for (std::size_t i = 0; i < nr; i++) {
-            for (std::size_t j = 0; j < nc; j++) {
-                cost[j * nr + i] = input_cost[i * nc + j];
+    std::vector<double> storage;
+    const double* cost = input_cost;
+    if (transpose || maximize) {
+        storage.resize(nr * nc);
+        for (std::size_t i = 0; i < nr; ++i) {
+            for (std::size_t j = 0; j < nc; ++j) {
+                const double x = input_cost[i * nc + j];
+                storage[transpose ? j * nr + i : i * nc + j] = maximize ? -x : x;
             }
         }
-        std::swap(nr, nc);
-    } else {
-        std::copy(input_cost, input_cost + nr * nc, cost.begin());
-    }
-
-    // Negate the cost matrix for maximization.
-    if (maximize) {
-        for (double& value : cost) {
-            value = -value;
-        }
-    }
-
-    // Test for NaN and -inf entries.
-    for (const double value : cost) {
-        if (value != value || value == -infinity) {
-            return Status::invalid;
-        }
+        if (transpose) std::swap(nr, nc);
+        cost = storage.data();
     }
 
     // Exact integer units: 2^E with E the exponent of the last mantissa bit
@@ -232,18 +222,14 @@ Status solve(std::size_t nr, std::size_t nc, const double* input_cost, bool maxi
     // 4 * (rows + 1) costs, far below the 2^189 overflow guard for every size
     // the C API admits; a guard breach is reported, never wrapped.
     Arithmetic arithmetic;
-    int smallest = std::numeric_limits<int>::max(), largest = std::numeric_limits<int>::min();
-    for (const double value : cost) {
-        if (value == 0.0 || std::isinf(value)) continue;
-        int exponent = 0;
-        std::frexp(value, &exponent);
-        smallest = std::min(smallest, exponent);
-        largest = std::max(largest, exponent);
+    DomainRange domain;
+    for (std::size_t z = 0; z < nr * nc; ++z) {
+        const double value = cost[z];
+        if (std::isnan(value) || value == -infinity) return Status::invalid;
+        if (value != infinity) domain.add(value);
     }
-    if (largest != std::numeric_limits<int>::min() && largest - smallest > 120) {
-        return Status::overflow;  // outside the domain the caller guarantees
-    }
-    arithmetic.unit_exponent = smallest == std::numeric_limits<int>::max() ? 0 : smallest - 53;
+    if (!domain.inside()) return Status::outside_domain;
+    if (domain.high > 0.0) arithmetic.unit_exponent = std::ilogb(domain.low) - 52;
 
     // Initialize variables.
     std::vector<Exact> u(nr);
@@ -258,8 +244,21 @@ Status solve(std::size_t nr, std::size_t nc, const double* input_cost, bool maxi
 
     // Iteratively build the solution.
     for (std::size_t cur_row = 0; cur_row < nr; cur_row++) {
+        // Unmatched columns have zero dual, matched columns nonpositive
+        // dual. If the first raw minimum is free it also minimizes reduced
+        // cost and wins the reverse scan's tie rule. The one-edge path
+        // changes only this row dual. No rounded cost subtraction is needed.
+        const double* row = cost + cur_row * nc;
+        const auto best = static_cast<std::size_t>(std::min_element(row, row + nc) - row);
+        if (row[best] == infinity) return Status::infeasible;
+        if (row4col[best] == none) {
+            u[cur_row] = arithmetic.exact(row[best]);
+            row4col[best] = cur_row;
+            col4row[cur_row] = best;
+            continue;
+        }
         Exact min_val;
-        const std::size_t sink = augmenting_path(arithmetic, nc, cost.data(), u, v, path, row4col,
+        const std::size_t sink = augmenting_path(arithmetic, nc, cost, u, v, path, row4col,
                                                  shortest_path_costs, cur_row, SR, SC,
                                                  remaining, &min_val);
         if (sink == none) {

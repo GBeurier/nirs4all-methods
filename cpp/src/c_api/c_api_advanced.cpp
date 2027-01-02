@@ -266,6 +266,7 @@ n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
     for (std::size_t r = 0; r < rank; ++r) {
         for (std::size_t j = 0; j < q; ++j) w[row_major(r, q, j)] /= sv[r];
     }
+    if (fit_intercept) coef.reserve((p + 1) * q);
     coef.assign(p * q, 0.0);
     add_product(p, q, rank, wide ? rows_of(u.data(), k) : columns_of(vt.data(), c),
                 rows_of(w.data(), q), coef.data(), q);
@@ -1595,13 +1596,15 @@ n4m_status_t interval_transform(const IntervalState& s,
     }
     const std::size_t rows = to_index(x.rows);
     const std::size_t out_cols = to_index(out.cols);
-    std::size_t dst_col = 0;
-    for (const auto& band : s.bands) {
-        for (std::int64_t j = band.first; j < band.second; ++j, ++dst_col) {
-            for (std::size_t i = 0; i < rows; ++i) {
-                out.data[row_major(i, out_cols, dst_col)] = at(x, i, j);
-            }
-        }
+    if (s.step == 0 || s.step == s.width) {
+        if (x.data != out.data) std::copy_n(x.data, rows * out_cols, out.data);
+        return N4M_OK;
+    }
+    for (std::size_t i = 0; i < rows; ++i) {
+        const double* row = x.data + i * to_index(x.cols);
+        double* dst = out.data + i * out_cols;
+        for (const auto& band : s.bands)
+            dst = std::copy(row + band.first, row + band.second, dst);
     }
     return N4M_OK;
 }

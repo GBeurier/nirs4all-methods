@@ -8,6 +8,7 @@
 
 #include "core/augmentation/aug_rng_utils.h"
 #include "core/common/average_ranks.hpp"
+#include "core/common/dense.h"
 #include "core/utilities/q_residuals.h"
 
 namespace n4m::core {
@@ -62,10 +63,9 @@ const char* sample_targets(const TargetOptions& options,
         return "coefficients must hold one value for each column of X";
     std::vector<double>& y = out.clean;
     y.assign(rows, 0.0);
-    for (std::size_t i = 0; i < rows; ++i) {
-        for (std::size_t c = 0; c < cols; ++c) y[i] += options.coefficients[c] * C[i * cols + c];
-        if (!std::isfinite(y[i])) return "X must be finite";
-    }
+    n4m_multiply_vector(C, n, k, k, options.coefficients.data(), y.data());
+    for (double value : y)
+        if (!std::isfinite(value)) return "X must be finite";
     const auto ends = std::minmax_element(y.begin(), y.end());
     const bool constant = !(*ends.second > *ends.first);
     const bool classes = options.law == TargetLaw::kClasses;

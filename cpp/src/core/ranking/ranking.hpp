@@ -18,6 +18,8 @@ n4m_status_t compute(const n4m_matrix_view_t& scores,
                      const uint8_t* present,
                      const n4m_ranking_options_v1_t& options,
                      Result& out);
+n4m_status_t normalize_loss(const double* values, const double* baselines, int64_t n,
+                            std::vector<double>& ratios);
 n4m_status_t relative_gain(const double* baseline,
                            const double* candidate,
                            const uint8_t* present,

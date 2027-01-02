@@ -255,9 +255,10 @@ void n4m_aug_interp_linear(
     const double yl  = y_known[n_known - 1];
     /* A descending table ascends once its sign is changed. */
     const double way = xf > xl ? -1.0 : 1.0;
+    int64_t bracket = 1;
     for (int64_t i = 0; i < n_query; ++i) {
         const double xq = x_query[i];
-        if (way * xq <= way * xf) {
+        if (n_known == 1 || way * xq <= way * xf) {
             out[i] = yf;
             continue;
         }
@@ -265,18 +266,20 @@ void n4m_aug_interp_linear(
             out[i] = yl;
             continue;
         }
-        /* Binary search for the upper bracketing index in [1, n_known-1]. */
-        int64_t lo = 1;
-        int64_t hi = n_known - 1;
-        while (lo < hi) {
-            const int64_t mid = lo + (hi - lo) / 2;
-            if (way * x_known[mid] >= way * xq) {
-                hi = mid;
-            } else {
-                lo = mid + 1;
+        /* Nearby queries usually stay in the bracket or advance by
+         * one. Fall back to lower_bound for jumps or reversed queries. */
+        const double q = way * xq;
+        if (bracket + 1 < n_known && way * x_known[bracket] < q) ++bracket;
+        if (!(way * x_known[bracket - 1] < q && way * x_known[bracket] >= q)) {
+            int64_t lo = 1, hi = n_known - 1;
+            while (lo < hi) {
+                const int64_t mid = lo + (hi - lo) / 2;
+                if (way * x_known[mid] >= q) hi = mid;
+                else lo = mid + 1;
             }
+            bracket = lo;
         }
-        const int64_t r = lo;
+        const int64_t r = bracket;
         const double x0 = x_known[r - 1];
         const double x1 = x_known[r];
         const double y0 = y_known[r - 1];

@@ -51,10 +51,13 @@ const MethodSpec* method_at(std::int32_t index) noexcept {
 
 std::int32_t method_index(const char* method_id) noexcept {
     if (method_id == nullptr) return -1;
-    for (std::int32_t i = 0; i < kMethodCount; ++i) {
-        if (std::strcmp(kMethods[i].method_id, method_id) == 0) return i;
-    }
-    return -1;
+    // The generated manifest is ordered by method ID.
+    const auto* end = kMethods + kMethodCount;
+    const auto* found = std::lower_bound(kMethods, end, method_id,
+        [](const MethodSpec& spec, const char* id) { return std::strcmp(spec.method_id, id) < 0; });
+    return found != end && std::strcmp(found->method_id, method_id) == 0
+               ? static_cast<std::int32_t>(found - kMethods)
+               : -1;
 }
 
 std::int32_t param_index(const MethodSpec& spec, const char* name) noexcept {

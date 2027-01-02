@@ -104,15 +104,30 @@ static void subtract_endpoint_parabola(const double* y, int64_t n, double* cente
  * bandwidth. The right-hand side is rotated with each row of the operator. */
 enum { BEADS_BAND = 5 };
 
-static void qr_insert(double* r, double* qty, int64_t n, int64_t first,
+/* The refinement has exactly the same operator. Record its Givens
+ * rotations once, including skipped entries and the first pivot of a row. */
+typedef struct {
+    double c, s;
+} rotation;
+
+typedef struct {
+    rotation rows[4][BEADS_BAND];
+    double gamma, scale, scale2;
+} step_rotations;
+
+static void qr_insert(rotation* turns, double* r, double* qty, int64_t n, int64_t first,
                       double row[BEADS_BAND], double target) {
     const int64_t width = n - first < BEADS_BAND ? n - first : BEADS_BAND;
     for (int64_t j = 0; j < width; ++j) {
-        if (row[j] == 0.0) continue;
+        if (row[j] == 0.0) {
+            turns[j].c = -1.0;
+            continue;
+        }
         double* rj = r + (size_t)(first + j) * BEADS_BAND;
         if (rj[0] == 0.0) {
             const double sign = copysign(1.0, row[j]);
             for (int64_t k = j; k < width; ++k) rj[k - j] = sign * row[k];
+            turns[j] = (rotation){-2.0, sign};
             qty[first + j] = sign * target;
             return;
         }
@@ -130,6 +145,7 @@ static void qr_insert(double* r, double* qty, int64_t n, int64_t first,
             c = s * ratio;
             rj[0] = row[j] / s;
         }
+        turns[j] = (rotation){c, s};
         for (int64_t k = j + 1; k < width; ++k) {
             double top = rj[k - j];
             rj[k - j] = c * top + s * row[k];
@@ -137,6 +153,21 @@ static void qr_insert(double* r, double* qty, int64_t n, int64_t first,
         }
         const double top = qty[first + j];
         qty[first + j] = c * top + s * target;
+        target = c * target - s * top;
+    }
+}
+
+static void rotate_target(const rotation* turns, double* qty, int64_t width, double target) {
+    for (int64_t j = 0; j < width; ++j) {
+        const double c = turns[j].c;
+        if (c == -1.0) continue;
+        const double s = turns[j].s;
+        if (c == -2.0) {
+            qty[j] = s * target;
+            return;
+        }
+        const double top = qty[j];
+        qty[j] = c * top + s * target;
         target = c * target - s * top;
     }
 }
@@ -155,23 +186,40 @@ static void add_tridiagonal_row(double row[BEADS_BAND], int64_t first, int64_t i
 static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
                               double diag, const double* hy, int64_t n, const double* x,
                               const double* origin, double* r, double* qty, double* sol,
-                              double* update) {
-    memset(r, 0, (size_t)n * BEADS_BAND * sizeof(*r));
+                              double* update, step_rotations* rotations) {
+    if (!origin) memset(r, 0, (size_t)n * BEADS_BAND * sizeof(*r));
     memset(qty, 0, (size_t)n * sizeof(*qty));
     const double amplitude = state->lam_0 * (1.0 + N4M_BEADS_ASYMMETRY) / 2.0;
     const double asym_shift = -state->lam_0 * (1.0 - N4M_BEADS_ASYMMETRY) / 2.0;
 
     for (int64_t i = 0; i < n; ++i) {
         const int64_t first = i > 0 ? i - 1 : 0;
+        step_rotations* step = rotations + i;
+        if (origin) {
+            const int64_t width = n - first < BEADS_BAND ? n - first : BEADS_BAND;
+            rotate_target(step->rows[0], qty + first, width, hy[i]);
+            rotate_target(step->rows[1], qty + first, width,
+                          asym_shift / step->gamma - step->gamma * origin[i]);
+            if (i + 1 < n) {
+                const double shift = origin[i + 1] - origin[i];
+                rotate_target(step->rows[2], qty + first, width, -step->scale * shift);
+                if (i + 2 < n) {
+                    const double shift2 = (origin[i + 2] - origin[i + 1]) - shift;
+                    rotate_target(step->rows[3], qty + first, width, -step->scale2 * shift2);
+                }
+            }
+            continue;
+        }
         double row[BEADS_BAND] = {0};
         add_tridiagonal_row(row, first, i, n, -1.0, 2.0, 1.0);
-        qr_insert(r, qty, n, first, row, hy[i]);
+        qr_insert(step->rows[0], r, qty, n, first, row, hy[i]);
 
         memset(row, 0, sizeof(row));
         const double gamma = sqrt(amplitude / fmax(fabs(x[i]), N4M_BEADS_EPS0));
         add_tridiagonal_row(row, first, i, n, off, diag, gamma);
         const double target = asym_shift / gamma;
-        qr_insert(r, qty, n, first, row, origin ? target - gamma * origin[i] : target);
+        step->gamma = gamma;
+        qr_insert(step->rows[1], r, qty, n, first, row, target);
 
         if (i + 1 < n) {
             const double d1 = x[i + 1] - x[i];
@@ -180,8 +228,8 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
             add_tridiagonal_row(row, first, i, n, off, diag, -1.0);
             add_tridiagonal_row(row, first, i + 1, n, off, diag, 1.0);
             for (int j = 0; j < BEADS_BAND; ++j) row[j] *= scale;
-            const double shift = origin ? origin[i + 1] - origin[i] : 0.0;
-            qr_insert(r, qty, n, first, row, -scale * shift);
+            step->scale = scale;
+            qr_insert(step->rows[2], r, qty, n, first, row, -scale * 0.0);
             if (i + 2 < n) {
                 const double d2 = (x[i + 2] - x[i + 1]) - d1;
                 const double scale2 = sqrt(state->lam_2 / (fabs(d2) + N4M_BEADS_EPS1));
@@ -190,8 +238,8 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
                 add_tridiagonal_row(row, first, i + 1, n, off, diag, -2.0);
                 add_tridiagonal_row(row, first, i + 2, n, off, diag, 1.0);
                 for (int j = 0; j < BEADS_BAND; ++j) row[j] *= scale2;
-                const double shift2 = origin ? (origin[i + 2] - origin[i + 1]) - shift : 0.0;
-                qr_insert(r, qty, n, first, row, -scale2 * shift2);
+                step->scale2 = scale2;
+                qr_insert(step->rows[3], r, qty, n, first, row, -scale2 * 0.0);
             }
         }
     }
@@ -272,11 +320,16 @@ n4m_status_t n4m_pp_beads_state_apply(const n4m_pp_beads_state_t* state,
 
     const int64_t n = cols;
     enum { WORK_COLS = BEADS_BAND + 8 };
-    if ((uint64_t)n > SIZE_MAX / (WORK_COLS * sizeof(double))) {
+    if ((uint64_t)n > SIZE_MAX / (WORK_COLS * sizeof(double) + sizeof(step_rotations))) {
         return N4M_ERR_OUT_OF_MEMORY;
     }
     double* work = (double*)malloc((size_t)n * WORK_COLS * sizeof(double));
     if (work == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    step_rotations* rotations = (step_rotations*)malloc((size_t)n * sizeof(step_rotations));
+    if (rotations == NULL) {
+        free(work);
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
     double* centered = work;
     double* x = centered + n;
     double* hy = x + n;
@@ -301,14 +354,14 @@ n4m_status_t n4m_pp_beads_state_apply(const n4m_pp_beads_state_t* state,
 
         double cost_old = 0.0;
         for (int64_t it = 0; it <= state->max_iter; ++it) {
-            st = beads_step(state, off, diag, hy, n, x, NULL, r, diff, sol, peaks);
+            st = beads_step(state, off, diag, hy, n, x, NULL, r, diff, sol, peaks, rotations);
             if (st != N4M_OK) break;
             /* A*u cancels large neighbouring values. Refine in peak coordinates
              * with the same weights, solving for a small correction instead of
              * propagating the reconstruction error into the next reweighting. */
             for (int64_t i = 0; i < n; ++i) diff[i] = centered[i] - peaks[i];
             high_pass(t, diff, n, cprime, sol, hd);
-            st = beads_step(state, off, diag, hd, n, x, peaks, r, diff, sol, x);
+            st = beads_step(state, off, diag, hd, n, x, peaks, r, diff, sol, x, rotations);
             if (st != N4M_OK) break;
             for (int64_t i = 0; i < n; ++i) x[i] += peaks[i];
             if (it == state->max_iter || state->tol > 0.0) {
@@ -329,6 +382,7 @@ n4m_status_t n4m_pp_beads_state_apply(const n4m_pp_beads_state_t* state,
         for (int64_t i = 0; i < n; ++i) output[i] = x[i] + hd[i];
     }
 
+    free(rotations);
     free(work);
     return st;
 }

@@ -85,6 +85,22 @@ static void pack(const double* data, int64_t next, int64_t along, int64_t count,
                  int64_t width, double sign, double* out) {
     for (int64_t first = 0; first < count; first += width) {
         const int64_t used = count - first < width ? count - first : width;
+        /* Full panels of the right operand have unit scale. Expose a
+         * fixed-size copy or transpose to the compiler, including for
+         * transposed views with a large leading dimension. */
+        if (width == TILE_COLS && used == TILE_COLS && sign == 1.0) {
+            const double* base = data + first * next;
+            if (next == 1) {
+                for (int64_t k = 0; k < depth; ++k)
+                    memcpy(out + k * TILE_COLS, base + k * along, TILE_COLS * sizeof(double));
+            } else {
+                for (int64_t k = 0; k < depth; ++k)
+                    for (int l = 0; l < TILE_COLS; ++l)
+                        out[k * TILE_COLS + l] = base[k * along + l * next];
+            }
+            out += depth * TILE_COLS;
+            continue;
+        }
         for (int64_t k = 0; k < depth; ++k, out += width) {
             const double* source = data + first * next + k * along;
             for (int64_t l = 0; l < used; ++l) out[l] = sign * source[l * next];

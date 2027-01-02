@@ -1,4 +1,4 @@
-"""Small offline checks using only NumPy, pytest and the local binding."""
+"""Offline checks for the catalogue and its numerical comparisons."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from benchmarks.campaign.large_data import cases, measure
@@ -13,6 +14,7 @@ from benchmarks.campaign.large_data import cases, measure
 
 def test_catalogue() -> None:
     assert len(cases.MODEL) == 288
+    assert list(cases.manifest()) == sorted(cases.manifest())
     published = set()
     for method, entry in cases.MODEL.items():
         data = cases.prepare(method, 40, 20)
@@ -58,9 +60,6 @@ def test_native(method: str) -> None:
 def test_notes() -> None:
     for method in [
         "diagnostics.preflight_pca",
-        "diagnostics.preflight_factor_association",
-        "diagnostics.preflight_qualification",
-        "diagnostics.regression_metrics",
         "models.regularized.continuum_regression",
         "models.regularized.robust_pls",
         "utilities.transfer_metrics",
@@ -172,3 +171,63 @@ def test_refusal_and_limit(tmp_path: Path) -> None:
     assert "refused input" in failed["reason"]
     assert str(tmp_path) not in failed["reason"]
     assert failed["cpu_s"] is None
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "aom_pop.aom_pls_superblock",
+        "aom_pop.ridge_superblock",
+        "diagnostics.spectral_noise_proxy",
+        "diagnostics.spectral_reference_qc",
+        "diagnostics.spectral_events_qc",
+        "diagnostics.preflight_snv",
+        "diagnostics.preflight_noise_proxy",
+        "diagnostics.preflight_factor_association",
+        "diagnostics.preflight_repeatability",
+        "diagnostics.preflight_qualification",
+        "preprocessing.scaling.block_rms",
+        "preprocessing.specialized.fck_static",
+        "utilities.finite_column_quantiles",
+        "utilities.target_sampler",
+        "utilities.ragged_summary",
+    ],
+)
+def test_reference_outputs(method: str) -> None:
+    pytest.importorskip("scipy")
+    pytest.importorskip("sklearn")
+    from benchmarks.campaign.large_data.references import reference
+
+    data = cases.prepare(method, 60, 40)
+    actual = cases.native(method, data)()
+    expected = reference(method, data)()
+    if isinstance(expected, dict):
+        assert expected.keys() <= actual.keys()
+        for key, value in expected.items():
+            np.testing.assert_allclose(
+                actual[key], value, atol=1e-12, rtol=1e-10, err_msg=key
+            )
+    elif isinstance(expected, tuple):
+        assert len(expected) == len(actual)
+        for out, value in zip(actual, expected, strict=True):
+            np.testing.assert_allclose(out, value, atol=1e-12, rtol=1e-10)
+    else:
+        np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=1e-10)
+
+
+@pytest.mark.parametrize("probs", [[0, 0.25, 0.25, 1], [0.7, 0.1], [0.1, 0.11, 0.9]])
+def test_quantiles_with_missing_and_repeated_ranks(probs: list[float]) -> None:
+    from n4m import roles
+
+    x = np.random.default_rng(42).normal(size=(129, 5))
+    x[1:, 0] = np.nan
+    x[::4, 2] = np.inf
+    x[:, 4] = np.nan
+    out = roles.FiniteColumnQuantiles(probabilities=probs).run(x)
+    finite = np.isfinite(x)
+    np.testing.assert_array_equal(out["finite_counts"], finite.sum(0))
+    for j in range(4):
+        np.testing.assert_allclose(
+            out["quantiles"][:, j], np.quantile(x[finite[:, j], j], probs)
+        )
+    assert np.isnan(out["quantiles"][:, -1]).all()

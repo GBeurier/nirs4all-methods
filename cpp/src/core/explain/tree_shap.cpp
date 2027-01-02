@@ -338,19 +338,11 @@ n4m_status_t tree_shap_path_dependent(n4m_context_t* ctx, const n4m_matrix_view_
     const auto R = static_cast<std::size_t>(X->rows);
     const auto F = static_cast<std::size_t>(n_features);
     const auto G = static_cast<std::size_t>(n_groups);
-    std::vector<double> x(R * F);
-    for (std::size_t r = 0; r < R; ++r) {
-        for (std::size_t j = 0; j < F; ++j) {
-            const double v =
-                view_at(*X, static_cast<int64_t>(r), static_cast<int64_t>(j));
-            if (std::isnan(v) && t.default_left == nullptr) {
-                return fail(ctx, N4M_ERR_INVALID_ARGUMENT,
-                            "X contains NaN but default_left is NULL");
-            }
-            x[r * F + j] = v;
-        }
-    }
-
+    // Input stays live until every row has been explained. Gather just
+    // one row for a strided feature axis.
+    const auto* x = static_cast<const double*>(X->data);
+    const auto stride = static_cast<std::size_t>(X->col_stride);
+    std::vector<double> row(stride == 1 ? 0 : F);
     std::vector<double> base(O, 0.0);
     std::vector<double> e(O, 0.0);
     for (std::size_t o = 0; o < O; ++o) {
@@ -372,10 +364,17 @@ n4m_status_t tree_shap_path_dependent(n4m_context_t* ctx, const n4m_matrix_view_
     std::vector<double> phi(R * G * O, 0.0);
     std::vector<double> pred(R * O, 0.0);
     std::vector<double> phi_feature(F * O, 0.0);
+    std::vector<double> leaf_sum(O);
     for (std::size_t r = 0; r < R; ++r) {
-        const double* xr = &x[r * F];
+        const double* xr = x + r * static_cast<std::size_t>(X->row_stride);
+        if (stride != 1) {
+            for (std::size_t j = 0; j < F; ++j) row[j] = xr[j * stride];
+            xr = row.data();
+        }
+        if (!t.default_left && std::any_of(xr, xr + F, [](double v) { return std::isnan(v); }))
+            return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "X contains NaN but default_left is NULL");
         std::fill(phi_feature.begin(), phi_feature.end(), 0.0);
-        std::vector<double> leaf_sum(O, 0.0);
+        std::fill(leaf_sum.begin(), leaf_sum.end(), 0.0);
         for (const Tree& tree : trees) {
             explainer.shap(tree, xr, buffer, stack, phi_feature.data());
             const std::size_t k = explainer.leaf(tree, xr);

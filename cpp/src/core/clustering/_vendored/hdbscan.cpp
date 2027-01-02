@@ -57,15 +57,41 @@ void euclidean(const n4m_packed_rows_t& rows, std::size_t block, const double* x
     for (int l = 0; l < N4M_PACK; ++l) out[l] = std::sqrt(out[l]);
 }
 
+// Start of row i in the strict upper triangle, stored by row.
+std::size_t triangle_start(std::size_t i, std::size_t n) {
+    return i * (2 * n - i - 1) / 2;
+}
+
 // Distance to the k-th nearest row, the row itself counted (sklearn
 // `NearestNeighbors.kneighbors(X, min_samples)[:, -1]`).
 std::vector<double> core_distances(const double* x, const n4m_packed_rows_t& rows,
-                                   std::size_t k) {
+                                   std::size_t k, std::vector<double>& triangle) {
     const auto n = static_cast<std::size_t>(rows.rows), p = static_cast<std::size_t>(rows.cols);
     std::vector<double> core(n), squares(N4M_PACK * n);
     for (std::size_t i = 0; i < n; i += N4M_PACK) {
         const std::size_t count = std::min<std::size_t>(N4M_PACK, n - i);
-        n4m_squared_distances(&rows, x + i * p, static_cast<std::int64_t>(count), squares.data());
+        // Compute each off-diagonal block once if the condensed distance
+        // matrix fits the workspace. The diagonal block includes self.
+        auto tail = rows;
+        if (!triangle.empty()) {
+            tail.blocks += i * p;
+            tail.count -= static_cast<std::int64_t>(i / N4M_PACK);
+            tail.rows -= static_cast<std::int64_t>(i);
+        }
+        n4m_squared_distances(&tail, x + i * p, static_cast<std::int64_t>(count), squares.data());
+        if (!triangle.empty()) {
+            // Expand in reverse so the unread compact rows remain intact.
+            for (std::size_t c = count; c-- > 0;) {
+                double* row = squares.data() + c * n;
+                if (i != 0)
+                    std::copy_backward(squares.data() + c * (n - i),
+                                       squares.data() + (c + 1) * (n - i), row + n);
+                const auto r = i + c;
+                for (std::size_t j = 0; j < i; ++j)
+                    row[j] = triangle[triangle_start(j, n) + r - j - 1];
+                std::copy(row + r + 1, row + n, triangle.data() + triangle_start(r, n));
+            }
+        }
         for (std::size_t c = 0; c < count; ++c) {
             double* row = squares.data() + c * n;
             std::nth_element(row, row + (k - 1), row + n);
@@ -78,7 +104,7 @@ std::vector<double> core_distances(const double* x, const n4m_packed_rows_t& row
 // Prim's algorithm on the implicit mutual-reachability graph
 // (`mst_from_data_matrix`, alpha = 1).
 std::vector<Edge> prim_mst(const double* x, const n4m_packed_rows_t& rows,
-                           const std::vector<double>& core) {
+                           const std::vector<double>& core, const std::vector<double>& triangle) {
     const auto n = static_cast<std::size_t>(rows.rows), p = static_cast<std::size_t>(rows.cols);
     std::vector<Edge> mst(n - 1);
     std::vector<unsigned char> in_tree(n, 0);
@@ -94,13 +120,15 @@ std::vector<Edge> prim_mst(const double* x, const n4m_packed_rows_t& rows,
         std::size_t loaded = SIZE_MAX;
         for (std::size_t j = 0; j < n; ++j) {
             if (in_tree[j]) continue;
-            if (j / N4M_PACK != loaded) {
+            if (triangle.empty() && j / N4M_PACK != loaded) {
                 loaded = j / N4M_PACK;
                 euclidean(rows, loaded, x + current * p, pairs);
             }
             const double next_min = min_reachability[j];
             const std::size_t next_source = sources[j];
-            const double pair = pairs[j % N4M_PACK];
+            const auto [a, b] = std::minmax(current, j);
+            const double pair = triangle.empty() ? pairs[j % N4M_PACK]
+                : std::sqrt(triangle[triangle_start(a, n) + b - a - 1]);
             const double mutual = std::max(std::max(current_core, core[j]), pair);
             if (mutual < next_min) {
                 min_reachability[j] = mutual;
@@ -219,9 +247,21 @@ Result fit(const double* data, std::int64_t n_rows, std::int64_t n_cols, const P
     const std::unique_ptr<n4m_packed_rows_t, void (*)(n4m_packed_rows_t*)> release(
         &packed, n4m_packed_rows_free);
     const auto min_size = static_cast<std::size_t>(params.min_cluster_size);
+    // Bound the optional packed upper triangle within the existing 512 MiB
+    // budget. The implicit graph remains available for larger inputs.
+    std::vector<double> triangle;
+    if (n_cols >= 32 && 16.0L * (n_rows + N4M_PACK) * n_cols + 512.0L * n_rows +
+                            4.0L * n_rows * (n_rows - 1) <= 512.0L * 1024 * 1024) {
+        try {
+            triangle.resize(n * (n - 1) / 2);
+        } catch (const std::bad_alloc&) {
+            // Continue with streaming distances.
+        }
+    }
     const std::vector<double> core =
-        core_distances(data, packed, static_cast<std::size_t>(params.min_samples));
-    std::vector<Edge> mst = prim_mst(data, packed, core);
+        core_distances(data, packed, static_cast<std::size_t>(params.min_samples), triangle);
+    std::vector<Edge> mst = prim_mst(data, packed, core, triangle);
+    std::vector<double>().swap(triangle);
     const auto failure = [](Error error) {
         Result failed;
         failed.error = error;

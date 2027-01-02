@@ -3971,9 +3971,11 @@ n4m_status_t fit_ds_svd(Context& ctx, const n4m_matrix_view_t& X_source,
                               N4M_WHOLE);
     if (status != N4M_OK) return status;
     out.bias = std::move(target_mean);
-    for (std::size_t k = 0; k < p; ++k) {
-        for (std::size_t j = 0; j < q; ++j) {
-            out.bias[j] -= source_mean[k] * out.transformation[k * q + j];
+    if (center) {
+        for (std::size_t k = 0; k < p; ++k) {
+            for (std::size_t j = 0; j < q; ++j) {
+                out.bias[j] -= source_mean[k] * out.transformation[k * q + j];
+            }
         }
     }
     ctx.clear_error();

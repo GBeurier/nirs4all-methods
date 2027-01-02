@@ -63,7 +63,15 @@ calculate <- function() switch(method,
         predict(mdatools::pls(X, y, ncomp = 2, scale = TRUE, method = "simpls"), X),
     diagnostics.pls_monitoring =
         predict(mdatools::pls(X, y, ncomp = 2, scale = TRUE, method = "simpls"), B),
-    diagnostics.regression_metrics = caret::postResample(X[, 1], y),
+    diagnostics.regression_metrics = {
+        scores <- caret::postResample(X[, 1], y)
+        error <- X[, 1] - y
+        sep <- sd(error)
+        rmse <- scores[["RMSE"]]
+        c(scores[c("RMSE", "MAE")], bias = mean(error), sep = sep,
+            rpd = sd(y) / sep, rpiq = IQR(y) / rmse, nrmse = rmse / mean(y),
+            r2 = 1 - sum(error^2) / sum((y - mean(y))^2))
+    },
     diagnostics.regression_scores = modelskill::model_metrics(y, X[, 1]),
     diagnostics.variance_components =
         lapply(seq_len(p), function(j) VCA::remlVCA(v ~ group, data.frame(v = X[, j],
@@ -199,7 +207,7 @@ calculate <- function() switch(method,
         j <- sample(n, n * .75)
         plsVarSel::T2_pls(y[j], X[j, ], y[-j], X[-j, ], ncomp = 10, alpha = c(.2, .15, .1, .05))
     },
-    selection.uve = plsVarSel::mcuve_pls(y, X, ncomp = 2),
+    selection.uve = plsVarSel::mcuve_pls(y, X, ncomp = 2, N = 3, ratio = .75),
     selection.wvc =,
     selection.wvc_threshold =
         plsVarSel::WVC_pls(y, X, ncomp = 2,

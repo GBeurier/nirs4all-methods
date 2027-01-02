@@ -1391,9 +1391,9 @@ void on_pls_pca1(const std::vector<double>& M,
     // Plain sums up to their own accuracy, then double-double ones.
     bool accurate = false;
     for (int it = 0; it < kOnPlsMaxIter; ++it) {
-        p_old = p;
+        p_old.swap(p);
         if (accurate) {
-            on_pls_product(Mt, p, t, t_low);
+            on_pls_product(Mt, p_old, t, t_low);
             on_pls_product(M, t, p, p_low);
         } else {
             times(M, rows, cols, p_old, t);
@@ -1429,6 +1429,7 @@ void on_pls_pca_k(std::vector<double> M, std::size_t rows, std::size_t cols,
     for (std::size_t k = 0; k < K; ++k) {
         on_pls_pca1(M, rows, cols, p_vec, t_vec, floor);
         for (std::size_t c = 0; c < cols; ++c) P_out[c * K + k] = p_vec[c];
+        if (k + 1 == K) break;  // M is private and only the next component reads it.
         for (std::size_t r = 0; r < rows; ++r) {
             for (std::size_t c = 0; c < cols; ++c) {
                 M[r * cols + c] = std::fma(-t_vec[r], p_vec[c], M[r * cols + c]);

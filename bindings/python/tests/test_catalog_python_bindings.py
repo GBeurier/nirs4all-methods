@@ -99,7 +99,7 @@ def test_catalog_python_bindings_resolve_to_real_exports():
 
 def test_methods_index_total_matches_catalog_file_count():
     index = (_REPO_ROOT / "docs/methods/index.md").read_text(encoding="utf-8")
-    match = re.search(r"_Total catalogued native methods_: \*\*(\d+)\*\*", index)
+    match = re.search(r"Browse \*\*(\d+)\*\* methods", index)
     assert match is not None
     assert int(match.group(1)) == len(list(_CATALOG_METHODS.glob("*.yaml")))
 

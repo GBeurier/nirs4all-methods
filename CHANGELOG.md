@@ -70,6 +70,8 @@ The Whittaker operator of the AOM banks solves its system of five diagonals dire
 
 The kernel PLS estimators form their kernel matrices by blocks, three to five times faster with the same bits.
 
+Twenty more methods are faster, with the same bits. `BEADS` reuses the rotations of its factorization and takes half the time. `LWPLS` reads the training data in blocks of 64 queries, `HDBSCAN` and the k-means splitter compute each distance once, and the wavelength augmenters, the linear sum assignment, the noise and reference diagnostics, `IntervalGenerator` and the SHAP values no longer copy or sort more than they need.
+
 `LocalDensity`, `LocalMixup` and the K-means splitter compare sixteen rows at a time, with the same bits as before. The Ridge superblocks of AOM align their kernels from `X'Y` and `X'X` instead of matrices of samples by samples, and solve small penalties with the refined Cholesky factor: 5,000 spectra take 7 s instead of 22 s.
 
 The SVD of a matrix with many more samples than variables, or the opposite, starts from a QR factorization: `PCR`, `WaveletPCA`, `WaveletSVD`, Hotelling's T², Q residuals and the leverages are up to ten times faster. The preflight PCA computes its compensated sums eight at a time, with the same bits as before: 20,000 spectra of 200 bands take 0.3 s instead of 2.8 s.

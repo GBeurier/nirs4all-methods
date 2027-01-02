@@ -7,7 +7,6 @@
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
 #include "core/ranking/ranking.hpp"
-#include "n4m/component_analysis.h"
 
 namespace n4m::estimator {
 
@@ -132,10 +131,10 @@ n4m_status_t run_normalize_loss(n4m_context_t* ctx, const Params&, const FitInpu
     std::vector<double> loss_storage, baseline_storage;
     const auto losses = contiguous_view(*inputs.X, loss_storage);
     const auto baselines = contiguous_view(*inputs.Y, baseline_storage);
-    std::vector<double> ratios(static_cast<std::size_t>(losses.rows));
-    const auto status = n4m_component_normalize_loss_v1(
+    std::vector<double> ratios;
+    const auto status = ranking::normalize_loss(
         static_cast<const double*>(losses.data), static_cast<const double*>(baselines.data),
-        losses.rows, ratios.data());
+        losses.rows, ratios);
     if (status != N4M_OK) {
         set_error(ctx, "normalize loss requires nonnegative losses and positive baselines with finite ratios");
         return status;

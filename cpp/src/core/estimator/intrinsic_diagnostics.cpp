@@ -23,10 +23,12 @@ constexpr std::int32_t OK = 0, TOO_FEW = 1, ZERO_NORM = 2, DEGENERATE = 3, UNDEF
                        MISSING_PARAMETER = 5;
 
 double quantile(std::vector<double> x, double q) {
-    std::sort(x.begin(), x.end());
     const double at = static_cast<double>(x.size() - 1) * q;
     const auto lo = static_cast<std::size_t>(std::floor(at));
     const auto hi = static_cast<std::size_t>(std::ceil(at));
+    auto pivot = x.begin() + static_cast<std::ptrdiff_t>(hi);
+    std::nth_element(x.begin(), pivot, x.end());
+    if (lo != hi) x[lo] = *std::max_element(x.begin(), pivot);
     return x[lo] * (1.0 - (at - static_cast<double>(lo))) + x[hi] * (at - static_cast<double>(lo));
 }
 struct Signal {
@@ -69,29 +71,26 @@ void scalar(n4m_method_result_s& out,
 }
 struct Data {
     std::int64_t n, p;
-    std::vector<double> x;
+    std::vector<double> storage;
+    const double* x;
     std::vector<std::int64_t> mask;
     Data(const Params& params, const FitInputs& in) : n(in.X->rows), p(in.X->cols) {
         if (n < 1 || p < 1 || n > INT32_MAX || p > INT32_MAX || n > INT64_MAX / p)
             throw std::invalid_argument("diagnostic dimensions exceed supported range");
         if (in.X->dtype != N4M_DTYPE_F64)
             throw std::invalid_argument("X must be F64");
-        std::vector<double> storage;
         const auto v = contiguous_view(*in.X, storage);
-        const auto* ptr = static_cast<const double*>(v.data);
-        x.assign(ptr, ptr + n * p);
-        for (double z : x)
-            if (!std::isfinite(z))
+        x = static_cast<const double*>(v.data);
+        for (std::int64_t i = 0; i < n * p; ++i)
+            if (!std::isfinite(x[i]))
                 throw std::invalid_argument(
                     "X must be finite; use zero-fill and explicit valid_mask");
         mask = params.get_ints("valid_mask");
-        if (mask.empty())
-            mask.assign(static_cast<std::size_t>(n * p), 1);
-        if (static_cast<std::int64_t>(mask.size()) != n * p)
+        if (!mask.empty() && static_cast<std::int64_t>(mask.size()) != n * p)
             throw std::invalid_argument("valid_mask must have n*p values");
     }
     bool valid(std::int64_t i, std::int64_t j) const {
-        return mask[static_cast<std::size_t>(i * p + j)] != 0;
+        return mask.empty() || mask[static_cast<std::size_t>(i * p + j)] != 0;
     }
     double at(std::int64_t i, std::int64_t j) const {
         return x[static_cast<std::size_t>(i * p + j)];
@@ -176,17 +175,28 @@ n4m_status_t run_spectral_reference_qc(n4m_context_t* ctx,
         if (params.get_int("reference_mode") == 0) {
             if (in.X_target)
                 throw std::invalid_argument("dataset_mean does not accept X_target");
-            for (std::int64_t j = 0; j < d.p; ++j) {
-                // Incremental mean avoids overflow in a sum of large finite signals.
-                for (std::int64_t i = 0; i < d.n; ++i)
-                    if (d.valid(i, j)) {
-                        ++counts[static_cast<std::size_t>(j)];
-                        const double weight = 1.0 / counts[static_cast<std::size_t>(j)];
-                        ref[static_cast<std::size_t>(j)] =
-                            ref[static_cast<std::size_t>(j)] * (1.0 - weight) + d.at(i, j) * weight;
-                    }
-                valid[static_cast<std::size_t>(j)] =
-                    counts[static_cast<std::size_t>(j)] > 0 ? 1 : 0;
+            if (d.mask.empty()) {
+                for (std::int64_t i = 0; i < d.n; ++i) {
+                    const double weight = 1.0 / static_cast<double>(i + 1);
+                    for (std::size_t j = 0; j < ref.size(); ++j)
+                        ref[j] = ref[j] * (1.0 - weight) +
+                                 d.at(i, static_cast<std::int64_t>(j)) * weight;
+                }
+                std::fill(counts.begin(), counts.end(), static_cast<std::int32_t>(d.n));
+                std::fill(valid.begin(), valid.end(), 1);
+            } else {
+                for (std::int64_t j = 0; j < d.p; ++j) {
+                    // Incremental mean avoids overflow in a sum of large finite signals.
+                    for (std::int64_t i = 0; i < d.n; ++i)
+                        if (d.valid(i, j)) {
+                            ++counts[static_cast<std::size_t>(j)];
+                            const double weight = 1.0 / counts[static_cast<std::size_t>(j)];
+                            ref[static_cast<std::size_t>(j)] =
+                                ref[static_cast<std::size_t>(j)] * (1.0 - weight) + d.at(i, j) * weight;
+                        }
+                    valid[static_cast<std::size_t>(j)] =
+                        counts[static_cast<std::size_t>(j)] > 0 ? 1 : 0;
+                }
             }
         } else {
             if (!in.X_target || in.X_target->rows != 1 || in.X_target->cols != d.p
@@ -214,8 +224,12 @@ n4m_status_t run_spectral_reference_qc(n4m_context_t* ctx,
             gain("affine_gain", d.n), abs_offset("affine_abs_offset", d.n),
             abs_delta("affine_abs_gain_delta", d.n), residual("affine_residual_rms", d.n);
         std::vector<std::int32_t> common(static_cast<std::size_t>(d.n));
+        std::vector<double> x, r;
+        x.reserve(ref.size());
+        r.reserve(ref.size());
         for (std::int64_t i = 0; i < d.n; ++i) {
-            std::vector<double> x, r;
+            x.clear();
+            r.clear();
             for (std::int64_t j = 0; j < d.p; ++j)
                 if (d.valid(i, j) && valid[static_cast<std::size_t>(j)]) {
                     x.push_back(d.at(i, j));
@@ -532,8 +546,9 @@ n4m_status_t run_spectral_noise_proxy(n4m_context_t* ctx,
         const auto second_difference = [&](std::int64_t i, std::int64_t j) {
             return d.at(i, j + 2) - 2 * d.at(i, j + 1) + d.at(i, j);
         };
+        std::vector<double> second;
         for (std::int64_t i = 0; i < d.n; ++i) {
-            std::vector<double> second;
+            second.clear();
             double amplitude = 0, count = 0;
             for (std::int64_t j = 0; j < d.p; ++j)
                 if (d.valid(i, j)) {
@@ -582,7 +597,7 @@ n4m_status_t run_spectral_noise_proxy(n4m_context_t* ctx,
         double minimum = 0;
         std::int64_t worst = -1;
         for (std::int64_t j = 1; j + 1 < d.p; ++j) {
-            std::vector<double> second;
+            second.clear();
             double sum = 0, count = 0;
             for (std::int64_t i = 0; i < d.n; ++i) {
                 if (d.valid(i, j)) {
@@ -664,7 +679,7 @@ n4m_status_t run_local_density(n4m_context_t* ctx,
         if (st != N4M_OK)
             throw std::invalid_argument("native LOF fit failed");
         std::vector<double> values(static_cast<std::size_t>(d.n));
-        st = novelty ? n4m_lof_score(lof.get(), d.x.data(), d.n, d.p, values.data())
+        st = novelty ? n4m_lof_score(lof.get(), d.x, d.n, d.p, values.data())
                      : n4m_lof_training_scores(lof.get(), values.data());
         if (st != N4M_OK)
             throw std::invalid_argument("native LOF score failed");
@@ -741,7 +756,7 @@ n4m_status_t run_pca_reference_qc(n4m_context_t* ctx,
             query_scores(static_cast<std::size_t>(n * k)), eigen(static_cast<std::size_t>(k));
         if (n4m_pp_flex_pca_state_apply(state.get(), x, nr, p, k, train_scores.data()) != N4M_OK
             || n4m_pp_flex_pca_state_apply(
-                   state.get(), query.x.data(), n, p, k, query_scores.data())
+                   state.get(), query.x, n, p, k, query_scores.data())
                    != N4M_OK)
             throw std::invalid_argument("native PCA projection failed");
         for (std::int64_t a = 0; a < k; ++a) {
@@ -788,7 +803,7 @@ n4m_status_t run_pca_reference_qc(n4m_context_t* ctx,
                 tout.set(i, tt, effective ? OK : DEGENERATE);
             }
         };
-        diagnostics(query.x.data(), n, query_scores, q, t2);
+        diagnostics(query.x, n, query_scores, q, t2);
         diagnostics(x, nr, train_scores, train_q, train_t2);
         for (const auto* signal : {&q, &t2, &train_q, &train_t2})
             signal->write(*out);

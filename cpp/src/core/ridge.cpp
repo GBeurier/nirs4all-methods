@@ -131,12 +131,16 @@ n4m_status_t ridge_from_product(const std::vector<double>& X, const std::vector<
     const std::int64_t order = dual ? rows : cols;
     const n4m_strided_t plain{X.data(), cols, 1};
     const n4m_strided_t transposed{X.data(), 1, cols};
-    // out += sign * X in, and out += X' in.
+    // out += sign * X in, and out = X' in (all destinations start at zero).
     const auto add_x = [&](double sign, const std::vector<double>& in, std::vector<double>& out) {
         return n4m_multiply_add(rows, targets, cols, sign, plain, {in.data(), targets, 1},
                                 out.data(), targets, N4M_WHOLE);
     };
     const auto add_xt = [&](const std::vector<double>& in, std::vector<double>& out) {
+        if (targets == 1) {
+            n4m_multiply_transposed_vector(X.data(), rows, cols, cols, in.data(), out.data());
+            return N4M_OK;
+        }
         return n4m_multiply_add(cols, targets, rows, 1.0, transposed, {in.data(), targets, 1},
                                 out.data(), targets, N4M_WHOLE);
     };

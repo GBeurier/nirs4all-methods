@@ -1024,6 +1024,9 @@ n4m_status_t run_finite_column_quantiles(n4m_context_t* ctx, const Params& param
     std::vector<std::int64_t> counts(cols, 0);
     std::vector<double> finite;
     finite.reserve(static_cast<std::size_t>(X.rows));
+    // For a few ordered quantiles, partition only the remaining upper tail.
+    const bool select = probabilities.size() <= 4 && X.rows >= 64 &&
+                        std::is_sorted(probabilities.begin(), probabilities.end());
     const auto* data = static_cast<const double*>(X.data);
     for (std::int64_t col = 0; col < X.cols; ++col) {
         finite.clear();
@@ -1033,21 +1036,22 @@ n4m_status_t run_finite_column_quantiles(n4m_context_t* ctx, const Params& param
         }
         counts[static_cast<std::size_t>(col)] = static_cast<std::int64_t>(finite.size());
         if (finite.empty()) continue;
-        std::sort(finite.begin(), finite.end());
+        if (!select) std::sort(finite.begin(), finite.end());
+        auto first = finite.begin();
         for (std::size_t q = 0; q < probabilities.size(); ++q) {
-            const double p = probabilities[q];
-            double value;
-            if (finite.size() == 1 || p == 0.0) value = finite.front();
-            else if (p == 1.0) value = finite.back();
-            else {
-                const double h = static_cast<double>(finite.size() - 1) * p;
-                const auto lo = static_cast<std::size_t>(std::floor(h));
-                const double fraction = h - static_cast<double>(lo);
-                // Exact nodes need no neighbour (including a rounded upper endpoint).
-                value = finite[lo];
-                if (fraction != 0.0 && lo + 1 < finite.size()) {
-                    value += fraction * (finite[lo + 1] - value);
-                }
+            const double h = static_cast<double>(finite.size() - 1) * probabilities[q];
+            const auto lo = static_cast<std::size_t>(std::floor(h));
+            const double fraction = h - static_cast<double>(lo);
+            if (select) {
+                const auto pivot = finite.begin() + static_cast<std::ptrdiff_t>(lo);
+                std::nth_element(first, pivot, finite.end());
+                first = pivot;  // repeated probabilities may need the same rank
+            }
+            double value = finite[lo];
+            if (fraction != 0.0 && lo + 1 < finite.size()) {
+                const double next = select ? *std::min_element(first + 1, finite.end())
+                                           : finite[lo + 1];
+                value += fraction * (next - value);
             }
             quantiles[q * cols + static_cast<std::size_t>(col)] = value;
         }

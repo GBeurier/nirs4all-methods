@@ -754,14 +754,15 @@ N4M_API n4m_status_t n4m_procedure_run(n4m_context_t* ctx, int32_t method_index,
         return N4M_ERR_INVALID_ARGUMENT;
     }
     return guarded(ctx, [&]() {
-        const Params defaults(*spec);
-        const Params& resolved = params != nullptr ? params->params : defaults;
-        const n4m_status_t param_status = resolved.validate(ctx);
-        if (param_status != N4M_OK) return param_status;
-        FitInputs in;
-        const n4m_status_t st = normalize_inputs(ctx, resolved, inputs, in);
-        if (st != N4M_OK) return st;
-        return spec->run(ctx, resolved, in, out);
+        const auto run = [&](const Params& resolved) {
+            const n4m_status_t param_status = resolved.validate(ctx);
+            if (param_status != N4M_OK) return param_status;
+            FitInputs in;
+            const n4m_status_t st = normalize_inputs(ctx, resolved, inputs, in);
+            if (st != N4M_OK) return st;
+            return spec->run(ctx, resolved, in, out);
+        };
+        return params ? run(params->params) : run(Params(*spec));
     });
 }
 

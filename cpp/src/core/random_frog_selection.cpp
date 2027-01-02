@@ -214,6 +214,9 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
     std::vector<double> visits(all.size(), 0.0);
     const auto lower = p.pls.components;
     auto fit = p.pls;
+    // The accepted support retains its fold score until the component cap changes.
+    Index scored_components = -1;
+    double current_mse = 0.0;
     for (Index iteration = 0; iteration < p.iterations; ++iteration) {
         const auto count = static_cast<Index>(active.size());
         const auto count_f = static_cast<double>(count);
@@ -260,12 +263,15 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
             Indices candidate;
             for (auto pos : ranking) candidate.push_back(explore[size(pos)]);
 
-            double current_mse = 0.0, candidate_mse = 0.0;
+            double candidate_mse = 0.0;
             fit.components = std::min(fit.components, count);
-            const auto current_columns = window_union(active, p.window_width, X.cols);
-            st = cross_validate(ctx, selpls::select_columns(X, current_columns), Y, fit,
-                                current_mse);
-            if (st != N4M_OK) return st;
+            if (scored_components != fit.components) {
+                const auto current_columns = window_union(active, p.window_width, X.cols);
+                st = cross_validate(ctx, selpls::select_columns(X, current_columns), Y, fit,
+                                    current_mse);
+                if (st != N4M_OK) return st;
+                scored_components = fit.components;
+            }
             fit.components = std::min(fit.components, proposed);
             const auto next_columns = window_union(candidate, p.window_width, X.cols);
             st = cross_validate(ctx, selpls::select_columns(X, next_columns), Y, fit,
@@ -278,7 +284,11 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
                 if (st != N4M_OK) return st;
                 accept = uniform < p.acceptance * current_mse / candidate_mse;
             }
-            if (accept) active = std::move(candidate);
+            if (accept) {
+                active = std::move(candidate);
+                current_mse = candidate_mse;
+                scored_components = fit.components;
+            }
         }
         for (auto j : active) ++visits[size(j)];
     }

@@ -342,6 +342,22 @@ n4m_status_t compute(const n4m_matrix_view_t& view,
     return N4M_OK;
 }
 
+n4m_status_t normalize_loss(const double* values, const double* baselines, int64_t n,
+                            std::vector<double>& ratios) {
+    if (n <= 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (n > kMaxScoreCells) return N4M_ERR_UNSUPPORTED;
+    ratios.resize(static_cast<size_t>(n));
+    for (int64_t i = 0; i < n; ++i) {
+        if (!std::isfinite(values[i]) || values[i] < 0 ||
+            !std::isfinite(baselines[i]) || baselines[i] <= 0)
+            return N4M_ERR_INVALID_ARGUMENT;
+        const double ratio = values[i] / baselines[i];
+        if (!std::isfinite(ratio)) return N4M_ERR_INVALID_ARGUMENT;
+        ratios[static_cast<size_t>(i)] = ratio;
+    }
+    return N4M_OK;
+}
+
 n4m_status_t relative_gain(const double* baseline,
                            const double* candidate,
                            const uint8_t* present,

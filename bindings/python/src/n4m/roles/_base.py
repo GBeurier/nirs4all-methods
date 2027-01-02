@@ -515,14 +515,17 @@ class NativeMethod(BaseEstimator):
 
     # -- construction -------------------------------------------------------
 
-    def _native_params(self, ctx: _Context, given=None) -> ctypes.c_void_p:
+    def _native_params(
+        self, ctx: _Context, given=None, *, index: ctypes.c_int32 | None = None
+    ) -> ctypes.c_void_p:
         """Native parameter values: all of them, or only the names in ``given``."""
         _validate_snv_role(self)
-        index = ctypes.c_int32()
-        check(
-            lib.n4m_method_find(self._method_id.encode(), ctypes.byref(index)),
-            self._method_id,
-        )
+        if index is None:
+            index = ctypes.c_int32()
+            check(
+                lib.n4m_method_find(self._method_id.encode(), ctypes.byref(index)),
+                self._method_id,
+            )
         params = ctypes.c_void_p()
         ctx.check(
             lib.n4m_params_create(ctx.handle, index, ctypes.byref(params)),
@@ -1101,7 +1104,7 @@ class _ProcedureBase(NativeMethod):
         )
         result = ctypes.c_void_p()
         with _Context() as ctx:
-            params = self._native_params(ctx)
+            params = self._native_params(ctx, index=index) if self._param_types else None
             try:
                 ctx.check(
                     lib.n4m_procedure_run(
@@ -1114,7 +1117,8 @@ class _ProcedureBase(NativeMethod):
                     type(self).__name__,
                 )
             finally:
-                lib.n4m_params_destroy(params)
+                if params is not None:
+                    lib.n4m_params_destroy(params)
         del keep
         try:
             return read(result)
@@ -1132,13 +1136,12 @@ def _result_entry(result: ctypes.c_void_p, name: bytes, kind: int):
             ),
             name.decode(),
         )
-        if rows.value * cols.value == 0:
-            return np.empty((rows.value, cols.value))
-        return (
-            np.ctypeslib.as_array(data, (rows.value * cols.value,))
-            .reshape(rows.value, cols.value)
-            .copy()
-        )
+        # Copy into the final NumPy allocation while the native owner is
+        # alive. No intermediate ctypes array type is needed for each shape.
+        array = np.empty((rows.value, cols.value), dtype=np.float64)
+        if array.size:
+            ctypes.memmove(array.ctypes.data, data, array.nbytes)
+        return array
     if kind == 3:
         value = ctypes.c_double()
         check(

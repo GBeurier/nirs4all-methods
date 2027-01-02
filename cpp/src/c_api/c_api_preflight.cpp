@@ -1298,6 +1298,18 @@ N4M_API n4m_status_t n4m_preflight_repeatability_compute(
     if (static_cast<uint64_t>(X->rows) > SIZE_MAX / static_cast<uint64_t>(X->cols))
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "repeatability mask size overflow");
     try {
+        // With complete data the group partition and the order of the
+        // group reductions are identical for every band.
+        struct Group { int64_t count = 0; long double mean = 0, m2 = 0; };
+        std::unordered_map<int64_t, size_t> index;
+        std::vector<size_t> membership;
+        std::vector<Group> groups;
+        if (!valid_mask) {
+            membership.reserve(static_cast<size_t>(X->rows));
+            for (int64_t i = 0; i < X->rows; ++i)
+                membership.push_back(index.emplace(group_ids[i], index.size()).first->second);
+            groups.resize(index.size());
+        }
         for (int64_t j = 0; j < X->cols; ++j) {
             double scale = 0.0;
             for (int64_t i = 0; i < X->rows; ++i) {
@@ -1311,15 +1323,27 @@ N4M_API n4m_status_t n4m_preflight_repeatability_compute(
                 scale = std::max(scale, std::abs(x));
             }
             if (scale == 0.0) scale = 1.0;
-            struct Group { int64_t count = 0; long double mean = 0, m2 = 0; };
-            std::unordered_map<int64_t, Group> groups;
+            if (valid_mask) {
+                index = std::unordered_map<int64_t, size_t>{};
+                groups.clear();
+            } else {
+                std::fill(groups.begin(), groups.end(), Group{});
+            }
             for (int64_t i = 0; i < X->rows; ++i) {
                 if (valid_mask &&
                     !valid_mask[static_cast<size_t>(i) * static_cast<size_t>(X->cols) +
                                 static_cast<size_t>(j)]) continue;
                 const long double x = static_cast<long double>(at(*X, i, j)) /
                                       static_cast<long double>(scale);
-                auto& g = groups[group_ids[i]];
+                size_t id;
+                if (valid_mask) {
+                    const auto entry = index.emplace(group_ids[i], index.size());
+                    if (entry.second) groups.emplace_back();
+                    id = entry.first->second;
+                } else {
+                    id = membership[static_cast<size_t>(i)];
+                }
+                auto& g = groups[id];
                 ++g.count;
                 const long double delta = x - g.mean;
                 g.mean += delta / g.count;
@@ -1330,8 +1354,8 @@ N4M_API n4m_status_t n4m_preflight_repeatability_compute(
             long double within = 0, grand = 0, between = 0;
             int64_t df_within = 0, total = 0, r = -1;
             bool balanced = true;
-            for (const auto& entry : groups) {
-                const auto& g = entry.second;
+            for (const auto& entry : index) {
+                const auto& g = groups[entry.second];
                 if (r < 0) r = g.count;
                 else if (g.count != r) balanced = false;
                 if (g.count >= 2) {
@@ -1350,8 +1374,8 @@ N4M_API n4m_status_t n4m_preflight_repeatability_compute(
             if (groups.size() < 2 || df_within == 0) continue;
             if (!balanced || r < 2) { band_status[j] = 2; continue; }
             const long double mean = grand / total;
-            for (const auto& entry : groups) {
-                const auto& g = entry.second;
+            for (const auto& entry : index) {
+                const auto& g = groups[entry.second];
                 const long double delta = g.mean - mean;
                 between += g.count * delta * delta;
             }
@@ -1453,15 +1477,20 @@ N4M_API n4m_status_t n4m_preflight_nearest_neighbors(
         // the order is decided exactly from sum_j (r_aj^2 - r_bj^2) -
         // 2 q_j (r_aj - r_bj) in an exact accumulator, so equal true distances
         // always tie-break by index and distinct ones never swap.
-        const auto distance = [&](int64_t i, int64_t h) {
-            double sum = 0.0, comp = 0.0;
+        constexpr int64_t lanes = 4;
+        const auto distances_to = [&](int64_t i, int64_t first, double* result) {
+            const int64_t count = std::min(lanes, reference->rows - first);
+            double sum[lanes] = {}, comp[lanes] = {};
             for (int64_t j = 0; j < query->cols; ++j) {
-                const double d = at(*query, i, j) - at(*reference, h, j);
-                const double sq = d * d, next = sum + sq;
-                comp += sum >= sq ? (sum - next) + sq : (sq - next) + sum;
-                sum = next;
+                const double x = at(*query, i, j);
+                for (int64_t l = 0; l < count; ++l) {
+                    const double d = x - at(*reference, first + l, j);
+                    const double sq = d * d, next = sum[l] + sq;
+                    comp[l] += (std::max(sum[l], sq) - next) + std::min(sum[l], sq);
+                    sum[l] = next;
+                }
             }
-            return std::sqrt(sum + comp);
+            for (int64_t l = 0; l < count; ++l) result[l] = std::sqrt(sum[l] + comp[l]);
         };
         const auto closer = [&](int64_t i, int64_t a, double da, int64_t b, double db) {
             if (da < db * (1.0 - 0x1p-45)) return true;
@@ -1483,9 +1512,11 @@ N4M_API n4m_status_t n4m_preflight_nearest_neighbors(
             for (int32_t a = 0; a < k; ++a) {
                 indices[i * k + a] = -1; distances[i * k + a] = nan_value;
             }
+            double batch[lanes];
             for (int64_t h = 0; h < reference->rows; ++h) {
+                if (h % lanes == 0) distances_to(i, h, batch);
                 if (query_groups && query_groups[i] == reference_groups[h]) continue;
-                const double d = distance(i, h);
+                const double d = batch[h % lanes];
                 int32_t pos = 0;
                 while (pos < k && indices[i * k + pos] >= 0 &&
                        closer(i, indices[i * k + pos], distances[i * k + pos], h, d)) ++pos;
@@ -1827,25 +1858,24 @@ N4M_API n4m_status_t n4m_linear_sum_assignment(
                     "assignment exceeds its 256 MiB memory budget");
     // NaN and -inf (after negation when maximizing) are invalid as in SciPy;
     // +inf marks a forbidden pair and is not a numerical value.
-    DomainRange domain;
-    for (int64_t i = 0; i < rows; ++i) for (int64_t j = 0; j < cols; ++j) {
-        const double v = at(*cost, i, j);
-        if (std::isnan(v) || (std::isinf(v) && (v > 0) == (maximize != 0)))
-            return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "assignment cost contains NaN or -inf");
-        if (std::isfinite(v)) domain.add(v);
-    }
-    if (!domain.inside()) return fail(ctx, N4M_ERR_UNSUPPORTED, domain_message);
     try {
-        std::vector<double> data(static_cast<size_t>(rows) * static_cast<size_t>(cols));
-        for (int64_t i = 0; i < rows; ++i) for (int64_t j = 0; j < cols; ++j)
-            data[static_cast<size_t>(i) * static_cast<size_t>(cols) + static_cast<size_t>(j)] =
-                at(*cost, i, j);
-        *n_assigned = 0;
+        std::vector<double> storage;
+        const auto* data = static_cast<const double*>(cost->data);
+        if (cost->col_stride != 1 || cost->row_stride != cols) {
+            storage.resize(static_cast<size_t>(rows) * static_cast<size_t>(cols));
+            for (int64_t i = 0; i < rows; ++i)
+                for (int64_t j = 0; j < cols; ++j)
+                    storage[static_cast<size_t>(i * cols + j)] = at(*cost, i, j);
+            data = storage.data();
+        }
         const auto status = ::n4m::core::lsap::solve(static_cast<size_t>(rows),
-                                                      static_cast<size_t>(cols), data.data(),
+                                                      static_cast<size_t>(cols), data,
                                                       maximize != 0, row_ind, col_ind);
         if (status == ::n4m::core::lsap::Status::invalid)
             return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "assignment cost contains NaN or -inf");
+        if (status == ::n4m::core::lsap::Status::outside_domain)
+            return fail(ctx, N4M_ERR_UNSUPPORTED, domain_message);
+        *n_assigned = 0;
         if (status == ::n4m::core::lsap::Status::infeasible)
             return fail(ctx, N4M_ERR_NUMERICAL_FAILURE, "assignment cost matrix is infeasible");
         if (status == ::n4m::core::lsap::Status::overflow)
@@ -2086,9 +2116,11 @@ N4M_API n4m_status_t n4m_preflight_noise_proxy_compute(
         int64_t pooled_count = 0;
         std::fill(band_counts, band_counts + p, int64_t{0});
         for (int64_t i = 0; i < n; ++i) {
-            invalid_prefix[0] = 0;
-            for (int64_t j = 0; j < p; ++j)
-                invalid_prefix[sz(j) + 1] = invalid_prefix[sz(j)] + (valid(i, j) ? 0 : 1);
+            if (valid_mask) {
+                invalid_prefix[0] = 0;
+                for (int64_t j = 0; j < p; ++j)
+                    invalid_prefix[sz(j) + 1] = invalid_prefix[sz(j)] + (valid(i, j) ? 0 : 1);
+            }
             for (int64_t j = h; j < p - h; ++j) {
                 if (invalid_prefix[sz(j + h) + 1] != invalid_prefix[sz(j - h)]) continue;
                 const double xj = at(*X, i, j);
@@ -2097,9 +2129,11 @@ N4M_API n4m_status_t n4m_preflight_noise_proxy_compute(
                     const DD s1 = dd_two_sum(2.0 * xj, -at(*X, i, j + q));
                     const DD s2 = dd_two_sum(s1.hi, -at(*X, i, j - q));
                     const DD& w = weight[sz(q)];
-                    r = dd_add(r, dd_mul(w, {s2.hi, 0.0}));
-                    r = dd_add(r, dd_mul(w, {s2.lo, 0.0}));
-                    r = dd_add(r, dd_mul(w, {s1.lo, 0.0}));
+                    // TwoSum often subtracts exactly. A zero low part
+                    // contributes nothing to the normalized DD accumulator.
+                    r = dd_add(r, dd_mul(w, s2.hi));
+                    if (s2.lo != 0.0) r = dd_add(r, dd_mul(w, s2.lo));
+                    if (s1.lo != 0.0) r = dd_add(r, dd_mul(w, s1.lo));
                 }
                 const double res = r.hi + r.lo;
                 ++band_counts[j];
@@ -2154,20 +2188,29 @@ N4M_API n4m_status_t n4m_preflight_snv_compute(
         }
         if (std::find(members.begin(), members.end(), int64_t{0}) != members.end())
             return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "empty SNV group");
-        std::vector<double> data(sz(n) * sz(p)), z(sz(n) * sz(p)), row_bound(sz(n));
+        const bool contiguous = X->col_stride == 1 && X->row_stride == p;
+        std::vector<double> data(contiguous ? 0 : sz(n) * sz(p)), z(sz(n) * sz(p)), row_bound(sz(n));
         for (int64_t i = 0; i < n; ++i) {
             DomainRange scan;
             for (int64_t j = 0; j < p; ++j) {
                 const double x = at(*X, i, j);
                 if (!std::isfinite(x)) return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "nonfinite SNV input");
                 scan.add(x);
-                data[sz(i) * sz(p) + sz(j)] = x;
+                if (!contiguous) data[sz(i) * sz(p) + sz(j)] = x;
             }
             if (!scan.inside()) return fail(ctx, N4M_ERR_UNSUPPORTED, domain_message);
         }
-        const auto st = n4m_pp_snv_apply_bounded(state, data.data(), n, p, z.data(),
+        const auto* source = contiguous ? static_cast<const double*>(X->data) : data.data();
+        const auto st = n4m_pp_snv_apply_bounded(state, source, n, p, z.data(),
                                                  row_bound.data());
         if (st != N4M_OK) return fail(ctx, st, "SNV is not representable for a row");
+        if (!group_ids) {
+            for (int64_t i = 0; i < n; ++i) {
+                for (int64_t j = 0; j < p; ++j) put(*out, i, j, z[sz(i) * sz(p) + sz(j)]);
+                error_bounds[i] = std::max(0.0, row_bound[sz(i)]);
+            }
+            return N4M_OK;
+        }
         // Equal-weight group means of the SNV rows, compensated per band.
         // Bound: max member bound + (4u + 2 r u^2) max member |z| for r > 1.
         constexpr double u = 0x1p-53;

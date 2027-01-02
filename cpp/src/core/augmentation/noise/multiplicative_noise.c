@@ -62,9 +62,13 @@ n4m_status_t n4m_aug_multiplicative_noise_run(
     for (int64_t i = 0; i < rows; ++i) {
         const size_t start = batch ? 0u : (size_t)i * stride;
         const size_t off = (size_t)i * (size_t)cols;
-        for (int64_t j = 0; j < cols; ++j) {
-            const double gain = 1.0 + sigma_gain * eps[start + (per_channel ? (size_t)j : 0u)];
-            out[off + (size_t)j] = X[off + (size_t)j] * gain;
+        if (per_channel) {
+            for (size_t j = 0; j < (size_t)cols; ++j)
+                out[off + j] = X[off + j] * (1.0 + sigma_gain * eps[start + j]);
+        } else {
+            const double gain = 1.0 + sigma_gain * eps[start];
+            for (size_t j = 0; j < (size_t)cols; ++j)
+                out[off + j] = X[off + j] * gain;
         }
     }
 

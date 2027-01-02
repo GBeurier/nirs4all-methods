@@ -52,9 +52,8 @@ n4m_status_t linear_shap(n4m_context_t* ctx, const n4m_matrix_view_t* X,
                     "output buffers are smaller than n_rows * n_groups * n_outputs "
                     "(attributions) or n_rows * n_outputs (expected, predictions)");
     }
-    std::vector<double> x;
     std::vector<double> beta;
-    if (!copy_finite_rowmajor(*X, x) || !copy_finite_rowmajor(*coefficients, beta)) {
+    if (!copy_finite_rowmajor(*coefficients, beta)) {
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "X and coefficients must be finite");
     }
     const auto R = static_cast<std::size_t>(X->rows);
@@ -86,21 +85,21 @@ n4m_status_t linear_shap(n4m_context_t* ctx, const n4m_matrix_view_t* X,
     std::vector<double> phi(R * G * O, 0.0);
     std::vector<double> pred(R * O, 0.0);
     for (std::size_t r = 0; r < R; ++r) {
-        const double* xr = &x[r * F];
+        const auto* xr = static_cast<const double*>(X->data) + r * static_cast<std::size_t>(X->row_stride);
+        const auto stride = static_cast<std::size_t>(X->col_stride);
         double* phi_r = &phi[r * G * O];
+        double* pred_r = &pred[r * O];
+        std::copy(base.begin(), base.end(), pred_r);
         for (std::size_t j = 0; j < F; ++j) {
-            const double dx = xr[j] - reference[j];
+            const double value = xr[j * stride];
+            if (!std::isfinite(value))
+                return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "X and coefficients must be finite");
+            const double dx = value - reference[j];
             const std::size_t g = group_of_feature[j];
             for (std::size_t o = 0; o < O; ++o) {
                 phi_r[g * O + o] += beta[j * O + o] * dx;
+                pred_r[o] += value * beta[j * O + o];
             }
-        }
-        for (std::size_t o = 0; o < O; ++o) {
-            double sum = base[o];
-            for (std::size_t j = 0; j < F; ++j) {
-                sum += xr[j] * beta[j * O + o];
-            }
-            pred[r * O + o] = sum;
         }
     }
     std::copy(phi.begin(), phi.end(), attributions);
