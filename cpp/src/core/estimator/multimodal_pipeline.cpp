@@ -535,7 +535,7 @@ static n4m_status_t save_sources(n4m_context_t* ctx, const Pipeline& pipeline,
 n4m_status_t save(n4m_context_t* ctx, const Pipeline& pipeline, std::vector<unsigned char>& bytes) {
     if (!pipeline.fitted) return error(ctx, "multimodal pipeline is not fitted", N4M_ERR_NOT_FITTED);
     bytes = {'N', '4', 'M', 'F'}; Writer out{bytes};
-    out.u32(1); out.u32(N4M_ABI_VERSION_MAJOR); out.u32(N4M_ABI_VERSION_MINOR); out.u32(N4M_ABI_VERSION_PATCH);
+    out.u32(1); out.u32(N4M_ABI_VERSION_MAJOR); out.u32(n4m::core::matrix_state_minor()); out.u32(N4M_ABI_VERSION_PATCH);
     std::vector<unsigned char> recipe; recipe_bytes(pipeline, recipe); out.block(recipe.data(), recipe.size());
     const auto limit = static_cast<std::size_t>(std::min<std::uint64_t>(ctx->max_state_bytes(), kMaxBytes));
     if (bytes.size() + 8 > limit) return error(ctx, "multimodal state exceeds byte limit");
@@ -758,7 +758,7 @@ n4m_status_t classifier_save(n4m_context_t* ctx, const Classifier& pipeline,
     if (status != N4M_OK) return status;
     bytes = {'N', '4', 'M', 'C'};
     Writer out{bytes};
-    out.u32(1); out.u32(N4M_ABI_VERSION_MAJOR); out.u32(N4M_ABI_VERSION_MINOR); out.u32(N4M_ABI_VERSION_PATCH);
+    out.u32(1); out.u32(N4M_ABI_VERSION_MAJOR); out.u32(n4m::core::matrix_state_minor()); out.u32(N4M_ABI_VERSION_PATCH);
     std::vector<unsigned char> recipe;
     classifier_recipe_bytes(pipeline, recipe);
     out.block(recipe.data(), recipe.size());

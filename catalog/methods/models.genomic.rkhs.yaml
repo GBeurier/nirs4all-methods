@@ -44,6 +44,8 @@ estimator:
   adapter: "rkhs"
   roles: "[regressor]"
   state: "genomic"
+  queries:
+    predict: "[X]"
   inputs:
     y: "required"
     sample_weight: "optional"

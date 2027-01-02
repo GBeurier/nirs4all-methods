@@ -333,6 +333,23 @@ def examples(method: dict) -> list[dict[str, str]]:
     if not role:
         return _direct(method, binding)
     name, line = _classes()[key]
+    if role.get("x_required") is False:
+        hint = "Use one response and one genotype label per plot, with repeated plots per genotype."
+        py = """model = MixedModel(random="~ genotype")
+model.fit(y=yield_train, factors={"genotype": genotype})
+predictions = model.query("predict", classify="genotype")"""
+        js = """const model = new n4m.MixedModel({ random: "~ genotype" });
+let predictions;
+try {
+  model.fit(null, yieldTrain, { factors: { genotype } });
+  predictions = model.query("predict", { classify: "genotype" });
+} finally {
+  model.dispose();
+}"""
+        return [
+            _python(binding, f"{name}.fit(y=yield_train, factors=...)", py, hint),
+            _javascript(f"{_ROLES}#L{line}", f"{name}.fit(null, yieldTrain, inputs)", js, hint),
+        ]
     task = role["roles"].strip("[]").split(", ")[0]
     train = role["kind"] == "estimator" or task == "augmenter"
     x, y = ("X_train", "y_train") if train else ("X", "y")

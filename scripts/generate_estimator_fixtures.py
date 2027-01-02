@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the cross-language N4ME fixture of the generic estimator roles.
 
-Every estimator of the native manifest is fitted once on a fixed synthetic
+Every X-based estimator of the native manifest is fitted once on a fixed synthetic
 dataset; the fixture stores its N4ME bytes, the held-out rows and the native
 outputs of its roles (predictions, transformed rows, selected columns, class
 labels, decision scores and probabilities). The R, JS/WASM and Rust suites
@@ -308,7 +308,8 @@ def build_fixture() -> dict:
         if not issubclass(cls, roles.NativeEstimator)
     ]
     cases = []
-    for method_id in sorted(_REGISTRY):
+    labelled = {m["method_id"] for m in roles.manifest()["methods"] if not m.get("x_required", True)}
+    for method_id in sorted(_REGISTRY.keys() - labelled):
         cls = _REGISTRY[method_id]
         if not issubclass(cls, roles.NativeEstimator):
             continue  # procedures have no fitted state
@@ -356,7 +357,8 @@ def build_fixture() -> dict:
                 case["predict_proba"] = est.predict_proba(X_test).tolist()
         cases.append(case)
     return {
-        "abi": ".".join(map(str, n4m.abi_version())),
+        # X-based N4ME states keep the 2.32 wire ABI in 2.33.
+        "abi": "2.32.0" if n4m.abi_version()[:2] == (2, 33) else ".".join(map(str, n4m.abi_version())),
         "x_train": X.tolist(),
         "y_train": y.tolist(),
         "labels_train": labels.tolist(),

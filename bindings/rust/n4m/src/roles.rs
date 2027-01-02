@@ -35,7 +35,7 @@ const EXPORT_ALLOW_TRAINING_ROWS: u32 = 1 << 0;
 c_enum!(MethodKind { Estimator=1, Procedure=2 });
 c_enum!(InputRequirement { None=0, Optional=1, Required=2 });
 c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8, ExternalParameter=9, Draws=10 });
-c_enum!(ParamType { Int=1, Double=2, Bool=3, Enum=4, IntArray=5, DoubleArray=6 });
+c_enum!(ParamType { Int=1, Double=2, Bool=3, Enum=4, IntArray=5, DoubleArray=6, String=7 });
 c_enum!(ResultEntryKind { DoubleMatrix=0, IntVector=1, Int64Vector=2, Scalar=3, StringVector=4 });
 
 /// A parameter value, typed as the manifest declares it.
@@ -46,6 +46,7 @@ pub enum ParamValue {
     Double(f64),
     Bool(bool),
     Enum(String),
+    String(String),
     IntArray(Vec<i64>),
     DoubleArray(Vec<f64>),
 }
@@ -311,6 +312,14 @@ fn default_value(
         )
     };
     Ok(match param_type {
+        ParamType::String => {
+            let mut s = ptr::null();
+            check(
+                unsafe { n4m_method_param_default_string(index, param, &mut s) },
+                None,
+            )?;
+            ParamValue::String(static_str(s)?)
+        }
         ParamType::Int => ParamValue::Int(single(ints()?)?),
         ParamType::Bool => ParamValue::Bool(single(ints()?)? != 0),
         ParamType::Enum => {
@@ -405,6 +414,21 @@ impl Params {
             n4m_params_set_bool(p, key, i32::from(value))
         })
     }
+    pub fn set_string(&mut self, name: &str, value: &str) -> Result<&mut Self, Error> {
+        let v = cstring(value, "string value")?;
+        self.setter(name, |p, key| unsafe {
+            n4m_params_set_string(p, key, v.as_ptr())
+        })
+    }
+    pub fn get_string(&self, name: &str) -> Result<String, Error> {
+        let key = cstring(name, "parameter")?;
+        let mut v = ptr::null();
+        check(
+            unsafe { n4m_params_get_string(self.ptr(), key.as_ptr(), &mut v) },
+            None,
+        )?;
+        static_str(v)
+    }
     pub fn set_enum(&mut self, name: &str, choice: &str) -> Result<&mut Self, Error> {
         let choice = cstring(choice, "enum choice")?;
         self.setter(name, |p, key| unsafe {
@@ -427,6 +451,7 @@ impl Params {
             ParamValue::Int(v) => self.set_int(name, *v),
             ParamValue::Double(v) => self.set_double(name, *v),
             ParamValue::Bool(v) => self.set_bool(name, *v),
+            ParamValue::String(v) => self.set_string(name, v),
             ParamValue::Enum(v) => self.set_enum(name, v),
             ParamValue::IntArray(v) => self.set_int_array(name, v),
             ParamValue::DoubleArray(v) => self.set_double_array(name, v),
@@ -493,12 +518,78 @@ impl Drop for Params {
     }
 }
 
-/// Data of one fit or procedure run (`n4m_fit_inputs_v1_t`). Only `X` is
-/// mandatory; the manifest decides which other inputs a method requires,
+/// Owned labels and codes, borrowing only numeric matrices.
+#[derive(Debug)]
+pub struct NamedInput<'a> {
+    kind: i32,
+    name: CString,
+    rows: Vec<CString>,
+    cols: Vec<CString>,
+    codes: Vec<i64>,
+    matrix: Option<MatrixRef<'a>>,
+}
+impl<'a> NamedInput<'a> {
+    pub fn factor(name: &str, labels: &[&str]) -> Result<Self, Error> {
+        let mut rows = labels.to_vec();
+        rows.sort_unstable();
+        rows.dedup();
+        let codes = labels
+            .iter()
+            .map(|x| rows.binary_search(x).unwrap() as i64)
+            .collect();
+        Ok(Self {
+            kind: 1,
+            name: cstring(name, "name")?,
+            rows: c_strings(&rows)?.0,
+            cols: vec![],
+            codes,
+            matrix: None,
+        })
+    }
+    pub fn classify(value: &str) -> Result<Self, Error> {
+        Self::factor(".classify", &[value])
+    }
+    pub fn formula(value: &str) -> Result<Self, Error> {
+        Self::factor(".formula", &[value])
+    }
+    fn numeric(
+        kind: i32,
+        name: &str,
+        m: MatrixRef<'a>,
+        rows: &[&str],
+        cols: &[&str],
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            kind,
+            name: cstring(name, "name")?,
+            rows: c_strings(rows)?.0,
+            cols: c_strings(cols)?.0,
+            codes: vec![],
+            matrix: Some(m),
+        })
+    }
+    pub fn covariate(name: &str, m: MatrixRef<'a>) -> Result<Self, Error> {
+        Self::numeric(2, name, m, &[], &[])
+    }
+    pub fn table(
+        name: &str,
+        m: MatrixRef<'a>,
+        rows: &[&str],
+        cols: &[&str],
+    ) -> Result<Self, Error> {
+        Self::numeric(3, name, m, rows, cols)
+    }
+    pub fn kernel(name: &str, m: MatrixRef<'a>, ids: &[&str]) -> Result<Self, Error> {
+        Self::numeric(4, name, m, ids, &[])
+    }
+}
+
+/// Data of a fit, procedure or query. The manifest decides which inputs a method requires,
 /// accepts or refuses, and the native core enforces it.
 #[derive(Debug, Clone, Copy)]
 pub struct FitInputs<'a> {
-    x: MatrixRef<'a>,
+    x: Option<MatrixRef<'a>>,
+    named: &'a [NamedInput<'a>],
     y: Option<MatrixRef<'a>>,
     labels: Option<&'a [i64]>,
     sample_weight: Option<&'a [f64]>,
@@ -514,7 +605,18 @@ pub struct FitInputs<'a> {
 impl<'a> FitInputs<'a> {
     pub fn new(x: MatrixRef<'a>) -> Self {
         Self {
-            x,
+            x: Some(x),
+            ..Self::without_x()
+        }
+    }
+    pub fn named(mut self, named: &'a [NamedInput<'a>]) -> Self {
+        self.named = named;
+        self
+    }
+    pub fn without_x() -> Self {
+        Self {
+            x: None,
+            named: &[],
             y: None,
             labels: None,
             sample_weight: None,
@@ -588,7 +690,34 @@ impl<'a> FitInputs<'a> {
         fn parts<T>(values: Option<&[T]>) -> (*const T, i64) {
             values.map_or((ptr::null(), 0), |v| (v.as_ptr(), v.len() as i64))
         }
-        let x = self.x.raw();
+        let x = self.x.map(MatrixRef::raw);
+        let strings = |v: &Vec<CString>| v.iter().map(|s| s.as_ptr()).collect::<Vec<_>>();
+        let mut views = Vec::with_capacity(self.named.len());
+        let mut labels = Vec::with_capacity(self.named.len());
+        let mut named = Vec::with_capacity(self.named.len());
+        for v in self.named {
+            views.push(v.matrix.map(MatrixRef::raw).unwrap_or_else(|| MatrixView {
+                data: v.codes.as_ptr().cast_mut().cast(),
+                rows: v.codes.len() as i64,
+                cols: 1,
+                row_stride: 1,
+                col_stride: 1,
+                dtype: 4,
+                reserved0: 0,
+            }));
+            labels.push((strings(&v.rows), strings(&v.cols)));
+            let (r, c) = labels.last().unwrap();
+            named.push(NamedInputRaw {
+                struct_size: mem::size_of::<NamedInputRaw>() as u32,
+                kind: v.kind,
+                name: v.name.as_ptr(),
+                matrix: views.last().unwrap(),
+                row_ids: r.as_ptr(),
+                n_row_ids: r.len() as i64,
+                column_ids: c.as_ptr(),
+                n_column_ids: c.len() as i64,
+            });
+        }
         let y = self.y.map(MatrixRef::raw);
         let x_target = self.x_target.map(MatrixRef::raw);
         let (labels, n_labels) = parts(self.labels);
@@ -615,7 +744,9 @@ impl<'a> FitInputs<'a> {
         let view = |v: &Option<MatrixView>| v.as_ref().map_or(ptr::null(), |v| v as *const _);
         call(&FitInputsV1Raw {
             struct_size: mem::size_of::<FitInputsV1Raw>() as u32,
-            x: &x,
+            x: view(&x),
+            named: named.as_ptr(),
+            n_named: named.len() as i64,
             y: view(&y),
             labels,
             n_labels,
@@ -766,6 +897,20 @@ impl Estimator {
         let status =
             inputs.with_raw(|raw| unsafe { n4m_estimator_fit(ctx.ptr(), self.ptr(), raw) });
         check(status, Some(ctx.ptr()))
+    }
+    pub fn query(
+        &self,
+        ctx: &Context,
+        operation: &str,
+        inputs: &FitInputs<'_>,
+    ) -> Result<MethodResult, Error> {
+        let op = cstring(operation, "operation")?;
+        let mut raw = ptr::null_mut();
+        let status = inputs.with_raw(|data| unsafe {
+            n4m_estimator_query(ctx.ptr(), self.ptr(), op.as_ptr(), data, &mut raw)
+        });
+        check(status, Some(ctx.ptr()))?;
+        MethodResult::from_owned(raw, ctx)
     }
     /// Last fit diagnostics, borrowed until the next fit. Imported state has no diagnostics.
     pub fn fit_result(&self) -> Result<Option<BorrowedMethodResult<'_>>, Error> {
@@ -1491,10 +1636,17 @@ impl RolePipeline {
         names: Option<&[&str]>,
     ) -> Result<Matrix, Error> {
         let cols = self.width(|p, out| unsafe { n4m_role_pipeline_transform_cols(p, out) })?;
-        self.check_features(ctx, inputs.x.cols(), names)?;
+        self.check_features(
+            ctx,
+            inputs
+                .x
+                .ok_or_else(|| invalid("pipeline requires X"))?
+                .cols(),
+            names,
+        )?;
         inputs.with_raw(|raw| {
             matrix_output(
-                inputs.x.rows(),
+                inputs.x.unwrap().rows(),
                 cols,
                 |out| unsafe {
                     n4m_role_pipeline_transform_with_inputs(ctx.ptr(), self.ptr(), raw, out)

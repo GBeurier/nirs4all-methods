@@ -152,12 +152,45 @@
 }
 
 # Optional fit inputs checked against X; NULL entries are dropped.
-.n4m_fit_inputs <- function(X, inputs) {
+.n4m_named <- function(factors, covariates, tables, kernels) {
+  groups <- list(factors, covariates, tables, kernels)
+  out <- list()
+  for (kind in seq_along(groups)) {
+    group <- groups[[kind]]
+    if (!length(group)) next
+    if (!is.list(group) || is.null(names(group)) || anyDuplicated(names(group)))
+      stop("expected a named list or data frame with unique names")
+    for (name in names(group)) {
+      v <- group[[name]]
+      rows <- cols <- character()
+      if (kind == 1L) {
+        if (anyNA(v)) stop("missing level in ", name)
+        rows <- if (is.factor(v)) levels(v) else sort(unique(enc2utf8(as.character(v))), method = "radix")
+        v <- matrix(as.double(match(as.character(v), rows) - 1L))
+      } else {
+        if (kind >= 3L && is.list(v) && !is.data.frame(v)) {
+          rows <- v[[1L]]
+          if (length(v) == 3L) cols <- v[[2L]]
+          v <- v[[length(v)]]
+        } else if (kind >= 3L && !is.null(rownames(v))) {
+          rows <- rownames(v)
+          cols <- colnames(v)
+        }
+        if (!is.numeric(v) || is.factor(v)) stop(name, " must be numeric")
+        v <- as.matrix(v)
+        storage.mode(v) <- "double"
+      }
+      out[[length(out) + 1L]] <- list(kind, name, v, as.character(rows), as.character(cols))
+    }
+  }
+  out
+}
+
+.n4m_fit_inputs <- function(X, inputs, n = nrow(X)) {
   .n4m_check_keys(names(inputs), c("labels", "sample_weight", "groups", "feature_groups",
                                   "blocks", "axis", "X_target", "fold_ids",
-                                  "external_parameter", "draws"), "unknown fit input")
+                                  "external_parameter", "draws", "named"), "unknown fit input")
   inputs <- inputs[!vapply(inputs, is.null, logical(1))]
-  n <- nrow(X)
   p <- ncol(X)
   rows <- "one per row of X"
   for (name in intersect(c("labels", "groups", "fold_ids"), names(inputs))) {
@@ -261,7 +294,7 @@ NULL
 
 #' @rdname n4m_estimator_roles
 #' @export
-n4m_estimator_fit <- function(object, X, y = NULL, ...) {
+n4m_estimator_fit <- function(object, X = NULL, y = NULL, ...) {
   # Check names before S3 dispatch would partially match a fit input.
   # The native declaration determines which inputs the selected method uses.
   fit <- if (inherits(object, "n4m_estimator")) {
@@ -278,12 +311,14 @@ n4m_estimator_fit <- function(object, X, y = NULL, ...) {
 
 #' @rdname n4m_estimator_roles
 #' @export
-n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight = NULL, groups = NULL,
+n4m_estimator_fit.n4m_estimator <- function(object, X = NULL, y = NULL, sample_weight = NULL, groups = NULL,
                                   feature_groups = NULL, blocks = NULL, axis = NULL,
                                   X_target = NULL, fold_ids = NULL,
-                                  external_parameter = NULL, draws = NULL, ...) {
+                                  external_parameter = NULL, draws = NULL, factors = NULL,
+                                  covariates = NULL, tables = NULL, kernels = NULL, ...) {
   if (...length()) stop("unexpected fit input", call. = FALSE)
-  X <- .n4m_as_matrix(X)
+  if (!is.null(X)) X <- .n4m_as_matrix(X)
+  n <- if (is.null(X)) max(NROW(y), length(sample_weight)) else nrow(X)
   levels <- NULL
   labels <- NULL
   if (inherits(object, "n4m_classifier") && !is.null(y)) {
@@ -295,13 +330,14 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
     levels <- encoded$levels
     y <- NULL
   }
-  y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, nrow(X))
-  inputs <- .n4m_fit_inputs(X, list(labels = labels, sample_weight = sample_weight,
+  y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, n)
+  named <- .n4m_named(factors, covariates, tables, kernels)
+  inputs <- .n4m_fit_inputs(X, list(named = named, labels = labels, sample_weight = sample_weight,
                                     groups = groups, feature_groups = feature_groups,
                                     blocks = blocks, axis = axis, X_target = X_target,
                                     fold_ids = fold_ids,
                                     external_parameter = external_parameter,
-                                    draws = draws))
+                                    draws = draws), n)
   params <- object$params[!vapply(object$params, is.null, logical(1))]
   pointer <- .Call("r_n4m_estimator_fit", object$method_id, params, X, y_matrix,
                    inputs, PACKAGE = "n4m")
@@ -325,7 +361,31 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
 
 #' @rdname n4m_estimator_roles
 #' @export
-predict.n4m_regressor <- function(object, newdata, ...) {
+n4m_estimator_query <- function(object, operation, X = NULL, factors = NULL,
+                                covariates = NULL, tables = NULL, kernels = NULL,
+                                classify = NULL, formula = NULL, levels = NULL,
+                                sed = FALSE, vcov = FALSE) {
+  if (!is.null(classify)) factors[[".classify"]] <- classify
+  if (!is.null(formula)) factors[[".formula"]] <- .n4m_formula_text(formula)
+  for (name in names(levels)) {
+    v <- levels[[name]]
+    if (is.numeric(v)) covariates[[name]] <- v else factors[[name]] <- v
+  }
+  if (!is.null(X)) X <- .n4m_as_matrix(X)
+  named <- .n4m_named(factors, covariates, tables, kernels)
+  .Call("r_n4m_estimator_query", .n4m_pointer(object), operation, X,
+        list(named = named), PACKAGE = "n4m")
+}
+
+predict.n4m_regressor <- function(object, newdata = NULL, ...) {
+  if (is.null(newdata)) {
+    args <- list(...)
+    out <- n4m_estimator_query(object, "predict", ...)
+    if (is.null(args$classify)) return(drop(out$mean))
+    out$pvals <- data.frame(level = out$levels, predicted.value = drop(out$mean),
+                            std.error = drop(out$std_error), status = out$status)
+    return(out)
+  }
   if (...length()) .n4m_check_dots("unexpected prediction input", character(), ...)
   out <- .Call("r_n4m_estimator_predict", .n4m_pointer(object), .n4m_as_matrix(newdata),
                PACKAGE = "n4m")
@@ -615,4 +675,62 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
                   feature_group, count, PACKAGE = "n4m")
   list(attributions = aperm(result[[1]], c(3, 2, 1)), expected = t(result[[2]]),
        predictions = t(result[[3]]))
+}
+
+.n4m_formula_text <- function(x) {
+  if (inherits(x, "formula")) paste(deparse(x, width.cutoff = 500L), collapse = " ") else x
+}
+
+# Resolve bare matrix names in a formula's environment. Never evaluate a call
+# in the formula. Its syntax and all design decisions belong to the native parser.
+.n4m_formula_estimator <- function(id, roles, params, data, kernels, weights, tables) {
+  object <- .n4m_estimator(id, roles, lapply(params, .n4m_formula_text))
+  if (is.null(data)) return(object)
+  contrasts <- list()
+  visit <- function(node, env, depth = 0L) {
+    if (depth > 48L) stop("formula nesting too deep")
+    if (!is.call(node)) return()
+    fun <- node[[1L]]
+    args <- as.list(node)[-1L]
+    vm <- identical(fun, as.name("vm"))
+    if (vm || identical(fun, as.name("C"))) {
+      arg <- args[[if (vm) "source" else "contr"]]
+      if (is.null(arg) && length(args) >= 2L &&
+          (is.null(names(args)) || !nzchar(names(args)[2L])))
+        arg <- args[[2L]]
+      if (is.symbol(arg)) {
+        key <- as.character(arg)
+        source <- env
+        while (!identical(source, emptyenv()) && !exists(key, source, inherits = FALSE))
+          source <- parent.env(source)
+        if (!identical(source, emptyenv()) && !bindingIsActive(key, source)) {
+          if (vm && is.null(kernels[[key]]))
+            kernels[[key]] <<- get(key, source, inherits = FALSE)
+          if (!vm) contrasts[[key]] <<- get(key, source, inherits = FALSE)
+        }
+      }
+    }
+    for (a in args) visit(a, env, depth + 1L)
+  }
+  for (f in list(params$fixed, params$random))
+    if (inherits(f, "formula")) visit(f, environment(f))
+  for (i in seq_along(kernels)) {
+    if (isTRUE(attr(kernels[[i]], "INVERSE")))
+      names(kernels)[i] <- paste0(".inverse.", names(kernels)[i])
+  }
+  if (is.character(weights)) {
+    if (length(weights) != 1L || !weights %in% names(data)) stop("unknown weights column")
+    weights <- data[[weights]]
+  }
+  numeric <- vapply(data, is.numeric, logical(1))
+  names(data) <- paste0(".data.", names(data))
+  n4m_estimator_fit(object, factors = data[!numeric], covariates = c(as.list(data[numeric]), contrasts),
+                    kernels = kernels, tables = tables, sample_weight = weights)
+}
+
+#' Estimate a function of fitted variances with its delta standard error.
+#' @export
+vpredict <- function(object, formula) {
+  out <- n4m_estimator_query(object, "vpredict", formula = formula)
+  data.frame(Estimate = out$estimate, SE = out$se, row.names = out$name)
 }

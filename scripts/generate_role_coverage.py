@@ -33,6 +33,8 @@ def render(manifest: dict) -> str:
         for case in fixture["cases"]
     }
     checks.update({case["method_id"]: "Run" for case in fixture["procedures"]})
+    # Dedicated labelled fixture in the five mixed_roles tests.
+    checks["models.mixed.mixed_model"] = "Labelled fit, queries and N4ME replay"
     if checks.keys() != by_id.keys():
         raise ValueError("The shared fixture must cover every manifest method")
     rows = []
@@ -64,6 +66,7 @@ def render(manifest: dict) -> str:
         "The fixture records Python fits and procedure outputs for comparison in",
         "R, JS/WASM and Rust. For serializable estimators all four bindings check",
         "that importing and exporting the state preserves every byte.",
+        "The mixed_roles tests share a separate labelled trial in five hosts.",
         "",
         f"**{covered_total} of {total} catalog entries covered.**",
         "",

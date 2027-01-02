@@ -123,6 +123,7 @@
 \alias{n4m_pls_glm}
 \alias{n4m_local_ridge}
 \alias{n4m_lw_pls}
+\alias{n4m_mixed_model}
 \alias{n4m_mb_pls}
 \alias{n4m_mb_pls_standardized_simpls}
 \alias{n4m_mir_pls}
@@ -409,6 +410,7 @@ n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0)
+n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)
 n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none")
 n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")
 n4m_mir_pls(n_components = 2L)
@@ -699,6 +701,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{cval}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dark_electrons}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dark_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{data}{Native parameter (labelled observations); defaults come from the n4m manifest.}
 \item{ddof}{Native parameter (int); defaults come from the n4m manifest.}
 \item{decreasing}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{deflation}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -745,6 +748,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{epochs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{eps}{Native parameter (double); defaults come from the n4m manifest.}
 \item{epsilon}{Native parameter (double); defaults come from the n4m manifest.}
+\item{equations}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{evr_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{exclude_zero_details}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{extrapolate}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -760,6 +764,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{final_rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fit_intercept}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{fit_samples_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{fixed}{Native parameter (string); defaults come from the n4m manifest.}
 \item{fixed_shift}{Native parameter (int); defaults come from the n4m manifest.}
 \item{flicker_exponent}{Native parameter (double); defaults come from the n4m manifest.}
 \item{flicker_noise}{Native parameter (double); defaults come from the n4m manifest.}
@@ -819,6 +824,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{kernel_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kernel_variant}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{kernel_width}{Native parameter (int); defaults come from the n4m manifest.}
+\item{kernels}{Native parameter (named relationships); defaults come from the n4m manifest.}
 \item{kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{l1_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lag_bounds}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -846,6 +852,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{lof_n_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{lof_neighbourhood}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{lognormal_sigma}{Native parameter (double); defaults come from the n4m manifest.}
+\item{lower}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lv_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{m_max}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1051,6 +1058,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{quality_min_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{quality_min_variance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{radius_rule}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{random}{Native parameter (string); defaults come from the n4m manifest.}
 \item{random_state}{Native parameter (int); defaults come from the n4m manifest.}
 \item{randomization_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1077,11 +1085,13 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{relationship}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{reml}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{resampling}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{residual}{Native parameter (string); defaults come from the n4m manifest.}
 \item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_centers}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{return_kernels}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{rho}{Native parameter (double); defaults come from the n4m manifest.}
+\item{rhs}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_alpha_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{ridge_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1153,7 +1163,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stage_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{start}{Native parameter (int); defaults come from the n4m manifest.}
+\item{start}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{statistics}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{std_penalty}{Native parameter (double); defaults come from the n4m manifest.}
 \item{step}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1167,6 +1177,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{stretch_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{subset_expansion_factor}{Native parameter (int); defaults come from the n4m manifest.}
 \item{svd_solver}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{tables}{Native parameter (keyed numeric matrices); defaults come from the n4m manifest.}
 \item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{target_range}{Native parameter (double_array); defaults come from the n4m manifest.}
@@ -1195,6 +1206,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{truncated_peaks}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{uncentered_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{uniform}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{upper}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{upper_percentile}{Native parameter (double); defaults come from the n4m manifest.}
 \item{use_aw_range}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{use_crop}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1218,7 +1230,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{weight_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{weight_strategy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{weighting}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{weights}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{weights}{Native parameter (positive relative precisions); defaults come from the n4m manifest.}
 \item{white_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{whiten}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{width}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1375,6 +1387,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_pls_glm}: \code{models.heads.pls_glm} (regressor)
 \item \code{n4m_local_ridge}: \code{models.local.local_ridge} (generic)
 \item \code{n4m_lw_pls}: \code{models.local.lw_pls} (regressor)
+\item \code{n4m_mixed_model}: \code{models.mixed.mixed_model} (regressor)
 \item \code{n4m_mb_pls}: \code{models.multiblock.mb_pls} (regressor)
 \item \code{n4m_mb_pls_standardized_simpls}: \code{models.multiblock.mb_pls_standardized_simpls} (regressor)
 \item \code{n4m_mir_pls}: \code{models.multiblock.mir_pls} (regressor)

@@ -1,5 +1,7 @@
 \name{n4m_estimator_roles}
 \alias{n4m_estimator_roles}
+\alias{n4m_estimator_query}
+\alias{vpredict}
 \alias{n4m_estimator_fit}
 \alias{n4m_estimator_fit.n4m_estimator}
 \alias{predict.n4m_regressor}
@@ -23,14 +25,20 @@
 \alias{print.n4m_method}
 \title{Generic native estimator roles}
 \usage{
-n4m_estimator_fit(object, X, y = NULL, ...)
+n4m_estimator_fit(object, X = NULL, y = NULL, ...)
 
-\method{n4m_estimator_fit}{n4m_estimator}(object, X, y = NULL, sample_weight = NULL,
+\method{n4m_estimator_fit}{n4m_estimator}(object, X = NULL, y = NULL, sample_weight = NULL,
   groups = NULL, feature_groups = NULL, blocks = NULL, axis = NULL,
   X_target = NULL, fold_ids = NULL, external_parameter = NULL, draws = NULL,
-  ...)
+  factors = NULL, covariates = NULL, tables = NULL, kernels = NULL, ...)
 
-\method{predict}{n4m_regressor}(object, newdata, ...)
+n4m_estimator_query(object, operation, X = NULL, factors = NULL,
+  covariates = NULL, tables = NULL, kernels = NULL, classify = NULL,
+  formula = NULL, levels = NULL, sed = FALSE, vcov = FALSE)
+
+vpredict(object, formula)
+
+\method{predict}{n4m_regressor}(object, newdata = NULL, ...)
 
 \method{predict}{n4m_classifier}(object, newdata, type = c("class", "prob", "decision"), ...)
 
@@ -91,6 +99,12 @@ method in call order, replayed instead of the method's own seeded draws; the
 core refuses a record of the wrong length or domain, a missing record and an
 unconsumed one.}
 \item{n_columns}{Number of columns of the \code{X} that the step receives.}
+\item{factors, covariates}{Named groups of labelled factors and numeric columns.}
+\item{tables, kernels}{Named lists of labelled lookup and relationship matrices.}
+\item{operation}{An operation declared in the manifest, such as predict, contrast or vpredict.}
+\item{classify, levels}{Grid terms joined with a colon and an optional named list of subsets.}
+\item{formula}{A variance function such as \code{h2 ~ V1/(V1 + V2)}.}
+\item{sed, vcov}{Accepted for grid compatibility. Both matrices are returned for a classification.}
 \item{newdata}{Numeric matrix of new samples.}
 \item{type}{For classifiers: \code{"class"} (labels, a factor when the
 estimator was fitted on a factor or character vector), \code{"prob"} (class

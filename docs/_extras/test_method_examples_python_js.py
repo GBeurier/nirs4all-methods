@@ -58,6 +58,10 @@ def test_python_js_examples_resolve_to_their_own_method() -> None:
                 assert param["name"] in js["code"], key
         if method["estimator"]["kind"] == "estimator":
             assert "model.dispose()" in js["code"]
+            if method["estimator"].get("x_required") is False:
+                assert 'model.query("predict"' in py["code"] and 'model.query("predict"' in js["code"]
+                assert "factors=" in py["code"] and "factors:" in js["code"]
+                continue
             for role, py_op, js_op in (
                 ("regressor", "predict", "predict"),
                 ("classifier", "predict", "predictLabels"),

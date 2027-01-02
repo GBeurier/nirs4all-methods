@@ -610,6 +610,23 @@ void conformance(n4m_context_t* ctx, Inputs& spectra, int32_t index) {
     int32_t unfitted_rows = -1;
     CHECK(n4m_estimator_contains_training_rows(est, &unfitted_rows) == N4M_ERR_NOT_FITTED);
     n4m_fit_inputs_v1_t inputs = in.for_method(info);
+    if (current_ == "models.mixed.mixed_model") {
+        // This regressor takes labelled columns and returns a query result.
+        CHECK(n4m_estimator_fit(ctx, est, &inputs) == N4M_ERR_INVALID_ARGUMENT);
+        inputs.X = nullptr;
+        inputs.Y = &in.Y;
+        CHECK(n4m_estimator_fit(ctx, est, &inputs) == N4M_OK);
+        inputs.Y = nullptr;
+        n4m_method_result_t* result = nullptr;
+        CHECK(n4m_estimator_query(ctx, est, "predict", &inputs, &result) == N4M_OK);
+        const double* pred = nullptr;
+        int64_t rows, cols;
+        CHECK(n4m_method_result_get_double_matrix(result, "mean", &pred, &rows, &cols) == N4M_OK);
+        CHECK(rows == 1 && cols == 1 && std::isfinite(pred[0]));
+        n4m_method_result_destroy(result);
+        n4m_estimator_destroy(est);
+        return;
+    }
     const int64_t response_cols = inputs.Y == &in.Yjoint ? in.Yjoint.cols : 1;
     const auto prediction_size = static_cast<size_t>(kTest * response_cols);
     std::vector<double> pred(prediction_size), pred2(prediction_size);
@@ -747,7 +764,7 @@ void conformance(n4m_context_t* ctx, Inputs& spectra, int32_t index) {
 
     if (current_ == "models.regularized.ridge") {
         const auto current = n4m_get_abi_version_minor();
-        for (const auto minor : {current - 1U, current + 1U}) {
+        for (const auto minor : {31U, current + 1U}) {
             auto skew = bytes;
             put_le(skew, 12, minor);
             reseal(skew);

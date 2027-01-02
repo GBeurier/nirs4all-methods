@@ -57,8 +57,8 @@ restores the original typed label table; omitting it exposes native class IDs.
 import * as n4m from "@nirs4all/methods";
 
 await n4m.loadModule();
-console.log(n4m.version());     // "1.11.0+abi.2.32.0"
-console.log(n4m.abiVersion());  // [2, 32, 0]
+console.log(n4m.version());     // "1.11.0+abi.2.33.0"
+console.log(n4m.abiVersion());  // [2, 33, 0]
 
 const rows = 40, cols = 6;
 const X = new Float64Array(rows * cols);   // row-major

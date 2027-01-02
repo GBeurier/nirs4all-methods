@@ -145,6 +145,12 @@ n4m_status_t read_inputs(n4m_context_t* ctx, const n4m_fit_inputs_v1_t* raw,
     n4m_fit_inputs_v1_t& in = rows.in;
     std::memcpy(&in, raw, std::min<std::size_t>(raw->struct_size, sizeof(in)));
     in.struct_size = sizeof(in);
+    if (raw->struct_size >= offsetof(n4m_fit_inputs_v1_t, n_named) + sizeof(in.n_named)
+        && in.n_named) {
+        set_error_named(ctx, "unused named input in X pipeline",
+                        in.named && in.named->name ? in.named->name : "?");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     n4m_status_t st = check_input_view(ctx, in.X, "X");
     if (st != N4M_OK) return st;
     if (in.Y != nullptr && (st = check_input_view(ctx, in.Y, "y")) != N4M_OK) return st;
@@ -276,6 +282,7 @@ std::string format_param(const Params& params, std::int32_t index) {
     const ParamSpec& p = params.spec().params[index];
     std::vector<std::int64_t> ints;
     std::vector<double> doubles;
+    if (p.type == N4M_METHOD_PARAM_STRING) return params.get_string(p.name);
     params.resolved(index, &ints, &doubles);
     char buf[64];
     std::string out;
@@ -311,6 +318,11 @@ std::int32_t first_param_mismatch(const Params& recipe, const Params& state) {
     std::vector<std::int64_t> ri, si;
     std::vector<double> rd, sd;
     for (std::int32_t i = 0; i < recipe.spec().n_params; ++i) {
+        const auto& param = recipe.spec().params[i];
+        if (param.type == N4M_METHOD_PARAM_STRING) {
+            if (std::strcmp(recipe.get_string(param.name), state.get_string(param.name))) return i;
+            continue;
+        }
         recipe.resolved(i, &ri, &rd);
         state.resolved(i, &si, &sd);
         if (ri != si || !same_doubles(rd, sd)) return i;

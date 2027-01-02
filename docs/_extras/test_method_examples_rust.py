@@ -42,6 +42,9 @@ def test_rust_example_coverage() -> None:
             assert "run_procedure(&ctx, id," in code and "result." in code
         else:
             assert "model.fit(&ctx, &inputs)" in code
+            if role.get("x_required") is False:
+                assert "FitInputs::without_x()" in code and 'model.query(&ctx, "predict"' in code
+                continue
             for capability, operation in {
                 "regressor": "predict",
                 "classifier": "predict_labels",

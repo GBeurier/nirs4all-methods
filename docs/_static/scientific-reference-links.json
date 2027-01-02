@@ -2945,6 +2945,35 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1371/journal.pone.0156744"
+        },
+        {
+          "kind": "doi",
+          "value": "10.18637/jss.v067.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1371/journal.pone.0156744"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v067.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/mixed_adapter.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/mixed_roles.R"
+        }
+      ],
+      "page": "models_mixed_mixed_model"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1109/5.726791"
         },
         {
@@ -6090,6 +6119,6 @@
     "docs/_extras/scientific_aom.py": "4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468",
     "docs/_extras/scientific_augmentation_filter_split.py": "eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277",
     "docs/_extras/scientific_legacy.py": "06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949",
-    "docs/_extras/scientific_remaining.py": "e77ab7237d1e094d501f527619736cae6ed3314dded4c8ae6bd94be9ea9cd4e8"
+    "docs/_extras/scientific_remaining.py": "67f28be2738751927509c466c8f9acf6dd3d49c897b91d26e0fd4903847f297e"
   }
 }

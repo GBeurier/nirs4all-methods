@@ -31,6 +31,7 @@ from .._impl.compat import BaseEstimator, RegressorMixin, TransformerMixin
 from .._matrix import as_f64_2d, numpy_to_view
 from .._parameter_validation import _validate_snv_role
 from .._types import FitInputsV1, InputConditionV1, MethodInfoV1, ParamInfoV1, Status
+from ._named import named_inputs, text_bytes
 
 try:
     from sklearn.base import ClassifierMixin
@@ -339,6 +340,15 @@ def _fit_inputs(
     fold_ids=None,
     external_parameter=None,
     draws=None,
+    factors=None,
+    covariates=None,
+    tables=None,
+    kernels=None,
+    classify=None,
+    formula=None,
+    levels=None,
+    data=None,
+    inverse_kernels=None,
 ) -> FitInputsV1:
     """``n4m_fit_inputs_v1_t`` over the given data; ``keep`` holds the buffers.
 
@@ -349,13 +359,41 @@ def _fit_inputs(
     ``draws`` is a sequence of records, one 1-D array of values per random
     call of a stochastic method (ABI 2.29); the core checks each record.
     """
-    X_arr = as_f64_2d(X)
-    X_view = numpy_to_view(X_arr)
-    keep += [X_arr, X_view]
-    n_rows, n_cols = X_arr.shape
     inputs = FitInputsV1()
     inputs.struct_size = ctypes.sizeof(FitInputsV1)
-    inputs.X = ctypes.addressof(X_view)
+    if X is not None:
+        X_arr = as_f64_2d(X)
+        X_view = numpy_to_view(X_arr)
+        keep += [X_arr, X_view]
+        n_rows, n_cols = X_arr.shape
+        inputs.X = ctypes.addressof(X_view)
+    else:
+        n_rows, n_cols = (len(y) if y is not None else 0), 0
+    if any(v is not None for v in (data, classify, formula, levels, inverse_kernels)):
+        factors = dict(factors.items()) if factors is not None else {}
+        covariates = dict(covariates.items()) if covariates is not None else {}
+        kernels = dict(kernels.items()) if kernels is not None else {}
+        if data is not None:
+            for name, column in data.items():
+                if X is None and y is None:
+                    n_rows = len(column)
+                numeric = np.asarray(column).dtype.kind in "iuf" and not hasattr(
+                    getattr(column, "dtype", None), "categories"
+                )
+                (covariates if numeric else factors)[".data." + name] = column
+        if classify is not None:
+            factors[".classify"] = [classify]
+        if formula is not None:
+            factors[".formula"] = [formula]
+        if levels is not None:
+            for name, column in levels.items():
+                (covariates if np.asarray(column).dtype.kind in "iuf" else factors)[
+                    name
+                ] = np.atleast_1d(column)
+        if inverse_kernels is not None:
+            for name, item in inverse_kernels.items():
+                kernels[".inverse." + name] = item
+    named_inputs(inputs, keep, factors, covariates, tables, kernels)
     if labels is not None:
         labels = _vector(labels, "labels", n_rows, "one per row of X", np.int64)
         keep.append(labels)
@@ -557,6 +595,8 @@ class NativeMethod(BaseEstimator):
                     status = lib.n4m_params_set_bool(
                         params, key, ctypes.c_int32(1 if value else 0)
                     )
+                elif kind == "string":
+                    status = lib.n4m_params_set_string(params, key, text_bytes(value))
                 elif kind == "enum":
                     status = lib.n4m_params_set_enum(params, key, str(value).encode())
                 elif kind == "int_array":
@@ -602,7 +642,7 @@ class NativeEstimator(NativeMethod):
 
     def fit(
         self,
-        X,
+        X=None,
         y=None,
         *,
         sample_weight=None,
@@ -614,6 +654,12 @@ class NativeEstimator(NativeMethod):
         fold_ids=None,
         external_parameter=None,
         draws=None,
+        factors=None,
+        covariates=None,
+        tables=None,
+        kernels=None,
+        data=None,
+        inverse_kernels=None,
     ):
         """Fit the native estimator; unused inputs are refused by the core.
 
@@ -641,7 +687,13 @@ class NativeEstimator(NativeMethod):
             X_target=X_target,
             fold_ids=fold_ids,
             external_parameter=external_parameter,
+            data=data,
+            inverse_kernels=inverse_kernels,
             draws=draws,
+            factors=factors,
+            covariates=covariates,
+            tables=tables,
+            kernels=kernels,
         )
         with _Context() as ctx:
             params = self._native_params(ctx)
@@ -672,6 +724,27 @@ class NativeEstimator(NativeMethod):
         else:
             self.__dict__.pop("feature_names_in_", None)
         return self
+
+    def query(self, operation: str, X=None, **inputs: Any) -> dict[str, Any]:
+        """Run a manifest query on the fitted state, returning named results."""
+        keep: list[Any] = []
+        raw = _fit_inputs(keep, X, **inputs)
+        result = ctypes.c_void_p()
+        with _Context() as ctx:
+            ctx.check(
+                lib.n4m_estimator_query(
+                    ctx.handle,
+                    self._handle(),
+                    text_bytes(operation),
+                    ctypes.addressof(raw),
+                    ctypes.byref(result),
+                ),
+                operation,
+            )
+            try:
+                return _result_dict(result)
+            finally:
+                lib.n4m_method_result_destroy(result)
 
     def _set_handle(self, handle: ctypes.c_void_p) -> None:
         self._release()
@@ -857,8 +930,10 @@ class NativeEstimator(NativeMethod):
 class NativeRegressor(RegressorMixin, NativeEstimator):
     """Regressor role: Data[n, p] + Target[n, q] -> Prediction[n, q]."""
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X=None, **inputs: Any) -> np.ndarray:
         """Native out-of-sample prediction."""
+        if X is None or inputs:
+            return self.query("predict", X, **inputs)["mean"].ravel()
         out = self._matrix_call("n4m_estimator_predict", X, self._n_outputs())
         return (
             out.ravel() if getattr(self, "_y_1d_", False) and out.shape[1] == 1 else out
@@ -903,6 +978,11 @@ def _native_param_values(
         values: dict[str, Any] = {}
         for name, kind in cls._param_types.items():
             key = name.encode()
+            if kind == "string":
+                value = ctypes.c_char_p()
+                check(lib.n4m_params_get_string(params, key, ctypes.byref(value)), name)
+                values[name] = value.value.decode()
+                continue
             count = ctypes.c_int64()
             if kind in ("double", "double_array"):
                 check(

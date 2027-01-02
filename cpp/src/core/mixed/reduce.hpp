@@ -16,7 +16,7 @@ struct Term {
     size_t levels;
     const size_t* incidence;        // zero-based plot codes
     Matrix kernel{};                // vm only
-    const size_t* group = nullptr;  // diag only, one code per level
+    const size_t* group = nullptr;  // diag or grouped vm, SIZE_MAX masks a level
     size_t groups = 1;
 };
 // All views are borrowed. X is plots by columns (include an explicit constant

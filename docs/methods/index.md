@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **292** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. See the [scientific reference index](scientific-references.md) for sources.
+Browse **293** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -168,6 +168,7 @@ models_ensembles_moment_stack
 models_genomic_gblup
 models_genomic_rkhs
 models_local_local_ridge
+models_mixed_mixed_model
 models_neural_multibranch_regressor
 models_pls_dynamic_pls
 models_pls_kernel_rosipal_trejo
@@ -332,6 +333,7 @@ variable_select_vip
 vip_spa_select
 vissa_select
 weighted_pls
+write_mixed_model
 wvc_select
 wvc_threshold_select
 ```
@@ -491,6 +493,7 @@ wvc_threshold_select
 | [`pls_regression`](models_pls_pls_regression.md) | `models.pls.pls_regression` | `n4m.roles.PLSRegression` |
 | [`local_ridge`](models_local_local_ridge.md) | `models.local.local_ridge` | `n4m.roles.LocalRidge` |
 | [`lw_pls`](lw_pls.md) | `models.local.lw_pls` | `n4m.roles.LWPLS` |
+| [`mixed_model`](models_mixed_mixed_model.md) | `models.mixed.mixed_model` | `n4m.roles.MixedModel` |
 | [`exponential_pls`](models_specialized_exponential_pls.md) | `models.specialized.exponential_pls` | `n4m.roles.ExponentialPLS` |
 | [`recursive_pls`](recursive_pls.md) | `models.specialized.recursive` | `n4m.roles.RecursivePLS` |
 | [`ridge`](models_regularized_ridge.md) | `models.regularized.ridge` | `n4m.roles.Ridge` |

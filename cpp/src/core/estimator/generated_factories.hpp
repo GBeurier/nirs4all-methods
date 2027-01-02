@@ -112,6 +112,7 @@ n4m_status_t run_local_ridge(n4m_context_t* ctx, const Params& params, const Fit
 std::unique_ptr<Adapter> make_lw_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_marker_qc(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_missing_aware_nipals(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_mixed_model(const MethodSpec& spec);
 n4m_status_t run_moments(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_multibranch_regressor(const MethodSpec& spec);
 n4m_status_t run_normalize_loss(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);

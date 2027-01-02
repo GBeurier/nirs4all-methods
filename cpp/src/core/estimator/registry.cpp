@@ -124,6 +124,22 @@ n4m_status_t Params::set_doubles(const char* name, n4m_method_param_type_t type,
     return N4M_OK;
 }
 
+n4m_status_t Params::set_string(const char* name, const char* value) {
+    if (!name || !value) return N4M_ERR_NULL_POINTER;
+    const auto i = param_index(*spec_, name);
+    if (i < 0 || i >= spec_->public_count() || spec_->params[i].type != N4M_METHOD_PARAM_STRING)
+        return N4M_ERR_INVALID_ARGUMENT;
+    raw(i).text = value;
+    raw(i).set = true;
+    return N4M_OK;
+}
+
+const char* Params::get_string(const char* name) const noexcept {
+    const auto i = name ? param_index(*spec_, name) : -1;
+    if (i < 0 || spec_->params[i].type != N4M_METHOD_PARAM_STRING) return nullptr;
+    return raw(i).set ? raw(i).text.c_str() : spec_->params[i].default_string;
+}
+
 n4m_status_t Params::set_enum(const char* name, const char* choice) {
     const std::int32_t i = param_index(*spec_, name);
     if (i < 0 || choice == nullptr) return i < 0 ? N4M_ERR_INVALID_ARGUMENT : N4M_ERR_NULL_POINTER;
@@ -140,6 +156,7 @@ bool Params::at_default(std::int32_t index) const noexcept {
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
     if (!v.set) return true;
     if (!p.has_default) return false;
+    if (p.type == N4M_METHOD_PARAM_STRING) return v.text == p.default_string;
     const auto n = static_cast<std::size_t>(p.default_length);
     if (is_int_type(p.type)) {
         return v.ints.size() == n && std::equal(v.ints.begin(), v.ints.end(), p.default_int);
@@ -250,6 +267,7 @@ bool Params::resolved(std::int32_t index, std::vector<std::int64_t>* ints,
                       std::vector<double>* doubles) const {
     const ParamSpec& p = spec_->params[index];
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    if (p.type == N4M_METHOD_PARAM_STRING) return false;
     if (!explicit_value(index)) {
         if (const PresetValue* preset = preset_value(index)) {
             if (p.type == N4M_METHOD_PARAM_DOUBLE) {

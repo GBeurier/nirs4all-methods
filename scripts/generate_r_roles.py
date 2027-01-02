@@ -72,6 +72,8 @@ COMMON_EXPORTS = [
     "export(n4m_estimator_transform)",
     "export(n4m_estimator_inverse_transform)",
     "export(n4m_fit_result)",
+    "export(n4m_estimator_query)",
+    "export(vpredict)",
     "export(n4m_manifest_json)",
     "export(n4m_output_columns)",
     "export(n4m_constructor)",
@@ -90,7 +92,7 @@ def r_literal(param: dict) -> str:
         return "NULL"
     if param["type"] == "bool":
         return "TRUE" if value else "FALSE"
-    if param["type"] == "enum":
+    if param["type"] in ("string", "enum"):
         return json.dumps(value)
     if param["type"] == "int":
         return f"{value}L"
@@ -114,7 +116,10 @@ def render_r(manifest: dict) -> str:
         "",
         ".n4m_method_roles <- list(",
     ]
-    methods = role_methods(manifest)
+    # Keep the source locations of the matrix constructors. Append the
+    # labelled constructors and their registry entries together.
+    methods = [m for m in role_methods(manifest) if m.get("x_required", True)]
+    labelled = [m for m in role_methods(manifest) if not m.get("x_required", True)]
     rows = [
         f'  "{m["method_id"]}" = c({", ".join(json.dumps(r) for r in m["roles"])})'
         for m in methods
@@ -124,7 +129,7 @@ def render_r(manifest: dict) -> str:
         ",\n".join(f'  "{m["method_id"]}" = "{constructor_name(m)}"' for m in methods)
     )
     out.append(")")
-    for m in methods:
+    for m in methods + labelled:
         for role in m["roles"]:
             if role not in ROLE_METHODS:
                 raise SystemExit(f"{m['method_id']}: no R role class for {role}")
@@ -132,6 +137,16 @@ def render_r(manifest: dict) -> str:
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in params)
         values = ", ".join(f"{p['name']} = {p['name']}" for p in params)
         roles = ", ".join(json.dumps(r) for r in m["roles"])
+        if m.get("x_required") is False:
+            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
+            out += [
+                    "",
+                    f'.n4m_method_roles <- c(.n4m_method_roles, list("{m["method_id"]}" = c({roles})))',
+                    f'.n4m_method_constructors <- c(.n4m_method_constructors, c("{m["method_id"]}" = "{constructor_name(m)}"))',
+                    "#' @export", f"{constructor_name(m)} <- function({args}) {{",
+                    f'  .n4m_formula_estimator("{m["method_id"]}", c({roles}), list({values}),',
+                    "                         data, kernels, weights, tables)", "}"]
+            continue
         out += [
             "",
             "#' @rdname n4m_estimator_role_constructors",
@@ -158,12 +173,17 @@ def render_rd(manifest: dict) -> str:
     ]
     for m in methods:
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in m["params"])
+        if m.get("x_required") is False:
+            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
         lines.append(f"{constructor_name(m)}({args})")
     lines += [
         "}",
         "\\arguments{",
     ]
     seen: dict[str, str] = {}
+    if any(m.get("x_required") is False for m in methods):
+        seen.update(data="labelled observations", kernels="named relationships",
+                    weights="positive relative precisions", tables="keyed numeric matrices")
     for m in methods:
         for p in m["params"]:
             seen.setdefault(p["name"], p["type"])

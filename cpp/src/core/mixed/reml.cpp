@@ -958,14 +958,14 @@ void Solver::finish(Point& pt, Result& result) {
             for (size_t j = 0; j < a; ++j)
                 sums[cells.levels[h][j]] += result.dual[j];
             for (size_t i = 0; i < term.levels; ++i) {
+                const size_t group = term.group ? term.group[i] : 0;
                 double value = sums[i];
                 if (term.type == Covariance::vm) {
                     value = 0;
                     for (size_t j = 0; j < term.levels; ++j)
-                        value += at(term.kernel, i, j) * sums[j];
+                        value += covariance(term, group, i, j) * sums[j];
                 }
-                size_t group = term.type == Covariance::diag ? term.group[i] : 0;
-                result.blup.push_back(value * result.variance[cells.first[h] + group]);
+                result.blup.push_back(group == SIZE_MAX ? 0. : value * result.variance[cells.first[h] + group]);
             }
         }
     } else {

@@ -29,6 +29,7 @@ add_library(n4m_core OBJECT
     core/common/spd.cpp
     core/common/rank_qr.cpp
     core/mixed/design.cpp
+    core/mixed/formula.cpp
     core/mixed/inference.cpp
     core/mixed/constraints.cpp
     core/mixed/reduce.cpp
@@ -95,6 +96,7 @@ add_library(n4m_core OBJECT
     core/estimator/n4me.cpp
     core/estimator/selector_adapters.cpp
     core/estimator/genomic_adapters.cpp
+    core/estimator/mixed_adapter.cpp
     core/estimator/transform_adapters.cpp
     core/estimator/block_rms_adapter.cpp
     core/preprocessing/scaling/row_l2_normalize.cpp

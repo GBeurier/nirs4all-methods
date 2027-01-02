@@ -181,7 +181,7 @@ void test_unfitted_and_corrupt() {
     reject(corrupt, N4M_ERR_VERSION_INCOMPATIBLE);
     corrupt = valid;
     const auto current = n4m_get_abi_version_minor();
-    for (const auto minor : {current - 1U, current + 1U}) {
+    for (const auto minor : {31U, current + 1U}) {
         put_u32(corrupt, 12U, minor);
         recalc_checksum(corrupt);
         reject(corrupt, N4M_ERR_VERSION_INCOMPATIBLE);

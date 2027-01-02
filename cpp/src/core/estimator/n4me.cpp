@@ -2,9 +2,9 @@
 //
 // N4ME v1: portable fitted estimator state.
 //
-//   "N4ME" | u32 format | u32 writer ABI major, minor, patch
+//   "N4ME" | u32 format | u32 state ABI major, minor, patch
 //   u32 len + method_id
-//   u32 n_params, each: u32 len + name | u32 type | u64 count | count x (i64|f64)
+//   u32 n_params, each: u32 len + name | u32 type | u64 count | count x (i64|f64|UTF-8 byte)
 //   u64 capabilities | u64 n_features_in | u64 n_outputs
 //   u32 n_blocks, each: u32 tag | u64 len | bytes
 //   u64 FNV-1a-64 of all preceding bytes
@@ -136,7 +136,9 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     w.bytes(kMagic, 4);
     w.u32(N4M_ESTIMATOR_SERIALIZATION_FORMAT_VERSION);
     w.u32(N4M_ABI_VERSION_MAJOR);
-    w.u32(N4M_ABI_VERSION_MINOR);
+    // ABI 2.33 only extends the parameter encoding for named-input roles.
+    // Keep X-based artifacts byte-identical and readable on 2.32.
+    w.u32(spec.x_required ? core::matrix_state_minor() : core::abi_minor());
     w.u32(N4M_ABI_VERSION_PATCH);
     w.str(spec.method_id);
     std::uint32_t n_written = 0;
@@ -147,6 +149,16 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         const ParamSpec& p = spec.params[i];
         if (est.params.elided(i)) continue;
+        if (p.type == N4M_METHOD_PARAM_STRING) {
+            const char* value = est.params.get_string(p.name);
+            if (!value) return N4M_ERR_INVALID_ARGUMENT;
+            w.str(p.name);
+            w.u32(p.type);
+            const auto n = std::strlen(value);
+            w.u64(n);
+            w.bytes(value, n);
+            continue;
+        }
         if (!est.params.resolved(i, &ints, &doubles)) {
             set_error_named(ctx, "estimator has no value for required parameter", p.name);
             return N4M_ERR_INVALID_ARGUMENT;
@@ -220,7 +232,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
         std::uint32_t type = 0;
         std::uint64_t count = 0;
         if (!r.str(name, kMaxName) || !r.u32(type) || !r.u64(count) ||
-            count > r.remaining() / 8) {
+            count > r.remaining() / (type == N4M_METHOD_PARAM_STRING ? 1 : 8)) {
             return corrupt(ctx, "truncated N4ME parameter");
         }
         const std::int32_t pi = param_index(spec, name.c_str());
@@ -230,7 +242,13 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
             return N4M_ERR_CORRUPT_BUFFER;
         }
         n4m_status_t st = N4M_OK;
-        if (is_int_type(type)) {
+        if (type == N4M_METHOD_PARAM_STRING) {
+            const unsigned char* text = nullptr;
+            if (!r.take(static_cast<std::size_t>(count), text) || std::memchr(text, 0, count))
+                return corrupt(ctx, "invalid N4ME string");
+            std::string value(reinterpret_cast<const char*>(text), static_cast<std::size_t>(count));
+            st = params.set_string(name.c_str(), value.c_str());
+        } else if (is_int_type(type)) {
             std::vector<std::int64_t> v(static_cast<std::size_t>(count));
             for (auto& x : v) {
                 std::uint64_t u = 0;

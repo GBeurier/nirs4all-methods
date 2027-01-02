@@ -111,7 +111,10 @@ Predict total genetic value from a Gaussian measure of similarity between genoty
 Use this regression when similar marker profiles may share nonlinear effects. Select the
 bandwidth inside the training folds. Keep repeated plots of a genotype in the same fold.
 A large inverse bandwidth can leave an unfamiliar candidate with almost no similarity to
-training lines, so its prediction approaches the fitted intercept.
+training lines, so its prediction approaches the fitted intercept. Query predict with X
+on a live fit for the mean, prediction error variance, genetic prediction error variance
+and reliability. Imported point models omit the uncertainty factors. For a labelled
+relationship see [Write a mixed model](write_mixed_model.md).
 
 ### Limits and validation
 

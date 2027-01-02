@@ -67,6 +67,7 @@ TS_TYPES = {
     "int": "number",
     "double": "number",
     "bool": "boolean",
+    "string": "string",
     "int_array": "number[]",
     "double_array": "number[]",
 }

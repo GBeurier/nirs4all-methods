@@ -1608,6 +1608,7 @@ def render_catalog_index(catalog: list[dict],
         f"Browse **{len(catalog)}** methods by family. Each row gives the catalogue ID and "
         "the Python import path. For example, import a role class from `n4m.roles`. "
         "Follow the method link for parameters, examples and validation. "
+        "[Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. "
         "See the [scientific reference index](scientific-references.md) for sources.\n",
         "**Selection and augmentation inputs.** Supervised selectors require finite data "
         "and a varying response. Local mixup and detector noise reject NaN intensities. "
@@ -1617,7 +1618,7 @@ def render_catalog_index(catalog: list[dict],
         "[moment-based fitting and diagnostics](moments.md), "
         "[moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the "
         "[direct Ridge facade](ridge.md).\n",
-        render_method_toctree(set(page_for.values()) | (additional_pages or set())),
+        render_method_toctree(set(page_for.values()) | {"write_mixed_model"} | (additional_pages or set())),
     ]
     seen_roles = [r for r in ROLE_ORDER if r in by_role]
     # Any role not in the canonical order (defensive) appended at the end.

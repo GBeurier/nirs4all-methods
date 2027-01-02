@@ -115,7 +115,8 @@ typedef enum n4m_method_param_type_t {
     N4M_METHOD_PARAM_BOOL = 3,
     N4M_METHOD_PARAM_ENUM = 4,
     N4M_METHOD_PARAM_INT_ARRAY = 5,
-    N4M_METHOD_PARAM_DOUBLE_ARRAY = 6
+    N4M_METHOD_PARAM_DOUBLE_ARRAY = 6,
+    N4M_METHOD_PARAM_STRING = 7
 } n4m_method_param_type_t;
 
 /* ---- Introspection (the native manifest) ----------------------------- */
@@ -217,6 +218,11 @@ N4M_API void n4m_params_destroy(n4m_params_t* params);
 N4M_API n4m_status_t n4m_params_set_int(n4m_params_t*, const char* name, int64_t value);
 N4M_API n4m_status_t n4m_params_set_double(n4m_params_t*, const char* name, double value);
 N4M_API n4m_status_t n4m_params_set_bool(n4m_params_t*, const char* name, int32_t value);
+/* STRING values are UTF-8. Borrowed getters remain valid until the
+ * parameter is changed or destroyed. Defaults have static lifetime. */
+N4M_API n4m_status_t n4m_params_set_string(n4m_params_t*, const char* name, const char* value);
+N4M_API n4m_status_t n4m_params_get_string(const n4m_params_t*, const char* name, const char** out);
+N4M_API n4m_status_t n4m_method_param_default_string(int32_t index, int32_t param, const char** out);
 N4M_API n4m_status_t n4m_params_set_enum(n4m_params_t*, const char* name, const char* choice);
 N4M_API n4m_status_t n4m_params_set_int_array(n4m_params_t*, const char* name,
                                               const int64_t* values, int64_t n);
@@ -251,9 +257,32 @@ N4M_API n4m_status_t n4m_params_output_columns(n4m_context_t* ctx, const n4m_par
 
 /* ---- Fit inputs ------------------------------------------------------ */
 
+/* ABI 2.33. All strings are NUL-terminated UTF-8. Borrow the view and
+ * the id arrays only for the call. A factor is one I64 column of zero-based
+ * indices into row_ids (the ordered dictionary of n_row_ids levels).
+ * Other views are F64. Kernel and table ids index the corresponding axes.
+ * A null kernel column dictionary reuses the row ids of a square kernel. */
+typedef enum n4m_named_kind_t {
+    N4M_NAMED_FACTOR = 1,
+    N4M_NAMED_COVARIATE = 2,
+    N4M_NAMED_TABLE = 3,
+    N4M_NAMED_KERNEL = 4
+} n4m_named_kind_t;
+
+typedef struct n4m_named_input_v1_t {
+    uint32_t struct_size;
+    int32_t kind;
+    const char* name;
+    const n4m_matrix_view_t* matrix;
+    const char* const* row_ids;
+    int64_t n_row_ids;
+    const char* const* column_ids;
+    int64_t n_column_ids;
+} n4m_named_input_v1_t;
+
 typedef struct n4m_fit_inputs_v1_t {
     uint32_t struct_size;
-    const n4m_matrix_view_t* X;              /* required */
+    const n4m_matrix_view_t* X;              /* required unless x_required is false */
     const n4m_matrix_view_t* Y;              /* continuous targets */
     const int64_t* labels;                   /* class IDs, one per row */
     int64_t n_labels;
@@ -300,11 +329,20 @@ typedef struct n4m_fit_inputs_v1_t {
     int64_t n_draws;
     const int64_t* draw_lengths;
     int64_t n_draw_calls;
+    /* ABI 2.33. Older callers omit both fields. */
+    const n4m_named_input_v1_t* named;
+    int64_t n_named;
 } n4m_fit_inputs_v1_t;
 
 /* ---- Estimator life cycle ------------------------------------------- */
 
 typedef struct n4m_estimator_s n4m_estimator_t;
+
+/* ABI 2.33. Operations and inputs are declared in the manifest. Release
+ * the owned result with n4m_method_result_destroy. On failure *out is NULL. */
+N4M_API n4m_status_t n4m_estimator_query(n4m_context_t* ctx, const n4m_estimator_t* est,
+                                          const char* operation, const n4m_fit_inputs_v1_t* inputs,
+                                          n4m_method_result_t** out);
 
 /* params may be NULL (all defaults). The estimator copies params. A
  * parameter whose manifest entry carries "active_when" accepts a value other

@@ -1,5 +1,15 @@
 # ABI — Changes Log
 
+## 2027-01-02 — ABI 2.33.0 (unreleased)
+
+The estimator API adds STRING parameters with `n4m_params_set_string`,
+`n4m_params_get_string` and `n4m_method_param_default_string`. The size-tagged
+fit record gains an optional tail for labelled inputs. The fourth symbol,
+`n4m_estimator_query`, returns an owned method result for a declared operation.
+[Estimator roles](estimator_roles.md) describes the layout and lifetime.
+Existing matrix models retain the 2.32 state encoding, including embedded
+models and checksums. Labelled models require the 2.33 reader.
+
 ## 2026-12-22 — ABI 2.32.0 (unreleased)
 
 The generic estimator manifest declares [`batch_dependent`](estimator_roles.md)

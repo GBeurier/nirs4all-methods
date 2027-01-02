@@ -67,7 +67,7 @@ export interface Selector {
 }
 
 /** Native parameter types, as published by the manifest. */
-export type ParamType = "int" | "double" | "bool" | "enum" | "int_array" | "double_array";
+export type ParamType = "int" | "double" | "bool" | "enum" | "string" | "int_array" | "double_array";
 export type ParamValue = number | boolean | string | number[];
 type CategoryCodes = number[] | BigInt64Array;
 
@@ -97,11 +97,18 @@ export interface FitInputs {
      * native core checks each record against its call.
      */
     draws?: Array<Float64Array | number[]>;
+    factors?: Record<string, string[]>;
+    covariates?: Record<string, Matrix | number[] | Float64Array>;
+    tables?: Record<string, [string[], Matrix, string[]?]>;
+    kernels?: Record<string, [string[], Matrix, string[]?]>;
+    classify?: string;
+    formula?: string;
+    levels?: Record<string, string[]>;
 }
 
 const FIT_KEYS = [
     "labels", "sampleWeight", "groups", "featureGroups", "blocks", "axis", "XTarget",
-    "foldIds", "externalParameter", "draws",
+    "foldIds", "externalParameter", "draws", "factors", "covariates", "tables", "kernels", "classify", "formula", "levels",
 ] satisfies (keyof FitInputs)[];
 
 export function checkKeys(values: object, known: readonly string[], kind: string): void {
@@ -114,7 +121,65 @@ export function checkKeys(values: object, known: readonly string[], kind: string
 
 // n4m_fit_inputs_v1_t on wasm32 (pointers 4 bytes, int64 8-aligned); checked
 // against offsetof() of the C header when the layout was written.
-const FIT_INPUTS_SIZE = 168;
+const FIT_INPUTS_SIZE = 184;
+
+// n4m_named_input_v1_t has two 8-aligned counts on wasm32.
+function namedViews(raw: number, inputs: FitInputs, hold: (a: Alloc) => number): void {
+    const m = getModule();
+    const factors = { ...inputs.factors, ...inputs.levels };
+    if (inputs.classify !== undefined) factors[".classify"] = [inputs.classify];
+    if (inputs.formula !== undefined) factors[".formula"] = [inputs.formula];
+    const groups = [factors, inputs.covariates, inputs.tables, inputs.kernels];
+    const n = groups.reduce((s, group) => s + Object.keys(group ?? {}).length, 0);
+    if (!n) return;
+    const space = (size: number) => {
+        const ptr = m._malloc(size);
+        if (!ptr) throw new Error("named input allocation failed");
+        return hold({ptr, free: () => m._free(ptr)});
+    };
+    const i64 = (ptr: number, v: number) => m.setValue(ptr, BigInt(v) as unknown as number, "i64");
+    let at = space(48 * n);
+    m.setValue(raw + 168, at, "i32");
+    i64(raw + 176, n);
+    const ids = (ptr: number, values: string[]) => {
+        const start = values.length ? space(values.length * 4) : 0;
+        values.forEach((v, j) => {
+            if (typeof v !== "string" || v.includes("\0")) throw new TypeError("expected string ids");
+            m.setValue(start + j * 4, hold(cString(v)), "i32");
+        });
+        m.setValue(ptr, start, "i32");
+        i64(ptr + 8, values.length);
+    };
+    function add(kind: number, name: string, matrix: Matrix, rows: string[] = [], cols: string[] = []) {
+        checkMatrix(name, matrix);
+        const view = makeMatrixView(matrix.data, matrix.rows, matrix.cols, kind === 1 ? 4 : 1);
+        m.setValue(at, 48, "i32");
+        m.setValue(at + 4, kind, "i32");
+        m.setValue(at + 8, hold(cString(name)), "i32");
+        m.setValue(at + 12, hold({ptr:view.viewPtr, free:view.free}), "i32");
+        ids(at + 16, rows);
+        ids(at + 32, cols);
+        at += 48;
+    }
+    for (const [name, labels] of Object.entries(factors)) {
+        const levels = [...new Set(labels)].sort((a,b) => {
+            const x = Array.from(a), y = Array.from(b);
+            for (let j = 0; j < Math.min(x.length,y.length); j++) {
+                const d = x[j]!.codePointAt(0)! - y[j]!.codePointAt(0)!;
+                if (d) return d;
+            }
+            return x.length - y.length;
+        });
+        const codes = new Map(levels.map((v,j) => [v, BigInt(j)]));
+        const values = BigInt64Array.from(labels.map(v => codes.get(v)!));
+        add(1, name, {rows:labels.length, cols:1, data:new Float64Array(values.buffer)}, levels);
+    }
+    for (const [name, v] of Object.entries(inputs.covariates ?? {})) {
+        add(2, name, "rows" in v ? v : {rows:v.length, cols:1, data:Float64Array.from(v)});
+    }
+    for (const [name, [r,v,c]] of Object.entries(inputs.tables ?? {})) add(3,name,v,r,c);
+    for (const [name, [r,v,c]] of Object.entries(inputs.kernels ?? {})) add(4,name,v,r,c);
+}
 const OFF = {
     X: 4, Y: 8, labels: 12, nLabels: 16, sampleWeight: 24, nSampleWeight: 32, groups: 40, nGroups: 48,
     featureGroups: 56, nFeatureGroups: 64, blocks: 72, nBlocks: 80, axis: 88,
@@ -219,10 +284,10 @@ export function nativeParams(ctx: number, method: MethodParams): number {
                     status = m.ccall("n4m_params_set_double", "number", ["number", "number", "number"], [params, key.ptr, value]) as number;
                 } else if (type === "bool") {
                     status = m.ccall("n4m_params_set_bool", "number", ["number", "number", "number"], [params, key.ptr, value ? 1 : 0]) as number;
-                } else if (type === "enum") {
+                } else if (type === "enum" || type === "string") {
                     const choice = cString(String(value));
                     allocs.push(choice);
-                    status = m.ccall("n4m_params_set_enum", "number", ["number", "number", "number"], [params, key.ptr, choice.ptr]) as number;
+                    status = m.ccall("n4m_params_set_" + type, "number", ["number", "number", "number"], [params, key.ptr, choice.ptr]) as number;
                 } else if (type === "int_array") {
                     const arr = allocI64(value as number[]);
                     allocs.push(arr);
@@ -289,7 +354,7 @@ function targetMatrix(y: Matrix | Float64Array | ArrayLike<number>, rows: number
  * row of X and per-column inputs (featureGroups, axis) one per column; the
  * lengths are checked here with the argument named, and again natively.
  */
-export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike<number> | undefined,
+export function withFitInputs<T>(input: Matrix | null, y: Matrix | Float64Array | ArrayLike<number> | undefined,
                           labels: boolean, inputs: FitInputs,
                           fn: (struct: number, hold: (a: Alloc) => number) => T): T {
     const m = getModule();
@@ -300,7 +365,9 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
     try {
         m.HEAPU8.fill(0, struct, struct + FIT_INPUTS_SIZE);
         m.setValue(struct, FIT_INPUTS_SIZE, "i32");
-        checkMatrix("X", X);
+        const X = input ?? { rows: y ? ("rows" in y ? y.rows : y.length) : 0, cols: 0 };
+        if (input) checkMatrix("X", input);
+        namedViews(struct, inputs, hold);
         const rows = "one per row of X";
         const cols = "one per column of X";
         if (inputs.labels) {
@@ -325,9 +392,11 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
         if (inputs.blocks) checkIntegers("blocks", inputs.blocks);
         if (inputs.axis) checkLength("axis", inputs.axis, X.cols, cols);
         if (inputs.XTarget) checkMatrix("XTarget", inputs.XTarget);
-        const xv = makeMatrixView(X.data, X.rows, X.cols);
-        allocs.push({ ptr: xv.viewPtr, free: xv.free });
-        m.setValue(struct + OFF.X, xv.viewPtr, "i32");
+        if (input) {
+            const xv = makeMatrixView(input.data, input.rows, input.cols);
+            allocs.push({ ptr: xv.viewPtr, free: xv.free });
+            m.setValue(struct + OFF.X, xv.viewPtr, "i32");
+        }
         const setArray = (ptrOff: number, lenOff: number, a: Alloc, n: number) => {
             m.setValue(struct + ptrOff, hold(a), "i32");
             m.setValue(struct + lenOff, BigInt(n) as unknown as number, "i64");
@@ -470,7 +539,7 @@ export abstract class NativeEstimator extends NativeMethod {
      * classifier (one per row). Returns this. The fitted state is replaced
      * only when the fit succeeds: a failed refit leaves the previous one.
      */
-    fit(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): this {
+    fit(X: Matrix | null, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): this {
         const m = getModule();
         const est = withFitInputs(X, y, this.labelTarget, inputs, (struct, hold) => withContext((ctx) => {
             const params = nativeParams(ctx, this);
@@ -498,6 +567,19 @@ export abstract class NativeEstimator extends NativeMethod {
         return this;
     }
 
+    query(operation: string, inputs: FitInputs & {X?: Matrix} = {}): Record<string, ProcedureOutput> {
+        const {X, ...aux} = inputs;
+        const m = getModule();
+        return withFitInputs(X ?? null, undefined, false, aux, (raw, hold) => withContext(ctx => {
+            const out = hold(allocI64([0]));
+            checkStatus(m.ccall("n4m_estimator_query", "number", Array(5).fill("number"),
+                [ctx, this.handle(), hold(cString(operation)), raw, out]) as number, ctx);
+            const result = m.getValue(out, "i32");
+            try { return untypedOutputs(result); }
+            finally { m.ccall("n4m_method_result_destroy", null, ["number"], [result]); }
+        }));
+    }
+
     /** The value in use of every parameter: of the fitted state, also after fromN4me, else of `params`. */
     getParams(): Record<string, ParamValue> {
         const m = getModule(), cell = allocI64([0]);
@@ -512,6 +594,12 @@ export abstract class NativeEstimator extends NativeMethod {
             const params = this.fitted ? m.getValue(cell.ptr, "i32") : nativeParams(ctx, this);
             const entries = specs.map(({ name, type, choices }): [string, ParamValue] => {
                 const real = type.startsWith("double"), key = cString(name);
+                if (type === "string") {
+                    checkStatus(m.ccall("n4m_params_get_string", "number", ["number", "number", "number"],
+                        [params, key.ptr, cell.ptr]) as number, ctx);
+                    key.free();
+                    return [name, m.UTF8ToString(m.getValue(cell.ptr, "i32"))];
+                }
                 const read = (out: number, size: number) => m.ccall(
                     real ? "n4m_params_get_double" : "n4m_params_get_int", "number",
                     ["number", "number", "number", "i64", "number"], [params, key.ptr, out, BigInt(size), cell.ptr]);

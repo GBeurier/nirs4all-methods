@@ -197,6 +197,9 @@
         "adapter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
         "roles": {"type": "string", "description": "Inline list, e.g. [regressor, transformer]."},
         "state": {"type": "string"},
+        "x_required": {"type": "boolean"},
+        "named_inputs": {"type": "string", "description": "Inline list of named input kinds."},
+        "queries": {"type": "object", "additionalProperties": {"type": "string"}},
         "inputs": {"type": "object", "additionalProperties": {"type": "string", "enum": ["none", "optional", "required"]}},
         "axis_unit_required": {
           "type": "string", "enum": ["nm"],
@@ -243,7 +246,7 @@
             "required": ["name", "type"],
             "properties": {
               "name": {"type": "string"},
-              "type": {"type": "string", "enum": ["int", "double", "bool", "enum", "int_array", "double_array"]},
+              "type": {"type": "string", "enum": ["int", "double", "bool", "enum", "int_array", "double_array", "string"]},
               "default": {},
               "min": {"type": "number"},
               "max": {"type": "number"},

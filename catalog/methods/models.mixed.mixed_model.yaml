@@ -1,0 +1,110 @@
+catalog_version: 1
+method_id: "models.mixed.mixed_model"
+family: "models.mixed"
+category: "models"
+subcategory: "mixed"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/mixed_adapter.cpp"
+  - "cpp/src/core/mixed/formula.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "lme4"
+      version: "2.0-1"
+      function: "lmer"
+      doi_or_url: "https://doi.org/10.18637/jss.v067.i01"
+    - library: "nlme"
+      version: "3.1-168"
+      function: "lme"
+      doi_or_url: "https://cran.r-project.org/package=nlme"
+    - library: "sommer"
+      version: "4.5.32"
+      function: "mmes"
+      doi_or_url: "https://doi.org/10.1371/journal.pone.0156744"
+  tolerances: []
+  profiles:
+    - id: "mixed_reml"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "lme4, nlme and sommer in a separate R process, results only."
+      scenario: "Random intercepts, split plots and crossed effects with independent errors."
+      output: "Variance components, likelihood and adjusted means."
+      metric: "Maximum scaled component error 2.12e-7 (limit 1e-5), log likelihood error per residual degree of freedom 2.53e-15 (limit 1e-7), adjusted mean error 1.31e-7 (limit 1e-5)."
+      test: "parity/genomic/mixed_roles.R:compare"
+    - id: "mixed_ml"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "lme4::lmer and nlme::lme with maximum likelihood."
+      scenario: "sleepstudy reaction time with a fixed effect of Days and a random intercept per Subject."
+      output: "Variance components, likelihood and adjusted means."
+      metric: "Maximum scaled component error 6.09e-9 (limit 1e-5), log likelihood error per residual degree of freedom 1.94e-15 (limit 1e-7), adjusted mean error 3.57e-8 (limit 1e-5)."
+      test: "parity/genomic/mixed_roles.R:compare"
+bench:
+  bench_id: "models.mixed.mixed_model"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Bates et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. [DOI](https://doi.org/10.18637/jss.v067.i01)."
+  - "Covarrubias-Pazaran (2016). Genome-Assisted Prediction of Quantitative Traits Using the R Package sommer. [DOI](https://doi.org/10.1371/journal.pone.0156744)."
+notes: "Fit a Gaussian linear mixed model to labelled observations by REML or ML, then estimate means and contrasts."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "mixed_model"
+  roles: "[regressor]"
+  state: "mixed"
+  x_required: false
+  named_inputs: "[factors, covariates, tables, kernels]"
+  queries:
+    predict: "[classify, levels, factors, covariates, kernels]"
+    contrast: "[classify, levels, factors, covariates, kernels]"
+    vpredict: "[formula]"
+  inputs:
+    y: "optional"
+    sample_weight: "optional"
+  params:
+    - name: "fixed"
+      type: "string"
+      default: "1"
+    - name: "random"
+      type: "string"
+      default: "~ 0"
+    - name: "residual"
+      type: "string"
+      default: "~ units"
+    - name: "reml"
+      type: "bool"
+      default: true
+    - name: "lower"
+      type: "double_array"
+      default: "[]"
+    - name: "upper"
+      type: "double_array"
+      default: "[]"
+    - name: "equations"
+      type: "double_array"
+      default: "[]"
+    - name: "rhs"
+      type: "double_array"
+      default: "[]"
+    - name: "start"
+      type: "double_array"
+      default: "[]"
+    - name: "max_iter"
+      type: "int"
+      default: 100
+      min: 1
+      max: 2147483647
+fq_name: "n4m.estimators.regression.mixed.mixed_model"
+leaf: "mixed_model"
+legacy_ids:
+  - "models.mixed.mixed_model"
+namespace: "estimators.regression.mixed"

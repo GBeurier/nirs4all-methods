@@ -23,6 +23,7 @@ infra_abi_symbols:
   - n4m_estimator_predict
   - n4m_estimator_predict_labels
   - n4m_estimator_predict_proba
+  - n4m_estimator_query
   - n4m_estimator_selected_indices
   - n4m_estimator_transform
   - n4m_estimator_transform_cols
@@ -34,17 +35,20 @@ infra_abi_symbols:
   - n4m_method_manifest_json
   - n4m_method_param_default_double
   - n4m_method_param_default_int
+  - n4m_method_param_default_string
   - n4m_method_param_info_v1
   - n4m_params_create
   - n4m_params_destroy
   - n4m_params_get_double
   - n4m_params_get_int
+  - n4m_params_get_string
   - n4m_params_set_bool
   - n4m_params_set_double
   - n4m_params_set_double_array
   - n4m_params_set_enum
   - n4m_params_set_int
   - n4m_params_set_int_array
+  - n4m_params_set_string
   - n4m_params_validate
   - n4m_params_output_columns
   - n4m_augmentation_run

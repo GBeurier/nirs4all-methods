@@ -300,6 +300,8 @@ class FitInputsV1(Structure):
         ("n_draws", c_int64),
         ("draw_lengths", c_void_p),
         ("n_draw_calls", c_int64),
+        ("named", c_void_p),
+        ("n_named", c_int64),
     ]
 
 

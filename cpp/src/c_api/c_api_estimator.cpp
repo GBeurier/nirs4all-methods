@@ -39,6 +39,9 @@ n4m_status_t guarded(n4m_context_t* ctx, Fn&& fn) noexcept {
     } catch (const n4m::estimator::IntegerNarrowingError& e) {
         set_error(ctx, e.what());
         return N4M_ERR_INVALID_ARGUMENT;
+    } catch (const std::invalid_argument& e) {
+        set_error(ctx, e.what());
+        return N4M_ERR_INVALID_ARGUMENT;
     } catch (const std::exception& e) {
         set_error(ctx, e.what());
         return N4M_ERR_INTERNAL;
@@ -88,7 +91,7 @@ n4m_status_t copy_array(const double* src, std::int64_t n, double* out, std::int
 
 // Normalizes the caller's inputs and checks them against the manifest.
 n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
-                              const n4m_fit_inputs_v1_t* raw, FitInputs& in) {
+                              const n4m_fit_inputs_v1_t* raw, FitInputs& in, bool query = false) {
     const MethodSpec& spec = params.spec();
     if (raw == nullptr) {
         set_error(ctx, "fit inputs are NULL");
@@ -101,19 +104,55 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
     }
     n4m_fit_inputs_v1_t v{};
     std::memcpy(&v, raw, std::min<std::size_t>(raw->struct_size, sizeof(v)));
-    if (v.X == nullptr) {
+    if (raw->struct_size < offsetof(n4m_fit_inputs_v1_t, n_named) + sizeof(v.n_named)) {
+        v.named = nullptr;
+        v.n_named = 0;
+    }
+    if (v.n_named < 0 || (v.n_named && !v.named)) {
+        set_error(ctx, "invalid named input array");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    for (int64_t i = 0; i < v.n_named; ++i) {
+        const auto& item = v.named[i];
+        if (item.struct_size < sizeof(item) || !item.name || !*item.name) {
+            set_error(ctx, "invalid named input descriptor");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (!spec.named_inputs) {
+            set_error_named(ctx, "unused named input", item.name);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const auto* x = item.matrix;
+        if (!x || item.kind < N4M_NAMED_FACTOR || item.kind > N4M_NAMED_KERNEL ||
+            x->rows <= 0 || x->cols <= 0 || n4m_matrix_view_validate(x) != N4M_OK ||
+            x->dtype != (item.kind == N4M_NAMED_FACTOR ? N4M_DTYPE_I64 : N4M_DTYPE_F64) ||
+            item.n_row_ids < 0 || item.n_column_ids < 0 ||
+            (item.n_row_ids && !item.row_ids) || (item.n_column_ids && !item.column_ids) ||
+            (item.n_column_ids && item.n_column_ids != x->cols) ||
+            (item.kind != N4M_NAMED_FACTOR && item.n_row_ids && item.n_row_ids != x->rows)) {
+            set_error_named(ctx, "invalid named matrix or ids", item.name);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+    }
+    if (!spec.x_required && v.X) {
+        set_error(ctx, "X is unused for this method");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (spec.x_required && v.X == nullptr) {
         set_error(ctx, "fit input 'X' is required");
         return N4M_ERR_NULL_POINTER;
     }
     // Every matrix is validated before any adapter reads it (estimators and
     // the procedures sharing their adapters).
-    n4m_status_t st = check_input_view(ctx, v.X, "X");
+    n4m_status_t st = v.X ? check_input_view(ctx, v.X, "X") : N4M_OK;
     if (st == N4M_OK && v.Y != nullptr) st = check_input_view(ctx, v.Y, "y");
     if (st == N4M_OK && v.X_target != nullptr) {
         st = check_input_view(ctx, v.X_target, "target_domain");
     }
     if (st != N4M_OK) return st;
     in = FitInputs{};
+    in.named = v.named;
+    in.n_named = v.n_named;
     in.X = v.X;
     in.Y = v.Y;
     in.labels = v.labels;
@@ -144,22 +183,23 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
         in.axis != nullptr,       in.X_target != nullptr,       in.fold_ids != nullptr,
         in.external_parameter != nullptr, in.draw_lengths != nullptr};
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
-        if (!present[k] && params.input_required(k)) {
+        if (!query && !present[k] && params.input_required(k)) {
             set_error_named(ctx, "missing required fit input", kInputNames[k]);
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        if (spec.inputs[k] == N4M_INPUT_NONE && present[k]) {
+        if ((query || spec.inputs[k] == N4M_INPUT_NONE) && present[k]) {
             set_error_named(ctx, "fit input is not used by this method", kInputNames[k]);
             return N4M_ERR_INVALID_ARGUMENT;
         }
     }
-    const std::int64_t rows = in.X->rows;
-    const std::int64_t cols = in.X->cols;
+    if (query && !in.X) return N4M_OK;
+    const std::int64_t rows = in.X ? in.X->rows : (in.Y ? in.Y->rows : in.n_sample_weight);
+    const std::int64_t cols = in.X ? in.X->cols : 1;
     auto fail = [&](const char* name) {
         set_error_named(ctx, "fit input has an incompatible length", name);
         return N4M_ERR_SHAPE_MISMATCH;
     };
-    if (rows <= 0 || cols <= 0) return fail("X");
+    if ((in.X || in.Y) && (rows <= 0 || cols <= 0)) return fail("X");
     // One target row per row of X: a target is never broadcast or reshaped.
     if (in.Y != nullptr && (in.Y->rows != rows || in.Y->cols <= 0)) return fail("y");
     if (in.labels != nullptr && in.n_labels != rows) return fail("labels");
@@ -419,6 +459,28 @@ N4M_API n4m_status_t n4m_params_set_bool(n4m_params_t* p, const char* name, int3
     if (p == nullptr) return N4M_ERR_NULL_POINTER;
     const std::int64_t v = value;
     return guarded(nullptr, [&]() { return p->params.set_ints(name, N4M_METHOD_PARAM_BOOL, &v, 1); });
+}
+
+N4M_API n4m_status_t n4m_params_set_string(n4m_params_t* p, const char* name, const char* value) {
+    if (!p) return N4M_ERR_NULL_POINTER;
+    return guarded(nullptr, [&]() { return p->params.set_string(name, value); });
+}
+
+N4M_API n4m_status_t n4m_params_get_string(const n4m_params_t* p, const char* name, const char** out) {
+    if (!out) return N4M_ERR_NULL_POINTER;
+    *out = nullptr;
+    if (!p || !name) return N4M_ERR_NULL_POINTER;
+    *out = p->params.get_string(name);
+    return *out ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
+}
+
+N4M_API n4m_status_t n4m_method_param_default_string(int32_t index, int32_t param, const char** out) {
+    if (!out) return N4M_ERR_NULL_POINTER;
+    *out = nullptr;
+    const auto* spec = n4m::estimator::method_at(index);
+    if (!spec || param < 0 || param >= spec->public_count()) return N4M_ERR_INVALID_ARGUMENT;
+    *out = spec->params[param].default_string;
+    return *out ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
 }
 
 N4M_API n4m_status_t n4m_params_set_enum(n4m_params_t* p, const char* name, const char* choice) {
@@ -726,6 +788,24 @@ N4M_API n4m_status_t n4m_estimator_fit_result(const n4m_estimator_t* est,
     if (!est->fitted) return N4M_ERR_NOT_FITTED;
     *out_borrowed = est->adapter->fit_result();
     return *out_borrowed != nullptr ? N4M_OK : N4M_ERR_UNSUPPORTED;
+}
+
+N4M_API n4m_status_t n4m_estimator_query(n4m_context_t* ctx, const n4m_estimator_t* est,
+                                          const char* operation, const n4m_fit_inputs_v1_t* inputs,
+                                          n4m_method_result_t** out) {
+    if (!out) return N4M_ERR_NULL_POINTER;
+    *out = nullptr;
+    const auto status = check_fitted(ctx, est);
+    if (status != N4M_OK) return status;
+    if (!operation) return N4M_ERR_NULL_POINTER;
+    return guarded(ctx, [&]() {
+        FitInputs in;
+        auto st = normalize_inputs(ctx, est->params, inputs, in, true);
+        if (st != N4M_OK) return st;
+        st = est->adapter->query(ctx, operation, in, out);
+        if (st == N4M_ERR_UNSUPPORTED) set_error_named(ctx, "unsupported estimator query", operation);
+        return st;
+    });
 }
 
 /* ---- Procedures ---------------------------------------------------- */

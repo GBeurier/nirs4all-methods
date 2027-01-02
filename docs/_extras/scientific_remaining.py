@@ -31,6 +31,23 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_mixed_mixed_model": _entry(
+        "Gaussian linear mixed model",
+        "Bates et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. "
+        "[DOI](https://doi.org/10.18637/jss.v067.i01). Covarrubias-Pazaran (2016). "
+        "Genome-Assisted Prediction of Quantitative Traits Using the R Package sommer. "
+        "[DOI](https://doi.org/10.1371/journal.pone.0156744).",
+        "Estimate a variance per independent random component and a residual variance by "
+        "restricted or full likelihood. A known relationship replaces identity within a term.",
+        "Use replicated trials with a numeric response. Separate systematic effects in fixed "
+        "from groups and interactions in random. Check that the design separates the variances.",
+        "Read adjusted means together with estimability and prediction error variance. Use the "
+        "standard error of a difference when comparing two levels. Boundary solutions can make "
+        "delta standard errors unavailable.",
+        "Build contrasts from labelled columns, reduce repeated plots and use the exact mixed "
+        "solver. Live R comparisons cover crossed and nested factors and the oats split plot.",
+        _REPO + "cpp/src/core/estimator/mixed_adapter.cpp and " + _REPO + "parity/genomic/mixed_roles.R",
+    ),
     "models_genomic_gblup": _entry(
         "Genomic best linear unbiased prediction",
         "VanRaden (2008). Efficient methods to compute genomic predictions. DOI "

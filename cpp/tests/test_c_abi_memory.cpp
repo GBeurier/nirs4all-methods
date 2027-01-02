@@ -393,7 +393,7 @@ void test_model_serialization_contract() {
     // A PLS fit records its component resolution, hence format 3.
     N4M_TEST_REQUIRE(format == N4M_SERIALIZATION_FORMAT_VERSION_V3);
     N4M_TEST_REQUIRE(writer_major == n4m_get_abi_version_major());
-    N4M_TEST_REQUIRE(writer_minor == n4m_get_abi_version_minor());
+    N4M_TEST_REQUIRE(writer_minor == 32U);
     N4M_TEST_REQUIRE(writer_patch == n4m_get_abi_version_patch());
 
     n4m_serialized_model_info_v1_t info{};
@@ -402,7 +402,7 @@ void test_model_serialization_contract() {
     N4M_TEST_REQUIRE(info.schema_version == N4M_SERIALIZED_MODEL_INFO_SCHEMA_V1);
     N4M_TEST_REQUIRE(info.format_version == N4M_SERIALIZATION_FORMAT_VERSION_V3);
     N4M_TEST_REQUIRE(info.writer_abi_major == n4m_get_abi_version_major());
-    N4M_TEST_REQUIRE(info.writer_abi_minor == n4m_get_abi_version_minor());
+    N4M_TEST_REQUIRE(info.writer_abi_minor == writer_minor);
     N4M_TEST_REQUIRE(info.writer_abi_patch == n4m_get_abi_version_patch());
     N4M_TEST_REQUIRE(info.algorithm == N4M_ALGO_PLS_REGRESSION);
     N4M_TEST_REQUIRE(info.solver == N4M_SOLVER_NIPALS);
@@ -567,7 +567,7 @@ void test_model_serialization_contract() {
     }
 
     // Inspection exposes the writer ABI even when import refuses the model.
-    for (const auto minor : {writer_minor - 1U, writer_minor + 1U}) {
+    for (const auto minor : {31U, n4m_get_abi_version_minor() + 1U}) {
         auto skew = payload;
         write_u32_le(skew, 12U, minor);
         const auto end = skew.size() - sizeof(std::uint64_t);

@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **297**
+- Curated records: **298**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -25,7 +25,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `e77ab7237d1e094d501f527619736cae6ed3314dded4c8ae6bd94be9ea9cd4e8`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `67f28be2738751927509c466c8f9acf6dd3d49c897b91d26e0fd4903847f297e`
 
 ## References by documentation page
 
@@ -964,6 +964,12 @@ Gianola and van Kaam (2008). Reproducing kernel Hilbert spaces regression method
 Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy: a large-scale benchmark of operator-adaptive PLS and Ridge models*. [arXiv:2605.13587](https://arxiv.org/abs/2605.13587). See Supplement S7, Tables S11–S14.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+### [`models_mixed_mixed_model`](models_mixed_mixed_model.md) — Gaussian linear mixed model
+
+Bates et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. [DOI](https://doi.org/10.18637/jss.v067.i01). Covarrubias-Pazaran (2016). Genome-Assisted Prediction of Quantitative Traits Using the R Package sommer. [DOI](https://doi.org/10.1371/journal.pone.0156744).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/mixed_adapter.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/mixed_roles.R
 
 ### [`models_neural_multibranch_regressor`](models_neural_multibranch_regressor.md) — Jointly trained multibranch neural regressor for intermediate fusion
 

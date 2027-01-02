@@ -23,7 +23,9 @@ bool valid_view(Matrix a, size_t rows, size_t cols) {
 
 double covariance(const Term& t, size_t group, size_t i, size_t j) {
     if (t.type == Covariance::vm)
-        return at(t.kernel, i, j);
+        return !t.group || (t.group[i] == group && t.group[j] == group)
+                   ? at(t.kernel, i, j)
+                   : 0.;
     return i == j && (t.type != Covariance::diag || t.group[i] == group) ? 1. : 0.;
 }
 namespace {
@@ -37,17 +39,18 @@ n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
     for (size_t h = 0; h < count; ++h) {
         auto& t = data.terms[h];
         if (!t.incidence || !t.levels || t.levels > INT_MAX / 3 || !t.groups || t.groups > t.levels
-            || (t.type != Covariance::diag && t.groups != 1)
+            || (t.type != Covariance::diag && !(t.type == Covariance::vm && t.group) && t.groups != 1)
             || cells.term.size() >= INT_MAX - t.groups)
             return N4M_ERR_INVALID_ARGUMENT;
         if (t.type == Covariance::vm) {
             if (!valid_view(t.kernel, t.levels, t.levels))
                 return N4M_ERR_INVALID_ARGUMENT;
-        } else if (t.type == Covariance::diag) {
+        }
+        if (t.type == Covariance::diag || (t.type == Covariance::vm && t.group)) {
             if (!t.group)
                 return N4M_ERR_INVALID_ARGUMENT;
             for (size_t i = 0; i < t.levels; ++i)
-                if (t.group[i] >= t.groups)
+                if (t.group[i] != SIZE_MAX && t.group[i] >= t.groups)
                     return N4M_ERR_INVALID_ARGUMENT;
         } else if (t.type == Covariance::ide) {
             bool match = false;
@@ -57,7 +60,7 @@ n4m_status_t crossed(const Data& data, Reduction& out, bool known) {
                     match = true;
             if (!match)
                 return N4M_ERR_INVALID_ARGUMENT;
-        } else if (t.type != Covariance::idv)
+        } else if (t.type != Covariance::idv && t.type != Covariance::vm)
             return N4M_ERR_INVALID_ARGUMENT;
         cells.first.push_back(cells.term.size());
         for (size_t j = 0; j < t.groups; ++j) {

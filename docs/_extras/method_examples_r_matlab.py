@@ -387,7 +387,17 @@ def examples(method: dict) -> list[dict[str, str]]:
     """Return copyable examples without loading a native binding at build time."""
     mid = method["method_id"]
     constructors, lines, r, matlab = _bindings()
-    if mid in _DIRECT:
+    if (method.get("estimator") or {}).get("x_required") is False:
+        rsym, msym = constructors[mid], "Estimator"
+        inputs = "Use one response and one genotype label per plot, with repeated plots per genotype."
+        rcode = """fit <- n4m_mixed_model(yield ~ 1, ~ genotype, data = plots)
+predictions <- predict(fit, classify = "genotype")"""
+        mcode = """model = n4m.Estimator('models.mixed.mixed_model', struct('random', '~ genotype'));
+inputs.factors.genotype = genotype;
+model.fit([], yield_train, inputs);
+predictions = model.query('predict', struct('classify', 'genotype'));
+delete(model);"""
+    elif mid in _DIRECT:
         rsym, args, inputs = _DIRECT[mid]
         msym = rsym
         rcode = f"result <- {rsym}({args})"

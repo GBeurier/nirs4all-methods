@@ -2197,7 +2197,7 @@ bool Pipeline::export_to_buffer(void* buffer, std::size_t capacity,
         writer.bytes[writer.position++] = static_cast<unsigned char>(c);
     writer.u32(N4M_PIPELINE_SERIALIZATION_FORMAT_VERSION);
     writer.u32(N4M_ABI_VERSION_MAJOR);
-    writer.u32(N4M_ABI_VERSION_MINOR);
+    writer.u32(n4m::core::matrix_state_minor());
     writer.u32(N4M_ABI_VERSION_PATCH);
     writer.u64(static_cast<std::uint64_t>(n_features_));
     writer.u32(static_cast<std::uint32_t>(entries_.size()));

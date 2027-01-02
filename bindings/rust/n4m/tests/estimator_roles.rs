@@ -127,6 +127,7 @@ fn params_for(ctx: &Context, method_id: &str, values: &Value) -> Params {
             ParamType::Double => ParamValue::Double(value.as_f64().unwrap()),
             ParamType::Bool => ParamValue::Bool(value.as_bool().unwrap()),
             ParamType::Enum => ParamValue::Enum(value.as_str().unwrap().to_owned()),
+            ParamType::String => ParamValue::String(value.as_str().unwrap().to_owned()),
             ParamType::IntArray => ParamValue::IntArray(ints(value)),
             ParamType::DoubleArray => ParamValue::DoubleArray(floats(value)),
         };
@@ -652,8 +653,10 @@ fn replays_the_cross_language_fixture() {
         .chain(procedures)
         .map(|case| case["method_id"].as_str().unwrap())
         .collect();
+    // The X-free replay lives in mixed_roles.rs.
     let declared: BTreeSet<_> = methods
         .iter()
+        .filter(|m| m.method_id != "models.mixed.mixed_model")
         .map(|method| method.method_id.as_str())
         .collect();
     assert_eq!(listed, declared, "the fixture covers every manifest method");

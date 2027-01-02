@@ -12,7 +12,9 @@
 #include "core/genomic/stability.hpp"
 #include "core/genomic/stages.hpp"
 #include "core/mixed/design.hpp"
+#include "core/mixed/formula.hpp"
 #include "core/mixed/inference.hpp"
+#include "n4m/estimator.h"
 
 namespace {
 using namespace n4m::core::mixed;
@@ -51,6 +53,74 @@ Result solve(const Data& d, Options opt = {}) {
     }
     return r;
 }
+// Exercise the C interface on the same row-major designs used by the R
+// reference driver. The public fit must reach the same reduced system.
+void public_fit(const Data& d, const Result& expected) {
+    n4m_context_t* ctx = nullptr;
+    CHECK(n4m_context_create(&ctx) == N4M_OK);
+    n4m_params_t* params = nullptr;
+    int32_t index = 0;
+    const char* method = "models.mixed.mixed_model";
+    CHECK(n4m_method_find(method, &index) == N4M_OK);
+    CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+    CHECK(n4m_params_set_string(params, "fixed", "~0+grp(x)") == N4M_OK);
+    CHECK(n4m_params_set_string(params, "random", "~a+b") == N4M_OK);
+    n4m_estimator_t* est = nullptr;
+    CHECK(n4m_estimator_create(ctx, method, params, &est) == N4M_OK);
+    n4m_params_destroy(params);
+    n4m_fit_inputs_v1_t in{};
+    n4m_named_input_v1_t names[3]{};
+    n4m_matrix_view_t x{}, y{}, views[2]{};
+    const auto n = static_cast<int64_t>(d.plots);
+    CHECK(n4m_matrix_view_init_rowmajor(
+              &x, const_cast<double*>(d.x.data), n, static_cast<int64_t>(d.columns), N4M_DTYPE_F64)
+          == N4M_OK);
+    CHECK(n4m_matrix_view_init_rowmajor(&y, const_cast<double*>(d.y), n, 1, N4M_DTYPE_F64)
+          == N4M_OK);
+    in.struct_size = sizeof(in);
+    in.Y = &y;
+    in.named = names;
+    in.n_named = 3;
+    names[0] = {sizeof(names[0]), N4M_NAMED_COVARIATE, "x", &x, nullptr, 0, nullptr, 0};
+    std::vector<std::string> labels[2];
+    std::vector<const char*> ptrs[2];
+    std::vector<int64_t> codes[2];
+    for (size_t j = 0; j < 2; ++j) {
+        auto& term = d.terms[j];
+        for (size_t i = 0; i < term.levels; ++i)
+            labels[j].push_back(std::to_string(i));
+        for (const auto& label : labels[j])
+            ptrs[j].push_back(label.c_str());
+        codes[j].assign(term.incidence, term.incidence + d.plots);
+        CHECK(n4m_matrix_view_init_rowmajor(&views[j], codes[j].data(), n, 1, N4M_DTYPE_I64)
+              == N4M_OK);
+        names[j + 1] = {sizeof(names[0]),
+                        N4M_NAMED_FACTOR,
+                        j ? "b" : "a",
+                        &views[j],
+                        ptrs[j].data(),
+                        static_cast<int64_t>(term.levels),
+                        nullptr,
+                        0};
+    }
+    CHECK(n4m_estimator_fit(ctx, est, &in) == N4M_OK);
+    const n4m_method_result_t* r = nullptr;
+    CHECK(n4m_estimator_fit_result(est, &r) == N4M_OK);
+    auto check_column = [&](const char* key, const Vector& v) {
+        const double* z = nullptr;
+        int64_t rows, cols;
+        CHECK(n4m_method_result_get_double_matrix(r, key, &z, &rows, &cols) == N4M_OK);
+        CHECK(cols == 1 && Vector(z, z + rows) == v);
+    };
+    check_column("variance", expected.variance);
+    check_column("blue", expected.blue);
+    check_column("blup", expected.blup);
+    double ll;
+    CHECK(n4m_method_result_get_scalar(r, "likelihood", &ll) == N4M_OK);
+    CHECK(ll == expected.likelihood);
+    n4m_estimator_destroy(est);
+    n4m_context_destroy(ctx);
+}
 void reference() {
     size_t n, p, g, h;
     CHECK(std::cin >> n >> p >> g >> h);
@@ -88,6 +158,7 @@ void reference() {
            {},
            {{Covariance::idv, g, a.data()}, {Covariance::idv, h, b.data()}}};
     auto r = solve(d);
+    public_fit(d, r);
     near((r.likelihood - likelihood) / num(n - p), 0, 1e-7);
     compare(r.variance, v, 1e-5);
     compare(r.blue, beta, 1e-5);
@@ -588,11 +659,40 @@ void panels() {
 }  // namespace
 int main(int argc, char** argv) {
     try {
-        if (argc == 2 && std::strcmp(argv[1], "scale") == 0)
+        if (argc == 2 && std::strcmp(argv[1], "terms") == 0) {
+            for (std::string line; std::getline(std::cin, line);) {
+                try {
+                    const auto form = parse_formula(line);
+                    std::cout << form.intercept;
+                    for (auto& product : form.terms) {
+                        char sep = ' ';
+                        for (auto& atom : product) {
+                            std::cout << sep << atom.label;
+                            sep = ':';
+                        }
+                    }
+                } catch (const std::invalid_argument& error) {
+                    std::cout << error.what();
+                }
+                std::cout << '\n';
+            }
+        } else if (argc == 2 && std::strcmp(argv[1], "scale") == 0)
             benchmark();
         else if (argc == 2 && std::strcmp(argv[1], "reference") == 0)
             reference();
         else {
+            // The four vpredict expressions in section 4 of the manual.
+            Result v;
+            v.report.status = N4M_OK;
+            v.variance = {1, 2, 4, 1, 3, 2, 5};
+            std::string name;
+            auto estimate = [&](const char* text) {
+                return vpredict(v, Strings(7), text, name, false).value;
+            };
+            near(estimate("heritA ~ 4*V1/(V1 + V5)"), 1);
+            near(estimate("heritB ~ 4*V3/(V3 + V7)"), 16. / 9.);
+            near(estimate("gc ~ V2/sqrt((V1*V3))"), 1);
+            near(estimate("pc ~ (V2+V6)/sqrt(((V1 + V5)*(V3 + V7)))"), 2. / 3.);
             design();
             for (bool split : {true, false})
                 for (bool reml : {true, false})

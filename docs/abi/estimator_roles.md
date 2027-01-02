@@ -29,7 +29,7 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the caller's buffer. If the fitted state contains training rows, its export
    requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
 5. Import the bytes with `n4m_estimator_import_from_buffer`. Both this function
-   and role pipelines require N4ME states written with ABI 2.32. Fit models
+   and role pipelines require N4ME states written with ABI 2.32 or 2.33. Fit models
    saved by earlier releases again.
 
 The JSON manifest lists the names of selection results in `selection_outputs`.
@@ -540,3 +540,36 @@ original order for exact ties. A neighborhood
 that spans the training set gives global ridge. For each inner training
 partition fit all branch transforms and evaluate the grid of neighborhood
 sizes, penalties and blend coefficients on that fold's validation rows.
+
+## Labelled inputs and queries in ABI 2.33
+
+Use the manifest fields `x_required` (defaults to true), `named_inputs`
+and `queries` to discover a method's contract. STRING setters copy a
+NUL-terminated UTF-8 value. The getter returns a borrowed pointer valid
+until the parameters change or are destroyed. Defaults belong to the registry.
+
+Zero-initialize each record and set its `struct_size`. The optional tail of
+`n4m_fit_inputs_v1_t` holds `named` and `n_named`. A shorter record supplies
+no named inputs. Keep each `n4m_named_input_v1_t`, its name, matrix view,
+storage and label pointers alive through the call. Strides count elements.
+
+| Kind | Matrix | Labels |
+|---|---|---|
+| Factor | One I64 column of zero-based codes | Row IDs are the ordered dictionary |
+| Covariate | F64 values | None |
+| Table | F64 lookup rows | Unique row IDs and optional column names |
+| Kernel | Square F64 matrix | Unique row IDs and optional column IDs, defaulting to row order |
+
+Use a one-row factor with code zero and one dictionary entry for
+`.classify` or `.formula`. Supply subsets of levels as columns with the
+original field names. Prefix an inverse kernel name with `.inverse.`.
+The `.data.` prefix identifies columns of an implicit data frame, whose
+unused fields may be ignored. Explicit unused inputs cause an error.
+
+Call `n4m_estimator_query(ctx, est, operation, &inputs, &result)` on a
+fitted estimator. Release a successful result with `n4m_method_result_destroy`.
+The mixed model takes no X. Its fit obtains y from Y or the left side of
+the fixed formula. See [Write a mixed model](../methods/write_mixed_model.md).
+For live exact GBLUP and RKHS, pass candidate X and request `predict`.
+The columns are `mean`, `pev`, `genetic_pev` and `reliability`.
+The portable GEN1 point model omits the fit factors required for these errors.

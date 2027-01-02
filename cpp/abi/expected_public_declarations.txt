@@ -284,6 +284,7 @@ n4m_status_t n4m_estimator_n_outputs(const n4m_estimator_t* est, int64_t* out);
 n4m_status_t n4m_estimator_predict(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_estimator_predict_labels(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, int64_t* out, int64_t n);
 n4m_status_t n4m_estimator_predict_proba(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
+n4m_status_t n4m_estimator_query(n4m_context_t* ctx, const n4m_estimator_t* est, const char* operation, const n4m_fit_inputs_v1_t* inputs, n4m_method_result_t** out);
 n4m_status_t n4m_estimator_selected_indices(const n4m_estimator_t* est, int64_t* out, int64_t capacity, int64_t* out_count);
 n4m_status_t n4m_estimator_transform(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_estimator_transform_cols(const n4m_estimator_t* est, int64_t* out);
@@ -436,6 +437,7 @@ n4m_status_t n4m_method_input_condition_v1(int32_t index, int32_t condition, n4m
 n4m_status_t n4m_method_manifest_json(char* out, size_t capacity, size_t* out_size);
 n4m_status_t n4m_method_param_default_double(int32_t index, int32_t param, double* out, int64_t capacity, int64_t* out_count);
 n4m_status_t n4m_method_param_default_int(int32_t index, int32_t param, int64_t* out, int64_t capacity, int64_t* out_count);
+n4m_status_t n4m_method_param_default_string(int32_t index, int32_t param, const char** out);
 n4m_status_t n4m_method_param_info_v1(int32_t index, int32_t param, n4m_param_info_v1_t* out);
 void n4m_method_result_destroy(n4m_method_result_t* result);
 n4m_status_t n4m_method_result_entry(const n4m_method_result_t* result, int32_t index, const char** out_name, int32_t* out_kind);
@@ -615,6 +617,7 @@ n4m_status_t n4m_params_create(n4m_context_t* ctx, int32_t method_index, n4m_par
 void n4m_params_destroy(n4m_params_t* params);
 n4m_status_t n4m_params_get_double(const n4m_params_t*, const char* name, double* out, int64_t capacity, int64_t* out_count);
 n4m_status_t n4m_params_get_int(const n4m_params_t*, const char* name, int64_t* out, int64_t capacity, int64_t* out_count);
+n4m_status_t n4m_params_get_string(const n4m_params_t*, const char* name, const char** out);
 n4m_status_t n4m_params_output_columns(n4m_context_t* ctx, const n4m_params_t* params, int64_t n_columns, int32_t* out_form, int64_t* out_columns);
 n4m_status_t n4m_params_set_bool(n4m_params_t*, const char* name, int32_t value);
 n4m_status_t n4m_params_set_double(n4m_params_t*, const char* name, double value);
@@ -622,6 +625,7 @@ n4m_status_t n4m_params_set_double_array(n4m_params_t*, const char* name, const 
 n4m_status_t n4m_params_set_enum(n4m_params_t*, const char* name, const char* choice);
 n4m_status_t n4m_params_set_int(n4m_params_t*, const char* name, int64_t value);
 n4m_status_t n4m_params_set_int_array(n4m_params_t*, const char* name, const int64_t* values, int64_t n);
+n4m_status_t n4m_params_set_string(n4m_params_t*, const char* name, const char* value);
 n4m_status_t n4m_params_validate(n4m_context_t* ctx, const n4m_params_t* params);
 n4m_status_t n4m_pipeline_add_operator (n4m_pipeline_t* pipe, n4m_operator_kind_t kind, const double* params, int32_t n_params);
 n4m_status_t n4m_pipeline_clone (const n4m_pipeline_t* src, n4m_pipeline_t** out_dst);

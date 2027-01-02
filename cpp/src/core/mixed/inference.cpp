@@ -136,7 +136,7 @@ n4m_status_t contrast(const Data& data,
             if (!crossed)
                 return fit.variance[u.term] * at(data.kernels[u.term], u.level, j);
             auto& term = data.terms[u.term];
-            size_t group = term.type == Covariance::diag ? term.group[u.level] : 0;
+            size_t group = term.group ? term.group[u.level] : 0;
             require(group < term.groups);
             return fit.variance[cells.first[u.term] + group] * covariance(term, group, u.level, j);
         };

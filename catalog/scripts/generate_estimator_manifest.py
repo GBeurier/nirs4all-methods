@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import json
 import re
 import sys
 from typing import Any
@@ -58,6 +59,7 @@ PARAM_TYPES = {
     "double": "N4M_METHOD_PARAM_DOUBLE",
     "bool": "N4M_METHOD_PARAM_BOOL",
     "enum": "N4M_METHOD_PARAM_ENUM",
+    "string": "N4M_METHOD_PARAM_STRING",
     "int_array": "N4M_METHOD_PARAM_INT_ARRAY",
     "double_array": "N4M_METHOD_PARAM_DOUBLE_ARRAY",
 }
@@ -125,6 +127,8 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
                     f"{method_id}.{name}: default {values[0]!r} not in choices"
                 )
             default = [choices.index(values[0])]
+        elif ptype == "string":
+            default = values
         elif ptype in INT_TYPES:
             default = [int(v) for v in values]
         else:
@@ -460,6 +464,10 @@ def load_specs() -> list[dict[str, Any]]:
                 "alignment": alignment,
                 "axis_unit": unit,
                 "selection_outputs": outputs,
+                "x_required": str(block.get("x_required", True)).lower() != "false",
+                "named_inputs": inline_list(block.get("named_inputs", [])),
+                "queries": {name: inline_list(items) for name, items in
+                            (block.get("queries") or {}).items()},
                 "presets": presets,
                 "preset_param": public_count,
             }
@@ -509,7 +517,7 @@ def render(specs: list[dict[str, Any]]) -> str:
     for s in specs:
         ident = c_ident(s["method_id"])
         for p in s["params"]:
-            if p["default"] is not None:
+            if p["default"] is not None and p["type"] != "string":
                 ctype = "std::int64_t" if p["type"] in INT_TYPES else "double"
                 vals = (
                     ", ".join(
@@ -538,7 +546,7 @@ def render(specs: list[dict[str, Any]]) -> str:
                 )
                 d_dbl = (
                     f"kDefault_{ident}_{p['name']}"
-                    if d is not None and not is_int
+                    if d is not None and not is_int and p["type"] != "string"
                     else "nullptr"
                 )
                 choices = f"kChoices_{ident}_{p['name']}" if p["choices"] else "nullptr"
@@ -550,6 +558,7 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"{', true' if p['elided'] and not p['active_choices'] else ''}"
                     + (f", {'true' if p['elided'] else 'false'}, {p['active_parameter']}, "
                        f"UINT64_C({p['active_choices']})" if p["active_choices"] else "")
+                    + (f", false, -1, 0, {c_string(d[0])}" if p["type"] == "string" and d else "")
                     + "},"
                 )
             out.append("};")
@@ -600,7 +609,8 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
-        metadata = bool(s["alignment"] or s["axis_unit"] or s["selection_outputs"])
+        structured = bool(s["named_inputs"] or s["queries"] or not s["x_required"])
+        metadata = bool(s["alignment"] or s["axis_unit"] or s["selection_outputs"] or structured)
         if s["conditions"] or s["presets"] or metadata:
             entry += (
                 f", kConditions_{ident}, {len(s['conditions'])}"
@@ -617,6 +627,12 @@ def render(specs: list[dict[str, Any]]) -> str:
             entry += f", {rules}, {len(s['alignment'])}, {unit}"
         if s["selection_outputs"]:
             entry += f", kSelectionOutputs_{ident}, {len(s['selection_outputs'])}"
+        elif structured:
+            entry += ", nullptr, 0"
+        if structured:
+            entry += ", " + str(s["x_required"]).lower()
+            for field in ("named_inputs", "queries"):
+                entry += ", " + (c_string(json.dumps(s[field])) if s[field] else "nullptr")
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

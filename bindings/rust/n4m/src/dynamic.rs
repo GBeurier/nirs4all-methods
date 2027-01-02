@@ -199,6 +199,10 @@ macro_rules! n4m_symbols {
             n4m_params_set_int(params: *mut ParamsRaw, name: *const c_char, value: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_double(params: *mut ParamsRaw, name: *const c_char, value: f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_bool(params: *mut ParamsRaw, name: *const c_char, value: i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_params_set_string(params: *mut ParamsRaw, name: *const c_char, value: *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_method_param_default_string(index: i32, param: i32, out: *mut *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_params_get_string(params: *const ParamsRaw, name: *const c_char, out: *mut *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_estimator_query(ctx: *mut ContextRaw, est: *const EstimatorRaw, op: *const c_char, inputs: *const FitInputsV1Raw, out: *mut *mut MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_enum(params: *mut ParamsRaw, name: *const c_char, choice: *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_int_array(params: *mut ParamsRaw, name: *const c_char, values: *const i64, n: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_set_double_array(params: *mut ParamsRaw, name: *const c_char, values: *const f64, n: i64) -> i32 => RUNTIME_UNAVAILABLE;

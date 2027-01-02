@@ -293,8 +293,8 @@ def import_key(name: str) -> tuple[int, str, str]:
 
 
 def role_methods(manifest: dict) -> list[dict]:
-    """Every manifest method (estimators and procedures), by method id."""
-    return sorted(manifest["methods"], key=lambda m: m["method_id"])
+    """Group matrix and labelled constructors, preserving source links within each."""
+    return sorted(manifest["methods"], key=lambda m: (not m.get("x_required", True), m["method_id"]))
 
 
 def render_init(manifest: dict) -> str:

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+Gaussian mixed models now accept labelled formulas in five languages, with adjusted means, contrasts, variance functions and prediction errors for exact GBLUP and RKHS fits.
+
 The selector and regressor roles now offer marker quality control, LD pruning, GBLUP and Gaussian RKHS genomic prediction in all five languages.
 
 Fit models and pipelines again if you saved them with an earlier release of Methods. This release cannot load them.

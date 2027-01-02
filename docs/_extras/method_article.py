@@ -69,8 +69,8 @@ def parameter_table(method: dict, meanings: dict[str, str]) -> str:
     for param in parameters(method):
         name = param["name"]
         default = param.get("default", "—")
-        # The catalogue writes some arrays as text. Only enumerations are strings.
-        if "default" in param and not (isinstance(default, str) and param["type"] != "enum"):
+        # The catalogue writes some arrays as text. Quote literal strings and enumeration choices.
+        if "default" in param and not (isinstance(default, str) and param["type"] not in ("enum", "string")):
             default = default_text(default)
         optional = " (optional)" if param.get("optional") else ""
         if "default" not in param and not optional:

@@ -53,6 +53,7 @@ const char* param_type_name(int32_t t) {
         case N4M_METHOD_PARAM_BOOL: return "bool";
         case N4M_METHOD_PARAM_ENUM: return "enum";
         case N4M_METHOD_PARAM_INT_ARRAY: return "int_array";
+        case N4M_METHOD_PARAM_STRING: return "string";
         default: return "double_array";
     }
 }
@@ -64,6 +65,10 @@ n4m_status_t add_default(std::string& o, int32_t method, int32_t param,
     // A required parameter, or an optional one left unset by default.
     if (!pi.has_default || (!array && pi.default_length == 0)) {
         o += "null";
+        return N4M_OK;
+    }
+    if (pi.type == N4M_METHOD_PARAM_STRING) {
+        add_string(o, n4m::estimator::method_at(method)->params[param].default_string);
         return N4M_OK;
     }
     const auto n = static_cast<std::size_t>(pi.default_length);
@@ -346,7 +351,17 @@ n4m_status_t render(std::string& o) {
         add_alignment(o, method);
         o += "],\"presets\":[";
         add_presets(o, method);
-        o += "]}";
+        o += ']';
+        if (!method.x_required) o += ",\"x_required\":false";
+        if (method.named_inputs) {
+            o += ",\"named_inputs\":";
+            o += method.named_inputs;
+        }
+        if (method.queries) {
+            o += ",\"queries\":";
+            o += method.queries;
+        }
+        o += '}';
     }
     o += "\n]}\n";
     return N4M_OK;

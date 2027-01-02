@@ -39,6 +39,7 @@ struct PipelineDeleter {
 using PipelineOwner = std::unique_ptr<n4m_role_pipeline_t, PipelineDeleter>;
 
 struct Entry {
+    n4m_estimator_t* estimator = nullptr;
     n4m_context_t* context = nullptr;
     PipelineOwner pipeline;
     std::vector<std::string> methods;
@@ -46,6 +47,7 @@ struct Entry {
     std::vector<std::string> features;
     int64_t fit_rows = 0;  // rows of the last successful fit
     ~Entry() {
+        n4m_estimator_destroy(estimator);
         pipeline.reset();
         params.clear();
         n4m_context_destroy(context);
@@ -225,6 +227,8 @@ ParamsOwner parameters(Entry& entry, const std::string& method, const mxArray* s
                 status = n4m_params_set_double(raw, name, *double_data(value)); break;
             case N4M_METHOD_PARAM_BOOL:
                 status = n4m_params_set_bool(raw, name, boolean(value) ? 1 : 0); break;
+            case N4M_METHOD_PARAM_STRING:
+                status = n4m_params_set_string(raw, name, text(value).c_str()); break;
             case N4M_METHOD_PARAM_ENUM: {
                 const std::string choice = text(value);
                 status = n4m_params_set_enum(raw, name, choice.c_str()); break;
@@ -314,12 +318,49 @@ struct FitStorage {
     n4m_matrix_view_t X{}, Y{}, target{};
     std::vector<int64_t> labels, groups, feature_groups, blocks, folds, draw_lengths;
     std::vector<double> draws;
+    struct Column {
+        std::string name;
+        n4m_matrix_view_t matrix{};
+        std::vector<std::string> rows, cols;
+        std::vector<const char*> r, c;
+        std::vector<int64_t> codes;
+    };
+    std::vector<Column> columns;
+    std::vector<n4m_named_input_v1_t> items;
     FitStorage(const mxArray* x, const mxArray* y, const mxArray* aux) {
         closed_fields(aux, {"labels", "sample_weight", "groups", "feature_groups", "block_sizes",
-                            "axis", "X_target", "fold_ids", "external_parameter", "draws"});
-        X = matrix(x);
+                            "axis", "X_target", "fold_ids", "external_parameter", "draws", "named"});
         inputs.struct_size = sizeof(inputs);
-        inputs.X = &X;
+        if (!mxIsEmpty(x)) { X = matrix(x); inputs.X = &X; }
+        if (const auto* named = mxGetField(aux, 0, "named")) {
+            require(mxIsCell(named) && mxGetN(named) == 5, "invalid named inputs");
+            const auto n = mxGetM(named);
+            items.resize(n);
+            columns.resize(n);
+            for (mwIndex i = 0; i < n; ++i) {
+                auto& v = columns[i];
+                auto& item = items[i];
+                item.struct_size = sizeof(item);
+                item.kind = static_cast<int32_t>(integer(mxGetCell(named, i)));
+                v.rows = names(mxGetCell(named, i+3*n));
+                v.cols = names(mxGetCell(named, i+4*n));
+                v.r = pointers(v.rows);
+                v.c = pointers(v.cols);
+                v.name = text(mxGetCell(named, i + n));
+                item.name = v.name.c_str();
+                item.row_ids = v.r.data(); item.n_row_ids = v.r.size();
+                item.column_ids = v.c.data(); item.n_column_ids = v.c.size();
+                const auto* value = mxGetCell(named,i+2*n);
+                if (item.kind == N4M_NAMED_FACTOR) {
+                    v.codes = integers(value);
+                    check(n4m_matrix_view_init_colmajor(&v.matrix, v.codes.data(),
+                          static_cast<int64_t>(v.codes.size()), 1, N4M_DTYPE_I64),
+                          nullptr, "factor view");
+                } else v.matrix = matrix(value);
+                item.matrix = &v.matrix;
+            }
+            inputs.named = items.data(); inputs.n_named = n;
+        }
         if (!mxIsEmpty(y)) { Y = matrix(y); inputs.Y = &Y; }
         if (const mxArray* value = mxGetField(aux, 0, "labels")) {
             labels = integers(value); inputs.labels = labels.data(); inputs.n_labels = labels.size();
@@ -738,6 +779,24 @@ mxArray* transform_with_inputs(Entry& entry, const mxArray* data, const mxArray*
 void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     require(nrhs >= 1, "RolePipeline command is required");
     const std::string command = text(prhs[0]);
+    if (command == "estimator") {
+        require(nrhs == 3 && nlhs == 1, "estimator(method, params)");
+        auto e = std::unique_ptr<Entry>(new Entry);
+        check(n4m_context_create(&e->context), nullptr, "context_create");
+        if (mxIsUint8(prhs[1])) {
+            check(n4m_estimator_import_from_buffer(e->context, mxGetData(prhs[1]),
+                  mxGetNumberOfElements(prhs[1]), &e->estimator), e->context, "import");
+        } else {
+            auto id = text(prhs[1]);
+            auto p = parameters(*e,id,prhs[2]);
+            check(n4m_estimator_create(e->context,id.c_str(),p.get(),&e->estimator),e->context,"create");
+        }
+        plhs[0] = scalar_u64(next_id);
+        if (!registered) { mexAtExit(cleanup); registered = true; }
+        entries.emplace(next_id++, std::move(e));
+        mexLock();
+        return;
+    }
     if (command == "create") {
         require(nrhs == 4 && nlhs == 1, "create(steps, feature_names, options) requires one output");
         require(next_id != 0, "RolePipeline handle registry exhausted");
@@ -780,6 +839,32 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         return;
     }
     Entry& entry = lookup(prhs[1]);
+    if (auto* est = entry.estimator) {
+        auto* ctx = entry.context;
+        if (command == "fit" && nrhs == 5 && nlhs == 0) {
+            FitStorage s(prhs[2],prhs[3],prhs[4]);
+            check(n4m_estimator_fit(ctx,est,&s.inputs),ctx,"fit");
+        } else if (command == "query" && nrhs == 5 && nlhs == 1) {
+            MxOwner empty(mxCreateDoubleMatrix(0,0,mxREAL));
+            FitStorage s(prhs[3],empty.get(),prhs[4]);
+            n4m_method_result_t* r = nullptr;
+            check(n4m_estimator_query(ctx,est,text(prhs[2]).c_str(),&s.inputs,&r),ctx,"query");
+            std::unique_ptr<n4m_method_result_t,ResultDeleter> result(r);
+            plhs[0] = result_struct(r,ctx);
+        } else if (command == "result" && nrhs == 2 && nlhs == 1) {
+            const n4m_method_result_t* r = nullptr;
+            check(n4m_estimator_fit_result(est,&r),ctx,"fit_result");
+            plhs[0] = result_struct(r,ctx);
+        } else if (command == "export" && nrhs == 3 && nlhs == 1) {
+            size_t n, written;
+            const auto flags = boolean(prhs[2]) ? N4M_EXPORT_ALLOW_TRAINING_ROWS : 0;
+            check(n4m_estimator_export_size(ctx,est,flags,&n),ctx,"export");
+            MxOwner bytes(mxCreateNumericMatrix(n,1,mxUINT8_CLASS,mxREAL));
+            check(n4m_estimator_export_to_buffer(ctx,est,flags,mxGetData(bytes.get()),n,&written),ctx,"export");
+            plhs[0] = bytes.release();
+        } else throw std::runtime_error("invalid estimator command or argument count");
+        return;
+    }
     if (command == "fit") {
         require(nrhs == 5 && nlhs == 0, "fit(handle, X, Y, aux) takes no outputs");
         FitStorage storage(prhs[2], prhs[3], prhs[4]);

@@ -51,6 +51,10 @@ def test_fit_and_apply_preserve_role_and_training_scope():
         if not estimator or estimator["kind"] != "estimator":
             continue
         r, matlab = (snippet["code"] for snippet in examples(method))
+        if estimator.get("x_required") is False:
+            assert "data = plots" in r and "classify" in r
+            assert "model.fit([]," in matlab and "model.query('predict'" in matlab
+            continue
         assert "n4m_estimator_fit(spec, X_train" in r
         assert "model.fit(X_train," in matlab
         if "classifier" in estimator["roles"]:

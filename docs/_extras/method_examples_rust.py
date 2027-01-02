@@ -236,6 +236,24 @@ def examples(method: dict) -> list[dict[str, str]]:
     role = method.get("estimator")
     if not role:
         return []
+    if role.get("x_required") is False:
+        lines = [
+            "use n4m::{Context, MatrixRef};",
+            "use n4m::roles::{Estimator, FitInputs, NamedInput, Params};",
+            "let ctx = Context::new()?;",
+            f'let id = "{identifier}";',
+            'let groups = [NamedInput::factor("genotype", &genotype)?];',
+            'let mut params = Params::new(&ctx, id)?;',
+            'params.set_string("random", "~ genotype")?;',
+            'let y = MatrixRef::row_major(&yield_train, genotype.len(), 1)?;',
+            'let inputs = FitInputs::without_x().named(&groups).y(y);',
+            'let mut model = Estimator::new(&ctx, id, Some(&params))?;',
+            'model.fit(&ctx, &inputs)?;',
+            'let keys = [NamedInput::classify("genotype")?];',
+            'let predictions = model.query(&ctx, "predict", &FitInputs::without_x().named(&keys))?;',
+        ]
+        return [_example("roles", "Estimator::new", lines,
+                         "Use a vector of &str genotype labels and an f64 response per plot.")]
     procedure = role["kind"] == "procedure"
     signature = "run_procedure" if procedure else "Estimator::new"
     imports = ["FitInputs", "run_procedure" if procedure else "Estimator"]

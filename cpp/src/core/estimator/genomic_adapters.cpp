@@ -297,7 +297,7 @@ public:
     }
     uint64_t capabilities() const noexcept override {
         return N4M_CAP_PREDICT | N4M_CAP_SERIALIZABLE
-               | (gaussian_ || !reference_.empty() ? N4M_CAP_RETAINS_TRAINING_ROWS : 0);
+               | (gaussian_ || (nonlinear() && !reference_.empty()) ? N4M_CAP_RETAINS_TRAINING_ROWS : 0);
     }
     int64_t n_features_in() const noexcept override {
         return static_cast<int64_t>(point_.effects.slope.size());
@@ -381,17 +381,13 @@ public:
             return explain(ctx, model, st);
         result_ = std::make_unique<n4m_method_result_t>();
         diagnostics(*result_, model, q, terms);
-        // Keep only point prediction state. A nonlinear cross-kernel needs
-        // one reference per genotype, never repeated plots or phenotypes.
-        point_.fit.report.status = N4M_OK;
-        point_.fit.blue = std::move(model.fit.blue);
-        point_.effects = std::move(model.effects);
-        if (nonlinear()) {
-            if (segmented(p))
+        // The live exact fit also serves uncertainty queries. GEN1 retains
+        // its compact point-only format. Only nonlinear point predictions
+        // need reference rows in that file.
+        point_ = std::move(model);
+        if (nonlinear() || (point_.method == g::Method::exact && point_.space == g::Space::entity)) {
+            if (nonlinear() && segmented(p))
                 segments_.assign(in.feature_groups, in.feature_groups + a.markers);
-            point_.fit.dual = std::move(model.fit.dual);
-            point_.fit.variance = std::move(model.fit.variance);
-            point_.terms = std::move(model.terms);
             for (auto& term : point_.terms)
                 term.rows = sequence(q.rows.size());
             reference_.reserve(q.rows.size() * a.markers);
@@ -417,6 +413,35 @@ public:
         }
         for (int64_t i = 0; i < x.rows; ++i)
             static_cast<double*>(out.data)[i * out.row_stride] = values[static_cast<size_t>(i)];
+        return N4M_OK;
+    }
+    n4m_status_t query(n4m_context_t* ctx, const std::string& op, const FitInputs& in,
+                       n4m_method_result_t** out) const override {
+        if (op != "predict")
+            return N4M_ERR_UNSUPPORTED;
+        if (point_.method == g::Method::approximate)
+            return invalid(ctx, "prediction uncertainty unavailable for an approximate fit");
+        if (point_.fit.reduced.d.empty())
+            return invalid(ctx, "GEN1 stores point predictions only, refit for uncertainty");
+        if (in.X->cols != n_features_in())
+            return invalid(ctx, "wrong marker count for predict");
+        auto st = check_doses(ctx, *in.X);
+        if (st != N4M_OK)
+            return st;
+        auto ref = reference();
+        g::Prediction prediction;
+        auto x = calls(*in.X);
+        st = g::predict(point_, x, Vector(x.samples, 1.), prediction, &ref);
+        if (st != N4M_OK) {
+            set_error(ctx, "genomic prediction with uncertainty failed");
+            return st;
+        }
+        auto result = std::make_unique<n4m_method_result_t>();
+        column(*result, "mean", prediction.mean);
+        column(*result, "pev", prediction.pev);
+        column(*result, "genetic_pev", prediction.genetic_pev);
+        column(*result, "reliability", prediction.reliability);
+        *out = result.release();
         return N4M_OK;
     }
     n4m_status_t save_state(n4m_context_t*, std::vector<StateBlock>& out) const override {

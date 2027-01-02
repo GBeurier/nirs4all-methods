@@ -459,7 +459,7 @@ void write_pipeline_v2(Writer& w, const ::n4m::core::Model& model) noexcept {
     const std::uint32_t format = serialized_format(model);
     w.u32(format);
     w.u32(N4M_ABI_VERSION_MAJOR);
-    w.u32(N4M_ABI_VERSION_MINOR);
+    w.u32(n4m::core::matrix_state_minor());
     w.u32(N4M_ABI_VERSION_PATCH);
 
     w.u32(static_cast<std::uint32_t>(model.algorithm));

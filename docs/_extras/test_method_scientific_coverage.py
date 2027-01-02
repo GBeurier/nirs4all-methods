@@ -81,6 +81,7 @@ MANUAL_METHOD_PAGES = frozenset(
         "aom_pop_ridge_mkl_superblock.md",
         "aom_pop_ridge_superblock.md",
         "aom_calibration.md",
+        "write_mixed_model.md",
         "asha.md",
         "cmaes.md",
         "ga_search.md",

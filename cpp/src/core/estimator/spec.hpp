@@ -46,6 +46,7 @@ struct ParamSpec {
     bool elided = false;
     std::int32_t active_parameter = -1;  // Controlling enum index, or -1.
     std::uint64_t active_choices = 0;    // One bit per active enum choice.
+    const char* default_string = nullptr;
 };
 
 // An optional fit input that becomes required when a parameter's resolved
@@ -111,6 +112,9 @@ struct MethodSpec {
     const char* axis_unit_required = nullptr;
     const char* const* selection_outputs = nullptr;
     std::int32_t n_selection_outputs = 0;
+    bool x_required = true;
+    const char* named_inputs = nullptr;
+    const char* queries = nullptr;
 
     std::int32_t public_count() const noexcept {
         return preset_param < 0 ? n_params : preset_param + 1;
@@ -127,6 +131,7 @@ std::int32_t param_index(const MethodSpec& spec, const char* name) noexcept;
 // into `ints`, floating types into `doubles`.
 struct ParamValue {
     bool set = false;
+    std::string text;
     std::vector<std::int64_t> ints;
     std::vector<double> doubles;
 };
@@ -140,6 +145,8 @@ class Params {
                           std::int64_t n);
     n4m_status_t set_doubles(const char* name, n4m_method_param_type_t type, const double* v,
                              std::int64_t n);
+    n4m_status_t set_string(const char* name, const char* value);
+    const char* get_string(const char* name) const noexcept;
     n4m_status_t set_enum(const char* name, const char* choice);
 
     // Validate explicit values against the resolved parameters of a new request:
@@ -215,6 +222,8 @@ struct FitInputs {
     std::int64_t n_draws = 0;
     const std::int64_t* draw_lengths = nullptr;
     std::int64_t n_draw_calls = 0;
+    const n4m_named_input_v1_t* named = nullptr;
+    std::int64_t n_named = 0;
 };
 
 // One state block of an N4ME payload.
@@ -256,6 +265,10 @@ class Adapter {
     // (external_parameter); in.X holds the rows, already checked.
     virtual n4m_status_t transform_with_inputs(n4m_context_t*, const FitInputs&,
                                                n4m_matrix_view_t&) const {
+        return N4M_ERR_UNSUPPORTED;
+    }
+    virtual n4m_status_t query(n4m_context_t*, const std::string&, const FitInputs&,
+                               n4m_method_result_t**) const {
         return N4M_ERR_UNSUPPORTED;
     }
     virtual n4m_status_t predict(n4m_context_t*, const n4m_matrix_view_t&,

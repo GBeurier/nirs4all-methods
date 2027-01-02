@@ -273,7 +273,7 @@ void malformed_and_expected_recipe() {
     auto bad = bytes; bad[0] = 'X'; reseal(bad); reject(bad);
     bad = bytes; bad[4] = 2; reseal(bad); reject(bad);
     const auto current = n4m_get_abi_version_minor();
-    for (const auto minor : {current - 1U, current + 1U}) {
+    for (const auto minor : {31U, current + 1U}) {
         bad = bytes;
         put64(bad, 12, minor);
         reseal(bad);

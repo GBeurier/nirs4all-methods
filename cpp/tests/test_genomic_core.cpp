@@ -386,6 +386,27 @@ void public_roles() {
         Vector expected;
         REQUIRE_TEST(predict(model, ref, Vector(10, 1), expected, &ref) == N4M_OK);
         REQUIRE_TEST(n4m_estimator_predict(ctx, est, &x, &pred) == N4M_OK);
+        n4m_fit_inputs_v1_t query{};
+        query.struct_size = sizeof(query);
+        query.X = &x;
+        n4m_method_result_t* response = nullptr;
+        REQUIRE_TEST(n4m_estimator_query(ctx, est, "predict", &query, &response) == N4M_OK);
+        Prediction truth;
+        REQUIRE_TEST(predict(model, ref, Vector(10, 1), truth, &ref) == N4M_OK);
+        auto compare = [&](const char* name, const Vector& v) {
+            const double* z = nullptr;
+            int64_t rows, cols;
+            REQUIRE_TEST(n4m_method_result_get_double_matrix(response, name, &z, &rows, &cols)
+                         == N4M_OK);
+            REQUIRE_TEST(rows == 30 && cols == 1);
+            for (size_t i = 0; i < 30; ++i)
+                near(z[i], v[t.id[i]], 1e-12);
+        };
+        compare("mean", truth.mean);
+        compare("pev", truth.pev);
+        compare("genetic_pev", truth.genetic_pev);
+        compare("reliability", truth.reliability);
+        n4m_method_result_destroy(response);
         for (size_t i = 0; i < 30; ++i) {
             near(out[2 * i], expected[t.id[i]], 1e-13);
             CHECK_TEST(out[2 * i + 1] == -12);

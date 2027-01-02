@@ -107,6 +107,7 @@ static int r_est_strict_value(int32_t type, SEXP v) {
             return number;
         case N4M_METHOD_PARAM_BOOL:
             return TYPEOF(v) == LGLSXP && XLENGTH(v) == 1 && LOGICAL(v)[0] != NA_LOGICAL;
+        case N4M_METHOD_PARAM_STRING:
         case N4M_METHOD_PARAM_ENUM:
             return TYPEOF(v) == STRSXP && XLENGTH(v) == 1 && STRING_ELT(v, 0) != NA_STRING;
         default:
@@ -160,6 +161,10 @@ static n4m_status_t r_est_set_params(n4m_params_t* params, int32_t index, SEXP v
             case N4M_METHOD_PARAM_BOOL:
                 if (Rf_asLogical(v) == NA_LOGICAL) return N4M_ERR_INVALID_ARGUMENT;
                 st = n4m_params_set_bool(params, name, Rf_asLogical(v) == TRUE ? 1 : 0);
+                break;
+            case N4M_METHOD_PARAM_STRING:
+                if (!r_est_strict_value(pi.type, v)) return N4M_ERR_INVALID_ARGUMENT;
+                st = n4m_params_set_string(params, name, Rf_translateCharUTF8(STRING_ELT(v, 0)));
                 break;
             case N4M_METHOD_PARAM_ENUM:
                 if (!Rf_isString(v)) return N4M_ERR_INVALID_ARGUMENT;
@@ -246,8 +251,10 @@ typedef struct {
 static void r_est_inputs(r_est_inputs_t* s, SEXP X, SEXP y, SEXP inputs) {
     memset(s, 0, sizeof(*s));
     s->in.struct_size = sizeof(s->in);
-    s->X = r_est_view(X, "X");
-    s->in.X = &s->X;
+    if (!Rf_isNull(X)) {
+        s->X = r_est_view(X, "X");
+        s->in.X = &s->X;
+    }
     if (!Rf_isNull(y)) {
         s->Y = r_est_view(y, "y");
         s->in.Y = &s->Y;
@@ -257,7 +264,37 @@ static void r_est_inputs(r_est_inputs_t* s, SEXP X, SEXP y, SEXP inputs) {
         const char* name = CHAR(STRING_ELT(names, i));
         SEXP v = VECTOR_ELT(inputs, i);
         int64_t n = (int64_t)XLENGTH(v);
-        if (strcmp(name, "labels") == 0) {
+        if (strcmp(name, "named") == 0) {
+            n4m_named_input_v1_t* items = (n4m_named_input_v1_t*)R_alloc((size_t)n, sizeof(*items));
+            s->in.named = items;
+            s->in.n_named = n;
+            for (int64_t j = 0; j < n; ++j) {
+                SEXP entry = VECTOR_ELT(v, j);
+                SEXP m = VECTOR_ELT(entry, 2);
+                n4m_named_input_v1_t* item = items + j;
+                item->struct_size = sizeof(*item);
+                item->kind = Rf_asInteger(VECTOR_ELT(entry, 0));
+                item->name = Rf_translateCharUTF8(STRING_ELT(VECTOR_ELT(entry, 1), 0));
+                n4m_matrix_view_t* view = (n4m_matrix_view_t*)R_alloc(1, sizeof(*view));
+                *view = r_est_view(m, item->name);
+                if (item->kind == N4M_NAMED_FACTOR) {
+                    view->data = (void*)r_est_int64(m, item->name);
+                    view->dtype = N4M_DTYPE_I64;
+                }
+                item->matrix = view;
+                for (int axis = 0; axis < 2; ++axis) {
+                    SEXP ids = VECTOR_ELT(entry, 3 + axis);
+                    int64_t count = XLENGTH(ids);
+                    const char** text = (const char**)R_alloc((size_t)count, sizeof(*text));
+                    for (int64_t k = 0; k < count; ++k) {
+                        if (STRING_ELT(ids, k) == NA_STRING) Rf_error("missing id");
+                        text[k] = Rf_translateCharUTF8(STRING_ELT(ids, k));
+                    }
+                    if (axis) { item->column_ids = text; item->n_column_ids = count; }
+                    else { item->row_ids = text; item->n_row_ids = count; }
+                }
+            }
+        } else if (strcmp(name, "labels") == 0) {
             s->in.labels = r_est_int64(v, name);
             s->in.n_labels = n;
         } else if (strcmp(name, "sample_weight") == 0) {
@@ -763,6 +800,25 @@ SEXP r_n4m_estimator_contains_training_rows(SEXP ptr) {
 
 static SEXP r_est_result_list(const n4m_method_result_t* res);
 
+SEXP r_n4m_estimator_query(SEXP ptr, SEXP op, SEXP X, SEXP inputs) {
+    if (TYPEOF(op) != STRSXP || XLENGTH(op) != 1) Rf_error("expected a query name");
+    r_est_inputs_t s;
+    r_est_inputs(&s, X, R_NilValue, inputs);
+    n4m_estimator_t* est = r_est_get(ptr);
+    SEXP holder = PROTECT(R_MakeExternalPtr(NULL, R_NilValue, R_NilValue));
+    R_RegisterCFinalizerEx(holder, r_est_result_finalize, TRUE);
+    n4m_context_t* ctx = r_est_context();
+    n4m_method_result_t* res = NULL;
+    n4m_status_t st = n4m_estimator_query(ctx, est, CHAR(STRING_ELT(op, 0)), &s.in, &res);
+    if (st != N4M_OK) r_est_fail("n4m_estimator_query", st, ctx, NULL, NULL);
+    n4m_context_destroy(ctx);
+    R_SetExternalPtrAddr(holder, res);
+    SEXP value = PROTECT(r_est_result_list(res));
+    r_est_result_finalize(holder);
+    UNPROTECT(2);
+    return value;
+}
+
 /* Named entries of the last fit's diagnostics (n4m_estimator_fit_result), or
  * NULL when the method keeps none, including after import. */
 SEXP r_n4m_estimator_fit_result(SEXP ptr) {
@@ -841,6 +897,12 @@ static SEXP r_est_info(n4m_estimator_t* est, int32_t index, n4m_params_t* params
             n4m_params_get_double(params, pi.name, REAL(v), count, &count);
             SET_VECTOR_ELT(values, p, v);
             UNPROTECT(1);
+            continue;
+        }
+        if (pi.type == N4M_METHOD_PARAM_STRING) {
+            const char* text = NULL;
+            n4m_params_get_string(params, pi.name, &text);
+            SET_VECTOR_ELT(values, p, Rf_mkString(text));
             continue;
         }
         n4m_params_get_int(params, pi.name, NULL, 0, &count);

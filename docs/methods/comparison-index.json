@@ -930,6 +930,12 @@
     "name": "Locally weighted PLS (LW-PLS)"
   },
   {
+    "id": "models.mixed.mixed_model",
+    "family": "models",
+    "page": "models_mixed_mixed_model",
+    "name": "mixed model"
+  },
+  {
     "id": "models.multiblock.mb_pls",
     "family": "models",
     "page": "mb_pls",

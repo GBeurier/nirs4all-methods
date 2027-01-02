@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 32;
+const ABI_MINOR: u32 = 33;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -235,6 +235,17 @@ struct RolePipelineStepInfoV1Raw {
     n_features_out: i64,
 }
 #[repr(C)]
+struct NamedInputRaw {
+    struct_size: u32,
+    kind: i32,
+    name: *const c_char,
+    matrix: *const MatrixView,
+    row_ids: *const *const c_char,
+    n_row_ids: i64,
+    column_ids: *const *const c_char,
+    n_column_ids: i64,
+}
+#[repr(C)]
 struct FitInputsV1Raw {
     struct_size: u32,
     x: *const MatrixView,
@@ -260,6 +271,8 @@ struct FitInputsV1Raw {
     n_draws: i64,
     draw_lengths: *const i64,
     n_draw_calls: i64,
+    named: *const NamedInputRaw,
+    n_named: i64,
 }
 const FIT_INPUT_COUNT: usize = 11;
 #[repr(C)]
@@ -309,7 +322,7 @@ const _: () = assert!(mem::offset_of!(SerializedPipelineInfoV1Raw, fingerprint) 
 const _: () = assert!(mem::offset_of!(SerializedPipelineInfoV1Raw, savgol_cval) == 88);
 const _: () = assert!(mem::size_of::<OptimizerOptionsRaw>() == 120);
 const _: () = assert!(mem::offset_of!(OptimizerOptionsRaw, seed) == 40);
-const _: () = assert!(mem::size_of::<FitInputsV1Raw>() == 192);
+const _: () = assert!(mem::size_of::<FitInputsV1Raw>() == 208);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, x) == 8);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, block_sizes) == 88);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, x_target) == 120);
@@ -1285,6 +1298,10 @@ extern "C" {
     fn n4m_params_set_int(params: *mut ParamsRaw, name: *const c_char, value: i64) -> i32;
     fn n4m_params_set_double(params: *mut ParamsRaw, name: *const c_char, value: f64) -> i32;
     fn n4m_params_set_bool(params: *mut ParamsRaw, name: *const c_char, value: i32) -> i32;
+    fn n4m_params_set_string(params: *mut ParamsRaw, name: *const c_char, value: *const c_char) -> i32;
+    fn n4m_method_param_default_string(index: i32, param: i32, out: *mut *const c_char) -> i32;
+    fn n4m_params_get_string(params: *const ParamsRaw, name: *const c_char, out: *mut *const c_char) -> i32;
+    fn n4m_estimator_query(ctx: *mut ContextRaw, est: *const EstimatorRaw, op: *const c_char, inputs: *const FitInputsV1Raw, out: *mut *mut MethodResultRaw) -> i32;
     fn n4m_params_set_enum(
         params: *mut ParamsRaw,
         name: *const c_char,

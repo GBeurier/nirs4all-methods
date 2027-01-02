@@ -131,7 +131,10 @@ Predict breeding values or total genetic values from diploid marker doses and me
 Use one row per plot and a single response. Pass a genotype identifier in groups for repeated
 plots. Calls must agree within genotype, including the missing positions. Withhold entire
 genotypes when evaluating prediction of new lines. Keep alleles and marker order fixed.
-This fit includes a common intercept. Correct field effects separately when necessary.
+This fit includes a common intercept. For additional field effects see
+[Write a mixed model](write_mixed_model.md). On a live exact fit, query predict with X
+for the mean, prediction error variance, genetic prediction error variance and reliability.
+Approximate fits and imported point models cannot return those errors.
 
 ### Limits and validation
 

@@ -133,7 +133,9 @@ def fit_kwargs(cls, X_target):
 
 
 ALL = sorted(_REGISTRY.values(), key=lambda c: c._method_id)
-REGRESSORS = [c for c in ALL if issubclass(c, roles.NativeRegressor)]
+# Labelled regressors have their own fit and cross-host replay in test_mixed_roles.
+X_FREE = {m["method_id"] for m in roles.manifest()["methods"] if not m.get("x_required", True)}
+REGRESSORS = [c for c in ALL if issubclass(c, roles.NativeRegressor) and c._method_id not in X_FREE]
 SELECTORS = [c for c in ALL if issubclass(c, roles.NativeSelector)]
 CLASSIFIERS = [c for c in ALL if issubclass(c, roles.NativeClassifier)]
 PURE_TRANSFORMERS = [
@@ -451,9 +453,9 @@ def test_cross_language_fixture_states_replay():
     )
     doc = json.loads(fixture.read_text(encoding="utf-8"))
     X_test = np.asarray(doc["x_test"])
-    assert doc["abi"] == ".".join(map(str, abi_version()))
+    assert tuple(map(int, doc["abi"].split("."))) <= abi_version()
     assert {case["method_id"] for case in doc["cases"]} == {
-        m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
+        m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator) and m not in X_FREE
     }
     for case in doc["cases"]:
         if case["n4me_base64"] is None:
@@ -1631,7 +1633,7 @@ def test_generic_procedure_returns_named_outputs():
 
 def test_manifest_lists_every_generated_class():
     doc = roles.manifest()
-    assert doc["abi"] == ".".join(map(str, abi_version()))
+    assert tuple(map(int, doc["abi"].split("."))) <= abi_version()
     assert {m["method_id"] for m in doc["methods"]} == set(_REGISTRY)
     for m in doc["methods"]:
         assert roles.method_class(m["method_id"])._method_id == m["method_id"]

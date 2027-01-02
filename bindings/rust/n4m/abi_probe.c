@@ -466,7 +466,7 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_validation_plan_get_n_folds, n4m_status
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_finetune_estimator, n4m_status_t (*)(n4m_context_t*, n4m_algorithm_t, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_validation_plan_t*, const n4m_search_space_t*, const n4m_optimizer_options_t*, int32_t, n4m_method_result_t**)), "n4m_finetune_estimator signature drifted");
 
 /* Generic estimator roles (n4m/estimator.h, ABI 2.13). */
-_Static_assert(sizeof(n4m_fit_inputs_v1_t) == 192, "Rust FitInputsV1Raw size is stale relative to the C header");
+_Static_assert(sizeof(n4m_fit_inputs_v1_t) == 208, "Rust FitInputsV1Raw size is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, X) == 8, "Rust FitInputsV1Raw.x offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, block_sizes) == 88, "Rust FitInputsV1Raw.block_sizes offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, X_target) == 120, "Rust FitInputsV1Raw.x_target offset is stale relative to the C header");
@@ -503,6 +503,11 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_destroy, void (*)(n4m_params_t*)
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_int, n4m_status_t (*)(n4m_params_t*, const char*, int64_t)), "n4m_params_set_int signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_double, n4m_status_t (*)(n4m_params_t*, const char*, double)), "n4m_params_set_double signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_bool, n4m_status_t (*)(n4m_params_t*, const char*, int32_t)), "n4m_params_set_bool signature drifted");
+_Static_assert(sizeof(n4m_named_input_v1_t) == 56 && offsetof(n4m_fit_inputs_v1_t, named) == 192, "named input layout");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_string, n4m_status_t (*)(n4m_params_t*, const char*, const char*)), "set string");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_get_string, n4m_status_t (*)(const n4m_params_t*, const char*, const char**)), "get string");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_param_default_string, n4m_status_t (*)(int32_t, int32_t, const char**)), "default string");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_estimator_query, n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*, const char*, const n4m_fit_inputs_v1_t*, n4m_method_result_t**)), "query");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_enum, n4m_status_t (*)(n4m_params_t*, const char*, const char*)), "n4m_params_set_enum signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_int_array, n4m_status_t (*)(n4m_params_t*, const char*, const int64_t*, int64_t)), "n4m_params_set_int_array signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_set_double_array, n4m_status_t (*)(n4m_params_t*, const char*, const double*, int64_t)), "n4m_params_set_double_array signature drifted");
