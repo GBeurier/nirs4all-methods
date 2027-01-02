@@ -27,6 +27,7 @@ set_property(SOURCE core/common/version.cpp APPEND PROPERTY COMPILE_DEFINITIONS
 # ---------------------------------------------------------------------------
 add_library(n4m_core OBJECT
     core/common/spd.cpp
+    core/common/sparse.cpp
     core/common/rank_qr.cpp
     core/mixed/design.cpp
     core/mixed/formula.cpp
