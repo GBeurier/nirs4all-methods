@@ -66,6 +66,80 @@ def test_same_as_the_relationship(herd: dict, random: str, options: dict) -> Non
                 assert_allclose(b[name], a[name], rtol=1e-4, atol=1e-4)
 
 
+@pytest.fixture(scope="module")
+def records(herd: dict) -> dict:
+    """Two traits with lost values, and one trait measured at five places."""
+    rng, tree = np.random.default_rng(9), herd["tree"]
+    root = np.linalg.cholesky(tree["relationship"])
+    u = root @ rng.normal(size=(150, 2)) @ np.linalg.cholesky([[3, 1.5], [1.5, 2]]).T
+    i = rng.integers(150, size=300)
+    y = u[i] + rng.normal(size=(300, 2)) @ [[2, -0.5], [0, 1.7]] + [10, 20]
+    y[3, 0] = y[7, 1] = np.nan
+    y[9] = np.nan
+    place, j = rng.integers(5, size=400), rng.integers(150, size=400)
+    shared = np.outer(root @ rng.normal(size=150), [1, 1.5, 0.7, 1.2, -0.5])
+    value = (shared + 0.5 * root @ rng.normal(size=(150, 5)))[j, place]
+    names = np.array(tree["ids"])
+    return {
+        "traits": {
+            "y1": y[:, 0],
+            "y2": 1000 * y[:, 1],
+            "animal": names[i],
+            "pen": rng.integers(6, size=300).astype(str),
+        },
+        "places": {
+            "y": 2 * value + place + rng.normal(size=400) * (1 + place / 4),
+            "animal": names[j],
+            "place": place.astype(str),
+            "x": rng.normal(size=400),
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("random", "residual"),
+    [
+        ("us(trait):vm(animal, A)", "~ units:us(trait)"),
+        ("diag(trait):vm(animal, A)", "~ units:us(trait)"),
+        ("corgh(trait):vm(animal, A) + us(trait):id(pen)", "~ units:us(trait)"),
+        ("us(place):vm(animal, A)", "~ units"),
+        ("fa(place, 1):vm(animal, A)", "~ dsum(~ units | place)"),
+        ("rr(place, 1):vm(animal, A)", "~ units"),
+        ("corg(place):vm(animal, A)", "~ units"),
+        ("us(pol(x)):vm(animal, A)", "~ units"),
+    ],
+)
+def test_several_traits_or_places(
+    herd: dict, records: dict, random: str, residual: str
+) -> None:
+    tree, traits = herd["tree"], "trait" in random
+    data = records["traits" if traits else "places"]
+    fixed = "cbind(y1, y2) ~ trait" if traits else "y ~ place"
+    fits = [
+        MixedModel(fixed=fixed, random=random, residual=residual).fit(
+            data=data, **inputs
+        )
+        for inputs in (
+            {"kernels": {"A": (tree["ids"], tree["relationship"])}},
+            {"precisions": {"A": (tree["ids"], tree["inverse"])}},
+        )
+    ]
+    a, b = (f.fit_result_ for f in fits)
+    assert b["solver"] == ["Sparse"]
+    for name in ("variance_names", "random_names", "fixed_names"):
+        assert a[name] == b[name]
+    assert_allclose(b["likelihood"], a["likelihood"], rtol=1e-9)
+    for name in ("variance", "variance_se", "blue", "blup"):
+        size = np.nanmax(abs(a[name]))
+        assert_allclose(b[name] / size, a[name] / size, rtol=0, atol=2e-5)
+    again = MixedModel.from_n4me(fits[1].to_n4me(allow_training_rows=True))
+    classify = "trait:animal" if traits else "animal"
+    a, b, c = (f.query("predict", classify=classify) for f in (*fits, again))
+    for name in ("mean", "std_error"):
+        assert_allclose(b[name], a[name], rtol=2e-5, atol=2e-5 * np.nanmax(a[name]))
+        assert_allclose(c[name], b[name], rtol=0, atol=0)
+
+
 def test_save_and_reload(herd: dict) -> None:
     sparse = both(herd, "vm(animal, A) + pen")[1]
     assert sparse.fit_result_["solver"] == ["Sparse"]
@@ -238,3 +312,86 @@ def test_memory_limit_before_the_work(herd: dict) -> None:
     for reml in (False, True):
         with pytest.raises(N4MError, match="memory_limit"):
             both(herd, "vm(animal, A)", reml=reml, memory_limit=50_000)
+
+
+def test_traits_in_very_different_units(herd: dict, records: dict) -> None:
+    """Grams beside tonnes, with a mean and a contrast as fixed effects."""
+    tree, model = herd["tree"], {"fixed": "cbind(y1, y2) ~ trait"}
+    model |= {"random": "us(trait):vm(animal, A)", "residual": "units:us(trait)"}
+    inputs = {"precisions": {"A": (tree["ids"], tree["inverse"])}}
+    fits = []
+    for unit in (1, 1e4):
+        data = {**records["traits"], "y2": records["traits"]["y2"] * unit}
+        fit = MixedModel(**model).fit(data=data, **inputs)
+        table = fit.query("predict", classify="trait:animal")
+        scale = np.where([name.startswith("y2") for name in table["levels"]], unit, 1)
+        error = table["std_error"].ravel() / scale
+        fits.append((fit.fit_result_["likelihood"], error, table["reliability"]))
+    lost = np.isfinite(records["traits"]["y2"]).sum() - 1
+    assert_allclose(fits[1][0] + lost * np.log(1e4), fits[0][0], atol=1e-5)
+    assert_allclose(fits[1][1], fits[0][1], rtol=1e-6)
+    assert_allclose(fits[1][2], fits[0][2], rtol=1e-6)
+
+
+def test_reliability_without_genetic_variance(herd: dict, records: dict) -> None:
+    """A place where the animals do not differ has no reliability."""
+    tree, held = herd["tree"], [0, 0, 1, 0.75]
+    data = records["places"]
+    data = {**data, "place": np.where(data["place"] == data["place"][0], "0", "1")}
+    for inputs in (
+        {"kernels": {"A": (tree["ids"], tree["relationship"])}},
+        {"precisions": {"A": (tree["ids"], tree["inverse"])}},
+    ):
+        model = MixedModel(
+            fixed="y ~ place",
+            random="us(place):vm(animal, A)",
+            lower=held,
+            upper=held,
+        )
+        table = model.fit(data=data, **inputs).query("predict", classify="place:animal")
+        none = np.array([name.startswith("0") for name in table["levels"]])
+        assert np.isnan(table["reliability"].ravel()[none]).all()
+        assert np.isfinite(table["reliability"].ravel()[~none]).all()
+
+
+def test_levels_that_a_relationship_adds(herd: dict, records: dict) -> None:
+    """An earlier term on the same factor has the animals without records too."""
+    tree, found = herd["tree"], []
+    for random in (
+        "animal + us(place):vm(animal, A)",
+        "us(place):vm(animal, A) + animal",
+    ):
+        model = MixedModel(fixed="y ~ place", random=random).fit(
+            data=records["places"],
+            precisions={"A": (tree["ids"], tree["inverse"])},
+        )
+        again = MixedModel.from_n4me(model.to_n4me(allow_training_rows=True))
+        table = again.query("predict", classify="animal")
+        found.append(dict(zip(table["levels"], table["mean"].ravel())))
+    assert len(found[0]) == 150
+    for name, value in found[0].items():
+        assert_allclose(found[1][name], value, rtol=1e-6)
+
+
+def test_memory_of_many_trials() -> None:
+    """A thousand residual variances, and a limit that holds before the products."""
+    rng = np.random.default_rng(3)
+    size = 1000
+    trial = np.repeat(np.arange(size), 4)
+    data = {
+        "y": rng.normal(size=4 * size),
+        "g": rng.integers(10, size=4 * size).astype(str),
+        "place": (trial % 2).astype(str),
+        "trial": trial.astype(str),
+    }
+    held = np.r_[1, 0.2, 1, np.ones(size)]
+    inputs = {"data": data, "precisions": {"A": (list("0123456789"), EYE)}}
+    model = {"fixed": "y ~ place", "random": "us(place):vm(g, A)"}
+    model |= {"residual": "~ dsum(~ units | trial)", "lower": held, "upper": held}
+    out = MixedModel(**model).fit(**inputs).fit_result_
+    assert out["required_bytes"] < 300e6
+    with pytest.raises(N4MError, match="over memory_limit"):
+        MixedModel(**model, memory_limit=1_000_000).fit(**inputs)
+
+
+EYE = np.c_[np.arange(10), np.arange(10), np.ones(10)]

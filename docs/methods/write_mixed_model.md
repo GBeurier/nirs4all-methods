@@ -363,15 +363,29 @@ With a plot error the likelihood can have several maxima. The fit starts
 from correlations 0.1, 0.6 and 0.9. When neighbouring plots differ more
 than distant ones along an axis, it also starts from 0.6 and 0.9 with a
 negative sign on that axis. It keeps the best result and lists them all in
-`start_likelihoods`. Correlations stay within ±0.9999, and the variance of
+`start_likelihoods`. When a variance or a correlation of the field stops at
+zero, the search also continues from points beside it. Small trials can keep a
+higher maximum that no start reaches, so set `start` and compare when a
+parameter looks wrong. Correlations stay within ±0.9999, and the variance of
 the field stays above one millionth of the variance of the response. A
 correlation near this limit with a very large variance describes a smooth
 trend, where the data determine only the combination of the two.
 
-These models use REML. Several traits, `sample_weight` and random terms with
-`us`, `fa`, `rr`, `cor` or `str` are not available with them yet. Random
-effects can use a relationship matrix that is positive definite, or its
-sparse inverse.
+Combine the fields of several trials with a covariance between trials, here
+one factor for the genetic effects and one field for each trial:
+
+```r
+fit <- n4m_mixed_model(yield ~ trial, random = ~fa(trial, 1):vm(variety, G),
+                       residual = ~dsum(~ar1(column):ar1(row) | trial),
+                       data = trials, kernels = list(G = relationship))
+predict(fit, classify = "trial:variety")
+```
+
+`us`, `diag`, `cor`, `corh`, `corgh`, `rr` and `str` work in the same way.
+These models use REML. Several traits in `cbind` and `sample_weight` are not
+available with a field. Random effects can use a relationship matrix that is
+positive definite, or its sparse inverse. Give it every level to predict
+before the fit.
 
 The live comparisons in `parity/genomic/breeding.R` fit independent
 intercepts and slopes for sleepstudy with lme4 using
@@ -492,9 +506,12 @@ are refused. Keep the ancestors without records in the
 inverse. Cutting their rows out of it changes the model and the variances.
 
 The sparse solver covers any number of terms with independent effects,
-pedigrees, random slopes, `dsum` residuals and products such as
-`vm(id,A):idv(year)`. Maximum likelihood and the covariances `us`, `fa`,
-`corv` or `corgh` build the full relationship and need its memory. Every
+pedigrees, random slopes, `dsum` residuals, products such as
+`vm(id,A):idv(year)`, and covariances between traits or places such as
+`us(trait):vm(id,A)` or `fa(place,1):vm(id,A)`, also when some traits are
+missing. A model of two traits for 100,000 animals needs about one gigabyte
+when a few hundred sires have all the progeny. Maximum likelihood with `us`,
+`fa`, `corv` or `corgh` builds the full relationship and needs its memory. Every
 animal to predict must be in the inverse before the fit. With `reml=False` the
 rule for a full relationship applies instead. Other relationships of the same
 model must be positive definite and hold every level before the fit. Above 4,000 rows

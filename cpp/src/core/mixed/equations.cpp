@@ -17,6 +17,7 @@
 #include "field.hpp"
 #include "inference.hpp"
 #include "search.hpp"
+#include "system.hpp"
 
 namespace n4m::core::mixed {
 namespace {
@@ -25,9 +26,6 @@ constexpr size_t none = SIZE_MAX;
 // Stands for a variance of zero, relative to the least residual variance.
 // Every quantity then differs from its limit by about this much.
 constexpr double tiny = 1e-24;
-constexpr double least_field = 1e-6;
-// A pivot of a relationship below this share of its diagonal lost its digits.
-constexpr double singular = 1e-12;
 double count(size_t i) {
     return static_cast<double>(i);
 }
@@ -46,34 +44,24 @@ void numerical(bool ok) {
     if (!ok)
         throw N4M_ERR_NUMERICAL_FAILURE;
 }
-double dot(const Vector& a, const Vector& b) {
-    return std::inner_product(a.begin(), a.end(), b.begin(), 0.);
-}
-
 struct Point {
-    Vector t, score, ai, pivots, z, f, beta, effects, tail;
+    Vector t, score, ai, f;
+    System::Solution at;
     double likelihood = 0, quad = 0;
 };
 
-// The inverse of a positive definite kernel as a precision.
-Precision invert(const Term& term) {
-    const size_t n = term.levels;
-    Vector K(n * n);
-    for (size_t i = 0; i < n; ++i)
-        for (size_t j = 0; j <= i; ++j)
-            K[i * n + j] = at(term.kernel, i, j);
-    numerical(spd::factor(K.data(), n, n) == n);
-    for (size_t i = 0; i < n; ++i)
-        numerical(K[i * n + i] * K[i * n + i] > count(n) * eps * at(term.kernel, i, i));
-    check(spd::inverse(K.data(), n, n));
-    Precision result{n, {}, {}, {}};
-    for (size_t i = 0; i < n; ++i)
-        for (size_t j = 0; j <= i; ++j) {
-            result.rows.push_back(i);
-            result.columns.push_back(j);
-            result.values.push_back(K[i * n + j]);
-        }
-    return result;
+// One variance per term or group of levels.
+std::vector<Latent> scalars(const Data& data, const Cells& cells) {
+    std::vector<Latent> out;
+    for (size_t h = 0; h < data.terms.size(); ++h)
+        out.push_back({h, 1, 1, {cells.first[h]}});
+    return out;
+}
+Residual independent(const Data& data, const Reduction& red) {
+    const size_t m = red.y.size();
+    if (data.strata > 1)
+        return {red.cells.residual, red.cells.omitted};
+    return {std::vector<size_t>(m), {red.n - m}};
 }
 
 class Solver {
@@ -82,39 +70,17 @@ class Solver {
     Reduction& red;
     Report& report;
     Equations& state;
-    const Cells& cells;
-    // a rows with random effects among m, r fixed columns last of `size`
-    // unknowns, k parameters of which the first `free` are variances of terms.
-    // Cells of a grid without response have an unknown of their own, in the
-    // last column of `unknown` and with the component k.
-    Residual residual;
-    const size_t a, m, r, k, free, terms, slots;
-    size_t random = 0, size = 0;
+    System system;
+    Residual& residual;
+    // Of the k parameters the first `free` are variances of terms.
+    const size_t a, m, r, free, k;
     std::vector<size_t> scales_;  // residual variances
     VarianceMap map;
     Vector scale;
-    std::vector<size_t> component;  // of each random unknown, none when masked
-    std::vector<size_t> unknown;    // row by slot
-    Vector loading;                 // row by slot
-    std::vector<size_t> rows, columns;
-    Vector prior;  // entries of the precisions
-    // Cross products with one basis matrix of the residual, for unit variances.
-    struct Piece {
-        size_t entry, basis;
-        double value;
-    };
-    std::vector<Piece> pieces;
-    double constant = 0;
 
-    void priors();
-    void relationships();
-    void assemble();
     void scales();
     void independence();
-    Vector fitted(const Vector& x, const Vector& spread, size_t q) const;
-    Vector gathered(const Vector& z, const Vector& spread, size_t q) const;
-    Vector penalty(const Vector& x, size_t q) const;
-    void project(Vector& y, Vector& x, const Vector& spread, size_t q) const;
+    Vector roots(const Vector& variance) const;
 
 public:
     Solver(const Data& in, const Options& opt, Result& result)
@@ -123,21 +89,17 @@ public:
           red(result.reduced),
           report(result.report),
           state(result.equations),
-          cells(red.cells),
-          residual(in.grids ? Residual(*in.grids) : independent(in, red)),
-          a(red.d.size()),
-          m(red.y.size()),
-          r(red.design.rank),
-          k(red.cells.term.size() + residual.parameters()),
+          system(in,
+                 result,
+                 in.grids ? Residual(*in.grids) : independent(in, result.reduced),
+                 scalars(in, result.reduced.cells),
+                 result.reduced.cells.term.size()),
+          residual(system.residual),
+          a(system.cells),
+          m(system.rows),
+          r(system.r),
           free(red.cells.term.size()),
-          terms(in.terms.size()),
-          slots(terms + (in.grids != nullptr)) {
-    }
-    static Residual independent(const Data& data, const Reduction& red) {
-        const size_t m = red.y.size();
-        if (data.strata > 1)
-            return {red.cells.residual, red.cells.omitted};
-        return {std::vector<size_t>(m), {red.n - m}};
+          k(free + residual.parameters()) {
     }
     bool correlation(size_t h) const {
         return h >= free && !residual.variance(h - free);
@@ -155,91 +117,18 @@ public:
     void finish(Point&, Result&);
 };
 
-void Solver::priors() {
-    state.offset = {0};
-    for (const auto& term : data.terms)
-        state.offset.push_back(state.offset.back() + term.levels);
-    random = state.offset.back();
-    for (size_t i = 0; data.grids && i < a; ++i)
-        random += red.d[i] == 0;
-    state.fixed = random;
-    size = random + r;
-    component.assign(random, k);
-    state.priors.resize(terms);
-    report.reason = Reason::kernel;
-    for (size_t h = 0; h < terms; ++h) {
-        const auto& term = data.terms[h];
-        const size_t start = state.offset[h];
-        report.component = cells.first[h];
-        for (size_t l = 0; l < term.levels; ++l) {
-            const size_t g = term.group ? term.group[l] : 0;
-            component[start + l] = g == none ? none : cells.first[h] + g;
-        }
-        if (term.type != Covariance::vm) {
-            for (size_t l = 0; l < term.levels; ++l) {
-                rows.push_back(start + l);
-                columns.push_back(start + l);
-                prior.push_back(1);
-            }
-            continue;
-        }
-        const Precision own = term.precision ? Precision{} : invert(term);
-        const Precision& P = term.precision ? *term.precision : own;
-        require(P.rows.size() == P.columns.size() && P.rows.size() == P.values.size());
-        for (double v : P.values)
-            require(std::isfinite(v));
-        state.priors[h].analyse(P.levels, P.rows, P.columns);
-        for (size_t e = 0; e < P.values.size(); ++e) {
-            rows.push_back(start + P.rows[e]);
-            columns.push_back(start + P.columns[e]);
-            prior.push_back(P.values[e]);
-        }
-    }
-}
-
-void Solver::relationships() {
-    report.reason = Reason::kernel;
-    size_t e = 0;
-    for (size_t h = 0; h < terms; ++h) {
-        report.component = cells.first[h];
-        const size_t start = e;
-        while (e < prior.size() && rows[e] < state.offset[h + 1])
-            ++e;
-        auto& factor = state.priors[h];
-        if (!factor.size())
-            continue;
-        require(factor.factor({prior.begin() + dim(start), prior.begin() + dim(e)})
-                && factor.remains() >= singular);
-        for (double d : factor.pivots())
-            constant -= 2 * std::log(d);
-    }
-}
-
 // Mean variance of an observation for a unit of each component.
 void Solver::scales() {
-    Vector diagonal(random, 1.);
-    for (size_t h = 0; h < terms; ++h) {
-        if (!state.priors[h].size())
-            continue;
-        const auto inverse = state.priors[h].inverse();
-        std::fill_n(diagonal.begin() + dim(state.offset[h]), data.terms[h].levels, 0.);
-        size_t e = 0;
-        while (rows[e] < state.offset[h] || rows[e] >= state.offset[h + 1])
-            ++e;
-        for (double v : inverse) {
-            if (rows[e] == columns[e])
-                diagonal[rows[e]] = v;
-            ++e;
-        }
-    }
     scale.assign(k, 0);
-    for (size_t i = 0; i < a; ++i)
-        for (size_t h = 0; h < terms; ++h) {
-            const size_t u = unknown[i * slots + h];
-            if (u != none)
-                scale[component[u]] +=
-                    loading[i * slots + h] * loading[i * slots + h] * diagonal[u];
-        }
+    for (size_t h = 0; h < system.terms; ++h) {
+        const auto diagonal = system.diagonal(h);
+        for (size_t i = 0; i < a; ++i)
+            if (const size_t l = system.level(i, h); l != none) {
+                const double w = system.weight(i, h);
+                scale[red.cells.first[h] + (data.terms[h].group ? data.terms[h].group[l] : 0)] +=
+                    w * w * diagonal[l];
+            }
+    }
     for (size_t h = 0; h < k; ++h) {
         scale[h] = h < free ? scale[h] / count(red.n) : 1;
         if (!scale[h])
@@ -251,331 +140,57 @@ void Solver::scales() {
     report.kernel_scales.assign(scale.begin(), scale.end() - 1);
 }
 
-void Solver::assemble() {
-    unknown.assign(a * slots, none);
-    loading.assign(a * slots, 0);
-    size_t hole = state.offset.back();
-    for (size_t i = 0; i < a; ++i) {
-        for (size_t h = 0; h < terms; ++h) {
-            const size_t u = state.offset[h] + cells.levels[h][i];
-            const double w = red.d[i] * (cells.weights.empty() ? 1. : cells.weights[h][i]);
-            if (component[u] == none || w == 0)
-                continue;
-            unknown[i * slots + h] = u;
-            loading[i * slots + h] = w;
-        }
-        if (data.grids && red.d[i] == 0) {
-            unknown[i * slots + terms] = hole++;
-            loading[i * slots + terms] = 1;
-        }
-    }
-    struct Product {
-        size_t row, column, basis;
-        double value;
-    };
-    std::vector<Product> products;
-    for (const auto& link : residual.structure()) {
-        if (link.i >= a)
-            continue;
-        for (size_t h = 0; h < slots; ++h) {
-            const size_t u = unknown[link.i * slots + h];
-            if (u == none)
-                continue;
-            const double w = link.value * loading[link.i * slots + h];
-            for (size_t j = 0; j < (link.i == link.j ? h + 1 : slots); ++j) {
-                const size_t v = unknown[link.j * slots + j];
-                if (v == none)
-                    continue;
-                const double both = link.i != link.j && u == v ? 2 : 1;
-                products.push_back({std::max(u, v),
-                                    std::min(u, v),
-                                    link.basis,
-                                    both * w * loading[link.j * slots + j]});
-            }
-        }
-    }
-    std::sort(products.begin(), products.end(), [](const Product& x, const Product& y) {
-        return std::tie(x.row, x.column, x.basis) < std::tie(y.row, y.column, y.basis);
-    });
-    for (size_t e = 0; e < products.size(); ++e) {
-        const auto& x = products[e];
-        const bool same = e && products[e - 1].row == x.row && products[e - 1].column == x.column;
-        if (!same) {
-            rows.push_back(x.row);
-            columns.push_back(x.column);
-        }
-        if (same && products[e - 1].basis == x.basis)
-            pieces.back().value += x.value;
-        else
-            pieces.push_back({rows.size() - 1, x.basis, x.value});
-    }
-    if (!r)
-        return;
-    // Random by fixed, then fixed by fixed, one basis matrix at a time.
-    std::vector<size_t> first(random, none);
-    for (size_t u : unknown)
-        if (u != none && first[u] == none) {
-            first[u] = rows.size();
-            for (size_t j = 0; j < r; ++j) {
-                rows.push_back(random + j);
-                columns.push_back(u);
-            }
-        }
-    const size_t corner = rows.size();
-    for (size_t i = 0; i < r; ++i)
-        for (size_t j = 0; j <= i; ++j) {
-            rows.push_back(random + i);
-            columns.push_back(random + j);
-        }
-    std::vector<std::vector<Residual::Link>> members(residual.bases());
-    for (const auto& link : residual.structure())
-        members[link.basis].push_back(link);
-    // B X of the rows that a basis matrix B touches, then W'B X and X'B X.
-    Vector product(m * r), sums, own, other, square(r * r);
-    std::vector<size_t> touched, place(random, none), used;
-    std::vector<bool> seen(m);
-    for (size_t g = 0; g < members.size(); ++g) {
-        used.clear();
-        for (const auto& link : members[g])
-            for (int half = 0; half < (link.i == link.j ? 1 : 2); ++half) {
-                const size_t to = half ? link.j : link.i, from = half ? link.i : link.j;
-                if (!seen[to]) {
-                    seen[to] = true;
-                    used.push_back(to);
-                }
-                for (size_t j = 0; j < r; ++j)
-                    product[to * r + j] += link.value * red.x[from * r + j];
-            }
-        touched.clear();
-        sums.clear();
-        own.clear();
-        other.clear();
-        for (size_t i : used) {
-            double* y = product.data() + i * r;
-            own.insert(own.end(), red.x.data() + i * r, red.x.data() + (i + 1) * r);
-            other.insert(other.end(), y, y + r);
-            for (size_t h = 0; i < a && h < slots; ++h) {
-                const size_t u = unknown[i * slots + h];
-                if (u == none)
-                    continue;
-                if (place[u] == none) {
-                    place[u] = touched.size();
-                    touched.push_back(u);
-                    sums.resize(sums.size() + r);
-                }
-                double* sum = sums.data() + place[u] * r;
-                for (size_t j = 0; j < r; ++j)
-                    sum[j] += loading[i * slots + h] * y[j];
-            }
-            std::fill_n(y, r, 0.);
-            seen[i] = false;
-        }
-        for (size_t u : touched) {
-            for (size_t j = 0; j < r; ++j)
-                pieces.push_back({first[u] + j, g, sums[place[u] * r + j]});
-            place[u] = none;
-        }
-        linalg::gemm(linalg::Trans_Yes,
-                     linalg::Trans_No,
-                     r,
-                     r,
-                     used.size(),
-                     1,
-                     own.data(),
-                     r,
-                     other.data(),
-                     r,
-                     0,
-                     square.data(),
-                     r);
-        for (size_t i = 0, e = corner; i < r; ++i)
-            for (size_t j = 0; j <= i; ++j, ++e)
-                pieces.push_back({e, g, square[i * r + j]});
-    }
-}
-
-// W x, x by unknowns and q columns, random unknowns times their spread.
-Vector Solver::fitted(const Vector& x, const Vector& spread, size_t q) const {
-    Vector y(m * q);
-    if (r)
-        linalg::gemm(linalg::Trans_No,
-                     linalg::Trans_No,
-                     m,
-                     q,
-                     r,
-                     1,
-                     red.x.data(),
-                     r,
-                     x.data() + random * q,
-                     q,
-                     0,
-                     y.data(),
-                     q);
-    for (size_t i = 0; i < a; ++i)
-        for (size_t h = 0; h < slots; ++h) {
-            const size_t u = unknown[i * slots + h];
-            if (u == none)
-                continue;
-            const double w = loading[i * slots + h] * spread[component[u]];
-            for (size_t j = 0; j < q; ++j)
-                y[i * q + j] += w * x[u * q + j];
-        }
-    return y;
-}
-
-Vector Solver::gathered(const Vector& z, const Vector& spread, size_t q) const {
-    Vector x(size * q);
-    for (size_t i = 0; i < a; ++i)
-        for (size_t h = 0; h < slots; ++h) {
-            const size_t u = unknown[i * slots + h];
-            if (u == none)
-                continue;
-            const double w = loading[i * slots + h] * spread[component[u]];
-            for (size_t j = 0; j < q; ++j)
-                x[u * q + j] += w * z[i * q + j];
-        }
-    if (r)
-        linalg::gemm(linalg::Trans_Yes,
-                     linalg::Trans_No,
-                     r,
-                     q,
-                     m,
-                     1,
-                     red.x.data(),
-                     r,
-                     z.data(),
-                     q,
-                     0,
-                     x.data() + random * q,
-                     q);
-    return x;
-}
-
-Vector Solver::penalty(const Vector& x, size_t q) const {
-    Vector y(size * q);
-    for (size_t e = 0; e < prior.size(); ++e) {
-        const size_t i = rows[e], j = columns[e];
-        for (size_t c = 0; c < q; ++c) {
-            y[i * q + c] += prior[e] * x[j * q + c];
-            if (i != j)
-                y[j * q + c] += prior[e] * x[i * q + c];
-        }
-    }
-    return y;
-}
-
-// Solve the equations for each column of y, leaving y - W x. One step of
-// refinement with residuals of the rows removes the error of forming products.
-void Solver::project(Vector& y, Vector& x, const Vector& spread, size_t q) const {
-    x.assign(size * q, 0);
-    for (int step = 0; step < 2; ++step) {
-        Vector change = gathered(residual.solve(y, q), spread, q);
-        if (step) {
-            const auto shrink = penalty(x, q);
-            for (size_t i = 0; i < change.size(); ++i)
-                change[i] -= shrink[i];
-        }
-        state.factor.solve(change.data(), q);
-        const auto moved = fitted(change, spread, q);
-        for (size_t i = 0; i < y.size(); ++i)
-            y[i] -= moved[i];
-        for (size_t i = 0; i < x.size(); ++i)
-            x[i] += change[i];
-    }
+Vector Solver::roots(const Vector& variance) const {
+    Vector out(free + 1, 1.);
+    for (size_t h = 0; h < free; ++h)
+        out[h] = std::sqrt(variance[h] / scale[h]);
+    return out;
 }
 
 Point Solver::compute(const Vector& t, bool derivatives) {
     Point pt;
     pt.t = t;
-    Vector spread(k + 1, 1.), variance(k);
+    Vector variance = t;
     double least = std::numeric_limits<double>::infinity();
-    for (size_t h : scales_)
-        least = std::min(least, t[h]);
-    for (size_t h = 0; h < free; ++h) {
-        variance[h] = std::max(t[h], tiny * least);
-        spread[h] = std::sqrt(variance[h] / scale[h]);
-    }
-    for (size_t h : scales_)
+    for (size_t h : scales_) {
         numerical(t[h] > 0 && std::isfinite(t[h]));
+        least = std::min(least, t[h]);
+    }
+    for (size_t h = 0; h < free; ++h)
+        variance[h] = std::max(t[h], tiny * least);
+    const Vector spread = roots(variance);
     residual.set(t.data() + free);
-    long double logdet = constant - red.log_weight + 2 * red.log_design + residual.logdet;
-    auto scaled = [&](size_t i) {
-        return i < random ? spread[component[i]] : 1.;
-    };
-    Vector values(rows.size());
-    std::copy(prior.begin(), prior.end(), values.begin());
-    for (const auto& x : pieces)
-        values[x.entry] +=
-            x.value * residual.weight[x.basis] * scaled(rows[x.entry]) * scaled(columns[x.entry]);
-    numerical(state.factor.factor(values));
-    pt.pivots = state.factor.pivots();
-    for (double d : pt.pivots)
-        logdet += 2 * std::log(d);
-
-    Vector e = red.y;
-    project(e, pt.effects, spread, 1);
-    pt.beta.assign(pt.effects.begin() + dim(random), pt.effects.end());
-    pt.z = residual.solve(e, 1);
-    pt.quad = dot(e, pt.z) + dot(pt.effects, penalty(pt.effects, 1));
-    const double df = count(red.n - r);
-    pt.likelihood =
-        -.5
-        * static_cast<double>(df * (std::log(2 * std::acos(-1.)) + 2 * std::log(red.response_scale))
-                              + logdet + pt.quad);
-    numerical(std::isfinite(pt.likelihood));
+    pt.at = system.solve(spread);
+    pt.likelihood = pt.at.likelihood;
+    pt.quad = pt.at.quad;
     if (!derivatives)
         return pt;
 
     // Derivatives of V times P y, one column per parameter.
     pt.f.assign(m * k, 0);
     for (size_t p = 0; p < residual.parameters(); ++p) {
-        const Vector own = residual.multiply(residual.derivative(e, p));
+        const Vector own = residual.multiply(residual.derivative(pt.at.e, p));
         for (size_t i = 0; i < m; ++i)
             pt.f[i * k + free + p] = -own[i];
     }
     for (size_t i = 0; i < a; ++i)
-        for (size_t h = 0; h < terms; ++h) {
-            const size_t u = unknown[i * slots + h];
-            if (u != none) {
-                const size_t c = component[u];
-                pt.f[i * k + c] += loading[i * slots + h] * spread[c] / variance[c] * pt.effects[u];
-            }
-        }
-    Vector working = pt.f, solution;
-    project(working, solution, spread, k);
-    const auto weighted = residual.solve(working, k);
-    const auto shrink = penalty(solution, k);
-    pt.ai.assign(k * k, 0);
-    for (size_t i = 0; i < m; ++i)
-        for (size_t h = 0; h < k; ++h)
-            for (size_t j = 0; j <= h; ++j)
-                pt.ai[h * k + j] += working[i * k + h] * weighted[i * k + j];
-    for (size_t i = 0; i < size; ++i)
-        for (size_t h = 0; h < k; ++h)
-            for (size_t j = 0; j <= h; ++j)
-                pt.ai[h * k + j] += solution[i * k + h] * shrink[i * k + j];
-    for (size_t h = 0; h < k; ++h)
-        for (size_t j = 0; j <= h; ++j)
-            pt.ai[j * k + h] = pt.ai[h * k + j] *= .5;
+        for (const auto* x = system.begin(i); x != system.end(i); ++x)
+            if (x->root < free)
+                pt.f[i * k + x->root] +=
+                    x->weight * spread[x->root] / variance[x->root] * pt.at.effects[x->unknown];
+    pt.ai = system.information(pt.f, k, spread);
 
-    Vector trace(k);
-    std::copy(residual.trace.begin(), residual.trace.end(), trace.begin() + dim(free));
-    const auto inverse = state.factor.inverse();
-    for (const auto& x : pieces) {
-        const size_t i = rows[x.entry], j = columns[x.entry];
-        const double part = (i == j ? 1 : 2) * inverse[x.entry] * x.value * scaled(i) * scaled(j);
-        for (size_t p = 0; p < residual.parameters(); ++p)
-            trace[free + p] += part * residual.slope[x.basis * residual.parameters() + p];
-        for (size_t u : {i, j})
-            if (u < random && component[u] < k)
-                trace[component[u]] +=
-                    part * residual.weight[x.basis] / (2 * variance[component[u]]);
-    }
+    Vector trace, own;
+    system.traces(spread, trace, own);
+    for (size_t h = 0; h < free; ++h)
+        trace[h] *= spread[h] / (2 * variance[h]);
+    trace.resize(free);
+    trace.insert(trace.end(), own.begin(), own.end());
     pt.score.resize(k);
     for (size_t h = 0; h < k; ++h) {
         long double sum = 0;
         for (size_t i = 0; i < m; ++i)
-            sum += pt.z[i] * pt.f[i * k + h];
+            sum += pt.at.z[i] * pt.f[i * k + h];
         pt.score[h] = .5 * (static_cast<double>(sum) - trace[h]);
         numerical(std::isfinite(pt.score[h]) && std::isfinite(pt.ai[h * k + h]));
     }
@@ -590,19 +205,19 @@ double Solver::gain(const Point& from, const Point& to) {
     for (size_t h = 0; h < linear; ++h) {
         long double v = 0;
         for (size_t i = 0; i < m; ++i)
-            v += from.f[i * k + h] * to.z[i];
+            v += from.f[i * k + h] * to.at.z[i];
         delta += v * (to.t[h] - from.t[h]);
     }
     if (data.grids) {
         residual.set(from.t.data() + free);
-        const Vector before = residual.multiply(to.z);
+        const Vector before = residual.multiply(to.at.z);
         residual.set(to.t.data() + free);
-        const Vector after = residual.multiply(to.z);
+        const Vector after = residual.multiply(to.at.z);
         for (size_t i = 0; i < m; ++i)
-            delta += from.z[i] * (after[i] - before[i]);
+            delta += from.at.z[i] * (after[i] - before[i]);
     }
-    for (size_t i = 0; i < size; ++i)
-        delta -= 2 * log_ratio(from.pivots[i], to.pivots[i]);
+    for (size_t i = 0; i < system.size; ++i)
+        delta -= 2 * log_ratio(from.at.pivots[i], to.at.pivots[i]);
     delta -= residual.change(from.t.data() + free, to.t.data() + free);
     return .5 * static_cast<double>(delta);
 }
@@ -612,6 +227,7 @@ double Solver::gain(const Point& from, const Point& to) {
 // normal vectors therefore stand for the whole matrices, and the unit vectors
 // for those of a small sample.
 void Solver::independence() {
+    const Cells& cells = red.cells;
     const bool exact = m <= 100;
     const size_t f = map.basis.size() / k, probes = exact ? m : 3;
     Vector qr = red.x, tau(r);
@@ -653,7 +269,7 @@ void Solver::independence() {
     std::mt19937_64 generator(1);
     std::normal_distribution<double> normal;
     for (size_t p = 0; p < probes; ++p) {
-        Vector w(m), b(m * k), sums(random);
+        Vector w(m), b(m * k);
         if (exact)
             w[p] = 1;
         else
@@ -668,24 +284,16 @@ void Solver::independence() {
             for (size_t i = 0; i < m; ++i)
                 b[i * k + free + c] = data.grids && red.d[i] == 0 ? 0 : -own[i];
         }
-        for (size_t h = 0; h < terms; ++h) {
+        for (size_t h = 0; h < system.terms; ++h) {
             // Groups of one term share levels only within a group.
-            const size_t start = state.offset[h], levels = data.terms[h].levels;
-            std::fill(sums.begin(), sums.end(), 0.);
+            Vector sums = system.gathered(h, w);
+            system.relate(h, sums);
             for (size_t i = 0; i < a; ++i)
-                if (unknown[i * slots + h] != none)
-                    sums[unknown[i * slots + h]] += loading[i * slots + h] * w[i];
-            if (state.priors[h].size()) {
-                Vector own(sums.begin() + dim(start), sums.begin() + dim(start + levels));
-                state.priors[h].solve(own.data(), 1);
-                std::copy(own.begin(), own.end(), sums.begin() + dim(start));
-            }
-            for (size_t i = 0; i < a; ++i) {
-                const size_t u = unknown[i * slots + h];
-                if (u != none)
-                    b[i * k + component[u]] +=
-                        loading[i * slots + h] * sums[u] / scale[component[u]];
-            }
+                if (const size_t l = system.level(i, h); l != none) {
+                    const size_t c =
+                        cells.first[h] + (data.terms[h].group ? data.terms[h].group[l] : 0);
+                    b[i * k + c] += system.weight(i, h) * sums[l] / scale[c];
+                }
         }
         center(b, k);
         table.insert(table.end(), b.begin(), b.end());
@@ -744,28 +352,7 @@ void Solver::prepare(bool known) {
     report.reason = Reason::input;
     report.route = Route::general;
     require(options.reml && !options.ratio && options.route != Route::spectral);
-    priors();
-    assemble();
-    // A masked level and its prior stay apart from the data.
-    for (size_t& c : component)
-        if (c == none)
-            c = 0;
-    state.factor.analyse(size, rows, columns, r);
-    // The factors, then the working vectors and derivatives of the rows and
-    // of the unknowns.
-    size_t words = state.factor.workspace() + state.factor.stored() + rows.size()
-                   + 3 * pieces.size() + (m + size) * (4 * k + r + 6);
-    for (const auto& factor : state.priors) {
-        words += factor.stored();
-        if (factor.size())
-            words = std::max(words, factor.stored() + factor.workspace());
-    }
-    report.required_bytes = words * sizeof(double);
-    if (report.required_bytes > options.square_bytes) {
-        report.reason = Reason::memory;
-        throw N4M_ERR_OUT_OF_MEMORY;
-    }
-    relationships();
+    system.prepare(options.square_bytes);
     scales();
     report.reason = Reason::input;
     std::vector<bool> correlated;
@@ -798,17 +385,9 @@ void Solver::prepare(bool known) {
 // Independent errors beside a correlated residual give a likelihood with
 // several maxima.
 bool Solver::nugget() const {
-    for (size_t h = 0; h < terms; ++h) {
-        std::vector<bool> used(data.terms[h].levels);
-        bool unique = data.terms[h].type != Covariance::vm;
-        for (size_t i = 0; i < a && unique; ++i)
-            if (const size_t u = unknown[i * slots + h]; u != none) {
-                unique = !used[u - state.offset[h]];
-                used[u - state.offset[h]] = true;
-            }
-        if (unique)
+    for (size_t b = 0; b < system.blocks.size(); ++b)
+        if (system.alone(b))
             return true;
-    }
     return false;
 }
 
@@ -1142,37 +721,16 @@ Point Solver::climb(const Vector& start) {
         });
 }
 
-// The start with correlations of this size between the nearest positions of
-// each axis, positive or with the sign of the products of neighbours.
+// The start with other correlations, except those that are given.
 Vector Solver::correlated_start(double rho, bool sign) const {
     Vector t = map.start;
     if (!data.grids)
         return t;
-    size_t h = free, first = 0;
-    for (const Grid& grid : *data.grids) {
-        const size_t m1 = grid.first.size(), m2 = grid.second.size();
-        for (const Line* line : {&grid.first, &grid.second}) {
-            if (!line->correlated)
-                continue;
-            const bool one = line == &grid.first;
-            size_t gap = none;
-            for (size_t i = 1; i < line->size(); ++i)
-                gap = std::min(gap, line->coordinates[i] - line->coordinates[i - 1]);
-            double sum = 0;
-            for (size_t i = 0; i < m1 * m2; ++i) {
-                const size_t place = one ? i / m2 : i % m2;
-                if (place + 1 < line->size()
-                    && line->coordinates[place + 1] - line->coordinates[place] == gap)
-                    sum += red.y[first + i] * red.y[first + i + (one ? m2 : 1)];
-            }
-            const size_t place = h + (one ? grid.one() : grid.two());
-            const auto* given = options.constraints ? &options.constraints->start : nullptr;
-            if (!given || given->empty() || std::isnan((*given)[place]))
-                t[place] = std::pow(rho, 1 / count(gap)) * (sign && sum < 0 && gap % 2 ? -1 : 1);
-        }
-        h += grid.parameters();
-        first += grid.size();
-    }
+    const auto* given = options.constraints ? &options.constraints->start : nullptr;
+    const Vector other = correlations(*data.grids, red.y, rho, sign);
+    for (size_t h = 0; h < other.size(); ++h)
+        if (correlation(free + h) && (!given || given->empty() || std::isnan((*given)[free + h])))
+            t[free + h] = other[h];
     return map.project(t);
 }
 
@@ -1239,29 +797,18 @@ Point Solver::optimize() {
 }
 
 void Solver::finish(Point& pt, Result& result) {
-    // Variances so unequal that the factor kept no digit.
-    numerical(state.factor.remains() > 1e-14);
     result.likelihood = pt.likelihood;
     report_variances(pt.t, pt.score, pt.ai, options, map, result);
-    const auto tail = state.factor.tail(r);
-    Vector upper(r * r);
-    for (size_t i = 0; i < r; ++i)
-        for (size_t j = 0; j <= i; ++j)
-            upper[j * r + i] = tail[i * r + j];
-    report_fixed(pt.beta, std::move(upper), data.columns, result);
-    result.blup.resize(state.offset.back());
-    for (size_t u = 0; u < result.blup.size(); ++u) {
-        const size_t c = component[u];
-        if (pt.t[c] > 0)
-            result.blup[u] = red.response_scale * std::sqrt(pt.t[c] / scale[c]) * pt.effects[u];
-    }
-    if (data.grids) {
+    const Vector spread = roots(pt.t);
+    if (data.grids)
         residual.set(pt.t.data() + free);
-        state.residuals = residual.multiply(pt.z);
-        for (size_t i = 0; i < a; ++i)
-            state.residuals[i] = red.d[i] != 0 ? red.response_scale * state.residuals[i]
-                                               : std::numeric_limits<double>::quiet_NaN();
-    }
+    system.finish(pt.at, spread, result);
+    for (size_t h = 0; h < system.terms; ++h)
+        for (size_t l = 0; l < data.terms[h].levels; ++l) {
+            const size_t g = data.terms[h].group ? data.terms[h].group[l] : 0;
+            result.blup.push_back(
+                g == none ? 0 : state.loadings[h][g] * pt.at.effects[state.offset[h] + l]);
+        }
     for (const Vector* values :
          {&result.variance, &result.score, &result.ai, &result.blue, &result.blup})
         for (double v : *values)
@@ -1309,23 +856,33 @@ using Entry = sparse::Factor::Entry;
 // A target in the unknowns of the equations. New levels are apart.
 struct Target {
     std::vector<Entry> fixed, random;
-    std::map<size_t, std::vector<Entry>> prior;         // by term
-    std::map<std::pair<size_t, size_t>, double> fresh;  // term and level, weight
+    // By block and latent effect, entries by level.
+    std::map<std::pair<size_t, size_t>, std::vector<Entry>> prior;
+    std::map<std::pair<size_t, size_t>, double> fresh;  // latent effect and level, weight
     double value = std::numeric_limits<double>::quiet_NaN();
     bool estimable = true;
 };
-Target locate(const Data& data, const Result& fit, const Contrast& target, Vector& v) {
+// `tail` is the factor of the fixed unknowns, which can have a basis of their own.
+Target
+locate(const Data& data, const Result& fit, const Vector& tail, const Contrast& target, Vector& v) {
     const auto& state = fit.equations;
     const size_t terms = data.terms.size(), r = fit.reduced.design.rank;
     Target out;
     require(target.fixed.size() == data.columns);
+    // First effect of each term. New levels may have been added since.
+    std::vector<size_t> start{0};
+    for (size_t h = 0; h < terms; ++h) {
+        const size_t b = state.block[h];
+        start.push_back(start.back()
+                        + (state.offset[b + 1] - state.offset[b]) / state.components[b]);
+    }
     double value = 0;
     try {
         value = fixed_mean(fit, target.fixed.data(), v);
         for (size_t j = 0; j < r; ++j) {
             double c = 0;
             for (size_t l = 0; l <= j; ++l)
-                c += v[l] * fit.upper[l * r + j];
+                c += v[l] * tail[j * r + l];
             if (c != 0)
                 out.fixed.push_back({state.fixed + j, fit.reduced.response_scale * c});
         }
@@ -1334,23 +891,42 @@ Target locate(const Data& data, const Result& fit, const Contrast& target, Vecto
             throw;
         out.estimable = false;
     }
+    // The weights of an intercept and slope are those of the centered slope, the
+    // reported effects those of the original one.
+    const auto effect = [&](size_t h, size_t level) {
+        const double own = fit.blup[start[h] + level];
+        for (const auto& b : fit.structured.blocks)
+            if (h >= b.first && h < b.first + b.width && (b.center != 0 || b.spread != 1))
+                return h > b.first ? b.spread * own
+                                   : own + b.center * fit.blup[start[h + 1] + level];
+        return own;
+    };
     for (const auto& u : target.random) {
         require(std::isfinite(u.weight) && u.term < terms);
         const auto& term = data.terms[u.term];
         require(u.level < term.levels);
         const size_t group = term.group ? term.group[u.level] : 0;
         require(group < term.groups);
-        const double weight =
-            u.weight * std::sqrt(fit.variance[fit.reduced.cells.first[u.term] + group]);
-        const size_t unknown = state.offset[u.term] + u.level;
-        if (unknown >= state.offset[u.term + 1]) {
-            require(!state.priors[u.term].size());
-            out.fresh[{u.term, u.level}] += weight;
-            continue;
+        const size_t block = state.block[u.term], count = state.components[block];
+        const size_t first = state.offset[block];
+        const size_t levels = (state.offset[block + 1] - first) / count;
+        const double* loading = state.loadings[u.term].data() + group * count;
+        const bool fitted = u.level < levels;
+        require(fitted || !state.priors[block].size());
+        if (fitted)
+            value += u.weight * effect(u.term, u.level);
+        for (size_t c = 0; c < count; ++c) {
+            const double weight = u.weight * loading[c];
+            if (weight == 0 && count > 1)
+                continue;
+            // Every latent effect has an independent copy of the relationship.
+            if (!fitted) {
+                out.fresh[{first + c, u.level}] += weight;
+                continue;
+            }
+            out.random.push_back({first + c * levels + u.level, weight});
+            out.prior[{block, c}].push_back({u.level, weight});
         }
-        value += u.weight * fit.blup[unknown];
-        out.random.push_back({unknown, weight});
-        out.prior[u.term].push_back({u.level, weight});
     }
     if (out.estimable)
         out.value = value;
@@ -1359,8 +935,9 @@ Target locate(const Data& data, const Result& fit, const Contrast& target, Vecto
 void check_state(const Data& data, const Result& fit) {
     const auto& state = fit.equations;
     const size_t terms = data.terms.size();
-    require(state.priors.size() == terms && state.offset.size() == terms + 1
-            && fit.reduced.cells.first.size() == terms
+    require(state.block.size() == terms && state.loadings.size() == terms
+            && state.offset.size() == state.components.size() + 1
+            && state.priors.size() == state.components.size()
             && state.factor.size() == state.fixed + fit.reduced.design.rank);
 }
 std::vector<Entry> merged(const std::vector<Entry>& list) {
@@ -1407,15 +984,16 @@ void equation_contrasts(const Data& data,
                         Estimates& out) {
     check_state(data, fit);
     const auto& state = fit.equations;
-    const size_t n = targets.size(), terms = data.terms.size();
+    const size_t n = targets.size(), blocks = state.priors.size();
+    const Vector tail = state.factor.tail(fit.reduced.design.rank);
     std::vector<Target> rows(n);
     std::vector<std::vector<Entry>> columns(state.factor.size());  // row and value
     Vector work(state.factor.size()), v;
-    std::vector<Vector> scratch(terms);
-    for (size_t h = 0; h < terms; ++h)
+    std::vector<Vector> scratch(blocks);
+    for (size_t h = 0; h < blocks; ++h)
         scratch[h].resize(state.priors[h].size());
     for (size_t i = 0; i < n; ++i) {
-        auto& row = rows[i] = locate(data, fit, targets[i], v);
+        auto& row = rows[i] = locate(data, fit, tail, targets[i], v);
         out.value[i] = row.value;
         out.estimable[i] = row.estimable;
         if (!row.estimable)
@@ -1469,8 +1047,9 @@ void equation_contrasts(const Data& data,
             continue;
         double prior = squares(rows[i].fresh);
         for (const auto& [h, x] : rows[i].prior)
-            prior +=
-                squares(state.priors[h].size() ? state.priors[h].half(x, scratch[h]) : merged(x));
+            prior += squares(state.priors[h.first].size()
+                                 ? state.priors[h.first].half(x, scratch[h.first])
+                                 : merged(x));
         if (prior > 0)
             out.reliability[i] = 1 - error / prior;
     }
@@ -1480,11 +1059,11 @@ RowEstimates
 equation_rows(const Data& data, const Result& fit, const std::vector<Contrast>& targets) {
     check_state(data, fit);
     const auto& state = fit.equations;
-    const size_t terms = data.terms.size(), r = fit.reduced.design.rank;
+    const size_t blocks = state.priors.size(), r = fit.reduced.design.rank;
     const size_t size = state.factor.size(), random = state.fixed;
     const auto inverse = state.factor.selected();
-    std::vector<Vector> priors(terms), scratch(terms);
-    for (size_t h = 0; h < terms; ++h)
+    std::vector<Vector> priors(blocks), scratch(blocks);
+    for (size_t h = 0; h < blocks; ++h)
         if (state.priors[h].size()) {
             priors[h] = state.priors[h].selected();
             scratch[h].resize(state.priors[h].size());
@@ -1493,9 +1072,10 @@ equation_rows(const Data& data, const Result& fit, const std::vector<Contrast>& 
     for (size_t j = 0; j < r; ++j)
         fixed[(random + j) * r + j] = 1;
     state.factor.solve(fixed.data(), r);
+    const Vector tail = state.factor.tail(r);
     RowEstimates out;
     for (const auto& target : targets) {
-        const auto row = locate(data, fit, target, v);
+        const auto row = locate(data, fit, tail, target, v);
         const double fresh = squares(row.fresh);
         const double own = form(state.factor, inverse, row.random, work) + fresh;
         double error = own, prior = fresh;
@@ -1517,8 +1097,9 @@ equation_rows(const Data& data, const Result& fit, const std::vector<Contrast>& 
             error = squares(state.factor.half(all, work)) + fresh;
         }
         for (const auto& [h, x] : row.prior)
-            prior += state.priors[h].size() ? form(state.priors[h], priors[h], x, scratch[h])
-                                            : squares(merged(x));
+            prior += state.priors[h.first].size()
+                         ? form(state.priors[h.first], priors[h.first], x, scratch[h.first])
+                         : squares(merged(x));
         constexpr double nan = std::numeric_limits<double>::quiet_NaN();
         out.value.push_back(row.value);
         out.estimable.push_back(row.estimable);

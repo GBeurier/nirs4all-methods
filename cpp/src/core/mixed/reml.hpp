@@ -67,11 +67,15 @@ struct StructuredState {
 // residual last. AI and its free submatrix are row-major. Aliased BLUE
 // coefficients are set to zero. BLUP is term-major over ALL entities.
 // Mixed model equations of a fit with sparse precisions, in the unknowns
-// u / standard deviation and the reduced fixed columns last.
+// latent effects of system.hpp and the reduced fixed columns last.
 struct Equations {
     sparse::Factor factor;
-    std::vector<sparse::Factor> priors;  // of the precision of each term, empty for an identity
-    std::vector<size_t> offset;          // first unknown of each term, one more at the end
+    // Blocks of terms that share a covariance matrix, one block per scalar term.
+    std::vector<sparse::Factor> priors;  // of the precision of each block, empty for an identity
+    std::vector<size_t> offset;          // first unknown of each block, one more at the end
+    std::vector<size_t> components;      // latent effects of each block
+    std::vector<size_t> block;           // of each term
+    std::vector<Vector> loadings;        // of each term, groups by latent effects
     size_t fixed = 0;                    // first fixed column, after the cells without response
     Vector start_likelihoods;            // of several starts, NaN without convergence
     Vector residuals;                    // of each cell of the grids, NaN without response

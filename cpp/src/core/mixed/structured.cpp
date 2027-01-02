@@ -4,17 +4,24 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <memory>
 #include <numeric>
 #include <stdexcept>
 
 #include "core/common/linalg.h"
 #include "core/common/rank_qr.hpp"
 #include "core/common/spd.hpp"
+#include "system.hpp"
 
 namespace n4m::core::mixed {
 namespace {
 using Codes = std::vector<size_t>;
 constexpr double eps = std::numeric_limits<double>::epsilon();
+constexpr size_t none = SIZE_MAX;
+// Stands for a variance of zero in the sparse equations, relative to the
+// least residual variance.
+constexpr double tiny = 1e-24;
 double real(size_t n) {
     return static_cast<double>(n);
 }
@@ -27,6 +34,14 @@ double dot(const Vector& a, const Vector& b) {
 void check(n4m_status_t s) {
     if (s != N4M_OK)
         throw s;
+}
+Vector transposed(const Vector& x, size_t columns) {
+    Vector out(x.size());
+    const size_t n = x.size() / columns;
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < columns; ++j)
+            out[j * n + i] = x[i * columns + j];
+    return out;
 }
 size_t packed(size_t i, size_t j) {
     if (j > i)
@@ -139,7 +154,7 @@ size_t parameter_count(const Structure& b) {
     size_t n = b.width;
     if (b.kind == "us")
         return n * (n + 1) / 2;
-    if (b.kind == "diag")
+    if (b.kind == "diag" || b.kind == "field")
         return n;
     if (b.rank)
         return n * b.rank + specific(b);
@@ -221,6 +236,10 @@ namespace {
 struct Evaluation {
     Vector x, score, ai, z, qr, beta, projection, inv;
     long double likelihood = 0;
+    // For the sparse equations.
+    System::Solution at;
+    Vector roots;
+    Codes empty;  // roots that stand for zero
 };
 struct Component {
     Vector cov, jac;
@@ -242,7 +261,27 @@ class Solver {
     // searched in these units.
     std::vector<Vector> sizes;
     bool custom = false, multiple = false;
+    // For sparse relationships and fields, instead of the covariance of the rows.
+    std::unique_ptr<System> system;
+    // Parameters of a field are searched as log(variance) and atanh(correlation).
+    enum class Scale { linear, logarithm, correlation };
+    std::vector<Scale> scales;
+    std::vector<bool> given;  // starts chosen by the user
+    double to_raw(size_t i, double x) const {
+        return scales[i] == Scale::logarithm     ? std::exp(x) * units[i]
+               : scales[i] == Scale::correlation ? std::tanh(x)
+                                                 : x * units[i];
+    }
+    double to_search(size_t i, double raw) const {
+        return scales[i] == Scale::logarithm     ? std::log(std::max(0., raw / units[i]))
+               : scales[i] == Scale::correlation ? std::atanh(std::clamp(raw, -1., 1.))
+                                                 : raw / units[i];
+    }
     void layout();
+    void equations();
+    Residual strata() const;
+    bool solve(Evaluation&, const std::vector<Component>&, const Vector& v, bool original) const;
+    void finish_equations(const Evaluation&);
     void parameters(const Constraints&);
     bool unrestricted_loadings(const Structure& b) const {
         for (size_t j = 0; j < b.rank * b.width; ++j) {
@@ -255,8 +294,13 @@ class Solver {
     void project(Vector&) const;
     bool evaluate(const Vector&, Evaluation&, bool original = false) const;
     bool optimize(Vector, Evaluation&, Report&) const;
+    bool follow(Evaluation&, Report&) const;
+    Vector measure(const Evaluation&, Report&) const;
     void search(Evaluation&);
     void finish(Evaluation&);
+    Vector orthogonal();
+    bool climb(Evaluation&, Report&) const;
+    bool escape(Evaluation&) const;
     void convert(Vector&, bool to_raw) const;
     Vector step(const Evaluation&, const Vector&) const;
 
@@ -275,8 +319,9 @@ public:
 
 void Solver::layout() {
     report.reason = Reason::input;
-    const size_t traits = data.residual ? 1 : blocks.back().width;
-    auto status = reduce_panels(data, traits, red, rows, options.square_bytes);
+    const size_t traits = data.residual || data.grids ? 1 : blocks.back().width;
+    auto status = data.grids ? reduce(data, red)
+                             : reduce_panels(data, traits, red, rows, options.square_bytes);
     if (status == N4M_ERR_OUT_OF_MEMORY) {
         report.required_bytes = rows.workspace;
         report.reason = Reason::memory;
@@ -286,6 +331,14 @@ void Solver::layout() {
     df = red.n - (options.reml ? p : 0);
     m = red.y.size();
     k = blocks.back().offset + parameter_count(blocks.back());
+    if (data.grids) {
+        red.cells.term.clear();
+        red.cells.group.clear();
+        red.cells.first.clear();
+        rows.between = m;
+        rows.trait.assign(m, 0);
+        rows.spread = {1};
+    }
     s2 = red.response_scale * red.response_scale;
     report.rank = p;
     report.dropped = red.dropped;
@@ -321,6 +374,8 @@ void Solver::layout() {
                 sizes[h][j] = std::sqrt(count / sum);
         }
     }
+    if (sparse(data))
+        return equations();
     size_t rotate_groups = 0;
     auto& panels = state.panels;
     auto& cells = red.cells;
@@ -401,17 +456,298 @@ void Solver::layout() {
     }
 }
 
+// One variance per trial. Contrasts without rows count in their trial.
+Residual Solver::strata() const {
+    Codes omitted(data.strata);
+    for (const auto& pattern : rows.patterns)
+        omitted[pattern.traits.front()] += pattern.omitted;
+    return {rows.trait, omitted};
+}
+
+// Traits in unequal units can make columns of the design look alike once their
+// rows are weighted, and the equations square that. Replace the design by one with
+// orthogonal columns in the weights of the residual. Returns U with old = new U.
+Vector Solver::orthogonal() {
+    if (rows.spread.size() < 2 || !p)
+        return {};
+    const auto weight = [&](size_t i) {
+        return 1 / rows.spread[rows.trait[i]];
+    };
+    auto& x = red.x;
+    Vector u(p * p);
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < p; ++j)
+            x[i * p + j] *= weight(i);
+    for (size_t j = 0; j < p; ++j) {
+        // Twice is enough.
+        for (int pass = 0; pass < 2; ++pass)
+            for (size_t h = 0; h < j; ++h) {
+                long double sum = 0;
+                for (size_t i = 0; i < m; ++i)
+                    sum += x[i * p + h] * x[i * p + j];
+                const double c = static_cast<double>(sum);
+                u[h * p + j] += c;
+                for (size_t i = 0; i < m; ++i)
+                    x[i * p + j] -= c * x[i * p + h];
+            }
+        double size = 0;
+        for (size_t i = 0; i < m; ++i)
+            size += x[i * p + j] * x[i * p + j];
+        size = std::sqrt(size);
+        if (!(size > 0))
+            throw N4M_ERR_NUMERICAL_FAILURE;
+        u[j * p + j] = size;
+        red.log_design += std::log(size);
+        for (size_t i = 0; i < m; ++i)
+            x[i * p + j] /= size;
+    }
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < p; ++j)
+            x[i * p + j] /= weight(i);
+    return u;
+}
+
+// The same model on the mixed model equations.
+void Solver::equations() {
+    if (!options.reml)
+        throw N4M_ERR_INVALID_ARGUMENT;
+    std::vector<Latent> parts;
+    size_t count = 0;
+    for (size_t h = 0; h + 1 < blocks.size(); ++h) {
+        const auto& b = blocks[h];
+        const size_t n = b.width, own = specific(b);
+        const bool diagonal = b.kind == "diag" || b.kind == "idv";
+        Latent part{b.first, n, b.rank ? b.rank + own : n, {}};
+        part.place.assign(n * part.components, none);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t c = 0; c < part.components; ++c)
+                if ((!diagonal && (!b.rank || c < b.rank)) || c == i + b.rank)
+                    part.place[i * part.components + c] = count++;
+        parts.push_back(std::move(part));
+    }
+    const auto& last = blocks.back();
+    Residual residual = data.grids        ? Residual(*data.grids)
+                        : last.width == 1 ? Residual(Codes(m), {red.n - m})
+                        : data.residual   ? strata()
+                                          : Residual(rows, last.width);
+    Vector basis = orthogonal();
+    system = std::make_unique<System>(
+        data, out, std::move(residual), std::move(parts), count, std::move(basis));
+    size_t words = 0;
+    for (const auto& b : blocks) {
+        const size_t pairs = b.width * (b.width + 1) / 2;
+        words += 2 * b.width * b.width
+                 + (&b == &last && b.kind == "diag" ? b.width * b.width
+                                                    : 2 * pairs * parameter_count(b));
+    }
+    system->prepare(options.square_bytes, words);
+}
+
+// The roots T of each covariance, the solution, and the derivatives for the
+// covariance parameters by the chain rule. A full matrix has the root of its
+// eigenvectors, whose columns carry no error from larger ones when an
+// eigenvalue is close to zero.
+bool Solver::solve(Evaluation& point,
+                   const std::vector<Component>& terms,
+                   const Vector& v,
+                   bool original) const {
+    const auto& spec = original ? state.blocks : blocks;
+    const auto& last = spec.back();
+    const double unit = std::sqrt(s2);
+    auto factor = [&](size_t i) {
+        return original ? 1. : units[i];
+    };
+    // Parameters of the residual and their derivatives, by parameter of the model.
+    auto& residual = system->residual;
+    const size_t own = residual.parameters(), count = parameter_count(last);
+    Vector theta(own), chain(own * count);
+    double least = std::numeric_limits<double>::infinity();
+    if (last.kind == "field") {
+        for (size_t g = 0; g < own; ++g) {
+            const bool variance = residual.variance(g);
+            theta[g] = v[last.offset + g] / (variance ? s2 : 1);
+            chain[g * count + g] = variance   ? (original ? 1 / s2 : theta[g])
+                                   : original ? 1
+                                              : (1 - theta[g]) * (1 + theta[g]);
+            if (variance)
+                least = std::min(least, theta[g]);
+        }
+    } else {
+        const bool full = !data.residual && last.width > 1;
+        for (size_t i = 0; i < last.width; ++i) {
+            const double size = rows.spread.size() > 1 ? rows.spread[i] : 1.;
+            least = std::min(least, terms.back().cov[i * last.width + i] / (size * size));
+            for (size_t j = full ? 0 : i; j <= i; ++j) {
+                const double w = 1 / (size * (rows.spread.size() > 1 ? rows.spread[j] : 1.));
+                const size_t g = full ? packed(i, j) : i;
+                theta[g] = w * terms.back().cov[i * last.width + j];
+                for (size_t l = 0; l < count; ++l)
+                    chain[g * count + l] =
+                        terms.back().jac.empty()
+                            ? (l == i && j == i ? w * factor(last.offset + l) / s2 : 0)
+                            : w * terms.back().jac[packed(i, j) * count + l];
+            }
+        }
+    }
+    if (!(least > 0) || !std::isfinite(least))
+        return false;
+    auto& roots = point.roots;
+    roots.assign(system->last + 1, 1.);
+    point.empty.clear();
+    // Of each block, inverse of T from its eigenvectors or its diagonal.
+    std::vector<Vector> inverse(spec.size() - 1);
+    for (size_t h = 0; h + 1 < spec.size(); ++h) {
+        const auto& b = spec[h];
+        const auto& part = system->blocks[h];
+        const size_t n = b.width, c = part.components;
+        const auto& q = sizes[h];
+        auto& back = inverse[h];
+        if (b.rank || b.kind == "diag" || b.kind == "idv") {
+            back.resize(n);
+            for (size_t i = 0; i < n; ++i) {
+                for (size_t l = 0; l < b.rank; ++l)
+                    roots[part.place[i * c + l]] = v[b.offset + specific(b) + l * n + i] / unit;
+                if (c == b.rank)
+                    continue;
+                const double variance = b.rank ? v[b.offset + i] / s2 : terms[h].cov[i * n + i];
+                const double root = std::sqrt(std::max(variance, tiny * least * q[i] * q[i]));
+                roots[part.place[i * c + b.rank + i]] = root;
+                back[i] = 1 / root;
+                if (!(variance > 0))
+                    point.empty.push_back(part.place[i * c + b.rank + i]);
+            }
+            continue;
+        }
+        Vector u(n * n), d(n);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j)
+                u[i * n + j] = terms[h].cov[i * n + j] / (q[i] * q[j]);
+        check(spd::eigen(u.data(), n, d.data()));
+        const auto range = std::minmax_element(d.begin(), d.end());
+        // Rounding gives a covariance of zero eigenvalues of either sign.
+        if (!std::isfinite(*range.second)
+            || *range.first < -1e-8 * std::abs(*range.second) - 1e-12 * least)
+            return false;
+        back.resize(n * n);
+        for (size_t l = 0; l < n; ++l) {
+            const double root = std::sqrt(std::max(d[l], tiny * least));
+            const bool zero = d[l] <= 64 * eps * *range.second;
+            for (size_t i = 0; i < n; ++i) {
+                roots[part.place[i * n + l]] = q[i] * u[i * n + l] * root;
+                back[l * n + i] = u[i * n + l] / (root * q[i]);
+                if (zero)
+                    point.empty.push_back(part.place[i * n + l]);
+            }
+        }
+    }
+    try {
+        residual.set(theta.data());
+        point.at = system->solve(roots);
+    } catch (n4m_status_t status) {
+        if (status != N4M_ERR_NUMERICAL_FAILURE)
+            throw;
+        return false;
+    }
+    point.likelihood = point.at.likelihood;
+    point.z = point.at.z;
+    point.beta = point.at.beta;
+
+    // Derivatives of V times P y.
+    Vector f(m * k), trace(k), moved, rest;
+    system->traces(roots, moved, rest);
+    for (size_t g = 0; g < own; ++g) {
+        const Vector part = residual.multiply(residual.derivative(point.at.e, g));
+        for (size_t l = 0; l < count; ++l) {
+            const double w = chain[g * count + l];
+            if (w == 0)
+                continue;
+            trace[last.offset + l] += w * rest[g];
+            for (size_t i = 0; i < m; ++i)
+                f[i * k + last.offset + l] -= w * part[i];
+        }
+    }
+    struct Slope {
+        size_t other, parameter;
+        double value;
+    };
+    for (size_t h = 0; h + 1 < spec.size(); ++h) {
+        const auto& b = spec[h];
+        const auto& part = system->blocks[h];
+        const size_t n = b.width, c = part.components, width = parameter_count(b);
+        const auto& jac = terms[h].jac;
+        std::vector<Vector> effects(n);
+        std::vector<std::vector<Slope>> slopes(n);
+        for (size_t j = 0; j < n; ++j) {
+            effects[j] = system->gathered(b.first + j, point.z);
+            system->relate(b.first + j, effects[j]);
+            for (size_t o = 0; o < n; ++o)
+                for (size_t l = 0; l < width; ++l)
+                    if (const double w = jac[packed(j, o) * width + l]; w != 0)
+                        slopes[j].push_back({o, b.offset + l, w});
+        }
+        for (size_t i = 0; i < system->cells; ++i)
+            for (size_t j = 0; j < n; ++j) {
+                const size_t level = system->level(i, b.first + j);
+                if (level == none)
+                    continue;
+                const double w = system->weight(i, b.first + j);
+                for (const auto& x : slopes[j])
+                    f[i * k + x.parameter] += w * x.value * effects[x.other][level];
+            }
+        // Trace of A W_i'P W_j for the parameters that enter this pair.
+        if (b.rank || b.kind == "diag" || b.kind == "idv") {
+            for (size_t i = 0; i < n; ++i) {
+                for (size_t l = 0; l < b.rank; ++l) {
+                    const size_t x = b.offset + specific(b) + l * n + i;
+                    trace[x] += moved[part.place[i * c + l]] * factor(x) / unit;
+                }
+                if (c == b.rank)
+                    continue;
+                const double own_trace = moved[part.place[i * c + b.rank + i]] * inverse[h][i] / 2;
+                if (b.rank)
+                    trace[b.offset + i] += own_trace * factor(b.offset + i) / s2;
+                else
+                    for (size_t l = 0; l < width; ++l)
+                        trace[b.offset + l] += own_trace * jac[packed(i, i) * width + l];
+            }
+            continue;
+        }
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j) {
+                double sum = 0;
+                for (size_t l = 0; l < n; ++l)
+                    sum += moved[part.place[i * n + l]] * inverse[h][l * n + j];
+                for (size_t l = 0; l < width; ++l)
+                    trace[b.offset + l] += sum / 2 * jac[packed(i, j) * width + l];
+            }
+    }
+    for (size_t h = 0; h < k; ++h) {
+        long double sum = 0;
+        for (size_t i = 0; i < m; ++i)
+            sum += point.z[i] * f[i * k + h];
+        point.score[h] = .5 * (static_cast<double>(sum) - trace[h]);
+        if (!std::isfinite(point.score[h]))
+            return false;
+    }
+    point.ai = system->information(std::move(f), k, roots);
+    return true;
+}
+
 bool Solver::evaluate(const Vector& x, Evaluation& point, bool original) const {
     const auto& spec = original ? state.blocks : blocks;
     Vector v = x;
     if (!original)
         for (size_t j = 0; j < k; ++j)
-            v[j] *= units[j];
+            v[j] = to_raw(j, x[j]);
     std::vector<Component> terms(spec.size());
     for (size_t h = 0; h < spec.size(); ++h) {
         auto& b = spec[h];
+        if (b.kind == "field")
+            continue;
         auto& t = terms[h];
-        t.cov = matrix(b, v, &t.jac);
+        // The residual variances of thousands of trials have trivial derivatives.
+        const bool plain = system && h + 1 == spec.size() && b.kind == "diag";
+        t.cov = matrix(b, v, plain ? nullptr : &t.jac);
         if (original)
             t.cov = b.matrix;
         for (double& z : t.cov)
@@ -421,6 +757,8 @@ bool Solver::evaluate(const Vector& x, Evaluation& point, bool original) const {
     }
     point.x = x;
     point.score.assign(k, 0.);
+    if (system)
+        return solve(point, terms, v, original);
     point.qr = red.x;
     point.z = red.y;
     auto& inv = point.inv;
@@ -638,6 +976,8 @@ void Solver::parameters(const Constraints& c) {
     lower.assign(k, -INFINITY);
     upper.assign(k, INFINITY);
     start.assign(k, 0.);
+    scales.assign(k, Scale::linear);
+    given.assign(k, false);
     custom = !c.lower.empty() || !c.upper.empty();
     for (size_t h = 0; h < blocks.size(); ++h) {
         auto& b = blocks[h];
@@ -648,13 +988,33 @@ void Solver::parameters(const Constraints& c) {
             b.center = 0;
             b.spread = 1;
         }
+        if (b.kind == "field") {
+            for (size_t g = 0; g < n; ++g) {
+                const size_t l = a + g;
+                if (system->residual.variance(g)) {
+                    scales[l] = Scale::logarithm;
+                    start[l] = std::log(.5);
+                    lower[l] = std::log(least_field);
+                    continue;
+                }
+                scales[l] = Scale::correlation;
+                start[l] = std::atanh(correlations(*data.grids, red.y, .1, false)[g]);
+                upper[l] = std::atanh(.9999);
+                lower[l] = -upper[l];
+            }
+            continue;
+        }
         double unit = s2;
         if (h + 1 < blocks.size()) {
             auto& t = data.terms[b.first];
             if (t.type == Covariance::vm) {
                 double trace = 0;
-                for (size_t i = 0; i < t.levels; ++i)
-                    trace += at(t.kernel, i, i);
+                if (system)
+                    for (double d : system->diagonal(h))
+                        trace += d;
+                else
+                    for (size_t i = 0; i < t.levels; ++i)
+                        trace += at(t.kernel, i, i);
                 unit *= real(t.levels) / trace;
             }
         }
@@ -688,25 +1048,23 @@ void Solver::parameters(const Constraints& c) {
             multiple = true;
             // Leading directions of the residualized trial cross-products
             // supply a deterministic start, including mixed signs.
-            Vector sample(n * n), sums(n), diag(n), d(n);
             auto& cells = red.cells;
-            for (size_t i = 0; i < rows.between; ++i) {
+            Vector sample(n * n), d(n);
+            const size_t levels = data.terms[b.first].levels;
+            Vector sums(levels * n), diag(levels * n);
+            for (size_t i = 0; i < rows.between; ++i)
                 for (size_t j = 0; j < n; ++j) {
-                    double w = cells.weights[b.first + j][i];
-                    sums[j] += w * red.y[i];
-                    diag[j] += w * w;
+                    const size_t place = cells.levels[b.first][i] * n + j;
+                    const double w = cells.weights[b.first + j][i];
+                    sums[place] += w * red.y[i];
+                    diag[place] += w * w;
                 }
-                if (i + 1 == rows.between
-                    || cells.levels[b.first][i] != cells.levels[b.first][i + 1]) {
-                    for (size_t j = 0; j < n; ++j)
-                        sums[j] = diag[j] ? sums[j] / diag[j] / q[j] : 0.;
-                    for (size_t j = 0; j < n; ++j)
-                        for (size_t l = 0; l < n; ++l)
-                            sample[j * n + l] += sums[j] * sums[l];
-                    std::fill(sums.begin(), sums.end(), 0.);
-                    std::fill(diag.begin(), diag.end(), 0.);
-                }
-            }
+            for (size_t i = 0; i < levels * n; ++i)
+                sums[i] = diag[i] ? sums[i] / diag[i] / q[i % n] : 0.;
+            spd::syrk(n, levels, 1, transposed(sums, n).data(), levels, 0, sample.data(), n);
+            for (size_t i = 0; i < n; ++i)
+                for (size_t j = 0; j < i; ++j)
+                    sample[j * n + i] = sample[i * n + j];
             check(spd::eigen(sample.data(), n, d.data()));
             Codes order(n);
             std::iota(order.begin(), order.end(), 0);
@@ -723,23 +1081,23 @@ void Solver::parameters(const Constraints& c) {
         return;
     Vector raw = start;
     for (size_t i = 0; i < k; ++i)
-        raw[i] *= units[i];
+        raw[i] = to_raw(i, raw[i]);
     convert(raw, true);
     for (size_t i = 0; i < k; ++i) {
         if (!c.lower.empty())
-            lower[i] = std::max(lower[i], c.lower[i] / units[i]);
+            lower[i] = std::max(lower[i], to_search(i, c.lower[i]));
         if (!c.upper.empty())
-            upper[i] = std::min(upper[i], c.upper[i] / units[i]);
+            upper[i] = std::min(upper[i], to_search(i, c.upper[i]));
         if (!(lower[i] <= upper[i]))
             throw std::invalid_argument("inconsistent covariance bounds");
         if (lower[i] == upper[i])
-            raw[i] = lower[i] * units[i];
+            raw[i] = to_raw(i, lower[i]);
         if (!c.start.empty() && !std::isnan(c.start[i]))
-            raw[i] = c.start[i];
+            raw[i] = c.start[i], given[i] = true;
     }
     convert(raw, false);
     for (size_t i = 0; i < k; ++i) {
-        start[i] = raw[i] / units[i];
+        start[i] = to_search(i, raw[i]);
         if (!std::isfinite(start[i]))
             throw std::invalid_argument("non-finite covariance start");
         if (c.start.empty())
@@ -933,25 +1291,226 @@ Vector Solver::step(const Evaluation& pt, const Vector& metric) const {
     return v;
 }
 
+// The average information lacks the curvature of loadings and correlations. BFGS
+// updates make it agree with the score changes of the last steps.
+class Secants {
+public:
+    Vector correct(Vector metric, const Vector& step, const Vector& fall) {
+        const size_t k = step.size();
+        if (last.size() >= k)
+            last.erase(last.begin());
+        last.emplace_back(step, fall);
+        Vector image(k);
+        for (const auto& [move, change] : last) {
+            std::fill(image.begin(), image.end(), 0.);
+            for (size_t i = 0; i < k; ++i)
+                for (size_t j = 0; j < k; ++j)
+                    image[i] += metric[i * k + j] * move[j];
+            const double sy = dot(move, change), shs = dot(move, image);
+            if (!(shs > 0 && sy > 1e-6 * shs))
+                continue;
+            for (size_t i = 0; i < k; ++i)
+                for (size_t j = 0; j < k; ++j)
+                    metric[i * k + j] += change[i] * change[j] / sy - image[i] * image[j] / shs;
+        }
+        return metric;
+    }
+
+private:
+    std::vector<std::pair<Vector, Vector>> last;
+};
+
+// With fields the likelihood can follow a curved ridge, where damped steps
+// progress and shortened steps stop.
+bool Solver::follow(Evaluation& pt, Report& r) const {
+    Vector metric = pt.ai;
+    Secants secants;
+    double damping = 0;
+    for (;; ++r.iterations) {
+        r.history.push_back(static_cast<double>(pt.likelihood));
+        measure(pt, r);
+        Vector delta(k);
+        double settled = 0;
+        bool accepted = false;
+        for (int attempt = 0; attempt < 40 && !accepted; ++attempt) {
+            Vector damped = metric;
+            for (size_t i = 0; i < k; ++i)
+                damped[i * k + i] += damping * std::max(pt.ai[i * k + i], 1e-3 * real(df));
+            const Vector next = step(pt, damped);
+            double promise = 0;
+            for (size_t i = 0; i < k; ++i)
+                delta[i] = next[i] - pt.x[i];
+            for (size_t i = 0; i < k; ++i) {
+                promise += delta[i] * pt.score[i];
+                for (size_t j = 0; j < k; ++j)
+                    promise -= .5 * delta[i] * damped[i * k + j] * delta[j];
+            }
+            if (!attempt) {
+                settled = promise;
+                if (promise < 1e-13 && !damping)
+                    return true;
+                // The data tell the points of a flat ridge apart by less than this.
+                const size_t n = r.history.size();
+                if (n > 10 && promise < 1e-3 && r.history[n - 1] - r.history[n - 11] < 1e-5)
+                    return true;
+                if (r.iterations >= options.max_iterations) {
+                    r.reason = Reason::budget;
+                    return false;
+                }
+            }
+            Evaluation trial;
+            double gain = -1;
+            if (evaluate(next, trial)) {
+                gain = static_cast<double>(trial.likelihood - pt.likelihood);
+                if (std::abs(gain) <= 1e-8)
+                    gain = .5 * (dot(delta, pt.score) + dot(delta, trial.score));
+            }
+            accepted = gain > 0;
+            if (accepted) {
+                Vector fall(k);
+                r.relative_step = 0;
+                for (size_t i = 0; i < k; ++i) {
+                    fall[i] = pt.score[i] - trial.score[i];
+                    r.relative_step = std::max(
+                        r.relative_step, std::abs(delta[i]) / std::max(1., std::abs(pt.x[i])));
+                }
+                metric = secants.correct(trial.ai, delta, fall);
+                pt = std::move(trial);
+            } else
+                ++r.cuts;
+            if (!accepted || gain < promise / 4)
+                damping = std::max(4 * damping, 1e-3);
+            else if (gain > .75 * promise)
+                damping = damping > 1e-4 ? damping / 10 : 0;
+        }
+        if (!accepted) {
+            // Near correlations of 0.9999 the score keeps few digits.
+            if (settled < 1e-4)
+                return true;
+            r.reason = Reason::line_search;
+            return false;
+        }
+    }
+}
+
+// Largest move that one unit of the score allows, as a check of the maximum.
+// Returns the point it leads to.
+Vector Solver::measure(const Evaluation& pt, Report& r) const {
+    Vector y = pt.x;
+    for (size_t i = 0; i < k; ++i)
+        y[i] += pt.score[i] / real(df);
+    project(y);
+    r.projected_score = 0;
+    for (size_t j = 0; j < k; ++j)
+        r.projected_score =
+            std::max(r.projected_score, std::abs(y[j] - pt.x[j]) * std::max(1., std::abs(pt.x[j])));
+    return y;
+}
+
 bool Solver::optimize(Vector x, Evaluation& pt, Report& r) const {
     if (!evaluate(x, pt)) {
         r.reason = Reason::factor;
         return false;
     }
+    for (;;) {
+        const bool found = climb(pt, r);
+        if (r.reason == Reason::budget || !escape(pt))
+            return found;
+        r.reason = Reason::none;
+    }
+}
+
+// The score says nothing at two kinds of points: a correlation of zero between plots
+// that are never direct neighbours, and a variance of zero with a correlation,
+// where the likelihood moves with the standard deviation. Look beside them.
+bool Solver::escape(Evaluation& pt) const {
+    Evaluation best;
+    double gain = 1e-6;
+    auto look = [&](Vector x) {
+        project(x);
+        Evaluation trial;
+        if (x == pt.x || !evaluate(x, trial))
+            return;
+        if (const auto more = static_cast<double>(trial.likelihood - pt.likelihood); more > gain) {
+            gain = more;
+            best = std::move(trial);
+        }
+    };
+    auto free = [&](size_t l) {
+        return lower[l] < upper[l];
+    };
+    for (const auto& b : blocks) {
+        if (b.kind == "field")
+            for (size_t g = b.offset; g < b.offset + parameter_count(b); ++g)
+                if (scales[g] == Scale::correlation && free(g) && std::abs(pt.x[g]) < 1e-3)
+                    for (double z : {-.6, -.1, .1, .6}) {
+                        Vector x = pt.x;
+                        x[g] = z;
+                        look(std::move(x));
+                    }
+        if (!heterogeneous(b))
+            continue;
+        const size_t nc = correlations(b);
+        const auto absent = [&](size_t l) {
+            return pt.x[l] <= 1e-9 && free(l);
+        };
+        // Two variances of zero leave it together.
+        for (double z : {1e-3, .01, .05, .2})
+            for (double c : {0., -.95, .95}) {
+                Vector x = pt.x;
+                for (size_t g = b.offset; g < b.offset + nc; ++g)
+                    if (c != 0 && free(g))
+                        x[g] = c;
+                size_t moved = 0;
+                for (size_t l = b.offset + nc; l < b.offset + nc + b.width; ++l)
+                    if (absent(l)) {
+                        x[l] = z;
+                        ++moved;
+                    }
+                if (moved > 1)
+                    look(std::move(x));
+            }
+        for (size_t i = 0; i < b.width; ++i) {
+            const size_t l = b.offset + nc + i;
+            if (!absent(l))
+                continue;
+            // The correlations of this level alone are as free as its variance.
+            std::vector<Vector> places{pt.x};
+            for (size_t j = 0; j < b.width && (nc > 1 || b.width == 2); ++j)
+                for (double z : {-.5, .5})
+                    if (j != i && free(rho(b, i, j))) {
+                        Vector x = pt.x;
+                        for (size_t o = 0; o < b.width; ++o)
+                            if (o != i && free(rho(b, i, o)))
+                                x[rho(b, i, o)] = o == j ? z : 0;
+                        places.push_back(std::move(x));
+                    }
+            for (const auto& place : places)
+                for (double z : {1e-8, 1e-5, 1e-3, .1}) {
+                    Vector x = place;
+                    x[l] = z;
+                    look(std::move(x));
+                }
+        }
+    }
+    if (best.x.empty())
+        return false;
+    pt = std::move(best);
+    return true;
+}
+
+bool Solver::climb(Evaluation& pt, Report& r) const {
+    Vector x = pt.x;
+    if (data.grids)
+        return follow(pt, r);
     r.history.push_back(static_cast<double>(pt.likelihood));
     Vector metric = pt.ai;
     size_t settled = 0;
     bool full = false;
+    const size_t before = r.iterations;
     for (size_t it = 0;; ++it) {
-        r.iterations = it;
-        auto y = pt.x;
-        for (size_t i = 0; i < k; ++i)
-            y[i] += pt.score[i] / real(df);
-        project(y);
-        r.projected_score = 0;
-        for (size_t j = 0; j < k; ++j)
-            r.projected_score = std::max(
-                r.projected_score, std::abs(y[j] - pt.x[j]) * std::max(1., std::abs(pt.x[j])));
+        r.iterations = before + it;
+        const Vector y = measure(pt, r);
         if (r.projected_score < 1e-8 && r.relative_step < 1e-6)
             return true;
         // Traits in very different units leave rounding above the usual
@@ -959,7 +1518,7 @@ bool Solver::optimize(Vector x, Evaluation& pt, Report& r) const {
         settled = r.projected_score < 1e-6 && full && r.relative_step < 1e-8 ? settled + 1 : 0;
         if (settled == 3)
             return true;
-        if (it >= options.max_iterations) {
+        if (r.iterations >= options.max_iterations) {
             r.reason = Reason::budget;
             return false;
         }
@@ -1054,7 +1613,7 @@ void Solver::finish(Evaluation& pt) {
     auto v = pt.x;
     std::vector<bool> fixed(k);
     for (size_t i = 0; i < k; ++i) {
-        v[i] *= units[i];
+        v[i] = to_raw(i, v[i]);
         fixed[i] = lower[i] == upper[i];
         if (!fixed[i] && (pt.x[i] <= lower[i] + 1e-10 || pt.x[i] >= upper[i] - 1e-10)) {
             report.active.push_back(i);
@@ -1065,6 +1624,8 @@ void Solver::finish(Evaluation& pt) {
     convert(v, true);
     for (size_t h = 0; h < state.blocks.size(); ++h) {
         auto& b = state.blocks[h];
+        if (b.kind == "field")
+            continue;
         if (b.rank && unrestricted_loadings(b)) {
             triangularize(b, v);
             for (size_t i = 1; i < b.rank; ++i)
@@ -1115,7 +1676,9 @@ void Solver::finish(Evaluation& pt) {
         out.free_information.clear();
         for (auto i : out.free) {
             Vector dir(k);
-            dir[i] = units[i];
+            dir[i] = scales[i] == Scale::logarithm     ? v[i]
+                     : scales[i] == Scale::correlation ? (1 - v[i]) * (1 + v[i])
+                                                       : units[i];
             convert(dir, true);
             out.directions.insert(out.directions.end(), dir.begin(), dir.end());
             for (auto j : out.free)
@@ -1137,6 +1700,8 @@ void Solver::finish(Evaluation& pt) {
                                ? *range.second / *range.first
                                : std::numeric_limits<double>::infinity();
     }
+    if (system)
+        return finish_equations(pt);
     out.upper.assign(p * p, 0.);
     out.coefficients.resize(p);
     out.blue.resize(data.columns);
@@ -1192,6 +1757,42 @@ void Solver::finish(Evaluation& pt) {
     report.status = N4M_OK;
 }
 
+void Solver::finish_equations(const Evaluation& pt) {
+    // A variance of zero had a stand-in during the search.
+    Vector roots = pt.roots;
+    for (size_t i : pt.empty)
+        roots[i] = 0;
+    system->finish(pt.at, roots, out);
+    for (size_t h = 0; h + 1 < state.blocks.size(); ++h) {
+        const auto& b = state.blocks[h];
+        std::vector<Vector> effects(b.width);
+        for (size_t j = 0; j < b.width; ++j) {
+            effects[j] = system->gathered(b.first + j, pt.z);
+            system->relate(b.first + j, effects[j]);
+        }
+        const size_t first = out.blup.size(), n = effects.front().size();
+        for (size_t j = 0; j < b.width; ++j)
+            for (size_t l = 0; l < n; ++l) {
+                double sum = 0;
+                for (size_t o = 0; o < b.width; ++o)
+                    sum += b.matrix[j * b.width + o] * effects[o][l];
+                out.blup.push_back(sum / red.response_scale);
+            }
+        if (b.center != 0 || b.spread != 1)
+            for (size_t i = 0; i < n; ++i) {
+                out.blup[first + n + i] /= b.spread;
+                out.blup[first + i] -= b.center * out.blup[first + n + i];
+            }
+    }
+    // Predictions use the factor, no longer the rows.
+    red.x = red.y = red.d = {};
+    red.cells.levels.clear();
+    red.cells.weights.clear();
+    red.cells.residual.clear();
+    report.reason = Reason::none;
+    report.status = N4M_OK;
+}
+
 // The same fixed space with one trait per column, if it has such a basis.
 // Traits in unequal units are then only a matter of column scaling. Empty
 // when effects are shared by the traits.
@@ -1233,7 +1834,7 @@ void Solver::run(const Constraints& c) {
     parameters(c);
     // Without replication, a full cell variance and a free independent
     // residual share a direction. Refuse before searching a flat ridge.
-    if (!custom && blocks.size() == 2 && data.terms[0].type != Covariance::vm
+    if (!custom && !data.grids && blocks.size() == 2 && data.terms[0].type != Covariance::vm
         && rows.between == red.n
         && (blocks.front().kind == "us" || blocks.front().kind == "diag")) {
         bool indicators = true;
@@ -1310,16 +1911,55 @@ void Solver::search(Evaluation& best) {
             size_t i = b.offset + specific(b) + j;
             free_loadings |= lower[i] < upper[i];
         }
-    const size_t attempts = free_loadings ? 4 : 1;
+    // Independent errors beside a field also give several maxima.
+    bool nugget = false;
+    for (size_t h = 0; data.grids && h + 1 < blocks.size(); ++h)
+        nugget |= system->alone(h);
+    std::vector<Vector> places{start};
+    for (bool sign : {false, true})
+        for (double rho : {.6, .9}) {
+            if (!nugget)
+                break;
+            Vector x = start;
+            const Vector other = correlations(*data.grids, red.y, rho, sign);
+            const size_t a = blocks.back().offset;
+            for (size_t g = 0; g < other.size(); ++g)
+                if (scales[a + g] == Scale::correlation && !given[a + g])
+                    x[a + g] = std::clamp(std::atanh(other[g]), lower[a + g], upper[a + g]);
+            if (std::find(places.begin(), places.end(), x) == places.end())
+                places.push_back(std::move(x));
+        }
+    // The loadings of a start follow the spread of the levels, not their order.
+    std::vector<Codes> ranks(blocks.size());
+    for (size_t h = 0; h + 1 < blocks.size(); ++h) {
+        const auto& b = blocks[h];
+        Vector spread(b.width), weight(b.width);
+        for (size_t j = 0; j < b.width; ++j)
+            for (size_t i = 0; i < red.cells.weights[b.first + j].size(); ++i) {
+                const double w = red.cells.weights[b.first + j][i] / sizes[h][j];
+                spread[j] += w * w * red.y[i] * red.y[i];
+                weight[j] += w * w;
+            }
+        Codes order(b.width);
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
+            return spread[i] * weight[j] < spread[j] * weight[i];
+        });
+        ranks[h].resize(b.width);
+        for (size_t j = 0; j < b.width; ++j)
+            ranks[h][order[j]] = j;
+    }
+    const size_t attempts = free_loadings ? std::max<size_t>(4, places.size()) : places.size();
     for (size_t seed = 0; seed < attempts; ++seed) {
-        Vector x = start;
+        Vector x = places[seed % places.size()];
         if (seed)
-            for (auto& b : blocks)
-                if (b.rank) {
+            for (size_t h = 0; h < blocks.size(); ++h)
+                if (const auto& b = blocks[h]; b.rank) {
                     for (size_t j = 0; j < b.width * b.rank; ++j) {
                         size_t l = b.offset + specific(b) + j;
+                        const size_t place = j - j % b.width + ranks[h][j % b.width];
                         double value = (seed == 1 ? .7 : 0.) * start[l]
-                                       + .5 * std::sin(real((seed + 1) * (j + 1)) * 1.738);
+                                       + .5 * std::sin(real((seed + 1) * (place + 1)) * 1.738);
                         x[l] = std::clamp(value, lower[l], upper[l]);
                     }
                 }

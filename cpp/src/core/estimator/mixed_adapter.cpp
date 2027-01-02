@@ -778,9 +778,22 @@ class Mixed final : public Adapter, public FixedDesign {
         model.structured.blocks.push_back(b);
     }
 
-    void prepare_blocks(
-        const Formula& formula, const Batch& batch, Inputs& in, Strings& initial, size_t limit) {
+    void prepare_blocks(const Formula& formula,
+                        const Batch& batch,
+                        Inputs& in,
+                        Strings& initial,
+                        bool reml,
+                        size_t limit) {
         std::map<string, Relationship> matrices;
+        // A relationship can add levels to a factor, for every term that uses it.
+        for (auto& term : formula.terms)
+            for (auto& a : term)
+                if (a.function == "vm") {
+                    const auto source = m::literal(a.arg("source", a.name));
+                    if (!matrices.count(source))
+                        matrices[source] = Relationship::take(in, a, source);
+                    extend(*matrices.at(source).input, fields.at(a.name));
+                }
         for (auto& term : formula.terms) {
             m::Structure b;
             b.first = random.size();
@@ -862,8 +875,6 @@ class Mixed final : public Adapter, public FixedDesign {
                         if (mode != "NULL" && mode != "PD" && mode != "PSD" && mode != "ND"
                             && mode != "NSD")
                             a.error("unknown singG");
-                        if (!matrices.count(t.source))
-                            matrices[t.source] = Relationship::take(in, a, t.source);
                         relationship = matrices.at(t.source);
                         label = "vm(" + a.name + ", " + t.source + ")";
                     }
@@ -878,7 +889,11 @@ class Mixed final : public Adapter, public FixedDesign {
             if (relationship.input && t.keys.size() != 1)
                 term.front().error("expected one vm factor");
             Vector K;
-            if (const auto* v = relationship.input) {
+            const bool inverse = relationship.form == Relationship::sparse;
+            if (const auto* v = relationship.input; v && inverse && reml) {
+                t.P = precision(*v, fields.at(t.keys[0]));
+                retains = true;
+            } else if (v) {
                 double n = static_cast<double>(v->n_row_ids);
                 double bytes = 3 * n * n * sizeof(double);
                 require(bytes <= static_cast<double>(limit),
@@ -886,20 +901,25 @@ class Mixed final : public Adapter, public FixedDesign {
                         static_cast<uint64_t>(bytes),
                         " bytes, over memory_limit");
                 auto& f = fields.at(t.keys[0]);
-                K = relationship.form == Relationship::sparse
-                        ? expand(precision(*v, f), v->name, limit)
-                        : kernel(*v, f, relationship.form == Relationship::inverse, true);
+                K = inverse ? expand(precision(*v, f), v->name, limit)
+                            : kernel(*v, f, relationship.form == Relationship::inverse, true);
                 retains = true;
             }
             block_names(b, key, levels, init, initial);
             require(random.size() + b.width <= 2048 && initial.size() <= 2048,
                     "too many covariance parameters");
             t.layout(fields, 1000000);
+            m::Precision P = std::move(t.P);
+            require(!relationship.input || !inverse || !reml || P.levels == t.levels,
+                    "inconsistent relationship levels");
+            t.P = {};
             for (size_t j = 0; j < b.width; ++j) {
                 auto col = t;
                 if (relationship.input && !j) {
                     col.vm = 0;
                     col.K = std::move(K);
+                    col.sparse = inverse && reml;
+                    col.P = std::move(P);
                 }
                 col.name = b.name;
                 if (axis) {
@@ -934,7 +954,9 @@ class Mixed final : public Adapter, public FixedDesign {
         auto& state = model.structured;
         if (state.blocks.empty())
             return;
-        report.set_scalar("required_bytes", static_cast<double>(model.report.required_bytes));
+        const bool sparse = !model.equations.offset.empty();
+        if (!sparse)
+            report.set_scalar("required_bytes", static_cast<double>(model.report.required_bytes));
         report.set_scalar("starts", static_cast<double>(state.start_likelihoods.size()));
         col(report, "start_likelihoods", state.start_likelihoods);
         report.set_scalar("boundary", state.boundary ? 1 : 0);
@@ -942,14 +964,17 @@ class Mixed final : public Adapter, public FixedDesign {
         // A dense between-genotype solve may also have independent
         // within-plot contrasts, so the number of panels is insufficient.
         bool blocks = random.empty() || (state.blocks.size() == 2 && random.front().vm == SIZE_MAX);
-        report.set_string_vector("solver",
-                                 {!state.rotation.empty() ? "Kronecker"
-                                  : blocks                ? "Block"
-                                                          : "Dense"});
+        if (!sparse)
+            report.set_string_vector("solver",
+                                     {!state.rotation.empty() ? "Kronecker"
+                                      : blocks                ? "Block"
+                                                              : "Dense"});
         Strings names;
         for (size_t h = 0; h < state.blocks.size(); ++h) {
             auto& b = state.blocks[h];
             bool residual = h + 1 == state.blocks.size();
+            if (b.kind == "field")
+                continue;
             names.push_back(b.name);
             auto g = m::covariance_matrix(b, model.variance);
             size_t n = b.width;
@@ -1127,9 +1152,6 @@ public:
         if (gridded) {
             for (const auto& section : sections)
                 check_field(section.axes);
-            if (structured)
-                e.error(
-                    "residuals of a field are not available yet with us, fa, rr, cor or str terms");
             require(!raw.sample_weight, "sample_weight is not available with residuals of a field");
             require(p.get_bool("reml"), "residuals of a field are fitted by REML only");
         }
@@ -1220,7 +1242,7 @@ public:
         size_t limit =
             requested ? static_cast<size_t>(std::min<uint64_t>(requested, SIZE_MAX)) : SIZE_MAX;
         if (structured)
-            prepare_blocks(rf, batch, in, initial, limit);
+            prepare_blocks(rf, batch, in, initial, p.get_bool("reml"), limit);
         else
             prepare_random(rf, batch, in, initial, p.get_bool("reml"), limit);
         prepare_fixed(ff, batch, in);
@@ -1237,8 +1259,17 @@ public:
             variance_names.push_back("units:trait!R");
             block_names(residual, "trait", ff.responses, err.back().values("init"), initial);
         } else if (gridded) {
+            const size_t before = initial.size();
             map = lay_out(sections, by_trial ? &e : nullptr, batch, *y, initial);
             explicit_scale = !held.empty();
+            if (structured) {
+                m::Structure residual;
+                residual.first = random.size();
+                residual.kind = residual.name = "field";
+                residual.width = initial.size() - before;
+                residual.offset = before;
+                model.structured.blocks.push_back(residual);
+            }
         } else if (grouped) {
             auto& f = fields.at(e.name);
             cover(e, sections, f);
@@ -1564,10 +1595,11 @@ private:
                             "unseen level in mbf requires a table entry");
                 size_t n = f.levels.size();
                 const bool known = n == fields.at(term.keys[term.vm]).levels.size();
-                require(model.equations.offset.empty() || known,
-                        "a fit with a correlated residual or a sparse inverse needs every level of ",
-                        term.name,
-                        " before the fit");
+                require(
+                    model.equations.offset.empty() || known,
+                    "a fit with a correlated residual or a sparse inverse needs every level of ",
+                    term.name,
+                    " before the fit");
                 if (supplied && known && !model.equations.offset.empty()) {
                     require(term.keys.size() == 1,
                             "supply a joint kernel only for a simple vm term");
@@ -1836,6 +1868,50 @@ private:
                 require(s.fields.count(x.name) && x.width <= s.blue_names.size() && x.first <= 1,
                         "fixed dimensions");
     }
+    template<class IO, class State>
+    static void transfer_blocks(IO& io, State& s) {
+        auto& m = s.model;
+        auto& r = m.report;
+        const size_t count = s.random.size();
+        auto& state = m.structured;
+        auto& bs = state.blocks;
+        size_t n = bs.size();
+        double bytes = static_cast<double>(r.required_bytes);
+        io(n,
+           state.panels,
+           state.rotation,
+           state.start_likelihoods,
+           state.boundary,
+           bytes,
+           r.relative_step);
+        require(n && n <= count + 1 && !state.start_likelihoods.empty()
+                    && state.start_likelihoods.size() <= 5,
+                "covariance block count");
+        if constexpr (std::is_same_v<IO, Reader>) {
+            bs.resize(n);
+            require(bytes >= 0 && bytes < static_cast<double>(SIZE_MAX), "workspace size");
+            r.required_bytes = static_cast<size_t>(bytes);
+        }
+        size_t first = 0, offset = 0;
+        for (auto& b : bs) {
+            io(b.kind, b.name, b.first, b.offset, b.width, b.rank, b.center, b.spread, b.matrix);
+            require(b.kind == "idv" || b.kind == "diag" || b.kind == "us" || b.kind == "fa"
+                        || b.kind == "rr" || b.kind == "corv" || b.kind == "corh"
+                        || b.kind == "corgv" || b.kind == "corgh"
+                        || (b.kind == "field" && &b == &bs.back()),
+                    "unknown covariance structure");
+            require(b.width && b.width <= 2048 && b.rank <= b.width && b.first == first
+                        && b.offset == offset
+                        && b.matrix.size() == (b.kind == "field" ? 0 : product(b.width, b.width))
+                        && ((b.kind == "fa" || b.kind == "rr") == bool(b.rank))
+                        && (b.width == 2 || (b.center == 0 && b.spread == 1)) && b.spread > 0,
+                    "covariance block dimensions");
+            if (&b != &bs.back())
+                first += b.width;
+            offset += m::parameter_count(b);
+        }
+        require(first == count && offset == m.variance.size(), "covariance parameter count");
+    }
     // Save the reduced inference factors and dictionaries. No response,
     // plot rows or optimizer replay are needed at load time.
     template<class IO, class State>
@@ -1893,7 +1969,16 @@ private:
         if (equations) {
             auto& state = m.equations;
             double bytes = static_cast<double>(r.required_bytes);
-            io(state.offset, state.fixed, state.start_likelihoods, bytes, s.held);
+            io(state.offset,
+               state.components,
+               state.block,
+               state.loadings,
+               state.fixed,
+               state.start_likelihoods,
+               bytes,
+               s.held);
+            if (structured)
+                transfer_blocks(io, s);
             auto& v = s.variogram;
             io(v.axes, v.trial, v.lag, v.pairs, v.value);
             require(v.axes.size() <= 2 * s.strata && v.trial.size() == v.value.size()
@@ -1904,28 +1989,42 @@ private:
             for (auto& t : s.random)
                 io(t.sparse);
             if constexpr (std::is_same_v<IO, Reader>) {
-                state.priors.resize(count);
+                state.priors.resize(state.components.size());
                 require(bytes >= 0 && bytes < static_cast<double>(SIZE_MAX), "workspace size");
                 r.required_bytes = static_cast<size_t>(bytes);
             }
             size_t unknowns = 0;
-            require(state.offset.size() == count + 1 && state.priors.size() == count,
+            const size_t parts = state.components.size();
+            require(state.offset.size() == parts + 1 && state.priors.size() == parts
+                        && state.block.size() == count && state.loadings.size() == count
+                        && state.offset.front() == 0,
                     "equation layout");
+            size_t effects = 0;
             for (size_t h = 0; h < count; ++h) {
                 auto& t = s.random[h];
-                auto& prior = state.priors[h];
-                require(state.offset[h] == unknowns, "equation layout");
-                unknowns += t.levels;
+                const size_t b = state.block[h];
+                const bool leads = !h || b != state.block[h - 1];
+                require(b < parts && b == (h ? state.block[h - 1] + leads : 0), "equation layout");
+                require(product(t.levels, state.components[b])
+                                == state.offset[b + 1] - state.offset[b]
+                            && state.loadings[h].size() == product(t.groups, state.components[b]),
+                        "equation layout");
+                effects += t.levels;
+                if (!leads)
+                    continue;
+                unknowns += state.offset[b + 1] - state.offset[b];
+                auto& prior = state.priors[b];
                 if (t.vm != SIZE_MAX)
                     core::sparse::Factor::transfer(io, prior);
                 if constexpr (std::is_same_v<IO, Reader>)
                     require(t.vm == SIZE_MAX || (prior.restore() && prior.size() == t.levels),
                             "relationship factor");
             }
+            require(!count || state.block.back() + 1 == parts, "equation layout");
             if constexpr (std::is_same_v<IO, Reader>) {
                 const size_t w = s.blue_names.size(), k = m.variance.size(), f = m.free.size(),
                              p = qr.rank;
-                require(state.offset.back() == unknowns && m.blup.size() == unknowns
+                require(state.offset.back() == unknowns && m.blup.size() == effects
                             && state.factor.restore() && state.fixed >= unknowns
                             && state.factor.size() == state.fixed + p,
                         "equation factor");
@@ -1948,11 +2047,15 @@ private:
                                 "variance sharing");
                         pos -= t.groups;
                     }
+                    if (structured) {
+                        require(c.first[j] == state.block[j], "component order");
+                        continue;
+                    }
                     require(c.first[j] == pos && t.groups && t.groups <= k, "component order");
                     pos += t.groups;
                 }
                 require(
-                    pos + s.strata == k && (s.held.empty() || s.explicit_scale)
+                    (structured || pos + s.strata == k) && (s.held.empty() || s.explicit_scale)
                         && std::adjacent_find(s.held.begin(), s.held.end(), std::greater_equal<>())
                                == s.held.end()
                         && (s.held.empty() || s.held.back() < s.variance_names.size()),
@@ -1962,50 +2065,9 @@ private:
             return;
         }
         if (structured) {
+            transfer_blocks(io, s);
             auto& state = m.structured;
-            auto& bs = state.blocks;
-            size_t n = bs.size();
-            double bytes = static_cast<double>(r.required_bytes);
-            io(n,
-               state.panels,
-               state.rotation,
-               state.start_likelihoods,
-               state.boundary,
-               bytes,
-               r.relative_step);
-            require(n && n <= count + 1 && !state.start_likelihoods.empty()
-                        && state.start_likelihoods.size() <= 4,
-                    "covariance block count");
-            if constexpr (std::is_same_v<IO, Reader>) {
-                bs.resize(n);
-                require(bytes >= 0 && bytes < static_cast<double>(SIZE_MAX), "workspace size");
-                r.required_bytes = static_cast<size_t>(bytes);
-            }
-            size_t first = 0, offset = 0;
-            for (auto& b : bs) {
-                io(b.kind,
-                   b.name,
-                   b.first,
-                   b.offset,
-                   b.width,
-                   b.rank,
-                   b.center,
-                   b.spread,
-                   b.matrix);
-                require(b.kind == "idv" || b.kind == "diag" || b.kind == "us" || b.kind == "fa"
-                            || b.kind == "rr" || b.kind == "corv" || b.kind == "corh"
-                            || b.kind == "corgv" || b.kind == "corgh",
-                        "unknown covariance structure");
-                require(b.width && b.width <= 2048 && b.rank <= b.width && b.first == first
-                            && b.offset == offset && b.matrix.size() == product(b.width, b.width)
-                            && ((b.kind == "fa" || b.kind == "rr") == bool(b.rank))
-                            && (b.width == 2 || (b.center == 0 && b.spread == 1)) && b.spread > 0,
-                        "covariance block dimensions");
-                if (&b != &bs.back())
-                    first += b.width;
-                offset += m::parameter_count(b);
-            }
-            require(first == count && offset == m.variance.size(), "covariance parameter count");
+            const size_t offset = m.variance.size();
             size_t a = d.d.size(), rows = 0, words = 0;
             for (size_t width : state.panels) {
                 require(width && width <= a - rows, "panel size");
@@ -2091,7 +2153,7 @@ private:
         bool structured = !model.structured.blocks.empty();
         bool equations = !model.equations.offset.empty();
         transfer(io, *this, extended || structured || equations, structured, equations);
-        out.push_back({equations    ? 0x3458494du
+        out.push_back({equations    ? (structured ? 0x3558494du : 0x3458494du)
                        : structured ? 0x3358494du
                        : extended   ? 0x3258494du
                                     : 0x3158494du,
@@ -2102,7 +2164,8 @@ private:
     load_state(n4m_context_t* ctx, const Params&, const std::vector<StateBlock>& blocks) override {
         if (blocks.size() != 1
             || (blocks[0].tag != 0x3158494d && blocks[0].tag != 0x3258494d
-                && blocks[0].tag != 0x3358494d && blocks[0].tag != 0x3458494d))
+                && blocks[0].tag != 0x3358494d && blocks[0].tag != 0x3458494d
+                && blocks[0].tag != 0x3558494d))
             return N4M_ERR_CORRUPT_BUFFER;
         auto& b = blocks[0].bytes;
         Reader io{{b.data(), b.size()}};
@@ -2110,8 +2173,8 @@ private:
             transfer(io,
                      *this,
                      blocks[0].tag != 0x3158494d,
-                     blocks[0].tag == 0x3358494d,
-                     blocks[0].tag == 0x3458494d);
+                     blocks[0].tag == 0x3358494d || blocks[0].tag == 0x3558494d,
+                     blocks[0].tag == 0x3458494d || blocks[0].tag == 0x3558494d);
             require(!io.r.remaining(), "trailing bytes");
             diagnostics();
         } catch (const std::exception& e) {

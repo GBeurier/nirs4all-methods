@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #include "field.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <map>
 #include <numeric>
+
+#include "core/common/spd.hpp"
 
 namespace n4m::core::mixed {
 namespace {
@@ -122,12 +126,78 @@ Residual::Residual(const std::vector<Grid>& all) : grids(all) {
     count = correlation.size();
 }
 
+Residual::Residual(const PanelRows& panel, size_t width)
+    : rows(panel.plot.size()),
+      count(width * (width + 1) / 2),
+      correlation(count),
+      traits(width),
+      patterns(panel.patterns),
+      plots(panel.patterns.size()),
+      trait(panel.trait) {
+    std::map<std::vector<size_t>, size_t> index;
+    std::vector<size_t> basis;
+    for (const auto& pattern : patterns) {
+        index.emplace(pattern.traits, basis.size());
+        basis.push_back(bases_);
+        bases_ += pattern.traits.size() * (pattern.traits.size() + 1) / 2;
+    }
+    for (size_t first = 0, next; first < rows; first = next) {
+        for (next = first; next < rows && panel.plot[next] == panel.plot[first]; ++next) {
+        }
+        const size_t g = index.at({trait.begin() + static_cast<std::ptrdiff_t>(first),
+                                   trait.begin() + static_cast<std::ptrdiff_t>(next)});
+        ++plots[g];
+        size_t b = basis[g];
+        for (size_t i = first; i < next; ++i)
+            for (size_t j = first; j <= i; ++j, ++b)
+                links.push_back({i, j, b, 1});
+    }
+}
+
+// The inverse for each pattern of observed traits.
+void Residual::invert_patterns() {
+    size_t basis = 0;
+    auto entry = [](size_t i, size_t j) {
+        return i < j ? j * (j + 1) / 2 + i : i * (i + 1) / 2 + j;
+    };
+    for (size_t g = 0; g < patterns.size(); ++g) {
+        const auto& own = patterns[g].traits;
+        const size_t n = own.size();
+        const double times = plots[g] + real(patterns[g].omitted);
+        Vector V(n * n);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j <= i; ++j)
+                V[i * n + j] = theta[entry(own[i], own[j])];
+        if (spd::factor(V.data(), n, n) != n)
+            throw N4M_ERR_NUMERICAL_FAILURE;
+        logdet += times * spd::logdet(V.data(), n, n);
+        if (const auto status = spd::inverse(V.data(), n, n); status != N4M_OK)
+            throw status;
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < i; ++j)
+                V[j * n + i] = V[i * n + j];
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j <= i; ++j, ++basis) {
+                weight[basis] = V[i * n + j];
+                trace[entry(own[i], own[j])] += (i == j ? 1 : 2) * times * V[i * n + j];
+                // -V^-1 (e_k e_l' + e_l e_k') V^-1 for the entry k, l.
+                for (size_t k = 0; k < n; ++k)
+                    for (size_t l = 0; l <= k; ++l)
+                        slope[basis * count + entry(own[k], own[l])] =
+                            -V[i * n + k] * V[j * n + l]
+                            - (k == l ? 0 : V[i * n + l] * V[j * n + k]);
+            }
+    }
+}
+
 void Residual::set(const double* parameters) {
     theta.assign(parameters, parameters + count);
     weight.assign(bases_, 0);
     slope.assign(bases_ * count, 0);
     trace.assign(count, 0);
     logdet = 0;
+    if (traits)
+        return invert_patterns();
     if (grids.empty()) {
         for (size_t g = 0; g < count; ++g) {
             weight[g] = 1 / theta[g];
@@ -223,6 +293,17 @@ Vector Residual::derivative(const Vector& x, size_t p) const {
 
 Vector Residual::multiply(const Vector& x) const {
     Vector y(rows);
+    if (traits) {
+        for (const auto& link : links) {
+            const size_t i = std::max(trait[link.i], trait[link.j]);
+            const size_t j = std::min(trait[link.i], trait[link.j]);
+            const double v = theta[i * (i + 1) / 2 + j];
+            y[link.i] += v * x[link.j];
+            if (link.i != link.j)
+                y[link.j] += v * x[link.i];
+        }
+        return y;
+    }
     if (grids.empty()) {
         for (size_t i = 0; i < rows; ++i)
             y[i] = theta[strata[i]] * x[i];
@@ -253,5 +334,33 @@ Vector Residual::multiply(const Vector& x) const {
         start += m * n;
     }
     return y;
+}
+
+Vector correlations(const std::vector<Grid>& grids, const Vector& y, double rho, bool sign) {
+    Vector out;
+    size_t first = 0;
+    for (const Grid& grid : grids) {
+        const size_t h = out.size(), n = grid.second.size();
+        out.resize(h + grid.parameters(), std::numeric_limits<double>::quiet_NaN());
+        for (const Line* line : {&grid.first, &grid.second}) {
+            if (!line->correlated)
+                continue;
+            const bool one = line == &grid.first;
+            const auto& at = line->coordinates;
+            size_t gap = SIZE_MAX;
+            for (size_t i = 1; i < at.size(); ++i)
+                gap = std::min(gap, at[i] - at[i - 1]);
+            double sum = 0;
+            for (size_t i = 0; i < grid.size(); ++i) {
+                const size_t place = one ? i / n : i % n;
+                if (place + 1 < at.size() && at[place + 1] - at[place] == gap)
+                    sum += y[first + i] * y[first + i + (one ? n : 1)];
+            }
+            out[h + (one ? grid.one() : grid.two())] =
+                std::pow(rho, 1 / static_cast<double>(gap)) * (sign && sum < 0 && gap % 2 ? -1 : 1);
+        }
+        first += grid.size();
+    }
+    return out;
 }
 }  // namespace n4m::core::mixed

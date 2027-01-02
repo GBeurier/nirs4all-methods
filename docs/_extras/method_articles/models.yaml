@@ -2097,6 +2097,8 @@ models.mixed.mixed_model:
     is sparse, and $\log|V|+\log|X^TV^{-1}X|=\log|C|+\sum_j(q_j\log a_j+\log|K_j|)-\log|W|$ for
     $q_j$ effects in term $j$. The needed entries of $C^{-1}$ follow from its sparse
     Cholesky factor. $X$ stands for independent fixed columns and every $a_j$ is positive.
+    With a covariance $\Sigma=TT^T$ between traits or places, the equations use
+    $u=(T\otimes I)v$ with independent parts of $v$, so $\Sigma$ can be singular.
     A variance of zero is the limit. Estimates, errors and reliabilities equal those of the
     dense route.
     Small samples can have several maxima. A fit that ends with a variance at zero, or has

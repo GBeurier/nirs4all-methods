@@ -196,6 +196,53 @@ def test_start_and_bounds(trial: dict) -> None:
     assert held["variance"].ravel()[3] == 0.5
 
 
+@pytest.mark.parametrize(
+    "random", ["us(trial):g", "diag(trial):g", "corh(trial):g", "fa(trial, 1):g"]
+)
+def test_genotypes_by_trial(random: str) -> None:
+    """Covariances between trials beside one field for each trial."""
+    rng = np.random.default_rng(12)
+    column, row = (v.ravel() for v in np.indices((8, 9)))
+    R = 0.3 ** abs(np.subtract.outer(column, column))
+    R *= 0.7 ** abs(np.subtract.outer(row, row))
+    names = np.array(["A", "B", "C"]).repeat(72)
+    g = np.concatenate([rng.permutation(np.arange(72) % 24) for _ in range(3)])
+    load = np.array([1, 0.8, 1.3])
+    u = np.outer(rng.normal(size=24), load) + 0.5 * rng.normal(size=(24, 3))
+    place = np.arange(3).repeat(72)
+    plots = (np.linalg.cholesky(R) @ rng.normal(size=(72, 3))).T.ravel()
+    data = {
+        "y": u[g, place] + place + plots,
+        "x": rng.normal(size=216),
+        "g": np.char.zfill(g.astype(str), 2),
+        "column": np.tile(column, 3).astype(str),
+        "row": np.tile(row, 3).astype(str),
+        "trial": names,
+    }
+    residual = "~ dsum(~ ar1(column):ar1(row) | trial)"
+    model = fit(data, residual, random)
+    out = model.fit_result_
+    v = out["variance"].ravel()[-9:].reshape(3, 3)
+    V = covariance(data, 0, dict(zip("ABC", v)))
+    if random.startswith("diag"):
+        between = np.diag(out["variance"].ravel()[:3])
+    else:
+        between = np.asarray(out["covariance"])
+    V += between[np.ix_(place, place)] * np.equal.outer(g, g)
+    assert_allclose(out["likelihood"], dense(data, V), rtol=1e-10)
+    # The same predictions from the definition.
+    X = np.c_[np.ones(216), data["x"]]
+    P = np.linalg.inv(V)
+    e = data["y"] - X @ np.linalg.solve(X.T @ P @ X, X.T @ P @ data["y"])
+    cross = between[:, place, None] * np.equal.outer(g, range(24))
+    blup = np.einsum("tig,i->tg", cross, P @ e)
+    assert_allclose(out["blup"].ravel(), blup.ravel(), atol=1e-8)
+    again = MixedModel.from_n4me(model.to_n4me())
+    a, b = (m.query("predict", classify="trial:g") for m in (model, again))
+    for name in ("mean", "std_error"):
+        assert_allclose(a[name], b[name], rtol=0, atol=0)
+
+
 def test_residuals_and_variogram(trial: dict) -> None:
     model = fit(trial, "~ ar1(column):ar1(row)")
     out = model.fit_result_
@@ -415,11 +462,126 @@ def test_unsupported_combinations(trial: dict) -> None:
         fit(trial, "~ units", "ar1(column):row")
     with pytest.raises(N4MError, match="REML only"):
         fit(trial, field, reml=False)
-    with pytest.raises(N4MError, match="not available yet with us"):
-        fit(trial, field, "us(trial):g")
     first = {k: v[trial["column"] == "1"] for k, v in trial.items()}
     with pytest.raises(N4MError, match="column has a single position, use id"):
         fit(first, field)
     model = MixedModel(fixed="y ~ x", random="g", residual=field)
     with pytest.raises(N4MError, match="sample_weight"):
         model.fit(data=trial, sample_weight=np.ones(95))
+
+
+def rows_of_trials(seed: int, size: int = 16, levels: int = 8) -> dict:
+    """Two trials of one row each, some genotypes of a family."""
+    rng = np.random.default_rng(seed)
+    g = np.concatenate([rng.permutation(size) % levels for _ in range(2)])
+    y = rng.normal(size=2 * size) + 0.5 * rng.normal(size=levels)[g]
+    return {
+        "y": y,
+        "g": np.char.zfill(g.astype(str), 2),
+        "trial": np.repeat(["A", "B"], size),
+        "row": np.tile(np.arange(size), 2).astype(str),
+    }
+
+
+@pytest.mark.parametrize(
+    ("residual", "seeds"),
+    [("units", range(40)), ("~ dsum(~ ar1(row) | trial)", (11, 21, 22, 24))],
+)
+def test_no_maximum_at_a_variance_of_zero(residual: str, seeds: list[int]) -> None:
+    """Beside zero the likelihood grows with the standard deviation, unseen by the score."""
+    for seed in seeds:
+        data = rows_of_trials(seed)
+        model = {"fixed": "y ~ trial", "random": "corh(trial):g", "residual": residual}
+        out = MixedModel(**model).fit(data=data).fit_result_
+        variance = out["variance"].ravel()
+        for start in ([0.9, 0.3, 0.3], [0.9, 0.05, 0.8], [-0.9, 0.3, 0.3]):
+            again = MixedModel(**model, start=[*start, *variance[3:]])
+            assert (
+                again.fit(data=data).fit_result_["likelihood"]
+                < out["likelihood"] + 1e-5
+            )
+
+
+def test_covariance_that_reaches_zero() -> None:
+    """Rounding of a matrix of zeros does not end the search of the field."""
+    data = rows_of_trials(57)
+    model = {"fixed": "y ~ trial", "random": "us(trial):g"}
+    model |= {"residual": "~ dsum(~ ar1(row) | trial)"}
+    out = MixedModel(**model).fit(data=data).fit_result_
+    assert_allclose(np.asarray(out["covariance"]), 0, atol=1e-6)
+    assert_allclose(out["score"].ravel()[3:], 0, atol=1e-4)
+
+
+def test_rows_without_direct_neighbours() -> None:
+    """At a correlation of zero the score vanishes, maximum or not."""
+    data = {
+        "y": np.sin(np.arange(36) / 2),
+        "g": (np.arange(36) % 6).astype(str),
+        "trial": np.repeat(["A", "B"], 18),
+        "row": (2 * np.arange(36)).astype(str),
+    }
+    held = [0.12, 0.01, 0.12, 0.5]
+    for init in (0, 0.6):
+        model = MixedModel(
+            fixed="y ~ trial",
+            random="us(trial):g",
+            residual=f"~ ar1(row, init = {init})",
+            lower=[*held, -0.9999],
+            upper=[*held, 0.9999],
+        )
+        out = model.fit(data=data).fit_result_
+        assert_allclose(abs(out["variance"].ravel()[-1]), 0.925, atol=2e-3)
+
+
+def test_intercept_and_slope_beside_a_field() -> None:
+    """The same predictions from any origin of the covariate."""
+    rng = np.random.default_rng(42)
+    g, x = rng.integers(10, size=80), rng.normal(4, 1.3, 80)
+    b = rng.normal(size=(10, 2))
+    y = b[g, 0] + x * b[g, 1] + rng.normal(size=80)
+    data = {"g": g.astype(str), "row": np.arange(80).astype(str), "y": y}
+    answers = []
+    for shift in (0, 20):
+        model = MixedModel(
+            fixed="y ~ x",
+            random="str(~ g + g:x, ~ us(2):id(g))",
+            residual="~ ar1(row)",
+        ).fit(data={**data, "x": x + shift})
+        out = model.fit_result_
+        rows = {"factors": {"g": list("0123")}, "covariates": {"x": [shift + 5.0] * 4}}
+        answers.append(model.query("predict", **rows)["mean"].ravel())
+        u = dict(zip(out["random_names"], out["blup"].ravel()))
+        first, slope = (
+            [v for k, v in u.items() if k.endswith("!g_0")][j] for j in (0, 1)
+        )
+        line = out["blue"].ravel() @ [1, shift + 5] + first + (shift + 5) * slope
+        assert_allclose(answers[-1][0], line, rtol=1e-9)
+    assert_allclose(answers[1], answers[0], rtol=1e-6)
+
+
+def test_order_of_the_trials() -> None:
+    """Several maxima of a factor analytic model, the same one in any order."""
+    for seed in range(12):
+        data = rows_of_trials(seed, 24)
+        data["trial"] = np.repeat(["A", "B", "C"], 16)
+        found = []
+        for names in ("ABC", "CAB"):
+            own = dict(zip("ABC", names))
+            renamed = {**data, "trial": np.array([own[t] for t in data["trial"]])}
+            model = MixedModel(fixed="y ~ trial", random="fa(trial):g")
+            found.append(model.fit(data=renamed).fit_result_["likelihood"])
+        assert_allclose(found[1], found[0], rtol=1e-8)
+
+
+def test_five_starts_can_be_saved() -> None:
+    data = rows_of_trials(1, 20)
+    data["column"] = np.tile(np.arange(20) // 5, 2).astype(str)
+    data["row"] = np.tile(np.arange(20) % 5, 2).astype(str)
+    model = MixedModel(
+        fixed="y ~ trial",
+        random="us(trial):g + units",
+        residual="~ dsum(~ ar1(column):ar1(row) | trial)",
+    ).fit(data=data)
+    assert model.fit_result_["start_likelihoods"].size == 5
+    again = MixedModel.from_n4me(model.to_n4me())
+    assert again.fit_result_["likelihood"] == model.fit_result_["likelihood"]
