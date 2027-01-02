@@ -7212,6 +7212,74 @@
     "lane": "extended"
    },
    "secondaries": []
+  },
+  "preprocessing.feature_selection.umap": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-umap-exact",
+    "language": "Python",
+    "implementation": "umap.utils.fast_knn_indices on SciPy exact distances",
+    "package": "umap-learn",
+    "version": "0.6.1",
+    "license": "BSD-3-Clause",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Ordered exact neighbours and distances for the seeded Euclidean graph. Independent controlled SGD and 20-seed distribution tests supplement this deterministic comparison. No full coordinate equivalence.",
+    "provenance": "PyPI, results only. benchmarks/cross_binding/exploration_references.py. https://arxiv.org/abs/1802.03426",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "preprocessing.feature_selection.spectral_descriptors": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-spectral-descriptors",
+    "language": "Python",
+    "implementation": "SciPy linregress, find_peaks and trapezoid with NumPy reductions",
+    "package": "scipy",
+    "version": "1.17.1",
+    "license": "BSD-3-Clause",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Twenty descriptors on finite irregularly spaced spectra, maximum absolute training amplitude for saturation.",
+    "provenance": "PyPI, results only. benchmarks/cross_binding/exploration_references.py. NumPy 2.4.6, SciPy 1.17.1 and scikit-learn 1.9.1.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "diagnostics.paired_distances": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-paired-distances",
+    "language": "Python",
+    "implementation": "SciPy cdist with sklearn.covariance.LedoitWolf",
+    "package": "scipy",
+    "version": "1.17.1",
+    "license": "BSD-3-Clause",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Matched observations. City block distance or Mahalanobis distance with joint covariance.",
+    "provenance": "PyPI, results only. benchmarks/cross_binding/exploration_references.py. NumPy 2.4.6, SciPy 1.17.1 and scikit-learn 1.9.1.",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "diagnostics.repetition_spread": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-repetition-spread",
+    "language": "Python",
+    "implementation": "SciPy cdist on sample means or first rows with NumPy summaries",
+    "package": "scipy",
+    "version": "1.17.1",
+    "license": "BSD-3-Clause",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Balanced groups of four. Euclidean distances, mean or first row centre, sample and global summaries.",
+    "provenance": "PyPI, results only. benchmarks/cross_binding/exploration_references.py. NumPy 2.4.6, SciPy 1.17.1 and scikit-learn 1.9.1.",
+    "lane": "extended"
+   },
+   "secondaries": []
   }
  }
 }
