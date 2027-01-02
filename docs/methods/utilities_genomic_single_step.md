@@ -96,6 +96,8 @@ of $A_{22}$. With weight $w$, $G_w=(1-w)G+wA_{22}$. The combined relationship $H
 
 $H^{-1}=A^{-1}+\begin{pmatrix}0&0\\0&\tau G_w^{-1}-\omega A_{22}^{-1}\end{pmatrix}.$
 
+Elimination of the other individuals from the sparse $A^{-1}$ leaves $A_{22}^{-1}$.
+
 ### Appropriate uses
 
 Combine a pedigree and marker data when only some individuals have marker data.
@@ -106,13 +108,19 @@ The result follows the order of A. Use it as the kernel of `vm(id,H)` in
 [a mixed model](models_mixed_mixed_model.md), where individuals without marker data
 borrow information from their relatives.
 
+For a large pedigree pass the sparse inverse of A in precisions, as the pedigree returns
+it. The result is then the inverse of H by its entries, to use in the precisions of the
+mixed model. The full relationship is never built.
+
 ### Limits and validation
 
 AGHmatrix gives the same matrix without alignment or blending, with equal and unequal
 weights. A dense calculation of the inverse above checks all options together.
 
 Two clones with marker data make the pedigree block singular and are refused. Keep one
-of them. The result is dense and needs memory for the square of the number of individuals.
+of them. With kernels the result is dense and needs memory for the square of the number
+of individuals. With the sparse inverse, memory grows with the square of the number of
+genotyped individuals and time with its cube. Both routes give the same numbers.
 
 ### Implementation
 

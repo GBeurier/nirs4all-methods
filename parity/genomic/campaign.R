@@ -43,6 +43,18 @@ field <- function() {
        likelihood_per_df = as.numeric(logLik(fit)) / (nrow(dat) - 2))
 }
 
+spline <- function() {
+  # The cubic regression spline of mgcv penalises the integral of the squared bend.
+  dat <- data.frame(y = d$y, x = d$data$x)
+  knots <- sort(unique(dat$x))
+  fit <- mgcv::gam(y ~ s(x, bs = "cr", k = length(knots)), data = dat, knots = list(x = knots),
+                   method = "REML", control = mgcv::gam.control(epsilon = 1e-10, scalePenalty = FALSE,
+                                                               newton = list(conv.tol = 1e-9)))
+  at <- predict(fit, data.frame(x = request$query$data$x), se.fit = TRUE)
+  list(variance = c(fit$sig2 / fit$sp[[1]], fit$sig2), mean = as.numeric(at$fit),
+       std_error = as.numeric(at$se.fit))
+}
+
 animal <- function() {
   ids <- d$precisions$A[[1]]
   v <- d$precisions$A[[2]]
@@ -109,6 +121,8 @@ result <- if (args[1] == "r-aghmatrix-pedigree") {
   animal()
 } else if (args[1] == "r-nlme-field") {
   field()
+} else if (args[1] == "r-mgcv-spline") {
+  spline()
 } else if (args[1] == "r-sommer-hybrid") {
   hybrid()
 } else if (args[1] == "r-sommer-diallel") {

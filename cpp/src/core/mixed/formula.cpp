@@ -195,7 +195,8 @@ public:
             if (eat("vmodel"))
                 need("=");
             need("~");
-            if (!eat("us"))
+            const bool separate = eat("diag");
+            if (!separate && !eat("us"))
                 later(f, a.column);
             need("(");
             need("2");
@@ -228,7 +229,9 @@ public:
             if (id != group)
                 a.args["size"] = {id};
             a.function = "str";
-            a.structure = "us";
+            if (separate && a.args.count("init"))
+                later(f + " with init in diag", a.column);
+            a.structure = separate ? "diag" : "us";
             a.label = "str(";
             for (size_t j = start; j < cursor; ++j)
                 a.label += tokens[j].text;
@@ -297,14 +300,18 @@ public:
             pop();
             pop();
         }
-        if ((f == "diag" || f == "idh" || f == "us") && peek(1) == "("
-            && (peek() == "pol" || peek() == "leg" || peek() == "grp" || peek() == "mbf")) {
+        const bool scaled = (f == "id" || f == "idv") && (peek() == "spl" || peek() == "dev");
+        const bool spread =
+            (f == "diag" || f == "idh" || f == "us")
+            && (peek() == "pol" || peek() == "leg" || peek() == "grp" || peek() == "mbf");
+        if ((spread || scaled) && peek(1) == "(") {
             auto basis = atom();
             if (f == "us")
                 basis.structure = f;
-            else
+            else if (!scaled)
                 basis.diagonal = true;
-            basis.label = f + "(" + basis.label + ")";
+            if (!scaled)
+                basis.label = f + "(" + basis.label + ")";
             if (eat(",")) {
                 if (eat("init"))
                     need("=");
@@ -398,6 +405,12 @@ public:
                     a.label += ")";
             }
         a.label += ")";
+        if (f == "dev") {
+            // A factor of its own, derived from the covariate by the caller.
+            a.args["dev"] = {a.name};
+            a.name = a.label;
+            a.function.clear();
+        }
         return a;
     }
 };
@@ -447,12 +460,26 @@ struct ModelParser : Tokens {
             intercept = (pop() == "1") != minus;
         else {
             auto a = atom();
-            size_t j = 0;
-            while (j < atoms.size() && atoms[j].label != a.label)
-                ++j;
-            if (j == atoms.size())
-                atoms.push_back(std::move(a));
-            t = {{j}};
+            const auto place = [&](Atom own) {
+                size_t j = 0;
+                while (j < atoms.size() && atoms[j].label != own.label)
+                    ++j;
+                if (j == atoms.size())
+                    atoms.push_back(std::move(own));
+                return j;
+            };
+            if (a.function == "str" && a.structure == "diag") {
+                // Without a covariance, two terms.
+                Atom group, slope;
+                group.column = slope.column = a.column;
+                group.name = group.label = a.arg("group");
+                slope.name = slope.label = a.name;
+                if (a.args.count("size"))
+                    group.args["size"] = a.args["size"];
+                const size_t g = place(group), x = place(slope);
+                t = {{g}, {std::min(g, x), std::max(g, x)}};
+            } else
+                t = {{place(std::move(a))}};
         }
         while (precedence(peek()) >= level) {
             int prec = precedence(peek());

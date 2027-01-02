@@ -177,4 +177,20 @@ if (nzchar(source_file) || requireNamespace("agridat", quietly = TRUE)) {
         c(1787.924, NA, .1022922, 16676.22, .06845720),
         c(1245.582, 1516.234, 1403.984, 1404.918, 1471.612, 1521.937),
         c(97.87574, 97.86387, 98.25652, 98.00409, 98.37730, 97.98780), 60.51089)
+  # Tensor splines of the same field, fit printed in the wheat vignette of asremlPlus.
+  sh$x <- as.numeric(as.character(sh$row))
+  sh$z <- as.numeric(as.character(sh$col))
+  sh$x <- sh$x - mean(sh$x)
+  sh$z <- sh$z - mean(sh$z)
+  m <- n4m_mixed_model(yield ~ rep + gen + x*z,
+                       ~spl(z) + dev(x) + spl(x):z + spl(z):x + spl(x):spl(z),
+                       data = transform(sh, rep = factor(rep)))
+  r <- n4m_fit_result(m)
+  printed <- c("spl(z)" = 13338.6895, "dev(x)" = 7663.9934, "spl(x):z" = 523.1984,
+               "spl(z):x" = 366.7696, "spl(z):spl(x)" = 3630.2470, "units!R" = 7657.9744)
+  ours <- setNames(drop(r$variance), r$variance_names)
+  print(cbind(ours, printed = printed[names(ours)]))
+  stopifnot(setequal(names(ours), names(printed)),
+            abs(r$likelihood + 117*log(2*pi)/2 + 662.1988) < 1.5e-4,
+            max(abs(ours/printed[names(ours)] - 1)) < 1e-5)
 } else message("Slate Hall skipped, supply agridat or N4M_SLATEHALL")

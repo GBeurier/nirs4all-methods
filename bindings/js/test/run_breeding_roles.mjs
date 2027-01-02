@@ -48,6 +48,10 @@ assert.ok(Math.abs(joined.relationship.data[0] - 1.69) < 1e-12);
 const sparse = new n4m.Pedigree({relationship:false, inverse:true}).run(null, undefined,
     {factors:{id:["y","x"], mother:["x","a"], father:["x","b"]}});
 assert.equal(sparse.relationship, undefined);
+const both = new n4m.SingleStep({align:false}).run(null, undefined,
+    {precisions:{A:[sparse.ids, sparse.inverse]}, kernels:{G:[["x"], matrix([[1.2]])]}});
+// Only the diagonal entry of x changes: 1/1.19 in place of the inverse of 1.
+assert.ok(Math.abs(both.inverse.data[8] - sparse.inverse.data[8] - 1/1.19 + 1) < 1e-12);
 const animal = new n4m.MixedModel({random:"vm(id,A)", lower:[1,.5], upper:[1,.5]});
 animal.fit(null, Float64Array.from([3,1,2,5,4,2]),
     {factors:{id:[..."yxabyx"]}, precisions:{A:[sparse.ids, sparse.inverse]}});

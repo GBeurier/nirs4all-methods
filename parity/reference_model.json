@@ -7020,6 +7020,19 @@
      "lane": "extended"
     },
     {
+     "id": "r-mgcv-spline",
+     "language": "R",
+     "implementation": "mgcv::gam",
+     "package": "mgcv",
+     "version": "1.9-3",
+     "license": "GPL (>= 2)",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Cubic smoothing spline beside a straight line, with a knot at each of 10 or 12 distinct values and unequal repetitions. REML variances, and curve with standard errors at 31 values.",
+     "provenance": "Independent comparison, results only. benchmarks/cross_binding/breeding_references.py and parity/genomic/campaign.R",
+     "lane": "extended"
+    },
+    {
      "id": "numpy-mixed-field",
      "language": "Python",
      "implementation": "NumPy dense covariance and GLS projection",
@@ -7138,6 +7151,21 @@
      "profiles": [
       "stock-r-nlme-field-375",
       "stock-r-nlme-field-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean",
+      "std_error"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent optimizer stopping criteria. Checked by benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-mgcv-spline-optimum",
+     "reference_id": "r-mgcv-spline",
+     "profiles": [
+      "stock-r-mgcv-spline-375",
+      "stock-r-mgcv-spline-376"
      ],
      "metrics": [
       "variance",

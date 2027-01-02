@@ -54,6 +54,17 @@ test_that("pedigree and single-step relationships need no X", {
   G <- matrix(1.2, 1, 1, dimnames = list("x", "x"))
   h <- n4m_run(n4m_single_step(align = FALSE), kernels = list(A = A, G = G))
   expect_equal(diag(h$relationship)[1:2], c(1.69,1.19))
+  ainv <- ainverse(data.frame(id = c("y","x"), mother = c("x","a"), father = c("x","b")))
+  hinv <- hinverse(ainv, G, align = FALSE)
+  place <- match(attr(ainv, "rowNames"), p$ids)
+  expect_equal(attr(hinv, "rowNames"), attr(ainv, "rowNames"))
+  P <- matrix(0, 4, 4)
+  P[hinv[, 1:2]] <- P[hinv[, 2:1]] <- hinv[, 3]
+  expect_equal(solve(P), unname(h$relationship)[place, place])
+  data <- data.frame(yield = c(3,1,2,5,4,2), id = factor(c("y","x","a","b","y","x")))
+  fit <- n4m_mixed_model(yield ~ 1, random = ~vm(id, hinv), data = data,
+                         lower = c(1,.5), upper = c(1,.5))
+  expect_equal(n4m_fit_result(fit)$solver, "Sparse")
 })
 
 test_that("the sparse inverse of a pedigree fits an animal model", {

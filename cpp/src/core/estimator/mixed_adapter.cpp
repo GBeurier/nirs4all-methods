@@ -69,53 +69,6 @@ Vector kernel(const Named& v, Field& f, bool inverse, bool extend) {
     }
     return K;
 }
-// Add the ids of a relationship to the levels of its factor, which must all be
-// present. Gives the level of each id.
-Codes extend(const Named& v, Field& f) {
-    const auto names = labels(v.row_ids, v.n_row_ids);
-    Codes level;
-    for (const auto& id : names) {
-        const auto [it, added] = f.codes.emplace(id, f.levels.size());
-        if (added)
-            f.levels.push_back(id);
-        level.push_back(it->second);
-    }
-    if (names.size() < f.levels.size()) {
-        const std::set<string> known(names.begin(), names.end());
-        for (const auto& l : f.levels)
-            require(known.count(l), "missing kernel row ", l, " in ", v.name);
-    }
-    return level;
-}
-m::Precision precision(const Named& v, Field& f) {
-    const auto level = extend(v, f);
-    const auto& x = *v.matrix;
-    m::Precision P{level.size(), {}, {}, {}};
-    std::vector<std::pair<size_t, size_t>> pairs;
-    for (int64_t e = 0; e < x.rows; ++e) {
-        size_t place[2];
-        for (size_t side = 0; side < 2; ++side) {
-            const double i = value(x, static_cast<size_t>(e), side);
-            require(i >= 0 && i < static_cast<double>(level.size()) && i == std::floor(i),
-                    "row ",
-                    e + 1,
-                    " of the sparse inverse ",
-                    v.name,
-                    " does not point to one of its ids, counted from 0");
-            place[side] = level[static_cast<size_t>(i)];
-        }
-        const double entry = value(x, static_cast<size_t>(e), 2);
-        require(std::isfinite(entry), "nonfinite entry in the sparse inverse ", v.name);
-        P.rows.push_back(std::max(place[0], place[1]));
-        P.columns.push_back(std::min(place[0], place[1]));
-        P.values.push_back(entry);
-        pairs.emplace_back(P.rows.back(), P.columns.back());
-    }
-    std::sort(pairs.begin(), pairs.end());
-    const auto twice = std::adjacent_find(pairs.begin(), pairs.end());
-    require(twice == pairs.end(), "the sparse inverse ", v.name, " gives one pair twice");
-    return P;
-}
 // The relationship itself, for the structures without sparse equations.
 Vector expand(const m::Precision& P, const char* name, size_t limit) {
     const size_t n = P.levels, bytes = product(product(n, n), sizeof(double));
@@ -572,7 +525,7 @@ class Mixed final : public Adapter, public FixedDesign {
                 auto fn = a.function;
                 string label = a.name;
                 bool numeric = !f.factor() || (fn == "mbf" && (term.size() > 1 || a.diagonal))
-                               || fn == "lin" || fn == "C";
+                               || fn == "lin" || fn == "C" || fn == "spl";
                 if (numeric) {
                     if (fn == "and" || fn == "dsum")
                         a.error("expected a random covariate");
@@ -736,7 +689,7 @@ class Mixed final : public Adapter, public FixedDesign {
                     label = *it + "_" + v[l % v.size()] + (label.empty() ? "" : ":" + label);
                     l /= v.size();
                 }
-                blup_names.push_back(t.name + "!" + label);
+                blup_names.push_back(label.empty() ? t.name : t.name + "!" + label);
             }
         }
     }
@@ -794,11 +747,31 @@ class Mixed final : public Adapter, public FixedDesign {
                         matrices[source] = Relationship::take(in, a, source);
                     extend(*matrices.at(source).input, fields.at(a.name));
                 }
+        // at(f) stands for one term for each of its levels.
+        struct Part {
+            const m::Product* term;
+            size_t level;
+        };
+        std::vector<Part> parts;
         for (auto& term : formula.terms) {
+            Codes levels{SIZE_MAX};
+            for (auto& a : term)
+                if (a.function == "at") {
+                    if (levels.front() != SIZE_MAX || !fields.at(a.name).factor())
+                        a.error("expected one factor with at in a term");
+                    levels = selected(a, fields.at(a.name));
+                }
+            for (const size_t l : levels)
+                parts.push_back({&term, l});
+        }
+        for (const auto& [source, place] : parts) {
+            const auto& term = *source;
             m::Structure b;
             b.first = random.size();
             Random t;
             Basis basis;
+            std::vector<Basis> slopes;
+            size_t columns = 1;
             Strings init, levels;
             string key;
             const Atom* axis = nullptr;
@@ -859,14 +832,26 @@ class Mixed final : public Adapter, public FixedDesign {
                     if (!init.empty() && (fn == "cor" || fn == "corg")
                         && init.size() + 1 == m::parameter_count(b))
                         init.push_back("NA");
+                } else if (fn == "at") {
+                    Basis one;
+                    one.name = a.name;
+                    one.fn = fn;
+                    one.keep = {place};
+                    slopes.push_back(one);
+                    label = "at(" + a.name + ", " + f.levels[place] + ")";
+                } else if (fn == "spl" || (!f.factor() && fn != "idv" && fn != "id")) {
+                    Basis one;
+                    one.prepare(a, f, batch.at(a.name), true, in);
+                    columns = product(columns, one.width);
+                    slopes.push_back(std::move(one));
+                    label = a.label;
+                    if (a.args.count("init"))
+                        init = a.values("init");
                 } else {
                     if (!f.factor() || (fn != "" && fn != "id" && fn != "vm" && fn != "idv"))
                         a.error("expected an identity factor or vm beside a covariance structure");
-                    if (fn == "idv") {
-                        if (term.size() != 1)
-                            a.error("two free variance scales are not identifiable");
+                    if (a.args.count("init"))
                         init = a.values("init");
-                    }
                     if (fn == "vm") {
                         if (relationship.input)
                             a.error("multiple relationships");
@@ -886,6 +871,10 @@ class Mixed final : public Adapter, public FixedDesign {
             }
             if (axis && (t.keys.size() > 1 || (!t.keys.empty() && t.keys[0] == key)))
                 axis->error("expected one distinct identity factor or vm");
+            if (axis && columns > 1)
+                axis->error("expected no numeric basis beside a covariance structure");
+            if (!axis)
+                b.width = columns;
             if (relationship.input && t.keys.size() != 1)
                 term.front().error("expected one vm factor");
             Vector K;
@@ -907,7 +896,7 @@ class Mixed final : public Adapter, public FixedDesign {
             }
             block_names(b, key, levels, init, initial);
             require(random.size() + b.width <= 2048 && initial.size() <= 2048,
-                    "too many covariance parameters");
+                    axis ? "too many covariance parameters" : "too many random columns");
             t.layout(fields, 1000000);
             m::Precision P = std::move(t.P);
             require(!relationship.input || !inverse || !reml || P.levels == t.levels,
@@ -922,6 +911,14 @@ class Mixed final : public Adapter, public FixedDesign {
                     col.P = std::move(P);
                 }
                 col.name = b.name;
+                size_t index = j;
+                for (const auto& one : slopes) {
+                    col.slopes.push_back(one);
+                    col.component.push_back(index % one.width);
+                    index /= one.width;
+                }
+                if (columns > 1)
+                    col.name += "_" + std::to_string(j + 1);
                 if (axis) {
                     col.slopes.push_back(basis);
                     col.component.push_back(j);
@@ -1199,6 +1196,18 @@ public:
         }
         if (grouped || gridded)
             formulas.push_back(&ef);
+        auto load = [&](const Atom& a, const string& name) {
+            const Named* v = nullptr;
+            for (auto prefix : {"", ".data."})
+                for (int kind : {1, 2})
+                    if (!v)
+                        v = in.take(kind, prefix + name);
+            if (!v)
+                a.error("unknown variable " + name);
+            if (v->matrix->rows != y->rows)
+                a.error("wrong row count");
+            decode(*v, fields[name], batch[name], true, false);
+        };
         for (auto formula : formulas)
             for (auto& term : formula->terms)
                 for (auto& a : term) {
@@ -1206,6 +1215,27 @@ public:
                         a.error("trait requires cbind in the fixed formula");
                     if (fields.count(a.name))
                         continue;
+                    if (const auto x = a.arg("dev"); !x.empty()) {
+                        if (formula == &ef)
+                            a.error("belongs to the random formula");
+                        if (!fields.count(x))
+                            load(a, x);
+                        auto& covariate = fields.at(x);
+                        if (covariate.factor() || covariate.width != 1
+                            || covariate.low == covariate.high)
+                            a.error("requires a varying numeric covariate");
+                        auto& f = fields[a.name];
+                        Vector all;
+                        for (size_t i = 0; i < n; ++i)
+                            all.push_back(value(*batch.at(x).x, i));
+                        f.points = distinct(all);
+                        for (double z : f.points)
+                            f.levels.push_back(text(z));
+                        f.index();
+                        for (double z : all)
+                            batch[a.name].codes.push_back(nearest(f.points, z));
+                        continue;
+                    }
                     auto& f = fields[a.name];
                     auto& b = batch[a.name];
                     if (a.name == "units") {
@@ -1216,16 +1246,7 @@ public:
                         f.index();
                         continue;
                     }
-                    const Named* v = nullptr;
-                    for (auto prefix : {"", ".data."})
-                        for (int kind : {1, 2})
-                            if (!v)
-                                v = in.take(kind, prefix + a.name);
-                    if (!v)
-                        a.error("unknown variable " + a.name);
-                    if (v->matrix->rows != y->rows)
-                        a.error("wrong row count");
-                    decode(*v, f, b, true, false);
+                    load(a, a.name);
                 }
         Strings initial;
         for (auto* form : {&ff, &rf})
@@ -1489,7 +1510,8 @@ private:
         if (!classify.empty()) {
             std::istringstream stream(classify);
             for (string key; std::getline(stream, key, ':');) {
-                require(fields.count(key) && std::find(keys.begin(), keys.end(), key) == keys.end(),
+                require(fields.count(key) && std::find(keys.begin(), keys.end(), key) == keys.end()
+                            && fields.at(key).source(key).empty(),
                         "unknown or repeated classify name ",
                         key);
                 keys.push_back(key);
@@ -1502,9 +1524,11 @@ private:
         if (!classify.empty() && !model.structured.blocks.empty())
             for (auto& t : random)
                 for (auto& b : t.slopes)
-                    if (fields.at(b.name).factor())
+                    if (fields.at(b.name).factor() && b.fn != "at")
                         margins.insert(b.name);
         for (auto& [key, v] : q) {
+            if (!v.source(key).empty())
+                continue;
             bool classified = std::find(keys.begin(), keys.end(), key) != keys.end();
             bool fixed_key = margins.count(key);
             auto input = in.take(v.factor() ? 1 : 2, key);
@@ -1566,7 +1590,9 @@ private:
             auto& term = random[j];
             auto v = term.view();
             for (auto& key : term.keys)
-                if (key == "units" || (!classify.empty() && !grid.count(key)))
+                if (const auto x = fields.at(key).source(key); !x.empty() && !classify.empty())
+                    used[j] = used[j] && std::find(keys.begin(), keys.end(), x) != keys.end();
+                else if (key == "units" || (!classify.empty() && !grid.count(key)))
                     used[j] = false;
             for (auto& b : term.slopes) {
                 if (!classify.empty() && !grid.count(b.name)) {
@@ -1664,6 +1690,18 @@ private:
                         row[key] = opts[idx % opts.size()];
                         idx /= opts.size();
                     }
+                for (auto& [key, f] : q)
+                    if (const auto x = f.source(key); !x.empty() && row.count(x)) {
+                        const double z = row.at(x).front();
+                        size_t l = nearest(f.points, z);
+                        if (l == SIZE_MAX) {
+                            const auto [it, added] = f.codes.emplace(text(z), f.levels.size());
+                            if (added)
+                                f.levels.push_back(it->first);
+                            l = it->second;
+                        }
+                        row[key] = {static_cast<double>(l)};
+                    }
                 m::Contrast point;
                 point.fixed = design(row);
                 for (size_t j = 0; j < random.size(); ++j)
@@ -1680,9 +1718,9 @@ private:
                         size_t l;
                         if (novel) {
                             unseen[i] = 1;
-                            if (!model.structured.blocks.empty()
-                                && model.structured.blocks[model.reduced.cells.first[j]].width
-                                       > 1) {
+                            const auto& blocks = model.structured.blocks;
+                            if (!blocks.empty()
+                                && blocks[model.reduced.cells.first[j]].kind != "idv") {
                                 require(t.keys.size() == 1, "unseen structured interaction");
                                 l = tuple[0];
                                 v.levels = std::max(v.levels, l + 1);
@@ -1861,7 +1899,8 @@ private:
     static void check_fields(const State& s) {
         for (auto& [key, v] : s.fields)
             require(v.width && v.width <= 16384 && (v.factor() || v.means.size() == v.width)
-                        && (v.points.empty() || (v.width == 1 && !v.factor())),
+                        && (v.points.empty()
+                            || (v.factor() ? v.points.size() == v.levels.size() : v.width == 1)),
                     "field width");
         for (auto& t : s.fixed)
             for (auto& x : t.bases)
@@ -1930,6 +1969,7 @@ private:
         require(count <= 2048, "random term count");
         if constexpr (std::is_same_v<IO, Reader>)
             s.random.resize(count);
+        std::map<Vector, std::shared_ptr<const m::Spline>> splines;
         for (auto& t : s.random) {
             io(t.keys, t.name, t.source, t.groups, t.vm, t.diag, t.selected, t.K, t.ide);
             if (extended) {
@@ -1953,6 +1993,20 @@ private:
                     require(s.fields.count(b.name) && b.width <= 2048 && b.first <= 1
                                 && t.component[j++] < b.width,
                             "random basis dimensions");
+                    if constexpr (std::is_same_v<IO, Reader>)
+                        if (b.fn == "spl") {
+                            auto& known = splines[b.alpha];
+                            if (!known) {
+                                require(b.alpha.size() == b.width + 2
+                                            && std::adjacent_find(b.alpha.begin(),
+                                                                  b.alpha.end(),
+                                                                  std::greater_equal<double>())
+                                                   == b.alpha.end(),
+                                        "knots");
+                                known = std::make_shared<m::Spline>(b.alpha);
+                            }
+                            b.spline = known;
+                        }
                 }
             }
             if constexpr (std::is_same_v<IO, Reader>) {

@@ -47,3 +47,23 @@ test_that("a missing trait leaves the other measurement available", {
   path <- Sys.getenv("N4M_TRAIT_STATE")
   if (nzchar(path)) check(n4m_estimator_import(readBin(path, "raw", file.size(path))))
 })
+
+test_that("a spline takes its knots from knot.points", {
+  d <- data.frame(x = c(118, 484, 664, 1004, 1231, 1372, 1582),
+                  y = c(30, 58, 87, 115, 120, 142, 145))
+  v <- c(0.09102007, 1) * 49.15204735
+  fit <- function(...) n4m_mixed_model(y ~ x, ~spl(x), data = d, lower = v, upper = v, ...)
+  few <- fit(knot.points = list(x = c(118, 800, 1582)))
+  # One inner knot leaves one random coefficient, the scaled value of its curve.
+  h <- diff((c(118, 800, 1582) - 118) * 9 / (1582 - 118))
+  q <- c(1 / h[1], -sum(1 / h), 1 / h[2])
+  B <- splinefun(c(118, 800, 1582), q / sum(q^2), method = "natural")(d$x) * sqrt(sum(h) / 3)
+  V <- v[1] * tcrossprod(B) + v[2] * diag(7)
+  X <- cbind(1, d$x)
+  P <- solve(V)
+  r <- d$y - X %*% solve(t(X) %*% P %*% X, t(X) %*% P %*% d$y)
+  ll <- -(5 * log(2 * pi) + log(det(V)) + log(det(t(X) %*% P %*% X)) + t(r) %*% P %*% r) / 2
+  expect_equal(n4m_fit_result(few)$likelihood, drop(ll), tolerance = 1e-9)
+  expect_false(isTRUE(all.equal(n4m_fit_result(fit())$likelihood, drop(ll), tolerance = 1e-6)))
+  expect_error(fit(knot.points = list(z = 1:3)), "knot.points")
+})

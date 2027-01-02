@@ -781,20 +781,25 @@ bool Solver::evaluate(const Vector& x, Evaluation& point, bool original) const {
                    rows.trait[i],
                    rows.trait[j],
                    1. / (residual_size(rows.trait[i]) * residual_size(rows.trait[j])));
-        for (auto u : nonzero[i])
-            for (auto w : nonzero[j]) {
-                size_t h = cells.first[u];
-                if (cells.first[w] != h)
-                    continue;
-                const size_t base = spec[h].first;
-                auto& term = data.terms[base];
-                auto& ids = cells.levels[base];
-                double a = term.type != Covariance::vm ? double(ids[i] == ids[j])
-                           : eigenvalues.empty()       ? at(term.kernel, ids[i], ids[j])
-                                                       : eigenvalues[panel];
-                if (a)
-                    action(h, u - base, w - base, a * cells.weights[u][i] * cells.weights[w][j]);
+        for (auto u : nonzero[i]) {
+            const size_t h = cells.first[u], base = spec[h].first;
+            auto& term = data.terms[base];
+            auto& ids = cells.levels[base];
+            const double a = term.type != Covariance::vm ? double(ids[i] == ids[j])
+                             : eigenvalues.empty()       ? at(term.kernel, ids[i], ids[j])
+                                                         : eigenvalues[panel];
+            if (!a)
+                continue;
+            const double own = a * cells.weights[u][i];
+            if (spec[h].kind == "idv" || spec[h].kind == "diag") {
+                if (const double w = cells.weights[u][j]; w != 0)
+                    action(h, u - base, u - base, own * w);
+                continue;
             }
+            for (auto w : nonzero[j])
+                if (cells.first[w] == h)
+                    action(h, u - base, w - base, own * cells.weights[w][j]);
+        }
     };
     long double logdet = -red.log_weight;
     size_t base = 0, pos = 0, panel = 0;

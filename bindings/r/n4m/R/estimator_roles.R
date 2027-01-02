@@ -168,6 +168,9 @@
         rows <- if (is.factor(v)) levels(v) else sort(unique(enc2utf8(as.character(v))), method = "radix")
         v <- matrix(as.double(match(as.character(v), rows) - 1L))
       } else {
+        # Entries as ainverse() and hinverse() give them, counted from 1.
+        if (kind == 5L && is.matrix(v) && !is.null(attr(v, "rowNames")))
+          v <- list(attr(v, "rowNames"), cbind(v[, 1L] - 1, v[, 2L] - 1, v[, 3L]))
         if (kind >= 3L && is.list(v) && !is.data.frame(v)) {
           rows <- v[[1L]]
           if (length(v) == 3L) cols <- v[[2L]]
@@ -689,7 +692,8 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
 
 # Resolve bare matrix names in a formula's environment. Never evaluate a call
 # in the formula. Its syntax and all design decisions belong to the native parser.
-.n4m_formula_estimator <- function(id, roles, params, data, kernels, weights, tables) {
+.n4m_formula_estimator <- function(id, roles, params, data, kernels, weights, tables,
+                                   knot.points = NULL) {
   object <- .n4m_estimator(id, roles, lapply(params, .n4m_formula_text))
   if (is.null(data)) return(object)
   contrasts <- list()
@@ -722,8 +726,7 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
     if (inherits(f, "formula")) visit(f, environment(f))
   # An inverse by its entries, as ainverse() gives it.
   sparse <- vapply(kernels, function(K) is.matrix(K) && !is.null(attr(K, "rowNames")), logical(1))
-  precisions <- lapply(kernels[sparse], function(K)
-    list(attr(K, "rowNames"), cbind(K[, 1L] - 1, K[, 2L] - 1, K[, 3L])))
+  precisions <- kernels[sparse]
   kernels <- kernels[!sparse]
   for (i in seq_along(kernels)) {
     if (isTRUE(attr(kernels[[i]], "INVERSE")))
@@ -733,9 +736,15 @@ n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = N
     if (length(weights) != 1L || !weights %in% names(data)) stop("unknown weights column")
     weights <- data[[weights]]
   }
+  knots <- as.list(knot.points)
+  if (length(knots)) {
+    if (is.null(names(knots)) || !all(names(knots) %in% names(data)))
+      stop("knot.points needs the names of data columns")
+    names(knots) <- paste0("knot.points.", names(knots))
+  }
   numeric <- vapply(data, is.numeric, logical(1))
   names(data) <- paste0(".data.", names(data))
-  n4m_estimator_fit(object, factors = data[!numeric], covariates = c(as.list(data[numeric]), contrasts),
+  n4m_estimator_fit(object, factors = data[!numeric], covariates = c(as.list(data[numeric]), contrasts, knots),
                     kernels = kernels, precisions = precisions, tables = tables,
                     sample_weight = weights)
 }
@@ -759,9 +768,26 @@ ainverse <- function(pedigree, selfed = NULL, groups = 0L, mgs = FALSE, selfing 
                          maternal_grandsire = mgs, selfing = selfing)
   out <- n4m_run(method, factors = parents,
                  covariates = if (!is.null(selfed)) list(selfed = as.double(selfed)))
+  .n4m_ginverse(out, inbreeding = drop(out$inbreeding))
+}
+
+.n4m_ginverse <- function(out, ...) {
   entries <- out$inverse + rep(c(1, 1, 0), each = nrow(out$inverse))
   dimnames(entries) <- list(NULL, c("Row", "Column", "Ainverse"))
-  structure(entries, rowNames = out$ids, inbreeding = drop(out$inbreeding), INVERSE = TRUE)
+  structure(entries, rowNames = out$ids, INVERSE = TRUE, ...)
+}
+
+#' Sparse inverse of a pedigree relationship joined with markers, to use as vm(id, hinv).
+#'
+#' The single-step inverse in the same form as ainverse(), without the full relationship.
+#' @param ainv Result of ainverse().
+#' @param G Genomic relationship of the genotyped individuals, with their names.
+#' @param weight,align,tau,omega Options of n4m_single_step().
+#' @export
+hinverse <- function(ainv, G, weight = 0.05, align = TRUE, tau = 1, omega = 1) {
+  if (is.null(attr(ainv, "rowNames"))) stop("expected the result of ainverse()")
+  method <- n4m_single_step(weight = weight, align = align, tau = tau, omega = omega)
+  .n4m_ginverse(n4m_run(method, kernels = list(G = G), precisions = list(A = ainv)))
 }
 
 #' Estimate a function of fitted variances with its delta standard error.

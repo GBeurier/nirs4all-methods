@@ -5,8 +5,10 @@
 #include <cmath>
 #include <numeric>
 #include <queue>
+#include <tuple>
 
 #include "core/common/linalg.hpp"
+#include "core/common/sparse.hpp"
 #include "core/common/spd.hpp"
 #include "core/mixed/reml.hpp"
 #include "internal.hpp"
@@ -370,6 +372,39 @@ void factor(Vector& K, size_t n) {
 }
 }  // namespace
 
+namespace {
+// The genomic relationship on the base of the pedigree, blended with its block.
+Vector
+blended(const Vector& A22, const Vector& G, size_t g, const Blend& blend, Mismatch& failure) {
+    double shift = 0, slope = 1;
+    if (blend.align) {
+        auto means = [&](const Vector& K) {
+            double all = 0, diagonal = 0;
+            for (size_t i = 0; i < g; ++i) {
+                all += std::accumulate(&K[i * g], &K[i * g] + g, 0.);
+                diagonal += K[i * (g + 1)];
+            }
+            return std::make_pair(all / number(g) / number(g), diagonal / number(g));
+        };
+        auto [ma, da] = means(A22);
+        auto [mg, dg] = means(G);
+        // Both spreads are mean Mendelian differences between individuals.
+        failure = Mismatch::scale;
+        require(dg - mg > 0 && da - ma > 0);
+        slope = (da - ma) / (dg - mg);
+        shift = ma - slope * mg;
+    }
+    Vector joint(G.size());
+    for (size_t i = 0; i < joint.size(); ++i)
+        joint[i] = (1 - blend.weight) * (shift + slope * G[i]) + blend.weight * A22[i];
+    failure = Mismatch::genomic;
+    size_t pivot = 0;
+    double minimum = 0;
+    mixed::validate_kernel(square(joint, g), g, true, pivot, minimum);
+    return joint;
+}
+}  // namespace
+
 n4m_status_t single_step(Vector& A,
                          const Vector& G,
                          const Indices& genotyped,
@@ -386,34 +421,10 @@ n4m_status_t single_step(Vector& A,
         for (size_t i = 0; i < g; ++i)
             for (size_t j = 0; j < g; ++j)
                 A22[i * g + j] = A[genotyped[i] * n + genotyped[j]];
-        double shift = 0, slope = 1;
-        if (blend.align) {
-            auto means = [&](const Vector& K) {
-                double all = 0, diagonal = 0;
-                for (size_t i = 0; i < g; ++i) {
-                    all += std::accumulate(&K[i * g], &K[i * g] + g, 0.);
-                    diagonal += K[i * (g + 1)];
-                }
-                return std::make_pair(all / number(g) / number(g), diagonal / number(g));
-            };
-            auto [ma, da] = means(A22);
-            auto [mg, dg] = means(G);
-            // Both spreads are mean Mendelian differences between individuals.
-            failure = Mismatch::scale;
-            require(dg - mg > 0 && da - ma > 0);
-            slope = (da - ma) / (dg - mg);
-            shift = ma - slope * mg;
-        }
-        Vector joint(G.size());
-        for (size_t i = 0; i < joint.size(); ++i)
-            joint[i] = (1 - blend.weight) * (shift + slope * G[i]) + blend.weight * A22[i];
         Vector root = A22;
         failure = Mismatch::pedigree;
         factor(root, g);
-        failure = Mismatch::genomic;
-        size_t pivot = 0;
-        double minimum = 0;
-        mixed::validate_kernel(square(joint, g), g, true, pivot, minimum);
+        Vector joint = blended(A22, G, g, blend, failure);
         if (blend.tau != 1 || blend.omega != 1) {
             auto inverse = [&](Vector K, Mismatch reason) {
                 failure = reason;
@@ -485,6 +496,90 @@ n4m_status_t single_step(Vector& A,
                         A[r * n + c] = A[c * n + r] = A[r * n + c] + part[i * m + j];
                     }
             }
+        }
+        failure = Mismatch::none;
+    });
+}
+
+n4m_status_t single_step(const Triplets& inverse,
+                         size_t n,
+                         const Vector& G,
+                         const Indices& genotyped,
+                         const Blend& blend,
+                         Triplets& result,
+                         Mismatch& failure) noexcept {
+    failure = Mismatch::none;
+    return guarded([&] {
+        const size_t g = genotyped.size(), m = n - g;
+        require(g && g <= n && area(g, g) == G.size()
+                && inverse.rows.size() == inverse.values.size()
+                && inverse.columns.size() == inverse.values.size());
+        // The genotyped individuals last, in the order of G.
+        Indices place(n, unknown);
+        for (size_t i = 0; i < g; ++i) {
+            require(genotyped[i] < n && place[genotyped[i]] == unknown);
+            place[genotyped[i]] = m + i;
+        }
+        for (size_t i = 0, next = 0; i < n; ++i)
+            if (place[i] == unknown)
+                place[i] = next++;
+        Triplets moved{{}, {}, inverse.values};
+        for (size_t e = 0; e < inverse.values.size(); ++e) {
+            require(inverse.rows[e] < n && inverse.columns[e] < n);
+            const size_t i = place[inverse.rows[e]], j = place[inverse.columns[e]];
+            moved.rows.push_back(std::max(i, j));
+            moved.columns.push_back(std::min(i, j));
+        }
+        failure = Mismatch::pedigree;
+        Vector Q(area(g, g)), A22;
+        {
+            sparse::Factor whole;
+            whole.analyse(n, moved.rows, moved.columns, g);
+            require(whole.factor(moved.values) && whole.remains() >= 1e-12);
+            A22 = whole.tail(g);
+        }
+        spd::syrk(g, g, 1, A22.data(), g, 0, Q.data(), g);
+        check(spd::inverse(A22.data(), g, g));
+        for (size_t i = 0; i < g; ++i)
+            for (size_t j = 0; j < i; ++j)
+                A22[j * g + i] = A22[i * g + j];
+        Vector P = blended(A22, G, g, blend, failure);
+        factor(P, g);
+        check(spd::inverse(P.data(), g, g));
+        if (blend.tau != 1 || blend.omega != 1) {
+            Vector both(P.size());
+            for (size_t i = 0; i < P.size(); ++i)
+                both[i] = blend.tau * P[i] + (1 - blend.omega) * Q[i];
+            factor(both, g);
+        }
+        for (size_t i = 0; i < P.size(); ++i)
+            P[i] = blend.tau * P[i] - blend.omega * Q[i];
+        Triplets out;
+        for (size_t e = 0; e < moved.values.size(); ++e)
+            if (moved.columns[e] >= m)
+                P[(moved.rows[e] - m) * g + moved.columns[e] - m] += moved.values[e];
+            else {
+                out.rows.push_back(std::max(inverse.rows[e], inverse.columns[e]));
+                out.columns.push_back(std::min(inverse.rows[e], inverse.columns[e]));
+                out.values.push_back(moved.values[e]);
+            }
+        for (size_t i = 0; i < g; ++i)
+            for (size_t j = 0; j <= i; ++j) {
+                out.rows.push_back(std::max(genotyped[i], genotyped[j]));
+                out.columns.push_back(std::min(genotyped[i], genotyped[j]));
+                out.values.push_back(P[i * g + j]);
+            }
+        // By row, then column.
+        Indices by(out.values.size());
+        std::iota(by.begin(), by.end(), size_t{0});
+        std::sort(by.begin(), by.end(), [&](size_t a, size_t b) {
+            return std::tie(out.rows[a], out.columns[a]) < std::tie(out.rows[b], out.columns[b]);
+        });
+        result = {};
+        for (size_t e : by) {
+            result.rows.push_back(out.rows[e]);
+            result.columns.push_back(out.columns[e]);
+            result.values.push_back(out.values[e]);
         }
         failure = Mismatch::none;
     });

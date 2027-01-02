@@ -2350,9 +2350,9 @@ n4m_two_stage <- function(fixed = "trial", random = "~ vm(genotype, K)", stage_v
 .n4m_method_roles <- c(.n4m_method_roles, list("models.mixed.mixed_model" = c("regressor")))
 .n4m_method_constructors <- c(.n4m_method_constructors, c("models.mixed.mixed_model" = "n4m_mixed_model"))
 #' @export
-n4m_mixed_model <- function(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL) {
+n4m_mixed_model <- function(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL, knot.points = NULL) {
   .n4m_formula_estimator("models.mixed.mixed_model", c("regressor"), list(fixed = fixed, random = random, residual = residual, reml = reml, lower = lower, upper = upper, equations = equations, rhs = rhs, start = start, max_iter = max_iter, memory_limit = memory_limit),
-                         data, kernels, weights, tables)
+                         data, kernels, weights, tables, knot.points)
 }
 
 .n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.candidate_rank" = c("generic")))

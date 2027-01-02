@@ -38,6 +38,17 @@ Vector relationship(Inputs& in, const string& name, Strings& keys) {
     }
     return K;
 }
+// One row per entry: row, column and value.
+void report_inverse(Result& result, const g::Triplets& inverse) {
+    Vector entries;
+    entries.reserve(3 * inverse.values.size());
+    for (size_t e = 0; e < inverse.values.size(); ++e)
+        entries.insert(entries.end(),
+                       {static_cast<double>(inverse.rows[e]),
+                        static_cast<double>(inverse.columns[e]),
+                        inverse.values[e]});
+    result.set_double_matrix("inverse", entries, static_cast<int64_t>(inverse.values.size()), 3);
+}
 }  // namespace
 
 n4m_status_t run_pedigree(n4m_context_t*, const Params& p, const FitInputs& raw, Result** out) {
@@ -118,14 +129,7 @@ n4m_status_t run_pedigree(n4m_context_t*, const Params& p, const FitInputs& raw,
         g::Triplets inverse;
         require(g::inverse_kinship(tree, kin.mendelian, inverse) == N4M_OK,
                 "pedigree inverse failed");
-        Vector entries;
-        for (size_t e = 0; e < inverse.values.size(); ++e)
-            entries.insert(entries.end(),
-                           {static_cast<double>(inverse.rows[e]),
-                            static_cast<double>(inverse.columns[e]),
-                            inverse.values[e]});
-        result->set_double_matrix(
-            "inverse", entries, static_cast<int64_t>(inverse.values.size()), 3);
+        report_inverse(*result, inverse);
     }
     *out = result.release();
     return N4M_OK;
@@ -192,7 +196,16 @@ run_parent_probabilities(n4m_context_t*, const Params& p, const FitInputs& raw, 
 n4m_status_t run_single_step(n4m_context_t*, const Params& p, const FitInputs& raw, Result** out) {
     Inputs in(raw);
     Strings names, markers;
-    auto A = relationship(in, "A", names);
+    Vector A;
+    g::Triplets inverse;
+    const auto* sparse = in.take(N4M_NAMED_PRECISION, "A");
+    if (sparse) {
+        Field individuals;
+        auto P = precision(*sparse, individuals);
+        names = individuals.levels;
+        inverse = {std::move(P.rows), std::move(P.columns), std::move(P.values)};
+    } else
+        A = relationship(in, "A", names);
     const auto G = relationship(in, "G", markers);
     in.finish();
     Map index;
@@ -209,10 +222,15 @@ n4m_status_t run_single_step(n4m_context_t*, const Params& p, const FitInputs& r
     blend.tau = p.get_double("tau");
     blend.omega = p.get_double("omega");
     g::Mismatch failure;
-    const auto status = g::single_step(A, G, genotyped, blend, failure);
+    g::Triplets combined;
+    const auto status =
+        sparse ? g::single_step(inverse, names.size(), G, genotyped, blend, combined, failure)
+               : g::single_step(A, G, genotyped, blend, failure);
     require(
         failure != g::Mismatch::pedigree,
-        "the pedigree relationship of the genotyped individuals is singular, keep one plant per clone");
+        sparse
+            ? "the sparse inverse A is not positive definite"
+            : "the pedigree relationship of the genotyped individuals is singular, keep one plant per clone");
     require(failure != g::Mismatch::scale,
             "align needs different genotyped individuals in both relationships");
     require(
@@ -221,7 +239,10 @@ n4m_status_t run_single_step(n4m_context_t*, const Params& p, const FitInputs& r
     require(status == N4M_OK, "single-step relationship failed");
     auto result = std::make_unique<Result>();
     result->set_string_vector("ids", names);
-    square(*result, "relationship", A, names.size());
+    if (sparse)
+        report_inverse(*result, combined);
+    else
+        square(*result, "relationship", A, names.size());
     *out = result.release();
     return N4M_OK;
 }

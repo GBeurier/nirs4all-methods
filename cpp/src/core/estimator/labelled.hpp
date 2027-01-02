@@ -2,6 +2,8 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <memory>
 #include <numeric>
 #include <set>
 #include <sstream>
@@ -12,6 +14,7 @@
 #include "core/common/spd.hpp"
 #include "core/genomic/calls.hpp"
 #include "core/mixed/formula.hpp"
+#include "core/mixed/spline.hpp"
 #include "generated_factories.hpp"
 #include "state_io.hpp"
 
@@ -98,10 +101,15 @@ struct Inputs {
                 throw std::invalid_argument("unused named input '" + kv.first.second + "'");
     }
 };
+struct Observations {
+    Codes codes;
+    const n4m_matrix_view_t* x = nullptr;
+};
 struct Field {
     Strings levels, columns;
     Map codes;
     Vector table, means, points;
+    Vector knots;  // given for spl, used during the fit only
     size_t width = 1;
     double low = 0, high = 0;
     void index() {
@@ -112,11 +120,52 @@ struct Field {
     bool factor() const {
         return !levels.empty();
     }
+    // Keep the distinct values of a covariate, the default points of a prediction.
+    void observe(const Observations& obs) {
+        if (!points.empty())
+            return;
+        std::set<double> seen;
+        for (size_t i = 0; i < static_cast<size_t>(obs.x->rows); ++i)
+            seen.insert(value(*obs.x, i));
+        points.assign(seen.begin(), seen.end());
+    }
+    // The covariate behind the levels of dev(x), empty for other fields.
+    string source(const string& key) const {
+        return factor() && !points.empty() ? key.substr(4, key.size() - 5) : "";
+    }
 };
-struct Observations {
-    Codes codes;
-    const n4m_matrix_view_t* x = nullptr;
-};
+// The shortest usual writing of a number that gives it back.
+inline string text(double x) {
+    std::ostringstream out;
+    out << std::setprecision(15) << x;
+    if (std::stod(out.str()) != x) {
+        out.str("");
+        out << std::setprecision(17) << x;
+    }
+    return out.str();
+}
+// Points closer together than this part of the range count as one, as in the
+// ASReml-R option spline.step.
+constexpr double spline_step = 1e-4;
+inline Vector distinct(Vector x) {
+    std::sort(x.begin(), x.end());
+    const double step = spline_step * (x.back() - x.front());
+    Vector out{x.front()};
+    for (double z : x)
+        if (z - out.back() > step)
+            out.push_back(z);
+    return out;
+}
+// Level of x in dev(x), SIZE_MAX for a point that was not fitted.
+inline size_t nearest(const Vector& points, double x) {
+    const auto above = std::upper_bound(points.begin(), points.end(), x);
+    const auto j = static_cast<size_t>(above - points.begin());
+    const double step = spline_step * (points.back() - points.front());
+    size_t best = j ? j - 1 : 0;
+    if (j && j < points.size() && points[j] - x < x - points[j - 1])
+        best = j;
+    return std::abs(points[best] - x) <= step ? best : SIZE_MAX;
+}
 using Row = std::map<string, Vector>;
 using Fields = std::map<string, Field>;
 using Batch = std::map<string, Observations>;
@@ -175,6 +224,54 @@ inline void decode(const Named& v, Field& f, Observations& obs, bool training, b
         }
     }
 }
+// Add the ids of a relationship to the levels of its factor, which must all be
+// present. Gives the level of each id.
+inline Codes extend(const Named& v, Field& f) {
+    const auto names = labels(v.row_ids, v.n_row_ids);
+    Codes level;
+    for (const auto& id : names) {
+        const auto [it, added] = f.codes.emplace(id, f.levels.size());
+        if (added)
+            f.levels.push_back(id);
+        level.push_back(it->second);
+    }
+    if (names.size() < f.levels.size()) {
+        const std::set<string> known(names.begin(), names.end());
+        for (const auto& l : f.levels)
+            require(known.count(l), "missing kernel row ", l, " in ", v.name);
+    }
+    return level;
+}
+// Entries of an inverse relationship, as row, column and value.
+inline m::Precision precision(const Named& v, Field& f) {
+    const auto level = extend(v, f);
+    const auto& x = *v.matrix;
+    m::Precision P{level.size(), {}, {}, {}};
+    std::vector<std::pair<size_t, size_t>> pairs;
+    for (int64_t e = 0; e < x.rows; ++e) {
+        size_t place[2];
+        for (size_t side = 0; side < 2; ++side) {
+            const double i = value(x, static_cast<size_t>(e), side);
+            require(i >= 0 && i < static_cast<double>(level.size()) && i == std::floor(i),
+                    "row ",
+                    e + 1,
+                    " of the sparse inverse ",
+                    v.name,
+                    " does not point to one of its ids, counted from 0");
+            place[side] = level[static_cast<size_t>(i)];
+        }
+        const double entry = value(x, static_cast<size_t>(e), 2);
+        require(std::isfinite(entry), "nonfinite entry in the sparse inverse ", v.name);
+        P.rows.push_back(std::max(place[0], place[1]));
+        P.columns.push_back(std::min(place[0], place[1]));
+        P.values.push_back(entry);
+        pairs.emplace_back(P.rows.back(), P.columns.back());
+    }
+    std::sort(pairs.begin(), pairs.end());
+    const auto twice = std::adjacent_find(pairs.begin(), pairs.end());
+    require(twice == pairs.end(), "the sparse inverse ", v.name, " gives one pair twice");
+    return P;
+}
 inline Row row_at(const Batch& b, const Fields& fields, size_t i) {
     Row row;
     for (auto& [key, v] : b) {
@@ -210,13 +307,15 @@ inline Codes selected(const Atom& a, const Field& f) {
     return out;
 }
 // Store the recurrence fitted to the training abscissae. Prediction never
-// recomputes an orthogonal basis on the new batch.
+// recomputes an orthogonal basis on the new batch. A spline keeps its knots in
+// alpha.
 struct Basis {
     string name, fn;
     size_t first = 0, width = 1;
     double power = 1, offset = 0;
     Vector weights, alpha, beta, scale;
     Codes keep;
+    std::shared_ptr<const m::Spline> spline;
     Vector eval(const Row& row, const Field& f) const {
         const auto& v = row.at(name);
         if (!f.factor()) {
@@ -225,6 +324,8 @@ struct Basis {
                 return {1., (x - offset) / power};
             if (fn == "pow")
                 return {std::pow(x + offset, power)};
+            if (fn == "spl")
+                return spline->at(x);
             if (fn != "pol" && fn != "leg")
                 return v;
             x = 2 * ((x - f.low) / (f.high - f.low)) - 1;
@@ -271,13 +372,38 @@ struct Basis {
         if (fn == "lin" || fn == "at" || fn == "C" || fn == "con" || fn == "mbf") {
             if (!n)
                 a.error("requires a factor");
-        } else if (fn == "pol" || fn == "leg" || fn == "pow" || fn == "grp") {
+        } else if (fn == "pol" || fn == "leg" || fn == "pow" || fn == "grp" || fn == "spl") {
             if (n || (fn != "grp" && f.width != 1))
                 a.error("requires numeric data with the appropriate width");
         } else if (!fn.empty())
             a.error("variance structure in fixed formula");
         if (fn == "lin")
             return;
+        if (fn == "spl") {
+            const double k = m::number(a.arg("k", "50"), a.column);
+            if (k < 3 || k != std::floor(k))
+                a.error("a spline needs 3 knots or more");
+            f.observe(obs);
+            if (const auto* v = in.take(2, "knot.points." + a.name)) {
+                for (size_t i = 0; i < static_cast<size_t>(v->matrix->rows); ++i)
+                    f.knots.push_back(value(*v->matrix, i));
+                for (double z : f.knots)
+                    require(std::isfinite(z), "nonfinite knot of ", a.name);
+                f.knots = distinct(f.knots);
+            }
+            alpha = f.knots.empty() ? distinct(f.points) : f.knots;
+            if (f.knots.empty() && static_cast<double>(alpha.size()) > k) {
+                alpha.resize(static_cast<size_t>(k));
+                for (size_t j = 0; j < alpha.size(); ++j)
+                    alpha[j] = f.low + (f.high - f.low) * static_cast<double>(j) / (k - 1);
+            }
+            if (alpha.size() < 3)
+                a.error("a spline needs 3 distinct values or more");
+            width = alpha.size() - 2;
+            require(width <= 2048, "too many knots");
+            spline = std::make_shared<m::Spline>(alpha);
+            return;
+        }
         if (fn == "mbf") {
             width = f.width;
             return;
@@ -310,12 +436,7 @@ struct Basis {
             first = t < 0 ? 1 : 0;
             width = static_cast<size_t>(std::abs(t)) + 1 - first;
             size_t count = static_cast<size_t>(obs.x->rows);
-            if (f.points.empty()) {
-                std::set<double> points;
-                for (size_t i = 0; i < count; ++i)
-                    points.insert(value(*obs.x, i));
-                f.points.assign(points.begin(), points.end());
-            }
+            f.observe(obs);
             // Both bases have the leading coefficients of the normalized Legendre
             // polynomials, so that a shared variance does not depend on the number of rows.
             double lead = 1;
@@ -407,6 +528,8 @@ struct FixedDesign {
                 vars.insert(a.label);
             for (auto& a : term) {
                 auto& f = fields.at(a.name);
+                if (a.function == "spl" || !f.source(a.name).empty())
+                    a.error("belongs to the random formula, beside the fixed covariate");
                 auto rest = vars;
                 rest.erase(a.label);
                 if (a.diagonal || !a.structure.empty())

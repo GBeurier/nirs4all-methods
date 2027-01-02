@@ -212,6 +212,39 @@ def test_single_step(tau: float, omega: float) -> None:
     close(same["relationship"], A)
 
 
+@pytest.mark.parametrize(("tau", "omega"), [(1, 1), (0.8, 0.6), (0, 0)])
+def test_single_step_of_the_sparse_inverse(tau: float, omega: float) -> None:
+    """The inverse of the combined relationship, which a mixed model takes as it is."""
+    rng = np.random.default_rng(8)
+    tree = run(random_pedigree(rng, 40), inverse=True)
+    ids = np.array(tree["ids"])
+    k = np.array([33, 7, 11, 29, 3, 14, 25])
+    M = rng.normal(size=(7, 20))
+    kernels = {"G": (ids[k], M @ M.T / 20)}
+    method = SingleStep(weight=0.1, tau=tau, omega=omega)
+    whole = method.run(kernels={"A": (ids, tree["relationship"]), **kernels})
+    sparse = method.run(precisions={"A": (ids, tree["inverse"])}, kernels=kernels)
+    assert sparse["ids"] == whole["ids"]
+    assert "relationship" not in sparse
+    i, j = sparse["inverse"][:, :2].astype(int).T
+    assert np.all(np.diff(i * 40 + j) > 0)
+    P = np.zeros((40, 40))
+    P[i, j] = P[j, i] = sparse["inverse"][:, 2]
+    assert_allclose(np.linalg.inv(P), whole["relationship"], atol=1e-10)
+    g = ids[rng.integers(40, size=90)]
+    y = rng.normal(size=90)
+    means = [
+        MixedModel(random="vm(g,H)", lower=[1, 0.5], upper=[1, 0.5])
+        .fit(y=y, data={"g": g}, **inputs)
+        .query("predict", classify="g")["mean"]
+        for inputs in (
+            {"kernels": {"H": (ids, whole["relationship"])}},
+            {"precisions": {"H": (ids, sparse["inverse"])}},
+        )
+    ]
+    assert_allclose(means[0], means[1], atol=1e-9)
+
+
 def test_relationship_enters_a_mixed_model() -> None:
     out = run(
         [("a", "0", "0"), ("b", "0", "0"), ("x", "a", "b"), ("y", "a", "b", np.inf)]
@@ -245,6 +278,11 @@ def test_single_step_refused() -> None:
     with pytest.raises(N4MError, match="singular"):
         SingleStep().run(
             kernels={"A": (ids, clones["relationship"]), "G": (ids, np.eye(3))}
+        )
+    entries = np.array([[0.0, 0, 1], [1, 0, 2], [1, 1, 1], [2, 2, 1]])
+    with pytest.raises(N4MError, match="sparse inverse A is not positive definite"):
+        SingleStep().run(
+            precisions={"A": (ids, entries)}, kernels={"G": (ids[:2], np.eye(2))}
         )
     # Alignment can take more from G than its smallest eigenvalue.
     G = np.array([[2.0, 4.0], [4.0, 10.0]]) / 3

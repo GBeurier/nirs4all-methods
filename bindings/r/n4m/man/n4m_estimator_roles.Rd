@@ -2,6 +2,7 @@
 \alias{n4m_estimator_roles}
 \alias{n4m_estimator_query}
 \alias{ainverse}
+\alias{hinverse}
 \alias{vpredict}
 \alias{n4m_estimator_fit}
 \alias{n4m_estimator_fit.n4m_estimator}
@@ -41,6 +42,8 @@ n4m_estimator_query(object, operation, X = NULL, factors = NULL,
 vpredict(object, formula)
 
 ainverse(pedigree, selfed = NULL, groups = 0L, mgs = FALSE, selfing = 0)
+
+hinverse(ainv, G, weight = 0.05, align = TRUE, tau = 1, omega = 1)
 
 \method{predict}{n4m_regressor}(object, newdata = NULL, ...)
 
@@ -111,6 +114,12 @@ a matrix with the columns row, column and value, counted from zero.}
 \item{pedigree}{Data frame whose columns are the individual, its father and its mother, or its maternal grandsire with mgs.}
 
 \item{selfed}{Selfed generations of each individual, \code{Inf} for a doubled haploid.}
+
+\item{ainv}{Result of \code{ainverse()}.}
+
+\item{G}{Genomic relationship of the genotyped individuals, with their names.}
+
+\item{weight, align, tau, omega}{Options of \code{n4m_single_step()}.}
 
 \item{mgs, selfing}{Options \code{maternal_grandsire} and \code{selfing} of \code{n4m_pedigree()}.}
 

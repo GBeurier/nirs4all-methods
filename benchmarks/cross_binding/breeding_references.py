@@ -34,6 +34,7 @@ PROFILES = {
     "numpy-mixed-slopes",
     "r-sommer-animal",
     "r-nlme-field",
+    "r-mgcv-spline",
     "numpy-mixed-field",
     "r-sommer-hybrid",
     "numpy-hybrid-dense",
@@ -190,6 +191,18 @@ def design(ref: str, seed: int) -> tuple[dict, dict, dict]:
             }
         query = {"data": {**data}}
         return params, {"y": y[keep], "data": data}, query
+    if ref == "r-mgcv-spline":
+        # A range of 9 keeps the unit of the bending variance of mgcv.
+        sites = np.linspace(0, 9, 12 if second else 10)
+        x = np.repeat(sites, 8)[rng.permutation(8 * len(sites))]
+        y = np.sin(x / 2) + x / 5 + rng.normal(0, 0.4, len(x))
+        keep = rng.permutation(len(x))[: len(x) - 5]
+        keep = np.r_[keep, [np.argmin(x), np.argmax(x)]]
+        return (
+            {"fixed": "x", "random": "spl(x)"},
+            {"y": y[keep], "data": {"x": x[keep]}},
+            {"data": {"x": np.linspace(0, 9, 31)}},
+        )
     if ref == "numpy-mixed-slopes":
         g = np.arange(63 if second else 66) % 6
         x = rng.normal(size=g.size)
@@ -434,6 +447,8 @@ def native(model: Any, ref: str, inputs: dict, query: dict) -> dict:
                 likelihood_per_df=fit["likelihood"] / (len(inputs["y"]) - fit["rank"]),
             )
         return result
+    if ref == "r-mgcv-spline":
+        return {"variance": fit["variance"], **{k: q[k] for k in ("mean", "std_error")}}
     if ref == "r-nlme-field":
         df = len(inputs["y"]) - fit["rank"]
         return {

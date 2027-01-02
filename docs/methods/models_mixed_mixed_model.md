@@ -18,7 +18,7 @@ predictions = model.query("predict", classify="genotype")
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2353).
+**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL, knot.points = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2353).
 
 ```r
 library(n4m)
@@ -114,6 +114,7 @@ polynomial basis. A relationship can be given by its sparse inverse, as
 for the animal model of a large pedigree. Use dsum for trial-specific residual variances,
 and ar1 on the row and the column of a field when neighbouring plots resemble each other.
 Use cbind responses to model the covariance between traits measured on a plot.
+Add spl of a covariate for a smooth curve around a straight line.
 
 For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
 $j$. Its random coefficients $u_j$ have mean zero and covariance $a_j K_j$, where $a_j$
@@ -139,6 +140,12 @@ $s\rho^d\phi^h$ with $|\rho|,|\phi|<1$. The inverse of $\rho^d$ along an axis is
 tridiagonal, whatever the gaps between the occupied positions. The inverse for the
 grid is the Kronecker product of the two, and a position without a plot is one more
 unknown of the equations.
+A spline is the straight line plus $\Delta(\Delta^T\Delta)^{-1}R^{1/2}u$ at the knots. The
+independent effects $u$ share the variance $a_j$, $\Delta$ takes second divided differences of
+the values at the knots, and $b^TRb$ is the integral of the squared second derivative for
+second derivatives $b$ at the inner knots. This random part has the natural cubic
+smoothing spline as its prediction, with smoothing parameter $e/a_j$. The integral uses a
+scale on which the knots range over 9, and a cubic joins the knots.
 For a structured term ordered by genotype then trial, replace $a_j K_j$ throughout
 by $K_j \otimes G_j$, where $G_j$ is the trial covariance. In a factor model
 $G_j=LL^T+D$ with loadings $L$ and diagonal specific variances $D$. Reduced rank
@@ -169,7 +176,7 @@ The live R comparisons use sleepstudy, oats, crossed effects, nested groups and 
 network. The largest scaled component difference was 2.12e-7. An animal model with
 ancestors without records agrees with sommer on every variance and animal effect.
 The published spatial analyses of a barley trial are reproduced with a likelihood within
-0.0002. Avoid unreplicated designs with indistinguishable sources of variation and binary
+0.0002, and a spline gives the curve of mgcv. Avoid unreplicated designs with indistinguishable sources of variation and binary
 responses. Standard errors condition on the fitted variance model.
 Kernel export requires permission to include training information.
 

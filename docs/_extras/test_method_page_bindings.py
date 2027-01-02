@@ -171,7 +171,7 @@ def test_r_and_javascript_take_the_parameters_of_the_table() -> None:
         for language, found in sources.items():
             labelled = method["estimator"]["kind"] == "estimator" and method["estimator"].get("x_required") is False
             if language == "R" and labelled:
-                for fit_input in ("data", "kernels", "weights", "tables"):
+                for fit_input in ("data", "kernels", "weights", "tables", "knot.points"):
                     assert found.pop(fit_input) is None
             if found.keys() != table.keys():
                 problems.append(f"{key} {language}: names {sorted(found.keys() ^ table.keys())}")

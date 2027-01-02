@@ -24,6 +24,10 @@ parity:
       version: "3.1-168"
       function: "lme and gls"
       doi_or_url: "https://cran.r-project.org/package=nlme"
+    - library: "mgcv"
+      version: "1.9-3"
+      function: "gam"
+      doi_or_url: "https://cran.r-project.org/package=mgcv"
     - library: "sommer"
       version: "4.5.32"
       function: "mmes"
@@ -78,6 +82,14 @@ parity:
       output: "REML variance, correlations, likelihood, means, standard errors and prediction error variances."
       metric: "Absolute error below 1e-5 for estimates against nlme and 1e-7 for log likelihood per residual degree of freedom, relative error below 1e-10 against the covariance."
       test: "benchmarks/cross_binding/tests/test_breeding_references.py:test_breeding_reference"
+    - id: "mixed_spline"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "mgcv::gam with the cubic regression spline of Wood (2017) and REML in a separate R process."
+      scenario: "One smooth curve of a covariate with 10 or 12 distinct values and unequal repetitions, predicted at 31 values."
+      output: "REML variances, curve and standard errors."
+      metric: "Absolute error below 1e-5."
+      test: "benchmarks/cross_binding/tests/test_breeding_references.py:test_breeding_reference"
 bench:
   bench_id: "models.mixed.mixed_model"
   registry_entry: null
@@ -87,6 +99,7 @@ bindings: {}
 publications:
   - "Bates et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. [DOI](https://doi.org/10.18637/jss.v067.i01)."
   - "Covarrubias-Pazaran (2016). Genome-Assisted Prediction of Quantitative Traits Using the R Package sommer. [DOI](https://doi.org/10.1371/journal.pone.0156744)."
+  - "Verbyla et al. (1999). The Analysis of Designed Experiments and Longitudinal Data by Using Smoothing Splines. [DOI](https://doi.org/10.1111/1467-9876.00154)."
 notes: "Fit a Gaussian linear mixed model to labelled observations by REML or ML, then estimate means and contrasts."
 c_surface: "none"
 estimator:

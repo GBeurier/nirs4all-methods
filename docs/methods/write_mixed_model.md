@@ -392,6 +392,49 @@ intercepts and slopes for sleepstudy with lme4 using
 `(1 | Subject) + (0 + Days | Subject)`. They also compare trial errors
 with `nlme::varIdent(form = ~1 | trial)` and hybrid predictions with sommer.
 
+## Let a curve bend with the data
+
+`spl(x)` adds a cubic smoothing spline to a straight line. The data choose
+the smoothness, through the variance of the term. Put `x` in the fixed
+formula for the line and `spl(x)` in the random formula for the bends.
+
+```r
+fit <- n4m_mixed_model(circumference ~ age,
+                       random = ~Tree + age:Tree + spl(age) + spl(age):Tree,
+                       data = orange)
+predict(fit, classify = "age", covariates = list(age = seq(100, 1600, 100)))
+```
+
+Each tree then has its own line and its own curve around the common ones.
+Python takes the same formulas.
+
+| Random term | Meaning |
+|---|---|
+| `spl(x)` | One smooth curve |
+| `spl(x):genotype` | One curve for each genotype, sharing one variance |
+| `at(trial):spl(x)` | One curve for each trial, with a variance for each |
+| `at(trial, "North"):spl(x)` | A curve in one trial only |
+| `dev(x)` | An independent effect for each value of `x`, around the curve |
+| `spl(x):z`, `spl(x):spl(z)` | Curves that change with a second covariate |
+
+- The knots are the distinct values of `x`, up to 50 of them. With more
+  values, 50 knots spread evenly over the range. Write `spl(x, 20)` to change
+  this number, or give the knots as `knot.points = list(x = c(0, 5, 9))`. In
+  Python use `covariates={"knot.points.x": [0, 5, 9]}`. Three knots are the
+  minimum.
+- The variance refers to a range of 9 between the first and the last knot,
+  as in ASReml-R. It stays the same when `x` changes its unit.
+- Beyond the knots the curve continues as a straight line.
+- `dev(x)` is part of the prediction when `classify` names `x`. At a value
+  without data it is zero, and its variance enters the standard error.
+- Splines work with correlated plots, `us`, `fa` and the other covariances in
+  other terms. A spline inside a covariance, as in `us(trait):spl(x)`, is not
+  available.
+
+The tests repeat the published fits for the growth of orange trees in the
+ASReml-R manual (section 7.9) and for a wheat field smoothed in two directions
+in the vignette of asremlPlus.
+
 ## Predict a hybrid from two parent pools
 
 Four mothers and four fathers give sixteen possible single crosses. Withhold
@@ -517,6 +560,21 @@ rule for a full relationship applies instead. Other relationships of the same
 model must be positive definite and hold every level before the fit. Above 4,000 rows
 `classify` returns the error of each row without the table of differences.
 Fixed effects are not sparse: put factors with thousands of levels in `random`.
+
+When some individuals have marker data, `SingleStep` joins their genomic
+relationship `G` to the sparse inverse. The result goes into `precisions` in
+the same way. In R use `hinv <- hinverse(ainv, G)` and `vm(id, hinv)`.
+
+```python
+joint = SingleStep().run(
+    precisions=dict(A=(tree["ids"], tree["inverse"])),
+    kernels=dict(G=(genotyped, G)))
+fit = MixedModel(random="vm(id,H)").fit(
+    y=y, data=data, precisions=dict(H=(joint["ids"], joint["inverse"])))
+```
+
+Time grows with the cube of the number of genotyped individuals, a few
+thousand are practical.
 
 | ASReml-R `ainverse` | `Pedigree` |
 |---|---|
@@ -682,6 +740,7 @@ formula never run as host code.
 | `weights="precision"` | A data column name or a positive vector |
 | `na.action` | Missing y is omitted, missing covariates are refused |
 | `G.param` | Use init, start, lower, upper, equations and rhs |
+| `spl(x, k)`, `dev(x)` and `knot.points` | Same calls. `knot.points` is an argument of the fit |
 | `family` | Gaussian response with identity link only |
 | `predict(fit,classify="genotype")` | Same call, with the grid and covariance in the result |
 | `ainverse(pedigree)` and `vm(id,ainv)` | Same calls, see [large pedigrees](#fit-large-pedigrees-with-the-sparse-inverse) |
@@ -790,8 +849,8 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 | `cbind(...)` | Available for multiple numeric responses | Incomplete traits against dense GLS |
 | `trait` | Available for response factor in cbind models | Trait means, errors and printed component order |
 | `mv` | Recognised, not available yet | Syntax and refusal |
-| `spl(x, k)` | Recognised, not available yet | Syntax and refusal |
-| `dev(x)` | Recognised, not available yet | Syntax and refusal |
+| `spl(x, k)` | Available for random part of a cubic spline | Published orange tree and wheat field fits, definition of the curve |
+| `dev(x)` | Available for independent effect of each value of a covariate | Published orange tree and wheat field fits |
 | `ma(obj)` | Recognised, not available yet | Syntax and refusal |
 | `str(form, vmodel)` | Available for correlated intercept and slope | lme4 correlated slopes and origin invariance |
 | `own(obj, fun, init, type, con)` | Recognised, not available yet | Syntax and refusal |

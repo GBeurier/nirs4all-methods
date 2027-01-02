@@ -429,7 +429,7 @@ n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 1.0)
-n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)
+n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL, knot.points = NULL)
 n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none")
 n4m_mb_pls_standardized_simpls(n_components = 2L, scale_y = FALSE, preset = "none")
 n4m_mir_pls(n_components = 2L)
@@ -866,6 +866,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{kernel_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kernels}{Native parameter (named relationships); defaults come from the n4m manifest.}
 \item{kind}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{knot.points}{Native parameter (named list of numeric vectors, one per spline covariate); defaults come from the n4m manifest.}
 \item{l1_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lag_bounds}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{lags}{Native parameter (int); defaults come from the n4m manifest.}

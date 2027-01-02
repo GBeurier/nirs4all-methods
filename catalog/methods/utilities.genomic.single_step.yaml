@@ -53,7 +53,7 @@ estimator:
   adapter: "single_step"
   roles: "[generic]"
   x_required: false
-  named_inputs: "[kernels]"
+  named_inputs: "[kernels, precisions]"
   params:
     - name: "weight"
       type: "double"

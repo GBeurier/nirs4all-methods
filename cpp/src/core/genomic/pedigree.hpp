@@ -56,4 +56,14 @@ enum class Mismatch { none, pedigree, scale, genomic };
 // replaces A. O(n^2*g) work and at most 3*(n-g)*g + 128*n + 4*g*g doubles.
 n4m_status_t single_step(
     Vector& A, const Vector& G, const Indices& genotyped, const Blend&, Mismatch& failure) noexcept;
+// The same from the inverse of A to the inverse of the result, without a full
+// relationship. The inverse of the pedigree block is what elimination of the
+// others leaves. A few g*g doubles and the factor of the inverse.
+n4m_status_t single_step(const Triplets& inverse,
+                         size_t n,
+                         const Vector& G,
+                         const Indices& genotyped,
+                         const Blend&,
+                         Triplets& result,
+                         Mismatch& failure) noexcept;
 }  // namespace n4m::core::genomic

@@ -73,7 +73,7 @@ COMMON_EXPORTS = [
     "export(n4m_estimator_inverse_transform)",
     "export(n4m_fit_result)",
     "export(n4m_estimator_query)",
-    "export(ainverse)", "export(vpredict)",
+    "export(ainverse)", "export(hinverse)", "export(vpredict)",
     "export(n4m_manifest_json)",
     "export(n4m_output_columns)",
     "export(n4m_constructor)",
@@ -149,11 +149,11 @@ def render_r(manifest: dict) -> str:
                     f'.n4m_method_constructors <- c(.n4m_method_constructors, c("{m["method_id"]}" = "{constructor_name(m)}"))',
             ]
         if labelled_formula(m):
-            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
+            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL, knot.points = NULL"
             out += [
                     "#' @export", f"{constructor_name(m)} <- function({args}) {{",
                     f'  .n4m_formula_estimator("{m["method_id"]}", c({roles}), list({values}),',
-                    "                         data, kernels, weights, tables)", "}"]
+                    "                         data, kernels, weights, tables, knot.points)", "}"]
             continue
         out += [
             "",
@@ -182,7 +182,7 @@ def render_rd(manifest: dict) -> str:
     for m in methods:
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in m["params"])
         if labelled_formula(m):
-            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
+            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL, knot.points = NULL"
         lines.append(f"{constructor_name(m)}({args})")
     lines += [
         "}",
@@ -192,6 +192,7 @@ def render_rd(manifest: dict) -> str:
     if any(map(labelled_formula, methods)):
         seen.update(data="labelled observations", kernels="named relationships",
                     weights="positive relative precisions", tables="keyed numeric matrices")
+        seen["knot.points"] = "named list of numeric vectors, one per spline covariate"
     for m in methods:
         for p in m["params"]:
             seen.setdefault(p["name"], p["type"])

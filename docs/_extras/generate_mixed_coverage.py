@@ -39,6 +39,8 @@ CHECKS = {
     "ar1v": "Same fit as ar1 and published barley trial",
     "pol": "Least squares and dense random regression",
     "leg": "Least squares and dense random regression",
+    "spl": "Published orange tree and wheat field fits, definition of the curve",
+    "dev": "Published orange tree and wheat field fits",
     "pow": "Quadratic least squares",
 }
 
