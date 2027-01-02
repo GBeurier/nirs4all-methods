@@ -233,6 +233,15 @@ set_tests_properties(n4m_serialized_pipeline_inspect_tests PROPERTIES
 # static link resolves hidden symbols and (per n4m_targets.cmake) already
 # carries the optional OpenMP/BLAS/CUDA deps.
 if(TARGET n4m_c_static)
+    add_executable(n4m_approximate_core_tests test_approximate_core.cpp)
+    target_link_libraries(n4m_approximate_core_tests PRIVATE n4m_c_static)
+    target_include_directories(n4m_approximate_core_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/cpp/src
+        ${PROJECT_BINARY_DIR}/generated)
+    n4m_add_warnings(n4m_approximate_core_tests)
+    add_test(NAME n4m_approximate_core_tests COMMAND n4m_approximate_core_tests)
+    set_tests_properties(n4m_approximate_core_tests PROPERTIES LABELS "parity" TIMEOUT 45)
+
     add_executable(n4m_genomic_core_tests test_genomic_core.cpp)
     target_link_libraries(n4m_genomic_core_tests PRIVATE n4m_c_static)
     target_include_directories(n4m_genomic_core_tests PRIVATE
