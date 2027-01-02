@@ -69,6 +69,9 @@ def test_every_public_entry_has_one_anchor_and_one_class() -> None:
     assert "Faulty reference" not in html
     assert "wavelet-wden-matlab-runtime-gap" in page["internal_anchors"]
     assert "matlab-wden" not in html
+    assert "mixed-asreml-manual-components" in anchors
+    assert "ASReml-R 4.2 · models.mixed.mixed_model · software not run" in html
+    assert "oats and Slate Hall" in html
     assert displayed["rosa-multiblock-response-mean-recycling"] == "faulty"
     assert displayed["r-multiblock-rosa-precision"] == "rounding"
     assert displayed["cppls-pls-uncentred-canonical-responses"] == "faulty"

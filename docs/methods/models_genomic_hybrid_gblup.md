@@ -131,6 +131,10 @@ The native crosses calculation uses the generic labelled role interface.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/crosses.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
+## Qualification
+
+Comparison with [sommer::mmes 4.5.32](https://doi.org/10.1371/journal.pone.0156744).
+
 ## Catalog note
 
 Predict single crosses with two parental additive relationships and their product.

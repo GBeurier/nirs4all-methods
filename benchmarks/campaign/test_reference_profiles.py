@@ -135,3 +135,54 @@ def test_trimmed_ridge_preserves_an_instrument_offset() -> None:
     )
     assert params["ridge"] > 0
     np.testing.assert_allclose(reference()["transform"], 0.02, atol=1e-14, rtol=0)
+
+
+def test_extended_reference_coverage() -> None:
+    from extended import designs
+    from reference_routes import RESTORED, extended_cli, specifications
+
+    from benchmarks.cross_binding.breeding_references import PROFILES
+
+    ids = set()
+    for method, spec, role in specifications():
+        if spec["id"] in PROFILES or spec["id"] in RESTORED:
+            if method == "preprocessing.wavelets.haar":
+                assert not extended_cli(method, spec)
+                continue
+            assert extended_cli(method, spec)
+            assert role == "primary"
+            assert designs(spec)
+            ids.add(spec["id"])
+    assert ids == PROFILES | RESTORED.keys()
+
+
+def test_model_comparison_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
+    from extended import compare, native, project_scope
+    from n4m import library_path
+    from reference_routes import specifications
+
+    method = "diagnostics.model_comparison"
+    spec = next(s for m, s, _ in specifications() if m == method)
+    monkeypatch.setattr("measure.library", lambda _: Path(library_path()))
+
+    def direct(*args, **kwargs):
+        return native(*args, **kwargs), None
+
+    # Friedman with Holm adjustment, including tied ranks and a control.
+    row = compare(method, spec, "primary", 595, "test", direct, None, None)
+    projected = project_scope(
+        row, validate_outputs=True, preserve_retired_controls=True
+    )
+    assert {edge["metric"] for edge in projected["comparisons"]} == {
+        "statistic",
+        "p_value",
+        "average_ranks",
+        "pairs",
+        "adjusted_p_values",
+        "iman_davenport",
+        "iman_davenport_p_value",
+    }
+    assert all(
+        edge["relation"] == "primary" and edge["status"] == "pass"
+        for edge in projected["comparisons"]
+    )

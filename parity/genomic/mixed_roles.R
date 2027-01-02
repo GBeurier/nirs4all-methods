@@ -6,10 +6,10 @@ suppressPackageStartupMessages(library(sommer))
 options(digits = 12)
 for (pkg in c("lme4", "nlme", "MASS", "sommer"))
   print(c(pkg, packageDescription(pkg)$Version, packageDescription(pkg)$License))
-ctl <- lmerControl(optimizer = "bobyqa", optCtrl = list(rhoend = 1e-10))
-sc <- mmes_control(formulation = "henderson",
-  convergence = list(maxIters = 100, likelihoodTol = 1e-11, parameterTol = 1e-10),
-  diagnostics = list(verbose = FALSE, dateWarning = FALSE))
+source(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])),
+                 "stock_fits.R"))
+ctl <- mixed_lmer_control()
+sc <- mixed_sommer_control()
 compare <- function(d, fixed, random, full, grouping, classify, reml = TRUE) {
   model <- n4m_mixed_model(fixed, random, data = d, reml = reml)
   fit <- n4m_fit_result(model)
@@ -30,8 +30,7 @@ compare <- function(d, fixed, random, full, grouping, classify, reml = TRUE) {
   print(c(lme4 = err, likelihood = ll, means = delta))
   stopifnot(err < 1e-5, ll < 1e-7, delta < 1e-5)
   if (!is.null(grouping)) {
-    n <- nlme::lme(fixed, random = grouping, data = d, method = if (reml) "REML" else "ML",
-                   control = nlme::lmeControl(tolerance = 1e-10, msTol = 1e-12, opt = "optim", niterEM = 200))
+    n <- mixed_lme(fixed, grouping, d, reml)
     v <- suppressWarnings(as.numeric(nlme::VarCorr(n)[, "Variance"]))
     print(c(nlme = scaled(na.omit(v))))
     stopifnot(scaled(na.omit(v)) < 1e-5)

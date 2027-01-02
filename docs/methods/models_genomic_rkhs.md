@@ -131,6 +131,10 @@ Diagonalize the scaled training covariance and use cross-kernel rows for new gen
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
+## Qualification
+
+Comparison with [rrBLUP::mixed.solve 4.6.3](https://cran.r-project.org/package=rrBLUP).
+
 ## Catalog note
 
 Predict total genetic value with a Gaussian kernel on centered allele doses. Supply diploid doses in [0, 2] with NaN for missing calls.

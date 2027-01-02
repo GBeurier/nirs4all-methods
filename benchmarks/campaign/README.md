@@ -48,6 +48,25 @@ name each changed lane with `--lane`. The driver verifies hashes, commands,
 fixtures, dependencies and owner revision before linking unchanged results.
 Keep the source directory for as long as a refreshed campaign uses it.
 
+### Labelled and restored CLI profiles
+
+The extended lane sends the same labelled inputs to the public Python roles
+and to separate reference processes. Set `CAMPAIGN_PARTIAL_PYTHON` to Python
+3.11.14 with NumPy 1.26.4 and SciPy 1.11.4. The main campaign interpreter
+uses SciPy 1.17.1, statsmodels 0.14.6, scikit-posthocs 0.20.0, scikit-learn
+1.9.1 and PyWavelets 1.9.0. Include lme4 2.0-1, nlme 3.1-168, sommer 4.5.32,
+caret 6.0-94, pls 2.8-5, klaR 1.7-4, rchemo 0.1-4 and prospectr 0.2.8
+in `CAMPAIGN_REFERENCE_R_LIBS`.
+
+Seeds 375 and 376 cover complete and incomplete trials. The standard
+absolute and relative comparison applies to both. The named R optimizers
+can stop at different variance ratios. On these fits only, component,
+adjusted mean, standard error and prediction differences outside the
+standard budget are warnings up to an absolute difference of 1e-5.
+The live tests also check log likelihood per residual degree of freedom
+within 1e-7. The CLI keeps the standard budget for likelihood.
+ASReml-R printed tables remain separate evidence in the discrepancy register.
+
 ## Measure large inputs
 
 On Linux, use the reference environment above and a Python interpreter with

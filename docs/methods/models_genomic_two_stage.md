@@ -133,6 +133,10 @@ The native stages calculation uses the generic labelled role interface.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stages.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
+## Qualification
+
+Comparison with NumPy dense one-stage GLS 1.26.4.
+
 ## Catalog note
 
 Fit trial BLUEs and carry their full error covariance into a genomic mixed model.

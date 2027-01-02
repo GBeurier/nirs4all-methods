@@ -12,7 +12,29 @@ indicator <- function(k) {
                       info.txtC = "none", plotSubC = "none")
   matrix(as.integer(predict(model, x) > 0.5), ncol = 1)
 }
+caret_probabilities <- function(kind) {
+  stopifnot(packageDescription("caret")$Version == "6.0-94",
+            packageDescription("pls")$Version == "2.8-5",
+            packageDescription("klaR")$Version == "1.7-4")
+  y <- factor(scan("y", quiet = TRUE), labels = c("A", "B", "C"))
+  model <- caret::plsda(x, y, ncomp = 1, probMethod = kind, scale = FALSE)
+  predict(model, as.matrix(read.table("query")), type = "prob")[,,1]
+}
 result <- switch(method,
+  caret_softmax = caret_probabilities("softmax"),
+  caret_bayes = caret_probabilities("Bayes"),
+  pls_lda = {
+    stopifnot(packageDescription("rchemo")$Version == "0.1-4")
+    y <- as.character(scan("y", quiet = TRUE))
+    fit <- rchemo::plslda(x, y, nlv = 2, prior = "prop", Xscaling = "none", Yscaling = "none")
+    predict(fit, as.matrix(read.table("query")))$posterior
+  },
+  kennard_stone = {
+    stopifnot(packageDescription("prospectr")$Version == "0.2.8")
+    pc <- scan("pc", quiet = TRUE)
+    selection <- prospectr::kenStone(x, k = 18, metric = "mahal", pc = pc)
+    matrix(as.integer(!seq_len(nrow(x)) %in% selection$model), ncol = 1)
+  },
   ridge = {
     y <- scan("y", quiet = TRUE)
     z <- scale(x, scale = FALSE)

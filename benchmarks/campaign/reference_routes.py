@@ -4,6 +4,26 @@ from collections import defaultdict
 
 from benchmarks.cross_binding import reference_model
 
+# Extra CLI profiles for existing methods. The ordinary callable may also
+# cover other methods (e.g. pywt.dwt on Haar) or run in an archived lane.
+RESTORED = {
+    "r-caret-plsda-probabilities": ("models.classification.pls_da", (998, 999)),
+    "r-rchemo-plslda": ("models.classification.pls_lda", (42,)),
+    "python-uve-stability": ("selection.uve", (52,)),
+    "python-prospectr-kenstone-with-canonicalized-initial-pair": (
+        "splitters.kennard_stone",
+        (411, 412),
+    ),
+    "python-kennard-stone-cdist": ("splitters.kennard_stone", (413, 414)),
+    "python-pywt-dwt": ("preprocessing.wavelets.wavelet", (44, 45, 46)),
+}
+
+
+def extended_cli(method: str, spec: dict) -> bool:
+    return spec.get("lane") == "extended" or (
+        spec["id"] in RESTORED and RESTORED[spec["id"]][0] == method
+    )
+
 
 def specifications():
     for method, declaration in reference_model.load()["methods"].items():
@@ -114,7 +134,7 @@ def reference_routes():
     from composed import SPECTRA
 
     for method, spec, _ in specifications():
-        if spec.get("lane") == "extended":
+        if extended_cli(method, spec):
             routes[method, spec["id"]].add("extended")
         if spec["id"].startswith("python-stock-"):
             lane = (

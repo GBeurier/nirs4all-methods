@@ -734,6 +734,30 @@
     "pds-specproc-simpls-orthogonality": {
       "effect": "continuous",
       "summary": "The SIMPLS fits used by specProc PDS can lose orthogonality on correlated channels. Relative prediction error was 2.1e−8 at defaults but reached 25% with five components in five channels. Limit components or use centred least squares at full rank."
+    },
+    "cars-libpls-incoming-support": {
+      "effect": "discrete",
+      "summary": "libPLS scores the incoming variables and leaves the final draw unscored. The two-round example retains three variables instead of one. Use the libpls_1_95 preset to reproduce its selection."
+    },
+    "spline-smoothing-scipy-1-17-fitpack": {
+      "effect": "continuous",
+      "summary": "SciPy can return a curve after the iteration limit. Two spectra exceeded the residual budget and differed by up to 0.101. Check the warning and use interpolation on those rows."
+    },
+    "r-rrblup-gblup-optimum": {
+      "effect": "continuous",
+      "summary": "The variance optimizers stop at slightly different ratios. Predictions differed by less than 5.6e−8 on the additive designs. Match the marker scaling and likelihood criterion when comparing fits."
+    },
+    "r-sommer-aghmatrix-dominance-optimum": {
+      "effect": "continuous",
+      "summary": "The variance optimizers stop at slightly different ratios. Predictions differed by less than 3.38e−8 for additive and dominance effects. Use the same dominance matrix and training frequencies."
+    },
+    "r-rrblup-rkhs-optimum": {
+      "effect": "continuous",
+      "summary": "The variance optimizers stop at slightly different ratios. Predictions differed by less than 1.86e−7 with Gaussian kernels. Match the kernel width and likelihood criterion."
+    },
+    "mixed-asreml-manual-components": {
+      "effect": "continuous",
+      "summary": "Only printed tables were available for the oats and Slate Hall trials. Adjusted means match to the last digit. Variance components differ by at most 0.01% and their standard errors by 0.11%, consistent with an iteration that stops early."
     }
   }
 }

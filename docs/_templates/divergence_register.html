@@ -158,6 +158,14 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% if problems.manual_evidence %}
+  <h3>Declared evidence from printed tables</h3>
+  {% for entry in problems.manual_evidence %}
+  <details id="{{ entry.id | e }}"><summary>{{ entry.implementation.package | e }} {{ entry.implementation.version | e }} · {{ entry.method_id | e }} · software not run</summary>
+    <p>{{ entry.summary | e }}</p><p>{{ entry.magnitude | e }}</p><p>{{ entry.paper_rule | e }}</p>
+  </details>
+  {% endfor %}
+  {% endif %}
   {% if problems.gaps %}
   <h3 id="not-measured">Declared but not measured</h3>
   <ul class="rp-pairs">{% for gap in problems.gaps %}<li><strong>{{ gap.method | e }}</strong> · {{ gap.reference | e }}: the package needs a proprietary toolbox that is not available, so no result is inferred.</li>{% endfor %}</ul>

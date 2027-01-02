@@ -126,6 +126,11 @@ Compare [Nadeau and Bengio (2003)](https://doi.org/10.1023/A:1024068626366) and 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model_comparison.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/model_comparison_reference.py
 
+## Qualification
+
+The primary reference uses scipy.stats, statsmodels and scikit-posthocs (composed stock primitives).
+Paired differences, overlapping resamples, binary correctness, independent blocks with ranks from Demsar Table 6. Sixteen designs including tied and zero signed ranks.
+
 ## Catalog note
 
 One row per matched unit, one column per model. Choose the test according to the sampling design.

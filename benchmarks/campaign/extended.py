@@ -15,8 +15,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from benchmarks.cross_binding import genomic_references as genomic
-from benchmarks.cross_binding.fixture_domain import classify
 from campaign import read, write
 from measure import (
     case,
@@ -27,8 +25,12 @@ from measure import (
     observation,
     project_scope,
 )
-from reference_routes import specifications
+from reference_routes import RESTORED, extended_cli, specifications
 from reference_tasks import host
+
+from benchmarks.cross_binding import breeding_references as breeding
+from benchmarks.cross_binding import genomic_references as genomic
+from benchmarks.cross_binding.fixture_domain import classify
 
 HERE = Path(__file__).parent
 JS = HERE / "javascript"
@@ -156,6 +158,50 @@ def design(name, package, seed):
     if name in genomic.NAMES:
         args = genomic.design(name, seed)
         return classify(args[2]), *args
+    if package == "caret" or name == "pls_lda":
+        rng = np.random.default_rng(seed)
+        x, y = rng.normal(size=(60, 9)), np.arange(60) % 3
+        params = (
+            {
+                "n_components": 1,
+                "scale_x": False,
+                "scale_y": False,
+                "probability": "softmax" if seed == 998 else "bayes",
+            }
+            if package == "caret"
+            else {"n_components": 2, "preset": "rchemo"}
+        )
+        return classify(x), params, "predict_proba", x, y, rng.normal(size=(14, 9))
+    if name == "uve":
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(30, 9))
+        y = x[:, 1] + rng.normal(size=30)
+        params = {"n_components": 1, "preset": "cai_li_shao_2008", "n_runs": 10}
+        return classify(x), params, "stability", x, y, None
+    if name == "kennard_stone" and package == "scipy":
+        x = np.random.default_rng(4).normal(size=(35, 6))
+        x = np.column_stack([x, x[:, 1]])
+        metric = "correlation" if seed == 413 else "chebyshev"
+        return classify(x), {"metric": metric, "n_train": 18}, "splitter", x, None, None
+    if name == "kennard_stone":
+        x = np.random.default_rng(411).normal(size=(35, 7))
+        params = {
+            "metric": "mahalanobis",
+            "pca_components": 0.75 if seed == 411 else 4,
+            "n_train": 18,
+        }
+        return classify(x), params, "splitter", x, None, None
+    if name == "wavelet":
+        x = np.random.default_rng(seed).normal(size=(2, 515))
+        family = {44: "db38", 45: "rbio3.5", 46: "dmey"}[seed]
+        return (
+            classify(x),
+            {"family": family, "mode": "reflect"},
+            "transform",
+            x,
+            None,
+            None,
+        )
     if package == "fastPLS":
         # The linear branch in fastPLS operates on X, unlike its Gram branches.
         rng = np.random.default_rng(seed // 10)
@@ -235,7 +281,9 @@ def design(name, package, seed):
         if seed == 819:
             params |= {"n_components": 1, "scale_x": False, "scale_y": False}
         else:
-            y = np.column_stack((y, x[:, x.shape[1] // 2] + rng.normal(0, 0.02, len(x))))
+            y = np.column_stack(
+                (y, x[:, x.shape[1] // 2] + rng.normal(0, 0.02, len(x)))
+            )
         if name == "pls_svd":
             return domain, params, "transform", x, y, None
         if seed == 404:
@@ -306,6 +354,9 @@ def fit_operands(name, seed):
     """Inputs of the fit beside X and y."""
     if name in genomic.NAMES:
         return genomic.operands(name)
+    if name == "uve":
+        rng = np.random.default_rng(seed)
+        return {"draws": [np.arange(30), *(rng.permutation(24) for _ in range(10))]}
     if name == "paired_bootstrap" and PAIRED[seed][0]:
         return {"groups": models(seed)[2]}
     if name != "koopman_pls":
@@ -365,6 +416,41 @@ def initial_centers(x, seed):
 
 
 def python_stock(name, package, x, y, query, params, **operands):
+    if name == "kennard_stone":
+        from scipy.spatial.distance import cdist
+
+        distances = cdist(x, x, metric=params["metric"])
+        selected = list(np.unravel_index(distances.argmax(), distances.shape))
+        while len(selected) < params["n_train"]:
+            nearest = distances[:, selected].min(axis=1)
+            nearest[selected] = -1
+            selected.append(nearest.argmax())
+        return ~np.isin(np.arange(len(x)), selected)
+    if name == "wavelet":
+        import pywt
+
+        return np.hstack(pywt.dwt(x, params["family"], mode=params["mode"]))
+    if name == "uve":
+        from sklearn.cross_decomposition import PLSRegression
+
+        def fit(a, b):
+            return PLSRegression(n_components=1, scale=False).fit(a, b)
+
+        rows, *draws = operands["draws"]
+        train, test = rows[:24], rows[24:]
+        coefs = np.array([fit(x[r[:12]], y[r[:12]]).coef_.ravel() for r in draws])
+        stability = abs(coefs.mean(0)) / coefs.std(0, ddof=1)
+        order = np.argsort(-stability)
+        errors = []
+        for width in range(1, len(order) + 1):
+            a = x[:, order[:width]]
+            pred = fit(a[train], y[train]).predict(a[test]).ravel()
+            errors.append(np.mean((pred - y[test]) ** 2) ** 0.5)
+        return {
+            "real_stability_scores": stability,
+            "assessment_rmse": errors,
+            "selected_indices": order[: 1 + np.argmin(errors)],
+        }
     if name == "koopman_pls":
         return enumeration(name).fit_predict(
             x, y, query, params, operands["groups"], operands["external_parameter"]
@@ -374,7 +460,17 @@ def python_stock(name, package, x, y, query, params, **operands):
     if name == "paired_bootstrap":
         return paired().reference(x, y, operands.get("groups"), params)["interval"]
     if name == "model_comparison":
-        return comparison().reference(x, params)[comparison_output(params)]
+        if (
+            params.get("posthoc") == "nemenyi"
+            and version("scikit-posthocs") != "0.20.0"
+        ):
+            raise ValueError("scikit-posthocs 0.20.0 required")
+        if (
+            params.get("posthoc") == "holm"
+            or params.get("mcnemar_method") in {"corrected", "uncorrected"}
+        ) and version("statsmodels") != "0.14.6":
+            raise ValueError("statsmodels 0.14.6 required")
+        return comparison().reference(x, params)
     if name == "transfer_choice":
         ranking, _, _ = transfer().choose(x, query, params)
         return np.array([score for _, score, _ in ranking])
@@ -437,7 +533,9 @@ def python_stock(name, package, x, y, query, params, **operands):
         before = params["kernel_size"] - 1
         if params.get("preset") == "differint":
             end = before * params["sigmas"][0]
-            bands = [[GL(a, row, 0.0, end, len(row)) for row in x] for a in params["alphas"]]
+            bands = [
+                [GL(a, row, 0.0, end, len(row)) for row in x] for a in params["alphas"]
+            ]
             return np.hstack(bands)
         edge = "constant" if params.get("mode") == "constant" else "edge"
         padded = np.pad(x, ((0, 0), (before, 0)), mode=edge)
@@ -551,6 +649,10 @@ def javascript_bundle():
 def stock(spec, name, x, y, query, params, bundle, browser, **operands):
     if spec["id"] in genomic.PROFILES:
         return genomic.stock(name, x, y, query, params, **operands)
+    if name == "wavelet":
+        if version("PyWavelets") != "1.9.0":
+            raise ValueError("PyWavelets 1.9.0 required")
+        return python_stock(name, "PyWavelets", x, y, query, params)
     sdk = host(spec)
     package = spec.get("package") or {
         "python-local-ridge-gram": "numpy",
@@ -605,6 +707,10 @@ def stock(spec, name, x, y, query, params, bundle, browser, **operands):
             )
     with TemporaryDirectory() as work:
         np.savetxt(Path(work) / "x", x)
+        if name == "kennard_stone":
+            np.savetxt(Path(work) / "pc", [params["pca_components"]])
+        if package == "caret":
+            name = "caret_" + params["probability"]
         if name == "kmeans":
             np.savetxt(Path(work) / "centers", initial_centers(x, params["seed"]))
         if y is not None:
@@ -620,10 +726,12 @@ def stock(spec, name, x, y, query, params, bundle, browser, **operands):
         return np.loadtxt(Path(work) / "results", ndmin=2)
 
 
-def native(method, role, params, x, y, query, **operands):
+def native(method, role, params, x=None, y=None, query=None, **operands):
     from n4m.roles import method_class
 
     model = method_class(method)(**params)
+    if role in breeding.PROFILES:
+        return breeding.native(model, role, operands["inputs"], query)
     axis = wavelengths(method.split(".")[-1], x)
     if role == "splitter":
         _, held_out = next(model.split(x))
@@ -632,13 +740,25 @@ def native(method, role, params, x, y, query, **operands):
         return model.run(x, y, X_target=query)["predictions"]
     if role == "augment":
         return model.augment(x, axis=axis)
-    if role in SAMPLED or role in {"p_value", "adjusted_p_values"}:
+    if role in {"p_value", "adjusted_p_values"}:
+        result = model.run(x)
+        if role == "p_value":
+            return {k: result[k] for k in ("statistic", "p_value")}
+        return result
+    if role in SAMPLED:
         return model.run(x)[role]
     if role == "scores":
         return model.run(x, X_target=query)[role]
     if role == "interval":
         return model.run(x, y, **operands)[role]
     model.fit(x, y, **operands, **({} if axis is None else {"axis": axis}))
+    if role == "stability":
+        result = model.fit_result_
+        return {
+            "real_stability_scores": result["real_stability_scores"].ravel(),
+            "assessment_rmse": result["assessment_rmse"].ravel(),
+            "selected_indices": model.selected_indices_,
+        }
     if role == "selected_indices":
         return model.selected_indices_
     if role == "predict_proba":
@@ -652,32 +772,39 @@ def native(method, role, params, x, y, query, **operands):
 
 def compare(method, spec, reference_role, seed, revision, invocation, bundle, browser):
     name = method.split(".")[-1]
-    pkg = "ikpls" if spec["id"] == "python-ikpls-geometric" else spec.get("package")
-    domain, params, role, x, y, query = design(name, pkg, seed)
     scenario = f"stock-{spec['id']}-{seed}"
-    operands = fit_operands(name, seed)
-    arrays = (x, y, query, *operands.values())
-    digest = fixture(*(v for v in arrays if v is not None))
-    actual, execution = invocation(method, role, params, x, y, query, **operands)
-    expected = stock(spec, name, x, y, query, params, bundle, browser, **operands)
-    actual, expected = map(np.asarray, (actual, expected))
-    if name in INDICATORS or name == "kmeans" or role == "labels":
-        actual, expected = actual.astype(int).ravel(), expected.astype(int).ravel()
-    elif actual.ndim == 1 or expected.ndim == 1:
-        actual, expected = actual.reshape(-1, 1), expected.reshape(-1, 1)
-    if name in SCORES:
-        # A singular vector and its negative describe the same axis.
-        expected = expected * np.where((actual * expected).sum(0) < 0, -1.0, 1.0)
-    metric = {
-        "splitter": "test_membership",
-        "predict_labels": "labels",
-        "predict_proba": "probabilities",
-        "procedure": "predictions",
-        "predict": "predictions",
-        "transform": "spectra",
-        "augment": "spectra",
-    }.get(role, role)
-    output = fields({metric: actual})
+    if spec["id"] in breeding.PROFILES:
+        params, inputs, query = breeding.design(spec["id"], seed)
+        domain = classify(inputs.get("X"))
+        request = breeding.encode({"p": params, "inputs": inputs, "query": query})
+        digest = hashlib.sha256(request.encode()).hexdigest()
+        actual, execution = invocation(
+            method, spec["id"], params, inputs=inputs, query=query
+        )
+        expected = breeding.stock(spec, request)
+        # R vectors and role column vectors have the same ordered coordinates.
+        for outputs in (actual, expected):
+            for key, value in outputs.items():
+                if np.ndim(value) == 2 and np.shape(value)[1] == 1:
+                    outputs[key] = np.ravel(value)
+    else:
+        pkg = "ikpls" if spec["id"] == "python-ikpls-geometric" else spec.get("package")
+        domain, params, role, x, y, query = design(name, pkg, seed)
+        operands = fit_operands(name, seed)
+        arrays = (x, y, query, *operands.values())
+        if "draws" in operands:
+            arrays = (x, y, *operands["draws"])
+        digest = fixture(*(v for v in arrays if v is not None))
+        actual, execution = invocation(method, role, params, x, y, query, **operands)
+        expected = stock(spec, name, x, y, query, params, bundle, browser, **operands)
+        if execution and name == "model_comparison":
+            # The SDK recipe requests a single result field.
+            expected = expected[role]
+        if not isinstance(expected, dict):
+            actual, expected = single_output(name, role, actual, expected)
+    if actual.keys() != expected.keys():
+        raise ValueError(f"{scenario}: output fields differ")
+    output = fields(actual)
     sdk = host(spec) if execution else None
     arm = (
         observation(
@@ -697,9 +824,11 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
         "reference",
         spec["implementation"],
         spec["language"],
-        fields({metric: expected}),
+        fields(expected),
         None,
-        version=spec.get("version", "2.4.6"),
+        version=spec.get(
+            "version", {"wavelet": "1.9.0", "kennard_stone": "0.2.8"}.get(name, "2.4.6")
+        ),
         reference_id=spec["id"],
         reference_role=reference_role,
     )
@@ -722,7 +851,32 @@ def compare(method, spec, reference_role, seed, revision, invocation, bundle, br
     return row
 
 
+def single_output(name: str, role: str, actual, expected) -> tuple[dict, dict]:
+    actual, expected = map(np.asarray, (actual, expected))
+    if role == "predict_labels" or name == "kmeans" or role == "labels":
+        actual, expected = actual.astype(int).ravel(), expected.astype(int).ravel()
+    elif actual.ndim == 1 or expected.ndim == 1:
+        actual, expected = actual.reshape(-1, 1), expected.reshape(-1, 1)
+    if name in SCORES:
+        # A singular vector and its negative describe the same axis.
+        expected = expected * np.where((actual * expected).sum(0) < 0, -1.0, 1.0)
+    metric = {
+        "splitter": "test_membership",
+        "predict_labels": "labels",
+        "predict_proba": "probabilities",
+        "procedure": "predictions",
+        "predict": "predictions",
+        "transform": "spectra",
+        "augment": "spectra",
+    }.get(role, role)
+    return {metric: actual}, {metric: expected}
+
+
 def designs(spec):
+    if spec["id"] in RESTORED:
+        return RESTORED[spec["id"]][1]
+    if spec["id"] in breeding.PROFILES:
+        return breeding.SEEDS
     if spec["id"] in genomic.PROFILES:
         return genomic.PROFILES[spec["id"]][1]
     if spec["id"] == "python-sklearn-pls-canonical":
@@ -760,7 +914,7 @@ def cli(revision):
         [
             compare(m, s, r, seed, revision, direct, bundle, None)
             for m, s, r in specifications()
-            if s.get("lane") == "extended"
+            if extended_cli(m, s)
             for seed in designs(s)
         ]
     )
@@ -811,10 +965,13 @@ def executor(sdk, stack, bundle):
         axis = wavelengths(method.split(".")[-1], x)
         if axis is not None:
             inputs["axis"] = axis.tolist()
-        run = role in {
-            "augment", "scores", "interval", "p_value", "adjusted_p_values"
-        } or role in SAMPLED
-        request = dict(inputs=inputs, params=params, roles=["procedure" if run else role])
+        run = (
+            role in {"augment", "scores", "interval", "p_value", "adjusted_p_values"}
+            or role in SAMPLED
+        )
+        request = dict(
+            inputs=inputs, params=params, roles=["procedure" if run else role]
+        )
         if query is not None:
             if role in {"predict", "predict_proba"}:
                 request["eval"] = {"X": mat(query)}

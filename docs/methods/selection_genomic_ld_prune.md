@@ -122,6 +122,14 @@ The calculation is implemented in `cpp/src/core/estimator/genomic_adapters.cpp`.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prune.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
+## Qualification
+
+Comparison with gaston::LD and chromosome-local keep-first traversal 1.6.
+
+Two 24 by 10 panels with two chromosomes, duplicate and complementary calls and windows of 2 and 50 loci.
+
+`benchmarks/cross_binding/tests/test_genomic_references.py:test_genomic_reference`
+
 ## Catalog note
 
 Keep the first marker in a local group of correlated markers on the same chromosome. Supply diploid doses in [0, 2] with NaN for missing calls.

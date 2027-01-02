@@ -164,7 +164,7 @@
     "language": "Python",
     "implementation": "NumPy population variance and logspace",
     "basis": "composed-primitives",
-    "provenance": "Composed stock primitives. NumPy population variance and logspace.",
+    "provenance": "Use the sum of NumPy population variances of the training columns, with scale 1 for constant data and no positive floor. Multiply by np.logspace(-6, 6, 50).",
     "draws": "deterministic"
    },
    "secondaries": []
@@ -613,7 +613,8 @@
     "version": "1.17.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Finite spectra with at least four channels."
+    "domain": "Finite rows with p >= 4 channels. Compare raw SciPy 1.17.1 UnivariateSpline at s=1/p where the residual sum of squares is at most 1.01/p. Outside that domain, separately check the bounded profile by calling UnivariateSpline at s=0 on the same row. Keep the original curve and residual in reference_options.",
+    "provenance": "Unit-weight cubic splines on channel indices. The campaign uses a residual check and an interpolating retry. Raw SciPy warned and missed the limit on 2 of 120 archived rows. The scipy_1_18_1 preset uses a different knot workspace."
    },
    "secondaries": []
   },
@@ -2110,6 +2111,19 @@
      "evidence": "campaign",
      "match": []
     }
+   ],
+   "additional_primaries": [
+    {
+     "id": "r-caret-plsda-probabilities",
+     "language": "R",
+     "implementation": "caret::plsda and predict(type = \"prob\")",
+     "package": "caret",
+     "version": "6.0-94",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "One unscaled component, three classes, softmax and Bayes probabilities on held-out rows.",
+     "provenance": "parity/restore_reference.R with pls 2.8-5 and klaR 1.7-4. Results only."
+    }
    ]
   },
   "models.classification.pls_lda": {
@@ -2327,7 +2341,7 @@
      "evidence": "campaign",
      "status": "equivalent",
      "draws": "deterministic",
-     "note": "Former primary, composed from scikit-learn primitives: the anchored campaign compared it with the SDK results, all within the budget."
+     "note": "The archived sklearn_reference.WeightedLocalPLS control uses max(1, n_neighbors/2) for the localization. Match it with lambda_in_similarity=0. The current native default uses localization 1. R lwpls 0.3.0 confirmed both settings on all four archived scenarios."
     }
    ]
   },
@@ -6239,6 +6253,19 @@
    "selection_outputs": [
     "selected_set",
     "scores"
+   ],
+   "additional_primaries": [
+    {
+     "id": "python-uve-stability",
+     "language": "Python",
+     "implementation": "scikit-learn PLSRegression stability and assessment error",
+     "package": "scikit-learn",
+     "version": "1.9.1",
+     "basis": "composed-primitives",
+     "draws": "shared-draws",
+     "domain": "Cai, Li and Shao stability with ten fixed calibration draws, one unscaled component and six assessment rows.",
+     "provenance": "https://doi.org/10.1016/j.chemolab.2007.10.001 and bindings/python/tests/test_restore.py::test_paper_uve"
+    }
    ]
   },
   "selection.variable_select": {
@@ -6408,6 +6435,19 @@
      "status": "equivalent",
      "draws": "deterministic",
      "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). astartes 1.3.3, four shapes from 24x24 to 20x220: identical training rows in identical selection order and identical test sets."
+    }
+   ],
+   "additional_primaries": [
+    {
+     "id": "python-kennard-stone-cdist",
+     "language": "Python",
+     "implementation": "SciPy cdist with farthest-first selection",
+     "package": "scipy",
+     "version": "1.17.1",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Correlation and Chebyshev distances on rank-deficient data. Compare held-out membership after selecting 18 rows.",
+     "provenance": "bindings/python/tests/test_restore.py::test_splitters, SciPy BSD-3-Clause."
     }
    ]
   },
@@ -6705,6 +6745,368 @@
    "retired_composed_references": [
     "Kornblith et al. feature_space_linear_cka and sklearn.manifold.trustworthiness"
    ]
+  },
+  "selection.genomic.marker_qc": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-gaston-marker-qc",
+    "language": "R",
+    "implementation": "gaston::set.stats and set.hwe(method=\"exact\")",
+    "package": "gaston",
+    "version": "1.6",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Diploid calls, exact conditional HWE and minor allele frequency cutoffs.",
+    "provenance": "CRAN. GPL-3 results only. parity/genomic/marker_roles.R, benchmarks/cross_binding/genomic_references.py.",
+    "lane": "extended"
+   },
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set"
+   ]
+  },
+  "selection.genomic.ld_prune": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-gaston-ld-prune",
+    "language": "R",
+    "implementation": "gaston::LD and chromosome-local keep-first traversal",
+    "package": "gaston",
+    "version": "1.6",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Complete hard calls with duplicates and complementary loci. Windows of 2 and 50.",
+    "provenance": "CRAN. GPL-3 results only. parity/genomic/marker_roles.R, benchmarks/cross_binding/genomic_references.py.",
+    "lane": "extended"
+   },
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set"
+   ]
+  },
+  "models.genomic.gblup": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-rrblup-gblup",
+    "language": "R",
+    "implementation": "rrBLUP::mixed.solve and A.mat",
+    "package": "rrBLUP",
+    "version": "4.6.3",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Additive ML and REML and standardized REML. Center the markers in training and scale the factor and held-out extension by ten.",
+    "provenance": "CRAN. GPL-3 results only. parity/genomic/marker_roles.R, benchmarks/cross_binding/genomic_references.py.",
+    "lane": "extended"
+   },
+   "secondaries": [],
+   "justified_warnings": [
+    {
+     "id": "r-rrblup-gblup-optimum",
+     "reference_id": "r-rrblup-gblup",
+     "profiles": [
+      "stock-r-rrblup-gblup-375",
+      "stock-r-rrblup-gblup-376",
+      "stock-r-rrblup-gblup-377"
+     ],
+     "metrics": [
+      "predictions"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "benchmarks/cross_binding/tests/test_genomic_references.py"
+    },
+    {
+     "id": "r-sommer-aghmatrix-dominance-optimum",
+     "reference_id": "r-sommer-aghmatrix-dominance",
+     "profiles": [
+      "stock-r-sommer-aghmatrix-dominance-378"
+     ],
+     "metrics": [
+      "predictions"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "benchmarks/cross_binding/tests/test_genomic_references.py"
+    }
+   ],
+   "additional_primaries": [
+    {
+     "id": "r-sommer-aghmatrix-dominance",
+     "language": "R",
+     "implementation": "sommer::mmes and AGHmatrix 3.0.3 Gmatrix(method=\"Vitezica\")",
+     "package": "sommer",
+     "version": "4.5.32",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Additive and dominance REML. Fit the PSD factors and extend them to new markers.",
+     "provenance": "CRAN. GPL-3 results only. parity/genomic/marker_roles.R, benchmarks/cross_binding/genomic_references.py.",
+     "lane": "extended"
+    }
+   ]
+  },
+  "models.genomic.rkhs": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-rrblup-rkhs",
+    "language": "R",
+    "implementation": "rrBLUP::mixed.solve",
+    "package": "rrBLUP",
+    "version": "4.6.3",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Gaussian kernel at gamma 1 (REML) and 0.4 (ML). Factor the training kernel and extend to new rows.",
+    "provenance": "CRAN. GPL-3 results only. parity/genomic/marker_roles.R, benchmarks/cross_binding/genomic_references.py.",
+    "lane": "extended"
+   },
+   "secondaries": [],
+   "justified_warnings": [
+    {
+     "id": "r-rrblup-rkhs-optimum",
+     "reference_id": "r-rrblup-rkhs",
+     "profiles": [
+      "stock-r-rrblup-rkhs-375",
+      "stock-r-rrblup-rkhs-376"
+     ],
+     "metrics": [
+      "predictions"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "benchmarks/cross_binding/tests/test_genomic_references.py"
+    }
+   ]
+  },
+  "models.mixed.mixed_model": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-lme4-mixed",
+    "language": "R",
+    "implementation": "lme4::lmer",
+    "package": "lme4",
+    "version": "2.0-1",
+    "license": "GPL (>= 2)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Gaussian random intercepts under REML and ML, crossed and nested effects, split plots and a trial network. Components, likelihood and adjusted means. Independent intercepts and Days slopes for sleepstudy by ML and REML.",
+    "provenance": "CRAN, results only. https://doi.org/10.18637/jss.v067.i01 and parity/genomic/mixed_roles.R, parity/genomic/breeding.R",
+    "lane": "extended"
+   },
+   "additional_primaries": [
+    {
+     "id": "r-nlme-mixed",
+     "language": "R",
+     "implementation": "nlme::lme",
+     "package": "nlme",
+     "version": "3.1-168",
+     "license": "GPL (>= 2)",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Gaussian intercepts and nested random effects. ML and REML for sleepstudy and REML components for nested, oats and trial data. Independent residual variances by trial via varIdent with a common random intercept model.",
+     "provenance": "CRAN, results only. https://cran.r-project.org/package=nlme and parity/genomic/mixed_roles.R, parity/genomic/breeding.R",
+     "lane": "extended"
+    },
+    {
+     "id": "r-sommer-mixed",
+     "language": "R",
+     "implementation": "sommer::mmes",
+     "package": "sommer",
+     "version": "4.5.32",
+     "license": "GPL-3",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "REML variance components in five replicated Gaussian models with independent random effects, including crossed factors.",
+     "provenance": "CRAN, results only. https://doi.org/10.1371/journal.pone.0156744 and parity/genomic/mixed_roles.R",
+     "lane": "extended"
+    },
+    {
+     "id": "numpy-mixed-slopes",
+     "language": "Python",
+     "implementation": "NumPy dense covariance and GLS projection",
+     "package": "NumPy",
+     "version": "1.26.4",
+     "license": "BSD-3-Clause",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Weighted ML and REML for related slopes, trial slopes, heterogeneous residuals, shared and distinct basis variances, likelihood, scores, information, predictions and covariance.",
+     "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+     "lane": "extended"
+    }
+   ],
+   "secondaries": [],
+   "justified_warnings": [
+    {
+     "id": "r-lme4-mixed-optimum",
+     "reference_id": "r-lme4-mixed",
+     "profiles": [
+      "stock-r-lme4-mixed-375",
+      "stock-r-lme4-mixed-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean",
+      "std_error"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent REML stopping criteria. Absolute cap from parity/genomic/mixed_roles.R and breeding.R, checked in benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-nlme-mixed-optimum",
+     "reference_id": "r-nlme-mixed",
+     "profiles": [
+      "stock-r-nlme-mixed-375",
+      "stock-r-nlme-mixed-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean",
+      "std_error"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent REML stopping criteria. Absolute cap from parity/genomic/mixed_roles.R and breeding.R, checked in benchmarks/cross_binding/tests/test_breeding_references.py."
+    },
+    {
+     "id": "r-sommer-mixed-optimum",
+     "reference_id": "r-sommer-mixed",
+     "profiles": [
+      "stock-r-sommer-mixed-375",
+      "stock-r-sommer-mixed-376"
+     ],
+     "metrics": [
+      "variance"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent REML stopping criteria. Absolute cap from parity/genomic/mixed_roles.R and breeding.R, checked in benchmarks/cross_binding/tests/test_breeding_references.py."
+    }
+   ]
+  },
+  "models.genomic.hybrid_gblup": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-sommer-hybrid",
+    "language": "R",
+    "implementation": "sommer::mmes",
+    "package": "sommer",
+    "version": "4.5.32",
+    "license": "GPL-3",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Disjoint inbred pools, independent general and specific combining effects. REML variance components and the mean of a withheld cross.",
+    "provenance": "Separate reference calculation, results only. parity/genomic/breeding.R",
+    "lane": "extended"
+   },
+   "secondaries": [],
+   "additional_primaries": [
+    {
+     "id": "numpy-hybrid-dense",
+     "language": "Python",
+     "implementation": "NumPy dense paired parental Gram matrices and GLS",
+     "package": "NumPy",
+     "version": "1.26.4",
+     "license": "BSD-3-Clause",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Mean and prediction error variance at fixed components for an unobserved parental combination.",
+     "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+     "lane": "extended"
+    }
+   ],
+   "justified_warnings": [
+    {
+     "id": "r-sommer-hybrid-optimum",
+     "reference_id": "r-sommer-hybrid",
+     "profiles": [
+      "stock-r-sommer-hybrid-375",
+      "stock-r-sommer-hybrid-376"
+     ],
+     "metrics": [
+      "variance",
+      "mean"
+     ],
+     "max_abs_diff": 1e-05,
+     "evidence": "Independent REML stopping criteria. Absolute cap from parity/genomic/mixed_roles.R and breeding.R, checked in benchmarks/cross_binding/tests/test_breeding_references.py."
+    }
+   ]
+  },
+  "models.genomic.two_stage": {
+   "stochastic": false,
+   "primary": {
+    "id": "numpy-two-stage-joint",
+    "language": "Python",
+    "implementation": "NumPy dense one-stage GLS",
+    "package": "NumPy",
+    "version": "1.26.4",
+    "license": "BSD-3-Clause",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Weighted replicated plots with independent blocks in each trial and an additive relationship. Joint predictions and prediction error variance with known components.",
+    "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "utilities.genomic.inbred_parents": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-inbred-enumeration",
+    "language": "Python",
+    "implementation": "itertools.product",
+    "package": "Python",
+    "version": "3.11.14",
+    "license": "PSF-2.0",
+    "basis": "analytic-witness",
+    "draws": "deterministic",
+    "domain": "Enumerate all binary parental alleles with exact diploid single-cross calls, including conflicts and ambiguous loci.",
+    "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "utilities.genomic.candidate_rank": {
+   "stochastic": false,
+   "primary": {
+    "id": "scipy-candidate-rank",
+    "language": "Python",
+    "implementation": "scipy.stats.rankdata",
+    "package": "SciPy",
+    "version": "1.11.4",
+    "license": "BSD-3-Clause",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Descending minimum rank within groups, including boundary ties and lexical candidate order.",
+    "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "diagnostics.genomic.panel_stability": {
+   "stochastic": true,
+   "primary": {
+    "id": "scipy-panel-jaccard",
+    "language": "Python",
+    "implementation": "scipy.spatial.distance.jaccard and exhaustive enumeration",
+    "package": "SciPy",
+    "version": "1.11.4",
+    "license": "BSD-3-Clause",
+    "basis": "composed-primitives",
+    "draws": "shared-draws",
+    "domain": "Inclusion, mean overlaps and upper tail on identical recorded chromosome and frequency matched panels. No generator equivalence is asserted.",
+    "provenance": "Separate reference calculation, results only. bindings/python/tests/test_breeding_roles.py",
+    "lane": "extended"
+   },
+   "secondaries": []
+  },
+  "diagnostics.model_comparison": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-model-comparison-scipy",
+    "language": "Python",
+    "implementation": "scipy.stats, statsmodels and scikit-posthocs",
+    "package": "scipy",
+    "version": "1.17.1",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Paired differences, overlapping resamples, binary correctness, independent blocks with ranks from Demsar Table 6. Sixteen designs including tied and zero signed ranks.",
+    "provenance": "parity/model_comparison_reference.py. SciPy 1.17.1, statsmodels 0.14.6 and scikit-posthocs 0.20.0. R stats cross-check in parity/restore_reference.R. SciPy and statsmodels BSD-3-Clause, scikit-posthocs MIT, R GPL-2 or later. Demsar (2006), Table 6, https://www.jmlr.org/papers/v7/demsar06a.html and Nadeau and Bengio (2003), https://doi.org/10.1023/A:1024068626366.",
+    "lane": "extended"
+   },
+   "secondaries": []
   }
  }
 }

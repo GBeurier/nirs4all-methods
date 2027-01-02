@@ -131,6 +131,14 @@ The calculation is implemented in `cpp/src/core/estimator/genomic_adapters.cpp`.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/qc.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
+## Qualification
+
+Comparison with gaston::set.stats and set.hwe(method="exact") 1.6.
+
+Minimum MAF of 0.1 or zero and exact HWE cutoff 0.01 on two 24 by 10 panels.
+
+`benchmarks/cross_binding/tests/test_genomic_references.py:test_genomic_reference`
+
 ## Catalog note
 
 Filter diploid markers by minor allele frequency, missing fraction and exact Hardy-Weinberg probability. Supply diploid doses in [0, 2] with NaN for missing calls.

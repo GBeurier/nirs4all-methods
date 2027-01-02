@@ -189,10 +189,12 @@ def problem_page(entries: list[dict], index: dict, methods: dict, engine: dict,
                            for key, label in LANGUAGES]
     counts = {kind: sum(ref["kind"] == kind for ref in refs) for kind in KINDS}
     internal_gaps = {(e["method_id"], e.get("reference_id")): e["id"] for e in entries
-                     if e["nature"] == "measurement-gap" and not e.get("problem_only")}
+                     if e["nature"] == "measurement-gap" and e.get("reference_id") and not e.get("problem_only")}
     result.update(
         labels=KINDS, kinds=counts, problem_count=counts["faulty"], choice_count=counts["choice"],
         rounding_count=counts["rounding"], total=len(refs), unexercised=unexercised,
+        manual_evidence=[e for e in entries if e["nature"] == "measurement-gap"
+                         and not e.get("reference_id") and not e.get("problem_only")],
         notes=[e for e in entries if e["nature"] == "agreement"
                or (e["nature"] == "measurement-gap" and e.get("problem_only"))],
         pairs=pairs, internal_anchors=list(internal_gaps.values()),

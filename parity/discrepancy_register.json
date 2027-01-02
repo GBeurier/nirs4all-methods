@@ -8087,6 +8087,177 @@
    "compatibility_requirement": "No numerical result was returned. There is no Methods preset for this runtime error.",
    "magnitude": "On 90 NIRsoil calibration rows the fit stopped. With a fitted object, prediction on the remaining 30 rows stopped with the same missing-function error.",
    "reproduction": "Run bigPLSR::pls_fit on three NIRsoil responses with algorithm=\"rkhs\", backend=\"arma\", kernel=\"rbf\", gamma=0.05 and ncomp=3. Test predict separately with a fitted object."
+  },
+  {
+   "id": "r-rrblup-gblup-optimum",
+   "method_id": "models.genomic.gblup",
+   "implementation_kind": "third-party",
+   "reference_id": "r-rrblup-gblup",
+   "implementation": {
+    "package": "rrBLUP",
+    "language": "R",
+    "version": "4.6.3",
+    "function": "rrBLUP::mixed.solve and A.mat"
+   },
+   "cited_paper": "https://doi.org/10.3168/jds.2007-0980",
+   "aspect": "Stopping point of the variance optimizer",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The fit uses independently optimized variance components. https://cran.r-project.org/package=rrBLUP",
+   "paper_rule": "Predict with the fitted variance components.",
+   "implemented_rule": "Methods and the stock routine maximize the same likelihood with different parameterizations and stopping rules.",
+   "native_compatibility": {
+    "reml": "Match the reference criterion."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Additive ML and REML and standardized REML. Center the markers in training and scale the factor and held-out extension by ten.",
+   "magnitude": "Maximum absolute prediction difference below 5.6e-08 on the named cases. The predeclared optimization check is 1e-5 times max(1, absolute reference).",
+   "reproduction": "python -m pytest -qs benchmarks/cross_binding/tests/test_genomic_references.py",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Different optimizers stop at slightly different variance ratios. The reported difference is in held-out predictions.",
+    "replay": true
+   }
+  },
+  {
+   "id": "r-sommer-aghmatrix-dominance-optimum",
+   "method_id": "models.genomic.gblup",
+   "implementation_kind": "third-party",
+   "reference_id": "r-sommer-aghmatrix-dominance",
+   "implementation": {
+    "package": "sommer",
+    "language": "R",
+    "version": "4.5.32",
+    "function": "sommer::mmes and AGHmatrix 3.0.3 Gmatrix(method=\"Vitezica\")"
+   },
+   "cited_paper": "https://doi.org/10.3168/jds.2007-0980",
+   "aspect": "Stopping point of the variance optimizer",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The fit uses independently optimized variance components. https://cran.r-project.org/package=sommer",
+   "paper_rule": "Predict with the fitted variance components.",
+   "implemented_rule": "Methods and the stock routine maximize the same likelihood with different parameterizations and stopping rules.",
+   "native_compatibility": {
+    "reml": "Match the reference criterion."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Additive and dominance REML. Fit the PSD factors and extend them to new markers.",
+   "magnitude": "Maximum absolute prediction difference below 3.38e-08 on the named cases. The predeclared optimization check is 1e-5 times max(1, absolute reference).",
+   "reproduction": "python -m pytest -qs benchmarks/cross_binding/tests/test_genomic_references.py",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Different optimizers stop at slightly different variance ratios. The reported difference is in held-out predictions.",
+    "replay": true
+   }
+  },
+  {
+   "id": "r-rrblup-rkhs-optimum",
+   "method_id": "models.genomic.rkhs",
+   "implementation_kind": "third-party",
+   "reference_id": "r-rrblup-rkhs",
+   "implementation": {
+    "package": "rrBLUP",
+    "language": "R",
+    "version": "4.6.3",
+    "function": "rrBLUP::mixed.solve"
+   },
+   "cited_paper": "https://doi.org/10.1534/genetics.107.084285",
+   "aspect": "Stopping point of the variance optimizer",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The fit uses independently optimized variance components. https://cran.r-project.org/package=rrBLUP",
+   "paper_rule": "Predict with the fitted variance components.",
+   "implemented_rule": "Methods and the stock routine maximize the same likelihood with different parameterizations and stopping rules.",
+   "native_compatibility": {
+    "reml": "Match the reference criterion."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Gaussian kernel at gamma 1 (REML) and 0.4 (ML). Factor the training kernel and extend to new rows.",
+   "magnitude": "Maximum absolute prediction difference below 1.86e-07 on the named cases. The predeclared optimization check is 1e-5 times max(1, absolute reference).",
+   "reproduction": "python -m pytest -qs benchmarks/cross_binding/tests/test_genomic_references.py",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Different optimizers stop at slightly different variance ratios. The reported difference is in held-out predictions.",
+    "replay": true
+   }
+  },
+  {
+   "id": "mixed-asreml-manual-components",
+   "method_id": "models.mixed.mixed_model",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "ASReml-R",
+    "version": "4.2",
+    "function": "asreml",
+    "language": "R"
+   },
+   "cited_paper": null,
+   "aspect": "REML variance components and their standard errors in the oats and Slate Hall examples.",
+   "nature": "measurement-gap",
+   "announced": false,
+   "announcement": "Only the published tables were available. The program was not run and the iteration history cannot be checked.",
+   "paper_rule": "ASReml-R 4.2 reference manual, split plot and incomplete block analyses in Chapter 7. Compare at the displayed precision.",
+   "implemented_rule": "Fit to convergence with the native REML solver and compute standard errors from the average information. The predictions agree at printed precision. The printed components differ in their fifth significant digit.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "compatibility_requirement": "Obtain the software version and convergence trace behind the printed tables to check iteration and information-matrix timing. Keep the native convergence criterion unchanged.",
+   "magnitude": "The components differ by at most 0.0064% on oats and 0.009% on Slate Hall, and their standard errors by at most 0.11% and 0.09%. The log likelihood of Slate Hall, the adjusted means and their standard errors agree to the last printed digit.",
+   "reproduction": "Run Rscript parity/genomic/mixed_roles.R with MASS 7.3-60.0.1 and agridat 1.27 or N4M_SLATEHALL pointing to its kempton.slatehall.txt. See docs/methods/write_mixed_model.md."
+  },
+  {
+   "id": "cars-libpls-incoming-support",
+   "method_id": "selection.cars",
+   "implementation_kind": "third-party",
+   "reference_id": "gnu-octave-libpls-1-95-carspls",
+   "implementation": {
+    "package": "libPLS",
+    "version": "1.95",
+    "function": "carspls",
+    "language": "GNU Octave"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
+   "aspect": "Which sampled subset is scored at each step of the exponential schedule",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The shift is visible in the libPLS 1.95 carspls loop and in the subsequent selection of nonzero coefficient rows. It is not announced as a paper variant.",
+   "paper_rule": "Li et al. (2009), sections 2.4 to 2.6 and Figure 3. Fit on the incoming variables, retain fractions from 1 to 2/p inclusive, sample a new support, then cross-validate that support, including the final draw.",
+   "implemented_rule": "libPLS advances the exponential decay by one step, scores the incoming nonzero coefficients and leaves the final sampled support unscored. Methods now scores each new draw by default.",
+   "native_compatibility": {
+    "preset": "libpls_1_95"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Replay the saved row permutations and adaptive draws with the named preset. The coefficient-units difference under autoscaling has a separate entry.",
+   "magnitude": "The two-round recorded witness selects [0] under the paper rule and [0,1,2] under libPLS. The three published libPLS replay cases pass, and the archived binary agrees bitwise for centered and autoscaled preset runs.",
+   "reproduction": "python -m pytest bindings/python/tests/test_restore.py::test_paper_cars benchmarks/cross_binding/tests/test_qualify_selector_published.py::test_cars_libpls",
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Scoring the preceding subset can exclude the best subset from selection on the last round.",
+    "replay": true
+   }
+  },
+  {
+   "id": "spline-smoothing-scipy-1-17-fitpack",
+   "method_id": "augmentation.splines.spline_smoothing",
+   "reference_id": "python-scipy-univariate-spline",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.17.1",
+    "function": "interpolate.UnivariateSpline",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1007/BF02162161",
+   "aspect": "Returned values after the FITPACK iteration limit",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "SciPy warns at runtime when the iteration limit prevents the fit from meeting the requested residual condition.",
+   "paper_rule": "The campaign requests a cubic smoothing spline at s=1/p on p channel indices. The Methods default returns the input at the knots if RSS exceeds 1.01s.",
+   "implemented_rule": "SciPy 1.17.1 can return the approximate curve with a warning even when it exceeds the budget.",
+   "native_compatibility": {},
+   "magnitude": "The raw maximum absolute difference was 0.10059456287988455. Rows 9 and 95 (zero-based) of the 100 by 50 fixture exceeded the limit. The other 118 rows across the two fixtures agreed exactly.",
+   "reproduction": "benchmarks/cross_binding/augmentation_spline_reference.py::bounded_spline_smoothing on pls-normal-tall-v1-augmentation-seeded-seed107 and pls-reflectance-wide-v1-augmentation-seeded-seed107",
+   "compatibility_requirement": "Compare the default to raw smoothing on rows within 1.01s. Retain the out-of-domain curves and test interpolation at s=0 on those rows. The 1.18.1 preset changes the knot search.",
+   "compatibility_status": "reproducible-on-domain"
   }
  ]
 }

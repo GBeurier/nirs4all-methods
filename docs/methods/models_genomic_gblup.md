@@ -157,6 +157,10 @@ Reduce weighted plots before solving. A single linear term can use the smaller m
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
+## Qualification
+
+Comparison with [rrBLUP::mixed.solve and A.mat 4.6.3](https://cran.r-project.org/package=rrBLUP).
+
 ## Catalog note
 
 Estimate genomic breeding values from marker relationships with a common intercept and relative plot precisions. Supply diploid doses in [0, 2] with NaN for missing calls.

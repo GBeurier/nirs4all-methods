@@ -5,9 +5,9 @@ suppressPackageStartupMessages(library(sommer))
 options(digits = 12)
 for (pkg in c("lme4", "nlme", "sommer")) print(c(pkg, packageDescription(pkg)$Version))
 scaled <- function(a, b) max(abs(drop(a) - drop(b)) / pmax(1, abs(drop(b))))
-sc <- mmes_control(formulation = "henderson",
-  convergence = list(maxIters = 150, likelihoodTol = 1e-12, parameterTol = 1e-11),
-  diagnostics = list(verbose = FALSE, dateWarning = FALSE))
+source(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])),
+                 "stock_fits.R"))
+sc <- hybrid_control()
 slopes <- function() {
   d <- as.data.frame(sleepstudy)
   ctl <- lmerControl(optimizer = "bobyqa", optCtrl = list(rhoend = 1e-10))
@@ -45,34 +45,18 @@ hybrid <- function() {
   B <- markers(7)
   h <- expand.grid(i = seq_len(nrow(A)), j = seq_len(nrow(B)), r = 1:4)
   X <- cbind(A[h$i,], B[h$j,])
-  # Independent square roots of the two parental Gram matrices.
-  root <- function(M) {
-    p <- colMeans(M)/2
-    z <- scale(M, scale=FALSE)/sqrt(2*sum(p*(1-p)))
-    e <- eigen(tcrossprod(z), symmetric=TRUE)
-    keep <- e$values > 1e-10
-    sweep(e$vectors[,keep], 2, sqrt(e$values[keep]), "*")
-  }
-  m <- root(A)[h$i,]
-  f <- root(B)[h$j,]
-  s <- t(vapply(seq_len(nrow(h)), function(i) as.vector(outer(m[i,], f[i,])), numeric(ncol(m)*ncol(f))))
+  design <- parent_design(A, B, h)
+  m <- design$m
+  f <- design$f
+  s <- design$s
   h$y <- drop(20 + m %*% rnorm(ncol(m)) + f %*% rnorm(ncol(f)) +
               s %*% rnorm(ncol(s), sd=.5) + rnorm(nrow(h)))
   test <- h$i == 1 & h$j == 1
   native <- n4m_estimator_fit(n4m_hybrid_gblup(), X[!test,], h$y[!test],
     factors = list(mother=paste0("M", h$i[!test]), father=paste0("F", h$j[!test])))
-  query <- cbind(m,f,s)[test,]
-  dat <- data.frame(y=h$y[!test])
-  m <- m[!test,]
-  f <- f[!test,]
-  s <- s[!test,]
-  rownames(m) <- rownames(f) <- rownames(s) <- rownames(dat)
-  colnames(m) <- paste0("a",seq_len(ncol(m)))
-  colnames(f) <- paste0("b",seq_len(ncol(f)))
-  colnames(s) <- paste0("c",seq_len(ncol(s)))
-  ref <- mmes(y ~ 1, random = ~ vsm(ism(m)) + vsm(ism(f)) + vsm(ism(s)), data = dat, control = sc)
-  err <- c(sommer = scaled(n4m_fit_result(native)$variance, unlist(ref$theta)),
-           held_out = scaled(predict(native, X[test,]), drop(ref$b) + query %*% ref$u))
+  ref <- hybrid_stock(h, m, f, s, test, sc)
+  err <- c(sommer = scaled(n4m_fit_result(native)$variance, ref$variance),
+           held_out = scaled(predict(native, X[test,]), ref$mean))
   print(err)
   stopifnot(max(err) < 1e-5)
 }

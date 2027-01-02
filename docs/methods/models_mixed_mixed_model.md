@@ -150,6 +150,10 @@ Build contrasts from labelled columns, reduce repeated plots and use the exact m
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/mixed_adapter.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/mixed_roles.R
 
+## Qualification
+
+Comparison with [lme4::lmer 2.0-1](https://doi.org/10.18637/jss.v067.i01).
+
 ## Catalog note
 
 Fit a Gaussian linear mixed model to labelled observations by REML or ML, then estimate means and contrasts.

@@ -113,6 +113,11 @@ The native stability calculation uses the generic labelled role interface.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stability.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
+## Qualification
+
+The primary reference uses scipy.spatial.distance.jaccard and exhaustive enumeration (composed stock primitives).
+Inclusion, mean overlaps and upper tail on identical recorded chromosome and frequency matched panels. No generator equivalence is asserted.
+
 ## Catalog note
 
 Measure panel overlap against random panels matched by chromosome and allele frequency bin.
