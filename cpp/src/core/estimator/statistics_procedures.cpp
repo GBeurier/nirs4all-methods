@@ -32,6 +32,7 @@
 
 #include "c_api/permutation_draws.hpp"
 #include "core/clustering/_vendored/hdbscan.hpp"
+#include "core/estimator/dense_codes.hpp"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
@@ -83,25 +84,6 @@ n4m_status_t column_of(n4m_context_t* ctx, const n4m_matrix_view_t& view, const 
     const auto* values = static_cast<const double*>(rows.data);
     out.assign(values, values + rows.rows);
     return N4M_OK;
-}
-
-// Ascending distinct identifiers and each row's index among them.
-struct DenseCodes {
-    std::vector<std::int64_t> ids;
-    std::vector<std::int64_t> codes;
-};
-
-DenseCodes dense_codes(const std::int64_t* values, std::int64_t n) {
-    DenseCodes dense;
-    dense.ids.assign(values, values + n);
-    std::sort(dense.ids.begin(), dense.ids.end());
-    dense.ids.erase(std::unique(dense.ids.begin(), dense.ids.end()), dense.ids.end());
-    dense.codes.resize(static_cast<std::size_t>(n));
-    for (std::int64_t i = 0; i < n; ++i) {
-        dense.codes[static_cast<std::size_t>(i)] =
-            std::lower_bound(dense.ids.begin(), dense.ids.end(), values[i]) - dense.ids.begin();
-    }
-    return dense;
 }
 
 std::uint64_t seed_of(const Params& params) {

@@ -17,7 +17,7 @@ Correct a common channel shift by aligning each spectrum to a reference trace.
 
 **C ABI:** [`n4m_transform_xcorr_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L15) · [`n4m_transform_xcorr_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L18) · [`n4m_transform_xcorr_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L19) · [`n4m_transform_xcorr_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L24) · [`n4m_transform_xcorr_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L21). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CrossCorrelationAlignment(*, reference=(), max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5961).
+**Python (source-verified):** [`CrossCorrelationAlignment(*, reference=(), max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6052).
 
 ```python
 from n4m.roles import CrossCorrelationAlignment
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_xcorr_align(reference = c(), max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1567).
+**R (source-verified):** [`n4m_xcorr_align(reference = c(), max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1587).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CrossCorrelationAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6372).
+**JavaScript / WASM (source-verified):** [`CrossCorrelationAlignment.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6438).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

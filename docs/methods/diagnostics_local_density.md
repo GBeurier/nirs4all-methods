@@ -16,7 +16,7 @@ result = LocalDensity().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1039).
+**R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1047).
 
 ```r
 library(n4m)

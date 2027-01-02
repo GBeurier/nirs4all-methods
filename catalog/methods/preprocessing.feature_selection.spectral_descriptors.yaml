@@ -1,0 +1,67 @@
+catalog_version: 1
+method_id: "preprocessing.feature_selection.spectral_descriptors"
+family: "preprocessing.feature_selection"
+category: "preprocessing"
+subcategory: "feature_selection"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/spectral_descriptors.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "mean, std, quantile"
+      doi_or_url: "https://numpy.org/doc/stable/"
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "trapezoid, find_peaks, peak_prominences, linregress"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/"
+  tolerances: []
+  profiles:
+    - id: "spectral_descriptors_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "Python, NumPy 2.4.6, SciPy 1.17.1. BSD, live results."
+      scenario: "Irregular axis, plateau peaks, fitted saturation and masked channels."
+      output: "All twenty named descriptor columns, including noise and training saturation."
+      metric: "Maximum absolute error 4.27e-14 on nine spectra with an irregular axis, a plateau and a zero."
+      test: "bindings/python/tests/test_exploration.py:test_spectral_descriptors"
+bench:
+  bench_id: "preprocessing.feature_selection.spectral_descriptors"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Virtanen et al. (2020). [SciPy 1.0](https://doi.org/10.1038/s41592-019-0686-2)."
+notes: "Summarise the amplitude, energy, shape, noise and quality of each spectrum."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "spectral_descriptors"
+  roles: "[transformer]"
+  state: "descriptors"
+  inputs:
+    y: "optional"
+    axis: "optional"
+  params:
+    - name: "descriptors"
+      type: "string"
+      default: "all"
+    - name: "saturation_threshold"
+      type: "double"
+      default: -1.0
+      min: -1.0
+    - name: "ignore_missing"
+      type: "bool"
+      default: false
+fq_name: "n4m.decomposition.spectral_descriptors"
+leaf: "spectral_descriptors"
+legacy_ids:
+  - "preprocessing.feature_selection.spectral_descriptors"
+namespace: "decomposition"

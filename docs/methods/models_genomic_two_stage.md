@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.genomic`** · _Fully-qualified_: `n4m.
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`TwoStage(*, fixed='trial', random='~ vm(genotype, K)', stage_variance=(), variance=(), reml=True, max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10596).
+**Python (source-verified):** [`TwoStage(*, fixed='trial', random='~ vm(genotype, K)', stage_variance=(), variance=(), reml=True, max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10759).
 
 ```python
 from n4m.roles import TwoStage
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Supply a marker row and a yield per plot, with replication of genotypes in each trial.
 
-**R (source-verified):** [`n4m_two_stage(fixed = "trial", random = "~ vm(genotype, K)", stage_variance = c(), variance = c(), reml = TRUE, max_iter = 100L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2314).
+**R (source-verified):** [`n4m_two_stage(fixed = "trial", random = "~ vm(genotype, K)", stage_variance = c(), variance = c(), reml = TRUE, max_iter = 100L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2346).
 
 ```r
 library(n4m)
@@ -44,7 +44,7 @@ delete(model);
 
 Supply a marker row and a yield per plot, with replication of genotypes in each trial.
 
-**JavaScript / WASM (source-verified):** [`TwoStage.fit(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10866).
+**JavaScript / WASM (source-verified):** [`TwoStage.fit(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11007).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

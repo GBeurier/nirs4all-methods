@@ -29,7 +29,7 @@ Univariate outlier filter on the target vector ``y``.
 
 **C ABI:** [`n4m_outlier_detection_y_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L52) · [`n4m_outlier_detection_y_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L43) · [`n4m_outlier_detection_y_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L47) · [`n4m_outlier_detection_y_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L49) · [`n4m_outlier_detection_y_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`YOutlierFilter(*, method='iqr', threshold=0, lower_percentile=1, upper_percentile=99, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3944).
+**Python (source-verified):** [`YOutlierFilter(*, method='iqr', threshold=0, lower_percentile=1, upper_percentile=99, diagnostics=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4035).
 
 ```python
 from n4m.roles import YOutlierFilter
@@ -41,7 +41,7 @@ keep = model.get_mask(X_train, y_train)
 
 Use one sample per row. Put the corresponding measured responses in y_train. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1207).
+**R (source-verified):** [`n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1227).
 
 ```r
 library(n4m)
@@ -65,7 +65,7 @@ model.close();
 
 Use training spectra only. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`YOutlierFilter.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4155).
+**JavaScript / WASM (source-verified):** [`YOutlierFilter.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4221).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

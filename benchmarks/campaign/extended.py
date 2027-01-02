@@ -29,6 +29,7 @@ from reference_routes import RESTORED, extended_cli, specifications
 from reference_tasks import host
 
 from benchmarks.cross_binding import breeding_references as breeding
+from benchmarks.cross_binding import exploration_references as exploration
 from benchmarks.cross_binding import genomic_references as genomic
 from benchmarks.cross_binding.fixture_domain import classify
 
@@ -730,6 +731,8 @@ def native(method, role, params, x=None, y=None, query=None, **operands):
     from n4m.roles import method_class
 
     model = method_class(method)(**params)
+    if role in exploration.PROFILES:
+        return exploration.native(model, method, operands["inputs"])
     if role in breeding.PROFILES:
         return breeding.native(model, role, operands["inputs"], query)
     axis = wavelengths(method.split(".")[-1], x)
@@ -773,7 +776,13 @@ def native(method, role, params, x=None, y=None, query=None, **operands):
 def compare(method, spec, reference_role, seed, revision, invocation, bundle, browser):
     name = method.split(".")[-1]
     scenario = f"stock-{spec['id']}-{seed}"
-    if spec["id"] in breeding.PROFILES:
+    if spec["id"] in exploration.PROFILES:
+        params, inputs = exploration.design(method, seed)
+        domain = classify(inputs["X"])
+        digest = fixture(*inputs.values())
+        actual, execution = invocation(method, spec["id"], params, inputs=inputs)
+        expected = exploration.stock(method, params, inputs)
+    elif spec["id"] in breeding.PROFILES:
         params, inputs, query = breeding.design(spec["id"], seed)
         domain = classify(inputs.get("X"))
         request = breeding.encode({"p": params, "inputs": inputs, "query": query})
@@ -875,6 +884,8 @@ def single_output(name: str, role: str, actual, expected) -> tuple[dict, dict]:
 def designs(spec):
     if spec["id"] in RESTORED:
         return RESTORED[spec["id"]][1]
+    if spec["id"] in exploration.PROFILES:
+        return (375, 376)
     if spec["id"] in breeding.PROFILES:
         return breeding.SEEDS
     if spec["id"] in genomic.PROFILES:

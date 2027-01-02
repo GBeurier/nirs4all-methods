@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **299**
-- Curated scientific records: **304**
-- Resolved documentation pages: **299**
+- Catalog entries: **303**
+- Curated scientific records: **308**
+- Resolved documentation pages: **303**
 
 | Catalogue ID | Documentation page |
 |---|---|
@@ -93,6 +93,7 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.model_comparison` | [diagnostics_model_comparison](diagnostics_model_comparison.md) |
 | `diagnostics.model_selection` | [one_se_rule](one_se_rule.md) |
 | `diagnostics.paired_bootstrap` | [diagnostics_paired_bootstrap](diagnostics_paired_bootstrap.md) |
+| `diagnostics.paired_distances` | [diagnostics_paired_distances](diagnostics_paired_distances.md) |
 | `diagnostics.pca_monitor` | [diagnostics_pca_monitor](diagnostics_pca_monitor.md) |
 | `diagnostics.pca_reference_qc` | [diagnostics_pca_reference_qc](diagnostics_pca_reference_qc.md) |
 | `diagnostics.permanova` | [diagnostics_permanova](diagnostics_permanova.md) |
@@ -107,6 +108,7 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.preflight_snv` | [diagnostics_preflight_snv](diagnostics_preflight_snv.md) |
 | `diagnostics.regression_metrics` | [diagnostics_regression_metrics](diagnostics_regression_metrics.md) |
 | `diagnostics.regression_scores` | [diagnostics_regression_scores](diagnostics_regression_scores.md) |
+| `diagnostics.repetition_spread` | [diagnostics_repetition_spread](diagnostics_repetition_spread.md) |
 | `diagnostics.spectral_events_qc` | [diagnostics_spectral_events_qc](diagnostics_spectral_events_qc.md) |
 | `diagnostics.spectral_noise_proxy` | [diagnostics_spectral_noise_proxy](diagnostics_spectral_noise_proxy.md) |
 | `diagnostics.spectral_population_events_qc` | [diagnostics_spectral_population_events_qc](diagnostics_spectral_population_events_qc.md) |
@@ -203,7 +205,9 @@ This generated report records the documentation source used for each catalog ent
 | `preprocessing.derivatives.second_derivative` | [pp_second_derivative](pp_second_derivative.md) |
 | `preprocessing.feature_selection.flexible_pca` | [pp_flex_pca](pp_flex_pca.md) |
 | `preprocessing.feature_selection.flexible_svd` | [pp_flex_svd](pp_flex_svd.md) |
+| `preprocessing.feature_selection.spectral_descriptors` | [preprocessing_feature_selection_spectral_descriptors](preprocessing_feature_selection_spectral_descriptors.md) |
 | `preprocessing.feature_selection.spectral_encoding` | [preprocessing_feature_selection_spectral_encoding](preprocessing_feature_selection_spectral_encoding.md) |
+| `preprocessing.feature_selection.umap` | [preprocessing_feature_selection_umap](preprocessing_feature_selection_umap.md) |
 | `preprocessing.orthogonalization.epo` | [pp_epo](pp_epo.md) |
 | `preprocessing.orthogonalization.osc` | [pp_osc](pp_osc.md) |
 | `preprocessing.resampling.axis_unit_conversion` | [preprocessing_resampling_axis_unit_conversion](preprocessing_resampling_axis_unit_conversion.md) |

@@ -128,6 +128,9 @@ add_library(n4m_core OBJECT
     core/paired_bootstrap.cpp
     core/model_comparison.cpp
     core/estimator/intrinsic_diagnostics.cpp
+    core/estimator/row_distances.cpp
+    core/estimator/spectral_descriptors.cpp
+    core/estimator/umap.cpp
 core/estimator/statistics_procedures.cpp
     core/estimator/aom_adapters.cpp
     core/estimator/model_adapters.cpp

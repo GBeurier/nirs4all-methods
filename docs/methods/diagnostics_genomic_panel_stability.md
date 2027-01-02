@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics.genomic`** · _Fully-qualified_: `n4m.diagnostic
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PanelStability(*, n_draws=999, seed=375, exhaustive=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10549).
+**Python (source-verified):** [`PanelStability(*, n_draws=999, seed=375, exhaustive=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10712).
 
 ```python
 from n4m.roles import PanelStability
@@ -16,7 +16,7 @@ result = PanelStability().run(X, factors={"chromosome": chromosome, "maf_bin": m
 
 Use a binary replicate by marker matrix X and a chromosome and frequency bin per marker.
 
-**R (source-verified):** [`n4m_panel_stability(n_draws = 999L, seed = 375L, exhaustive = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2296).
+**R (source-verified):** [`n4m_panel_stability(n_draws = 999L, seed = 375L, exhaustive = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2328).
 
 ```r
 library(n4m)
@@ -37,7 +37,7 @@ result = n4m.procedure('diagnostics.genomic.panel_stability', X, struct(), [], [
 
 Use a binary replicate by marker matrix X and a chromosome and frequency bin per marker.
 
-**JavaScript / WASM (source-verified):** [`PanelStability.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10797).
+**JavaScript / WASM (source-verified):** [`PanelStability.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10938).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

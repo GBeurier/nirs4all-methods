@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_model_selection_kmeans_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L124) · [`n4m_model_selection_kmeans_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L127) · [`n4m_model_selection_kmeans_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KMeans(*, test_size=0.25, seed=None, max_iter=100, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9995).
+**Python (source-verified):** [`KMeans(*, test_size=0.25, seed=None, max_iter=100, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10158).
 
 ```python
 from n4m.roles import KMeans
@@ -32,7 +32,7 @@ folds = list(KMeans().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2191).
+**R (source-verified):** [`n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2223).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`KMeans.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10219).
+**JavaScript / WASM (source-verified):** [`KMeans.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10360).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

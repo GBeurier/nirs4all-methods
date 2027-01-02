@@ -192,6 +192,7 @@ def procedure(row, scope=0, paired=False):
         "diagnostics.correlation_test": 1,
         # The scores of two models on the same samples.
         "diagnostics.paired_bootstrap": 2,
+        "diagnostics.paired_distances": 1,
         "diagnostics.model_comparison": 2,
         "diagnostics.regression_metrics": 1,
         "diagnostics.regression_scores": 1,

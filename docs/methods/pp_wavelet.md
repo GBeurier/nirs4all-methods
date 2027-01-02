@@ -17,7 +17,7 @@ Separate coarse absorption structure from finer variations in a spectrum.
 
 **C ABI:** [`n4m_transform_wavelet_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L149) · [`n4m_transform_wavelet_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L152) · [`n4m_transform_wavelet_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L153) · [`n4m_transform_wavelet_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/wavelet.h#L156). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Wavelet(*, family='haar', mode='periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7772).
+**Python (source-verified):** [`Wavelet(*, family='haar', mode='periodization')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7935).
 
 ```python
 from n4m.roles import Wavelet
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_wavelet(family = "haar", mode = "periodization")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1957).
+**R (source-verified):** [`n4m_wavelet(family = "haar", mode = "periodization")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1989).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`Wavelet.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8437).
+**JavaScript / WASM (source-verified):** [`Wavelet.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8578).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -14,7 +14,7 @@ This operation has no declared tuning parameters.
 
 **C ABI:** [`n4m_domain_adaptation_slope_bias_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L267) · [`n4m_domain_adaptation_slope_bias_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L269) · [`n4m_domain_adaptation_slope_bias_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L270) · [`n4m_domain_adaptation_slope_bias_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L276) · [`n4m_domain_adaptation_slope_bias_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L273). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SlopeBiasCorrection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7752).
+**Python (source-verified):** [`SlopeBiasCorrection()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7915).
 
 ```python
 from n4m.roles import SlopeBiasCorrection
@@ -27,7 +27,7 @@ transformed = model.transform(new_predictions)
 
 Use one sample per row. Use one column per model in predictions and new_predictions. Put the corresponding measured responses in y_train.
 
-**R (source-verified):** [`n4m_slope_bias()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1945).
+**R (source-verified):** [`n4m_slope_bias()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1977).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ model.close();
 
 Use one column per model. Match each row of training_predictions to its measured value in y_train.
 
-**JavaScript / WASM (source-verified):** [`SlopeBiasCorrection.fit(predictions, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8391).
+**JavaScript / WASM (source-verified):** [`SlopeBiasCorrection.fit(predictions, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8532).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

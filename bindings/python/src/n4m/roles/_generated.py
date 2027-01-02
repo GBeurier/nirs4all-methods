@@ -3117,6 +3117,47 @@ class PairedBootstrap(NativeProcedure):
         self.seed = seed
 
 
+class PairedDistances(NativeProcedure):
+    """Native ``diagnostics.paired_distances`` (generic)."""
+
+    _method_id = "diagnostics.paired_distances"
+    _param_types: ClassVar[dict[str, str]] = {
+        "metric": "enum",
+        "covariance": "enum",
+        "n_components": "int",
+        "quantiles": "double_array",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+            "correlation",
+            "spectral_angle",
+            "mahalanobis",
+            "pca",
+        ),
+        "covariance": (
+            "both",
+            "first",
+            "user",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        metric="euclidean",
+        covariance="both",
+        n_components=2,
+        quantiles=(0.25, 0.5, 0.75),
+    ) -> None:
+        self.metric = metric
+        self.covariance = covariance
+        self.n_components = n_components
+        self.quantiles = quantiles
+
+
 class PCAMonitor(NativeProcedure):
     """Native ``diagnostics.pca_monitor`` (generic).
 
@@ -3463,6 +3504,56 @@ class RegressionScores(NativeProcedure):
         constant_target="finite",
     ) -> None:
         self.constant_target = constant_target
+
+
+class RepetitionSpread(NativeProcedure):
+    """Native ``diagnostics.repetition_spread`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.repetition_spread"
+    _param_types: ClassVar[dict[str, str]] = {
+        "metric": "enum",
+        "center": "enum",
+        "covariance": "enum",
+        "quantiles": "double_array",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+            "correlation",
+            "spectral_angle",
+            "mahalanobis",
+            "pca",
+        ),
+        "center": (
+            "mean",
+            "leave_one_out",
+            "first",
+            "reference",
+        ),
+        "covariance": (
+            "pooled",
+            "first",
+            "user",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        metric="euclidean",
+        center="mean",
+        covariance="pooled",
+        quantiles=(0.25, 0.5, 0.75),
+    ) -> None:
+        self.metric = metric
+        self.center = center
+        self.covariance = covariance
+        self.quantiles = quantiles
 
 
 class SpectralEventsQc(NativeProcedure):
@@ -6534,6 +6625,28 @@ class FlexibleSVD(NativeTransformer):
         self.random_state = random_state
 
 
+class SpectralDescriptors(NativeTransformer):
+    """Native ``preprocessing.feature_selection.spectral_descriptors`` (transformer)."""
+
+    _method_id = "preprocessing.feature_selection.spectral_descriptors"
+    _param_types: ClassVar[dict[str, str]] = {
+        "descriptors": "string",
+        "saturation_threshold": "double",
+        "ignore_missing": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        descriptors="all",
+        saturation_threshold=-1,
+        ignore_missing=False,
+    ) -> None:
+        self.descriptors = descriptors
+        self.saturation_threshold = saturation_threshold
+        self.ignore_missing = ignore_missing
+
+
 class SpectralEncoding(NativeTransformer):
     """Native ``preprocessing.feature_selection.spectral_encoding`` (transformer)."""
 
@@ -6575,6 +6688,56 @@ class SpectralEncoding(NativeTransformer):
         self.snv = snv
         self.max_iter = max_iter
         self.tol = tol
+
+
+class UMAP(NativeTransformer):
+    """Native ``preprocessing.feature_selection.umap`` (transformer)."""
+
+    _method_id = "preprocessing.feature_selection.umap"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "n_neighbors": "int",
+        "min_dist": "double",
+        "spread": "double",
+        "metric": "enum",
+        "n_epochs": "int",
+        "init": "enum",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+            "correlation",
+        ),
+        "init": (
+            "spectral",
+            "random",
+            "pca",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        n_neighbors=15,
+        min_dist=0.1,
+        spread=1,
+        metric="euclidean",
+        n_epochs=0,
+        init="spectral",
+        seed=42,
+    ) -> None:
+        self.n_components = n_components
+        self.n_neighbors = n_neighbors
+        self.min_dist = min_dist
+        self.spread = spread
+        self.metric = metric
+        self.n_epochs = n_epochs
+        self.init = init
+        self.seed = seed
 
 
 class EPO(NativeTransformer):
@@ -10747,6 +10910,7 @@ __all__ = [
     "SPXY",
     "ST",
     "T2",
+    "UMAP",
     "UVE",
     "VIPSPA",
     "VISSA",
@@ -10892,6 +11056,7 @@ __all__ = [
     "PLSMonitoring",
     "PLSRegression",
     "PairedBootstrap",
+    "PairedDistances",
     "PanelStability",
     "ParticleSize",
     "PathLength",
@@ -10920,6 +11085,7 @@ __all__ = [
     "RegressionMetrics",
     "RegressionScores",
     "RelativeGain",
+    "RepetitionSpread",
     "ResampleTransformer",
     "Resampler",
     "Ridge",
@@ -10944,6 +11110,7 @@ __all__ = [
     "SlopeBiasCorrection",
     "SparsePLSDA",
     "SparseSIMPLS",
+    "SpectralDescriptors",
     "SpectralEncoding",
     "SpectralEventsQc",
     "SpectralNoiseProxy",

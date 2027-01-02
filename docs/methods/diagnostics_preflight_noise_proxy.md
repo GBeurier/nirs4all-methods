@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI:** [`n4m_preflight_noise_proxy_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L349). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightNoiseProxy(*, valid_mask=(), window_length=None, polyorder=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3355).
+**Python (source-verified):** [`PreflightNoiseProxy(*, valid_mask=(), window_length=None, polyorder=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3396).
 
 ```python
 from n4m.roles import PreflightNoiseProxy
@@ -16,7 +16,7 @@ result = PreflightNoiseProxy(window_length=7, polyorder=2).run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1105).
+**R (source-verified):** [`n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1119).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.preflight_noise_proxy', X, params);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`PreflightNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3523).
+**JavaScript / WASM (source-verified):** [`PreflightNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3556).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

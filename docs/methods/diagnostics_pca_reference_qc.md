@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.pca_re
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PCAReferenceQc(*, valid_mask=(), n_components=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3145).
+**Python (source-verified):** [`PCAReferenceQc(*, valid_mask=(), n_components=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3186).
 
 ```python
 from n4m.roles import PCAReferenceQc
@@ -16,7 +16,7 @@ result = PCAReferenceQc().run(X, X_target=X_target)
 
 Use one sample per row. Use query spectra in X and frozen calibration spectra in X_target.
 
-**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1069).
+**R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1083).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_reference_qc', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put test spectra in X and the reference spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3314).
+**JavaScript / WASM (source-verified):** [`PCAReferenceQc.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3347).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

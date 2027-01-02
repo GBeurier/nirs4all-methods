@@ -16,7 +16,7 @@ result = Hdbscan().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1021).
+**R (source-verified):** [`n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1029).
 
 ```r
 library(n4m)

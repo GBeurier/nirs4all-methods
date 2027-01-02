@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 **C ABI:** [`n4m_transform_vsn_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L256) · [`n4m_transform_vsn_destroy_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L258) · [`n4m_transform_vsn_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L262) · [`n4m_transform_vsn_get_fitted_params_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L274) · [`n4m_transform_vsn_get_weights_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L271) · [`n4m_transform_vsn_is_fitted_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L267) · [`n4m_transform_vsn_transform_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L264). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VariableSortingNormalization(*, n_parameters=2, n_pairs=0, n_iterations=0, tolerance=0, weight_power=1, correction='auto', consensus_threshold='strict', empty_consensus='refuse', polynomial_correction='weighted_emsc', seed=0, reference=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7230).
+**Python (source-verified):** [`VariableSortingNormalization(*, n_parameters=2, n_pairs=0, n_iterations=0, tolerance=0, weight_power=1, correction='auto', consensus_threshold='strict', empty_consensus='refuse', polynomial_correction='weighted_emsc', seed=0, reference=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7393).
 
 ```python
 from n4m.roles import VariableSortingNormalization
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1843).
+**R (source-verified):** [`n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1875).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`VariableSortingNormalization.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7854).
+**JavaScript / WASM (source-verified):** [`VariableSortingNormalization.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7995).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

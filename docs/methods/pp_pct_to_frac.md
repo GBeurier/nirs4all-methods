@@ -14,7 +14,7 @@ This operation has no declared tuning parameters.
 
 **C ABI:** [`n4m_transform_percent_to_fraction_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L35) · [`n4m_transform_percent_to_fraction_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L37) · [`n4m_transform_percent_to_fraction_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L39). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PercentToFraction()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7429).
+**Python (source-verified):** [`PercentToFraction()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7592).
 
 ```python
 from n4m.roles import PercentToFraction
@@ -26,7 +26,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_percent_to_fraction()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1885).
+**R (source-verified):** [`n4m_percent_to_fraction()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1917).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`PercentToFraction.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8055).
+**JavaScript / WASM (source-verified):** [`PercentToFraction.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8196).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

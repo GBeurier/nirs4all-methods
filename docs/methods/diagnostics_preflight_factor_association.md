@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **C ABI:** [`n4m_preflight_factor_association`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L449). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PreflightFactorAssociation(*, categorical=False, n_permutations=0, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3330).
+**Python (source-verified):** [`PreflightFactorAssociation(*, categorical=False, n_permutations=0, seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3371).
 
 ```python
 from n4m.roles import PreflightFactorAssociation
@@ -16,7 +16,7 @@ result = PreflightFactorAssociation().run(X, y, labels=labels)
 
 Use one sample per row. Put the corresponding measured responses in y. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1099).
+**R (source-verified):** [`n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1113).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.preflight_factor_association', X, struct(), 
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PreflightFactorAssociation.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3493).
+**JavaScript / WASM (source-verified):** [`PreflightFactorAssociation.run(X, y, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3526).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

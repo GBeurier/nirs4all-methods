@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **299** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
+Browse **303** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -109,6 +109,7 @@ diagnostics_linear_sum_assignment
 diagnostics_local_density
 diagnostics_model_comparison
 diagnostics_paired_bootstrap
+diagnostics_paired_distances
 diagnostics_pca_monitor
 diagnostics_pca_reference_qc
 diagnostics_permanova
@@ -122,6 +123,7 @@ diagnostics_preflight_repeatability
 diagnostics_preflight_snv
 diagnostics_regression_metrics
 diagnostics_regression_scores
+diagnostics_repetition_spread
 diagnostics_spectral_events_qc
 diagnostics_spectral_noise_proxy
 diagnostics_spectral_population_events_qc
@@ -267,7 +269,9 @@ pp_wavelet_pca
 pp_wavelet_svd
 pp_weighted_snv
 pp_xcorr_align
+preprocessing_feature_selection_spectral_descriptors
 preprocessing_feature_selection_spectral_encoding
+preprocessing_feature_selection_umap
 preprocessing_resampling_axis_unit_conversion
 preprocessing_scaling_block_rms
 preprocessing_scaling_row_l2_normalize
@@ -662,7 +666,9 @@ wvc_threshold_select
 |---|---|---|
 | [`flexible_pca`](pp_flex_pca.md) | `preprocessing.feature_selection.flexible_pca` | `n4m.roles.FlexiblePCA` |
 | [`flexible_svd`](pp_flex_svd.md) | `preprocessing.feature_selection.flexible_svd` | `n4m.roles.FlexibleSVD` |
+| [`spectral_descriptors`](preprocessing_feature_selection_spectral_descriptors.md) | `preprocessing.feature_selection.spectral_descriptors` | `n4m.roles.SpectralDescriptors` |
 | [`spectral_encoding`](preprocessing_feature_selection_spectral_encoding.md) | `preprocessing.feature_selection.spectral_encoding` | `n4m.roles.SpectralEncoding` |
+| [`umap`](preprocessing_feature_selection_umap.md) | `preprocessing.feature_selection.umap` | `n4m.roles.UMAP` |
 
 ## lowlevel — sufficient-statistics substrate
 
@@ -690,7 +696,9 @@ wvc_threshold_select
 | Method | Catalogue ID | Python entry point |
 |---|---|---|
 | [`local_density`](diagnostics_local_density.md) | `diagnostics.local_density` | `n4m.roles.LocalDensity` |
+| [`paired_distances`](diagnostics_paired_distances.md) | `diagnostics.paired_distances` | `n4m.roles.PairedDistances` |
 | [`pca_reference_qc`](diagnostics_pca_reference_qc.md) | `diagnostics.pca_reference_qc` | `n4m.roles.PCAReferenceQc` |
+| [`repetition_spread`](diagnostics_repetition_spread.md) | `diagnostics.repetition_spread` | `n4m.roles.RepetitionSpread` |
 | [`spectral_events_qc`](diagnostics_spectral_events_qc.md) | `diagnostics.spectral_events_qc` | `n4m.roles.SpectralEventsQc` |
 | [`spectral_noise_proxy`](diagnostics_spectral_noise_proxy.md) | `diagnostics.spectral_noise_proxy` | `n4m.roles.SpectralNoiseProxy` |
 | [`spectral_population_events_qc`](diagnostics_spectral_population_events_qc.md) | `diagnostics.spectral_population_events_qc` | `n4m.roles.SpectralPopulationEventsQc` |

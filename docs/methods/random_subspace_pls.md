@@ -63,7 +63,7 @@ Comparison with [BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1
 
 **C ABI:** [`n4m_ensemble_random_subspace_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4323).
+**Python (source-verified):** [`RandomSubspacePLS(*, n_components=2, n_estimators=50, features_per_subspace=0, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4414).
 
 ```python
 from n4m.roles import RandomSubspacePLS
@@ -75,7 +75,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1279).
+**R (source-verified):** [`n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1299).
 
 ```r
 library(n4m)
@@ -99,7 +99,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RandomSubspacePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4615).
+**JavaScript / WASM (source-verified):** [`RandomSubspacePLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4681).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

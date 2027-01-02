@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permanova` · _Cat
 
 **C ABI:** [`n4m_stats_permanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L600) · [`n4m_stats_permanova_freedman_lane`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L543). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Permanova(*, scheme='unrestricted', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3167).
+**Python (source-verified):** [`Permanova(*, scheme='unrestricted', n_permutations=999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3208).
 
 ```python
 from n4m.roles import Permanova
@@ -16,7 +16,7 @@ result = Permanova().run(X, labels=labels)
 
 Use one sample per row. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1075).
+**R (source-verified):** [`n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1089).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.permanova', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`Permanova.run(X, undefined, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3343).
+**JavaScript / WASM (source-verified):** [`Permanova.run(X, undefined, { labels })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3376).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

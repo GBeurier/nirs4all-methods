@@ -1248,3 +1248,75 @@ diagnostics.genomic.panel_stability:
     Pairwise values and the exact tail match SciPy on an enumerated two-stratum example.
     Empty unions are undefined. Recorded draws in X_target stack whole replicate matrices
     vertically. Each row must match the corresponding original stratum counts.
+
+diagnostics.paired_distances:
+  purpose: Quantify changes between two sets of measurements paired row for row.
+  when_to_use: |-
+    Compare repeat scans, instrument transfer or processing effects after aligning channels
+    and sample order. Supply the two equal-shaped matrices as X and y. Fit covariance or
+    principal axes on independent calibration rows when paired rows include held-out samples.
+  principle: |-
+    Each pair contributes one distance. Cosine and spectral angle compare directions.
+    Correlation subtracts each row mean first. Mahalanobis weights differences by a
+    Ledoit–Wolf covariance estimate. PCA projects the difference onto leading axes
+    learned from the selected covariance rows. The reported summaries exclude undefined pairs.
+  mathematics: |-
+    Let $x,y$ denote paired column vectors with $p$ entries and $h=x-y$.
+    Euclidean and Manhattan distances are $\|h\|_2$ and $\|h\|_1$.
+    For unit directions $u=x/\|x\|_2$ and $v=y/\|y\|_2$ the cosine distance is
+    $\|u-v\|_2^2/2$ and the angle in radians is
+    $2\operatorname{atan2}(\|u-v\|_2,\|u+v\|_2)$.
+    Correlation distance applies the cosine rule to centred vectors.
+    With leading orthonormal PCA loadings in $V$, score distance is $\|V^T h\|_2$.
+
+    For $m$ centred rows $z_i^T$ of $Z$, let $S=Z^TZ/m$, $\mu=\mathrm{tr}(S)/p$
+    and $C=(1-\lambda)S+\lambda\mu I$, where $I$ is the identity.
+    Clip $\lambda=(\sum_i\|z_i\|_2^4/m-\|S\|_F^2)/(m\|S-\mu I\|_F^2)$
+    to the unit interval, using zero for an isotropic covariance. The subscript $F$
+    denotes the Frobenius norm. Mahalanobis distance is $\sqrt{h^TC^{-1}h}$.
+  quantitative: true
+  parameters:
+    metric: Choose euclidean, manhattan, cosine, spectral_angle, correlation, mahalanobis or pca.
+    covariance: Both stacks X and y. First uses X alone. User takes independent rows of the same width through X_target. Applies to Mahalanobis and PCA.
+    n_components: Number of resolved PCA directions retained for score distances.
+    quantiles: Probabilities in requested order, with linear interpolation between adjacent sorted distances.
+  validation: |-
+    Read distances, missing_count, mean, std (population divisor) and quantiles.
+    Zero directions and constant rows for correlation give missing distances. Singular
+    covariance is refused. When channels outnumber covariance rows, the solve uses the
+    row Gram matrix. Live comparisons use SciPy cdist, scikit-learn LedoitWolf and PCA
+    on tall and wide matrices and check the small-angle limit separately.
+
+diagnostics.repetition_spread:
+  purpose: Locate atypical replicates by measuring each scan's distance to its sample centre.
+  when_to_use: |-
+    Supply one integer group identifier per row of spectra or scores. Use PCA or UMAP
+    coordinates already computed in a common space. For channel-wise pooled deviations
+    and intraclass correlations use [preflight repeatability](diagnostics_preflight_repeatability.md).
+    To apportion variability between factors see [variance components](diagnostics_variance_components.md).
+  principle: |-
+    Distances share the [paired distance](diagnostics_paired_distances.md) definitions.
+    The procedure fits no projection. Sample summaries follow ascending group identifiers,
+    and distances follow the input rows. A singleton has a missing distance even when a
+    reference was supplied.
+  mathematics: |-
+    For sample $g$ with $n_g$ observations $x_i$, write $c_g=\sum_{i\in g} x_i/n_g$.
+    The centre $c_i$ is $c_g$, the mean of the other rows
+    $(n_gc_g-x_i)/(n_g-1)$, the first observed row, or reference row $y_i$.
+    For metric $D$, the distance is $d_i=D(x_i,c_i)$. With $m_g$ defined distances,
+    the mean is $\bar d_g=\sum_i d_i/m_g$ and population deviation is
+    $\sqrt{\sum_i(d_i-\bar d_g)^2/m_g}$, summing over defined distances in the sample.
+    For pooled Mahalanobis, stack $x_i-c_g$ from nonsingleton samples and apply the
+    Ledoit–Wolf formula for centred observations with divisor equal to the stacked row count.
+  quantitative: true
+  parameters:
+    metric: Same choices as paired distances. PCA means Euclidean distance on supplied PCA scores.
+    center: Mean, leave_one_out, first or reference. Reference requires y of the same shape as X, one centre per row.
+    covariance: For Mahalanobis use pooled within-sample residuals, first for all raw X rows, or user for independent X_target rows.
+    quantiles: Probabilities for linearly interpolated quantiles of all defined distances.
+  validation: |-
+    In addition to the paired summaries, group_ids indexes sample_count, sample_valid_count,
+    sample_mean, sample_std and sample_max. singleton_count counts samples with one row.
+    Samples with no defined distances have missing summaries. The pooled covariance can be
+    singular for identical repeats. Checks against NumPy, SciPy and scikit-learn cover
+    unequal sample sizes, nonconsecutive identifiers, singletons and all four centre choices.

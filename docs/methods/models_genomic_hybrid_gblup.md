@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.genomic`** · _Fully-qualified_: `n4m.
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`HybridGBLUP(*, fixed='1', variance=(), reml=True, max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10571).
+**Python (source-verified):** [`HybridGBLUP(*, fixed='1', variance=(), reml=True, max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10734).
 
 ```python
 from n4m.roles import HybridGBLUP
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Concatenate maternal and paternal marker counts per plot. Supply disjoint parent labels.
 
-**R (source-verified):** [`n4m_hybrid_gblup(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2305).
+**R (source-verified):** [`n4m_hybrid_gblup(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2337).
 
 ```r
 library(n4m)
@@ -44,7 +44,7 @@ delete(model);
 
 Concatenate maternal and paternal marker counts per plot. Supply disjoint parent labels.
 
-**JavaScript / WASM (source-verified):** [`HybridGBLUP.fit(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10829).
+**JavaScript / WASM (source-verified):** [`HybridGBLUP.fit(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10970).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.mixed`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100, memory_limit=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10627).
+**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100, memory_limit=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10790).
 
 ```python
 from n4m.roles import MixedModel
@@ -18,7 +18,7 @@ predictions = model.query("predict", classify="genotype")
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2321).
+**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, memory_limit = 0L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2353).
 
 ```r
 library(n4m)
@@ -41,7 +41,7 @@ delete(model);
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10915).
+**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11056).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

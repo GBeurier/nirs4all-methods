@@ -71,6 +71,14 @@ _INPUTS = {
     ),
     "diagnostics.bh_adjust": ("p_values", "Use a single column of p-values."),
     "diagnostics.holm_adjust": ("p_values", "Use a single column of p-values."),
+    "diagnostics.paired_distances": (
+        "X",
+        "Supply X and y with the same shape. Each row of y is paired with the corresponding row of X.",
+    ),
+    "diagnostics.repetition_spread": (
+        "X",
+        "Supply one integer sample ID per row. Repeated scans of the same sample share an ID.",
+    ),
     "diagnostics.correlation_test": (
         "values",
         "Put one measurement in the single column of values and the paired one in y.",

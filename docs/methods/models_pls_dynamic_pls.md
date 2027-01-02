@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`DynamicPLS(*, n_components=2, lags=1, scale=True, tol=1e-12, max_iter=1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4834).
+**Python (source-verified):** [`DynamicPLS(*, n_components=2, lags=1, scale=True, tol=1e-12, max_iter=1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4925).
 
 ```python
 from n4m.roles import DynamicPLS
@@ -16,7 +16,7 @@ result = DynamicPLS().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1375).
+**R (source-verified):** [`n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1395).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('models.pls.dynamic_pls', X_train, struct(), X_target, y_
 
 Use training spectra and their measured responses. Supply target spectra on the same grid. Keep each sequence in time order.
 
-**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5161).
+**JavaScript / WASM (source-verified):** [`DynamicPLS.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5227).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

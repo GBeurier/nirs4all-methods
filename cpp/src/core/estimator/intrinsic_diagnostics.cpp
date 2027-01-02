@@ -13,6 +13,7 @@
 #include "core/diagnostics/preflight_pca_budget.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/estimator/spectral_noise.hpp"
 #include "core/filters/_vendored/lof.h"
 #include "core/method_result.hpp"
 #include "core/preprocessing/feature_selection/flexible_pca.h"
@@ -22,15 +23,6 @@ namespace {
 constexpr std::int32_t OK = 0, TOO_FEW = 1, ZERO_NORM = 2, DEGENERATE = 3, UNDEFINED = 4,
                        MISSING_PARAMETER = 5;
 
-double quantile(std::vector<double> x, double q) {
-    const double at = static_cast<double>(x.size() - 1) * q;
-    const auto lo = static_cast<std::size_t>(std::floor(at));
-    const auto hi = static_cast<std::size_t>(std::ceil(at));
-    auto pivot = x.begin() + static_cast<std::ptrdiff_t>(hi);
-    std::nth_element(x.begin(), pivot, x.end());
-    if (lo != hi) x[lo] = *std::max_element(x.begin(), pivot);
-    return x[lo] * (1.0 - (at - static_cast<double>(lo))) + x[hi] * (at - static_cast<double>(lo));
-}
 struct Signal {
     std::string name;
     std::vector<double> values;
@@ -572,11 +564,7 @@ n4m_status_t run_spectral_noise_proxy(n4m_context_t* ctx,
                 db.set(i, 0, UNDEFINED);
                 continue;
             }
-            const double center = quantile(second, .5);
-            for (double& v : second)
-                v = std::abs(v - center);
-            const double sigma = quantile(second, .5) * 1.4826 / std::sqrt(6.0),
-                         snr = sigma > 0 ? (amplitude / count) / sigma : 0;
+            const double sigma = noise_sigma(second), snr = sigma > 0 ? (amplitude / count) / sigma : 0;
             noise.set(i, sigma);
             const auto status = sigma > 0 && amplitude > 0 ? OK : UNDEFINED;
             ratio.set(i, snr, status);
@@ -610,10 +598,7 @@ n4m_status_t run_spectral_noise_proxy(n4m_context_t* ctx,
             if (second.empty() || count == 0 ||
                 std::any_of(second.begin(), second.end(), [](double v) { return !std::isfinite(v); }))
                 continue;
-            const double center = quantile(second, .5);
-            for (double& v : second)
-                v = std::abs(v - center);
-            const double band_sigma = quantile(second, .5) * 1.4826 / std::sqrt(6.0);
+            const double band_sigma = noise_sigma(second);
             const double band_ratio = band_sigma > 0 ? std::abs(sum / count) / band_sigma :
                                                       std::numeric_limits<double>::quiet_NaN();
             if (!std::isfinite(band_ratio)) continue;

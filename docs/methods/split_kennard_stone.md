@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_model_selection_kennard_stone_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L77) · [`n4m_model_selection_kennard_stone_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L79) · [`n4m_model_selection_kennard_stone_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L80). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9960).
+**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10123).
 
 ```python
 from n4m.roles import KennardStone
@@ -31,7 +31,7 @@ folds = list(KennardStone().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2185).
+**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2217).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10184).
+**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10325).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

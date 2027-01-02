@@ -16,7 +16,7 @@ result = HolmAdjust().run(p_values)
 
 Supply one column of p-values from the same family of tests.
 
-**R (source-verified):** [`n4m_holm_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1027).
+**R (source-verified):** [`n4m_holm_adjust()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1035).
 
 ```r
 library(n4m)

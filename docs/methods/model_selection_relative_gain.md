@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.paired_relativ
 
 **C ABI:** [`n4m_ranking_relative_gain_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h#L73). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RelativeGain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4058).
+**Python (source-verified):** [`RelativeGain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4149).
 
 ```python
 from n4m.roles import RelativeGain
@@ -16,7 +16,7 @@ result = RelativeGain().run(losses)
 
 The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.
 
-**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1225).
+**R (source-verified):** [`n4m_relative_gain()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1245).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('model_selection.relative_gain', loss_pairs);
 
 The first two columns hold positive baseline and candidate losses. An optional third column holds the sampling variance of each relative gain.
 
-**JavaScript / WASM (source-verified):** [`RelativeGain.run(losses)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4263).
+**JavaScript / WASM (source-verified):** [`RelativeGain.run(losses)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4329).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

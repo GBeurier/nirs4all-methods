@@ -31,7 +31,7 @@ X_aug = GaussJitter().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_gauss_jitter(sigma_lo = 0.5, sigma_hi = 1.5, kernel_width = 9L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L895).
+**R (source-verified):** [`n4m_gauss_jitter(sigma_lo = 0.5, sigma_hi = 1.5, kernel_width = 9L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L903).
 
 ```r
 library(n4m)

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ComponentMixture(*, wavelengths=None, band_centers=None, band_sigmas=None, band_amplitudes=None, band_gammas=(), band_components=(), band_scale='peak')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7328).
+**Python (source-verified):** [`ComponentMixture(*, wavelengths=None, band_centers=None, band_sigmas=None, band_amplitudes=None, band_gammas=(), band_components=(), band_scale='peak')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7491).
 
 ```python
 from n4m.roles import ComponentMixture
@@ -23,7 +23,7 @@ transformed = model.transform(X_new)
 
 X_train holds one concentration for each sample. With several components, give the component of each band in band_components. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_component_mixture(wavelengths = NULL, band_centers = NULL, band_sigmas = NULL, band_amplitudes = NULL, band_gammas = c(), band_components = c(), band_scale = "peak")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1855).
+**R (source-verified):** [`n4m_component_mixture(wavelengths = NULL, band_centers = NULL, band_sigmas = NULL, band_amplitudes = NULL, band_gammas = c(), band_components = c(), band_scale = "peak")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1887).
 
 ```r
 library(n4m)
@@ -57,7 +57,7 @@ model.close();
 
 X_train holds one concentration for each sample. With several components, give the component of each band in band_components.
 
-**JavaScript / WASM (source-verified):** [`ComponentMixture.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7931).
+**JavaScript / WASM (source-verified):** [`ComponentMixture.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8072).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

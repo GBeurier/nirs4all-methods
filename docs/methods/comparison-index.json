@@ -642,6 +642,12 @@
     ]
   },
   {
+    "id": "diagnostics.paired_distances",
+    "family": "diagnostics",
+    "page": "diagnostics_paired_distances",
+    "name": "paired distances"
+  },
+  {
     "id": "diagnostics.pca_monitor",
     "family": "diagnostics",
     "page": "diagnostics_pca_monitor",
@@ -733,6 +739,12 @@
     "family": "diagnostics",
     "page": "diagnostics_regression_scores",
     "name": "regression scores"
+  },
+  {
+    "id": "diagnostics.repetition_spread",
+    "family": "diagnostics",
+    "page": "diagnostics_repetition_spread",
+    "name": "repetition spread"
   },
   {
     "id": "diagnostics.spectral_events_qc",
@@ -1332,10 +1344,25 @@
     ]
   },
   {
+    "id": "preprocessing.feature_selection.spectral_descriptors",
+    "family": "preprocessing",
+    "page": "preprocessing_feature_selection_spectral_descriptors",
+    "name": "spectral descriptors"
+  },
+  {
     "id": "preprocessing.feature_selection.spectral_encoding",
     "family": "preprocessing",
     "page": "preprocessing_feature_selection_spectral_encoding",
     "name": "spectral encoding"
+  },
+  {
+    "id": "preprocessing.feature_selection.umap",
+    "family": "preprocessing",
+    "page": "preprocessing_feature_selection_umap",
+    "name": "umap",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "preprocessing.orthogonalization.epo",

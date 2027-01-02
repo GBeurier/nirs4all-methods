@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **304**
+- Curated records: **308**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -18,15 +18,15 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `3c430c19b7dc36abf1c07fbf739a1020b2689e1360f3641453da731876c49be6`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `ed5c45a4870879c54931f73df19152d66b17c0c84c08107e09d937475561d878`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `6dc56b210869d472498dbc0b5b2150042d63263872fc8ed43510744661fbd6e3`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `81dda23eddf8cd737d9082dce414ee2722d1d47815705c45373ccb3d6a3ded1a`
 - `docs/_extras/method_articles/utilities.yaml` — SHA-256 `85c28a8c79ee11fc048de32b2931c11e1274e867c1eca0d5b5f6e32d716b423e`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d`
 - `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `a794fb99f8edd5141e76ab904a37f04d5f5177ba4051d259ef4a642a1d4aed91`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `5a56164c633fc99dee2a927bd7ef107eda7d4b7015e1895309bbc38aafb29ae4`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `4eb70b9bead06f3e3e6425ff5f545b12810e415f9e739c5f174f23e4be5ecbb7`
 
 ## References by documentation page
 
@@ -595,6 +595,12 @@ Efron, B. (1987). Better Bootstrap Confidence Intervals. Journal of the American
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/paired_bootstrap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/paired_bootstrap_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_paired_bootstrap.py
 
+### [`diagnostics_paired_distances`](diagnostics_paired_distances.md) — Paired distances
+
+Ledoit and Wolf (2004). [A well-conditioned estimator for large-dimensional covariance matrices](https://doi.org/10.1016/S0047-259X(03)00096-4).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/row_distances.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
+
 ### [`diagnostics_pca_monitor`](diagnostics_pca_monitor.md) — PCA monitoring with out-of-fold empirical control limits
 
 Jackson (1991), *A User's Guide to Principal Components*, Wiley, https://doi.org/10.1002/0471725331; Nomikos & MacGregor (1995), *Multivariate SPC charts for monitoring batch processes*, Technometrics 37(1), 41–59, https://doi.org/10.1080/00401706.1995.10485888.
@@ -681,6 +687,12 @@ Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near 
 Standard regression scores, summed with the error-free TwoSum transformation of Møller (1965), *Quasi double-precision in floating point addition*, BIT 5, 37–50, https://doi.org/10.1007/BF01975722.
 
 **Provenance:** https://doi.org/10.1007/BF01975722; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_group_means.cpp
+
+### [`diagnostics_repetition_spread`](diagnostics_repetition_spread.md) — Repetition spread
+
+Ledoit and Wolf (2004). [A well-conditioned estimator for large-dimensional covariance matrices](https://doi.org/10.1016/S0047-259X(03)00096-4).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/row_distances.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
 
 ### [`diagnostics_spectral_events_qc`](diagnostics_spectral_events_qc.md) — Declared-axis derivative events and bounded clipping
 
@@ -1596,11 +1608,23 @@ No single canonical paper defines this bounded implementation. It applies the st
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
+### [`preprocessing_feature_selection_spectral_descriptors`](preprocessing_feature_selection_spectral_descriptors.md) — Spectral descriptors
+
+Virtanen et al. (2020). [SciPy 1.0](https://doi.org/10.1038/s41592-019-0686-2).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/spectral_descriptors.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_exploration.py
+
 ### [`preprocessing_feature_selection_spectral_encoding`](preprocessing_feature_selection_spectral_encoding.md) — Training-fitted LVSE and GCU spectral encoders
 
 LVSE uses local singular value decomposition. GCU uses nonnegative matrix factorization with NNDSVDa initialization. The scaling and window rules are implementation-specific.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_encoding.cpp
+
+### [`preprocessing_feature_selection_umap`](preprocessing_feature_selection_umap.md) — Uniform Manifold Approximation and Projection
+
+McInnes, Healy and Melville (2018). [UMAP](https://arxiv.org/abs/1802.03426). [Software DOI](https://doi.org/10.21105/joss.00861).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/umap.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/tests/test_exploration_references.py
 
 ### [`preprocessing_resampling_axis_unit_conversion`](preprocessing_resampling_axis_unit_conversion.md) — Spectral axis conversion between wavelength and wavenumber
 

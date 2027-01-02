@@ -30,7 +30,7 @@ X_aug = RotateTranslate().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_rotate_translate(p_range = 2.0, y_factor = 3.0, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L835).
+**R (source-verified):** [`n4m_rotate_translate(p_range = 2.0, y_factor = 3.0, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L843).
 
 ```r
 library(n4m)

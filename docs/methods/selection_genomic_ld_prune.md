@@ -6,7 +6,7 @@ _Python_ `n4m.roles.LDPrune` · _Catalogue ID_ `selection.genomic.ld_prune`
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`LDPrune(*, window_size=50, threshold=0.8)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8864).
+**Python (source-verified):** [`LDPrune(*, window_size=50, threshold=0.8)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9027).
 
 ```python
 from n4m.roles import LDPrune
@@ -18,7 +18,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Assign a group code to each column. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ld_prune(window_size = 50L, threshold = 0.8)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2023).
+**R (source-verified):** [`n4m_ld_prune(window_size = 50L, threshold = 0.8)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2055).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Supply marker doses from 0 to 2, with the same markers in the same order for new samples. Give a group ID for each column.
 
-**JavaScript / WASM (source-verified):** [`LDPrune.fit(X_train, undefined, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8968).
+**JavaScript / WASM (source-verified):** [`LDPrune.fit(X_train, undefined, { featureGroups: feature_groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9109).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

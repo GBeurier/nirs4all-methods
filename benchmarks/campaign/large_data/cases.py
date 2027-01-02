@@ -347,6 +347,10 @@ def prepare(method: str, n: int, p: int) -> Data:
         and p > 14
     ):
         x[0, 14] += 0.8
+    if method == "diagnostics.paired_distances":
+        y = rng.normal(size=x.shape)
+    if method == "diagnostics.repetition_spread":
+        groups = np.arange(n) // 4
     return Data(x, y, labels, groups, axis, other)
 
 
@@ -429,6 +433,8 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
         params.update(test="friedman", posthoc="nemenyi" if p <= 200 else "holm")
         if p > 200:
             params["control"] = 0
+    if method == "preprocessing.feature_selection.spectral_descriptors":
+        kwargs["axis"] = axis
     if method == "selection.genomic.ld_prune":
         kwargs["feature_groups"] = axis
     if method in ("models.genomic.gblup", "models.genomic.rkhs"):
@@ -715,6 +721,10 @@ def reference_spec(method: str) -> dict | None:
 
 
 PACKAGES = {
+    "diagnostics.paired_distances": "scipy",
+    "diagnostics.repetition_spread": "scipy",
+    "preprocessing.feature_selection.spectral_descriptors": "scipy",
+    "preprocessing.feature_selection.umap": "umap-learn",
     "aom_pop.aom_chain_fixed_fit": "scikit-learn",
     "aom_pop.aom_chain_scores": "scikit-learn",
     "aom_pop.aom_chain_sweep": "scikit-learn",
@@ -1032,6 +1042,10 @@ NOTES = {
     "models.genomic.hybrid_gblup": "Fit parental and interaction REML on paired inbred panels and predict withheld diagonal crosses.",
     "models.genomic.rkhs": "Fit Gaussian REML with gamma one on replicated plots (up to 250 genotypes) and predict 20 new genotypes.",
     "models.genomic.two_stage": "Predict weighted plots and prediction error variances with fixed block, residual and genetic variances 0.6, 1 and 1.4. Compare with joint GLS.",
+    "preprocessing.feature_selection.umap": "Exact Euclidean search including self, 15 neighbours, spectral start and 500 epochs of serial SGD in compatibility mode. Both arms include the search.",
+    "preprocessing.feature_selection.spectral_descriptors": "All 20 descriptors with the wavelength axis, including fitted saturation and peak prominence.",
+    "diagnostics.paired_distances": "Matched Euclidean distances with population summaries and quartiles.",
+    "diagnostics.repetition_spread": "Euclidean distances to the sample mean in groups of four, with per-sample and overall summaries.",
     "models.mixed.mixed_model": "Fit REML with five treatments and a random intercept per block of ten plots. The two columns label factors.",
     "models.local.lw_pls": "Use localization three on all rows with zero similarity penalty.",
     "models.multiblock.on_pls": "Project both blocks to their joint scores. Use the OnPLS 0.0.1 preset.",

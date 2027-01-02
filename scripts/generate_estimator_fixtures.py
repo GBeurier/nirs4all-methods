@@ -83,6 +83,7 @@ PROCEDURE_X = {
     "diagnostics.correlation_test": "x_predictions",
     "diagnostics.holm_adjust": "x_probabilities",
     "diagnostics.paired_bootstrap": "x_paired_scores",
+    "diagnostics.paired_distances": "x_predictions",
     "diagnostics.model_comparison": "x_paired_scores",
     "diagnostics.regression_metrics": "x_predictions",
     "diagnostics.regression_scores": "x_predictions",

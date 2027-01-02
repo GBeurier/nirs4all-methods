@@ -28,7 +28,7 @@ Make scatter correction adapt to local wavelength-dependent baseline and gain va
 
 **C ABI:** [`n4m_transform_localized_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L304) · [`n4m_transform_localized_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L307) · [`n4m_transform_localized_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L309) · [`n4m_transform_localized_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L314) · [`n4m_transform_localized_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L311). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`LocalizedMSC(*, window_size=32, reference=(), eps=1e-12, slope_guard='eps_floor', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7039).
+**Python (source-verified):** [`LocalizedMSC(*, window_size=32, reference=(), eps=1e-12, slope_guard='eps_floor', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7202).
 
 ```python
 from n4m.roles import LocalizedMSC
@@ -40,7 +40,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12, slope_guard = "eps_floor", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1807).
+**R (source-verified):** [`n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12, slope_guard = "eps_floor", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1839).
 
 ```r
 library(n4m)
@@ -64,7 +64,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`LocalizedMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7639).
+**JavaScript / WASM (source-verified):** [`LocalizedMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7780).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

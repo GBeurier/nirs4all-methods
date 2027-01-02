@@ -44,6 +44,7 @@ ACRONYMS = {
     "rkhs",
     "osc",
     "pca",
+    "umap",
     "svd",
     "snv",
     "pls",

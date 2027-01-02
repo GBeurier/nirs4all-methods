@@ -1,0 +1,79 @@
+catalog_version: 1
+method_id: "diagnostics.paired_distances"
+family: "diagnostics"
+category: "diagnostics"
+subcategory: "exploration"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/row_distances.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "2.4.6"
+      function: "mean, std, quantile"
+      doi_or_url: "https://numpy.org/doc/stable/"
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "spatial.distance.cdist"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/"
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "covariance.LedoitWolf, decomposition.PCA"
+      doi_or_url: "https://scikit-learn.org/"
+  tolerances: []
+  profiles:
+    - id: "paired_distances_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "Python, NumPy 2.4.6, SciPy 1.17.1, scikit-learn 1.9.1. BSD, live results."
+      scenario: "All seven metrics including both aspect ratios and external covariance rows."
+      output: "Matched row distances, shrinkage, missing count, population summaries and interpolated quantiles."
+      metric: "Maximum absolute error 1.07e-14 against SciPy, NumPy and scikit-learn over tall and wide matrices and three covariance sources."
+      test: "bindings/python/tests/test_exploration.py:test_paired_distances"
+bench:
+  bench_id: "diagnostics.paired_distances"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Ledoit and Wolf (2004). [A well-conditioned estimator for large-dimensional covariance matrices](https://doi.org/10.1016/S0047-259X(03)00096-4)."
+notes: "Compare matched spectra or rows of scores."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "paired_distances"
+  roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
+  inputs:
+    target_domain: "optional"
+    y: "required"
+  params:
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine, correlation, spectral_angle, mahalanobis, pca]"
+    - name: "covariance"
+      type: "enum"
+      default: "both"
+      choices: "[both, first, user]"
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+    - name: "quantiles"
+      type: "double_array"
+      default: [0.25, 0.5, 0.75]
+      min: 0.0
+      max: 1.0
+fq_name: "n4m.diagnostics.paired_distances"
+leaf: "paired_distances"
+legacy_ids:
+  - "diagnostics.paired_distances"
+namespace: "diagnostics"

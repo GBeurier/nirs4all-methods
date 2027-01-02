@@ -22,7 +22,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_outlier_detection_high_leverage_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L75) · [`n4m_outlier_detection_high_leverage_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L61) · [`n4m_outlier_detection_high_leverage_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L69) · [`n4m_outlier_detection_high_leverage_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L71) · [`n4m_outlier_detection_high_leverage_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L73) · [`n4m_outlier_detection_high_leverage_threshold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L79). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`HighLeverageFilter(*, method='hat', threshold_multiplier=2, absolute_threshold=None, n_components=0, center=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3692).
+**Python (source-verified):** [`HighLeverageFilter(*, method='hat', threshold_multiplier=2, absolute_threshold=None, n_components=0, center=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3783).
 
 ```python
 from n4m.roles import HighLeverageFilter
@@ -34,7 +34,7 @@ keep = model.get_mask(X_train)
 
 Use one sample per row. A true value keeps that training row.
 
-**R (source-verified):** [`n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1183).
+**R (source-verified):** [`n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1203).
 
 ```r
 library(n4m)
@@ -58,7 +58,7 @@ model.close();
 
 Use training spectra only.
 
-**JavaScript / WASM (source-verified):** [`HighLeverageFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3927).
+**JavaScript / WASM (source-verified):** [`HighLeverageFilter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3993).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -34,7 +34,7 @@ X_aug = DeadBand().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_dead_band(n_bands = 1L, width_low = 10L, width_high = 30L, noise_std = 0.05, probability = 1.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L847).
+**R (source-verified):** [`n4m_dead_band(n_bands = 1L, width_low = 10L, width_high = 30L, noise_std = 0.05, probability = 1.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L855).
 
 ```r
 library(n4m)

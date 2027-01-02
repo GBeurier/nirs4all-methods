@@ -6,7 +6,7 @@ _Namespace_: **`n4m.metrics.diagnostics`** · _Fully-qualified_: `n4m.metrics.di
 
 **C ABI:** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L925). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSDiagnostics(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, score_scale='centered_variance', residual_scale='calibration')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3233).
+**Python (source-verified):** [`PLSDiagnostics(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True, score_scale='centered_variance', residual_scale='calibration')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3274).
 
 ```python
 from n4m.roles import PLSDiagnostics
@@ -16,7 +16,7 @@ result = PLSDiagnostics().run(X, y, X_target=X_target)
 
 Use one sample per row. Put the corresponding measured responses in y. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1087).
+**R (source-verified):** [`n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1101).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pls_diagnostics', X, struct(), X_target, y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows. Supply target spectra on the same grid.
 
-**JavaScript / WASM (source-verified):** [`PLSDiagnostics.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3414).
+**JavaScript / WASM (source-verified):** [`PLSDiagnostics.run(X, y, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3447).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

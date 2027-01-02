@@ -31,6 +31,42 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "preprocessing_feature_selection_umap": _entry(
+        "Uniform Manifold Approximation and Projection",
+        "McInnes, Healy and Melville (2018). [UMAP](https://arxiv.org/abs/1802.03426). [Software DOI](https://doi.org/10.21105/joss.00861).",
+        "Fit a fuzzy graph and optimize distances in the layout.",
+        "Explore local relationships among spectra.",
+        "Distant groups have no metric interpretation.",
+        "Exact neighbours, sparse graph, normalized Laplacian and serial seeded optimization. The saved training rows require consent.",
+        _REPO + "cpp/src/core/estimator/umap.cpp and " + _REPO + "benchmarks/cross_binding/tests/test_exploration_references.py",
+    ),
+    "preprocessing_feature_selection_spectral_descriptors": _entry(
+        "Spectral descriptors",
+        "Virtanen et al. (2020). [SciPy 1.0](https://doi.org/10.1038/s41592-019-0686-2).",
+        "Extract named signal and quality attributes.",
+        "Inspect shape and noise in individual scans.",
+        "Noise estimates use index differences even on a physical axis.",
+        "A fitted axis and saturation threshold are saved with the transformer. Noise uses the shared spectral proxy.",
+        _REPO + "cpp/src/core/estimator/spectral_descriptors.cpp and " + _REPO + "bindings/python/tests/test_exploration.py",
+    ),
+    "diagnostics_paired_distances": _entry(
+        "Paired distances",
+        "Ledoit and Wolf (2004). [A well-conditioned estimator for large-dimensional covariance matrices](https://doi.org/10.1016/S0047-259X(03)00096-4).",
+        "Compare corresponding rows with a common metric.",
+        "Assess instrument agreement.",
+        "Angle and direction require nonzero vectors.",
+        "The native kernel evaluates paired distances without a cross-distance matrix. The wide covariance path factors the row Gram matrix.",
+        _REPO + "cpp/src/core/estimator/row_distances.cpp and " + _REPO + "bindings/python/tests/test_exploration.py",
+    ),
+    "diagnostics_repetition_spread": _entry(
+        "Repetition spread",
+        "Ledoit and Wolf (2004). [A well-conditioned estimator for large-dimensional covariance matrices](https://doi.org/10.1016/S0047-259X(03)00096-4).",
+        "Compare observations with sample centres.",
+        "Check scan consistency.",
+        "Singletons have missing distances.",
+        "The native procedure shares grouped means with statistical diagnostics and the distance kernel with paired distances.",
+        _REPO + "cpp/src/core/estimator/row_distances.cpp and " + _REPO + "bindings/python/tests/test_exploration.py",
+    ),
     "models_genomic_hybrid_gblup": _entry(
         "Hybrid genomic BLUP",
         "Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860).",

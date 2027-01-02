@@ -16,7 +16,7 @@ result = GroupMeans().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_group_means()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1015).
+**R (source-verified):** [`n4m_group_means()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1023).
 
 ```r
 library(n4m)

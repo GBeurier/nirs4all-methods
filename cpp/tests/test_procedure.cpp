@@ -758,6 +758,25 @@ void outlier_statistic(const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
 
 const std::map<std::string, Direct>& generic_checks() {
     static const std::map<std::string, Direct> checks = {
+        {"diagnostics.paired_distances",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             CHECK(scalar_is(r, "mean", 0) && scalar_is(r, "missing_count", 0));
+             CHECK(r->double_arrays.at("distances").size() == static_cast<size_t>(in.X->rows));
+         }},
+        {"diagnostics.repetition_spread",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto* x = static_cast<const double*>(in.X->data);
+             const auto& d = r->double_arrays.at("distances");
+             for (size_t i = 0; i < d.size(); i += 2) {
+                 double norm = 0;
+                 for (size_t j = 0; j < kCols; ++j)
+                     norm = std::hypot(norm, x[i * kCols + j] - x[(i + 1) * kCols + j]);
+                 CHECK(std::abs(d[i] - norm / 2) < 1e-13);
+                 CHECK(std::abs(d[i + 1] - norm / 2) < 1e-13);
+             }
+         }},
         {"model_selection.ranking",
          [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
@@ -1392,6 +1411,10 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
     n4m_fit_inputs_v1_t in = inputs.for_method(info);
     if (current_ == "diagnostics.spectral_reference_qc" || current_ == "diagnostics.local_density")
         in.X_target = nullptr;
+    if (current_ == "diagnostics.paired_distances" || current_ == "diagnostics.repetition_spread") {
+        in.X_target = nullptr;
+        in.Y = current_ == "diagnostics.paired_distances" ? in.X : nullptr;
+    }
     ResultPtr refused;
     // Missing required and unused inputs are refused with a named message.
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {

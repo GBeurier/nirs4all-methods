@@ -16,7 +16,7 @@ result = FactorAssociationExact().run(X, y, labels=labels)
 
 Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Use integer codes for categorical y. Put the corresponding measured responses in y. Assign an integer label to each row.
 
-**R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1009).
+**R (source-verified):** [`n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1017).
 
 ```r
 library(n4m)

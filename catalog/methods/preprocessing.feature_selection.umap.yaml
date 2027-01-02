@@ -1,0 +1,87 @@
+catalog_version: 1
+method_id: "preprocessing.feature_selection.umap"
+family: "preprocessing.feature_selection"
+category: "preprocessing"
+subcategory: "feature_selection"
+since_abi: "2.34.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/umap.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "umap-learn"
+      version: "0.6.1"
+      function: "UMAP, fuzzy_simplicial_set, find_ab_params, optimize_layout_euclidean"
+      doi_or_url: "https://pypi.org/project/umap-learn/0.6.1/"
+  tolerances: []
+  profiles:
+    - id: "umap_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "Python, umap-learn 0.6.1. BSD, live results."
+      scenario: "Exact search, smooth radii, graph, curve fit, spectral initialisation, controlled SGD and 20 independent seeds."
+      output: "Neighbour indices and distances, radii, bandwidths, graph, curve, spectral start and layout quality."
+      metric: "Indices identical. Maximum absolute errors 7.07e-8 for rho, 4.79e-6 for sigma, 1.87e-6 for weights, 1.02e-6 for the curve and 4.84e-6 for the start. At epoch 3 the spectral layout differs by up to 0.04014 from binary32 and 2.32e-11 from binary64 equations with package draws. Over 20 seeds W1 is 0.001436 for trustworthiness and 0.001164 for cross entropy."
+      test: "benchmarks/cross_binding/tests/test_exploration_references.py:test_umap"
+bench:
+  bench_id: "preprocessing.feature_selection.umap"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "McInnes, Healy and Melville (2018). [Uniform Manifold Approximation and Projection](https://arxiv.org/abs/1802.03426)."
+notes: "Embed local neighbourhoods by fuzzy graph cross-entropy optimisation."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "umap"
+  roles: "[transformer]"
+  state: "training_rows"
+  inputs:
+    y: "optional"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+      recorded: true
+    - name: "n_neighbors"
+      type: "int"
+      default: 15
+      min: 2
+    - name: "min_dist"
+      type: "double"
+      default: 0.1
+      min: 0.0
+    - name: "spread"
+      type: "double"
+      default: 1.0
+      min: 0.0
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine, correlation]"
+    - name: "n_epochs"
+      type: "int"
+      default: 0
+      min: 0
+      max: 2147483647
+    - name: "init"
+      type: "enum"
+      default: "spectral"
+      choices: "[spectral, random, pca]"
+    - name: "seed"
+      type: "int"
+      default: 42
+      min: 0
+      max: 4294967295
+fq_name: "n4m.decomposition.umap"
+leaf: "umap"
+legacy_ids:
+  - "preprocessing.feature_selection.umap"
+namespace: "decomposition"

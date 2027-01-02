@@ -199,6 +199,10 @@ def reference_python(method: str, env: dict) -> str:
         key,
         env.get("CAMPAIGN_PYTHON", default),
     )
+    if cases.PACKAGES[method] == "umap-learn":
+        from benchmarks.cross_binding.exploration_references import umap_python
+
+        return str(umap_python())
     if cases.PACKAGES[method] == "auswahl":
         from benchmarks.cross_binding.published_references.runtime import (
             qualification_root,

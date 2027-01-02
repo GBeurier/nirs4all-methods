@@ -45,7 +45,19 @@ Call = Callable[[], object]
 
 
 def reference(method: str, data: Data) -> Call:
+    from benchmarks.cross_binding import exploration_references as explore
+
     x, y, *_ = data
+    if method == explore.UMAP_ID:
+        # Compile the published kernels outside the timing interval.
+        explore.embedding(x[: min(48, len(x))], 42, 3)
+        return lambda: explore.embedding(x, 42)
+    if method == explore.DESCRIPTORS:
+        return lambda: explore.descriptors(x, data.axis)
+    if method == explore.PAIRED:
+        return lambda: explore.summaries(x, y)
+    if method == explore.SPREAD:
+        return lambda: explore.summaries(x, x, groups=data.groups)
     if ".genomic." in method:
         return _breeding(method, data)
     if method == "diagnostics.model_comparison":

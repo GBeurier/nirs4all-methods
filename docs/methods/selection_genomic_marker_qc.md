@@ -6,7 +6,7 @@ _Python_ `n4m.roles.MarkerQC` · _Catalogue ID_ `selection.genomic.marker_qc`
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MarkerQC(*, min_maf=0, max_missing=1, min_hwe=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8886).
+**Python (source-verified):** [`MarkerQC(*, min_maf=0, max_missing=1, min_hwe=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9049).
 
 ```python
 from n4m.roles import MarkerQC
@@ -18,7 +18,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_marker_qc(min_maf = 0.0, max_missing = 1.0, min_hwe = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2029).
+**R (source-verified):** [`n4m_marker_qc(min_maf = 0.0, max_missing = 1.0, min_hwe = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2061).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Supply marker doses from 0 to 2, with the same markers in the same order for new samples.
 
-**JavaScript / WASM (source-verified):** [`MarkerQC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9001).
+**JavaScript / WASM (source-verified):** [`MarkerQC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9142).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

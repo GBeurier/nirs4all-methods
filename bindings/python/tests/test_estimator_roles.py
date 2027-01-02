@@ -981,7 +981,9 @@ def test_transformer_roundtrip(cls, data):
     est = transformer(cls).fit(X, y, **fit_kwargs(cls, X_target))
     out = est.transform(X_test)
     assert out.shape[0] == X_test.shape[0] and np.all(np.isfinite(out))
-    restored = roles.NativeEstimator.from_n4me(est.to_n4me())
+    restored = roles.NativeEstimator.from_n4me(
+        est.to_n4me(allow_training_rows=est.contains_training_rows_)
+    )
     assert type(restored) is cls
     np.testing.assert_array_equal(restored.transform(X_test), out)
     np.testing.assert_array_equal(
@@ -1028,6 +1030,8 @@ def reference_transformer(cls, est):
 # parity lives in test_spectral_conversions.py and test_synthesis_references.py (the spectral encoder: in
 # test_spectral_encoding.py, and test_role_pipeline.py against n4m.decomposition).
 ROLE_ONLY_CLASSES = {
+    "UMAP",  # Live reference stages and the distribution over seeds.
+    "SpectralDescriptors",  # NumPy and SciPy in test_exploration.py.
     "PLSSVD",  # Checked against scikit-learn above.
     "AxisUnitConversion",
     "ComponentMixture",

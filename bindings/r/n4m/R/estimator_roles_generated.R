@@ -83,6 +83,7 @@
   "diagnostics.model_comparison" = c("generic"),
   "diagnostics.model_selection" = c("generic"),
   "diagnostics.paired_bootstrap" = c("generic"),
+  "diagnostics.paired_distances" = c("generic"),
   "diagnostics.pca_monitor" = c("generic"),
   "diagnostics.pca_reference_qc" = c("generic"),
   "diagnostics.permanova" = c("generic"),
@@ -96,6 +97,7 @@
   "diagnostics.preflight_snv" = c("generic"),
   "diagnostics.regression_metrics" = c("generic"),
   "diagnostics.regression_scores" = c("generic"),
+  "diagnostics.repetition_spread" = c("generic"),
   "diagnostics.spectral_events_qc" = c("generic"),
   "diagnostics.spectral_noise_proxy" = c("generic"),
   "diagnostics.spectral_population_events_qc" = c("generic"),
@@ -186,7 +188,9 @@
   "preprocessing.derivatives.second_derivative" = c("transformer"),
   "preprocessing.feature_selection.flexible_pca" = c("transformer"),
   "preprocessing.feature_selection.flexible_svd" = c("transformer"),
+  "preprocessing.feature_selection.spectral_descriptors" = c("transformer"),
   "preprocessing.feature_selection.spectral_encoding" = c("transformer"),
+  "preprocessing.feature_selection.umap" = c("transformer"),
   "preprocessing.orthogonalization.epo" = c("transformer"),
   "preprocessing.orthogonalization.osc" = c("transformer"),
   "preprocessing.resampling.axis_unit_conversion" = c("transformer"),
@@ -371,6 +375,7 @@
   "diagnostics.model_comparison" = "n4m_model_comparison",
   "diagnostics.model_selection" = "n4m_model_selection",
   "diagnostics.paired_bootstrap" = "n4m_paired_bootstrap",
+  "diagnostics.paired_distances" = "n4m_paired_distances",
   "diagnostics.pca_monitor" = "n4m_pca_monitor",
   "diagnostics.pca_reference_qc" = "n4m_pca_reference_qc",
   "diagnostics.permanova" = "n4m_permanova",
@@ -384,6 +389,7 @@
   "diagnostics.preflight_snv" = "n4m_preflight_snv",
   "diagnostics.regression_metrics" = "n4m_regression_metrics",
   "diagnostics.regression_scores" = "n4m_regression_scores",
+  "diagnostics.repetition_spread" = "n4m_repetition_spread",
   "diagnostics.spectral_events_qc" = "n4m_spectral_events_qc",
   "diagnostics.spectral_noise_proxy" = "n4m_spectral_noise_proxy",
   "diagnostics.spectral_population_events_qc" = "n4m_spectral_population_events_qc",
@@ -474,7 +480,9 @@
   "preprocessing.derivatives.second_derivative" = "n4m_second_derivative",
   "preprocessing.feature_selection.flexible_pca" = "n4m_flexible_pca",
   "preprocessing.feature_selection.flexible_svd" = "n4m_flexible_svd",
+  "preprocessing.feature_selection.spectral_descriptors" = "n4m_spectral_descriptors",
   "preprocessing.feature_selection.spectral_encoding" = "n4m_spectral_encoding",
+  "preprocessing.feature_selection.umap" = "n4m_umap",
   "preprocessing.orthogonalization.epo" = "n4m_epo",
   "preprocessing.orthogonalization.osc" = "n4m_osc",
   "preprocessing.resampling.axis_unit_conversion" = "n4m_axis_unit_conversion",
@@ -1060,6 +1068,12 @@ n4m_paired_bootstrap <- function(metric = "mean_score", interval = "bca", confid
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_paired_distances <- function(metric = "euclidean", covariance = "both", n_components = 2L, quantiles = c(0.25, 0.5, 0.75)) {
+  .n4m_estimator("diagnostics.paired_distances", c("generic"), list(metric = metric, covariance = covariance, n_components = n_components, quantiles = quantiles))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_pca_monitor <- function(max_components = 5L, n_folds = 5L, alpha = 0.05) {
   .n4m_estimator("diagnostics.pca_monitor", c("generic"), list(max_components = max_components, n_folds = n_folds, alpha = alpha))
 }
@@ -1134,6 +1148,12 @@ n4m_regression_metrics <- function(conventions = "standard") {
 #' @export
 n4m_regression_scores <- function(constant_target = "finite") {
   .n4m_estimator("diagnostics.regression_scores", c("generic"), list(constant_target = constant_target))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_repetition_spread <- function(metric = "euclidean", center = "mean", covariance = "pooled", quantiles = c(0.25, 0.5, 0.75)) {
+  .n4m_estimator("diagnostics.repetition_spread", c("generic"), list(metric = metric, center = center, covariance = covariance, quantiles = quantiles))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1678,8 +1698,20 @@ n4m_flexible_svd <- function(n_components = 5.0, sign_orientation = "left", algo
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_spectral_descriptors <- function(descriptors = "all", saturation_threshold = -1.0, ignore_missing = FALSE) {
+  .n4m_estimator("preprocessing.feature_selection.spectral_descriptors", c("transformer"), list(descriptors = descriptors, saturation_threshold = saturation_threshold, ignore_missing = ignore_missing))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_spectral_encoding <- function(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001) {
   .n4m_estimator("preprocessing.feature_selection.spectral_encoding", c("transformer"), list(kind = kind, width = width, rank = rank, overlap = overlap, standardize = standardize, snv = snv, max_iter = max_iter, tol = tol))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_umap <- function(n_components = 2L, n_neighbors = 15L, min_dist = 0.1, spread = 1.0, metric = "euclidean", n_epochs = 0L, init = "spectral", seed = 42L) {
+  .n4m_estimator("preprocessing.feature_selection.umap", c("transformer"), list(n_components = n_components, n_neighbors = n_neighbors, min_dist = min_dist, spread = spread, metric = metric, n_epochs = n_epochs, init = init, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

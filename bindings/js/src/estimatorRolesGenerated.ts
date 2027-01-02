@@ -3272,6 +3272,39 @@ export class PairedBootstrap extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.paired_bootstrap", PairedBootstrap);
 
+/** Parameters of PairedDistances; unset values take the native defaults. */
+export interface PairedDistancesParams {
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "spectral_angle" | "mahalanobis" | "pca";
+    /** Default "both". */
+    covariance?: "both" | "first" | "user";
+    /** Default 2. */
+    n_components?: number;
+    /** Default [0.25, 0.5, 0.75]. */
+    quantiles?: number[];
+}
+
+/** Native `diagnostics.paired_distances` (generic). Required inputs: y. */
+export class PairedDistances extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.paired_distances";
+    readonly paramTypes = {
+        metric: "enum",
+        covariance: "enum",
+        n_components: "int",
+        quantiles: "double_array",
+    } as const;
+
+    constructor(params: PairedDistancesParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.paired_distances", PairedDistances);
+
 /** Parameters of PCAMonitor; unset values take the native defaults. */
 export interface PCAMonitorParams {
     /** Default 5. */
@@ -3655,6 +3688,39 @@ export class RegressionScores extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("diagnostics.regression_scores", RegressionScores);
+
+/** Parameters of RepetitionSpread; unset values take the native defaults. */
+export interface RepetitionSpreadParams {
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "spectral_angle" | "mahalanobis" | "pca";
+    /** Default "mean". */
+    center?: "mean" | "leave_one_out" | "first" | "reference";
+    /** Default "pooled". */
+    covariance?: "pooled" | "first" | "user";
+    /** Default [0.25, 0.5, 0.75]. */
+    quantiles?: number[];
+}
+
+/** Native `diagnostics.repetition_spread` (generic). Required inputs: groups. */
+export class RepetitionSpread extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.repetition_spread";
+    readonly paramTypes = {
+        metric: "enum",
+        center: "enum",
+        covariance: "enum",
+        quantiles: "double_array",
+    } as const;
+
+    constructor(params: RepetitionSpreadParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.repetition_spread", RepetitionSpread);
 
 /** Parameters of SpectralEventsQc; unset values take the native defaults. */
 export interface SpectralEventsQcParams {
@@ -7002,6 +7068,36 @@ export class FlexibleSVD extends NativeEstimator implements Transformer {
 }
 NativeMethod.register("preprocessing.feature_selection.flexible_svd", FlexibleSVD);
 
+/** Parameters of SpectralDescriptors; unset values take the native defaults. */
+export interface SpectralDescriptorsParams {
+    /** Default "all". */
+    descriptors?: string;
+    /** Default -1. */
+    saturation_threshold?: number;
+    /** Default false. */
+    ignore_missing?: boolean;
+}
+
+/** Native `preprocessing.feature_selection.spectral_descriptors` (transformer). */
+export class SpectralDescriptors extends NativeEstimator implements Transformer {
+    readonly methodId = "preprocessing.feature_selection.spectral_descriptors";
+    readonly paramTypes = {
+        descriptors: "string",
+        saturation_threshold: "double",
+        ignore_missing: "bool",
+    } as const;
+
+    constructor(params: SpectralDescriptorsParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("preprocessing.feature_selection.spectral_descriptors", SpectralDescriptors);
+
 /** Parameters of SpectralEncoding; unset values take the native defaults. */
 export interface SpectralEncodingParams {
     /** Default "lvse". */
@@ -7046,6 +7142,51 @@ export class SpectralEncoding extends NativeEstimator implements Transformer {
     }
 }
 NativeMethod.register("preprocessing.feature_selection.spectral_encoding", SpectralEncoding);
+
+/** Parameters of UMAP; unset values take the native defaults. */
+export interface UMAPParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 15. */
+    n_neighbors?: number;
+    /** Default 0.1. */
+    min_dist?: number;
+    /** Default 1. */
+    spread?: number;
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation";
+    /** Default 0. */
+    n_epochs?: number;
+    /** Default "spectral". */
+    init?: "spectral" | "random" | "pca";
+    /** Default 42. */
+    seed?: number;
+}
+
+/** Native `preprocessing.feature_selection.umap` (transformer). */
+export class UMAP extends NativeEstimator implements Transformer {
+    readonly methodId = "preprocessing.feature_selection.umap";
+    readonly paramTypes = {
+        n_components: "int",
+        n_neighbors: "int",
+        min_dist: "double",
+        spread: "double",
+        metric: "enum",
+        n_epochs: "int",
+        init: "enum",
+        seed: "int",
+    } as const;
+
+    constructor(params: UMAPParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("preprocessing.feature_selection.umap", UMAP);
 
 /** Parameters of EPO; unset values take the native defaults. */
 export interface EPOParams {

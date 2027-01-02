@@ -10,16 +10,16 @@ R, JS/WASM and Rust. For serializable estimators all four bindings check
 that importing and exporting the state preserves every byte.
 The mixed_roles tests share a separate labelled trial in five hosts.
 
-**291 of 299 catalog entries covered.**
+**295 of 303 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
 | aom_pop | 24 | 25 |
 | augmentation | 40 | 40 |
-| diagnostics | 29 | 33 |
+| diagnostics | 31 | 35 |
 | filters | 7 | 7 |
 | models | 56 | 57 |
-| preprocessing | 73 | 73 |
+| preprocessing | 75 | 75 |
 | selection | 31 | 31 |
 | splitters | 9 | 9 |
 | utilities | 22 | 24 |
@@ -111,6 +111,7 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `diagnostics.model_comparison` | procedure | generic | Run |
 | `diagnostics.model_selection` | procedure | generic | Run |
 | `diagnostics.paired_bootstrap` | procedure | generic | Run |
+| `diagnostics.paired_distances` | procedure | generic | Run |
 | `diagnostics.pca_monitor` | procedure | generic | Run |
 | `diagnostics.pca_reference_qc` | procedure | generic | Run |
 | `diagnostics.permanova` | procedure | generic | Run |
@@ -125,6 +126,7 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `diagnostics.preflight_snv` | procedure | generic | Run |
 | `diagnostics.regression_metrics` | procedure | generic | Run |
 | `diagnostics.regression_scores` | procedure | generic | Run |
+| `diagnostics.repetition_spread` | procedure | generic | Run |
 | `diagnostics.spectral_events_qc` | procedure | generic | Run |
 | `diagnostics.spectral_noise_proxy` | procedure | generic | Run |
 | `diagnostics.spectral_population_events_qc` | procedure | generic | Run |
@@ -221,7 +223,9 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `preprocessing.derivatives.second_derivative` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.feature_selection.flexible_pca` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.feature_selection.flexible_svd` | estimator | transformer | Fit and N4ME replay |
+| `preprocessing.feature_selection.spectral_descriptors` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.feature_selection.spectral_encoding` | estimator | transformer | Fit and N4ME replay |
+| `preprocessing.feature_selection.umap` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.orthogonalization.epo` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.orthogonalization.osc` | estimator | transformer | Fit and N4ME replay |
 | `preprocessing.resampling.axis_unit_conversion` | estimator | transformer | Fit and N4ME replay |

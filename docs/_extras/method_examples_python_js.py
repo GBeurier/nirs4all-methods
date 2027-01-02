@@ -115,6 +115,16 @@ _DATA = {
         "",
         "Supply one column of p-values from the same family of tests.",
     ),
+    "diagnostics.paired_distances": (
+        "X",
+        "y",
+        "Supply X and y with the same shape. Each row of y is paired with the corresponding row of X.",
+    ),
+    "diagnostics.repetition_spread": (
+        "X",
+        None,
+        "Supply one integer sample ID per row. Repeated scans of the same sample share an ID.",
+    ),
     "diagnostics.correlation_test": (
         "values",
         "y",

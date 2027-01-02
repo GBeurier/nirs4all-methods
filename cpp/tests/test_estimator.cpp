@@ -309,11 +309,13 @@ std::vector<ParamSlot> param_slots(const std::vector<unsigned char>& b) {
         const size_t name_len = get_le(b, pos, 4);
         std::string name(reinterpret_cast<const char*>(b.data() + pos + 4), name_len);
         pos += 4 + name_len;
-        pos += 4;  // type
+        const size_t width = get_le(b, pos, 4) == N4M_METHOD_PARAM_STRING ? 1 : 8;
+        pos += 4;
         const uint64_t count = get_le(b, pos, 8);
         pos += 8;
-        slots.push_back({name, begin, pos + 8 * count, pos, count});
-        pos += 8 * count;
+        CHECK(pos <= b.size() && count <= (b.size() - pos) / width);
+        slots.push_back({name, begin, pos + width * count, pos, count});
+        pos += width * count;
     }
     return slots;
 }
@@ -348,6 +350,10 @@ bool in_bounds(const n4m_param_info_v1_t& pi, double v) {
 // false when the manifest leaves no other value.
 bool mutate(std::vector<unsigned char>& b, const ParamSlot& slot, const n4m_param_info_v1_t& pi) {
     if (slot.count == 0) return false;
+    if (pi.type == N4M_METHOD_PARAM_STRING) {
+        b[slot.offset] ^= 1;
+        return true;
+    }
     const uint64_t raw = get_le(b, slot.offset, 8);
     if (pi.type == N4M_METHOD_PARAM_DOUBLE || pi.type == N4M_METHOD_PARAM_DOUBLE_ARRAY) {
         double v = 0.0;
@@ -632,6 +638,36 @@ void breeding(n4m_context_t* ctx, int32_t index, bool hybrid) {
     CHECK(std::abs(prediction[0] - (hybrid ? .77458408 : 1.52205882)) < 1e-8);
     n4m_estimator_destroy(back);
     n4m_estimator_destroy(est);
+}
+
+void test_exploration_distances(n4m_context_t* ctx) {
+    double x[] = {3, 4, 0, 0, 1, 2}, y[] = {0, 0, 3, 4, 1, 2};
+    auto X = view(x, 3, 2), Y = view(y, 3, 2);
+    int64_t groups[] = {7, 7, -4};
+    for (bool paired : {false, true}) {
+        current_ = paired ? "diagnostics.paired_distances" : "diagnostics.repetition_spread";
+        int32_t index = -1;
+        CHECK(n4m_method_find(current_.c_str(), &index) == N4M_OK);
+        n4m_fit_inputs_v1_t in{};
+        in.struct_size = sizeof(in);
+        in.X = &X;
+        n4m_method_result_t* result = nullptr;
+        CHECK(n4m_procedure_run(ctx, index, nullptr, &in, &result) == N4M_ERR_INVALID_ARGUMENT);
+        if (paired) {
+            in.Y = &Y;
+        } else {
+            in.groups = groups;
+            in.n_groups = 3;
+        }
+        CHECK(n4m_procedure_run(ctx, index, nullptr, &in, &result) == N4M_OK);
+        const double* values = nullptr;
+        int64_t rows = 0, cols = 0;
+        CHECK(n4m_method_result_get_double_matrix(result, "distances", &values, &rows, &cols) ==
+              N4M_OK);
+        CHECK(rows == 3 && cols == 1 && values[0] == (paired ? 5 : 2.5));
+        CHECK(values[0] == values[1] && (paired ? values[2] == 0 : std::isnan(values[2])));
+        n4m_method_result_destroy(result);
+    }
 }
 
 void conformance(n4m_context_t* ctx, Inputs& spectra, int32_t index) {
@@ -3755,6 +3791,7 @@ int main() {
     run([&] { test_input_views(ctx, in); });
     run([&] { test_selectors_refuse_constant_inner_fold(ctx, in); });
     run([&] { test_param_descriptors(); });
+    run([&] { test_exploration_distances(ctx); });
     run([&] { test_procedure_activity(ctx, in); });
     run([&] { test_resolved_params_round_trip(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });

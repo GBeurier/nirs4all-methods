@@ -19,7 +19,7 @@ SPXY k-fold splitter over paired ``X`` and ``y`` matrices.
 
 **C ABI:** [`n4m_model_selection_spxy_fold_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L96) · [`n4m_model_selection_spxy_fold_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L99) · [`n4m_model_selection_spxy_fold_n_splits`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L100) · [`n4m_model_selection_spxy_fold_split_fold`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L102). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXYFold(*, n_splits=5, y_metric='euclidean', metric='euclidean', pca_components=0, x_only=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10081).
+**Python (source-verified):** [`SPXYFold(*, n_splits=5, y_metric='euclidean', metric='euclidean', pca_components=0, x_only=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10244).
 
 ```python
 from n4m.roles import SPXYFold
@@ -29,7 +29,7 @@ folds = list(SPXYFold().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2209).
+**R (source-verified):** [`n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2241).
 
 ```r
 library(n4m)
@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SPXYFold.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10310).
+**JavaScript / WASM (source-verified):** [`SPXYFold.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10451).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

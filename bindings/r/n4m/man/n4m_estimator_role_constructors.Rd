@@ -82,6 +82,7 @@
 \alias{n4m_model_comparison}
 \alias{n4m_model_selection}
 \alias{n4m_paired_bootstrap}
+\alias{n4m_paired_distances}
 \alias{n4m_pca_monitor}
 \alias{n4m_pca_reference_qc}
 \alias{n4m_permanova}
@@ -95,6 +96,7 @@
 \alias{n4m_preflight_snv}
 \alias{n4m_regression_metrics}
 \alias{n4m_regression_scores}
+\alias{n4m_repetition_spread}
 \alias{n4m_spectral_events_qc}
 \alias{n4m_spectral_noise_proxy}
 \alias{n4m_spectral_population_events_qc}
@@ -188,7 +190,9 @@
 \alias{n4m_second_derivative}
 \alias{n4m_flexible_pca}
 \alias{n4m_flexible_svd}
+\alias{n4m_spectral_descriptors}
 \alias{n4m_spectral_encoding}
+\alias{n4m_umap}
 \alias{n4m_epo}
 \alias{n4m_osc}
 \alias{n4m_axis_unit_conversion}
@@ -375,6 +379,7 @@ n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighb
 n4m_model_comparison(test = "paired_t", test_train_ratio = 0.0, zero_method = "wilcox", method = "auto", correction = FALSE, mcnemar_method = "exact", posthoc = "none", control = -1L)
 n4m_model_selection()
 n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)
+n4m_paired_distances(metric = "euclidean", covariance = "both", n_components = 2L, quantiles = c(0.25, 0.5, 0.75))
 n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
 n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
@@ -388,6 +393,7 @@ n4m_preflight_repeatability(valid_mask = c())
 n4m_preflight_snv()
 n4m_regression_metrics(conventions = "standard")
 n4m_regression_scores(constant_target = "finite")
+n4m_repetition_spread(metric = "euclidean", center = "mean", covariance = "pooled", quantiles = c(0.25, 0.5, 0.75))
 n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)
 n4m_spectral_noise_proxy(valid_mask = c())
 n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)
@@ -481,7 +487,9 @@ n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, 
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0, whiten = FALSE, svd_solver = "auto")
 n4m_flexible_svd(n_components = 5.0, sign_orientation = "left", algorithm = "auto", n_iter = 2L, random_state = 0L)
+n4m_spectral_descriptors(descriptors = "all", saturation_threshold = -1.0, ignore_missing = FALSE)
 n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)
+n4m_umap(n_components = 2L, n_neighbors = 15L, min_dist = 0.1, spread = 1.0, metric = "euclidean", n_epochs = 0L, init = "spectral", seed = 42L)
 n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")
 n4m_osc(n_components = 1L, scale = TRUE)
 n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)
@@ -655,7 +663,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{c1}{Native parameter (double); defaults come from the n4m manifest.}
 \item{c2}{Native parameter (double); defaults come from the n4m manifest.}
 \item{categorical}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{center}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{center}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{centring}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -699,6 +707,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{correction}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
 \item{count_self}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{covariance}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{covariance_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
@@ -726,6 +735,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{depth}{Native parameter (int); defaults come from the n4m manifest.}
 \item{deriv}{Native parameter (int); defaults come from the n4m manifest.}
 \item{derivative_order}{Native parameter (int); defaults come from the n4m manifest.}
+\item{descriptors}{Native parameter (string); defaults come from the n4m manifest.}
 \item{detector_model}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{detector_roll_off}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{deviation_points}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -810,6 +820,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{horizon}{Native parameter (int); defaults come from the n4m manifest.}
 \item{huber_k}{Native parameter (double); defaults come from the n4m manifest.}
 \item{identity_shrinkage}{Native parameter (double); defaults come from the n4m manifest.}
+\item{ignore_missing}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_baseline_distortion}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_duration}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_length}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -818,6 +829,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{include_peak_truncation}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_presence}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_reason}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{init}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{initial_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{initial_mean}{Native parameter (double); defaults come from the n4m manifest.}
 \item{initial_size}{Native parameter (int); defaults come from the n4m manifest.}
@@ -922,6 +934,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{metric}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{min_cluster_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{min_dist}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_hwe}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_intervals}{Native parameter (int); defaults come from the n4m manifest.}
@@ -959,6 +972,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_deletion_groups}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_draws}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_ensembles}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_epochs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_estimators}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_evaluations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_folds}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1076,6 +1090,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{quality_max_zero_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{quality_min_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{quality_min_variance}{Native parameter (double); defaults come from the n4m manifest.}
+\item{quantiles}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{radius_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{random}{Native parameter (string); defaults come from the n4m manifest.}
 \item{random_state}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1122,6 +1137,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{sample_index}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sample_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sample_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{saturation_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{scale}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_y}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1178,6 +1194,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{spline_degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_points}{Native parameter (int); defaults come from the n4m manifest.}
 \item{split_head_scoring}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{spread}{Native parameter (double); defaults come from the n4m manifest.}
 \item{spread_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stage_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -1370,6 +1387,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_model_comparison}: \code{diagnostics.model_comparison} (generic)
 \item \code{n4m_model_selection}: \code{diagnostics.model_selection} (generic)
 \item \code{n4m_paired_bootstrap}: \code{diagnostics.paired_bootstrap} (generic)
+\item \code{n4m_paired_distances}: \code{diagnostics.paired_distances} (generic)
 \item \code{n4m_pca_monitor}: \code{diagnostics.pca_monitor} (generic)
 \item \code{n4m_pca_reference_qc}: \code{diagnostics.pca_reference_qc} (generic)
 \item \code{n4m_permanova}: \code{diagnostics.permanova} (generic)
@@ -1383,6 +1401,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_preflight_snv}: \code{diagnostics.preflight_snv} (generic)
 \item \code{n4m_regression_metrics}: \code{diagnostics.regression_metrics} (generic)
 \item \code{n4m_regression_scores}: \code{diagnostics.regression_scores} (generic)
+\item \code{n4m_repetition_spread}: \code{diagnostics.repetition_spread} (generic)
 \item \code{n4m_spectral_events_qc}: \code{diagnostics.spectral_events_qc} (generic)
 \item \code{n4m_spectral_noise_proxy}: \code{diagnostics.spectral_noise_proxy} (generic)
 \item \code{n4m_spectral_population_events_qc}: \code{diagnostics.spectral_population_events_qc} (generic)
@@ -1476,7 +1495,9 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_second_derivative}: \code{preprocessing.derivatives.second_derivative} (transformer)
 \item \code{n4m_flexible_pca}: \code{preprocessing.feature_selection.flexible_pca} (transformer)
 \item \code{n4m_flexible_svd}: \code{preprocessing.feature_selection.flexible_svd} (transformer)
+\item \code{n4m_spectral_descriptors}: \code{preprocessing.feature_selection.spectral_descriptors} (transformer)
 \item \code{n4m_spectral_encoding}: \code{preprocessing.feature_selection.spectral_encoding} (transformer)
+\item \code{n4m_umap}: \code{preprocessing.feature_selection.umap} (transformer)
 \item \code{n4m_epo}: \code{preprocessing.orthogonalization.epo} (transformer)
 \item \code{n4m_osc}: \code{preprocessing.orthogonalization.osc} (transformer)
 \item \code{n4m_axis_unit_conversion}: \code{preprocessing.resampling.axis_unit_conversion} (transformer)

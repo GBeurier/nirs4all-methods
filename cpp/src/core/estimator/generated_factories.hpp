@@ -123,6 +123,7 @@ n4m_status_t run_normalize_loss(n4m_context_t* ctx, const Params& params, const 
 n4m_status_t run_one_se_rule(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_opls(const MethodSpec& spec);
 n4m_status_t run_paired_bootstrap(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_paired_distances(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_panel_stability(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_pca_monitor(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_pca_reference_qc(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
@@ -150,6 +151,7 @@ std::unique_ptr<Adapter> make_recursive_pls(const MethodSpec& spec);
 n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_regression_scores(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_relative_gain(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_repetition_spread(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_rkhs(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_bipls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_bve(const MethodSpec& spec);
@@ -182,6 +184,7 @@ std::unique_ptr<Adapter> make_select_vissa(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_wvc(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_wvc_threshold(const MethodSpec& spec);
 n4m_status_t run_signal_type(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_spectral_descriptors(const MethodSpec& spec);
 n4m_status_t run_spectral_events_qc(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_spectral_noise_proxy(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
@@ -269,6 +272,7 @@ std::unique_ptr<Adapter> make_tr_xcorr_align(const MethodSpec& spec);
 n4m_status_t run_transfer_choice(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_two_stage(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_umap(const MethodSpec& spec);
 n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 
 }  // namespace n4m::estimator

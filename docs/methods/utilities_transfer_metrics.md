@@ -6,7 +6,7 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 **C ABI:** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L85) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`TransferMetrics(*, n_components=10, k_neighbors=10, seed=None, paired=False, compute_trust=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10518).
+**Python (source-verified):** [`TransferMetrics(*, n_components=10, k_neighbors=10, seed=None, paired=False, compute_trust=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10681).
 
 ```python
 from n4m.roles import TransferMetrics
@@ -16,7 +16,7 @@ result = TransferMetrics().run(X, X_target=X_target)
 
 Use one sample per row. The default ten neighbours need more than 20 spectra in X and in X_target. Use X and X_target for the two populations with the same columns.
 
-**R (source-verified):** [`n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2287).
+**R (source-verified):** [`n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2319).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.transfer_metrics', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Supply target spectra on the same grid. The default ten neighbours need more than 20 spectra in X and in X_target.
 
-**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10765).
+**JavaScript / WASM (source-verified):** [`TransferMetrics.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10906).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -16,7 +16,7 @@ result = ModelComparison().run(scores)
 
 scores holds one row per independent unit and two columns of paired scores.
 
-**R (source-verified):** [`n4m_model_comparison(test = "paired_t", test_train_ratio = 0.0, zero_method = "wilcox", method = "auto", correction = FALSE, mcnemar_method = "exact", posthoc = "none", control = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1045).
+**R (source-verified):** [`n4m_model_comparison(test = "paired_t", test_train_ratio = 0.0, zero_method = "wilcox", method = "auto", correction = FALSE, mcnemar_method = "exact", posthoc = "none", control = -1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1053).
 
 ```r
 library(n4m)

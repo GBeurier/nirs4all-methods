@@ -58,7 +58,7 @@ One component and one response with 19 shared permutations at alpha 0.1.
 
 **C ABI:** [`n4m_feature_selection_randomization_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L424). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Randomization(*, n_components=2, n_permutations=200, randomization_seed=None, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9253).
+**Python (source-verified):** [`Randomization(*, n_components=2, n_permutations=200, randomization_seed=None, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9416).
 
 ```python
 from n4m.roles import Randomization
@@ -70,7 +70,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2077).
+**R (source-verified):** [`n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2109).
 
 ```r
 library(n4m)
@@ -94,7 +94,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Randomization.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9388).
+**JavaScript / WASM (source-verified):** [`Randomization.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9529).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

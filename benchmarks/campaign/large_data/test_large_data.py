@@ -208,6 +208,9 @@ def test_refusal_and_limit(tmp_path: Path) -> None:
         "utilities.finite_column_quantiles",
         "utilities.target_sampler",
         "utilities.ragged_summary",
+        "diagnostics.paired_distances",
+        "diagnostics.repetition_spread",
+        "preprocessing.feature_selection.spectral_descriptors",
     ],
 )
 def test_reference_outputs(method: str) -> None:

@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities.genomic`** · _Fully-qualified_: `n4m.utilities.ge
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`InbredParents()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10689).
+**Python (source-verified):** [`InbredParents()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10852).
 
 ```python
 from n4m.roles import InbredParents
@@ -16,7 +16,7 @@ result = InbredParents().run(X, factors={"mother": mother, "father": father})
 
 Use F1 calls in X and one label for each parent per cross.
 
-**R (source-verified):** [`n4m_inbred_parents()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2340).
+**R (source-verified):** [`n4m_inbred_parents()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2372).
 
 ```r
 library(n4m)
@@ -37,7 +37,7 @@ result = n4m.procedure('utilities.genomic.inbred_parents', X, struct(), [], [], 
 
 Use F1 calls in X and one label for each parent per cross.
 
-**JavaScript / WASM (source-verified):** [`InbredParents.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10971).
+**JavaScript / WASM (source-verified):** [`InbredParents.run(...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L11112).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

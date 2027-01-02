@@ -31,7 +31,7 @@ X_aug = PathLength().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_path_length(path_length_std = 0.05, min_path_length = 0.1, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L733).
+**R (source-verified):** [`n4m_path_length(path_length_std = 0.05, min_path_length = 0.1, seed = NULL, variation_scope = "sample")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L741).
 
 ```r
 library(n4m)

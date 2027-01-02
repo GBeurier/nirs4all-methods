@@ -1914,3 +1914,107 @@ preprocessing.wavelets.wavelet_svd:
     An orthonormal nonredundant transform preserves the uncentered sample Gram matrix and
     singular values.
   bounds_in_text: [n_components]
+
+preprocessing.feature_selection.umap:
+  purpose: Map spectra into a few coordinates that preserve local neighbourhoods.
+  when_to_use: |-
+    Inspect clusters, replicate agreement or gradual changes along a concentration gradient.
+    Fit on training data before projecting a validation set. Compare neighbourhoods across seeds.
+    Distances between far groups have no direct meaning.
+  principle: |-
+    Exact search includes the row itself first, breaking other ties by training order.
+    A local radius and bandwidth turn directed neighbour relations into memberships.
+    Symmetrisation gives a sparse fuzzy graph. The layout attracts neighbouring vertices
+    and repels negative samples, with five negative draws per positive sampling interval.
+    A new row starts at a weighted average of its neighbours and moves against a fixed
+    training layout. A matching row uses the first exact match. Replaying the training
+    matrix preserves the separate positions of duplicate vertices.
+  mathematics: |-
+    For row $i$, let $d_{ij}$ be its distance to neighbour $j$ and $\rho_i$ the first
+    positive distance (zero if absent). For $k$ neighbours, solve
+    $\sum_{j\ne i} w_{ij}=\log_2 k$ with
+    $w_{ij}=\exp[-\max(0,d_{ij}-\rho_i)/\sigma_i]$ over that list.
+    Ties at the radius have weight one. The bandwidth $\sigma_i$ has a floor of
+    one thousandth of the mean distance. Absent edges have weight zero.
+    The symmetric membership is $p_{ij}=w_{ij}+w_{ji}-w_{ij}w_{ji}$.
+
+    For layout positions $z_i,z_j$, put $r=\|z_i-z_j\|_2$ and $q_{ij}=1/(1+a r^{2b})$.
+    Fit positive $a,b$ by least squares to $\exp[-\max(0,r-m)/s]$ at 300 radii
+    between zero and $3s$, with minimum distance $m$ and spread $s$.
+    The ideal binary cross entropy per pair is
+    $-p_{ij}\log q_{ij}-(1-p_{ij})\log(1-q_{ij})$. Stochastic updates sample
+    repulsion and clip coordinate gradients at four.
+  quantitative: true
+  parameters:
+    n_components: Layout dimensions, fewer than the number of training rows.
+    n_neighbors: Exact neighbourhood size including self, strictly below the row count.
+    min_dist: Radius of the flat part of the target curve, at most the spread.
+    spread: Positive decay length for the target curve.
+    metric: Euclidean, Manhattan, cosine or correlation distance. Directional distances require nonzero vectors after any centring.
+    n_epochs: Zero chooses 500 through 10,000 rows and 200 above, with 100 projection epochs. An explicit budget gives one third as many projection epochs rounded down.
+    init: Spectral uses the normalized graph Laplacian of each connected part of the graph. PCA requires enough resolved components.
+    seed: Integer seed for initialization and per-vertex negative sampling.
+  validation: |-
+    Well separated groups can have no common neighbour. Each connected part then has its own
+    spectral start, placed on both ends of the layout axes, or by a spectral embedding of the
+    group centroids when there are more than two parts per axis. The distance between such
+    groups in the layout has no meaning.
+
+    Exact search costs quadratic time in the number of training rows.
+    Export requires explicit consent because the fitted state contains training spectra.
+    The fit exposes neighbours, local scales, edges, curve parameters, the start and the layout.
+
+    The BSD umap-learn 0.6.1 comparison uses its compatibility layout for the paper's SGD.
+    It checks each graph stage, spectral coordinates up to sign, and short runs from the
+    same start and random draws. Over 20 seeds it compares distributions of trustworthiness
+    and cross entropy. Rounding can move the optimizer to different solutions, so final
+    coordinates are not expected to match. For 80 rows with five features, the maximum
+    spectral-start discrepancy after three epochs was 0.04014 against the package's
+    single-precision layout and below $2.4\times10^{-11}$ against the double-precision
+    equations with the same package draws. Over seeds 0 to 19, the Wasserstein distances
+    between distributions were 0.00144 for five-neighbour trustworthiness and 0.00116
+    for mean cross entropy over unordered pairs.
+
+preprocessing.feature_selection.spectral_descriptors:
+  purpose: Convert each spectrum into named measures of signal, shape, noise and data quality.
+  when_to_use: |-
+    Screen raw scans or add interpretable features to a calibration. Use a fixed instrument
+    limit when available. Fit any learned saturation limit inside each training fold.
+    For multivariate influence and outliers see [Hotelling T²](utilities_hotelling_t2.md),
+    [Q residuals](utilities_q_residuals.md), [leverage](filter_leverage.md) and
+    [LOF or Mahalanobis distance to the centre](filter_x_outlier.md).
+  principle: |-
+    Read channels in acquisition order. Supply a strictly monotone axis or use zero-based
+    channel indices. Integrate with signed axis increments. Count interior maxima including
+    flat peaks once. Prominence is peak height above the higher of its two valley bases,
+    searching up to a higher peak or an endpoint. Without peaks the largest prominence is zero.
+    The [spectral noise proxy](diagnostics_spectral_noise_proxy.md) supplies a robust estimate.
+  mathematics: |-
+    Write $y_j$ for signal at axis value $x_j$ and $p$ for the number of channels.
+    The range is $\max y-\min y$, the mean is $\bar y=\sum_j y_j/p$ and the
+    population deviation is $\sqrt{\sum_j(y_j-\bar y)^2/p}$. The norm is
+    $L=\sqrt{\sum_j y_j^2}$ and RMS is $L/\sqrt p$.
+    Area sums $(x_{j+1}-x_j)(y_j+y_{j+1})/2$ over adjacent channels,
+    so a decreasing axis changes its sign. Absolute area applies the same rule to $|y|$
+    and $|x_{j+1}-x_j|$ and is never negative.
+    The least-squares slope is $b=\sum_j(x_j-\bar x)(y_j-\bar y)/\sum_j(x_j-\bar x)^2$,
+    with axis mean $\bar x$ and offset $\bar y-b\bar x$.
+
+    Let $u_j=y_{j+2}-2y_{j+1}+y_j$. Noise is
+    $s=1.4826\,\mathrm{median}|u-\mathrm{median}(u)|/\sqrt6$.
+    Signal to noise is $\sum_j |y_j|/(ps)$ for positive $s$.
+    Roughness is $\sum_j|y_{j+1}-y_j|/(p-1)$.
+  quantitative: true
+  parameters:
+    descriptors: >-
+      Ordered comma-separated names or all. The order for all is minimum, maximum, range, mean,
+      std, l2_norm, rms, area, absolute_area, slope, offset, peak_count, largest_prominence,
+      noise, signal_to_noise, roughness, missing_count, infinite_count, zero_count, saturated_count.
+    saturation_threshold: Count finite absolute values at or above this limit. Minus one learns the largest finite absolute training value.
+    ignore_missing: Drop nonfinite channels together with their axis positions, bridging gaps before differencing and integration.
+  validation: |-
+    The fit reports column_names and saturation_threshold. Counts distinguish NaN, infinity,
+    exact zero and saturation. Any nonfinite value makes all other columns missing unless
+    ignored. Undefined ratios and quantities with too few channels are missing.
+    NumPy and SciPy comparisons cover trapezoids on an irregular axis, linear regression,
+    peak counts, plateau prominence, robust noise and fitted saturation.
