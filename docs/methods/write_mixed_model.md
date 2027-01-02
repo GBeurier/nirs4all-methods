@@ -95,9 +95,149 @@ plots of each test genotype together.
   As a random term it assigns independent coefficients to these columns.
 - Use `pol(x,-2)` or `leg(x,-2)` for an orthogonal or Legendre quadratic
   without its own constant. A positive degree includes the constant.
-  These bases are available for fixed effects. Random regression slopes,
-  general covariance products and separate residual scales by trial are
-  outside the supported models.
+  Both first map the training range to $[-1,1]$. `leg` gives the normalized
+  Legendre polynomials $\sqrt{k+1/2}\,P_k$, usual in random regression: the constant is
+  $1/\sqrt{2}$. The columns of `pol` have the same leading coefficients and are orthogonal
+  over the training rows. This scale matters when columns share one variance.
+  The ASReml-R manual does not state the scale of its `pol` columns, so compare such
+  a shared variance with ASReml-R through `leg` or give each column its own variance.
+  Prediction reuses that range and basis.
+
+## Let genotypes respond differently to an environment
+
+Suppose x measures water deficit. Include x in the fixed formula for the
+average response. In the random formula, `genotype:x` and `x:genotype`
+both give a slope for each genotype. Use `genotype + genotype:x` to allow
+different starting yields as well. **The intercept and slope are independent,
+so the fit depends on the origin of x.** Choose zero at a meaningful water
+deficit. A general covariance between the coefficients (`us`) is unavailable.
+
+| Random term | Coefficients and variances |
+|---|---|
+| `diag(trial):genotype:x` | One slope per genotype and trial, a different variance per trial |
+| `vm(genotype,K):x` | Slopes related by K, with one variance multiplier |
+| `genotype:pol(x,1)` | Independent constant and linear coefficients sharing one variance |
+| `diag(pol(x,1)):genotype` | Independent coefficients with separate constant and linear variances |
+| `genotype:leg(x,2)` | Three independent coefficients sharing one variance |
+| `genotype:grp(weather)`, `genotype:mbf(site)` | One coefficient per numeric column and genotype, sharing one variance |
+
+The default scaled identity and the diagonal structure follow the
+[ASReml-R 4.2 reference manual](https://asreml.kb.vsni.co.uk/wp-content/uploads/sites/3/ASReml-R-Reference-Manual-4.2.pdf),
+section 3.6.4 and appendix B.1. For a basis matrix $B$, two plots of
+the same genotype have random covariance $a B_i B_j^T$ under the default.
+With `diag`, this becomes $B_i D B_j^T$ for diagonal $D$. Dense tests
+check both choices. The solver compresses repeated plots within each
+combination of random levels and residual group. Distinct x values do
+not create additional levels. Many distinct combinations can still be costly.
+
+### Give each trial its own residual variance
+
+Write `residual="~ dsum(~ units | trial)"` or `residual="~ at(trial):units"`.
+Errors are independent. In trial $t$ a plot of weight $w$ has variance
+$e_t/w$. Supply bounds in random component order followed by one value
+per trial in factor order. The final `units!R` in the report is fixed at
+one. Only this direct sum of independent units is supported. Nested
+correlation models and the `levels` and `outer` options are unavailable.
+
+The live comparisons in `parity/genomic/breeding.R` fit independent
+intercepts and slopes for sleepstudy with lme4 using
+`(1 | Subject) + (0 + Days | Subject)`. They also compare trial errors
+with `nlme::varIdent(form = ~1 | trial)` and hybrid predictions with sommer.
+
+## Predict a hybrid from two parent pools
+
+Four mothers and four fathers give sixteen possible single crosses. Withhold
+the last cross, D by z. In [Hybrid GBLUP](models_genomic_hybrid_gblup.md)
+each row of X contains the two parents' markers, mother first. Use equal
+panel widths, a common locus order and diploid inbred calls 0 or 2.
+Missing calls use training frequencies within each pool. The mother and
+father labels must be disjoint. The example fixes the two general combining
+ability variances, the specific combining ability variance and the plot
+variance. Omit `variance` to estimate them with sufficient replication.
+
+```python
+import numpy as np
+from n4m.roles import HybridGBLUP
+
+A = np.array([[0, 0], [0, 2], [2, 0], [2, 2]], float)
+B = A[[1, 3, 0, 2]]
+i, j = np.indices((4, 4)).reshape(2, -1)
+X = np.c_[A[i], B[j]]
+y = np.arange(16.) % 5
+parents = dict(mother=np.array(list("ABCD"))[i[:-1]],
+               father=np.array(list("wxyz"))[j[:-1]])
+fit = HybridGBLUP(variance=[1., 2., .5, 1.]).fit(X[:-1], y[:-1], factors=parents)
+cross = fit.query("predict", X[-1:])
+print(fit.fit_result_["blue"], cross["effects"], cross["mean"], cross["pev"])
+```
+
+The intercept of 1.97381 and effects of 0.53894, −0.17201 and −0.75979
+give 1.58095 for D by z, with prediction error variance 1.09899. The three contributions measure the mother, father and
+pair effects. Their sum plus the intercept gives the predicted mean.
+The prediction error variance excludes future plot noise. The model
+covers direct single crosses. Shared parents, reciprocal and multiple
+crosses, heterozygous parents, backcrosses and polyploids need different
+designs. If only F1 calls are available, [inbred parent recovery](utilities_genomic_inbred_parents.md)
+reports unresolved and conflicting calls separately.
+
+## Carry trial uncertainty into genomic prediction
+
+In this [two-stage example](models_genomic_two_stage.md), four genotypes
+occur in two trials with two blocks each. Stage one fits a fixed mean for
+each genotype within each trial. The block variance is 0.6 and the residual
+variance is 1. Stage two fits a trial effect and one additive genomic
+effect with variance 1. The relationship K comes from X.
+
+```python
+import numpy as np
+from n4m.roles import TwoStage
+
+M = np.array([[0, 0], [0, 2], [2, 0], [2, 2]], float)
+g, t, b = np.indices((4, 2, 2)).reshape(3, -1)
+plots = dict(genotype=g.astype(str), trial=t.astype(str), block=b.astype(str))
+model = TwoStage(fixed="~ trial", random="~ vm(genotype, K)",
+                 stage_variance=[.6, 1.], variance=[1.])
+model.fit(M[g], np.arange(16.) % 5, factors=plots)
+C = model.fit_result_["stage_covariance"]
+line = model.query("predict", M[:1])
+print(C[0, 1], line["mean"], line["pev"])
+```
+
+The two means from different genotypes in the first trial share both
+blocks, so their error covariance is 0.3. Between trials it is zero.
+The prediction for genotype 0 averaged over the plots is 1.52206 with
+prediction error variance 0.33015. Keeping the full covariance reproduces
+the one-stage predictions at the same fixed variances. Estimating the
+field variances separately gives a plug-in analysis.
+
+Each row of X is a genotype marker profile for one plot. Repeated ids must
+have identical calls. Use the optional `block` factor for blocks within
+trials. Leave out `stage_variance` to estimate field variances by REML per
+trial, or supply block (if present) and residual variances once or per trial
+in ascending label order. The second-stage fixed formula uses predictors
+constant within genotype and trial. Its random formula accepts one
+`vm(genotype,K)` term, also written `vm(genotype)`. The residual scale
+after whitening by the full covariance is fixed at one. Use `trial_offsets`,
+`trials` and `mean_genotype` to identify the rows of `stage_means` and
+`stage_covariance`.
+
+For both genomic fits, pass the optional factor `marker` with one unique id
+per locus to align new columns by id. Repeat those ids at prediction time
+in the order of the new panel. Without labels keep the training order.
+Prediction uses the supplied marker rows. For an identity check, also give
+`genotype` or both `mother` and `father` in the prediction query. Known ids
+must match their training calls. The `unseen` flag marks a new genotype or
+pair. Its markers still give relationships to the training set.
+Give all fixed predictors for
+a specific setting or omit them for the average fitted design over observed
+plots. Model export requires `allow_training_rows=True` in Python because
+these states contain training marker profiles. Remove validation plots
+before estimating frequencies or fitting either stage.
+
+Use [candidate rank](utilities_genomic_candidate_rank.md) to select within
+groups while retaining ties. Use [panel stability](diagnostics_genomic_panel_stability.md)
+to compare selection overlap across replicates against panels matched on
+chromosome and optionally allele frequency bin.
 
 ## Predict and compare
 
@@ -139,6 +279,7 @@ formula never run as host code.
 | `fixed=yield ~ trial * irrigation` | Same formula with main effects and the interaction |
 | `random=~vm(genotype,K)` | Same formula with a labelled matrix K |
 | `residual=~units` | Same independent error model |
+| `residual=~dsum(~units \| trial)` | Separate independent error variances per trial |
 | `sparse=~block` | Add block to fixed if a dense design fits in memory |
 | `weights="precision"` | A data column name or a positive vector |
 | `na.action` | Missing y is omitted, missing covariates are refused |
@@ -216,27 +357,27 @@ role. For the equations and parameter list see [Mixed model](models_mixed_mixed_
 
 | Term | Support | Comparison |
 |---|---|---|
-| `vm(obj, source, singG)` | Available for relationship by id | Dense GLS and inverse alignment |
+| `vm(obj, source, singG)` | Available for relationship by id | Dense GLS, labelled inverse and kernel slopes |
 | `ide(obj, source)` | Available for independent companion to vm | Companion to a labelled kernel |
 | `id(obj)` | Available for identity | Identity incidence |
 | `idv(obj, init)` | Available for scaled identity | Analytic intercept model |
 | `idh(obj, init)` | Available for independent groups | Group incidence |
-| `diag(obj, init)` | Available for independent groups | Group incidence |
-| `at(obj, l)` | Available for conditional effect | Masked incidence |
+| `diag(obj, init)` | Available for independent groups | Trial slopes and separate polynomial variances |
+| `at(obj, l)` | Available for conditional effect | Masked incidence and trial residuals |
 | `lin(obj)` | Available for level number | Least squares on level numbers |
 | `con(obj)` | Available for sum contrasts | Sum contrast design |
 | `C(obj, contr)` | Available for supplied contrast | Supplied contrast in R and Python |
-| `pol(x, t)` | Available for orthogonal polynomial | Quadratic least squares |
-| `leg(x, t)` | Available for legendre polynomial | Quadratic least squares |
+| `pol(x, t)` | Available for orthogonal polynomial | Least squares and dense random regression |
+| `leg(x, t)` | Available for legendre polynomial | Least squares and dense random regression |
 | `pow(obj, p, offset)` | Available for shifted power | Quadratic least squares |
 | `and(obj, t)` | Available for add fixed columns | Least squares on summed columns |
-| `mbf(obj)` | Available for keyed numeric columns | Keyed design and equivalent row Gram matrix |
-| `grp(obj)` | Available for grouped numeric columns | Numeric design |
+| `mbf(obj)` | Available for keyed numeric columns | Keyed design, row Gram matrix and random slopes |
+| `grp(obj)` | Available for grouped numeric columns | Numeric design and dense random regression |
 | `units` | Available for observation index | lme4, nlme and sommer |
 | `sbs(obj)` | Recognised, not available yet | Syntax and refusal |
 | `uni(obj)` | Recognised, not available yet | Syntax and refusal |
 | `gpf(obj)` | Recognised, not available yet | Syntax and refusal |
-| `dsum(form, levels, outer)` | Recognised, not available yet | Syntax and refusal |
+| `dsum(form, levels, outer)` | Available for independent residual scales, units by factor | nlme varIdent and dense weighted ML and REML |
 | `trait` | Recognised, not available yet | Syntax and refusal |
 | `mv` | Recognised, not available yet | Syntax and refusal |
 | `spl(x, k)` | Recognised, not available yet | Syntax and refusal |

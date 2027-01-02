@@ -35,6 +35,11 @@ def render(manifest: dict) -> str:
     checks.update({case["method_id"]: "Run" for case in fixture["procedures"]})
     # Dedicated labelled fixture in the five mixed_roles tests.
     checks["models.mixed.mixed_model"] = "Labelled fit, queries and N4ME replay"
+    for method in ("hybrid_gblup", "two_stage"):
+        checks["models.genomic." + method] = "Labelled fit, queries and N4ME replay"
+    for mid in ("utilities.genomic.inbred_parents", "utilities.genomic.candidate_rank",
+                "diagnostics.genomic.panel_stability"):
+        checks[mid] = "Labelled procedure"
     if checks.keys() != by_id.keys():
         raise ValueError("The shared fixture must cover every manifest method")
     rows = []

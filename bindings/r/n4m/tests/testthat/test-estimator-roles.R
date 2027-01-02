@@ -313,8 +313,8 @@ testthat::test_that("the native manifest and constructor lookup cover every meth
   testthat::expect_length(ids, length(constructors))
   testthat::expect_setequal(ids, names(constructors))
   testthat::expect_setequal(ids, names(roles))
-  with_x <- vapply(manifest$methods, function(m) !identical(m$x_required, FALSE), TRUE)
-  testthat::expect_setequal(ids[with_x], vapply(c(fx$cases, fx$procedures), `[[`, "", "method_id"))
+  plain <- vapply(manifest$methods, function(m) is.null(m$named_inputs), TRUE)
+  testthat::expect_setequal(ids[plain], vapply(c(fx$cases, fx$procedures), `[[`, "", "method_id"))
   for (method in manifest$methods) {
     id <- method$method_id
     testthat::expect_identical(roles[[id]], unlist(method$roles, use.names = FALSE))

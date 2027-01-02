@@ -20,6 +20,7 @@ end
 if nargin < 6
     aux = struct();
 end
+aux = n4m.internal.pack_named(aux);
 if nargin < 7
     result = n4m.n4m_procedure_mex(method_id, X, params, reference, Y, aux);
 else

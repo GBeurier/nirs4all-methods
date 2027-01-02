@@ -1,0 +1,56 @@
+catalog_version: 1
+method_id: "utilities.genomic.candidate_rank"
+family: "utilities.genomic"
+category: "utilities"
+subcategory: "genomic"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/breeding_adapters.cpp"
+  - "cpp/src/core/genomic/rank.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.11.4"
+      function: "stats.rankdata"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html"
+  tolerances: []
+  profiles:
+    - id: "candidate_rank_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "SciPy stats.rankdata, results only."
+      scenario: "Competition ranks on negated scores, grouped and tied."
+      output: "Rank candidates within groups and keep all ties at a cutoff."
+      metric: "Exact ranks, zero-based order and selected candidate ids, including ties at the cutoff."
+      test: "bindings/python/tests/test_breeding_roles.py:test_candidate_rank"
+bench:
+  bench_id: "utilities.genomic.candidate_rank"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "[SciPy reference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html)."
+notes: "Rank candidates within groups and keep all ties at a cutoff."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "candidate_rank"
+  roles: "[generic]"
+  named_inputs: "[factors]"
+  params:
+    - name: "cutoff"
+      type: "int"
+      default: 0
+      min: 0
+fq_name: "n4m.utilities.genomic.candidate_rank"
+leaf: "candidate_rank"
+legacy_ids:
+  - "utilities.genomic.candidate_rank"
+namespace: "utilities.genomic"

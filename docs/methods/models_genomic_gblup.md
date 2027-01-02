@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.genomic`** · _Fully-qualified_: `n4m.
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`GBLUP(*, relationship='additive', by_segment=False, method='exact', n_probes=32, solver_tol=1e-08, max_iter=500, random_state=375, memory_limit=0, reml=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4348).
+**Python (source-verified):** [`GBLUP(*, relationship='additive', by_segment=False, method='exact', n_probes=32, solver_tol=1e-08, max_iter=500, seed=375, memory_limit=0, reml=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4348).
 
 ```python
 from n4m.roles import GBLUP
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1285).
+**R (source-verified):** [`n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, seed = 375L, memory_limit = 0L, reml = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1285).
 
 ```r
 library(n4m)
@@ -86,7 +86,7 @@ Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds t
 | `n_probes` | `int` | `32` | Number of random sign vectors for stochastic traces and Lanczos log determinants. Minimum `2`. Maximum `2147483646`. |
 | `solver_tol` | `double` | `1e-08` | Required relative residual for preconditioned conjugate gradients, strictly between zero and one. Minimum `0`. Maximum `1`. |
 | `max_iter` | `int` | `500` | Iteration limit for each Krylov solve or quadrature run. Minimum `1`. Maximum `2147483647`. |
-| `random_state` | `int` | `375` | Seed for the common probes held fixed during optimization. Minimum `0`. |
+| `seed` | `int` | `375` | Seed for the common probes held fixed during optimization. Minimum `0`. |
 | `memory_limit` | `int` | `0` | Maximum estimated additional array bytes for the exact fit. Zero leaves the limit unset. Exceeding it stops the fit. Minimum `0`. |
 | `reml` | `bool` | `true` | Estimate variances by restricted likelihood when true or full maximum likelihood when false. |
 

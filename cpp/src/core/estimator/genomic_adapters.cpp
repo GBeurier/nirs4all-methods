@@ -332,7 +332,7 @@ public:
                 opt.approximate = {static_cast<size_t>(p.get_int("n_probes")),
                                    p.get_double("solver_tol"),
                                    static_cast<size_t>(p.get_int("max_iter")),
-                                   static_cast<uint64_t>(p.get_int("random_state"))};
+                                   static_cast<uint64_t>(p.get_int("seed"))};
                 if (!(opt.approximate.solver_tol > 0 && opt.approximate.solver_tol < 1))
                     return invalid(ctx, "solver_tol must be strictly between zero and one");
             }

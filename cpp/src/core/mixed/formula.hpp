@@ -10,6 +10,7 @@ struct Atom {
     std::string name, function, label;
     size_t column = 0;
     std::map<std::string, Strings> args;
+    bool diagonal = false;
     Strings values(const std::string& key) const;
     std::string arg(const std::string& key, const std::string& fallback = "") const;
     [[noreturn]] void error(const std::string&) const;

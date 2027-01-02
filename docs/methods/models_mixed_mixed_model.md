@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.mixed`** · _Fully-qualified_: `n4m.es
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10549).
+**Python (source-verified):** [`MixedModel(*, fixed='1', random='~ 0', residual='~ units', reml=True, lower=(), upper=(), equations=(), rhs=(), start=(), max_iter=100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10627).
 
 ```python
 from n4m.roles import MixedModel
@@ -18,7 +18,7 @@ predictions = model.query("predict", classify="genotype")
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2294).
+**R (source-verified):** [`n4m_mixed_model(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, data = NULL, kernels = NULL, weights = NULL, tables = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2321).
 
 ```r
 library(n4m)
@@ -41,7 +41,7 @@ delete(model);
 
 Use one response and one genotype label per plot, with repeated plots per genotype.
 
-**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10811).
+**JavaScript / WASM (source-verified):** [`MixedModel.fit(null, yieldTrain, inputs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10913).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -85,7 +85,7 @@ Use a vector of &str genotype labels and an f64 response per plot.
 |---|---|---|---|
 | `fixed` | `string` | `"1"` | Response and fixed effects, defaulting to an intercept with a separate response. |
 | `random` | `string` | `"~ 0"` | Random terms in formula syntax. The default has no random component. |
-| `residual` | `string` | `"~ units"` | Independent errors with relative precision weights. The default is units. |
+| `residual` | `string` | `"~ units"` | Independent errors with relative precision weights, common by default or grouped with dsum(~units \| trial). |
 | `reml` | `bool` | `true` | Use restricted likelihood by default. Choose false for maximum likelihood when comparing different fixed designs. |
 | `lower` | `double_array` | `[]` | Component minima in model order with the residual last. Equal lower and upper values fix a component. |
 | `upper` | `double_array` | `[]` | Component maxima in model order. The residual must remain positive. |
@@ -106,7 +106,9 @@ Give the response and systematic effects in fixed. Give the grouping terms and a
 relationships in random. The first level of a fixed factor sets the baseline. The model
 estimates the variance of each random component and the residual. Query predict for
 adjusted means, contrast for differences or vpredict for a function of fitted variances.
-Repeated plots share a random effect through their labels.
+Repeated plots share a random effect through their labels. Multiply the incidence
+by a covariate for a random slope. With independent intercepts and slopes the
+origin of that covariate matters. Use dsum for trial-specific residual variances.
 
 For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
 $j$. Its random coefficients $u_j$ have mean zero and covariance $a_j K_j$, where $a_j$

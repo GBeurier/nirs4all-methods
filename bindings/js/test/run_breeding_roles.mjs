@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as n4m from "../dist/index.js";
+await n4m.loadModule();
+const matrix = (rows) => ({data: Float64Array.from(rows.flat()), rows: rows.length, cols: rows[0].length});
+const indices = Array.from({length: 16}, (_, k) => k);
+const dose = k => [2 * (k >> 1), 2 * (k % 2)];
+for (const hybrid of [true, false]) {
+    const name = hybrid ? "hybrid" : "stage";
+    const x = matrix(indices.map(k => hybrid ? [...dose(k >> 2), ...dose(k % 4)] : dose(k >> 2)));
+    const model = hybrid ? new n4m.HybridGBLUP({variance:[1,2,.5,1]})
+        : new n4m.TwoStage({stage_variance:[.6,1], variance:[1]});
+    const factors = hybrid ? {mother: indices.map(k => "ABCD"[k >> 2]), father: indices.map(k => "abcd"[k % 4])}
+        : {genotype: indices.map(k => String(k >> 2)), trial: indices.map(k => String(k % 4 >> 1)),
+            block: indices.map(k => String(k % 2))};
+    model.fit(x, Float64Array.from(indices, k => k % 5), {factors});
+    const expected = 1.875 - 6/17 + (hybrid ? 4/11 - 10/9 : 0);
+    const check = bytes => {
+        const loaded = n4m.NativeEstimator.fromN4me(bytes);
+        const q = loaded.query("predict", {X:x});
+        assert.ok(Math.abs(q.mean.data[0] - expected) < 1e-10);
+        model.predict(x).data.forEach((v,i) => assert.ok(Math.abs(q.mean.data[i] - v) < 1e-10));
+        loaded.dispose();
+    };
+    assert.throws(() => model.toN4me());
+    check(model.toN4me({allowTrainingRows:true}));
+    if (process.env.N4M_BREEDING_STATES)
+        check(readFileSync(process.env.N4M_BREEDING_STATES + "/" + name + ".n4me"));
+    model.dispose();
+}
+const rank = new n4m.CandidateRank({cutoff:1}).run(matrix([[1],[2],[2]]), undefined, {factors:{id:[..."acb"]}});
+assert.deepEqual(rank.selected, ["b","c"]);
+const x = matrix([[1,0,1],[0,1,1]]);
+const panels = new n4m.PanelStability().run(x, undefined, {factors:{chromosome:[..."aaa"]}});
+assert.equal(panels.mean, 1/3);
+const parents = new n4m.InbredParents().run(x, undefined, {factors:{mother:[..."aa"], father:[..."bc"]}});
+assert.equal(parents.ambiguous.data[2], 1);
+if (process.env.N4M_BREEDING_STATES) {
+    const bytes = readFileSync(process.env.N4M_BREEDING_STATES + "/slopes.n4me");
+    const back = n4m.NativeEstimator.fromN4me(bytes);
+    const q = back.query("predict", { classify: "g" });
+    assert.ok(Math.abs(q.mean.data[0] - 1.6955042794507595) < 1e-10);
+    assert.ok(Math.abs(q.pev.data[0] - 0.186002274278662) < 1e-10);
+    back.dispose();
+}

@@ -110,7 +110,7 @@ estimator:
       active_when:
         parameter: "method"
         values: "[approximate]"
-    - name: "random_state"
+    - name: "seed"
       type: "int"
       default: 375
       min: 0

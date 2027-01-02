@@ -1,0 +1,78 @@
+catalog_version: 1
+method_id: "models.genomic.two_stage"
+family: "models.genomic"
+category: "models"
+subcategory: "genomic"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/breeding_adapters.cpp"
+  - "cpp/src/core/genomic/stages.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "NumPy"
+      version: "1.26.4"
+      function: "linalg.inv"
+      doi_or_url: "https://numpy.org/doc/stable/reference/generated/numpy.linalg.inv.html"
+  tolerances: []
+  profiles:
+    - id: "two_stage_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "NumPy linalg.inv, results only."
+      scenario: "Joint weighted mixed equations with a random field block and fixed variances."
+      output: "Fit trial BLUEs and carry their full error covariance into a genomic mixed model."
+      metric: "At fixed variances, absolute and relative tolerances of 1e-9 for both predictions and prediction error variances."
+      test: "bindings/python/tests/test_breeding_roles.py:test_two_stage"
+bench:
+  bench_id: "models.genomic.two_stage"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "[Stage-wise analysis of multi-environment trials](https://doi.org/10.1002/bimj.201100219)."
+notes: "Fit trial BLUEs and carry their full error covariance into a genomic mixed model."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "two_stage"
+  roles: "[regressor]"
+  named_inputs: "[factors, covariates]"
+  state: "breeding"
+  queries:
+    predict: "[X, factors, covariates]"
+  inputs:
+    y: "required"
+    sample_weight: "optional"
+  params:
+    - name: "fixed"
+      type: "string"
+      default: "trial"
+    - name: "random"
+      type: "string"
+      default: "~ vm(genotype, K)"
+    - name: "stage_variance"
+      type: "double_array"
+      default: "[]"
+    - name: "variance"
+      type: "double_array"
+      default: "[]"
+    - name: "reml"
+      type: "bool"
+      default: true
+    - name: "max_iter"
+      type: "int"
+      default: 100
+      min: 1
+      max: 2147483647
+fq_name: "n4m.estimators.regression.genomic.two_stage"
+leaf: "two_stage"
+legacy_ids:
+  - "models.genomic.two_stage"
+namespace: "estimators.regression.genomic"

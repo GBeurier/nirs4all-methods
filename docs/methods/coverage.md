@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **294**
-- Curated scientific records: **299**
-- Resolved documentation pages: **294**
+- Catalog entries: **299**
+- Curated scientific records: **304**
+- Resolved documentation pages: **299**
 
 | Catalogue ID | Documentation page |
 |---|---|
@@ -84,6 +84,7 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.explain.model_agnostic` | [diagnostics_explain_model_agnostic](diagnostics_explain_model_agnostic.md) |
 | `diagnostics.explain.tree_shap` | [diagnostics_explain_tree_shap](diagnostics_explain_tree_shap.md) |
 | `diagnostics.factor_association_exact` | [diagnostics_factor_association_exact](diagnostics_factor_association_exact.md) |
+| `diagnostics.genomic.panel_stability` | [diagnostics_genomic_panel_stability](diagnostics_genomic_panel_stability.md) |
 | `diagnostics.group_means` | [diagnostics_group_means](diagnostics_group_means.md) |
 | `diagnostics.hdbscan` | [diagnostics_hdbscan](diagnostics_hdbscan.md) |
 | `diagnostics.holm_adjust` | [diagnostics_holm_adjust](diagnostics_holm_adjust.md) |
@@ -134,7 +135,9 @@ This generated report records the documentation source used for each catalog ent
 | `models.ensembles.moment_stack` | [models_ensembles_moment_stack](models_ensembles_moment_stack.md) |
 | `models.ensembles.random_subspace_pls` | [random_subspace_pls](random_subspace_pls.md) |
 | `models.genomic.gblup` | [models_genomic_gblup](models_genomic_gblup.md) |
+| `models.genomic.hybrid_gblup` | [models_genomic_hybrid_gblup](models_genomic_hybrid_gblup.md) |
 | `models.genomic.rkhs` | [models_genomic_rkhs](models_genomic_rkhs.md) |
+| `models.genomic.two_stage` | [models_genomic_two_stage](models_genomic_two_stage.md) |
 | `models.heads.pls_cox` | [pls_cox](pls_cox.md) |
 | `models.heads.pls_glm` | [pls_glm](pls_glm.md) |
 | `models.local.local_ridge` | [models_local_local_ridge](models_local_local_ridge.md) |
@@ -293,6 +296,8 @@ This generated report records the documentation source used for each catalog ent
 | `splitters.systematic_circular` | [split_systematic_circular](split_systematic_circular.md) |
 | `utilities.concentration_sampler` | [utilities_concentration_sampler](utilities_concentration_sampler.md) |
 | `utilities.finite_column_quantiles` | [utilities_finite_column_quantiles](utilities_finite_column_quantiles.md) |
+| `utilities.genomic.candidate_rank` | [utilities_genomic_candidate_rank](utilities_genomic_candidate_rank.md) |
+| `utilities.genomic.inbred_parents` | [utilities_genomic_inbred_parents](utilities_genomic_inbred_parents.md) |
 | `utilities.hotelling_t2` | [utilities_hotelling_t2](utilities_hotelling_t2.md) |
 | `utilities.moments` | [utilities_moments](utilities_moments.md) |
 | `utilities.q_residuals` | [utilities_q_residuals](utilities_q_residuals.md) |

@@ -4356,7 +4356,7 @@ class GBLUP(NativeRegressor):
         "n_probes": "int",
         "solver_tol": "double",
         "max_iter": "int",
-        "random_state": "int",
+        "seed": "int",
         "memory_limit": "int",
         "reml": "bool",
     }
@@ -4382,7 +4382,7 @@ class GBLUP(NativeRegressor):
         n_probes=32,
         solver_tol=1e-08,
         max_iter=500,
-        random_state=375,
+        seed=375,
         memory_limit=0,
         reml=True,
     ) -> None:
@@ -4392,7 +4392,7 @@ class GBLUP(NativeRegressor):
         self.n_probes = n_probes
         self.solver_tol = solver_tol
         self.max_iter = max_iter
-        self.random_state = random_state
+        self.seed = seed
         self.memory_limit = memory_limit
         self.reml = reml
 
@@ -10546,6 +10546,84 @@ class TransferMetrics(NativeProcedure):
         self.compute_trust = compute_trust
 
 
+class PanelStability(NativeProcedure):
+    """Native ``diagnostics.genomic.panel_stability`` (generic)."""
+
+    _method_id = "diagnostics.genomic.panel_stability"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_draws": "int",
+        "seed": "int",
+        "exhaustive": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_draws=999,
+        seed=375,
+        exhaustive=False,
+    ) -> None:
+        self.n_draws = n_draws
+        self.seed = seed
+        self.exhaustive = exhaustive
+
+
+class HybridGBLUP(NativeRegressor):
+    """Native ``models.genomic.hybrid_gblup`` (regressor)."""
+
+    _method_id = "models.genomic.hybrid_gblup"
+    _param_types: ClassVar[dict[str, str]] = {
+        "fixed": "string",
+        "variance": "double_array",
+        "reml": "bool",
+        "max_iter": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        fixed="1",
+        variance=(),
+        reml=True,
+        max_iter=100,
+    ) -> None:
+        self.fixed = fixed
+        self.variance = variance
+        self.reml = reml
+        self.max_iter = max_iter
+
+
+class TwoStage(NativeRegressor):
+    """Native ``models.genomic.two_stage`` (regressor)."""
+
+    _method_id = "models.genomic.two_stage"
+    _param_types: ClassVar[dict[str, str]] = {
+        "fixed": "string",
+        "random": "string",
+        "stage_variance": "double_array",
+        "variance": "double_array",
+        "reml": "bool",
+        "max_iter": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        fixed="trial",
+        random="~ vm(genotype, K)",
+        stage_variance=(),
+        variance=(),
+        reml=True,
+        max_iter=100,
+    ) -> None:
+        self.fixed = fixed
+        self.random = random
+        self.stage_variance = stage_variance
+        self.variance = variance
+        self.reml = reml
+        self.max_iter = max_iter
+
+
 class MixedModel(NativeRegressor):
     """Native ``models.mixed.mixed_model`` (regressor)."""
 
@@ -10587,6 +10665,32 @@ class MixedModel(NativeRegressor):
         self.rhs = rhs
         self.start = start
         self.max_iter = max_iter
+
+
+class CandidateRank(NativeProcedure):
+    """Native ``utilities.genomic.candidate_rank`` (generic)."""
+
+    _method_id = "utilities.genomic.candidate_rank"
+    _param_types: ClassVar[dict[str, str]] = {
+        "cutoff": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        cutoff=0,
+    ) -> None:
+        self.cutoff = cutoff
+
+
+class InbredParents(NativeProcedure):
+    """Native ``utilities.genomic.inbred_parents`` (generic)."""
+
+    _method_id = "utilities.genomic.inbred_parents"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
 
 
 __all__ = [
@@ -10680,6 +10784,7 @@ __all__ = [
     "BinnedStratifiedGroupKFold",
     "BlockRms",
     "BoostingPLS",
+    "CandidateRank",
     "ChannelDropout",
     "ClassificationMetrics",
     "ClusterJaccardMatrix",
@@ -10729,9 +10834,11 @@ __all__ = [
     "HighLeverageFilter",
     "HolmAdjust",
     "HotellingT2",
+    "HybridGBLUP",
     "IAsLS",
     "IModPoly",
     "IcoshiftAlignment",
+    "InbredParents",
     "InstrumentBroaden",
     "IntegerKBinsDiscretizer",
     "IntervalGenerator",
@@ -10782,6 +10889,7 @@ __all__ = [
     "PLSMonitoring",
     "PLSRegression",
     "PairedBootstrap",
+    "PanelStability",
     "ParticleSize",
     "PathLength",
     "PercentToFraction",
@@ -10859,6 +10967,7 @@ __all__ = [
     "TransferChoice",
     "TransferMetrics",
     "TruncatedPeak",
+    "TwoStage",
     "UnsharpMask",
     "VariableSelect",
     "VariableSortingNormalization",

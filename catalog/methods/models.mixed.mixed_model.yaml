@@ -45,6 +45,14 @@ parity:
       output: "Variance components, likelihood and adjusted means."
       metric: "Maximum scaled component error 6.09e-9 (limit 1e-5), log likelihood error per residual degree of freedom 1.94e-15 (limit 1e-7), adjusted mean error 3.57e-8 (limit 1e-5)."
       test: "parity/genomic/mixed_roles.R:compare"
+    - id: "mixed_slopes"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "lme4::lmer and nlme::lme with varIdent."
+      scenario: "Independent sleepstudy intercepts and slopes under ML and REML, and trial residual variances under REML."
+      output: "Variance components, likelihood and fitted means for slopes, variance components for grouped residuals."
+      metric: "Scaled component and mean error below 1e-5, log likelihood error per residual degree of freedom below 1e-7."
+      test: "parity/genomic/breeding.R:slopes"
 bench:
   bench_id: "models.mixed.mixed_model"
   registry_entry: null

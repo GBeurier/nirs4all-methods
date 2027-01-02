@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **299**
+- Curated records: **304**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -18,14 +18,15 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `fd1e7095f7113ade046ef0ed8372ef70abf3795f3c1396cd6bea2e85644bad4b`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `3c430c19b7dc36abf1c07fbf739a1020b2689e1360f3641453da731876c49be6`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `6dc56b210869d472498dbc0b5b2150042d63263872fc8ed43510744661fbd6e3`
+- `docs/_extras/method_articles/utilities.yaml` — SHA-256 `990b79583c88e79e7f7b9d137c0461b5351c7bdb98fc0f8f667ca84135572791`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d`
 - `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `d3f3f6102e850f00ca336e0d90ef9986d2ac3e87dc620e92cc6860842e7460b7`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `470fceb2ecf10f3cf4890d4150342779fc807a9211f2949ce5f7bdf15d83f0ed`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `3e160da688a6835dda05a858ca711265751c62d66bdcf5083875e73084334f85`
 
 ## References by documentation page
 
@@ -540,6 +541,12 @@ No single canonical paper; exhaustive permutation tests follow Fisher (1935), *T
 
 **Provenance:** https://doi.org/10.1007/b138696; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
 
+### [`diagnostics_genomic_panel_stability`](diagnostics_genomic_panel_stability.md) — Marker panel stability
+
+SciPy. [Jaccard dissimilarity of binary vectors](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jaccard.html).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stability.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
+
 ### [`diagnostics_group_means`](diagnostics_group_means.md) — Equal-weight per-group column means
 
 Arithmetic mean of replicate measurements, summed with the error-free TwoSum transformation of Møller (1965), *Quasi double-precision in floating point addition*, BIT 5, 37–50, https://doi.org/10.1007/BF01975722.
@@ -959,11 +966,23 @@ VanRaden (2008). Efficient methods to compute genomic predictions. DOI [10.3168/
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
 
+### [`models_genomic_hybrid_gblup`](models_genomic_hybrid_gblup.md) — Hybrid genomic BLUP
+
+Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/crosses.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
+
 ### [`models_genomic_rkhs`](models_genomic_rkhs.md) — Gaussian reproducing kernel Hilbert space regression
 
 Gianola and van Kaam (2008). Reproducing kernel Hilbert spaces regression methods for genomic assisted prediction of quantitative traits. DOI [10.1534/genetics.107.084285](https://doi.org/10.1534/genetics.107.084285).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/prediction.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/genomic/marker_roles.R
+
+### [`models_genomic_two_stage`](models_genomic_two_stage.md) — Two-stage genomic prediction
+
+Piepho et al. (2012). A stage-wise approach for the analysis of multi-environment trials. [DOI](https://doi.org/10.1002/bimj.201100219).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stages.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
 ### [`models_local_local_ridge`](models_local_local_ridge.md) — Local Ridge with kernel neighborhoods
 
@@ -1858,6 +1877,18 @@ Aitchison, J. and Shen, S. M. (1980). Logistic-normal distributions: some proper
 The primary comparison uses NumPy 1.26.4 nanquantile(method='linear') on columns where NaN is the only nonfinite value. On two 40-row designs the counts agree exactly and the maximum absolute quantile error is 1.39e-17. See https://numpy.org/doc/1.26/reference/generated/numpy.nanquantile.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.finite_column_quantiles.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_finite_column_quantiles.c
+
+### [`utilities_genomic_candidate_rank`](utilities_genomic_candidate_rank.md) — Candidate ranking
+
+SciPy. [Rank data with the minimum convention](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/rank.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
+
+### [`utilities_genomic_inbred_parents`](utilities_genomic_inbred_parents.md) — Inbred parent reconstruction
+
+Python. [Cartesian product for exhaustive binary enumeration](https://docs.python.org/3/library/itertools.html#itertools.product).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/parents.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py
 
 ### [`utilities_hotelling_t2`](utilities_hotelling_t2.md) — Standalone PCA Hotelling T² statistic
 

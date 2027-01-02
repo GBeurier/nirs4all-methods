@@ -134,8 +134,8 @@ def fit_kwargs(cls, X_target):
 
 ALL = sorted(_REGISTRY.values(), key=lambda c: c._method_id)
 # Labelled regressors have their own fit and cross-host replay in test_mixed_roles.
-X_FREE = {m["method_id"] for m in roles.manifest()["methods"] if not m.get("x_required", True)}
-REGRESSORS = [c for c in ALL if issubclass(c, roles.NativeRegressor) and c._method_id not in X_FREE]
+LABELLED = {m["method_id"] for m in roles.manifest()["methods"] if m.get("named_inputs")}
+REGRESSORS = [c for c in ALL if issubclass(c, roles.NativeRegressor) and c._method_id not in LABELLED]
 SELECTORS = [c for c in ALL if issubclass(c, roles.NativeSelector)]
 CLASSIFIERS = [c for c in ALL if issubclass(c, roles.NativeClassifier)]
 PURE_TRANSFORMERS = [
@@ -455,7 +455,7 @@ def test_cross_language_fixture_states_replay():
     X_test = np.asarray(doc["x_test"])
     assert tuple(map(int, doc["abi"].split("."))) <= abi_version()
     assert {case["method_id"] for case in doc["cases"]} == {
-        m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator) and m not in X_FREE
+        m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator) and m not in LABELLED
     }
     for case in doc["cases"]:
         if case["n4me_base64"] is None:

@@ -1439,6 +1439,23 @@
     {
       "links": [
         {
+          "kind": "url",
+          "value": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jaccard.html"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stability.cpp"
+        }
+      ],
+      "page": "diagnostics_genomic_panel_stability"
+    },
+    {
+      "links": [
+        {
           "kind": "doi",
           "value": "10.1007/BF01975722"
         },
@@ -2932,6 +2949,27 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1534/genetics.114.165860"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1534/genetics.114.165860"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/crosses.cpp"
+        }
+      ],
+      "page": "models_genomic_hybrid_gblup"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1534/genetics.107.084285"
         },
         {
@@ -2948,6 +2986,27 @@
         }
       ],
       "page": "models_genomic_rkhs"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1002/bimj.201100219"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/bimj.201100219"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/stages.cpp"
+        }
+      ],
+      "page": "models_genomic_two_stage"
     },
     {
       "links": [
@@ -5717,6 +5776,40 @@
     {
       "links": [
         {
+          "kind": "url",
+          "value": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/rank.cpp"
+        }
+      ],
+      "page": "utilities_genomic_candidate_rank"
+    },
+    {
+      "links": [
+        {
+          "kind": "url",
+          "value": "https://docs.python.org/3/library/itertools.html#itertools.product"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_breeding_roles.py"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/genomic/parents.cpp"
+        }
+      ],
+      "page": "utilities_genomic_inbred_parents"
+    },
+    {
+      "links": [
+        {
           "kind": "doi",
           "value": "10.1214/aoms/1177732979"
         },
@@ -6137,13 +6230,14 @@
     "catalog/methods/selection.vip_spa.yaml": "33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a",
     "catalog/methods/selection.wvc.yaml": "6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28",
     "catalog/methods/selection.wvc_threshold.yaml": "dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f",
-    "docs/_extras/method_articles/diagnostics.yaml": "fd1e7095f7113ade046ef0ed8372ef70abf3795f3c1396cd6bea2e85644bad4b",
+    "docs/_extras/method_articles/diagnostics.yaml": "3c430c19b7dc36abf1c07fbf739a1020b2689e1360f3641453da731876c49be6",
     "docs/_extras/method_articles/model_selection.yaml": "5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77",
     "docs/_extras/method_articles/preprocessing.yaml": "6dc56b210869d472498dbc0b5b2150042d63263872fc8ed43510744661fbd6e3",
+    "docs/_extras/method_articles/utilities.yaml": "990b79583c88e79e7f7b9d137c0461b5351c7bdb98fc0f8f667ca84135572791",
     "docs/_extras/methods_bibliography.py": "be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d",
     "docs/_extras/scientific_aom.py": "4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468",
     "docs/_extras/scientific_augmentation_filter_split.py": "d3f3f6102e850f00ca336e0d90ef9986d2ac3e87dc620e92cc6860842e7460b7",
     "docs/_extras/scientific_legacy.py": "06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949",
-    "docs/_extras/scientific_remaining.py": "470fceb2ecf10f3cf4890d4150342779fc807a9211f2949ce5f7bdf15d83f0ed"
+    "docs/_extras/scientific_remaining.py": "3e160da688a6835dda05a858ca711265751c62d66bdcf5083875e73084334f85"
   }
 }

@@ -130,6 +130,9 @@ _DETERMINISTIC_SELECTOR_PAGES = {
 _PLS_DIAGNOSTIC_PAGES = {"pls_diagnostic_dmodx", "pls_diagnostic_q", "pls_diagnostic_t2"}
 _RANK_METHOD_PAGES = {"variable_select_coef": "coefficient", "variable_select_sr": "selectivity_ratio"}
 _METHOD_ARTICLE_PAGES = {
+    "utilities_genomic_inbred_parents": "utilities.genomic.inbred_parents",
+    "utilities_genomic_candidate_rank": "utilities.genomic.candidate_rank",
+    "diagnostics_genomic_panel_stability": "diagnostics.genomic.panel_stability",
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",
     "pp_snv": "preprocessing.scatter.snv",

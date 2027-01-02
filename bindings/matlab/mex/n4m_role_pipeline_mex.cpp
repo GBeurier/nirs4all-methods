@@ -844,6 +844,17 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         if (command == "fit" && nrhs == 5 && nlhs == 0) {
             FitStorage s(prhs[2],prhs[3],prhs[4]);
             check(n4m_estimator_fit(ctx,est,&s.inputs),ctx,"fit");
+        } else if (command == "predict" && nrhs == 3 && nlhs == 1) {
+            auto X = matrix(prhs[2]);
+            int64_t width = 0;
+            check(n4m_estimator_n_outputs(est, &width), ctx, "n_outputs");
+            require(width > 0 && static_cast<uint64_t>(width) <= std::numeric_limits<mwSize>::max(),
+                    "invalid native output width");
+            MxOwner out(mxCreateDoubleMatrix(static_cast<mwSize>(X.rows),
+                                            static_cast<mwSize>(width), mxREAL));
+            auto view = matrix(out.get());
+            check(n4m_estimator_predict(ctx, est, &X, &view), ctx, "predict");
+            plhs[0] = out.release();
         } else if (command == "query" && nrhs == 5 && nlhs == 1) {
             MxOwner empty(mxCreateDoubleMatrix(0,0,mxREAL));
             FitStorage s(prhs[3],empty.get(),prhs[4]);

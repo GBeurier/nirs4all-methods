@@ -126,10 +126,26 @@ class Solver {
     bool diagonal(size_t h) const {
         return split() && cells.term[h] == cells.diagonal;
     }
+    bool stratified() const {
+        return cells.omitted.size() > 1;
+    }
+    size_t residual(size_t i) const {
+        return stratified() ? cells.term.size() + cells.residual[i] : k - 1;
+    }
     double raw(size_t h, size_t i, size_t j) const {
+        if (stratified() && h >= cells.term.size())
+            return i == j && residual(i) == h ? 1. : 0.;
         if (data.terms.empty())
             return at(data.kernels[h], red.observed[i], red.observed[j]);
         const auto t = cells.term[h];
+        if (!cells.weights.empty()) {
+            double sum = 0;
+            for (size_t u = t; u < data.terms.size() && cells.first[u] == cells.first[t]; ++u)
+                sum += cells.weights[u][i] * cells.weights[u][j]
+                       * covariance(
+                           data.terms[u], cells.group[h], cells.levels[u][i], cells.levels[u][j]);
+            return sum;
+        }
         return covariance(data.terms[t], cells.group[h], cells.levels[t][i], cells.levels[t][j]);
     }
     void products(const Vector&, Vector&) const;
@@ -158,7 +174,7 @@ public:
           a(red.d.size()),
           m(red.y.size()),
           p(red.design.rank),
-          k((data.terms.empty() ? data.kernels.size() : red.cells.term.size()) + 1),
+          k((data.terms.empty() ? data.kernels.size() : red.cells.term.size()) + data.strata),
           df(red.n - (options.reml ? p : 0)),
           cells(red.cells),
           groups(split() ? cells.representative.size() : a),
@@ -185,8 +201,9 @@ void Solver::independence(bool known) {
         check(n4m_householder_qr(qr.data(), dim(m), dim(p), tau.data()));
     Vector q = basis(qr, tau, m, p);
     const bool sample = split() && m > 512;
-    Vector adjust(sample ? 0 : (k - 1) * m * p);
-    for (size_t h = 0; h + 1 < k && p && !sample; ++h) {
+    const size_t adjusted = stratified() ? k : k - 1;
+    Vector adjust(sample ? 0 : adjusted * m * p);
+    for (size_t h = 0; h < adjusted && p && !sample; ++h) {
         // A = KQ - Q(Q'KQ)/2, so (I-QQ')K(I-QQ') = K-AQ'-QA'.
         double* b = adjust.data() + h * m * p;
         for (size_t i = 0; i < a; ++i)
@@ -221,7 +238,14 @@ void Solver::independence(bool known) {
             std::fill_n(block.data() + j * k, j, 0.);
         rows = k;
     };
-    if (red.n > m) {
+    if (stratified()) {
+        for (size_t g = 0; g < cells.omitted.size(); ++g) {
+            std::fill_n(block.data() + rows * k, k, 0.);
+            block[rows * k + cells.term.size() + g] = std::sqrt(count(cells.omitted[g]));
+            if (++rows == panel + k)
+                fold();
+        }
+    } else if (red.n > m) {
         std::fill_n(block.data() + rows * k, k, 0.);
         block[rows * k + k - 1] = std::sqrt(count(red.n - m));
         ++rows;
@@ -306,9 +330,9 @@ void Solver::independence(bool known) {
             for (size_t j = 0; j <= i; ++j) {
                 double* row = block.data() + rows * k;
                 for (size_t h = 0; h < k; ++h) {
-                    double v = h == k - 1 ? (i == j ? 1. : 0.) : (i < a ? kernel(h, i, j) : 0.);
+                    double v = h == adjusted ? (i == j ? 1. : 0.) : (i < a ? kernel(h, i, j) : 0.);
                     for (size_t l = 0; l < p; ++l) {
-                        if (h == k - 1)
+                        if (h == adjusted)
                             v -= q[i * p + l] * q[j * p + l];
                         else
                             v -= adjust[(h * m + i) * p + l] * q[j * p + l]
@@ -363,9 +387,10 @@ void Solver::rotate(Vector& b, size_t cols, bool transpose) const {
 void Solver::prepare(bool known) {
     report.route =
         options.route == Route::automatic
-            ? (k == 2 && !split() && !options.constraints ? Route::spectral : Route::general)
+            ? (k == 2 && !split() && !stratified() && !options.constraints ? Route::spectral
+                                                                           : Route::general)
             : options.route;
-    require(report.route == Route::general || (spectral() && k == 2 && !split()));
+    require(report.route == Route::general || (spectral() && k == 2 && !split() && !stratified()));
     report.reason = Reason::kernel;
     auto budget = [&](size_t n) {
         if (n && n > SIZE_MAX / sizeof(double) / n)
@@ -382,6 +407,8 @@ void Solver::prepare(bool known) {
     report.minimum_eigenvalue.resize(k - 1, std::numeric_limits<double>::quiet_NaN());
     for (size_t h = 0; h + 1 < k; ++h) {
         report.component = h;
+        if (stratified() && h >= cells.term.size())
+            continue;
         const Term* t = data.terms.empty() ? nullptr : &data.terms[cells.term[h]];
         if (!t || t->type == Covariance::vm) {
             const size_t g = t ? t->levels : data.entities;
@@ -476,6 +503,9 @@ Point Solver::compute(const Vector& t, bool information) {
     pt.t = t;
     double e = t.back();
     numerical(e > 0 && std::isfinite(e));
+    if (stratified())
+        for (size_t h = cells.term.size(); h < k; ++h)
+            require(t[h] > 0 && std::isfinite(t[h]));
     pt.root.resize(a + 1, std::sqrt(e));
     if (spectral()) {
         for (size_t i = 0; i < a; ++i)
@@ -518,7 +548,7 @@ Point Solver::compute(const Vector& t, bool information) {
         work.resize(a * a);
         for (size_t i = 0; i < a; ++i)
             for (size_t j = 0; j <= i; ++j) {
-                double s = i == j ? e : 0.;
+                double s = i == j && residual(i) == k - 1 ? e : 0.;
                 for (size_t h = 0; h + 1 < k; ++h)
                     s += t[h] * kernel(h, i, j);
                 work[i * a + j] = s;
@@ -542,6 +572,11 @@ Point Solver::compute(const Vector& t, bool information) {
     }
     pt.quad = dot(pt.z, pt.z);
     long double logdet = count(red.n - a) * std::log(e) - red.log_weight;
+    if (stratified()) {
+        logdet = -red.log_weight;
+        for (size_t g = 0; g < cells.omitted.size(); ++g)
+            logdet += count(cells.omitted[g]) * std::log(t[cells.term.size() + g]);
+    }
     for (size_t i = 0; i < a; ++i)
         logdet += 2 * std::log(pt.root[i]);
     for (double d : pt.pivots)
@@ -571,7 +606,8 @@ Point Solver::compute(const Vector& t, bool information) {
 void Solver::products(const Vector& z, Vector& f) const {
     f.assign(m * k, 0.);
     for (size_t i = 0; i < m; ++i)
-        f[i * k + k - 1] = z[i];
+        if (residual(i) == k - 1)
+            f[i * k + k - 1] = z[i];
     if (split()) {
         Vector sums(groups), values(groups * k);
         if (groups)
@@ -670,6 +706,9 @@ void Solver::derivatives(Point& pt, const Vector& tau) {
         check(spd::inverse(work.data(), groups, groups));
     Vector trace(k - 1);
     trace.push_back(count(red.n - m) / pt.t.back());
+    if (stratified())
+        for (size_t g = 0; g < cells.omitted.size(); ++g)
+            trace[cells.term.size() + g] = count(cells.omitted[g]) / pt.t[cells.term.size() + g];
     if (split())
         split_trace(pt, trace);
     else
@@ -682,7 +721,7 @@ void Solver::derivatives(Point& pt, const Vector& tau) {
                 if (options.reml)
                     for (size_t h = 0; h < p; ++h)
                         s -= pt.projection[i * p + h] * pt.projection[j * p + h];
-                if (i == j)
+                if (i == j && residual(i) == k - 1)
                     trace.back() += s;
                 if (i < a) {
                     if (spectral())
@@ -755,7 +794,7 @@ Vector Solver::direction(const Point& pt) {
             step[j] = -pt.t[j];
     }
     for (size_t j : free)
-        if (j + 1 < k)
+        if (j < k - data.strata)
             step[j] = std::max(step[j], -pt.t[j]);
     if (fallback || dot(step, pt.score) <= 0) {
         for (size_t j : free)
@@ -763,7 +802,7 @@ Vector Solver::direction(const Point& pt) {
     }
     report.relative_step = 0;
     for (size_t j : free) {
-        if (j + 1 < k)
+        if (j < k - data.strata)
             step[j] = std::max(step[j], -pt.t[j]);
         report.relative_step =
             std::max(report.relative_step, std::abs(step[j]) / std::max(1., pt.t[j]));
@@ -788,7 +827,13 @@ double Solver::gain(const Point& from, const Point& to) const {
         delta -= 2 * ratio(from.root[i], to.root[i]);
     for (size_t i = 0; i < from.pivots.size(); ++i)
         delta -= 2 * ratio(from.pivots[i], to.pivots[i]);
-    delta -= count(red.n - a) * ratio(from.t.back(), to.t.back());
+    if (stratified()) {
+        for (size_t g = 0; g < cells.omitted.size(); ++g) {
+            auto h = cells.term.size() + g;
+            delta -= count(cells.omitted[g]) * ratio(from.t[h], to.t[h]);
+        }
+    } else
+        delta -= count(red.n - a) * ratio(from.t.back(), to.t.back());
     if (options.reml)
         for (size_t j = 0; j < p; ++j)
             delta -= 2 * ratio(std::abs(from.r[j * p + j]), std::abs(to.r[j * p + j]));
@@ -841,11 +886,13 @@ Point Solver::optimize() {
         report.history.push_back(pt.likelihood);
         report.last = pt.t;
         Vector step = direction(pt);
-        if (pt.t.back() <= eps * count(red.n) && pt.score.back() < 0
-            && (!options.constraints || step.back() < 0)) {
-            report.reason = Reason::residual_boundary;
-            throw N4M_ERR_CONVERGENCE_FAILED;
-        }
+        for (size_t h = k - data.strata; h < k; ++h)
+            if (pt.t[h] <= eps * count(red.n) && pt.score[h] < 0
+                && (!options.constraints || step[h] < 0)) {
+                report.component = h;
+                report.reason = Reason::residual_boundary;
+                throw N4M_ERR_CONVERGENCE_FAILED;
+            }
         if (report.projected_score < 1e-8 && report.relative_step < 1e-6)
             return pt;
         if (report.iterations >= options.max_iterations) {
@@ -857,7 +904,9 @@ Point Solver::optimize() {
             Vector next = pt.t;
             for (size_t j = 0; j < k; ++j)
                 next[j] += std::ldexp(step[j], -cut);
-            if (next.back() > 0) {
+            if (std::all_of(next.end() - dim(data.strata), next.end(), [](double v) {
+                    return v > 0;
+                })) {
                 Point trial = compute(next, true);
                 double increase = gain(pt, trial);
                 if (std::abs(increase) <= 64 * eps * count(red.n)) {
@@ -956,7 +1005,8 @@ void Solver::finish(Point& pt, Result& result) {
             auto& term = data.terms[h];
             Vector sums(term.levels);
             for (size_t j = 0; j < a; ++j)
-                sums[cells.levels[h][j]] += result.dual[j];
+                sums[cells.levels[h][j]] +=
+                    cells.weights.empty() ? result.dual[j] : cells.weights[h][j] * result.dual[j];
             for (size_t i = 0; i < term.levels; ++i) {
                 const size_t group = term.group ? term.group[i] : 0;
                 double value = sums[i];
@@ -965,12 +1015,13 @@ void Solver::finish(Point& pt, Result& result) {
                     for (size_t j = 0; j < term.levels; ++j)
                         value += covariance(term, group, i, j) * sums[j];
                 }
-                result.blup.push_back(group == SIZE_MAX ? 0. : value * result.variance[cells.first[h] + group]);
+                result.blup.push_back(
+                    group == SIZE_MAX ? 0. : value * result.variance[cells.first[h] + group]);
             }
         }
     } else {
-        result.blup.resize((k - 1) * data.entities);
-        for (size_t h = 0; h + 1 < k; ++h)
+        result.blup.resize(data.kernels.size() * data.entities);
+        for (size_t h = 0; h < data.kernels.size(); ++h)
             for (size_t i = 0; i < data.entities; ++i) {
                 double sum = 0;
                 for (size_t j = 0; j < a; ++j)
@@ -1013,7 +1064,8 @@ n4m_status_t run(const Data& data,
             throw st;
         }
         if (options.ratio)
-            require(!variance && (data.kernels.size() == 1 || red.cells.term.size() == 1)
+            require(data.strata == 1 && !variance
+                    && (data.kernels.size() == 1 || red.cells.term.size() == 1)
                     && *options.ratio >= 0 && std::isfinite(*options.ratio));
         Solver solver(data, options, result);
         solver.prepare(variance != nullptr);
@@ -1214,6 +1266,29 @@ n4m_status_t predict(const Data& data,
                      rows,
                      k);
         }
+        return predict_derived(model, rows, fixed, cross, prior, out);
+    } catch (n4m_status_t st) {
+        return st;
+    } catch (const std::bad_alloc&) {
+        return N4M_ERR_OUT_OF_MEMORY;
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+n4m_status_t predict_derived(const Result& model,
+                             size_t rows,
+                             const Vector& fixed,
+                             const Vector& cross,
+                             const Vector& prior,
+                             std::vector<Prediction>& out) noexcept {
+    try {
+        const auto& red = model.reduced;
+        require(!red.origin.empty() && model.variance.size() >= 2);
+        size_t a = red.d.size(), c = red.origin.size() - 1, k = model.variance.size() - 1;
+        require(model.report.status == N4M_OK && a && k <= SIZE_MAX / a && rows
+                && rows <= SIZE_MAX / std::max({size_t(1), c, k * a}) && fixed.size() == rows * c
+                && prior.size() == rows * k && cross.size() == rows * k * a);
         std::vector<Prediction> batch;
         batch.reserve(rows);
         for (size_t i = 0; i < rows; ++i)

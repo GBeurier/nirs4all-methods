@@ -18,6 +18,8 @@ struct Term {
     Matrix kernel{};                // vm only
     const size_t* group = nullptr;  // diag or grouped vm, SIZE_MAX masks a level
     size_t groups = 1;
+    const double* slope = nullptr;  // multiplier for each incidence
+    bool shared = false;            // another independent column with the preceding variance(s)
 };
 // All views are borrowed. X is plots by columns (include an explicit constant
 // for an intercept), kernels are entities by entities in incidence order.
@@ -32,11 +34,15 @@ struct Data {
     // Alternative to entity/entities/kernels. ide must reuse a vm incidence.
     // Components in term order, diag expanded in group order.
     std::vector<Term> terms{};
+    const size_t* residual = nullptr;  // optional stratum per plot
+    size_t strata = 1;
 };
 
 struct Cells {
     std::vector<std::vector<size_t>> levels;  // term by observed cell
     std::vector<size_t> term, group, first;
+    std::vector<Vector> weights;            // reduced incidence multiplier per term
+    std::vector<size_t> residual, omitted;  // stratum per retained row, discarded df per stratum
     // If a term is diagonal on cells, the remaining terms use a smaller
     // common incidence. base maps cells to representative indices.
     std::vector<size_t> base, representative;

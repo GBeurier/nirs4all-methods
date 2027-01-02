@@ -303,13 +303,13 @@ def build_fixture() -> dict:
         "x_paired_losses": np.column_stack((baselines, losses + 0.125, variances)),
         "y_loss_baselines": baselines,
     }
+    labelled = {m["method_id"] for m in roles.manifest()["methods"] if m.get("named_inputs")}
     procedures = [
         procedure_case(cls, data)
-        for _, cls in sorted(_REGISTRY.items())
-        if not issubclass(cls, roles.NativeEstimator)
+        for mid, cls in sorted(_REGISTRY.items())
+        if mid not in labelled and not issubclass(cls, roles.NativeEstimator)
     ]
     cases = []
-    labelled = {m["method_id"] for m in roles.manifest()["methods"] if not m.get("x_required", True)}
     for method_id in sorted(_REGISTRY.keys() - labelled):
         cls = _REGISTRY[method_id]
         if not issubclass(cls, roles.NativeEstimator):

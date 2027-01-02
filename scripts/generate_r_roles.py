@@ -118,8 +118,8 @@ def render_r(manifest: dict) -> str:
     ]
     # Keep the source locations of the matrix constructors. Append the
     # labelled constructors and their registry entries together.
-    methods = [m for m in role_methods(manifest) if m.get("x_required", True)]
-    labelled = [m for m in role_methods(manifest) if not m.get("x_required", True)]
+    methods = [m for m in role_methods(manifest) if not m.get("named_inputs")]
+    labelled = [m for m in role_methods(manifest) if m.get("named_inputs")]
     rows = [
         f'  "{m["method_id"]}" = c({", ".join(json.dumps(r) for r in m["roles"])})'
         for m in methods
@@ -137,12 +137,15 @@ def render_r(manifest: dict) -> str:
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in params)
         values = ", ".join(f"{p['name']} = {p['name']}" for p in params)
         roles = ", ".join(json.dumps(r) for r in m["roles"])
-        if m.get("x_required") is False:
-            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
+        if m.get("named_inputs"):
             out += [
                     "",
                     f'.n4m_method_roles <- c(.n4m_method_roles, list("{m["method_id"]}" = c({roles})))',
                     f'.n4m_method_constructors <- c(.n4m_method_constructors, c("{m["method_id"]}" = "{constructor_name(m)}"))',
+            ]
+        if m.get("x_required") is False:
+            args += ", data = NULL, kernels = NULL, weights = NULL, tables = NULL"
+            out += [
                     "#' @export", f"{constructor_name(m)} <- function({args}) {{",
                     f'  .n4m_formula_estimator("{m["method_id"]}", c({roles}), list({values}),',
                     "                         data, kernels, weights, tables)", "}"]

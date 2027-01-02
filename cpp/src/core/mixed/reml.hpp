@@ -107,4 +107,12 @@ n4m_status_t predict(const Data&,
                      const Vector& cross,
                      const Vector& prior,
                      std::vector<Prediction>&) noexcept;
+// Same prediction for internally constructed Gram rows and diagonals.
+// No external covariance input. Their support follows from the feature map.
+n4m_status_t predict_derived(const Result&,
+                             size_t rows,
+                             const Vector& fixed,
+                             const Vector& cross,
+                             const Vector& prior,
+                             std::vector<Prediction>&) noexcept;
 }  // namespace n4m::core::mixed

@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+use n4m::roles::{run_procedure, Estimator, FitInputs, NamedInput, Params};
+use n4m::{Context, MatrixRef};
+
+#[test]
+fn breeding_states() {
+    let c = Context::new().unwrap();
+    let y: Vec<_> = (0..16).map(|i| (i % 5) as f64).collect();
+    for hybrid in [true, false] {
+        let (id, name, cols) = if hybrid {
+            ("models.genomic.hybrid_gblup", "hybrid", 4)
+        } else {
+            ("models.genomic.two_stage", "stage", 2)
+        };
+        let mut p = Params::new(&c, id).unwrap();
+        let mut v = vec![];
+        let mut a = vec![];
+        let mut b = vec![];
+        let mut block = vec![];
+        for i in 0..16 {
+            for j in 0..cols {
+                v.push(2. * ((i >> (3 - j)) & 1) as f64);
+            }
+            a.push(["A", "B", "C", "D"][i / 4]);
+            b.push(["a", "b", "c", "d"][if hybrid { i % 4 } else { i % 4 / 2 }]);
+            block.push(["0", "1"][i % 2]);
+        }
+        let mut inputs = vec![
+            NamedInput::factor(if hybrid { "mother" } else { "genotype" }, &a).unwrap(),
+            NamedInput::factor(if hybrid { "father" } else { "trial" }, &b).unwrap(),
+        ];
+        if hybrid {
+            p.set_double_array("variance", &[1., 2., 0.5, 1.]).unwrap();
+        } else {
+            inputs.push(NamedInput::factor("block", &block).unwrap());
+            p.set_double_array("stage_variance", &[0.6, 1.]).unwrap();
+            p.set_double_array("variance", &[1.]).unwrap();
+        }
+        let x = MatrixRef::row_major(&v, 16, cols).unwrap();
+        let mut model = Estimator::new(&c, id, Some(&p)).unwrap();
+        model
+            .fit(
+                &c,
+                &FitInputs::new(x)
+                    .named(&inputs)
+                    .y(MatrixRef::row_major(&y, 16, 1).unwrap()),
+            )
+            .unwrap();
+        let pred = model.predict(&c, x).unwrap();
+        let expected = 1.875 - 6. / 17. + if hybrid { 4. / 11. - 10. / 9. } else { 0. };
+        assert!((pred.data[0] - expected).abs() < 1e-10);
+        assert!(model.to_n4me(&c, false).is_err());
+        let mut states = vec![model.to_n4me(&c, true).unwrap()];
+        if let Ok(root) = std::env::var("N4M_BREEDING_STATES") {
+            states.push(std::fs::read(format!("{root}/{name}.n4me")).unwrap());
+        }
+        for state in states {
+            let back = Estimator::from_n4me(&c, &state).unwrap();
+            let q = back.query(&c, "predict", &FitInputs::new(x)).unwrap();
+            assert_eq!(q.double_matrix("mean").unwrap().data, pred.data);
+        }
+    }
+}
+
+#[test]
+fn breeding_procedures() {
+    let c = Context::new().unwrap();
+    let x = MatrixRef::row_major(&[1., 2., 2.], 3, 1).unwrap();
+    let ids = [NamedInput::factor("id", &["a", "c", "b"]).unwrap()];
+    let r = run_procedure(
+        &c,
+        "utilities.genomic.candidate_rank",
+        None,
+        &FitInputs::new(x).named(&ids),
+    )
+    .unwrap();
+    assert_eq!(r.int64_vector("order").unwrap(), [2, 1, 0]);
+    let x = MatrixRef::row_major(&[1., 0., 1., 0., 1., 1.], 2, 3).unwrap();
+    let chr = [NamedInput::factor("chromosome", &["a", "a", "a"]).unwrap()];
+    let r = run_procedure(
+        &c,
+        "diagnostics.genomic.panel_stability",
+        None,
+        &FitInputs::new(x).named(&chr),
+    )
+    .unwrap();
+    assert_eq!(r.scalar("mean").unwrap(), 1. / 3.);
+    let parents = [
+        NamedInput::factor("mother", &["a", "a"]).unwrap(),
+        NamedInput::factor("father", &["b", "c"]).unwrap(),
+    ];
+    let r = run_procedure(
+        &c,
+        "utilities.genomic.inbred_parents",
+        None,
+        &FitInputs::new(x).named(&parents),
+    )
+    .unwrap();
+    assert_eq!(r.double_matrix("ambiguous").unwrap().data[2], 1.);
+}
+
+#[test]
+fn shared_slopes() {
+    if let Ok(root) = std::env::var("N4M_BREEDING_STATES") {
+        let c = Context::new().unwrap();
+        let state = std::fs::read(format!("{root}/slopes.n4me")).unwrap();
+        let model = Estimator::from_n4me(&c, &state).unwrap();
+        let keys = [NamedInput::classify("g").unwrap()];
+        let q = model
+            .query(&c, "predict", &FitInputs::without_x().named(&keys))
+            .unwrap();
+        assert!((q.double_matrix("mean").unwrap().data[0] - 1.6955042794507595).abs() < 1e-10);
+        assert!((q.double_matrix("pev").unwrap().data[0] - 0.186002274278662).abs() < 1e-10);
+    }
+}

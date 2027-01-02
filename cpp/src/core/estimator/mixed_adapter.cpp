@@ -1,180 +1,9 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-#include <algorithm>
-#include <cmath>
-#include <numeric>
-#include <set>
-#include <sstream>
-#include <unordered_map>
-
-#include "core/common/spd.hpp"
-#include "core/mixed/formula.hpp"
-#include "generated_factories.hpp"
-#include "state_io.hpp"
+#include "labelled.hpp"
 
 namespace n4m::estimator {
 namespace {
-namespace m = core::mixed;
-using m::Atom;
-using m::Formula;
-using m::Strings;
-using m::Vector;
-using std::size_t;
-using std::string;
-using Codes = std::vector<size_t>;
-using Named = n4m_named_input_v1_t;
-using Map = std::map<string, size_t>;
-using Result = n4m_method_result_t;
-constexpr double missing = std::numeric_limits<double>::quiet_NaN();
-
-void require(bool ok, const string& msg) {
-    if (!ok)
-        throw std::invalid_argument(msg);
-}
-size_t product(size_t n, size_t p) {
-    require(!p || n <= std::numeric_limits<int>::max() / p, "design or prediction grid too large");
-    return n * p;
-}
-void col(Result& r, const string& name, const Vector& v) {
-    if (!v.empty())
-        r.set_double_matrix(name, v, static_cast<int64_t>(v.size()), 1);
-}
-void ids(Result& r, const string& name, const Codes& v) {
-    r.set_int64_vector(name, {v.begin(), v.end()});
-}
-void square(Result& r, const string& name, const Vector& v, size_t n) {
-    r.set_double_matrix(name, v, static_cast<int64_t>(n), static_cast<int64_t>(n));
-}
-Strings labels(const char* const* p, int64_t n) {
-    Strings s;
-    std::set<string> seen;
-    for (int64_t i = 0; i < n; ++i) {
-        require(p[i] && *p[i], "empty id");
-        require(seen.insert(p[i]).second, "duplicate id " + string(p[i]));
-        s.emplace_back(p[i]);
-    }
-    return s;
-}
-double value(const n4m_matrix_view_t& v, size_t i, size_t j = 0) {
-    return static_cast<const double*>(
-        v.data)[i * static_cast<size_t>(v.row_stride) + j * static_cast<size_t>(v.col_stride)];
-}
-struct Inputs {
-    std::map<std::pair<int, string>, const Named*> entries;
-    explicit Inputs(const FitInputs& in) {
-        for (int64_t j = 0; j < in.n_named; ++j) {
-            auto& v = in.named[j];
-            require(entries.emplace(std::make_pair(v.kind, string(v.name)), &v).second,
-                    "duplicate input " + string(v.name));
-        }
-    }
-    const Named* take(int kind, const string& name) {
-        auto it = entries.find({kind, name});
-        if (it == entries.end())
-            return nullptr;
-        auto p = it->second;
-        entries.erase(it);
-        return p;
-    }
-    string option(const string& key) {
-        auto p = take(1, "." + key);
-        if (!p)
-            return {};
-        require(p->n_row_ids == 1 && p->matrix->rows == 1, "expected one " + key);
-        return labels(p->row_ids, 1).front();
-    }
-    void finish() const {
-        for (auto& kv : entries)
-            if (kv.first.second.rfind(".data.", 0) != 0)
-                throw std::invalid_argument("unused named input '" + kv.first.second + "'");
-    }
-};
-struct Field {
-    Strings levels, columns;
-    Map codes;
-    Vector table, means, points;
-    size_t width = 1;
-    double low = 0, high = 0;
-    void index() {
-        codes.clear();
-        for (auto& l : levels)
-            require(codes.emplace(l, codes.size()).second, "duplicate level " + l);
-    }
-    bool factor() const {
-        return !levels.empty();
-    }
-};
-struct Observations {
-    Codes codes;
-    const n4m_matrix_view_t* x = nullptr;
-};
-using Row = std::map<string, Vector>;
-using Fields = std::map<string, Field>;
-using Batch = std::map<string, Observations>;
-
-void decode(const Named& v, Field& f, Observations& obs, bool training, bool extend) {
-    auto& x = *v.matrix;
-    if (v.kind == 1) {
-        require(x.cols == 1 && v.n_row_ids && !v.n_column_ids,
-                "expected one factor column for " + string(v.name));
-        auto levels = labels(v.row_ids, v.n_row_ids);
-        if (training) {
-            f.levels = levels;
-            f.index();
-        }
-        require(f.factor(), "expected numeric input " + string(v.name));
-        Codes map;
-        for (auto& l : levels) {
-            if (!f.codes.count(l) && extend) {
-                f.codes[l] = f.levels.size();
-                f.levels.push_back(l);
-            }
-            map.push_back(f.codes.count(l) ? f.codes.at(l) : SIZE_MAX);
-        }
-        for (int64_t i = 0; i < x.rows; ++i) {
-            auto c = static_cast<const int64_t*>(x.data)[i * x.row_stride];
-            require(c >= 0 && c < v.n_row_ids, "invalid factor code");
-            auto j = map[static_cast<size_t>(c)];
-            require(j != SIZE_MAX, "unseen fixed level of " + string(v.name));
-            obs.codes.push_back(j);
-        }
-    } else {
-        require(!f.factor() && !v.n_row_ids && !v.n_column_ids,
-                "expected factor or unlabelled numeric column " + string(v.name));
-        obs.x = &x;
-        if (training) {
-            f.width = static_cast<size_t>(x.cols);
-            f.means.resize(f.width);
-            f.low = f.high = value(x, 0);
-        }
-        require(static_cast<size_t>(x.cols) == f.width, "wrong covariate width");
-        for (size_t j = 0; j < f.width; ++j) {
-            long double sum = 0;
-            for (size_t i = 0; i < static_cast<size_t>(x.rows); ++i) {
-                double a = value(x, i, j);
-                require(std::isfinite(a), "missing covariate " + string(v.name));
-                if (training) {
-                    sum += static_cast<long double>(a);
-                    f.low = std::min(f.low, a);
-                    f.high = std::max(f.high, a);
-                }
-            }
-            if (training)
-                f.means[j] = static_cast<double>(sum / x.rows);
-        }
-    }
-}
-Row row_at(const Batch& b, const Fields& fields, size_t i) {
-    Row row;
-    for (auto& [key, v] : b) {
-        auto& dst = row[key];
-        if (v.x)
-            for (size_t j = 0; j < fields.at(key).width; ++j)
-                dst.push_back(value(*v.x, i, j));
-        else
-            dst.push_back(static_cast<double>(v.codes.at(i)));
-    }
-    return row;
-}
+using namespace labelled;
 void table(const Named& v, Field& f) {
     auto rows = labels(v.row_ids, v.n_row_ids);
     auto& x = *v.matrix;
@@ -238,169 +67,25 @@ Vector kernel(const Named& v, Field& f, bool inverse, bool extend) {
     }
     return K;
 }
-Codes selected(const Atom& a, const Field& f) {
-    Codes out;
-    for (auto& item : a.values("l")) {
-        if (item.front() == '"' || item.front() == 39) {
-            auto s = m::literal(item);
-            if (!f.codes.count(s))
-                a.error("unknown level " + s);
-            out.push_back(f.codes.at(s));
-        } else {
-            double j = m::number(item);
-            if (j < 1 || j > static_cast<double>(f.levels.size()) || j != std::floor(j))
-                a.error("level index outside factor");
-            out.push_back(static_cast<size_t>(j) - 1);
-        }
-    }
-    if (out.empty()) {
-        out.resize(f.levels.size());
-        std::iota(out.begin(), out.end(), 0);
-    }
-    require(std::set<size_t>(out.begin(), out.end()).size() == out.size(), "duplicate at level");
-    return out;
-}
-// Store the recurrence fitted to the training abscissae. Prediction never
-// recomputes an orthogonal basis on the new batch.
-struct Basis {
-    string name, fn;
-    size_t first = 0, width = 1;
-    double power = 1, offset = 0;
-    Vector weights, alpha, beta, norm;
-    Codes keep;
-    Vector eval(const Row& row, const Field& f) const {
-        const auto& v = row.at(name);
-        if (!f.factor()) {
-            double x = v[0];
-            if (fn == "pow")
-                return {std::pow(x + offset, power)};
-            if (fn != "pol" && fn != "leg")
-                return v;
-            x = 2 * ((x - f.low) / (f.high - f.low)) - 1;
-            Vector z{1};
-            for (size_t j = 1; j < width + first; ++j) {
-                auto d = static_cast<double>(j);
-                double prev = j > 1 ? z[j - 2] : 0;
-                z.push_back(fn == "leg" ? ((2 * d - 1) * x * z[j - 1] - (d - 1) * prev) / d
-                                        : (x - alpha.at(j - 1)) * z[j - 1] - beta.at(j - 1) * prev);
-            }
-            if (fn == "pol")
-                for (size_t j = 1; j < z.size(); ++j)
-                    z[j] /= norm.at(j);
-            if (first)
-                z.erase(z.begin());
-            return z;
-        }
-        auto l = static_cast<size_t>(v[0]);
-        if (fn == "lin")
-            return {static_cast<double>(l + 1)};
-        if (fn == "C")
-            return {weights.at(l)};
-        if (fn == "mbf") {
-            Vector z;
-            for (size_t j = 0; j < width; ++j)
-                z.push_back(f.table.at(l * width + j));
-            return z;
-        }
-        Vector z(width);
-        if (fn == "at") {
-            for (size_t j = 0; j < width; ++j)
-                z[j] = keep.at(j) == l ? 1 : 0;
-        } else if (fn == "con" && l == width)
-            std::fill(z.begin(), z.end(), -1.);
-        else if (l >= first && l - first < width)
-            z[l - first] = 1;
-        return z;
-    }
-    void prepare(const Atom& a, const Field& f, const Observations& obs, bool full, Inputs& in) {
-        name = a.name;
-        fn = a.function;
-        auto n = f.levels.size();
-        if (fn == "and")
-            fn = "";
-        if (fn == "lin" || fn == "at" || fn == "C" || fn == "con" || fn == "mbf") {
-            if (!n)
-                a.error("requires a factor");
-        } else if (fn == "pol" || fn == "leg" || fn == "pow" || fn == "grp") {
-            if (n || (fn != "grp" && f.width != 1))
-                a.error("requires numeric data with the appropriate width");
-        } else if (!fn.empty())
-            a.error("variance structure in fixed formula");
-        if (fn == "lin")
-            return;
-        if (fn == "mbf") {
-            width = f.width;
-            return;
-        }
-        if (fn == "C") {
-            auto values = a.values("contr");
-            if (values.size() == 1 && in.entries.count({2, values[0]})) {
-                auto& v = *in.take(2, values[0])->matrix;
-                require(v.cols == 1, "expected one contrast column");
-                for (size_t i = 0; i < static_cast<size_t>(v.rows); ++i)
-                    weights.push_back(value(v, i));
-            } else
-                for (auto& s : values)
-                    weights.push_back(m::number(s, a.column));
-            if (weights.size() != n)
-                a.error("C needs one contrast weight per level");
-        } else if (fn == "at") {
-            keep = selected(a, f);
-            width = keep.size();
-        } else if (n) {
-            first = fn == "con" || full ? 0 : 1;
-            width = n - (fn == "con" ? 1 : first);
-        } else if (fn == "pow") {
-            power = m::number(a.arg("p"), a.column);
-            offset = m::number(a.arg("offset", "0"), a.column);
-        } else if (fn == "pol" || fn == "leg") {
-            double t = m::number(a.arg("t", "1"), a.column);
-            if (t != std::floor(t) || std::abs(t) > 32 || f.low == f.high)
-                a.error("invalid polynomial degree or constant variable");
-            first = t < 0 ? 1 : 0;
-            width = static_cast<size_t>(std::abs(t)) + 1 - first;
-            if (fn == "leg")
-                return;
-            size_t count = static_cast<size_t>(obs.x->rows);
-            Vector x(count), prev(count), cur(count, 1);
-            for (size_t i = 0; i < count; ++i)
-                x[i] = 2 * ((value(*obs.x, i) - f.low) / (f.high - f.low)) - 1;
-            norm.push_back(std::sqrt(static_cast<double>(count)));
-            for (size_t j = 1; j < width + first; ++j) {
-                double center = 0;
-                for (size_t i = 0; i < count; ++i)
-                    center += cur[i] * cur[i] * x[i];
-                alpha.push_back(center / (norm.back() * norm.back()));
-                beta.push_back(j > 1 ? std::pow(norm.back() / norm[j - 2], 2) : 0);
-                double d = 0;
-                for (size_t i = 0; i < count; ++i) {
-                    prev[i] = (x[i] - alpha.back()) * cur[i] - beta.back() * prev[i];
-                    d += prev[i] * prev[i];
-                }
-                if (d < 1e-26)
-                    a.error("singular polynomial basis");
-                norm.push_back(std::sqrt(d));
-                cur.swap(prev);
-            }
-        } else {
-            width = f.width;
-            if (width != 1 && fn != "grp")
-                a.error("use grp for grouped columns");
-        }
-    }
-};
-struct Fixed {
-    std::vector<Basis> bases;
-    double scale = 1;
-    bool add = false;
-};
 struct Random {
     Strings keys;
     string source, name;
     size_t groups = 1, levels = 1, vm = SIZE_MAX, diag = SIZE_MAX;
     Codes codes, group, selected;
     Vector K;
-    bool ide = false;
+    bool ide = false, shared = false;
+    std::vector<Basis> slopes;
+    Codes component;
+    Vector multipliers;
+    double multiplier(const Row& row, const Fields& fields) const {
+        double z = 1;
+        for (size_t j = 0; j < slopes.size(); ++j) {
+            auto& b = slopes[j];
+            z *= b.eval(row, fields.at(b.name)).at(component[j]);
+        }
+        require(std::isfinite(z), "invalid random covariate");
+        return z;
+    }
     size_t code(const Row& row, const Fields& fields) const {
         size_t l = 0;
         for (auto& key : keys)
@@ -437,117 +122,51 @@ struct Random {
                 codes.data(),
                 {K.data(), static_cast<int64_t>(levels), 1},
                 diag == SIZE_MAX ? nullptr : group.data(),
-                groups};
+                groups,
+                multipliers.empty() ? nullptr : multipliers.data(),
+                shared};
     }
 };
-class Mixed final : public Adapter {
-    Fields fields;
-    std::set<string> fixed_keys;
-    std::vector<Fixed> fixed;
+class Mixed final : public Adapter, public FixedDesign {
     std::vector<Random> random;
-    Strings variance_names, blue_names, blup_names;
-    bool intercept = true, explicit_scale = false, retains = false;
+    Strings variance_names, blup_names;
+    bool explicit_scale = false;
+    size_t strata = 1;
     m::Result model;
     Result report;
-    Vector design(const Row& row) const {
-        Vector out;
-        if (intercept)
-            out.push_back(1);
-        for (auto& term : fixed) {
-            Vector x{term.scale};
-            for (auto& basis : term.bases) {
-                auto values = basis.eval(row, fields.at(basis.name));
-                Vector y;
-                y.reserve(product(values.size(), x.size()));
-                for (double z : values)
-                    for (double a : x)
-                        y.push_back(z * a);
-                x.swap(y);
-            }
-            if (term.add) {
-                require(x.size() <= out.size(), "and has no matching predecessor");
-                for (size_t j = 0; j < x.size(); ++j)
-                    out[out.size() - x.size() + j] += x[j];
-            } else
-                out.insert(out.end(), x.begin(), x.end());
-        }
-        return out;
-    }
-    void prepare_fixed(const Formula& formula, const Batch& batch, Inputs& in) {
-        intercept = formula.intercept;
-        if (intercept)
-            blue_names.push_back("(Intercept)");
-        bool need_full = !intercept;
-        size_t last = 0;
-        std::set<std::set<string>> prior;
-        if (intercept)
-            prior.insert(std::set<string>{});
-        for (auto& term : formula.terms) {
-            Fixed t;
-            Strings labels{""};
-            std::set<string> vars;
-            for (auto& a : term)
-                vars.insert(a.label);
-            for (auto& a : term) {
-                auto& f = fields.at(a.name);
-                auto rest = vars;
-                rest.erase(a.label);
-                bool full = need_full || !prior.count(rest);
-                if (f.factor() && a.function.empty())
-                    need_full = false;
-                fixed_keys.insert(a.name);
-                Basis b;
-                b.prepare(a, f, batch.at(a.name), full, in);
-                if ((a.function == "pol" || a.function == "leg") && f.points.empty()) {
-                    auto& x = *batch.at(a.name).x;
-                    std::set<double> points;
-                    for (int64_t i = 0; i < x.rows; ++i)
-                        points.insert(value(x, static_cast<size_t>(i)));
-                    f.points.assign(points.begin(), points.end());
-                }
-                if (a.function == "and") {
-                    t.add = true;
-                    t.scale = m::number(a.arg("t", "1"), a.column);
-                }
-                Strings next;
-                require(product(labels.size(), b.width) <= 16384, "too many fixed columns");
-                for (size_t j = 0; j < b.width; ++j) {
-                    string suffix;
-                    if (f.factor() && (b.fn.empty() || b.fn == "con" || b.fn == "at"))
-                        suffix = "_" + f.levels[b.fn == "at" ? b.keep[j] : j + b.first];
-                    else if (b.width > 1)
-                        suffix = "_" + (f.columns.empty() ? std::to_string(j + 1) : f.columns[j]);
-                    for (auto& l : labels)
-                        next.push_back(l + (l.empty() ? "" : ":") + a.label + suffix);
-                }
-                labels.swap(next);
-                t.bases.push_back(std::move(b));
-            }
-            if (t.add)
-                require(last && last == labels.size(), "and needs matching preceding columns");
-            else
-                blue_names.insert(blue_names.end(), labels.begin(), labels.end());
-            last = labels.size();
-            prior.insert(vars);
-            fixed.push_back(std::move(t));
-        }
-        require(!blue_names.empty(), "fixed formula has no columns");
-    }
-    void prepare_random(const Formula& formula, Inputs& in, Strings& initial) {
+    void prepare_random(const Formula& formula, const Batch& batch, Inputs& in, Strings& initial) {
         std::map<string, string> sources;
         std::map<string, std::pair<const Named*, bool>> matrices;
         for (auto& term : formula.terms) {
             Random t;
             Strings init;
             string scale_name;
-            size_t scales = 0;
+            size_t scales = 0, width = 1;
+            bool separate = false, conditional = false;
+            size_t condition_pos = 0;
             for (auto& a : term) {
                 auto& f = fields.at(a.name);
-                if (!f.factor())
-                    a.error("random incidence requires a factor");
                 auto fn = a.function;
                 string label = a.name;
-                if (fn == "vm") {
+                bool numeric = !f.factor() || (fn == "mbf" && (term.size() > 1 || a.diagonal))
+                               || fn == "lin" || fn == "C";
+                if (numeric) {
+                    if (fn == "and" || fn == "dsum")
+                        a.error("expected a random covariate");
+                    Basis b;
+                    b.prepare(a, f, batch.at(a.name), true, in);
+                    if (a.diagonal) {
+                        if (separate || t.diag != SIZE_MAX || width != 1)
+                            a.error("multiple variance groups");
+                        separate = true;
+                        ++scales;
+                    } else if (separate && b.width != 1)
+                        a.error("multiple grouped bases");
+                    width = product(width, b.width);
+                    require(width && width <= 2048, "too many random columns");
+                    t.slopes.push_back(std::move(b));
+                    label = a.label;
+                } else if (fn == "vm") {
                     if (t.vm != SIZE_MAX)
                         a.error("two relationship structures in one term");
                     auto mode = m::literal(a.arg("singG", "NULL"));
@@ -591,8 +210,10 @@ class Mixed final : public Adapter {
                     t.ide = true;
                     label = "ide(" + a.name + ")";
                 } else if (fn == "diag" || fn == "idh" || fn == "at") {
-                    if (t.diag != SIZE_MAX)
+                    if (t.diag != SIZE_MAX || separate)
                         a.error("multiple variance groups in a product are not identifiable");
+                    conditional = fn == "at";
+                    condition_pos = t.name.empty() ? 0 : t.name.size() + 1;
                     t.diag = t.keys.size();
                     t.selected = selected(a, f);
                     t.groups = t.selected.size();
@@ -611,33 +232,47 @@ class Mixed final : public Adapter {
                 if (!t.name.empty())
                     t.name += ":";
                 t.name += label;
-                t.keys.push_back(a.name);
+                if (!numeric)
+                    t.keys.push_back(a.name);
             }
-            if (t.vm != SIZE_MAX && term.size() > 1 && scales == 0)
+            if (t.vm != SIZE_MAX && t.keys.size() > 1 && scales == 0)
                 term.front().error("use vm(f,K):idv(g) for one free scale");
             if (t.ide && term.size() != 1)
                 term.front().error("ide must accompany a single vm term");
-            if (!init.empty() && init.size() != t.groups)
+            if (t.keys.empty() && t.slopes.empty())
+                term.front().error("missing random design");
+            if (!init.empty() && init.size() != (separate ? width : t.groups))
                 term.front().error("wrong init length");
-            for (size_t g = 0; g < t.groups; ++g) {
+            for (size_t g = 0; g < (separate ? width : t.groups); ++g) {
                 string name = t.name;
                 if (t.diag != SIZE_MAX) {
                     auto& key = t.keys[t.diag];
                     auto& l = fields.at(key).levels[t.selected[g]];
-                    if (term[t.diag].function == "at") {
-                        size_t pos = 0;
-                        for (size_t j = 0; j < t.diag; ++j)
-                            pos = name.find(':', pos) + 1;
-                        name.replace(pos, key.size(), "at(" + key + ", " + l + ")");
+                    if (conditional) {
+                        name.replace(condition_pos, key.size(), "at(" + key + ", " + l + ")");
                     } else
                         name += "!" + key + "_" + l;
                 }
+                if (separate)
+                    name += "!" + std::to_string(g + 1);
                 if (!scale_name.empty())
                     name += "!" + scale_name;
                 variance_names.push_back(name);
                 initial.push_back(init.empty() ? "NA" : init[g]);
             }
-            random.push_back(std::move(t));
+            require(random.size() + width <= 2048, "too many random columns");
+            for (size_t i = 0; i < width; ++i) {
+                auto col = t;
+                col.shared = i > 0 && !separate;
+                size_t index = i;
+                for (auto& basis : t.slopes) {
+                    col.component.push_back(index % basis.width);
+                    index /= basis.width;
+                }
+                if (width > 1)
+                    col.name += "_" + std::to_string(i + 1);
+                random.push_back(std::move(col));
+            }
         }
         for (auto& t : random) {
             t.layout(fields, 1000000);
@@ -740,13 +375,21 @@ public:
              rf = m::parse_formula(p.get_string("random")),
              ef = m::parse_formula(p.get_string("residual"));
         require(rf.response.empty() && ef.response.empty(), "only fixed may name a response");
-        require(ef.terms.size() == 1 && ef.terms[0].size() == 1,
-                "residual must be ~ units, ~ id(units) or ~ idv(units)");
-        auto& e = ef.terms[0][0];
-        explicit_scale = e.function == "idv";
-        if (e.name != "units" || (!e.function.empty() && e.function != "id" && !explicit_scale))
+        require(ef.terms.size() == 1 && !ef.terms.front().empty(),
+                "expected one residual structure");
+        auto& err = ef.terms.front();
+        auto& e = err.front();
+        bool grouped = (err.size() == 1 && e.function == "dsum")
+                       || (err.size() == 2 && e.function == "at" && e.values("l").empty()
+                           && err.back().name == "units" && err.back().function.empty());
+        explicit_scale = e.function == "idv" || grouped;
+        if (!grouped
+            && (err.size() != 1 || e.name != "units"
+                || (!e.function.empty() && e.function != "id" && !explicit_scale)))
             e.error(
-                "residual recognised, not available yet, use ~ units (methods/write_mixed_model.html#coverage)");
+                "residual recognised, not available yet, use ~ units or ~ dsum(~ units | trial) (methods/write_mixed_model.html#coverage)");
+        if (grouped)
+            err.resize(1);
         auto y = raw.Y;
         if (!y && !ff.response.empty()) {
             auto response = in.take(2, ".data." + ff.response);
@@ -759,7 +402,10 @@ public:
         size_t n = static_cast<size_t>(y->rows);
         require(!raw.sample_weight || raw.n_sample_weight == y->rows, "wrong sample_weight length");
         Batch batch;
-        for (auto formula : {&ff, &rf})
+        std::vector<Formula*> formulas{&ff, &rf};
+        if (grouped)
+            formulas.push_back(&ef);
+        for (auto formula : formulas)
             for (auto& term : formula->terms)
                 for (auto& a : term) {
                     if (fields.count(a.name))
@@ -796,15 +442,26 @@ public:
                         table(*t, fields.at(a.name));
                         retains = true;
                     }
-        prepare_random(rf, in, initial);
+        prepare_random(rf, batch, in, initial);
         prepare_fixed(ff, batch, in);
         in.finish();
         // The univariate sigma table lists the fitted residual component
         // before the fixed scale (ASReml-R 4.2, section 4.7).
-        if (explicit_scale)
-            variance_names.push_back("units!units");
+        if (grouped) {
+            auto& f = fields.at(e.name);
+            if (!f.factor() || e.name == "units")
+                e.error("residual grouping requires a factor");
+            strata = f.levels.size();
+            for (auto& l : f.levels) {
+                variance_names.push_back(e.name + "_" + l + "!R");
+                initial.push_back("NA");
+            }
+        } else {
+            if (explicit_scale)
+                variance_names.push_back("units!units");
+            initial.push_back(e.arg("init", "NA"));
+        }
         variance_names.push_back("units!R");
-        initial.push_back(e.arg("init", "NA"));
         Vector x, yv;
         x.reserve(product(n, blue_names.size()));
         Codes entity(n);
@@ -813,8 +470,11 @@ public:
             auto z = design(row);
             x.insert(x.end(), z.begin(), z.end());
             yv.push_back(value(*y, i));
-            for (auto& t : random)
+            for (auto& t : random) {
                 t.codes.push_back(t.code(row, fields));
+                if (!t.slopes.empty())
+                    t.multipliers.push_back(t.multiplier(row, fields));
+            }
         }
         m::Data data{n,
                      blue_names.size(),
@@ -826,6 +486,18 @@ public:
                      {}};
         for (auto& t : random)
             data.terms.push_back(t.view());
+        if (grouped) {
+            data.residual = batch.at(e.name).codes.data();
+            data.strata = strata;
+            bool needed = fixed_keys.count(e.name);
+            for (auto& t : random) {
+                needed |= std::find(t.keys.begin(), t.keys.end(), e.name) != t.keys.end();
+                for (auto& b : t.slopes)
+                    needed |= b.name == e.name;
+            }
+            if (!needed)
+                fields.erase(e.name);
+        }
         m::Options options;
         options.reml = p.get_bool("reml");
         options.max_iterations = static_cast<size_t>(p.get_int("max_iter"));
@@ -880,8 +552,10 @@ public:
             return st;
         }
         diagnostics();
-        for (auto& t : random)
+        for (auto& t : random) {
             Codes().swap(t.codes);
+            Vector().swap(t.multipliers);
+        }
         return N4M_OK;
     }
     n4m_status_t
@@ -981,10 +655,12 @@ private:
         require(product(rows, averages) <= 1000000, "prediction grid too large");
         m::Data data{};
         data.columns = blue_names.size();
+        data.strata = strata;
         data.entities = model.reduced.d.size();
         std::vector<Vector> kernels(random.size());
         std::vector<Codes> groups(random.size());
         std::vector<std::map<Codes, size_t>> extra(random.size());
+        std::map<string, const Named*> matrices;
         std::vector<bool> used(random.size(), true);
         for (size_t j = 0; j < random.size(); ++j) {
             auto& term = random[j];
@@ -992,9 +668,20 @@ private:
             for (auto& key : term.keys)
                 if (key == "units" || (!classify.empty() && !grid.count(key)))
                     used[j] = false;
+            for (auto& b : term.slopes) {
+                if (!classify.empty() && !grid.count(b.name)) {
+                    auto& f = q.at(b.name);
+                    if (f.factor())
+                        used[j] = false;
+                    else
+                        grid[b.name].push_back(f.means);
+                }
+            }
             if (used[j] && term.vm != SIZE_MAX) {
                 auto& f = q.at(term.keys[term.vm]);
-                auto* supplied = term.source.empty() ? nullptr : in.take(4, term.source);
+                if (!term.source.empty() && !matrices.count(term.source))
+                    matrices[term.source] = in.take(4, term.source);
+                auto* supplied = term.source.empty() ? nullptr : matrices.at(term.source);
                 if (term.source.empty())
                     require(f.levels.size() == fields.at(term.keys[term.vm]).levels.size(),
                             "unseen level in mbf requires a table entry");
@@ -1099,7 +786,7 @@ private:
                         } else
                             l = t.code(row, fields);
                         if (t.diag == SIZE_MAX || groups[j][l] != SIZE_MAX)
-                            point.random.push_back({j, l});
+                            point.random.push_back({j, l, t.multiplier(row, q)});
                     }
                 points.push_back(std::move(point));
             }
@@ -1182,130 +869,50 @@ private:
     }
     // Save the reduced inference factors and dictionaries. No response,
     // plot rows or optimizer replay are needed at load time.
-    struct Writer {
-        n4m_state_writer_t w;
-        void item(double v) {
-            n4m_state_write_f64(&w, v);
-        }
-        void item(size_t v) {
-            n4m_state_write_i64(&w, v == SIZE_MAX ? -1 : static_cast<int64_t>(v));
-        }
-        void item(bool v) {
-            item(static_cast<size_t>(v));
-        }
-        void item(const string& s) {
-            item(s.size());
-            w.bytes.insert(w.bytes.end(), s.begin(), s.end());
-        }
-        template<class T>
-        void item(const std::vector<T>& values) {
-            item(values.size());
-            for (auto& x : values)
-                item(x);
-        }
-        template<class... Ts>
-        void operator()(const Ts&... args) {
-            (item(args), ...);
-        }
-    };
-    struct Reader {
-        n4m_state_reader_t r;
-        void item(double& v) {
-            require(n4m_state_read_f64(&r, &v), "short real");
-        }
-        void item(size_t& v) {
-            uint64_t n = 0;
-            require(r.take(n) && (n <= INT32_MAX || n == UINT64_MAX), "invalid index");
-            v = static_cast<size_t>(n);
-        }
-        void item(bool& v) {
-            size_t n;
-            item(n);
-            require(n <= 1, "invalid flag");
-            v = n != 0;
-        }
-        void item(string& s) {
-            size_t n;
-            item(n);
-            require(n <= r.remaining(), "short label");
-            s.assign(reinterpret_cast<const char*>(r.data + r.pos), n);
-            r.pos += n;
-            require(s.find('\0') == string::npos, "NUL in label");
-        }
-        template<class T>
-        void item(std::vector<T>& values) {
-            size_t n;
-            item(n);
-            require(n <= r.remaining() / 8, "short array");
-            values.resize(n);
-            for (auto& v : values)
-                item(v);
-        }
-        template<class... Ts>
-        void operator()(Ts&... args) {
-            (item(args), ...);
-        }
-    };
     template<class IO, class State>
-    static void transfer(IO& io, State& s) {
+    static void transfer(IO& io, State& s, bool extended) {
         auto& m = s.model;
         auto& d = m.reduced;
         auto& c = d.cells;
         auto& qr = d.design;
         auto& r = m.report;
+        if (extended)
+            io(s.strata, c.weights);
         io(s.intercept, s.explicit_scale, s.variance_names, s.blue_names, s.blup_names);
-        size_t count = s.fields.size();
-        io(count);
-        require(count <= 4096, "field count");
-        if constexpr (std::is_same_v<IO, Reader>) {
-            for (size_t j = 0; j < count; ++j) {
-                string key;
-                io(key);
-                auto& f = s.fields[key];
-                io(f.levels, f.columns, f.table, f.means, f.points, f.width, f.low, f.high);
-                f.index();
-                if (!f.table.empty())
-                    s.retains = true;
-            }
-        } else
-            for (auto& [key, f] : s.fields)
-                io(key, f.levels, f.columns, f.table, f.means, f.points, f.width, f.low, f.high);
-        count = s.fixed.size();
-        io(count);
-        require(count <= 2048, "term count");
-        if constexpr (std::is_same_v<IO, Reader>)
-            s.fixed.resize(count);
-        for (auto& t : s.fixed) {
-            size_t n = t.bases.size();
-            io(t.add, t.scale, n);
-            require(n && n <= 64, "basis count");
-            if constexpr (std::is_same_v<IO, Reader>)
-                t.bases.resize(n);
-            for (auto& b : t.bases) {
-                io(b.name,
-                   b.fn,
-                   b.first,
-                   b.width,
-                   b.power,
-                   b.offset,
-                   b.weights,
-                   b.alpha,
-                   b.beta,
-                   b.norm,
-                   b.keep);
-                if constexpr (std::is_same_v<IO, Reader>)
-                    s.fixed_keys.insert(b.name);
-            }
-        }
-        count = s.random.size();
+        transfer_design(io, s);
+        size_t count = s.random.size();
         io(count);
         require(count <= 2048, "random term count");
         if constexpr (std::is_same_v<IO, Reader>)
             s.random.resize(count);
         for (auto& t : s.random) {
             io(t.keys, t.name, t.source, t.groups, t.vm, t.diag, t.selected, t.K, t.ide);
+            if (extended) {
+                io(t.shared, t.component);
+                require(t.component.size() <= 64, "random product width");
+                if constexpr (std::is_same_v<IO, Reader>)
+                    t.slopes.resize(t.component.size());
+                size_t j = 0;
+                for (auto& b : t.slopes) {
+                    io(b.name,
+                       b.fn,
+                       b.first,
+                       b.width,
+                       b.power,
+                       b.offset,
+                       b.weights,
+                       b.alpha,
+                       b.beta,
+                       b.scale,
+                       b.keep);
+                    require(s.fields.count(b.name) && b.width <= 2048 && b.first <= 1
+                                && t.component[j++] < b.width,
+                            "random basis dimensions");
+                }
+            }
             if constexpr (std::is_same_v<IO, Reader>) {
-                require(!t.keys.empty() && (t.diag == SIZE_MAX || t.diag < t.keys.size())
+                require((!t.keys.empty() || !t.slopes.empty())
+                            && (t.diag == SIZE_MAX || t.diag < t.keys.size())
                             && (t.vm == SIZE_MAX || t.vm < t.keys.size()),
                         "random structure");
                 if (t.vm != SIZE_MAX)
@@ -1313,34 +920,9 @@ private:
                 t.layout(s.fields, s.blup_names.size());
             }
         }
-        io(m.likelihood,
-           m.variance,
-           m.score,
-           m.ai,
-           m.free_information,
-           m.blue,
-           m.blup,
-           m.free,
-           m.precision,
-           m.diagonal,
-           m.projection,
-           m.upper,
-           m.dual,
-           m.coefficients,
-           m.loading,
-           m.directions,
-           m.reml,
-           m.parameters);
-        io(d.n, d.intercept, d.d, d.origin, d.scale, d.constant, d.response_scale);
-        io(qr.rank, qr.tolerance, qr.order, qr.scales, qr.rows);
-        io(c.levels, c.first, c.base, c.representative, c.diagonal);
-        io(r.iterations, r.projected_score, r.condition, r.dropped, r.aliases, r.active, r.history);
-        bool spectral = r.route == m::Route::spectral;
-        io(spectral);
+        transfer_fit(io, m);
         if constexpr (std::is_same_v<IO, Reader>) {
-            r.status = N4M_OK;
-            r.rank = qr.rank;
-            r.route = spectral ? m::Route::spectral : m::Route::general;
+            bool spectral = r.route == m::Route::spectral;
             size_t p = qr.rank, a = d.d.size(), w = s.blue_names.size(), k = m.variance.size(),
                    f = m.free.size();
             require(w && w <= 16384 && a && k && p <= w && d.origin.size() == w + 1
@@ -1355,9 +937,17 @@ private:
                     "inference dimensions");
             for (auto j : qr.order)
                 require(j < w, "pivot");
+            require(!extended || c.weights.size() == count, "random weights");
             size_t pos = 0;
             for (size_t j = 0; j < count; ++j) {
                 auto& t = s.random[j];
+                if (extended)
+                    require(c.weights[j].size() == a, "random row count");
+                if (t.shared) {
+                    require(j && pos >= t.groups && t.groups == s.random[j - 1].groups,
+                            "variance sharing");
+                    pos -= t.groups;
+                }
                 require(t.levels && c.levels[j].size() == a && c.first[j] == pos && t.groups > 0
                             && t.groups <= k
                             && (t.vm == SIZE_MAX || t.K.size() == product(t.levels, t.levels)),
@@ -1366,7 +956,7 @@ private:
                     require(l < t.levels, "incidence");
                 pos += t.groups;
             }
-            require(pos + 1 == k, "component count");
+            require(s.strata && s.strata <= k && pos + s.strata == k, "component count");
             size_t b = c.representative.size();
             if (spectral || c.diagonal != SIZE_MAX)
                 require(m.diagonal.size() >= a, "pivots");
@@ -1393,18 +983,19 @@ private:
     }
     n4m_status_t save_state(n4m_context_t*, std::vector<StateBlock>& out) const override {
         Writer io;
-        transfer(io, *this);
-        out.push_back({0x3158494d, std::move(io.w.bytes)});
+        bool extended = strata > 1 || !model.reduced.cells.weights.empty();
+        transfer(io, *this, extended);
+        out.push_back({extended ? 0x3258494du : 0x3158494du, std::move(io.w.bytes)});
         return N4M_OK;
     }
     n4m_status_t
     load_state(n4m_context_t* ctx, const Params&, const std::vector<StateBlock>& blocks) override {
-        if (blocks.size() != 1 || blocks[0].tag != 0x3158494d)
+        if (blocks.size() != 1 || (blocks[0].tag != 0x3158494d && blocks[0].tag != 0x3258494d))
             return N4M_ERR_CORRUPT_BUFFER;
         auto& b = blocks[0].bytes;
         Reader io{{b.data(), b.size()}};
         try {
-            transfer(io, *this);
+            transfer(io, *this, blocks[0].tag == 0x3258494d);
             require(!io.r.remaining(), "trailing bytes");
             diagnostics();
         } catch (const std::exception& e) {

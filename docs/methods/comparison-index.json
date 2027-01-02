@@ -582,6 +582,15 @@
     "name": "factor association exact"
   },
   {
+    "id": "diagnostics.genomic.panel_stability",
+    "family": "diagnostics",
+    "page": "diagnostics_genomic_panel_stability",
+    "name": "panel stability",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "diagnostics.group_means",
     "family": "diagnostics",
     "page": "diagnostics_group_means",
@@ -902,14 +911,26 @@
     "page": "models_genomic_gblup",
     "name": "gblup",
     "seedParameters": [
-      "random_state"
+      "seed"
     ]
+  },
+  {
+    "id": "models.genomic.hybrid_gblup",
+    "family": "models",
+    "page": "models_genomic_hybrid_gblup",
+    "name": "hybrid gblup"
   },
   {
     "id": "models.genomic.rkhs",
     "family": "models",
     "page": "models_genomic_rkhs",
     "name": "rkhs"
+  },
+  {
+    "id": "models.genomic.two_stage",
+    "family": "models",
+    "page": "models_genomic_two_stage",
+    "name": "two stage"
   },
   {
     "id": "models.heads.pls_cox",
@@ -1939,6 +1960,18 @@
     "family": "utilities",
     "page": "utilities_finite_column_quantiles",
     "name": "finite column quantiles"
+  },
+  {
+    "id": "utilities.genomic.candidate_rank",
+    "family": "utilities",
+    "page": "utilities_genomic_candidate_rank",
+    "name": "candidate rank"
+  },
+  {
+    "id": "utilities.genomic.inbred_parents",
+    "family": "utilities",
+    "page": "utilities_genomic_inbred_parents",
+    "name": "inbred parents"
   },
   {
     "id": "utilities.hotelling_t2",

@@ -73,6 +73,7 @@
 \alias{n4m_correlation_test}
 \alias{n4m_energy_distance}
 \alias{n4m_factor_association_exact}
+\alias{n4m_panel_stability}
 \alias{n4m_group_means}
 \alias{n4m_hdbscan}
 \alias{n4m_holm_adjust}
@@ -119,7 +120,9 @@
 \alias{n4m_componentwise_boosting}
 \alias{n4m_random_subspace_pls}
 \alias{n4m_gblup}
+\alias{n4m_hybrid_gblup}
 \alias{n4m_rkhs}
+\alias{n4m_two_stage}
 \alias{n4m_pls_cox}
 \alias{n4m_pls_glm}
 \alias{n4m_local_ridge}
@@ -278,6 +281,8 @@
 \alias{n4m_systematic_circular}
 \alias{n4m_concentration_sampler}
 \alias{n4m_finite_column_quantiles}
+\alias{n4m_candidate_rank}
+\alias{n4m_inbred_parents}
 \alias{n4m_hotelling_t2}
 \alias{n4m_moments}
 \alias{n4m_q_residuals}
@@ -361,6 +366,7 @@ n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)
 n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
 n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")
 n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)
+n4m_panel_stability(n_draws = 999L, seed = 375L, exhaustive = FALSE)
 n4m_group_means()
 n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")
 n4m_holm_adjust()
@@ -406,8 +412,10 @@ n4m_bagging_pls(n_components = 2L, n_estimators = 50L, seed = NULL)
 n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)
 n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")
 n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 0L, seed = NULL)
-n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE)
+n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, seed = 375L, memory_limit = 0L, reml = TRUE)
+n4m_hybrid_gblup(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L)
 n4m_rkhs(gamma = 1.0, reml = TRUE)
+n4m_two_stage(fixed = "trial", random = "~ vm(genotype, K)", stage_variance = c(), variance = c(), reml = TRUE, max_iter = 100L)
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)
@@ -566,6 +574,8 @@ n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", met
 n4m_systematic_circular(test_size = 0.25, seed = NULL)
 n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)
 n4m_finite_column_quantiles(probabilities = NULL)
+n4m_candidate_rank(cutoff = 0L)
+n4m_inbred_parents()
 n4m_hotelling_t2(n_components = 5L, alpha = 0.05)
 n4m_moments()
 n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")
@@ -699,6 +709,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{cuda_pls_parallel_folds}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{curvature_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{curvature_type}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{cutoff}{Native parameter (int); defaults come from the n4m manifest.}
 \item{cv}{Native parameter (int); defaults come from the n4m manifest.}
 \item{cv_folds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{cv_order}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -755,6 +766,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{equations}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{evr_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{exclude_zero_details}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{exhaustive}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{extrapolate}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{family}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{fast}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -945,6 +957,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_components_per_block}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{n_control_points}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_deletion_groups}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_draws}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_ensembles}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_estimators}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_evaluations}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1168,6 +1181,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{spread_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stage_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{stage_variance}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{start}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{statistics}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -1224,6 +1238,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{v_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{valid_mask}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{validation_fold}{Native parameter (int); defaults come from the n4m manifest.}
+\item{variance}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{variance_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{variation_scope}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{vip_threshold}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1346,6 +1361,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_correlation_test}: \code{diagnostics.correlation_test} (generic)
 \item \code{n4m_energy_distance}: \code{diagnostics.energy_distance} (generic)
 \item \code{n4m_factor_association_exact}: \code{diagnostics.factor_association_exact} (generic)
+\item \code{n4m_panel_stability}: \code{diagnostics.genomic.panel_stability} (generic)
 \item \code{n4m_group_means}: \code{diagnostics.group_means} (generic)
 \item \code{n4m_hdbscan}: \code{diagnostics.hdbscan} (generic)
 \item \code{n4m_holm_adjust}: \code{diagnostics.holm_adjust} (generic)
@@ -1392,7 +1408,9 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_componentwise_boosting}: \code{models.ensembles.componentwise_boosting} (regressor)
 \item \code{n4m_random_subspace_pls}: \code{models.ensembles.random_subspace_pls} (regressor)
 \item \code{n4m_gblup}: \code{models.genomic.gblup} (regressor)
+\item \code{n4m_hybrid_gblup}: \code{models.genomic.hybrid_gblup} (regressor)
 \item \code{n4m_rkhs}: \code{models.genomic.rkhs} (regressor)
+\item \code{n4m_two_stage}: \code{models.genomic.two_stage} (regressor)
 \item \code{n4m_pls_cox}: \code{models.heads.pls_cox} (regressor)
 \item \code{n4m_pls_glm}: \code{models.heads.pls_glm} (regressor)
 \item \code{n4m_local_ridge}: \code{models.local.local_ridge} (generic)
@@ -1551,6 +1569,8 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_systematic_circular}: \code{splitters.systematic_circular} (splitter)
 \item \code{n4m_concentration_sampler}: \code{utilities.concentration_sampler} (generic)
 \item \code{n4m_finite_column_quantiles}: \code{utilities.finite_column_quantiles} (generic)
+\item \code{n4m_candidate_rank}: \code{utilities.genomic.candidate_rank} (generic)
+\item \code{n4m_inbred_parents}: \code{utilities.genomic.inbred_parents} (generic)
 \item \code{n4m_hotelling_t2}: \code{utilities.hotelling_t2} (generic)
 \item \code{n4m_moments}: \code{utilities.moments} (generic)
 \item \code{n4m_q_residuals}: \code{utilities.q_residuals} (generic)

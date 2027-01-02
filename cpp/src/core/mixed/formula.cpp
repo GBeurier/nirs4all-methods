@@ -173,6 +173,39 @@ public:
             fail(f, a.column, "unknown function, use a variable, vm(f, K) or f:g");
         if (!sig->second.runs)
             later(f, a.column);
+        if (f == "dsum") {
+            if (eat("form"))
+                need("=");
+            if (!eat("~") || !eat("units") || !eat("|") || !ident(peek()))
+                later(f, a.column);
+            a.name = literal(pop());
+            if (!eat(")"))
+                later(f, a.column);
+            a.function = f;
+            a.label = "dsum(~units | " + a.name + ")";
+            return a;
+        }
+        if ((f == "diag" || f == "idh") && peek(1) == "("
+            && (peek() == "pol" || peek() == "leg" || peek() == "grp" || peek() == "mbf")) {
+            auto basis = atom();
+            basis.diagonal = true;
+            basis.label = f + "(" + basis.label + ")";
+            if (eat(",")) {
+                if (eat("init"))
+                    need("=");
+                auto& init = basis.args["init"];
+                if (eat("c")) {
+                    need("(");
+                    do {
+                        init.push_back(scalar());
+                    } while (eat(","));
+                    need(")");
+                } else
+                    init.push_back(scalar());
+            }
+            need(")");
+            return basis;
+        }
         a.function = f;
         std::istringstream names(sig->second.args);
         Strings args;

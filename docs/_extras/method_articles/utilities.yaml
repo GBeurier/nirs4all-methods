@@ -357,3 +357,41 @@ utilities.transfer_choice:
   validation: |-
     NumPy, SciPy and PyWavelets apply the 18 candidates, compute the four measures of the score and search the chains from
     this page alone. On four cases, with chains of up to three candidates and other weights, the scores agree within 1e-9.
+utilities.genomic.inbred_parents:
+  purpose: Recover the parental allele counts that can be determined from exact diploid single-cross calls.
+  when_to_use: |-
+    Supply one F1 per row with mother and father labels from distinct inbred pools.
+    Use the same counted allele throughout each column. Leave missing observations empty
+    with NaN. Genotyping errors can invalidate a whole connected group of parents.
+  principle: |-
+    Homozygous offspring determine both parents. A heterozygous offspring requires opposite
+    alleles. Propagate both possible starting alleles through each connected group and
+    retain the solutions satisfying all crosses.
+  mathematics: |-
+    At one locus let $b_i$ be zero or one. Each observed dose gives
+    $b_i+b_j=x_{ij}$. A unique solution returns $2b_i$ for parent $i$.
+    Two solutions give ambiguity. No solution gives a conflict.
+  quantitative: true
+  parameters: {}
+  validation: |-
+    An exhaustive binary enumeration checks unique, contradictory and ambiguous calls.
+    Read the parents vector for output row order. Code 3 means unresolved. The ambiguous
+    and inconsistent masks distinguish the reasons. Do not feed code 3 to a marker model.
+utilities.genomic.candidate_rank:
+  purpose: Select the highest predicted values in each group while keeping everyone tied at the cutoff.
+  when_to_use: |-
+    Use a single finite score column and a unique id label per candidate. An optional
+    group factor separates selection pools. Scores must already have the desired direction.
+  principle: |-
+    Sort within each group by descending score and then ascending identifier. Exact
+    ties share the smallest rank. The rank vector follows input order. The order vector
+    contains zero-based selected row indices and selected lists their identifiers.
+  mathematics: |-
+    For score $s_i$ in group $g_i$ the competition rank is
+    $1+\sum_{j:g_j=g_i} [s_j>s_i]$. Scores 9, 9 and 7 therefore rank 1, 1 and 3.
+  quantitative: true
+  parameters:
+    cutoff: Largest retained rank in each group. Zero keeps every candidate.
+  validation: |-
+    Grouped cases match minimum ranks from SciPy on negated scores. A cutoff of one can
+    retain several candidates. Identifiers are compared as text in UTF-8 byte order.

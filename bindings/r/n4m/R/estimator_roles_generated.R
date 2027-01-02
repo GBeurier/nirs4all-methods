@@ -1282,8 +1282,8 @@ n4m_random_subspace_pls <- function(n_components = 2L, n_estimators = 50L, featu
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_gblup <- function(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE) {
-  .n4m_estimator("models.genomic.gblup", c("regressor"), list(relationship = relationship, by_segment = by_segment, method = method, n_probes = n_probes, solver_tol = solver_tol, max_iter = max_iter, random_state = random_state, memory_limit = memory_limit, reml = reml))
+n4m_gblup <- function(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, seed = 375L, memory_limit = 0L, reml = TRUE) {
+  .n4m_estimator("models.genomic.gblup", c("regressor"), list(relationship = relationship, by_segment = by_segment, method = method, n_probes = n_probes, solver_tol = solver_tol, max_iter = max_iter, seed = seed, memory_limit = memory_limit, reml = reml))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2288,10 +2288,55 @@ n4m_transfer_metrics <- function(n_components = 10L, k_neighbors = 10L, seed = N
   .n4m_estimator("utilities.transfer_metrics", c("generic"), list(n_components = n_components, k_neighbors = k_neighbors, seed = seed, paired = paired, compute_trust = compute_trust))
 }
 
+.n4m_method_roles <- c(.n4m_method_roles, list("diagnostics.genomic.panel_stability" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("diagnostics.genomic.panel_stability" = "n4m_panel_stability"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_panel_stability <- function(n_draws = 999L, seed = 375L, exhaustive = FALSE) {
+  .n4m_estimator("diagnostics.genomic.panel_stability", c("generic"), list(n_draws = n_draws, seed = seed, exhaustive = exhaustive))
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("models.genomic.hybrid_gblup" = c("regressor")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("models.genomic.hybrid_gblup" = "n4m_hybrid_gblup"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_hybrid_gblup <- function(fixed = "1", variance = c(), reml = TRUE, max_iter = 100L) {
+  .n4m_estimator("models.genomic.hybrid_gblup", c("regressor"), list(fixed = fixed, variance = variance, reml = reml, max_iter = max_iter))
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("models.genomic.two_stage" = c("regressor")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("models.genomic.two_stage" = "n4m_two_stage"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_two_stage <- function(fixed = "trial", random = "~ vm(genotype, K)", stage_variance = c(), variance = c(), reml = TRUE, max_iter = 100L) {
+  .n4m_estimator("models.genomic.two_stage", c("regressor"), list(fixed = fixed, random = random, stage_variance = stage_variance, variance = variance, reml = reml, max_iter = max_iter))
+}
+
 .n4m_method_roles <- c(.n4m_method_roles, list("models.mixed.mixed_model" = c("regressor")))
 .n4m_method_constructors <- c(.n4m_method_constructors, c("models.mixed.mixed_model" = "n4m_mixed_model"))
 #' @export
 n4m_mixed_model <- function(fixed = "1", random = "~ 0", residual = "~ units", reml = TRUE, lower = c(), upper = c(), equations = c(), rhs = c(), start = c(), max_iter = 100L, data = NULL, kernels = NULL, weights = NULL, tables = NULL) {
   .n4m_formula_estimator("models.mixed.mixed_model", c("regressor"), list(fixed = fixed, random = random, residual = residual, reml = reml, lower = lower, upper = upper, equations = equations, rhs = rhs, start = start, max_iter = max_iter),
                          data, kernels, weights, tables)
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.candidate_rank" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("utilities.genomic.candidate_rank" = "n4m_candidate_rank"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_candidate_rank <- function(cutoff = 0L) {
+  .n4m_estimator("utilities.genomic.candidate_rank", c("generic"), list(cutoff = cutoff))
+}
+
+.n4m_method_roles <- c(.n4m_method_roles, list("utilities.genomic.inbred_parents" = c("generic")))
+.n4m_method_constructors <- c(.n4m_method_constructors, c("utilities.genomic.inbred_parents" = "n4m_inbred_parents"))
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_inbred_parents <- function() {
+  .n4m_estimator("utilities.genomic.inbred_parents", c("generic"), list())
 }

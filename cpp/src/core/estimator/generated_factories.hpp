@@ -72,6 +72,7 @@ n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params, 
 n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_bh_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_candidate_rank(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_classification_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_cls_aom_pls_da(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_aom_ridge_classifier(const MethodSpec& spec);
@@ -100,6 +101,8 @@ n4m_status_t run_group_means(n4m_context_t* ctx, const Params& params, const Fit
 n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_holm_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_hotelling_t2(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_hybrid_gblup(const MethodSpec& spec);
+n4m_status_t run_inbred_parents(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_kernel_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_kernel_pls_rosipal_trejo(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_koopman_pls(const MethodSpec& spec);
@@ -120,6 +123,7 @@ n4m_status_t run_normalize_loss(n4m_context_t* ctx, const Params& params, const 
 n4m_status_t run_one_se_rule(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_opls(const MethodSpec& spec);
 n4m_status_t run_paired_bootstrap(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_panel_stability(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_pca_monitor(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_pca_reference_qc(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pcr(const MethodSpec& spec);
@@ -264,6 +268,7 @@ std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_xcorr_align(const MethodSpec& spec);
 n4m_status_t run_transfer_choice(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_two_stage(const MethodSpec& spec);
 n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 
 }  // namespace n4m::estimator

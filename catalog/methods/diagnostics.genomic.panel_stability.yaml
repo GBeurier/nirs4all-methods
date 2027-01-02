@@ -1,0 +1,67 @@
+catalog_version: 1
+method_id: "diagnostics.genomic.panel_stability"
+family: "diagnostics.genomic"
+category: "diagnostics"
+subcategory: "genomic"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/breeding_adapters.cpp"
+  - "cpp/src/core/genomic/stability.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.11.4"
+      function: "spatial.distance.jaccard"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jaccard.html"
+  tolerances: []
+  profiles:
+    - id: "panel_stability_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "SciPy spatial.distance.jaccard, results only."
+      scenario: "Enumerate matched random panels and their upper tail."
+      output: "Measure panel overlap against random panels matched by chromosome and allele frequency bin."
+      metric: "Absolute and relative tolerances of 1e-9 for Jaccard, inclusion frequencies and exact tail probability."
+      test: "bindings/python/tests/test_breeding_roles.py:test_panel_stability"
+bench:
+  bench_id: "diagnostics.genomic.panel_stability"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "[SciPy reference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jaccard.html)."
+notes: "Measure panel overlap against random panels matched by chromosome and allele frequency bin."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "panel_stability"
+  roles: "[generic]"
+  named_inputs: "[factors]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
+  inputs:
+    target_domain: "optional"
+  params:
+    - name: "n_draws"
+      type: "int"
+      default: 999
+      min: 1
+    - name: "seed"
+      type: "int"
+      default: 375
+      min: 0
+    - name: "exhaustive"
+      type: "bool"
+      default: false
+fq_name: "n4m.diagnostics.genomic.panel_stability"
+leaf: "panel_stability"
+legacy_ids:
+  - "diagnostics.genomic.panel_stability"
+namespace: "diagnostics.genomic"

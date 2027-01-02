@@ -170,7 +170,7 @@ def test_inclusive_qc_cutoffs() -> None:
 def test_probe_errors_against_exact_reml() -> None:
     exact = GBLUP().fit(X, Y).fit_result_
     for seed in range(375, 381):
-        result = GBLUP(method="approximate", random_state=seed).fit(X, Y).fit_result_
+        result = GBLUP(method="approximate", seed=seed).fit(X, Y).fit_result_
         for field in ("variance", "likelihood"):
             error = np.abs(result[field] - exact[field])
             assert np.all(error <= 3 * result[field + "_mcse"])

@@ -10,19 +10,19 @@ R, JS/WASM and Rust. For serializable estimators all four bindings check
 that importing and exporting the state preserves every byte.
 The mixed_roles tests share a separate labelled trial in five hosts.
 
-**286 of 294 catalog entries covered.**
+**291 of 299 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
 | aom_pop | 24 | 25 |
 | augmentation | 40 | 40 |
-| diagnostics | 28 | 32 |
+| diagnostics | 29 | 33 |
 | filters | 7 | 7 |
-| models | 54 | 55 |
+| models | 56 | 57 |
 | preprocessing | 73 | 73 |
 | selection | 31 | 31 |
 | splitters | 9 | 9 |
-| utilities | 20 | 22 |
+| utilities | 22 | 24 |
 
 | Method | Kind | Roles | Shared fixture check |
 |---|---|---|---|
@@ -102,6 +102,7 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `diagnostics.explain.model_agnostic` | not yet | - | - |
 | `diagnostics.explain.tree_shap` | not yet | - | - |
 | `diagnostics.factor_association_exact` | procedure | generic | Run |
+| `diagnostics.genomic.panel_stability` | procedure | generic | Labelled procedure |
 | `diagnostics.group_means` | procedure | generic | Run |
 | `diagnostics.hdbscan` | procedure | generic | Run |
 | `diagnostics.holm_adjust` | procedure | generic | Run |
@@ -152,7 +153,9 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `models.ensembles.moment_stack` | not yet | - | - |
 | `models.ensembles.random_subspace_pls` | estimator | regressor | Fit and N4ME replay |
 | `models.genomic.gblup` | estimator | regressor | Fit and N4ME replay |
+| `models.genomic.hybrid_gblup` | estimator | regressor | Labelled fit, queries and N4ME replay |
 | `models.genomic.rkhs` | estimator | regressor | Fit and N4ME replay |
+| `models.genomic.two_stage` | estimator | regressor | Labelled fit, queries and N4ME replay |
 | `models.heads.pls_cox` | estimator | regressor | Fit and N4ME replay |
 | `models.heads.pls_glm` | estimator | regressor | Fit and N4ME replay |
 | `models.local.local_ridge` | procedure | generic | Run |
@@ -311,6 +314,8 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `splitters.systematic_circular` | procedure | splitter | Run |
 | `utilities.concentration_sampler` | procedure | generic | Run |
 | `utilities.finite_column_quantiles` | procedure | generic | Run |
+| `utilities.genomic.candidate_rank` | procedure | generic | Labelled procedure |
+| `utilities.genomic.inbred_parents` | procedure | generic | Labelled procedure |
 | `utilities.hotelling_t2` | procedure | generic | Run |
 | `utilities.moments` | procedure | generic | Run |
 | `utilities.q_residuals` | procedure | generic | Run |

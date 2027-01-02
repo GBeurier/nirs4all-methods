@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **294** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
+Browse **299** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -101,6 +101,7 @@ diagnostics_explain_linear_shap
 diagnostics_explain_model_agnostic
 diagnostics_explain_tree_shap
 diagnostics_factor_association_exact
+diagnostics_genomic_panel_stability
 diagnostics_group_means
 diagnostics_hdbscan
 diagnostics_holm_adjust
@@ -167,7 +168,9 @@ models_classification_pls_da
 models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
 models_genomic_gblup
+models_genomic_hybrid_gblup
 models_genomic_rkhs
+models_genomic_two_stage
 models_local_local_ridge
 models_mixed_mixed_model
 models_neural_multibranch_regressor
@@ -318,6 +321,8 @@ ternary
 tpe
 utilities_concentration_sampler
 utilities_finite_column_quantiles
+utilities_genomic_candidate_rank
+utilities_genomic_inbred_parents
 utilities_hotelling_t2
 utilities_moments
 utilities_q_residuals
@@ -475,7 +480,9 @@ wvc_threshold_select
 | [`so_pls`](so_pls.md) | `models.multiblock.so_pls` | `n4m.roles.SOPLS` |
 | [`multibranch_regressor`](models_neural_multibranch_regressor.md) | `models.neural.multibranch_regressor` | `n4m.roles.MultibranchRegressor` |
 | [`gblup`](models_genomic_gblup.md) | `models.genomic.gblup` | `n4m.roles.GBLUP` |
+| [`hybrid_gblup`](models_genomic_hybrid_gblup.md) | `models.genomic.hybrid_gblup` | `n4m.roles.HybridGBLUP` |
 | [`rkhs`](models_genomic_rkhs.md) | `models.genomic.rkhs` | `n4m.roles.RKHS` |
+| [`two_stage`](models_genomic_two_stage.md) | `models.genomic.two_stage` | `n4m.roles.TwoStage` |
 | [`pls_glm`](pls_glm.md) | `models.heads.pls_glm` | `n4m.roles.PLSGLM` |
 | [`gpr_pls`](gpr_pls.md) | `models.specialized.gpr_pls` | `n4m.roles.GPRPLS` |
 | [`kernel_pls`](kernel_pls_rbf.md) | `models.pls.kernel` | `n4m.roles.KernelPLS` |
@@ -688,6 +695,7 @@ wvc_threshold_select
 | [`spectral_noise_proxy`](diagnostics_spectral_noise_proxy.md) | `diagnostics.spectral_noise_proxy` | `n4m.roles.SpectralNoiseProxy` |
 | [`spectral_population_events_qc`](diagnostics_spectral_population_events_qc.md) | `diagnostics.spectral_population_events_qc` | `n4m.roles.SpectralPopulationEventsQc` |
 | [`spectral_reference_qc`](diagnostics_spectral_reference_qc.md) | `diagnostics.spectral_reference_qc` | `n4m.roles.SpectralReferenceQc` |
+| [`panel_stability`](diagnostics_genomic_panel_stability.md) | `diagnostics.genomic.panel_stability` | `n4m.roles.PanelStability` |
 
 ## explain
 
@@ -732,6 +740,8 @@ wvc_threshold_select
 | [`finite_column_quantiles`](utilities_finite_column_quantiles.md) | `utilities.finite_column_quantiles` | `n4m.roles.FiniteColumnQuantiles` |
 | [`ragged_summary`](utilities_ragged_summary.md) | `utilities.ragged_summary` | `n4m.roles.RaggedSummary` |
 | [`target_sampler`](utilities_target_sampler.md) | `utilities.target_sampler` | `n4m.roles.TargetSampler` |
+| [`candidate_rank`](utilities_genomic_candidate_rank.md) | `utilities.genomic.candidate_rank` | `n4m.roles.CandidateRank` |
+| [`inbred_parents`](utilities_genomic_inbred_parents.md) | `utilities.genomic.inbred_parents` | `n4m.roles.InbredParents` |
 
 ---
 

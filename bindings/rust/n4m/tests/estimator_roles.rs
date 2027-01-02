@@ -653,10 +653,14 @@ fn replays_the_cross_language_fixture() {
         .chain(procedures)
         .map(|case| case["method_id"].as_str().unwrap())
         .collect();
-    // The X-free replay lives in mixed_roles.rs.
+    // Labelled replays live in mixed_roles.rs and breeding_roles.rs.
+    let manifest: serde_json::Value = serde_json::from_str(&roles::manifest_json().unwrap()).unwrap();
+    let labelled: BTreeSet<_> = manifest["methods"].as_array().unwrap().iter()
+        .filter(|m| m.get("named_inputs").is_some())
+        .map(|m| m["method_id"].as_str().unwrap()).collect();
     let declared: BTreeSet<_> = methods
         .iter()
-        .filter(|m| m.method_id != "models.mixed.mixed_model")
+        .filter(|m| !labelled.contains(m.method_id.as_str()))
         .map(|method| method.method_id.as_str())
         .collect();
     assert_eq!(listed, declared, "the fixture covers every manifest method");

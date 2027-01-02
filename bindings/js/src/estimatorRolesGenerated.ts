@@ -4647,7 +4647,7 @@ export interface GBLUPParams {
     /** Default 500. */
     max_iter?: number;
     /** Default 375. */
-    random_state?: number;
+    seed?: number;
     /** Default 0. */
     memory_limit?: number;
     /** Default true. */
@@ -4664,7 +4664,7 @@ export class GBLUP extends NativeEstimator implements Regressor {
         n_probes: "int",
         solver_tol: "double",
         max_iter: "int",
-        random_state: "int",
+        seed: "int",
         memory_limit: "int",
         reml: "bool",
     } as const;
@@ -10783,6 +10783,108 @@ export class TransferMetrics extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("utilities.transfer_metrics", TransferMetrics);
 
+/** Parameters of PanelStability; unset values take the native defaults. */
+export interface PanelStabilityParams {
+    /** Default 999. */
+    n_draws?: number;
+    /** Default 375. */
+    seed?: number;
+    /** Default false. */
+    exhaustive?: boolean;
+}
+
+/** Native `diagnostics.genomic.panel_stability` (generic). */
+export class PanelStability extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.genomic.panel_stability";
+    readonly paramTypes = {
+        n_draws: "int",
+        seed: "int",
+        exhaustive: "bool",
+    } as const;
+
+    constructor(params: PanelStabilityParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.genomic.panel_stability", PanelStability);
+
+/** Parameters of HybridGBLUP; unset values take the native defaults. */
+export interface HybridGBLUPParams {
+    /** Default "1". */
+    fixed?: string;
+    /** Default []. */
+    variance?: number[];
+    /** Default true. */
+    reml?: boolean;
+    /** Default 100. */
+    max_iter?: number;
+}
+
+/** Native `models.genomic.hybrid_gblup` (regressor). */
+export class HybridGBLUP extends NativeEstimator implements Regressor {
+    readonly methodId = "models.genomic.hybrid_gblup";
+    readonly paramTypes = {
+        fixed: "string",
+        variance: "double_array",
+        reml: "bool",
+        max_iter: "int",
+    } as const;
+
+    constructor(params: HybridGBLUPParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.genomic.hybrid_gblup", HybridGBLUP);
+
+/** Parameters of TwoStage; unset values take the native defaults. */
+export interface TwoStageParams {
+    /** Default "trial". */
+    fixed?: string;
+    /** Default "~ vm(genotype, K)". */
+    random?: string;
+    /** Default []. */
+    stage_variance?: number[];
+    /** Default []. */
+    variance?: number[];
+    /** Default true. */
+    reml?: boolean;
+    /** Default 100. */
+    max_iter?: number;
+}
+
+/** Native `models.genomic.two_stage` (regressor). */
+export class TwoStage extends NativeEstimator implements Regressor {
+    readonly methodId = "models.genomic.two_stage";
+    readonly paramTypes = {
+        fixed: "string",
+        random: "string",
+        stage_variance: "double_array",
+        variance: "double_array",
+        reml: "bool",
+        max_iter: "int",
+    } as const;
+
+    constructor(params: TwoStageParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.genomic.two_stage", TwoStage);
+
 /** Parameters of MixedModel; unset values take the native defaults. */
 export interface MixedModelParams {
     /** Default "1". */
@@ -10833,3 +10935,48 @@ export class MixedModel extends NativeEstimator implements Regressor {
     }
 }
 NativeMethod.register("models.mixed.mixed_model", MixedModel);
+
+/** Parameters of CandidateRank; unset values take the native defaults. */
+export interface CandidateRankParams {
+    /** Default 0. */
+    cutoff?: number;
+}
+
+/** Native `utilities.genomic.candidate_rank` (generic). */
+export class CandidateRank extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.genomic.candidate_rank";
+    readonly paramTypes = {
+        cutoff: "int",
+    } as const;
+
+    constructor(params: CandidateRankParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.genomic.candidate_rank", CandidateRank);
+
+/** Parameters of InbredParents; unset values take the native defaults. */
+export interface InbredParentsParams {
+}
+
+/** Native `utilities.genomic.inbred_parents` (generic). */
+export class InbredParents extends NativeProcedure implements Procedure {
+    readonly methodId = "utilities.genomic.inbred_parents";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: InbredParentsParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("utilities.genomic.inbred_parents", InbredParents);

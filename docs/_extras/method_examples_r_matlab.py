@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from breeding_examples import INPUTS as BREEDING
+
 import re
 from functools import lru_cache
 
@@ -400,6 +402,25 @@ predictions <- predict(fit, classify = "genotype")"""
 inputs.factors.genotype = genotype;
 model.fit([], yield_train, inputs);
 predictions = model.query('predict', struct('classify', 'genotype'));
+delete(model);"""
+    elif mid in BREEDING:
+        fields, inputs = BREEDING[mid]
+        rsym = constructors[mid]
+        factors = ", ".join(f"{f} = {f}" for f in fields)
+        mcode = "".join(f"aux.factors.{f} = {f};\n" for f in fields)
+        if method["estimator"]["kind"] == "procedure":
+            msym = "procedure"
+            rcode = f"spec <- {rsym}()\nresult <- n4m_run(spec, X, factors = list({factors}))"
+            mcode += f"result = n4m.procedure('{mid}', X, struct(), [], [], aux);"
+        else:
+            msym = "Estimator"
+            rcode = f"""spec <- {rsym}()
+fit <- n4m_estimator_fit(spec, X_train, y_train,
+                         factors = list({factors}))
+predictions <- predict(fit, X_new)"""
+            mcode += f"""model = n4m.Estimator('{mid}');
+model.fit(X_train, y_train, aux);
+predictions = model.predict(X_new);
 delete(model);"""
     elif mid in _DIRECT:
         rsym, args, inputs = _DIRECT[mid]

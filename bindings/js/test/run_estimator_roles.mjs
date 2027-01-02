@@ -63,8 +63,8 @@ const classes = Object.values(n4m).filter(
     (c) => typeof c === "function" && c.prototype instanceof n4m.NativeEstimator);
 const byMethod = new Map(classes.map((c) => [new c().methodId, c]));
 const estimatorIds = fixture.cases.map(c => c.method_id);
-const xFree = new Set(n4m.manifest().methods.filter(m => m.x_required === false).map(m => m.method_id));
-assert.deepEqual([...byMethod.keys()].filter(id => !xFree.has(id)).sort(), estimatorIds.slice().sort());
+const labelled = new Set(n4m.manifest().methods.filter(m => m.named_inputs).map(m => m.method_id));
+assert.deepEqual([...byMethod.keys()].filter(id => !labelled.has(id)).sort(), estimatorIds.slice().sort());
 
 checkStandardScale();
 checkRowL2Normalize();
@@ -338,7 +338,7 @@ assert.equal(native.methods.find(m => m.method_id === "augmentation.environmenta
 assert.deepEqual(native.methods.find(m => m.method_id === "models.multiblock.rosa").selection_outputs,
     ["selected_block_per_component"]);
 const fixtureIds = [...estimatorIds, ...fixture.procedures.map(c => c.method_id)];
-assert.deepEqual(native.methods.filter(m => m.x_required !== false).map(m => m.method_id).sort(), fixtureIds.sort());
+assert.deepEqual(native.methods.filter(m => !m.named_inputs).map(m => m.method_id).sort(), fixtureIds.sort());
 if (failures) process.exitCode = 1;
 for (const m of native.methods) assert.ok(n4m.methodClass(m.method_id), m.method_id);
 

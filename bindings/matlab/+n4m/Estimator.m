@@ -10,12 +10,15 @@ classdef Estimator < handle
         end
         function fit(obj, X, y, inputs)
             if nargin < 4, inputs = struct(); end
-            n4m.n4m_role_pipeline_mex('fit', obj.NativeHandle, X, y, pack(inputs));
+            n4m.n4m_role_pipeline_mex('fit', obj.NativeHandle, X, y, n4m.internal.pack_named(inputs));
+        end
+        function out = predict(obj, X)
+            out = n4m.n4m_role_pipeline_mex('predict', obj.NativeHandle, X);
         end
         function out = query(obj, operation, inputs, X)
             if nargin < 3, inputs = struct(); end
             if nargin < 4, X = []; end
-            out = n4m.n4m_role_pipeline_mex('query', obj.NativeHandle, operation, X, pack(inputs));
+            out = n4m.n4m_role_pipeline_mex('query', obj.NativeHandle, operation, X, n4m.internal.pack_named(inputs));
         end
         function out = fitResult(obj)
             out = n4m.n4m_role_pipeline_mex('result', obj.NativeHandle);
@@ -31,38 +34,4 @@ classdef Estimator < handle
             end
         end
     end
-end
-
-function aux = pack(aux)
-named = cell(0,5);
-groups = {'factors','covariates','tables','kernels','levels'};
-for k = 1:numel(groups)
-    key = groups{k};
-    if ~isfield(aux,key), continue; end
-    group = aux.(key);
-    aux = rmfield(aux,key);
-    fields = fieldnames(group);
-    for j = 1:numel(fields)
-        name = fields{j};
-        v = group.(name);
-        rows = {}; cols = {}; kind = k;
-        if k == 1 || k == 5
-            kind = 1;
-            [rows,~,codes] = unique(cellstr(v));
-            v = int64(codes(:) - 1);
-        elseif k >= 3
-            rows = v{1};
-            if numel(v) == 3, cols = v{3}; end
-            v = v{2};
-        end
-        named(end+1,:) = {kind,name,v,rows,cols};
-    end
-end
-for key = {'classify','formula'}
-    if isfield(aux,key{1})
-        named(end+1,:) = {1,['.' key{1}],int64(0),{aux.(key{1})},{}};
-        aux = rmfield(aux,key{1});
-    end
-end
-aux.named = named;
 end

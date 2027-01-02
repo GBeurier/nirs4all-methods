@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - CARS now scores each new draw as in Li et al. Use `libpls_1_95` to replay the prior chain with libPLS coefficients.
 - UVE can select by Monte Carlo stability on held-out rows. Interval selectors can standardize columns within folds and at refit.
 
+Mixed models fit random slopes and polynomial curves per genotype, with or without a relationship matrix, and one residual variance per trial. `HybridGBLUP` predicts untested single crosses from their inbred parents, and `TwoStage` analyses each trial before the genomic model and keeps the full covariance of the adjusted means. `InbredParents`, `PanelStability` and `CandidateRank` complete them.
+
 Gaussian mixed models now accept labelled formulas in five languages, with adjusted means, contrasts, variance functions and prediction errors for exact GBLUP and RKHS fits.
 
 The selector and regressor roles now offer marker quality control, LD pruning, GBLUP and Gaussian RKHS genomic prediction in all five languages.

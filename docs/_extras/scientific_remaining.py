@@ -31,6 +31,51 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_genomic_hybrid_gblup": _entry(
+        "Hybrid genomic BLUP",
+        "Technow et al. (2014). Genome properties and prospects of genomic prediction of hybrid performance in a breeding program of maize. [DOI](https://doi.org/10.1534/genetics.114.165860).",
+        "Fit two general combining abilities and a specific effect on observed single crosses.",
+        "Supply ordered inbred parents in two disjoint pools.",
+        "The model excludes reciprocal crosses and heterozygous parents.",
+        "The native crosses calculation uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/crosses.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
+    "models_genomic_two_stage": _entry(
+        "Two-stage genomic prediction",
+        "Piepho et al. (2012). A stage-wise approach for the analysis of multi-environment trials. [DOI](https://doi.org/10.1002/bimj.201100219).",
+        "Whiten trial means and both designs by the full field error factor.",
+        "Fit trials separately and retain the error covariance.",
+        "Repeated genotype calls must agree. Independent trials are assumed.",
+        "The native stages calculation uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/stages.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
+    "utilities_genomic_candidate_rank": _entry(
+        "Candidate ranking",
+        "SciPy. [Rank data with the minimum convention](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html).",
+        "Assign the same minimum rank to every candidate with an identical score.",
+        "Select a fixed number of high scores per group.",
+        "The size of the selected set can exceed the cutoff when scores are tied.",
+        "The native rank calculation uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/rank.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
+    "utilities_genomic_inbred_parents": _entry(
+        "Inbred parent reconstruction",
+        "Python. [Cartesian product for exhaustive binary enumeration](https://docs.python.org/3/library/itertools.html#itertools.product).",
+        "Solve binary parental allele constraints separately in each connected group.",
+        "Recover parent calls from inbred F1 marker panels.",
+        "Ambiguity is different from inconsistency. Inspect both masks per locus.",
+        "The native parents calculation uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/parents.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
+    "diagnostics_genomic_panel_stability": _entry(
+        "Marker panel stability",
+        "SciPy. [Jaccard dissimilarity of binary vectors](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jaccard.html).",
+        "Match chromosome and frequency counts when sampling sets of marker panels.",
+        "Check whether repeated panels have excess overlap.",
+        "Use one eligible marker universe throughout. Empty unions have no similarity.",
+        "The native stability calculation uses the generic labelled role interface.",
+        _REPO + "cpp/src/core/genomic/stability.cpp and " + _REPO + "bindings/python/tests/test_breeding_roles.py",
+    ),
     "models_mixed_mixed_model": _entry(
         "Gaussian linear mixed model",
         "Bates et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. "

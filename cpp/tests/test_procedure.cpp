@@ -1336,6 +1336,42 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
         n4m_params_t* p;
         ~ParamsGuard() { n4m_params_destroy(p); }
     } guard{params};
+    if (current_.find(".genomic.") != std::string::npos) {
+        bool panel = current_ == "diagnostics.genomic.panel_stability";
+        bool rank = current_ == "utilities.genomic.candidate_rank";
+        double values[] = {1, 0, 0, 1};
+        int64_t code[] = {0, 1}, same[] = {0, 0};
+        const char* first[] = {"a", "b"};
+        const char* second[] = {"c", "d"};
+        n4m_matrix_view_t x{}, f{}, g{};
+        CHECK(n4m_matrix_view_init_rowmajor(&x, values, 2, rank ? 1 : 2, N4M_DTYPE_F64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_rowmajor(&f, code, 2, 1, N4M_DTYPE_I64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_rowmajor(&g, same, 2, 1, N4M_DTYPE_I64) == N4M_OK);
+        n4m_named_input_v1_t fields[] = {
+            {sizeof(n4m_named_input_v1_t),
+             N4M_NAMED_FACTOR,
+             panel  ? "chromosome"
+             : rank ? "id"
+                    : "mother",
+             &f,
+             first,
+             2,
+             nullptr,
+             0},
+            {sizeof(n4m_named_input_v1_t), N4M_NAMED_FACTOR, "father", &g, second, 2, nullptr, 0}};
+        n4m_fit_inputs_v1_t named{};
+        named.struct_size = sizeof(named);
+        named.X = &x;
+        ResultPtr out, replay;
+        CHECK(run(ctx, index, params, named, out) == N4M_ERR_INVALID_ARGUMENT);
+        named.named = fields;
+        named.n_named = rank || panel ? 1 : 2;
+        CHECK(run(ctx, index, params, named, out) == N4M_OK);
+        CHECK(run(ctx, index, nullptr, named, replay) == N4M_OK);
+        CHECK(same_result(out.p, replay.p));
+        ++counts.generic;
+        return;
+    }
     // Seeds are parameters: a non-default one must reach the kernel.
     if (role == N4M_ROLE_AUGMENTER) CHECK(has_param(params, "seed"));
     if (has_param(params, "seed")) CHECK(n4m_params_set_int(params, "seed", 7) == N4M_OK);

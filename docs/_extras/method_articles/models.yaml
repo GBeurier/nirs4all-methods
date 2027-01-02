@@ -2015,7 +2015,7 @@ models.genomic.gblup:
     n_probes: Number of random sign vectors for stochastic traces and Lanczos log determinants.
     solver_tol: Required relative residual for preconditioned conjugate gradients, strictly between zero and one.
     max_iter: Iteration limit for each Krylov solve or quadrature run.
-    random_state: Seed for the common probes held fixed during optimization.
+    seed: Seed for the common probes held fixed during optimization.
     memory_limit: Maximum estimated additional array bytes for the exact fit. Zero leaves the limit unset. Exceeding it stops the fit.
   validation: |-
     For example, two plots of the first genotype and one of the second use groups [1, 1, 2].
@@ -2077,7 +2077,9 @@ models.mixed.mixed_model:
     relationships in random. The first level of a fixed factor sets the baseline. The model
     estimates the variance of each random component and the residual. Query predict for
     adjusted means, contrast for differences or vpredict for a function of fitted variances.
-    Repeated plots share a random effect through their labels.
+    Repeated plots share a random effect through their labels. Multiply the incidence
+    by a covariate for a random slope. With independent intercepts and slopes the
+    origin of that covariate matters. Use dsum for trial-specific residual variances.
   mathematics: |-
     For observations $y$, let $X$ be the fixed design and $Z_j$ the incidence matrix for term
     $j$. Its random coefficients $u_j$ have mean zero and covariance $a_j K_j$, where $a_j$
@@ -2094,7 +2096,7 @@ models.mixed.mixed_model:
   parameters:
     fixed: Response and fixed effects, defaulting to an intercept with a separate response.
     random: Random terms in formula syntax. The default has no random component.
-    residual: Independent errors with relative precision weights. The default is units.
+    residual: Independent errors with relative precision weights, common by default or grouped with dsum(~units | trial).
     reml: Use restricted likelihood by default. Choose false for maximum likelihood when comparing different fixed designs.
     lower: Component minima in model order with the residual last. Equal lower and upper values fix a component.
     upper: Component maxima in model order. The residual must remain positive.
@@ -2111,3 +2113,59 @@ models.mixed.mixed_model:
     Avoid unreplicated designs with indistinguishable sources of variation, binary responses
     and spatially correlated errors. Standard errors condition on the fitted variance model.
     Kernel export requires permission to include training information.
+models.genomic.hybrid_gblup:
+  purpose: Predict an untested single cross using the marker profiles of its two inbred parents.
+  when_to_use: |-
+    Use two disjoint pools and repeated plots. Each row of X contains the mother's marker
+    counts followed by the father's in the same locus order. Supply one mother and one father
+    label per row. See [Write a mixed model](write_mixed_model.md) for a worked cross.
+  principle: |-
+    Estimate marker frequencies once per observed parent within each pool. Center diploid
+    doses and fill missing calls at the training mean. Fit maternal and paternal general
+    combining ability and specific combining ability. The three columns of the prediction
+    result called effects add to the genetic contribution. The mean also includes fixed effects.
+  mathematics: |-
+    For crosses $(i,j)$ and $(k,l)$ with parental relationships $A$ and $B$, the genetic
+    covariance is $a A_{ik}+b B_{jl}+c A_{ik}B_{jl}$. In each pool the relationship is
+    $ZZ^T / (2\sum_s p_s(1-p_s))$ for centered doses $Z$ and allele frequencies $p_s$.
+    The residual variance for a plot of weight $w$ is $e/w$.
+  quantitative: true
+  parameters:
+    fixed: Formula for known plot effects. With no query predictors the fitted fixed design is averaged across observed plots.
+    variance: Supply maternal, paternal, specific and residual variances in that order to hold them fixed. An empty vector estimates all four.
+    reml: Estimate variances by restricted likelihood, or by full likelihood if false.
+    max_iter: Maximum number of likelihood iterations.
+  validation: |-
+    The live sommer comparison withholds a complete cross. A separate dense calculation
+    checks its mean and prediction error variance. Use direct single crosses only. Shared
+    parents between pools, reciprocal crosses, outbred parents and polyploids require
+    different models. Export includes parent calls and needs explicit consent.
+models.genomic.two_stage:
+  purpose: Predict genetic values from replicated field trials while retaining the uncertainty of their adjusted means.
+  when_to_use: |-
+    Supply a marker row, genotype, trial and response for each plot. Repeats of a genotype
+    must have identical calls. Use the optional block factor for independent random blocks
+    within trials. The example in [Write a mixed model](write_mixed_model.md) shows why
+    means from the same trial can have correlated errors.
+  principle: |-
+    Fit genotype as fixed within each trial. Keep the means, their full covariance and the
+    trial offsets. Apply the second-stage fixed formula to predictors constant within each
+    genotype and trial. Fit the genomic relationship calculated from one row per genotype.
+  mathematics: |-
+    Stack the means $m$ and write $C=LL^T$ for their block diagonal error covariance.
+    For design matrices $F$ and $Z$, fit $L^{-1}m=L^{-1}F b+L^{-1}Z u+e$, where
+    $u$ has covariance $aK$ and $e$ has covariance $I$. Fixing the latter scale to one
+    retains the absolute field error. The likelihood includes the change of variables.
+  quantitative: true
+  parameters:
+    fixed: Second-stage fixed formula, with a trial effect unless changed. Use 1 for a common mean.
+    random: Genomic term written as vm(genotype, K). The additive relationship K comes from X.
+    stage_variance: Fixed field variances, block if present then residual, common or repeated by trial in ascending label order. An empty vector estimates them separately by REML.
+    variance: One fixed genetic variance or an empty vector to estimate it.
+    reml: Use restricted likelihood in stage two, or full likelihood if false.
+    max_iter: Maximum iterations in each likelihood fit.
+  validation: |-
+    With known variances a weighted, blocked example reproduces the joint one-stage
+    predictions and prediction error variances to rounding. Estimated field variances
+    give a plug-in analysis. Refit both stages after removing validation plots. This
+    procedure assumes independent trials and excludes spatial residual structures.

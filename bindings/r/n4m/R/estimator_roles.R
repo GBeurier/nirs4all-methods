@@ -16,7 +16,7 @@
 
 .n4m_estimator <- function(method_id, roles, params) {
   structure(
-    list(method_id = method_id, params = params, state = NULL),
+    list(method_id = method_id, params = lapply(params, .n4m_formula_text), state = NULL),
     class = c(unname(.n4m_role_classes[roles]),
               if (!any(roles %in% .n4m_procedure_roles)) "n4m_estimator", "n4m_method")
   )
@@ -534,6 +534,11 @@ print.n4m_method <- function(x, ...) {
 .n4m_procedure_run <- function(object, X, y = NULL, inputs = list(), typed = FALSE) {
   X <- .n4m_as_matrix(X)
   y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, nrow(X))
+  kinds <- c("factors", "covariates", "tables", "kernels")
+  if (any(kinds %in% names(inputs))) {
+    inputs$named <- .n4m_named(inputs$factors, inputs$covariates, inputs$tables, inputs$kernels)
+    inputs <- inputs[!names(inputs) %in% kinds]
+  }
   inputs <- .n4m_fit_inputs(X, inputs)
   params <- object$params[!vapply(object$params, is.null, logical(1))]
   entry <- if (typed) "r_n4m_procedure_run_typed" else "r_n4m_procedure_run"

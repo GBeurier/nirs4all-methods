@@ -114,6 +114,10 @@ n4m_status_t contrast(const Data& data,
             size_t k = 0;
             for (size_t h = 0; h < data.terms.size(); ++h) {
                 auto& term = data.terms[h];
+                if (term.shared) {
+                    require(h && k >= term.groups);
+                    k -= term.groups;
+                }
                 require(term.levels && term.groups && cells.first[h] == k
                         && term.groups <= fit.variance.size() - k);
                 k += term.groups;
@@ -124,9 +128,9 @@ n4m_status_t contrast(const Data& data,
                 for (size_t code : cells.levels[h])
                     require(code < term.levels);
             }
-            require(k + 1 == fit.variance.size());
+            require(k + data.strata == fit.variance.size());
         } else {
-            require(data.kernels.size() + 1 == fit.variance.size() && data.entities >= a);
+            require(data.kernels.size() + data.strata == fit.variance.size() && data.entities >= a);
             for (auto K : data.kernels)
                 require(valid_view(K, data.entities, data.entities));
             for (auto i : red.observed)
@@ -174,6 +178,8 @@ n4m_status_t contrast(const Data& data,
                 for (size_t j = 0; j < a; ++j) {
                     double x =
                         u.weight * cov(u, crossed ? cells.levels[u.term][j] : red.observed[j]);
+                    if (!cells.weights.empty())
+                        x *= cells.weights[u.term][j];
                     e.value[i] += x * fit.dual[j];
                     row.h[j] += x * red.d[j] / s2;
                 }

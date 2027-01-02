@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from breeding_examples import INPUTS as BREEDING
+
 _SRC = "bindings/rust/n4m/src/"
 
 # Public functions outside the generic role registry. The two Python-only
@@ -238,6 +240,38 @@ def examples(method: dict) -> list[dict[str, str]]:
     role = method.get("estimator")
     if not role:
         return []
+    if identifier in BREEDING:
+        fields, hint = BREEDING[identifier]
+        procedure = role["kind"] == "procedure"
+        signature = "run_procedure" if procedure else "Estimator::new"
+        item = "run_procedure" if procedure else "Estimator"
+        lines = [
+            "use n4m::Context;",
+            f"use n4m::roles::{{FitInputs, NamedInput, {item}}};",
+            "let ctx = Context::new()?;",
+            f'let id = "{identifier}";',
+            "let labels = [",
+            *(f'    NamedInput::factor("{f}", &{f})?,' for f in fields),
+            "];",
+        ]
+        if procedure:
+            lines += [
+                "let inputs = FitInputs::new(x).named(&labels);",
+                "let result = run_procedure(&ctx, id, None, &inputs)?;",
+                {
+                    "utilities.genomic.inbred_parents": 'let doses = result.double_matrix("dose")?;',
+                    "utilities.genomic.candidate_rank": 'let ranks = result.int64_vector("rank")?;',
+                    "diagnostics.genomic.panel_stability": 'let mean = result.scalar("mean")?;',
+                }[identifier],
+            ]
+        else:
+            lines += [
+                "let mut model = Estimator::new(&ctx, id, None)?;",
+                "let inputs = FitInputs::new(x_train).y(y_train).named(&labels);",
+                "model.fit(&ctx, &inputs)?;",
+                "let predictions = model.predict(&ctx, x_new)?;",
+            ]
+        return [_example("roles", signature, lines, hint + " Use MatrixRef views and &str labels.")]
     if role.get("x_required") is False:
         lines = [
             "use n4m::{Context, MatrixRef};",

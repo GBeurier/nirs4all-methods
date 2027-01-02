@@ -578,12 +578,72 @@ void conformance_transform_only(n4m_context_t* ctx, const n4m_estimator_t* est, 
     n4m_estimator_destroy(back);
 }
 
+void breeding(n4m_context_t* ctx, int32_t index, bool hybrid) {
+    double x[64]{}, y[16]{}, prediction[16]{}, replay[16]{};
+    int64_t codes[3][16]{};
+    for (int i = 0; i < 16; ++i) {
+        y[i] = i % 5;
+        codes[0][i] = i / 4;
+        codes[1][i] = hybrid ? i % 4 : i % 4 / 2;
+        codes[2][i] = i % 2;
+        for (int j = 0; j < (hybrid ? 4 : 2); ++j)
+            x[i * (hybrid ? 4 : 2) + j] = 2 * ((i >> (3 - j)) & 1);
+    }
+    auto X = view(x, 16, hybrid ? 4 : 2), Y = view(y, 16, 1);
+    n4m_fit_inputs_v1_t in{};
+    in.struct_size = sizeof(in);
+    in.X = &X;
+    in.Y = &Y;
+    const char* a[] = {"A", "B", "C", "D"};
+    const char* b[] = {"a", "b", "c", "d"};
+    const char* keys[] = {hybrid ? "mother" : "genotype", hybrid ? "father" : "trial", "block"};
+    n4m_named_input_v1_t names[3]{};
+    n4m_matrix_view_t factors[3]{};
+    for (int j = 0; j < 3; ++j) {
+        CHECK(n4m_matrix_view_init_rowmajor(&factors[j], codes[j], 16, 1, N4M_DTYPE_I64) == N4M_OK);
+        names[j] = {sizeof(names[0]),
+                    N4M_NAMED_FACTOR,
+                    keys[j],
+                    &factors[j],
+                    j ? b : a,
+                    j && !hybrid ? 2 : 4,
+                    nullptr,
+                    0};
+    }
+    n4m_params_t* params = nullptr;
+    CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+    const double variance[] = {1, 2, .5, 1}, stage[] = {.6, 1};
+    CHECK(n4m_params_set_double_array(params, "variance", variance, hybrid ? 4 : 1) == N4M_OK);
+    if (!hybrid)
+        CHECK(n4m_params_set_double_array(params, "stage_variance", stage, 2) == N4M_OK);
+    n4m_estimator_t *est = nullptr, *back = nullptr;
+    CHECK(n4m_estimator_create(ctx, current_.c_str(), params, &est) == N4M_OK);
+    n4m_params_destroy(params);
+    CHECK(n4m_estimator_fit(ctx, est, &in) == N4M_ERR_INVALID_ARGUMENT);
+    in.named = names;
+    in.n_named = hybrid ? 2 : 3;
+    CHECK(n4m_estimator_fit(ctx, est, &in) == N4M_OK);
+    auto P = view(prediction, 16, 1), Q = view(replay, 16, 1);
+    CHECK(n4m_estimator_predict(ctx, est, &X, &P) == N4M_OK);
+    const auto bytes = export_bytes(ctx, est);
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &back) == N4M_OK);
+    CHECK(n4m_estimator_predict(ctx, back, &X, &Q) == N4M_OK);
+    CHECK(std::memcmp(prediction, replay, sizeof(replay)) == 0);
+    CHECK(std::abs(prediction[0] - (hybrid ? .77458408 : 1.52205882)) < 1e-8);
+    n4m_estimator_destroy(back);
+    n4m_estimator_destroy(est);
+}
+
 void conformance(n4m_context_t* ctx, Inputs& spectra, int32_t index) {
     n4m_method_info_v1_t info{};
     info.struct_size = sizeof(info);
     CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
     current_ = info.method_id;
     if (info.kind != N4M_METHOD_ESTIMATOR) return;
+    if (current_ == "models.genomic.hybrid_gblup" || current_ == "models.genomic.two_stage") {
+        breeding(ctx, index, current_ == "models.genomic.hybrid_gblup");
+        return;
+    }
     Inputs markers;
     // The same latent response on fractional allele doses in [0, 2].
     for (auto* values : {&markers.data.x_train, &markers.data.x_test})

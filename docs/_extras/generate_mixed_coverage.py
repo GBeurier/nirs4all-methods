@@ -8,22 +8,23 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/methods/write_mixed_model.md"
 SOURCE = ROOT / "cpp/src/core/mixed/functions.inc"
 CHECKS = {
-    "vm": "Dense GLS and inverse alignment",
+    "vm": "Dense GLS, labelled inverse and kernel slopes",
     "ide": "Companion to a labelled kernel",
     "lin": "Least squares on level numbers",
     "con": "Sum contrast design",
     "C": "Supplied contrast in R and Python",
     "and": "Least squares on summed columns",
-    "mbf": "Keyed design and equivalent row Gram matrix",
-    "grp": "Numeric design",
+    "mbf": "Keyed design, row Gram matrix and random slopes",
+    "grp": "Numeric design and dense random regression",
     "units": "lme4, nlme and sommer",
     "id": "Identity incidence",
     "idv": "Analytic intercept model",
-    "diag": "Group incidence",
+    "diag": "Trial slopes and separate polynomial variances",
     "idh": "Group incidence",
-    "at": "Masked incidence",
-    "pol": "Quadratic least squares",
-    "leg": "Quadratic least squares",
+    "at": "Masked incidence and trial residuals",
+    "dsum": "nlme varIdent and dense weighted ML and REML",
+    "pol": "Least squares and dense random regression",
+    "leg": "Least squares and dense random regression",
     "pow": "Quadratic least squares",
 }
 

@@ -656,6 +656,38 @@ void panels() {
         near(a.upper_tail, 1);
     }
 }
+void random_regression() {
+    const size_t n = 20000;
+    Vector x(n), y(n), fixed(n, 1);
+    std::vector<size_t> entity(n), trial(n);
+    for (size_t i = 0; i < n; ++i) {
+        entity[i] = i % 8;
+        trial[i] = i / 8 % 2;
+        x[i] = num(i) / num(n);
+        y[i] = 1e6 + num(i % 8) * x[i] + std::cos(num(i));
+    }
+    Data d{n, 1, 0, view(fixed, 1), y.data(), nullptr, nullptr, {}};
+    d.terms = {{Covariance::idv, 8, entity.data()},
+               {Covariance::idv, 8, entity.data(), {}, nullptr, 1, x.data()}};
+    d.residual = trial.data();
+    d.strata = 2;
+    Options opt;
+    opt.square_bytes = 36 * 36 * sizeof(double);
+    Result model;
+    Vector theta{2, 1, 1, 2};
+    CHECK(evaluate(d, opt, theta, model) == N4M_OK);
+    CHECK(model.reduced.d.size() <= 36);
+    for (size_t h = 0; h < theta.size(); ++h) {
+        Result plus, minus;
+        double step = 1e-5;
+        theta[h] += step;
+        CHECK(evaluate(d, opt, theta, plus) == N4M_OK);
+        theta[h] -= 2 * step;
+        CHECK(evaluate(d, opt, theta, minus) == N4M_OK);
+        theta[h] += step;
+        near(model.score[h], (plus.likelihood - minus.likelihood) / (2 * step), 1e-6);
+    }
+}
 }  // namespace
 int main(int argc, char** argv) {
     try {
@@ -693,6 +725,7 @@ int main(int argc, char** argv) {
             near(estimate("heritB ~ 4*V3/(V3 + V7)"), 16. / 9.);
             near(estimate("gc ~ V2/sqrt((V1*V3))"), 1);
             near(estimate("pc ~ (V2+V6)/sqrt(((V1 + V5)*(V3 + V7)))"), 2. / 3.);
+            random_regression();
             design();
             for (bool split : {true, false})
                 for (bool reml : {true, false})

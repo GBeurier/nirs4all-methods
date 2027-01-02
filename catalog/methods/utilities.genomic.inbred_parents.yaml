@@ -1,0 +1,51 @@
+catalog_version: 1
+method_id: "utilities.genomic.inbred_parents"
+family: "utilities.genomic"
+category: "utilities"
+subcategory: "genomic"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/estimator/breeding_adapters.cpp"
+  - "cpp/src/core/genomic/parents.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "Python"
+      version: "3.11"
+      function: "itertools.product"
+      doi_or_url: "https://docs.python.org/3/library/itertools.html#itertools.product"
+  tolerances: []
+  profiles:
+    - id: "inbred_parents_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "Python itertools.product, results only."
+      scenario: "Enumerate all parental assignments on a small bipartite graph."
+      output: "Infer diploid parent calls from inbred single crosses and flag ambiguous or inconsistent components."
+      metric: "Exact calls, ambiguities and conflicts for every parent at each marker."
+      test: "bindings/python/tests/test_breeding_roles.py:test_inbred_parents"
+bench:
+  bench_id: "utilities.genomic.inbred_parents"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "[Python reference](https://docs.python.org/3/library/itertools.html#itertools.product)."
+notes: "Infer diploid parent calls from inbred single crosses and flag ambiguous or inconsistent components."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "inbred_parents"
+  roles: "[generic]"
+  named_inputs: "[factors]"
+fq_name: "n4m.utilities.genomic.inbred_parents"
+leaf: "inbred_parents"
+legacy_ids:
+  - "utilities.genomic.inbred_parents"
+namespace: "utilities.genomic"

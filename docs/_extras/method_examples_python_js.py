@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from breeding_examples import INPUTS as BREEDING
+
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -338,6 +340,31 @@ def examples(method: dict) -> list[dict[str, str]]:
     if not role:
         return _direct(method, binding)
     name, line = _classes()[key]
+    if key in BREEDING:
+        fields, hint = BREEDING[key]
+        factors = ", ".join(f'"{f}": {f}' for f in fields)
+        js_fields = ", ".join(fields)
+        if role["kind"] == "procedure":
+            py = f"result = {name}().run(X, factors={{{factors}}})"
+            js = f"const result = new n4m.{name}().run(X, undefined, {{ factors: {{ {js_fields} }} }});"
+            op = "run"
+        else:
+            py = f"""model = {name}()
+model.fit(X_train, y_train, factors={{{factors}}})
+predictions = model.predict(X_new)"""
+            js = f"""const model = new n4m.{name}();
+let predictions;
+try {{
+  model.fit(XTrain, yTrain, {{ factors: {{ {js_fields} }} }});
+  predictions = model.predict(XNew);
+}} finally {{
+  model.dispose();
+}}"""
+            op = "fit"
+        return [
+            _python(binding, f"{name}.{op}(...)", py, hint),
+            _javascript(f"{_ROLES}#L{line}", f"{name}.{op}(...)", js, hint),
+        ]
     if role.get("x_required") is False:
         hint = "Use one response and one genotype label per plot, with repeated plots per genotype."
         py = """model = MixedModel(random="~ genotype")
